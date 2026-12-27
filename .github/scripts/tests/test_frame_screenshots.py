@@ -287,11 +287,11 @@ class FrameScreenshotsValidationTest(unittest.TestCase):
         self,
     ) -> None:
         swift_source = UITEST_PATH.read_text(encoding="utf-8")
-        captured = set(re.findall(r'\bsnapshot\(\s*"([^"]+)"\s*\)', swift_source))
+        captured = set(re.findall(r'\bsnapshot\s*\(\s*"([^"]+)"\s*[,)]', swift_source))
         self.assertTrue(captured, "Expected snapshot(...) calls in DivineScreenshots.swift")
 
         configured = {src for _, src in self.module.SLIDES if src is not None}
-        excluded = set(getattr(self.module, "EXCLUDED_CAPTURES", ()))
+        excluded = self.module.EXCLUDED_CAPTURES
         unmapped = sorted(captured - configured - excluded)
         stale_slides = sorted(configured - captured)
         self.assertEqual(
