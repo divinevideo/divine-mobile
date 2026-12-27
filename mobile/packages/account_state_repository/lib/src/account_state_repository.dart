@@ -396,7 +396,8 @@ class AccountStateRepository {
     String key(String url) => normalizeRelayUrl(url) ?? url;
     final answered = read.answeredRelays.map(key).toSet()
       ..removeAll(read.authRestrictedRelays.map(key))
-      ..removeAll(read.moreRelays.map(key));
+      ..removeAll(read.moreRelays.map(key))
+      ..removeAll(read.cappedWithoutEvents.map(key));
     final configured = _client.configuredRelays.map(key).toSet();
     final required = configured.contains(key(primary))
         ? {key(primary)}

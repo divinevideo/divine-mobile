@@ -940,6 +940,12 @@ void main() {
           answeredRelays: [primary, other],
           authRestrictedRelays: [primary],
         ),
+        'returned a capped answer without usable events': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary, other],
+          cappedWithoutEvents: [primary],
+        ),
       }.entries) {
         test('is false while the primary relay $reason', () async {
           answer = read;
