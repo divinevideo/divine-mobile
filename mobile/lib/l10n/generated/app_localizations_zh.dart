@@ -11340,7 +11340,34 @@ class AppLocalizationsZh extends AppLocalizations {
       '已经使用此样式的文字会保持原样。';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => '已保存的特效样式';
+  String get videoEditorEffectStylesTitle => '特效样式';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => '现成样式';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => '家庭录像';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => '默片';
+
+  @override
+  String get videoEditorEffectStyleDaydream => '白日梦';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => '夏日傍晚';
+
+  @override
+  String get videoEditorEffectStyleClubNight => '夜店之夜';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => '霓虹雨夜';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => '幽灵之夜';
+
+  @override
+  String get videoEditorEffectStyleComicAction => '漫画动作';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => '保存此视频的特效';

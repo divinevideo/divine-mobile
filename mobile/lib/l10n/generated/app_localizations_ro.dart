@@ -12215,8 +12215,34 @@ class AppLocalizationsRo extends AppLocalizations {
       'Textele care folosesc deja acest stil își păstrează look-ul.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Stiluri de efecte salvate';
+  String get videoEditorEffectStylesTitle => 'Stiluri de efecte';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Gata de folosit';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video de familie';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Film mut';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Reverie';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Seară de vară';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Noapte în club';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Ploaie de neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Noapte bântuită';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Bandă desenată';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>

@@ -22,6 +22,7 @@ import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
 import 'package:openvine/models/video_editor/slow_zoom.dart';
@@ -2095,13 +2096,9 @@ final List<double> _dropsTileValues = () {
   ]);
 }();
 
-/// The tile of an effect Divine draws itself: the thumbnail through the
-/// [tile]'s shader, which for a look or the ASCII effect also reads a
-/// [texture], and for the emoji rain its emoji's [picture].
-///
-/// Shows the plain thumbnail where the backend has no shader image filter
-/// (Skia), as the chroma-key preview does.
-class _ShaderThumbnail extends StatefulWidget {
+/// The tile of an effect Divine draws itself: the thumbnail at [path] as
+/// [_ShaderFiltered] draws it.
+class _ShaderThumbnail extends StatelessWidget {
   const _ShaderThumbnail({
     required this.path,
     required this.tile,
@@ -2110,6 +2107,33 @@ class _ShaderThumbnail extends StatefulWidget {
   });
 
   final String path;
+  final ShaderTile tile;
+  final String? texture;
+  final String? picture;
+
+  @override
+  Widget build(BuildContext context) => _ShaderFiltered(
+    tile: tile,
+    texture: texture,
+    picture: picture,
+    child: _Thumbnail(path: path),
+  );
+}
+
+/// [child] through the [tile]'s shader, which for a look or the ASCII effect
+/// also reads a [texture], and for the emoji rain its emoji's [picture].
+///
+/// Shows the plain [child] where the backend has no shader image filter
+/// (Skia), as the chroma-key preview does.
+class _ShaderFiltered extends StatefulWidget {
+  const _ShaderFiltered({
+    required this.tile,
+    required this.child,
+    this.texture,
+    this.picture,
+  });
+
+  final Widget child;
   final ShaderTile tile;
 
   /// The asset bound as the shader's second texture: a look's lookup table,
@@ -2122,10 +2146,10 @@ class _ShaderThumbnail extends StatefulWidget {
   final String? picture;
 
   @override
-  State<_ShaderThumbnail> createState() => _ShaderThumbnailState();
+  State<_ShaderFiltered> createState() => _ShaderFilteredState();
 }
 
-class _ShaderThumbnailState extends State<_ShaderThumbnail> {
+class _ShaderFilteredState extends State<_ShaderFiltered> {
   /// Each shader and each texture is read once, whichever tiles show it.
   static final _programs = <String, Future<ui.FragmentProgram>>{};
   static final _textures = <String, Future<ui.Image>>{};
@@ -2140,7 +2164,7 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
   }
 
   @override
-  void didUpdateWidget(_ShaderThumbnail oldWidget) {
+  void didUpdateWidget(_ShaderFiltered oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tile.asset != widget.tile.asset ||
         oldWidget.texture != widget.texture ||
@@ -2236,12 +2260,64 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
   @override
   Widget build(BuildContext context) {
     final shader = _shader;
-    final thumbnail = _Thumbnail(path: widget.path);
-    if (shader == null) return thumbnail;
+    if (shader == null) return widget.child;
     return ImageFiltered(
       imageFilter: ui.ImageFilter.shader(shader),
-      child: thumbnail,
+      child: widget.child,
     );
+  }
+}
+
+/// The thumbnail at [path] with every effect of [style] on it, each drawn as on
+/// its own tile of the picker and in the order the export draws them: the
+/// custom ones first, then the built-in ones.
+///
+/// An intro or an outro is left out, as a still shows the video in between,
+/// and so is an effect without a still tile, such as the echo.
+class EffectStylePreview extends StatelessWidget {
+  /// Creates the preview of [style] on the picture at [path].
+  const EffectStylePreview({
+    required this.path,
+    required this.style,
+    super.key,
+  });
+
+  /// The picture's file.
+  final String path;
+
+  /// The effects to show on it.
+  final EffectStyle style;
+
+  /// A playhead that never moves, so the preview is a still.
+  static final ValueListenable<Duration> _still = ValueNotifier(Duration.zero);
+
+  @override
+  Widget build(BuildContext context) {
+    final builtIn = [for (final effect in style.effects) ?effect.effect];
+    Widget picture = _Thumbnail(path: path);
+    for (final effect in customVideoEffectsInRenderOrder([
+      for (final effect in style.effects)
+        if (!effect.type.isIntroOutro) ?effect.custom,
+    ])) {
+      final type = EditorEffectType.custom(effect.id);
+      final tile = shaderTileOf(type);
+      if (tile == null) continue;
+      picture = _ShaderFiltered(
+        tile: tile,
+        texture: shaderTileTextureOf(type),
+        child: picture,
+      );
+    }
+    return builtIn.isEmpty
+        ? picture
+        : VideoEffectPreview(
+            effects: [
+              for (final effect in builtIn)
+                VideoEffect(type: effect.type, intensity: effect.intensity),
+            ],
+            position: _still,
+            child: picture,
+          );
   }
 }
 

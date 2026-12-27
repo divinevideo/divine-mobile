@@ -12009,8 +12009,34 @@ class AppLocalizationsAr extends AppLocalizations {
       'النصوص التي تستخدم هذا النمط بالفعل تحتفظ بمظهرها.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'أنماط التأثيرات المحفوظة';
+  String get videoEditorEffectStylesTitle => 'أنماط التأثيرات';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'جاهزة';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'فيديو منزلي';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'فيلم صامت';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'حلم يقظة';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'أمسية صيفية';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'ليلة في النادي';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'مطر نيون';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'ليلة مسكونة';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'أكشن كوميكس';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'حفظ تأثيرات هذا الفيديو';

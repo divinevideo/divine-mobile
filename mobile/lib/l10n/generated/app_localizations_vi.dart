@@ -11927,8 +11927,34 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chữ đang dùng kiểu này vẫn giữ nguyên diện mạo.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Kiểu hiệu ứng đã lưu';
+  String get videoEditorEffectStylesTitle => 'Kiểu hiệu ứng';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Có sẵn';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video gia đình';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Phim câm';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Mộng mơ';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Chiều hè';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Đêm câu lạc bộ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Mưa neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Đêm ma ám';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Hành động truyện tranh';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'Lưu hiệu ứng của video này';

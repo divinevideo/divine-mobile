@@ -12065,8 +12065,34 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mananatili ang look ng text na gumagamit na ng style na ito.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Mga naka-save na effect style';
+  String get videoEditorEffectStylesTitle => 'Mga effect style';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Handa nang gamitin';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Home Video';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Silent Movie';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Daydream';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Gabi ng Tag-init';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Club Night';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neon na Ulan';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Gabing Minumulto';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Comic Action';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>

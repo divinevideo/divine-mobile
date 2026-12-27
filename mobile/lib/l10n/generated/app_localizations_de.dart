@@ -12119,8 +12119,34 @@ class AppLocalizationsDe extends AppLocalizations {
       'Text, der diesen Style schon nutzt, behält seinen Look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Gespeicherte Effekt-Styles';
+  String get videoEditorEffectStylesTitle => 'Effekt-Styles';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Fertig gemischt';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Heimvideo';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Stummfilm';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Tagtraum';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Sommerabend';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Clubnacht';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neonregen';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Geisterstunde';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Comic-Action';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>

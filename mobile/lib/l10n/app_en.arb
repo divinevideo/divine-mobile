@@ -10091,9 +10091,45 @@
   "@videoEditorTitleSavedStyleDeleteConfirmMessage": {
     "description": "Body of the confirmation before deleting a saved title style, reassuring that text overlays already styled with it are unaffected."
   },
-  "videoEditorEffectStylesButtonSemanticLabel": "Saved effect styles",
-  "@videoEditorEffectStylesButtonSemanticLabel": {
-    "description": "Tooltip and screen reader label of the effects editor button that opens the sheet of saved effect styles: combinations of video effects saved to reuse on other videos."
+  "videoEditorEffectStylesTitle": "Effect styles",
+  "@videoEditorEffectStylesTitle": {
+    "description": "Title of the sheet of effect styles, and the tooltip and screen reader label of the button in the video effects editor that opens it. An effect style is a combination of video effects that goes on a video in one tap: some come with the app, others the user saved."
+  },
+  "videoEditorEffectStylesReadyMade": "Ready-made",
+  "@videoEditorEffectStylesReadyMade": {
+    "description": "Heading in the effect styles sheet over the styles that come with the app, as opposed to the ones the user saved."
+  },
+  "videoEditorEffectStyleHomeVideo": "Home Video",
+  "@videoEditorEffectStyleHomeVideo": {
+    "description": "Name of an effect style that comes with the app: a home video taped with an old camcorder. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleSilentMovie": "Silent Movie",
+  "@videoEditorEffectStyleSilentMovie": {
+    "description": "Name of an effect style that comes with the app: a scratched black-and-white silent film. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleDaydream": "Daydream",
+  "@videoEditorEffectStyleDaydream": {
+    "description": "Name of an effect style that comes with the app: faded colors with a soft glow and discs of light. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleSummerEvening": "Summer Evening",
+  "@videoEditorEffectStyleSummerEvening": {
+    "description": "Name of an effect style that comes with the app: warm late sun with fireflies. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleClubNight": "Club Night",
+  "@videoEditorEffectStyleClubNight": {
+    "description": "Name of an effect style that comes with the app: the spots of a mirror ball and laser beams in a nightclub. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleNeonRain": "Neon Rain",
+  "@videoEditorEffectStyleNeonRain": {
+    "description": "Name of an effect style that comes with the app: a neon city at night in the rain. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleHauntedNight": "Haunted Night",
+  "@videoEditorEffectStyleHauntedNight": {
+    "description": "Name of an effect style that comes with the app: dark and sickly green, with fog and bats. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleComicAction": "Comic Action",
+  "@videoEditorEffectStyleComicAction": {
+    "description": "Name of an effect style that comes with the app: a comic panel with speed lines. Shown under a small preview, so keep it short."
   },
   "videoEditorEffectStylesSaveCurrent": "Save this video's effects",
   "@videoEditorEffectStylesSaveCurrent": {

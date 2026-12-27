@@ -11885,8 +11885,34 @@ class AppLocalizationsId extends AppLocalizations {
       'Teks yang sudah memakai gaya ini tetap mempertahankan tampilannya.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Gaya efek tersimpan';
+  String get videoEditorEffectStylesTitle => 'Gaya efek';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Siap pakai';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video Rumahan';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Film Bisu';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Lamunan';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Senja Emas';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Malam Klub';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Hujan Neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Malam Berhantu';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Aksi Komik';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'Simpan efek video ini';

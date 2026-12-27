@@ -11980,8 +11980,34 @@ class AppLocalizationsMs extends AppLocalizations {
       'Teks yang sudah menggunakan gaya ini mengekalkan rupanya.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Gaya kesan tersimpan';
+  String get videoEditorEffectStylesTitle => 'Gaya kesan';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Sedia digunakan';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video Rumah';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Filem Bisu';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Lamunan';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Senja Emas';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Malam Kelab';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Hujan Neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Malam Berhantu';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Aksi Komik';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'Simpan kesan video ini';

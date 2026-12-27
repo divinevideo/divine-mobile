@@ -11728,7 +11728,34 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን ስታይል አስቀድሞ የሚጠቀም ጽሑፍ መልኩን ይይዛል።';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => 'የተቀመጡ የተፅዕኖ ስታይሎች';
+  String get videoEditorEffectStylesTitle => 'የተፅዕኖ ስታይሎች';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'የተዘጋጁ';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'የቤት ቪዲዮ';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'ድምፅ አልባ ፊልም';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'የቀን ህልም';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'የበጋ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'የክለብ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'የኒዮን ዝናብ';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'አስፈሪ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'የኮሚክ አክሽን';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'የዚህን ቪዲዮ ተፅዕኖዎች ያስቀምጡ';

@@ -11979,8 +11979,34 @@ class AppLocalizationsUr extends AppLocalizations {
       'جو ٹیکسٹ پہلے سے یہ اسٹائل استعمال کر رہا ہے اس کا لُک برقرار رہے گا۔';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'محفوظ ایفیکٹ اسٹائلز';
+  String get videoEditorEffectStylesTitle => 'ایفیکٹ اسٹائلز';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'تیار';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'گھریلو ویڈیو';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'خاموش فلم';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'دن کا خواب';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'گرمیوں کی شام';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'کلب نائٹ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'نیون بارش';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'آسیب زدہ رات';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'کامک ایکشن';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>

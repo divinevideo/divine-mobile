@@ -1,6 +1,6 @@
-// ABOUTME: Bottom sheet listing the combinations of effects the user saved:
-// ABOUTME: apply one to the video, save the video's effects as one, rename,
-// ABOUTME: delete, reorder (#11695).
+// ABOUTME: Bottom sheet of effect styles: the ones the user saved, to apply,
+// ABOUTME: rename, delete and reorder, or to save the video's effects as a new
+// ABOUTME: one (#11695), and below them the ready-made ones of the app.
 
 import 'dart:async';
 
@@ -11,26 +11,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/saved_effect_styles/saved_effect_styles_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
+import 'package:openvine/models/video_editor/ready_made_effect_style.dart';
 import 'package:openvine/models/video_editor/saved_effect_style.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/saved_effect_style_repository_provider.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart'
-    show videoEffectLabel;
+    show EffectStylePreview, videoEffectLabel;
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/saved_style_name_prompt.dart';
 
-/// Shows the saved effect styles sheet; resolves with the style to put on the
-/// video in place of its effects, or `null` when dismissed without choosing
-/// one.
+/// Shows the effect styles sheet; resolves with the style, saved or ready-made,
+/// to put on the video in place of its effects, or `null` when dismissed
+/// without choosing one.
 ///
 /// [currentStyle] is the video's own effects, which "Save this video's
 /// effects" stores; with none, there is nothing to save.
-Future<EffectStyle?> showSavedEffectStylesSheet(
+Future<EffectStyle?> showEffectStylesSheet(
   BuildContext context, {
   required EffectStyle currentStyle,
 }) {
   return VineBottomSheet.show<EffectStyle>(
     context: context,
     title: Text(
-      context.l10n.videoEditorCaptionsSavedStylesTitle,
+      context.l10n.videoEditorEffectStylesTitle,
       style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
     ),
     buildScrollBody: (scrollController) => SavedEffectStylesSheetPage(
@@ -44,7 +46,23 @@ Future<EffectStyle?> showSavedEffectStylesSheet(
 String effectStyleSummary(BuildContext context, EffectStyle style) =>
     style.effects.map((e) => videoEffectLabel(context, e.type)).join(', ');
 
-/// Wires the sheet to the account's saved styles.
+/// The localized name of the ready-made [style].
+String readyMadeEffectStyleName(
+  BuildContext context,
+  ReadyMadeEffectStyle style,
+) => switch (style) {
+  .homeVideo => context.l10n.videoEditorEffectStyleHomeVideo,
+  .silentMovie => context.l10n.videoEditorEffectStyleSilentMovie,
+  .daydream => context.l10n.videoEditorEffectStyleDaydream,
+  .summerEvening => context.l10n.videoEditorEffectStyleSummerEvening,
+  .clubNight => context.l10n.videoEditorEffectStyleClubNight,
+  .neonRain => context.l10n.videoEditorEffectStyleNeonRain,
+  .hauntedNight => context.l10n.videoEditorEffectStyleHauntedNight,
+  .comicAction => context.l10n.videoEditorEffectStyleComicAction,
+};
+
+/// Wires the sheet to the account's saved styles and to the picture the
+/// ready-made ones are shown on.
 ///
 /// Re-keyed on the repository so an account switch mid-sheet closes the
 /// cubit that was reading the previous account's rows.
@@ -65,6 +83,9 @@ class SavedEffectStylesSheetPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repository = ref.watch(savedEffectStyleRepositoryProvider);
+    final thumbnailPath = ref.watch(
+      clipManagerProvider.select((s) => s.firstClipOrNull?.thumbnailPath),
+    );
     return BlocProvider<SavedEffectStylesCubit>(
       key: ValueKey(repository),
       create: (_) {
@@ -76,25 +97,30 @@ class SavedEffectStylesSheetPage extends ConsumerWidget {
       },
       child: SavedEffectStylesSheetView(
         currentStyle: currentStyle,
+        thumbnailPath: thumbnailPath,
         scrollController: scrollController,
       ),
     );
   }
 }
 
-/// The sheet body: the save action and the saved styles — tap to apply, drag
-/// to reorder, menu to rename or delete.
+/// The sheet body: the save action and the saved styles — tap to apply, drag to
+/// reorder, menu to rename or delete — and the ready-made styles below them.
 @visibleForTesting
 class SavedEffectStylesSheetView extends StatelessWidget {
   /// Creates the view.
   const SavedEffectStylesSheetView({
     required this.currentStyle,
+    this.thumbnailPath,
     this.scrollController,
     super.key,
   });
 
   /// The video's own effects, offered for saving.
   final EffectStyle currentStyle;
+
+  /// The picture of the video the ready-made styles are shown on.
+  final String? thumbnailPath;
 
   /// Sheet-provided controller so drag-to-resize keeps working.
   final ScrollController? scrollController;
@@ -153,6 +179,10 @@ class SavedEffectStylesSheetView extends StatelessWidget {
             hasEffects: !currentStyle.isEmpty,
             onSaveCurrent: () => _saveCurrent(context),
             onRetry: context.read<SavedEffectStylesCubit>().load,
+          ),
+          footer: _ReadyMadeStyles(
+            thumbnailPath: thumbnailPath,
+            onApply: (style) => Navigator.of(context).pop(style),
           ),
           itemCount: styles.length,
           onReorderItem: context.read<SavedEffectStylesCubit>().reorder,
@@ -256,6 +286,165 @@ class _SheetHeader extends StatelessWidget {
           else if (status == SavedEffectStylesStatus.failure)
             _LoadFailure(onRetry: onRetry),
         ],
+      ),
+    );
+  }
+}
+
+/// The ready-made styles under their heading.
+class _ReadyMadeStyles extends StatelessWidget {
+  const _ReadyMadeStyles({required this.thumbnailPath, required this.onApply});
+
+  final String? thumbnailPath;
+  final ValueChanged<EffectStyle> onApply;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            context.l10n.videoEditorEffectStylesReadyMade,
+            style: VineTheme.titleSmallFont(
+              color: context.vineColors.primaryText,
+            ),
+          ),
+        ),
+        _ReadyMadeStyleGrid(thumbnailPath: thumbnailPath, onApply: onApply),
+      ],
+    ),
+  );
+}
+
+/// The [ReadyMadeEffectStyle]s, each shown on the video's own picture, four to
+/// a row, or fewer where the longest word of a name needs the room.
+class _ReadyMadeStyleGrid extends StatelessWidget {
+  const _ReadyMadeStyleGrid({
+    required this.thumbnailPath,
+    required this.onApply,
+  });
+
+  final String? thumbnailPath;
+  final ValueChanged<EffectStyle> onApply;
+
+  static const double _spacing = 8;
+
+  /// The width of the longest word in the names, below which it would break.
+  double _longestWordWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: [
+          for (final style in ReadyMadeEffectStyle.values)
+            readyMadeEffectStyleName(context, style),
+        ].join('\n'),
+        style: _ReadyMadeStyleTile.nameStyle(context),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    )..layout();
+    final width = painter.minIntrinsicWidth;
+    painter.dispose();
+    return width;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final minWidth = _longestWordWidth(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns =
+            ((constraints.maxWidth + _spacing) / (minWidth + _spacing))
+                .floor()
+                .clamp(2, 4);
+        final width =
+            (constraints.maxWidth - _spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: _spacing,
+          runSpacing: 12,
+          children: [
+            for (final style in ReadyMadeEffectStyle.values)
+              SizedBox(
+                // A hair less, so rounding never pushes the last tile of a row
+                // onto the next.
+                width: width - 0.01,
+                child: _ReadyMadeStyleTile(
+                  style: style,
+                  thumbnailPath: thumbnailPath,
+                  onTap: () => onApply(style.style),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One ready-made style: the video's picture in that style over its name.
+class _ReadyMadeStyleTile extends StatelessWidget {
+  const _ReadyMadeStyleTile({
+    required this.style,
+    required this.thumbnailPath,
+    required this.onTap,
+  });
+
+  final ReadyMadeEffectStyle style;
+  final String? thumbnailPath;
+  final VoidCallback onTap;
+
+  /// How the name is set.
+  static TextStyle nameStyle(BuildContext context) =>
+      VineTheme.bodySmallFont(color: context.vineColors.onSurface);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    final name = readyMadeEffectStyleName(context, style);
+    final path = thumbnailPath;
+    return Semantics(
+      button: true,
+      label: context.l10n.videoEditorCaptionsSavedStyleApplySemanticLabel(name),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          spacing: 6,
+          children: [
+            AspectRatio(
+              aspectRatio: 3 / 4,
+              child: DecoratedBox(
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: colors.outlineMuted, width: 2),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: ColoredBox(
+                    color: colors.surfaceContainer,
+                    child: path == null || path.isEmpty
+                        ? const SizedBox.expand()
+                        : EffectStylePreview(path: path, style: style.style),
+                  ),
+                ),
+              ),
+            ),
+            Text(
+              name,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: nameStyle(context),
+            ),
+          ],
+        ),
       ),
     );
   }

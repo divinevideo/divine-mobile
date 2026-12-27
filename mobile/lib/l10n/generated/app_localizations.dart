@@ -20325,11 +20325,65 @@ abstract class AppLocalizations {
   /// **'Text already using this style keeps its look.'**
   String get videoEditorTitleSavedStyleDeleteConfirmMessage;
 
-  /// Tooltip and screen reader label of the effects editor button that opens the sheet of saved effect styles: combinations of video effects saved to reuse on other videos.
+  /// Title of the sheet of effect styles, and the tooltip and screen reader label of the button in the video effects editor that opens it. An effect style is a combination of video effects that goes on a video in one tap: some come with the app, others the user saved.
   ///
   /// In en, this message translates to:
-  /// **'Saved effect styles'**
-  String get videoEditorEffectStylesButtonSemanticLabel;
+  /// **'Effect styles'**
+  String get videoEditorEffectStylesTitle;
+
+  /// Heading in the effect styles sheet over the styles that come with the app, as opposed to the ones the user saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready-made'**
+  String get videoEditorEffectStylesReadyMade;
+
+  /// Name of an effect style that comes with the app: a home video taped with an old camcorder. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Home Video'**
+  String get videoEditorEffectStyleHomeVideo;
+
+  /// Name of an effect style that comes with the app: a scratched black-and-white silent film. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent Movie'**
+  String get videoEditorEffectStyleSilentMovie;
+
+  /// Name of an effect style that comes with the app: faded colors with a soft glow and discs of light. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Daydream'**
+  String get videoEditorEffectStyleDaydream;
+
+  /// Name of an effect style that comes with the app: warm late sun with fireflies. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Summer Evening'**
+  String get videoEditorEffectStyleSummerEvening;
+
+  /// Name of an effect style that comes with the app: the spots of a mirror ball and laser beams in a nightclub. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Club Night'**
+  String get videoEditorEffectStyleClubNight;
+
+  /// Name of an effect style that comes with the app: a neon city at night in the rain. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon Rain'**
+  String get videoEditorEffectStyleNeonRain;
+
+  /// Name of an effect style that comes with the app: dark and sickly green, with fog and bats. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Haunted Night'**
+  String get videoEditorEffectStyleHauntedNight;
+
+  /// Name of an effect style that comes with the app: a comic panel with speed lines. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Comic Action'**
+  String get videoEditorEffectStyleComicAction;
 
   /// Button in the saved effect styles sheet that saves every effect of the video being edited as a new style.
   ///
