@@ -2426,6 +2426,8 @@
   "libraryGallerySaveSigning": "جارٍ إضافة الإثبات إلى مقاطعك…",
   "libraryGallerySaveProgress": "{total, plural, =0{جارٍ حفظ المقطع {current} من {total}…} =1{جارٍ حفظ مقطعك…} =2{جارٍ حفظ المقطع {current} من {total}…} few{جارٍ حفظ المقطع {current} من {total}…} many{جارٍ حفظ المقطع {current} من {total}…} other{جارٍ حفظ المقطع {current} من {total}…}}",
   "libraryNoClipsYetSubtitle": "ستُظهر مقاطع الفيديو المسجّلة هنا",
+  "libraryNoSavedClipsTitle": "لا توجد مقاطع محفوظة بعد",
+  "libraryNoSavedClipsSubtitle": "ستظهر هنا مقاطع الآخرين بعد حفظها في مكتبتك.",
   "libraryNoClipsYetTitle": "لا توجد مقاطع بعد",
   "libraryNoDraftsYetSubtitle": "ستُظهر الفيديو الذي تحفظه كمسودة هنا",
   "libraryNoDraftsYetTitle": "لا توجد مسودات بعد",

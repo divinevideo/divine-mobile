@@ -3658,6 +3658,8 @@
   "libraryOpenErrorDescription": "آپ کی لائبریری کھولتے وقت کچھ غلط ہو گیا۔ آپ دوبارہ کوشش کر سکتے ہیں۔",
   "libraryNoDraftsYetTitle": "ابھی کوئی مسودہ نہیں",
   "libraryNoDraftsYetSubtitle": "جو ویڈیوز آپ مسودے میں محفوظ کریں گے وہ یہاں نظر آئیں گی",
+  "libraryNoSavedClipsTitle": "ابھی تک کوئی کلپ محفوظ نہیں ہے",
+  "libraryNoSavedClipsSubtitle": "دوسروں کے جو کلپس آپ محفوظ کریں گے وہ یہاں نظر آئیں گے۔",
   "libraryNoClipsYetTitle": "ابھی کوئی کلپ نہیں",
   "libraryNoClipsYetSubtitle": "آپ کی ریکارڈ شدہ ویڈیو کلپس یہاں نظر آئیں گی",
   "libraryDraftDeletedSnackbar": "مسودہ حذف ہو گیا",

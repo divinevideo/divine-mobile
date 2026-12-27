@@ -2436,6 +2436,8 @@
   "libraryGallerySaveSigning": "Lägger till bevis i dina klipp…",
   "libraryGallerySaveProgress": "{total, plural, =1{Sparar ditt klipp…} other{Sparar klipp {current} av {total}…}}",
   "libraryNoClipsYetSubtitle": "Dina inspelade videoklipp visas här",
+  "libraryNoSavedClipsTitle": "Inga sparade klipp än",
+  "libraryNoSavedClipsSubtitle": "Här visas klipp från andra som du sparar.",
   "libraryNoClipsYetTitle": "Inga klipp än",
   "libraryNoDraftsYetSubtitle": "Videor du sparar som utkast visas här",
   "libraryNoDraftsYetTitle": "Inga utkast än",

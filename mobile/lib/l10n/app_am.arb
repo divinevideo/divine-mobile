@@ -2897,6 +2897,8 @@
   "libraryOpenErrorDescription": "ቤተ-መጽሐፍትህን በመክፈት ላይ ሳለ የሆነ ችግር ተፈጥሯል። እንደገና መሞከር ይችላሉ።",
   "libraryNoDraftsYetTitle": "እስካሁን ምንም ረቂቅ የለም።",
   "libraryNoDraftsYetSubtitle": "እንደ ረቂቅ ያስቀመጥካቸው ቪዲዮዎች እዚህ ይታያሉ",
+  "libraryNoSavedClipsTitle": "እስካሁን የተቀመጡ ክሊፖች የሉም",
+  "libraryNoSavedClipsSubtitle": "ከሌሎች ሰዎች የሚያስቀምጧቸው ክሊፖች እዚህ ይታያሉ።",
   "libraryNoClipsYetTitle": "እስካሁን ምንም ክሊፖች የሉም",
   "libraryNoClipsYetSubtitle": "የተቀዱ የቪዲዮ ቅንጥቦችህ እዚህ ይታያሉ",
   "libraryDraftDeletedSnackbar": "ረቂቅ ተሰርዟል።",

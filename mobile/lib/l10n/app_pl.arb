@@ -2436,6 +2436,8 @@
   "libraryGallerySaveSigning": "Dodawanie dowodu do twoich klipów…",
   "libraryGallerySaveProgress": "{total, plural, =1{Zapisywanie klipu…} few{Zapisywanie klipu {current} z {total}…} many{Zapisywanie klipu {current} z {total}…} other{Zapisywanie klipu {current} z {total}…}}",
   "libraryNoClipsYetSubtitle": "Nagrane klipy wideo pojawią się tutaj",
+  "libraryNoSavedClipsTitle": "Nie masz jeszcze zapisanych klipów",
+  "libraryNoSavedClipsSubtitle": "Tutaj pojawią się klipy innych osób, które zapiszesz.",
   "libraryNoClipsYetTitle": "Brak klipów",
   "libraryNoDraftsYetSubtitle": "Wideo zapisane jako wersja robocza pojawi się tutaj",
   "libraryNoDraftsYetTitle": "Brak wersji roboczych",

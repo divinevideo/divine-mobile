@@ -2433,6 +2433,8 @@
   "libraryGallerySaveSigning": "Menambahkan bukti ke klipmu…",
   "libraryGallerySaveProgress": "{total, plural, =1{Menyimpan klipmu…} other{Menyimpan klip {current} dari {total}…}}",
   "libraryNoClipsYetSubtitle": "Klip video yang kamu rekam akan muncul di sini",
+  "libraryNoSavedClipsTitle": "Belum ada klip tersimpan",
+  "libraryNoSavedClipsSubtitle": "Klip orang lain yang kamu simpan akan muncul di sini.",
   "libraryNoClipsYetTitle": "Belum ada klip",
   "libraryNoDraftsYetSubtitle": "Video yang kamu simpan sebagai draf akan muncul di sini",
   "libraryNoDraftsYetTitle": "Belum ada draf",

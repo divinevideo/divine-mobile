@@ -8014,6 +8014,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Video bạn lưu nháp sẽ xuất hiện ở đây';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Chưa có clip nào được lưu';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Các clip của người khác mà bạn lưu sẽ xuất hiện ở đây.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Chưa có clip nào';
 
   @override

@@ -8105,6 +8105,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Video\'\'s die je als concept opslaat, verschijnen hier';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Nog geen opgeslagen clips';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Clips van anderen die je opslaat, verschijnen hier.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Nog geen clips';
 
   @override

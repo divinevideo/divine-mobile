@@ -1986,6 +1986,8 @@
   "libraryGallerySaveSigning": "클립에 증명을 추가하는 중…",
   "libraryGallerySaveProgress": "{total, plural, =1{클립을 저장하는 중…} other{클립 {total}개 중 {current}번째 저장 중…}}",
   "libraryNoClipsYetSubtitle": "녹화한 클립이 여기에 표시됩니다",
+  "libraryNoSavedClipsTitle": "아직 저장한 클립이 없어요",
+  "libraryNoSavedClipsSubtitle": "다른 사람의 클립을 저장하면 여기에 표시돼요.",
   "libraryNoClipsYetTitle": "아직 클립이 없어요",
   "libraryNoDraftsYetSubtitle": "임시 저장으로 저장한 동영상이 여기에 표시됩니다",
   "libraryNoDraftsYetTitle": "아직 임시 저장이 없어요",

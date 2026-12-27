@@ -8115,6 +8115,13 @@ class AppLocalizationsFil extends AppLocalizations {
       'Lalabas dito ang mga video na ise-save mo bilang draft';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Wala pang naka-save na clip';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Dito lalabas ang mga clip ng iba na ise-save mo.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Wala Pang Clip';
 
   @override

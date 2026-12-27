@@ -8136,6 +8136,13 @@ class AppLocalizationsBg extends AppLocalizations {
       'Видеата, които запазиш като чернова, ще се появят тук';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Все още няма запазени клипове';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Тук ще се показват клиповете на други хора, които запазваш.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Още няма клипове';
 
   @override

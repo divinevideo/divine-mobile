@@ -3658,6 +3658,8 @@
   "libraryOpenErrorDescription": "Sesuatu telah berlaku semasa membuka pustaka anda. Anda boleh cuba lagi.",
   "libraryNoDraftsYetTitle": "Belum Ada Draf",
   "libraryNoDraftsYetSubtitle": "Video yang anda simpan sebagai draf akan muncul di sini",
+  "libraryNoSavedClipsTitle": "Belum ada klip yang disimpan",
+  "libraryNoSavedClipsSubtitle": "Klip orang lain yang anda simpan akan muncul di sini.",
   "libraryNoClipsYetTitle": "Belum Ada Klip",
   "libraryNoClipsYetSubtitle": "Klip video yang anda rakam akan muncul di sini",
   "libraryDraftDeletedSnackbar": "Draf dipadam",

@@ -8145,6 +8145,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Los videos que guardes como borrador aparecerán aquí';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Todavía no guardaste ningún clip';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Acá van a aparecer los clips de otras personas que guardás.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Aún no hay clips';
 
   @override

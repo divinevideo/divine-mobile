@@ -7663,6 +7663,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get libraryNoDraftsYetSubtitle => '下書きとして保存した動画がここに表示されます';
 
   @override
+  String get libraryNoSavedClipsTitle => '保存したクリップはまだありません';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '他の人のクリップを保存すると、ここに表示されます。';
+
+  @override
   String get libraryNoClipsYetTitle => 'まだクリップがありません';
 
   @override

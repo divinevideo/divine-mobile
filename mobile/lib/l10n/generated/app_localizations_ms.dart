@@ -8063,6 +8063,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Video yang anda simpan sebagai draf akan muncul di sini';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Belum ada klip yang disimpan';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Klip orang lain yang anda simpan akan muncul di sini.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Belum Ada Klip';
 
   @override

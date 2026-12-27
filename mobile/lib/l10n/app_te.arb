@@ -4226,6 +4226,8 @@
   "libraryOpenErrorDescription": "మీ లైబ్రరీని తెరిచేటప్పుడు ఏదో తప్పు జరిగింది. మీరు మళ్లీ ప్రయత్నించవచ్చు.",
   "libraryNoDraftsYetTitle": "ఇంకా చిత్తుప్రతులు లేవు",
   "libraryNoDraftsYetSubtitle": "మీరు డ్రాఫ్ట్‌గా సేవ్ చేసిన వీడియోలు ఇక్కడ కనిపిస్తాయి",
+  "libraryNoSavedClipsTitle": "ఇంకా సేవ్ చేసిన క్లిప్‌లు లేవు",
+  "libraryNoSavedClipsSubtitle": "మీరు సేవ్ చేసిన ఇతరుల క్లిప్‌లు ఇక్కడ కనిపిస్తాయి.",
   "libraryNoClipsYetTitle": "ఇంకా క్లిప్‌లు లేవు",
   "libraryNoClipsYetSubtitle": "మీ రికార్డ్ చేసిన వీడియో క్లిప్‌లు ఇక్కడ కనిపిస్తాయి",
   "libraryDraftDeletedSnackbar": "డ్రాఫ్ట్ తొలగించబడింది",

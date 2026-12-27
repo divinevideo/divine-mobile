@@ -2444,6 +2444,8 @@
   "libraryGallerySaveSigning": "Agregando la prueba a tus clips…",
   "libraryGallerySaveProgress": "{total, plural, =1{Guardando tu clip…} many{Guardando el clip {current} de {total}…} other{Guardando el clip {current} de {total}…}}",
   "libraryNoClipsYetSubtitle": "Tus clips de video grabados aparecerán aquí",
+  "libraryNoSavedClipsTitle": "Todavía no guardaste ningún clip",
+  "libraryNoSavedClipsSubtitle": "Acá van a aparecer los clips de otras personas que guardás.",
   "libraryNoClipsYetTitle": "Aún no hay clips",
   "libraryNoDraftsYetSubtitle": "Los videos que guardes como borrador aparecerán aquí",
   "libraryNoDraftsYetTitle": "Aún no hay borradores",

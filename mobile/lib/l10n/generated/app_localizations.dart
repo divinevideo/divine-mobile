@@ -13484,6 +13484,18 @@ abstract class AppLocalizations {
   /// **'Videos you save as draft will appear here'**
   String get libraryNoDraftsYetSubtitle;
 
+  /// Title for the empty From others tab in My Library.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved clips yet'**
+  String get libraryNoSavedClipsTitle;
+
+  /// Explains that this tab contains only clips the viewer saves from other creators.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips you save from other people will appear here.'**
+  String get libraryNoSavedClipsSubtitle;
+
   /// No description provided for @libraryNoClipsYetTitle.
   ///
   /// In en, this message translates to:

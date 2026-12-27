@@ -3658,6 +3658,8 @@
   "libraryOpenErrorDescription": "打开作品库时出了点问题，你可以重试。",
   "libraryNoDraftsYetTitle": "还没有草稿",
   "libraryNoDraftsYetSubtitle": "存为草稿的视频会显示在这里",
+  "libraryNoSavedClipsTitle": "还没有保存的片段",
+  "libraryNoSavedClipsSubtitle": "你保存的其他人的片段会显示在这里。",
   "libraryNoClipsYetTitle": "还没有片段",
   "libraryNoClipsYetSubtitle": "你录制的视频片段会显示在这里",
   "libraryDraftDeletedSnackbar": "草稿已删除",

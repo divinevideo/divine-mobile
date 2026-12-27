@@ -8093,6 +8093,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'ستُظهر الفيديو الذي تحفظه كمسودة هنا';
 
   @override
+  String get libraryNoSavedClipsTitle => 'لا توجد مقاطع محفوظة بعد';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'ستظهر هنا مقاطع الآخرين بعد حفظها في مكتبتك.';
+
+  @override
   String get libraryNoClipsYetTitle => 'لا توجد مقاطع بعد';
 
   @override

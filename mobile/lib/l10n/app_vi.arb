@@ -3658,6 +3658,8 @@
   "libraryOpenErrorDescription": "Có gì đó không ổn khi mở thư viện của bạn. Bạn có thể thử lại.",
   "libraryNoDraftsYetTitle": "Chưa có bản nháp nào",
   "libraryNoDraftsYetSubtitle": "Video bạn lưu nháp sẽ xuất hiện ở đây",
+  "libraryNoSavedClipsTitle": "Chưa có clip nào được lưu",
+  "libraryNoSavedClipsSubtitle": "Các clip của người khác mà bạn lưu sẽ xuất hiện ở đây.",
   "libraryNoClipsYetTitle": "Chưa có clip nào",
   "libraryNoClipsYetSubtitle": "Các clip video bạn quay sẽ xuất hiện ở đây",
   "libraryDraftDeletedSnackbar": "Đã xóa bản nháp",

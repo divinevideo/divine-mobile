@@ -2436,6 +2436,8 @@
   "libraryGallerySaveSigning": "Ajout de la preuve à tes clips…",
   "libraryGallerySaveProgress": "{total, plural, =1{Enregistrement de ton clip…} many{Enregistrement du clip {current} sur {total}…} other{Enregistrement du clip {current} sur {total}…}}",
   "libraryNoClipsYetSubtitle": "Tes clips enregistrés apparaîtront ici",
+  "libraryNoSavedClipsTitle": "Aucun clip sauvegardé pour le moment",
+  "libraryNoSavedClipsSubtitle": "Les clips des autres que tu sauvegardes apparaîtront ici.",
   "libraryNoClipsYetTitle": "Pas encore de clips",
   "libraryNoDraftsYetSubtitle": "Les vidéos enregistrées en brouillon apparaîtront ici",
   "libraryNoDraftsYetTitle": "Pas encore de brouillons",

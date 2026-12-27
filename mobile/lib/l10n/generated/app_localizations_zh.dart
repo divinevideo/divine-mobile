@@ -7599,6 +7599,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryNoDraftsYetSubtitle => '存为草稿的视频会显示在这里';
 
   @override
+  String get libraryNoSavedClipsTitle => '还没有保存的片段';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '你保存的其他人的片段会显示在这里。';
+
+  @override
   String get libraryNoClipsYetTitle => '还没有片段';
 
   @override

@@ -8278,6 +8278,13 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీరు డ్రాఫ్ట్‌గా సేవ్ చేసిన వీడియోలు ఇక్కడ కనిపిస్తాయి';
 
   @override
+  String get libraryNoSavedClipsTitle => 'ఇంకా సేవ్ చేసిన క్లిప్‌లు లేవు';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'మీరు సేవ్ చేసిన ఇతరుల క్లిప్‌లు ఇక్కడ కనిపిస్తాయి.';
+
+  @override
   String get libraryNoClipsYetTitle => 'ఇంకా క్లిప్‌లు లేవు';
 
   @override

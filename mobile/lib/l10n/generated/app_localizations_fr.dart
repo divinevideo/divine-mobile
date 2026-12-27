@@ -8182,6 +8182,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les vidéos enregistrées en brouillon apparaîtront ici';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Aucun clip sauvegardé pour le moment';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Les clips des autres que tu sauvegardes apparaîtront ici.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Pas encore de clips';
 
   @override

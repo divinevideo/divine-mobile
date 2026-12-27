@@ -8159,6 +8159,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'I video salvati come bozza appariranno qui';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Ancora nessuna clip salvata';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Qui appariranno le clip di altre persone che salvi.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Ancora nessuna clip';
 
   @override
