@@ -30,6 +30,7 @@ class VideoMetadataEditBottomBar extends ConsumerStatefulWidget {
   const VideoMetadataEditBottomBar({
     required this.video,
     required this.initialCollaboratorPubkeys,
+    this.showListAction = true,
     this.editorBaseline,
     this.pendingThumbnailPath,
     this.onVideoUpdated,
@@ -37,6 +38,7 @@ class VideoMetadataEditBottomBar extends ConsumerStatefulWidget {
   });
 
   final VideoEvent video;
+  final bool showListAction;
   final VideoEvent? editorBaseline;
   final Set<String> initialCollaboratorPubkeys;
   final String? pendingThumbnailPath;
@@ -84,7 +86,11 @@ class _VideoMetadataEditBottomBarState
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _isPickingLists = true);
     try {
-      await showSelectListSheet(context, video: widget.video);
+      await showSelectListSheet(
+        context,
+        video: widget.video,
+        onRetry: _addToList,
+      );
     } finally {
       if (mounted) setState(() => _isPickingLists = false);
     }
@@ -279,23 +285,24 @@ class _VideoMetadataEditBottomBarState
           mainAxisSize: MainAxisSize.min,
           spacing: 10,
           children: [
-            Semantics(
-              identifier: 'add_to_list_button',
-              child: DivineButton(
-                onPressed: _isBusy
-                    ? null
-                    : () => runDetached(
-                        _addToList(),
-                        'open list picker',
-                        logName: 'VideoMetadataEditBottomBar',
-                        category: LogCategory.ui,
-                      ),
-                type: .secondary,
-                expanded: true,
-                leadingIcon: .listPlus,
-                label: context.l10n.shareSheetAddToList,
+            if (widget.showListAction)
+              Semantics(
+                identifier: 'add_to_list_button',
+                child: DivineButton(
+                  onPressed: _isBusy
+                      ? null
+                      : () => runDetached(
+                          _addToList(),
+                          'open list picker',
+                          logName: 'VideoMetadataEditBottomBar',
+                          category: LogCategory.ui,
+                        ),
+                  type: .secondary,
+                  expanded: true,
+                  leadingIcon: .listPlus,
+                  label: context.l10n.shareSheetAddToList,
+                ),
               ),
-            ),
             _EditSubtitlesButton(onTap: _editSubtitles, isBusy: _isBusy),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,

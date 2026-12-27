@@ -72,11 +72,15 @@ bool _retryInitializationFails = true;
 int _initializationAttempts = 0;
 
 class _RetryableCuratedListsState extends _FakeCuratedListsState {
+  _RetryableCuratedListsState([this.retry]);
+
+  final Future<List<CuratedList>>? retry;
+
   @override
   Future<List<CuratedList>> build() async {
     _initializationAttempts++;
     if (_retryInitializationFails) throw Exception('no relay');
-    return const [];
+    return await retry ?? const [];
   }
 }
 
@@ -868,21 +872,16 @@ void main() {
     });
 
     group('interactions', () {
-      testWidgets('Edit Video saves list membership without losing an unsaved '
-          'caption', (tester) async {
-        final favorites = list('Favorites');
-        when(() => service.pickerListsForOwner(_authorPubkey)).thenReturn([
-          favorites,
-        ]);
-        when(
-          () => service.addVideoToList(any(), any(), allowSeries: false),
-        ).thenAnswer((_) async => true);
+      Future<void> openEditor(
+        WidgetTester tester,
+        CuratedListsState Function() listsState,
+      ) async {
         await tester.pumpWidget(
           testMaterialApp(
             mockAuthService: auth,
             additionalOverrides: [
               curatedListsStateProvider.overrideWith(
-                _FakeCuratedListsState.new,
+                listsState,
               ),
               myListsWithThumbnailsProvider.overrideWith((ref) async => []),
             ],
@@ -892,6 +891,44 @@ void main() {
           ),
         );
         await tester.pump();
+      }
+
+      testWidgets('Edit Video blocks duplicate list pickers during retry', (
+        tester,
+      ) async {
+        final retry = Completer<List<CuratedList>>();
+        await openEditor(
+          tester,
+          () => _RetryableCuratedListsState(retry.future),
+        );
+        final add = find.widgetWithText(DivineButton, l10n.shareSheetAddToList);
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.listErrorLoading), findsOneWidget);
+
+        _retryInitializationFails = false;
+        await tester.tap(find.text(l10n.searchTryAgain));
+        await tester.pumpAndSettle();
+        expect(tester.widget<DivineButton>(add).onPressed, isNull);
+        retry.complete([]);
+        await tester.pumpAndSettle();
+        expect(find.byType(SelectListSheetBody), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(tester.widget<DivineButton>(add).onPressed, isNotNull);
+      });
+
+      testWidgets('Edit Video saves list membership without losing an unsaved '
+          'caption', (tester) async {
+        final favorites = list('Favorites');
+        when(() => service.pickerListsForOwner(_authorPubkey)).thenReturn([
+          favorites,
+        ]);
+        when(
+          () => service.addVideoToList(any(), any(), allowSeries: false),
+        ).thenAnswer((_) async => true);
+        await openEditor(tester, _FakeCuratedListsState.new);
         await tester.enterText(
           find.descendant(
             of: find.byType(VideoMetadataCaptionField),
