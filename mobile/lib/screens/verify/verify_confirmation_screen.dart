@@ -45,9 +45,13 @@ class VerifyConfirmationPage extends ConsumerWidget {
         readConfirmationAccess: readAccess,
         checkConfirmationAccess: checkAccess,
       ),
-      child: VerifyConfirmationView(
-        storeBillingAvailable: storeBillingAvailable,
-        onPurchased: () => ref.invalidate(ownConfirmationAccessProvider),
+      child: BlocListener<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
+        // A restore or recheck can change access without completing checkout.
+        listenWhen: (previous, current) => previous.access != current.access,
+        listener: (_, _) => ref.invalidate(ownConfirmationAccessProvider),
+        child: VerifyConfirmationView(
+          storeBillingAvailable: storeBillingAvailable,
+        ),
       ),
     );
   }
@@ -59,17 +63,12 @@ class VerifyConfirmationView extends StatefulWidget {
   /// Creates a [VerifyConfirmationView].
   const VerifyConfirmationView({
     required this.storeBillingAvailable,
-    this.onPurchased,
     super.key,
   });
 
   /// Whether a store can bill this build. When false, the offer is replaced
   /// by a note, because no checkout can succeed here.
   final bool storeBillingAvailable;
-
-  /// Invoked when Divine Confirmation becomes active so listeners such as the
-  /// profile header refresh immediately.
-  final VoidCallback? onPurchased;
 
   @override
   State<VerifyConfirmationView> createState() => _VerifyConfirmationViewState();
@@ -92,7 +91,6 @@ class _VerifyConfirmationViewState extends State<VerifyConfirmationView> {
           previous.status != current.status &&
           current.status == ConfirmationPurchaseStatus.success,
       listener: (context, _) {
-        widget.onPurchased?.call();
         ScaffoldMessenger.of(context).showSnackBar(
           DivineSnackbarContainer.snackBar(l10n.verifyConfirmationPurchased),
         );
