@@ -94,6 +94,9 @@ class _NativePlayerHarness {
 
   /// Every volume handed to any player, in call order.
   final List<double> volumesSet = <double>[];
+
+  /// The value of every `setLooping` call to any player, in call order.
+  final List<bool> loopingSet = <bool>[];
   final surfaceActivity = <int, bool>{};
   final Map<int, List<double>> volumesByPlayer = {};
   final Map<int, int> failSetClipsAfter = <int, int>{};
@@ -145,6 +148,9 @@ class _NativePlayerHarness {
             final volume = (call.arguments as Map)['volume'] as double;
             volumesSet.add(volume);
             (volumesByPlayer[playerId] ??= []).add(volume);
+          }
+          if (call.method == 'setLooping') {
+            loopingSet.add((call.arguments as Map)['looping'] as bool);
           }
           if (call.method == 'setClips') {
             setClipsArguments.add(
@@ -9854,7 +9860,7 @@ void main() {
             expect(setLoopingIndex, greaterThanOrEqualTo(0));
             expect(setClipsIndex, greaterThan(setLoopingIndex));
             expect(playIndex, greaterThan(setClipsIndex));
-            expect(harness.countCallsForPlayer(0, 'setLooping'), equals(1));
+            expect(harness.loopingSet, equals([true]));
           } finally {
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pump();
@@ -9901,7 +9907,7 @@ void main() {
 
             expect(setLoopingIndex, greaterThanOrEqualTo(0));
             expect(setClipsIndex, greaterThan(setLoopingIndex));
-            expect(harness.countCallsForPlayer(0, 'setLooping'), equals(1));
+            expect(harness.loopingSet, equals([true]));
           } finally {
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pump();
