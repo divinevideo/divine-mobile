@@ -2602,6 +2602,8 @@
   "routeDefaultListName": "Senarai",
   "supportTitle": "Pusat Sokongan",
   "supportContactSupport": "Hubungi Sokongan",
+  "supportAppealEmailSubject": "Rayuan akaun",
+  "supportAppealEmailBody": "Sila semak semula keputusan tentang akaun saya.\n\nNama pengguna saya (pilihan)\n\nApa yang berlaku",
   "supportContactSupportSubtitle": "Mulakan perbualan atau lihat mesej lalu",
   "supportReportBug": "Laporkan Pepijat",
   "supportReportBugSubtitle": "Isu teknikal dengan apl",

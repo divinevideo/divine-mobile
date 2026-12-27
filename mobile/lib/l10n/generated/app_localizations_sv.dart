@@ -5906,6 +5906,13 @@ class AppLocalizationsSv extends AppLocalizations {
   String get supportContactSupport => 'Kontakta support';
 
   @override
+  String get supportAppealEmailSubject => 'Överklagande av kontobeslut';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Jag vill att ni omprövar beslutet om mitt konto.\n\nMitt användarnamn (valfritt)\n\nVad som hände';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Starta en konversation eller visa tidigare meddelanden';
 

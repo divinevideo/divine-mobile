@@ -2602,6 +2602,8 @@
   "routeDefaultListName": "فہرست",
   "supportTitle": "مدد کا مرکز",
   "supportContactSupport": "سپورٹ سے رابطہ کریں",
+  "supportAppealEmailSubject": "اکاؤنٹ کے فیصلے کے خلاف اپیل",
+  "supportAppealEmailBody": "براہ کرم میرے اکاؤنٹ کے بارے میں فیصلے پر دوبارہ غور کریں۔\n\nمیرا صارف نام (اختیاری)\n\nکیا ہوا",
   "supportContactSupportSubtitle": "گفتگو شروع کریں یا پرانے پیغامات دیکھیں",
   "supportReportBug": "بگ کی رپورٹ کریں",
   "supportReportBugSubtitle": "ایپ کے تکنیکی مسائل",

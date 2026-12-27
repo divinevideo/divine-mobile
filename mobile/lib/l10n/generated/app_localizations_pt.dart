@@ -5967,6 +5967,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get supportContactSupport => 'Contatar o suporte';
 
   @override
+  String get supportAppealEmailSubject => 'Recurso sobre a conta';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Peço que revisem a decisão sobre a minha conta.\n\nMeu nome de usuário (opcional)\n\nO que aconteceu';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Inicie uma conversa ou veja mensagens anteriores';
 

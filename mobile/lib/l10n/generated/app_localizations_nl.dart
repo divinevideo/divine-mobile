@@ -5935,6 +5935,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get supportContactSupport => 'Contact met support';
 
   @override
+  String get supportAppealEmailSubject => 'Bezwaar tegen accountbesluit';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Willen jullie de beslissing over mijn account herzien?\n\nMijn gebruikersnaam (optioneel)\n\nWat er is gebeurd';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Start een gesprek of bekijk eerdere berichten';
 

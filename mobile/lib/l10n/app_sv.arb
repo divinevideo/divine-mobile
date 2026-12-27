@@ -1867,6 +1867,8 @@
   "routeDefaultListName": "Lista",
   "supportTitle": "Supportcenter",
   "supportContactSupport": "Kontakta support",
+  "supportAppealEmailSubject": "Överklagande av kontobeslut",
+  "supportAppealEmailBody": "Jag vill att ni omprövar beslutet om mitt konto.\n\nMitt användarnamn (valfritt)\n\nVad som hände",
   "supportContactSupportSubtitle": "Starta en konversation eller visa tidigare meddelanden",
   "supportReportBug": "Rapportera en bugg",
   "supportReportBugSubtitle": "Tekniska problem med appen",

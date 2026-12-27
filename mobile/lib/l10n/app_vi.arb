@@ -2602,6 +2602,8 @@
   "routeDefaultListName": "Danh sách",
   "supportTitle": "Trung tâm hỗ trợ",
   "supportContactSupport": "Liên hệ hỗ trợ",
+  "supportAppealEmailSubject": "Kháng nghị về tài khoản",
+  "supportAppealEmailBody": "Vui lòng xem xét lại quyết định về tài khoản của tôi.\n\nTên người dùng của tôi (không bắt buộc)\n\nChuyện đã xảy ra",
   "supportContactSupportSubtitle": "Bắt đầu cuộc trò chuyện hoặc xem tin nhắn cũ",
   "supportReportBug": "Báo lỗi",
   "supportReportBugSubtitle": "Sự cố kỹ thuật của ứng dụng",

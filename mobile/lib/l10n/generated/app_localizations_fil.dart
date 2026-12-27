@@ -5945,6 +5945,13 @@ class AppLocalizationsFil extends AppLocalizations {
   String get supportContactSupport => 'Makipag-ugnayan sa Support';
 
   @override
+  String get supportAppealEmailSubject => 'Apela para sa account';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Pakisuri ulit ang desisyon tungkol sa account ko.\n\nUsername ko (opsyonal)\n\nAno ang nangyari';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Magsimula ng usapan o tingnan ang mga lumang mensahe';
 

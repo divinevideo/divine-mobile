@@ -5863,6 +5863,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get supportContactSupport => 'Liên hệ hỗ trợ';
 
   @override
+  String get supportAppealEmailSubject => 'Kháng nghị về tài khoản';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Vui lòng xem xét lại quyết định về tài khoản của tôi.\n\nTên người dùng của tôi (không bắt buộc)\n\nChuyện đã xảy ra';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Bắt đầu cuộc trò chuyện hoặc xem tin nhắn cũ';
 

@@ -5835,6 +5835,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get supportContactSupport => 'Hubungi Dukungan';
 
   @override
+  String get supportAppealEmailSubject => 'Banding akun';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Mohon tinjau kembali keputusan terkait akun saya.\n\nNama pengguna saya (opsional)\n\nApa yang terjadi';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Mulai percakapan atau lihat pesan sebelumnya';
 

@@ -5545,6 +5545,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get supportContactSupport => '联系客服';
 
   @override
+  String get supportAppealEmailSubject => '账号申诉';
+
+  @override
+  String get supportAppealEmailBody => '请重新审核对我账号的处理决定。\n\n我的用户名（选填）\n\n事情经过';
+
+  @override
   String get supportContactSupportSubtitle => '开始咨询或查看历史消息';
 
   @override

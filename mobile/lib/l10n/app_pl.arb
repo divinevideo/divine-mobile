@@ -1867,6 +1867,8 @@
   "routeDefaultListName": "Lista",
   "supportTitle": "Centrum pomocy",
   "supportContactSupport": "Skontaktuj się z pomocą",
+  "supportAppealEmailSubject": "Odwołanie w sprawie konta",
+  "supportAppealEmailBody": "Proszę o ponowne rozpatrzenie decyzji dotyczącej mojego konta.\n\nMoja nazwa użytkownika (opcjonalnie)\n\nCo się stało",
   "supportContactSupportSubtitle": "Zacznij rozmowę lub zobacz poprzednie wiadomości",
   "supportReportBug": "Zgłoś błąd",
   "supportReportBugSubtitle": "Problemy techniczne z aplikacją",

@@ -1857,6 +1857,8 @@
   "routeDefaultListName": "قائمة",
   "supportTitle": "مركز الدعم",
   "supportContactSupport": "التواصل مع الدعم",
+  "supportAppealEmailSubject": "اعتراض على قرار بشأن الحساب",
+  "supportAppealEmailBody": "أرجو مراجعة القرار المتعلق بحسابي.\n\nاسم المستخدم (اختياري)\n\nما حدث",
   "supportContactSupportSubtitle": "ابدأ محادثة أو اطّلع على الرسائل السابقة",
   "supportReportBug": "الإبلاغ عن خطأ",
   "supportReportBugSubtitle": "مشاكل تقنية في التطبيق",

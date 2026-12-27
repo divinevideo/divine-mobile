@@ -5899,6 +5899,13 @@ class AppLocalizationsMs extends AppLocalizations {
   String get supportContactSupport => 'Hubungi Sokongan';
 
   @override
+  String get supportAppealEmailSubject => 'Rayuan akaun';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Sila semak semula keputusan tentang akaun saya.\n\nNama pengguna saya (pilihan)\n\nApa yang berlaku';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Mulakan perbualan atau lihat mesej lalu';
 

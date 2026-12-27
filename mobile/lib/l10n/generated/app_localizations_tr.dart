@@ -5854,6 +5854,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get supportContactSupport => 'Destekle İletişime Geç';
 
   @override
+  String get supportAppealEmailSubject => 'Hesap kararına itiraz';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Hesabımla ilgili kararı yeniden değerlendirmenizi rica ediyorum.\n\nKullanıcı adım (isteğe bağlı)\n\nNe oldu';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Bir sohbet başlat veya geçmiş mesajları gör';
 

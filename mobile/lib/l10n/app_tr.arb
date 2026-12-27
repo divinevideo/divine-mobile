@@ -1864,6 +1864,8 @@
   "routeDefaultListName": "Liste",
   "supportTitle": "Destek Merkezi",
   "supportContactSupport": "Destekle İletişime Geç",
+  "supportAppealEmailSubject": "Hesap kararına itiraz",
+  "supportAppealEmailBody": "Hesabımla ilgili kararı yeniden değerlendirmenizi rica ediyorum.\n\nKullanıcı adım (isteğe bağlı)\n\nNe oldu",
   "supportContactSupportSubtitle": "Bir sohbet başlat veya geçmiş mesajları gör",
   "supportReportBug": "Hata Bildir",
   "supportReportBugSubtitle": "Uygulamayla ilgili teknik sorunlar",

@@ -2315,6 +2315,8 @@
   "routeDefaultListName": "ዝርዝር",
   "supportTitle": "የድጋፍ ማዕከል",
   "supportContactSupport": "ድጋፍን ያነጋግሩ",
+  "supportAppealEmailSubject": "የመለያ ይግባኝ",
+  "supportAppealEmailBody": "እባክዎ በመለያዬ ላይ የተሰጠውን ውሳኔ እንደገና ይመልከቱ።\n\nየተጠቃሚ ስሜ (አማራጭ)\n\nየተፈጠረው ነገር",
   "supportContactSupportSubtitle": "ውይይት ይጀምሩ ወይም ያለፉ መልዕክቶችን ይመልከቱ",
   "supportReportBug": "ሳንካ ሪፖርት አድርግ",
   "supportReportBugSubtitle": "ከመተግበሪያው ጋር ቴክኒካዊ ጉዳዮች",

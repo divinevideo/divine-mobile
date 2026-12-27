@@ -1466,6 +1466,8 @@
   "routeDefaultListName": "Listahan",
   "supportTitle": "Support Center",
   "supportContactSupport": "Makipag-ugnayan sa Support",
+  "supportAppealEmailSubject": "Apela para sa account",
+  "supportAppealEmailBody": "Pakisuri ulit ang desisyon tungkol sa account ko.\n\nUsername ko (opsyonal)\n\nAno ang nangyari",
   "supportContactSupportSubtitle": "Magsimula ng usapan o tingnan ang mga lumang mensahe",
   "supportReportBug": "Mag-report ng Bug",
   "supportReportBugSubtitle": "Mga technical issue sa app",

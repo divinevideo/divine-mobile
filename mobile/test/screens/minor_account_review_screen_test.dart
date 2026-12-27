@@ -1185,6 +1185,7 @@ void main() {
         (
           tester,
         ) async {
+          String? emailSubject;
           String? emailBody;
           await _pumpAppeal(
             tester,
@@ -1197,12 +1198,26 @@ void main() {
                   required body,
                   sharePositionOrigin,
                 }) async {
+                  emailSubject = subject;
                   emailBody = body;
                 },
           );
           await tester.tap(find.text(l10n.supportContactSupport));
           await tester.pumpAndSettle();
 
+          expect(emailSubject, l10n.supportAppealEmailSubject);
+          expect(
+            emailBody,
+            contains(l10n.supportAppealEmailBody),
+          );
+          expect(
+            emailBody,
+            isNot(contains(l10n.supportContactSupportSubtitle)),
+          );
+          expect(
+            emailBody,
+            contains(l10n.minorAccountReviewCaseId('case-navigation')),
+          );
           expect(emailBody, contains(l10n.supportCouldNotOpenMessages));
         },
       );

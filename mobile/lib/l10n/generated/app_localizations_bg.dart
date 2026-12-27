@@ -5965,6 +5965,13 @@ class AppLocalizationsBg extends AppLocalizations {
   String get supportContactSupport => 'Свържи се с поддръжката';
 
   @override
+  String get supportAppealEmailSubject => 'Обжалване на решение за акаунт';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Моля да преразгледате решението за моя акаунт.\n\nПотребителско име (по избор)\n\nКакво се случи';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Започни разговор или прегледай минали съобщения';
 

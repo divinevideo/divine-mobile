@@ -5601,6 +5601,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get supportContactSupport => '지원팀 문의';
 
   @override
+  String get supportAppealEmailSubject => '계정 이의 신청';
+
+  @override
+  String get supportAppealEmailBody =>
+      '제 계정에 대한 결정을 다시 검토해 주세요.\n\n사용자 이름(선택 사항)\n\n어떤 일이 있었는지';
+
+  @override
   String get supportContactSupportSubtitle => '대화를 시작하거나 이전 메시지를 확인해요';
 
   @override

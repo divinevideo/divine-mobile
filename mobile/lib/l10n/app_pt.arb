@@ -1867,6 +1867,8 @@
   "routeDefaultListName": "Lista",
   "supportTitle": "Central de suporte",
   "supportContactSupport": "Contatar o suporte",
+  "supportAppealEmailSubject": "Recurso sobre a conta",
+  "supportAppealEmailBody": "Peço que revisem a decisão sobre a minha conta.\n\nMeu nome de usuário (opcional)\n\nO que aconteceu",
   "supportContactSupportSubtitle": "Inicie uma conversa ou veja mensagens anteriores",
   "supportReportBug": "Reportar um bug",
   "supportReportBugSubtitle": "Problemas técnicos com o app",

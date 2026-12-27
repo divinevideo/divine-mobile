@@ -2059,6 +2059,8 @@
   "routeDefaultListName": "Списък",
   "supportTitle": "Център за поддръжка",
   "supportContactSupport": "Свържи се с поддръжката",
+  "supportAppealEmailSubject": "Обжалване на решение за акаунт",
+  "supportAppealEmailBody": "Моля да преразгледате решението за моя акаунт.\n\nПотребителско име (по избор)\n\nКакво се случи",
   "supportContactSupportSubtitle": "Започни разговор или прегледай минали съобщения",
   "supportReportBug": "Докладване за грешка",
   "supportReportBugSubtitle": "Технически проблеми с приложението",
