@@ -2436,6 +2436,8 @@
   "libraryGallerySaveSigning": "Bewijs wordt aan je clips toegevoegd…",
   "libraryGallerySaveProgress": "{total, plural, =1{Je clip wordt opgeslagen…} other{Clip {current} van {total} wordt opgeslagen…}}",
   "libraryNoClipsYetSubtitle": "Je opgenomen videoclips verschijnen hier",
+  "libraryNoSavedClipsTitle": "Nog geen opgeslagen clips",
+  "libraryNoSavedClipsSubtitle": "Clips van anderen die je opslaat, verschijnen hier.",
   "libraryNoClipsYetTitle": "Nog geen clips",
   "libraryNoDraftsYetSubtitle": "Video''s die je als concept opslaat, verschijnen hier",
   "libraryNoDraftsYetTitle": "Nog geen concepten",

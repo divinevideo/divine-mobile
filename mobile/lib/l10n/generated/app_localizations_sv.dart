@@ -8061,6 +8061,13 @@ class AppLocalizationsSv extends AppLocalizations {
       'Videor du sparar som utkast visas här';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Inga sparade klipp än';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Här visas klipp från andra som du sparar.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Inga klipp än';
 
   @override

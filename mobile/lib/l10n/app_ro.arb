@@ -2436,6 +2436,8 @@
   "libraryGallerySaveSigning": "Se adaugă dovada la clipurile tale…",
   "libraryGallerySaveProgress": "{total, plural, =1{Se salvează clipul tău…} few{Se salvează clipul {current} din {total}…} other{Se salvează clipul {current} din {total}…}}",
   "libraryNoClipsYetSubtitle": "Clipurile înregistrate apar aici",
+  "libraryNoSavedClipsTitle": "Încă nu ai clipuri salvate",
+  "libraryNoSavedClipsSubtitle": "Aici vor apărea clipurile altor persoane pe care le salvezi.",
   "libraryNoClipsYetTitle": "Încă nu ai clipuri",
   "libraryNoDraftsYetSubtitle": "Videoclipurile salvate ca ciornă apar aici",
   "libraryNoDraftsYetTitle": "Încă nu ai ciorne",

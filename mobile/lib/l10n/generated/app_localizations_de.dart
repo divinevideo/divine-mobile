@@ -8167,6 +8167,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Videos, die du als Entwurf speicherst, erscheinen hier';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Noch keine gespeicherten Clips';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Hier erscheinen die Clips von anderen, die du speicherst.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Noch keine Clips';
 
   @override

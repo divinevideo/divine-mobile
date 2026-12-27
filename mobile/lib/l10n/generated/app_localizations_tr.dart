@@ -7997,6 +7997,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Taslak olarak kaydettiğin videolar burada görünür';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Henüz kayıtlı klip yok';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Diğer kişilere ait klipleri kaydettiğinde burada görebilirsin.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Henüz klip yok';
 
   @override

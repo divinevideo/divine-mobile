@@ -2631,6 +2631,8 @@
   "libraryOpenErrorDescription": "Нещо се обърка при отварянето на библиотеката ти. Пробвай пак.",
   "libraryNoDraftsYetTitle": "Още няма чернови",
   "libraryNoDraftsYetSubtitle": "Видеата, които запазиш като чернова, ще се появят тук",
+  "libraryNoSavedClipsTitle": "Все още няма запазени клипове",
+  "libraryNoSavedClipsSubtitle": "Тук ще се показват клиповете на други хора, които запазваш.",
   "libraryNoClipsYetTitle": "Още няма клипове",
   "libraryNoClipsYetSubtitle": "Записаните ти видео клипове ще се появят тук",
   "libraryDraftDeletedSnackbar": "Черновата е изтрита",

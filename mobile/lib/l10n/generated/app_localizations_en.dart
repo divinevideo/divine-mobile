@@ -8146,6 +8146,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Videos you save as draft will appear here';
 
   @override
+  String get libraryNoSavedClipsTitle => 'No saved clips yet';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Clips you save from other people will appear here.';
+
+  @override
   String get libraryNoClipsYetTitle => 'No Clips Yet';
 
   @override

@@ -8073,6 +8073,13 @@ class AppLocalizationsUr extends AppLocalizations {
       'جو ویڈیوز آپ مسودے میں محفوظ کریں گے وہ یہاں نظر آئیں گی';
 
   @override
+  String get libraryNoSavedClipsTitle => 'ابھی تک کوئی کلپ محفوظ نہیں ہے';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'دوسروں کے جو کلپس آپ محفوظ کریں گے وہ یہاں نظر آئیں گے۔';
+
+  @override
   String get libraryNoClipsYetTitle => 'ابھی کوئی کلپ نہیں';
 
   @override

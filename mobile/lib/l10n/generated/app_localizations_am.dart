@@ -7882,6 +7882,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get libraryNoDraftsYetSubtitle => 'እንደ ረቂቅ ያስቀመጥካቸው ቪዲዮዎች እዚህ ይታያሉ';
 
   @override
+  String get libraryNoSavedClipsTitle => 'እስካሁን የተቀመጡ ክሊፖች የሉም';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => 'ከሌሎች ሰዎች የሚያስቀምጧቸው ክሊፖች እዚህ ይታያሉ።';
+
+  @override
   String get libraryNoClipsYetTitle => 'እስካሁን ምንም ክሊፖች የሉም';
 
   @override

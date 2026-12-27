@@ -1928,6 +1928,8 @@
   "libraryOpenErrorDescription": "May nangyaring problema habang binubuksan ang library mo. Pwede mong subukan ulit.",
   "libraryNoDraftsYetTitle": "Wala Pang Draft",
   "libraryNoDraftsYetSubtitle": "Lalabas dito ang mga video na ise-save mo bilang draft",
+  "libraryNoSavedClipsTitle": "Wala pang naka-save na clip",
+  "libraryNoSavedClipsSubtitle": "Dito lalabas ang mga clip ng iba na ise-save mo.",
   "libraryNoClipsYetTitle": "Wala Pang Clip",
   "libraryNoClipsYetSubtitle": "Lalabas dito ang mga na-record mong video clip",
   "libraryDraftDeletedSnackbar": "Nabura ang draft",

@@ -2436,6 +2436,8 @@
   "libraryGallerySaveSigning": "Aggiunta della prova ai tuoi clip…",
   "libraryGallerySaveProgress": "{total, plural, =1{Salvataggio del tuo clip…} many{Salvataggio del clip {current} di {total}…} other{Salvataggio del clip {current} di {total}…}}",
   "libraryNoClipsYetSubtitle": "Le clip registrate appariranno qui",
+  "libraryNoSavedClipsTitle": "Ancora nessuna clip salvata",
+  "libraryNoSavedClipsSubtitle": "Qui appariranno le clip di altre persone che salvi.",
   "libraryNoClipsYetTitle": "Ancora nessuna clip",
   "libraryNoDraftsYetSubtitle": "I video salvati come bozza appariranno qui",
   "libraryNoDraftsYetTitle": "Ancora nessuna bozza",

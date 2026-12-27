@@ -2426,6 +2426,8 @@
   "libraryGallerySaveSigning": "クリップに証明を追加しています…",
   "libraryGallerySaveProgress": "{total, plural, other{{total}件中{current}件目のクリップを保存しています…}}",
   "libraryNoClipsYetSubtitle": "録画したクリップがここに表示されます",
+  "libraryNoSavedClipsTitle": "保存したクリップはまだありません",
+  "libraryNoSavedClipsSubtitle": "他の人のクリップを保存すると、ここに表示されます。",
   "libraryNoClipsYetTitle": "まだクリップがありません",
   "libraryNoDraftsYetSubtitle": "下書きとして保存した動画がここに表示されます",
   "libraryNoDraftsYetTitle": "まだ下書きがありません",

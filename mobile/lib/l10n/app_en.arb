@@ -6347,6 +6347,14 @@
   "libraryOpenErrorDescription": "Something went wrong while opening your library. You can try again.",
   "libraryNoDraftsYetTitle": "No Drafts Yet",
   "libraryNoDraftsYetSubtitle": "Videos you save as draft will appear here",
+  "libraryNoSavedClipsTitle": "No saved clips yet",
+  "@libraryNoSavedClipsTitle": {
+    "description": "Title for the empty From others tab in My Library."
+  },
+  "libraryNoSavedClipsSubtitle": "Clips you save from other people will appear here.",
+  "@libraryNoSavedClipsSubtitle": {
+    "description": "Explains that this tab contains only clips the viewer saves from other creators."
+  },
   "libraryNoClipsYetTitle": "No Clips Yet",
   "libraryNoClipsYetSubtitle": "Your recorded video clips will appear here",
   "libraryDraftDeletedSnackbar": "Draft deleted",

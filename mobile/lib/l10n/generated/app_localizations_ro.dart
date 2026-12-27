@@ -8255,6 +8255,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Videoclipurile salvate ca ciornă apar aici';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Încă nu ai clipuri salvate';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Aici vor apărea clipurile altor persoane pe care le salvezi.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Încă nu ai clipuri';
 
   @override

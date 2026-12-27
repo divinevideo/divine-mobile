@@ -2436,6 +2436,8 @@
   "libraryGallerySaveSigning": "Adicionando a prova aos seus clipes…",
   "libraryGallerySaveProgress": "{total, plural, =1{Salvando seu clipe…} many{Salvando o clipe {current} de {total}…} other{Salvando o clipe {current} de {total}…}}",
   "libraryNoClipsYetSubtitle": "Seus clipes gravados aparecerão aqui",
+  "libraryNoSavedClipsTitle": "Nenhum clipe salvo ainda",
+  "libraryNoSavedClipsSubtitle": "Os clipes de outras pessoas que você salvar vão aparecer aqui.",
   "libraryNoClipsYetTitle": "Ainda não há clipes",
   "libraryNoDraftsYetSubtitle": "Vídeos salvos como rascunho aparecerão aqui",
   "libraryNoDraftsYetTitle": "Ainda não há rascunhos",

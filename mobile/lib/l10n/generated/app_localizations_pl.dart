@@ -8269,6 +8269,13 @@ class AppLocalizationsPl extends AppLocalizations {
       'Wideo zapisane jako wersja robocza pojawi się tutaj';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Nie masz jeszcze zapisanych klipów';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Tutaj pojawią się klipy innych osób, które zapiszesz.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Brak klipów';
 
   @override

@@ -7683,6 +7683,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get libraryNoDraftsYetSubtitle => '임시 저장으로 저장한 동영상이 여기에 표시됩니다';
 
   @override
+  String get libraryNoSavedClipsTitle => '아직 저장한 클립이 없어요';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '다른 사람의 클립을 저장하면 여기에 표시돼요.';
+
+  @override
   String get libraryNoClipsYetTitle => '아직 클립이 없어요';
 
   @override

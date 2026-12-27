@@ -2436,6 +2436,8 @@
   "libraryGallerySaveSigning": "Deine Clips bekommen ihren Nachweis…",
   "libraryGallerySaveProgress": "{total, plural, =1{Dein Clip wird gespeichert…} other{Clip {current} von {total} wird gespeichert…}}",
   "libraryNoClipsYetSubtitle": "Deine aufgenommenen Videoclips erscheinen hier",
+  "libraryNoSavedClipsTitle": "Noch keine gespeicherten Clips",
+  "libraryNoSavedClipsSubtitle": "Hier erscheinen die Clips von anderen, die du speicherst.",
   "libraryNoClipsYetTitle": "Noch keine Clips",
   "libraryNoDraftsYetSubtitle": "Videos, die du als Entwurf speicherst, erscheinen hier",
   "libraryNoDraftsYetTitle": "Noch keine Entwürfe",

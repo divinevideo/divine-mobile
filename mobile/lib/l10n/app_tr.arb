@@ -2433,6 +2433,8 @@
   "libraryGallerySaveSigning": "Kliplerine kanıt ekleniyor…",
   "libraryGallerySaveProgress": "{total, plural, =1{Klibin kaydediliyor…} other{Klip {current}/{total} kaydediliyor…}}",
   "libraryNoClipsYetSubtitle": "Kaydettiğin videolar burada görünür",
+  "libraryNoSavedClipsTitle": "Henüz kayıtlı klip yok",
+  "libraryNoSavedClipsSubtitle": "Diğer kişilere ait klipleri kaydettiğinde burada görebilirsin.",
   "libraryNoClipsYetTitle": "Henüz klip yok",
   "libraryNoDraftsYetSubtitle": "Taslak olarak kaydettiğin videolar burada görünür",
   "libraryNoDraftsYetTitle": "Henüz taslak yok",

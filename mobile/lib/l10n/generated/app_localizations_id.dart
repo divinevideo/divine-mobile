@@ -7985,6 +7985,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Video yang kamu simpan sebagai draf akan muncul di sini';
 
   @override
+  String get libraryNoSavedClipsTitle => 'Belum ada klip tersimpan';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Klip orang lain yang kamu simpan akan muncul di sini.';
+
+  @override
   String get libraryNoClipsYetTitle => 'Belum ada klip';
 
   @override
