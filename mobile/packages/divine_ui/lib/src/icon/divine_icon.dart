@@ -219,6 +219,9 @@ enum DivineIconName {
   listPlus('list_plus'),
   lockSimple('lock_simple'),
   logo('logo'),
+
+  /// A round medal with a notched ribbon for creator-awarded badges.
+  medal('medal'),
   menu('menu'),
   microphone('microphone'),
 
