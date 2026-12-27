@@ -16236,6 +16236,32 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get connectedAccountsTitle => 'Connected accounts';
+
+  @override
+  String get connectedShareDetail =>
+      'Share your videos for free. No subscription or verified profile link required.';
+
+  @override
+  String get connectedVerifyDetail =>
+      'Show which profiles you own with Divine Confirmation or a free proof post where supported.';
+
+  @override
+  String get connectedLoginTitle => 'Manage Divine sign-in';
+
+  @override
+  String get connectedLoginDetail =>
+      'Review sign-in and recovery options in your browser.';
+
+  @override
+  String get connectedSignInUnavailable =>
+      'Sign-in is unavailable here. Try again in a supported browser.';
+
+  @override
+  String get connectedProfessionalOnly =>
+      'Use an Instagram creator or business account.';
+
+  @override
   String get verifyTitle => '認証済みアカウント';
 
   @override

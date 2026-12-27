@@ -177,6 +177,26 @@ void main() {
       },
     );
 
+    testWidgets(
+      'Instagram shows professional sign-in without offering a proof post',
+      (tester) async {
+        const platform = VerifierPlatform(
+          key: 'instagram',
+          label: 'Instagram',
+          supported: true,
+          oauth: true,
+        );
+        when(() => repository.startingPlatform('instagram'))
+            .thenReturn(platform);
+        when(() => repository.platform('instagram'))
+            .thenAnswer((_) async => platform);
+        await pump(tester, platformKey: 'instagram');
+        expect(signInButton('instagram'), findsOneWidget);
+        expect(find.text(l10n.connectedProfessionalOnly), findsOneWidget);
+        expect(find.text(l10n.verifyConnectProofCta), findsNothing);
+      },
+    );
+
     const blueskyOn = VerifierPlatform(
       key: 'bluesky',
       label: 'Bluesky',

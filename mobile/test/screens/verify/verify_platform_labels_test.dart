@@ -9,7 +9,9 @@ import 'package:openvine/screens/verify/verify_platform_labels.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 /// Everything `GET /platforms` can return, per the verifier's registry.
-const _allPlatforms = [
+const _allPlatforms = <String>[..._proofPlatforms, 'instagram'];
+
+const _proofPlatforms = [
   'github',
   'twitter',
   'mastodon',
@@ -24,9 +26,9 @@ void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
 
   group('verifyProofExplainer', () {
-    test('gives every supported platform its own instructions', () {
+    test('gives every proof platform its own instructions', () {
       final seen = <String, String>{};
-      for (final platform in _allPlatforms) {
+      for (final platform in _proofPlatforms) {
         final text = verifyProofExplainer(l10n, platform);
         expect(
           text,
@@ -88,7 +90,7 @@ void main() {
 
   group('input hints', () {
     test('cover every platform that needs a proof post', () {
-      for (final platform in _allPlatforms) {
+      for (final platform in _proofPlatforms) {
         expect(
           verifyIdentityHint(platform),
           isNotEmpty,
@@ -175,7 +177,7 @@ void main() {
       // Mirrors the switch in the verifier's /auth/:platform/start.
       expect(
         VerifierPlatform.oauthPlatforms,
-        equals({'twitter', 'bluesky', 'youtube', 'tiktok'}),
+        equals({'twitter', 'bluesky', 'youtube', 'tiktok', 'instagram'}),
       );
     });
   });

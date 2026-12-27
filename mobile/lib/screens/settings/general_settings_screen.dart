@@ -29,6 +29,7 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
+import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:openvine/widgets/rounded_content_panel.dart';
 
 class GeneralSettingsScreen extends ConsumerWidget {
@@ -65,9 +66,52 @@ class GeneralSettingsScreen extends ConsumerWidget {
             constraints: const BoxConstraints(maxWidth: 600),
             child: ListView(
               children: [
-                if (showBluesky || showCrossposting)
-                  DivineSectionHeader(
-                    context.l10n.generalSettingsSectionIntegrations,
+                DivineSectionHeader(context.l10n.connectedAccountsTitle),
+                if (showCrossposting)
+                  DivineListItem(
+                    title: SettingsSearchItem.settingsCrosspostingTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.connectedShareDetail,
+                    leading: DivineIcon(
+                      icon: DivineIconName.shareNetwork,
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    trailing: DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: context.vineColors.accentBrand,
+                    ),
+                    onTap: () => context.push(CrosspostingSettingsScreen.path),
+                  ),
+                DivineListItem(
+                  title: SettingsSearchItem.verifyTitle.title(context.l10n),
+                  subtitle: context.l10n.connectedVerifyDetail,
+                  leading: DivineIcon(
+                    icon: DivineIconName.sealCheck,
+                    color: context.vineColors.onSurfaceVariant,
+                  ),
+                  trailing: DivineIcon(
+                    icon: DivineIconName.caretRight,
+                    color: context.vineColors.accentBrand,
+                  ),
+                  onTap: () => const VerifyRouteData().push<void>(context),
+                ),
+                if (showAccountCredentials)
+                  DivineListItem(
+                    title: context.l10n.connectedLoginTitle,
+                    subtitle: context.l10n.connectedLoginDetail,
+                    leading: DivineIcon(
+                      icon: DivineIconName.lockSimple,
+                      color: context.vineColors.onSurfaceVariant,
+                    ),
+                    trailing: DivineIcon(
+                      icon: DivineIconName.caretRight,
+                      color: context.vineColors.accentBrand,
+                    ),
+                    onTap: () => openExternalLink(
+                      context,
+                      'https://login.divine.video/settings/security',
+                    ),
                   ),
                 if (showBluesky)
                   DivineListItem(
@@ -84,22 +128,6 @@ class GeneralSettingsScreen extends ConsumerWidget {
                       color: context.vineColors.accentBrand,
                     ),
                     onTap: () => context.push(BlueskySettingsScreen.path),
-                  ),
-                if (showCrossposting)
-                  DivineListItem(
-                    title: SettingsSearchItem.settingsCrosspostingTitle.title(
-                      context.l10n,
-                    ),
-                    subtitle: context.l10n.settingsCrosspostingSubtitle,
-                    leading: DivineIcon(
-                      icon: DivineIconName.shareNetwork,
-                      color: context.vineColors.onSurfaceVariant,
-                    ),
-                    trailing: DivineIcon(
-                      icon: DivineIconName.caretRight,
-                      color: context.vineColors.accentBrand,
-                    ),
-                    onTap: () => context.push(CrosspostingSettingsScreen.path),
                   ),
                 DivineSectionHeader(context.l10n.generalSettingsSectionViewing),
                 const ClosedCaptionsSetting(),
@@ -141,10 +169,10 @@ class GeneralSettingsScreen extends ConsumerWidget {
                   ),
                   onTap: () => context.push(StorageManagementPage.path),
                 ),
-                DivineSectionHeader(
-                  context.l10n.generalSettingsSectionIdentity,
-                ),
                 if (showAccountCredentials) ...[
+                  DivineSectionHeader(
+                    context.l10n.generalSettingsSectionIdentity,
+                  ),
                   DivineListItem(
                     title: SettingsSearchItem.accountSettingsChangeEmail.title(
                       context.l10n,
@@ -178,19 +206,6 @@ class GeneralSettingsScreen extends ConsumerWidget {
                     onTap: () => context.push(ChangePasswordScreen.path),
                   ),
                 ],
-                DivineListItem(
-                  title: SettingsSearchItem.verifyTitle.title(context.l10n),
-                  subtitle: context.l10n.verifyIntro,
-                  leading: DivineIcon(
-                    icon: DivineIconName.sealCheck,
-                    color: context.vineColors.onSurfaceVariant,
-                  ),
-                  trailing: DivineIcon(
-                    icon: DivineIconName.caretRight,
-                    color: context.vineColors.accentBrand,
-                  ),
-                  onTap: () => const VerifyRouteData().push<void>(context),
-                ),
               ],
             ),
           ),
