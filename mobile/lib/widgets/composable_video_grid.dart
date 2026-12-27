@@ -90,7 +90,8 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
   final Widget Function()? emptyBuilder;
   final Future<void> Function()? onRefresh;
 
-  /// Called when user scrolls near the bottom to load more content.
+  /// Loads the next page: called when the viewer scrolls near the bottom and,
+  /// with [fillViewport], when the grid leaves no room to scroll.
   final Future<void> Function()? onLoadMore;
 
   /// Whether more content is currently being loaded.

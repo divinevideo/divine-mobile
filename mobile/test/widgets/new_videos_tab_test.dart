@@ -79,15 +79,15 @@ void main() {
       ).thenReturn(false);
     });
 
-    group('pages too short to scroll', () {
-      void usePhoneViewport(WidgetTester tester) {
-        tester.view
-          ..devicePixelRatio = 1
-          ..physicalSize = const Size(390, 844);
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-      }
+    void usePhoneViewport(WidgetTester tester) {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
 
+    group('pages too short to scroll', () {
       Widget tab({bool ready = true}) => testMaterialApp(
         additionalOverrides: [
           appReadyProvider.overrideWithValue(ready),
@@ -103,6 +103,7 @@ void main() {
       List<String?> stubLatest({
         required List<VideoEvent> initial,
         bool failNext = false,
+        Future<void>? initialReady,
       }) {
         final requests = <String?>[];
         when(
@@ -116,6 +117,7 @@ void main() {
           final cursor = invocation.namedArguments[#cursor] as String?;
           requests.add(cursor);
           if (cursor == null) {
+            await initialReady;
             return HomeFeedResult(
               videos: initial,
               hasMore: true,
@@ -318,17 +320,43 @@ void main() {
         expect(requests, isEmpty);
       });
 
+      testWidgets('does not load page two while page one loads', (
+        tester,
+      ) async {
+        usePhoneViewport(tester);
+        final pageOne = Completer<void>();
+        final requests = stubLatest(
+          initial: List.generate(
+            10,
+            (i) => _video('post-$i').copyWith(pubkey: 'creator-$i'),
+          ),
+          initialReady: pageOne.future,
+        );
+        // The empty grid is on screen before the app is ready.
+        await tester.pumpWidget(tab(ready: false));
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(tab());
+        await tester.pumpAndSettle();
+        pageOne.complete();
+        await tester.pumpAndSettle();
+        expect(requests, [null]);
+      });
+
       testWidgets('does not prefetch a full grid at rest', (tester) async {
         usePhoneViewport(tester);
         final requests = stubLatest(
           initial: List.generate(
-            30,
+            10,
             (i) => _video('post-$i').copyWith(pubkey: 'creator-$i'),
           ),
         );
         await tester.pumpWidget(tab());
         await tester.pumpAndSettle();
         expect(requests, [null]);
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos, hasLength(10));
       });
     });
 
@@ -539,11 +567,7 @@ void main() {
       testWidgets('fills a short New Diviners grid across multiple pages', (
         tester,
       ) async {
-        tester.view
-          ..devicePixelRatio = 1
-          ..physicalSize = const Size(390, 844);
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+        usePhoneViewport(tester);
         final requests = <String?>[];
         when(
           () => videosRepository.getNewCreatorVideos(

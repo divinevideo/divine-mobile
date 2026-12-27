@@ -137,7 +137,7 @@ class ForYouFeed extends _$ForYouFeed {
             skipCache: skipCache,
             preferredLanguages: hints.preferredLanguages,
             viewerCountry: hints.viewerCountry,
-            // The Explore grid loads more only on scroll, so a short first
+            // The For You grid loads more only on scroll, so a short first
             // page would stay short.
             readFirstPageRestInBackground: false,
           );
