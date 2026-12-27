@@ -52,6 +52,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
+import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 // Override lives in riverpod's misc barrel; flutter_riverpod does not
@@ -59,6 +60,7 @@ import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/contrast.dart';
 import '../helpers/decoded_images.dart';
 import '../helpers/large_screen_layout.dart';
 import '../helpers/semantics_nodes.dart';
@@ -233,19 +235,23 @@ void main() {
       await mockTracker.initialize();
     });
 
-    testWidgets('covers warned thumbnails in Explore', (tester) async {
+    testWidgets('covers warned thumbnails in Explore with a legible title', (
+      tester,
+    ) async {
+      final warned = testVideos.first.copyWith(
+        warnLabels: ['violence'],
+        dimensions: '1280x720',
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: _gridOverrides(mockTracker),
           child: MaterialApp(
+            theme: VineTheme.lightTheme,
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: ComposableVideoGrid(
-                videos: [
-                  testVideos.first.copyWith(warnLabels: ['violence']),
-                  testVideos.last,
-                ],
+                videos: [warned, testVideos.last],
                 onVideoTap: (videos, index, _) {},
               ),
             ),
@@ -259,6 +265,18 @@ void main() {
             .video
             .id,
         testVideos.last.id,
+      );
+      final preview = find.byWidgetPredicate(
+        (widget) => widget is VideoGridPreview && widget.video == warned,
+      );
+      expect(tester.getSize(preview).aspectRatio, closeTo(16 / 9, 0.01));
+      final cover = tester.widget<ColoredBox>(
+        find.descendant(of: preview, matching: find.byType(ColoredBox)),
+      );
+      final title = tester.widget<Text>(find.text(warned.title!));
+      expect(
+        contrastRatio(title.style!.color!, cover.color),
+        greaterThanOrEqualTo(4.5),
       );
     });
 

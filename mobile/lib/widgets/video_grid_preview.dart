@@ -58,7 +58,8 @@ class _CoveredThumbnail extends StatelessWidget {
     return AspectRatio(
       aspectRatio: VideoThumbnailWidget.gridAspectRatio(video),
       child: ColoredBox(
-        color: context.vineColors.surfaceContainer,
+        // The white labels and badges above the cover are fixed media chrome.
+        color: VineTheme.neutral10,
         child: Center(
           child: Semantics(
             label: labels.isEmpty
@@ -66,9 +67,9 @@ class _CoveredThumbnail extends StatelessWidget {
                 : labels
                       .map((label) => humanizeContentLabel(context, label))
                       .join(', '),
-            child: DivineIcon(
+            child: const DivineIcon(
               icon: DivineIconName.eyeSlash,
-              color: context.vineColors.secondaryText,
+              color: VineTheme.secondaryText,
             ),
           ),
         ),
