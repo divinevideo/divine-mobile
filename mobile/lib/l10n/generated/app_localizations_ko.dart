@@ -615,6 +615,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileShareFailed => '프로필을 공유하지 못했어요. 다시 시도해보세요.';
 
   @override
+  String get profileShowLessForYou => '추천에서 이 계정의 영상 줄이기';
+
+  @override
+  String get profileRestoreForYou => '추천에서 이 계정의 영상 빈도 복원하기';
+
+  @override
   String get profileCopyPublicKey => '공개 키 복사 (npub)';
 
   @override

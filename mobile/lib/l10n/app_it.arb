@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "Impossibile condividere il profilo. Riprova.",
+  "profileShowLessForYou": "Mostra meno video di questo account in Per te",
+  "profileRestoreForYou": "Ripristina questo account in Per te",
   "profileCopyPublicKey": "Copia chiave pubblica (npub)",
   "profileGetEmbedCode": "Ottieni codice embed",
   "profilePublicKeyCopied": "Chiave pubblica copiata negli appunti",

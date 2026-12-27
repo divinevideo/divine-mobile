@@ -708,6 +708,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile condividere il profilo. Riprova.';
 
   @override
+  String get profileShowLessForYou =>
+      'Mostra meno video di questo account in Per te';
+
+  @override
+  String get profileRestoreForYou => 'Ripristina questo account in Per te';
+
+  @override
   String get profileCopyPublicKey => 'Copia chiave pubblica (npub)';
 
   @override

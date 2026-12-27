@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "Nie udało się udostępnić profilu. Spróbuj ponownie.",
+  "profileShowLessForYou": "Pokazuj mniej filmów z tego konta w sekcji Dla ciebie",
+  "profileRestoreForYou": "Przywróć to konto w sekcji Dla ciebie",
   "profileCopyPublicKey": "Skopiuj klucz publiczny (npub)",
   "profileGetEmbedCode": "Pobierz kod do osadzenia",
   "profilePublicKeyCopied": "Klucz publiczny skopiowany do schowka",

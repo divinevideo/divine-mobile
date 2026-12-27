@@ -19,6 +19,7 @@ import 'package:openvine/blocs/video_feed/home_feed_cache.dart';
 import 'package:openvine/blocs/video_feed/home_feed_resume_manager.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/repositories/onboarding_tutorial_feed.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/feed_mode_persistence.dart';
@@ -1544,6 +1545,13 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       }
       if (source.type == VideoFeedSourceType.newVideos) {
         updatedVideos = filterNewFeedVideos(updatedVideos);
+      } else if (source.type == VideoFeedSourceType.forYou) {
+        updatedVideos = ForYouCreatorPreferences.applyToPage(
+          updatedVideos,
+          _sharedPreferences,
+          _userPubkey,
+          keepPrefix: updatedExisting.length,
+        );
       }
       final addedUniqueVideos = updatedVideos.length > updatedExisting.length;
 
@@ -2470,9 +2478,17 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         if (!canEmit()) return;
       }
 
-      final validVideos = _withoutRemovedVideos(result.videos)
+      var validVideos = _withoutRemovedVideos(result.videos)
           .where((v) => v.videoUrl != null && v.isSupportedOnCurrentPlatform)
           .toList();
+
+      if (source.type == VideoFeedSourceType.forYou) {
+        validVideos = ForYouCreatorPreferences.applyToPage(
+          validVideos,
+          _sharedPreferences,
+          _userPubkey,
+        );
+      }
 
       _lastRefreshedAt = DateTime.now();
 

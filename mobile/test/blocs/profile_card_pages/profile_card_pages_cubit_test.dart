@@ -4,17 +4,24 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/blocs/profile_card_pages/profile_card_pages_cubit.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 void main() {
   group(ProfileCardPagesCubit, () {
     const menu = ProfileCardPagesState(
       page: ProfileCardPage.menu,
       isFollowing: true,
+      forYouCreator: syntheticTestPubkey,
     );
     const confirmation = ProfileCardPagesState(
       page: ProfileCardPage.confirmation,
       isFollowing: true,
+      forYouCreator: syntheticTestPubkey,
     );
-    const card = ProfileCardPagesState(isFollowing: true);
+    const card = ProfileCardPagesState(
+      isFollowing: true,
+      forYouCreator: syntheticTestPubkey,
+    );
 
     group('menuOpened', () {
       blocTest<ProfileCardPagesCubit, ProfileCardPagesState>(
@@ -47,7 +54,11 @@ void main() {
         'goes back one page at a time, keeping what the menu opened with',
         build: ProfileCardPagesCubit.new,
         act: (pages) => pages
-          ..menuOpened(isFollowing: true, isBlocked: false)
+          ..menuOpened(
+            isFollowing: true,
+            isBlocked: false,
+            forYouCreator: syntheticTestPubkey,
+          )
           ..confirmationOpened()
           ..wentBack()
           ..wentBack(),
@@ -67,7 +78,11 @@ void main() {
         'returns from the confirmation straight to the card',
         build: ProfileCardPagesCubit.new,
         act: (pages) => pages
-          ..menuOpened(isFollowing: true, isBlocked: false)
+          ..menuOpened(
+            isFollowing: true,
+            isBlocked: false,
+            forYouCreator: syntheticTestPubkey,
+          )
           ..confirmationOpened()
           ..cardShown(),
         expect: () => const [menu, confirmation, card],

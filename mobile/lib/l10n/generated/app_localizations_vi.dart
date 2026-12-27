@@ -669,6 +669,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profileShareFailed => 'Không thể chia sẻ hồ sơ. Vui lòng thử lại.';
 
   @override
+  String get profileShowLessForYou =>
+      'Giảm video của tài khoản này trong Dành cho bạn';
+
+  @override
+  String get profileRestoreForYou =>
+      'Hiển thị lại tài khoản này như trước trong Dành cho bạn';
+
+  @override
   String get profileCopyPublicKey => 'Sao chép khóa công khai (npub)';
 
   @override

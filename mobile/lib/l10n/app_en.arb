@@ -507,6 +507,14 @@
     }
   },
   "profileShareFailed": "Failed to share profile. Please try again.",
+  "profileShowLessForYou": "Show less from this creator in For You",
+  "@profileShowLessForYou": {
+    "description": "Profile menu action to see fewer recommendations from this creator."
+  },
+  "profileRestoreForYou": "Restore this creator in For You",
+  "@profileRestoreForYou": {
+    "description": "Undo the local For You preference and restore the usual frequency."
+  },
   "profileCopyPublicKey": "Copy public key (npub)",
   "profileGetEmbedCode": "Get embed code",
   "profilePublicKeyCopied": "Public key copied to clipboard",

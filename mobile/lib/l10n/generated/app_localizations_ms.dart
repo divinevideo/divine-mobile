@@ -667,6 +667,14 @@ class AppLocalizationsMs extends AppLocalizations {
   String get profileShareFailed => 'Gagal berkongsi profil. Sila cuba lagi.';
 
   @override
+  String get profileShowLessForYou =>
+      'Kurangkan video daripada akaun ini dalam Untuk Anda';
+
+  @override
+  String get profileRestoreForYou =>
+      'Paparkan semula akaun ini seperti biasa dalam Untuk Anda';
+
+  @override
   String get profileCopyPublicKey => 'Salin kunci awam (npub)';
 
   @override

@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "تعذّرت مشاركة الملف الشخصي. يرجى المحاولة مرّة أخرى.",
+  "profileShowLessForYou": "عرض مقاطع أقل من هذا الحساب في «لك»",
+  "profileRestoreForYou": "إعادة عرض هذا الحساب كالمعتاد في «لك»",
   "profileCopyPublicKey": "نسخ المفتاح العام (npub)",
   "profileGetEmbedCode": "الحصول على كود التضمين",
   "profilePublicKeyCopied": "تم نسخ المفتاح العام إلى الحافظة",

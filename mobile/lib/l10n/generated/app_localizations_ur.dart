@@ -701,6 +701,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'پروفائل شیئر نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔';
 
   @override
+  String get profileShowLessForYou =>
+      'آپ کے لیے میں اس اکاؤنٹ کی کم ویڈیوز دکھائیں';
+
+  @override
+  String get profileRestoreForYou =>
+      'آپ کے لیے میں اس اکاؤنٹ کی ویڈیوز پہلے کی طرح دکھائیں';
+
+  @override
   String get profileCopyPublicKey => 'عوامی کلید (npub) کاپی کریں';
 
   @override

@@ -375,6 +375,8 @@
     }
   },
   "profileShareFailed": "Gagal berkongsi profil. Sila cuba lagi.",
+  "profileShowLessForYou": "Kurangkan video daripada akaun ini dalam Untuk Anda",
+  "profileRestoreForYou": "Paparkan semula akaun ini seperti biasa dalam Untuk Anda",
   "profileCopyPublicKey": "Salin kunci awam (npub)",
   "profileGetEmbedCode": "Dapatkan kod terbenam",
   "profilePublicKeyCopied": "Kunci awam disalin ke papan klip",

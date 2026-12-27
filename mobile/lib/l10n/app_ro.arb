@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "Nu am putut partaja profilul. Încearcă din nou.",
+  "profileShowLessForYou": "Arată mai puține clipuri din acest cont în Pentru tine",
+  "profileRestoreForYou": "Restabilește acest cont în Pentru tine",
   "profileCopyPublicKey": "Copiază cheia publică (npub)",
   "profileGetEmbedCode": "Obține codul de încorporare",
   "profilePublicKeyCopied": "Cheia publică a fost copiată",

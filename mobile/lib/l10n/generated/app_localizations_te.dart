@@ -707,6 +707,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'ప్రొఫైల్‌ను భాగస్వామ్యం చేయడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get profileShowLessForYou =>
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను తగ్గించండి';
+
+  @override
+  String get profileRestoreForYou =>
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను మునుపటిలా చూపించండి';
+
+  @override
   String get profileCopyPublicKey => 'పబ్లిక్ కీని కాపీ చేయండి (npub)';
 
   @override

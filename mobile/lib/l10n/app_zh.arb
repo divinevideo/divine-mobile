@@ -375,6 +375,8 @@
     }
   },
   "profileShareFailed": "分享主页失败，请重试。",
+  "profileShowLessForYou": "在“为你推荐”中减少这位创作者的视频",
+  "profileRestoreForYou": "在“为你推荐”中恢复这位创作者的视频推荐频率",
   "profileCopyPublicKey": "复制公钥（npub）",
   "profileGetEmbedCode": "获取嵌入代码",
   "profilePublicKeyCopied": "公钥已复制到剪贴板",

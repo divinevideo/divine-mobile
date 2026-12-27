@@ -701,6 +701,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Profiel delen mislukt. Probeer het opnieuw.';
 
   @override
+  String get profileShowLessForYou =>
+      'Minder van dit account tonen in Voor jou';
+
+  @override
+  String get profileRestoreForYou =>
+      'Dit account weer normaal tonen in Voor jou';
+
+  @override
   String get profileCopyPublicKey => 'Publieke sleutel kopiëren (npub)';
 
   @override

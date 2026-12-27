@@ -1204,6 +1204,18 @@ abstract class AppLocalizations {
   /// **'Failed to share profile. Please try again.'**
   String get profileShareFailed;
 
+  /// Profile menu action to see fewer recommendations from this creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less from this creator in For You'**
+  String get profileShowLessForYou;
+
+  /// Undo the local For You preference and restore the usual frequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this creator in For You'**
+  String get profileRestoreForYou;
+
   /// No description provided for @profileCopyPublicKey.
   ///
   /// In en, this message translates to:

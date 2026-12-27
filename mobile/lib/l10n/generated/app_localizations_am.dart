@@ -693,6 +693,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get profileShareFailed => 'መገለጫን ማጋራት አልተሳካም። እባክህ እንደገና ሞክር።';
 
   @override
+  String get profileShowLessForYou => 'በ«ለእርስዎ» ውስጥ ከዚህ መለያ ያነሱ ቪዲዮዎችን ያሳዩ';
+
+  @override
+  String get profileRestoreForYou => 'ይህን መለያ በ«ለእርስዎ» ውስጥ እንደበፊቱ ያሳዩ';
+
+  @override
   String get profileCopyPublicKey => 'የህዝብ ቁልፍ ቅዳ (npub)';
 
   @override

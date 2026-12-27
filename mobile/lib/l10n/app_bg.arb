@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "Не успяхме да споделим профила. Опитай пак.",
+  "profileShowLessForYou": "По-малко клипове от този профил в „За теб“",
+  "profileRestoreForYou": "Възстановяване на този профил в „За теб“",
   "profileCopyPublicKey": "Копирай публичния ключ (npub)",
   "profileGetEmbedCode": "Вземи код за вграждане",
   "profilePublicKeyCopied": "Публичният ключ е копиран",

@@ -708,6 +708,13 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не успяхме да споделим профила. Опитай пак.';
 
   @override
+  String get profileShowLessForYou =>
+      'По-малко клипове от този профил в „За теб“';
+
+  @override
+  String get profileRestoreForYou => 'Възстановяване на този профил в „За теб“';
+
+  @override
   String get profileCopyPublicKey => 'Копирай публичния ключ (npub)';
 
   @override

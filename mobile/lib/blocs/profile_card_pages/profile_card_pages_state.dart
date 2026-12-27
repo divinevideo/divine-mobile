@@ -19,6 +19,7 @@ class ProfileCardPagesState extends Equatable {
     this.page = ProfileCardPage.card,
     this.isFollowing = false,
     this.isBlocked = false,
+    this.forYouCreator,
   });
 
   /// The page showing.
@@ -30,14 +31,18 @@ class ProfileCardPagesState extends Equatable {
   /// Whether the viewer had blocked the person when the menu opened.
   final bool isBlocked;
 
+  /// The creator that the menu's For You row is about, or null for no row.
+  final String? forYouCreator;
+
   /// Copies the state onto another [page].
   ProfileCardPagesState copyWith({ProfileCardPage? page}) =>
       ProfileCardPagesState(
         page: page ?? this.page,
         isFollowing: isFollowing,
         isBlocked: isBlocked,
+        forYouCreator: forYouCreator,
       );
 
   @override
-  List<Object?> get props => [page, isFollowing, isBlocked];
+  List<Object?> get props => [page, isFollowing, isBlocked, forYouCreator];
 }
