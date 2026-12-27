@@ -110,13 +110,15 @@ class _VideoInteractionsRepostSettled extends VideoInteractionsEvent {
   const _VideoInteractionsRepostSettled({
     required this.outcome,
     required this.wasPendingDelta,
+    required this.revision,
   });
 
   final _RepostSettleOutcome outcome;
   final int wasPendingDelta;
+  final int revision;
 
   @override
-  List<Object?> get props => [outcome, wasPendingDelta];
+  List<Object?> get props => [outcome, wasPendingDelta, revision];
 }
 
 /// Outcome of a fire-and-forget like publish.

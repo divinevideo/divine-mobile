@@ -2783,6 +2783,46 @@ void main() {
       expect(bloc.state.likeCount, equals(11));
     });
 
+    group('overlapping repost taps', () {
+      test('return to the server count when the last publish fails', () async {
+        final publishes = [
+          Completer<bool>(),
+          Completer<bool>(),
+          Completer<bool>(),
+        ];
+        var call = 0;
+        when(
+          () => mockRepostsRepository.toggleRepost(
+            addressableId: testAddressableId,
+            originalAuthorPubkey: testAuthorPubkey,
+            eventId: testEventId,
+          ),
+        ).thenAnswer((_) => publishes[call++].future);
+
+        final bloc = createBloc(
+          addressableId: testAddressableId,
+          initialRepostCount: 5,
+        );
+        addTearDown(bloc.close);
+        for (var tap = 0; tap < publishes.length; tap++) {
+          bloc.add(const VideoInteractionsRepostToggled());
+          await pumpEventQueue();
+        }
+        expect(call, equals(3));
+        expect(bloc.state.repostCount, equals(6));
+
+        publishes[0].complete(true);
+        await pumpEventQueue();
+        publishes[1].complete(false);
+        await pumpEventQueue();
+        publishes[2].completeError(Exception('relay write failed'));
+        await pumpEventQueue();
+
+        expect(bloc.state.isReposted, isFalse);
+        expect(bloc.state.repostCount, equals(5));
+      });
+    });
+
     group('viewer state changing during the initial fetch', () {
       late Completer<int?> likeCount;
       late Completer<int?> repostCount;

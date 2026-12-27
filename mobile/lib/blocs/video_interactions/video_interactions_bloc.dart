@@ -99,6 +99,7 @@ class VideoInteractionsBloc
 
   final String _eventId;
   int _likeToggleRevision = 0;
+  int _repostToggleRevision = 0;
   final String _authorPubkey;
   final LikesRepository _likesRepository;
   final CommentsRepository _commentsRepository;
@@ -657,6 +658,7 @@ class VideoInteractionsBloc
     _repostServerBaseline = baseline;
     final optimisticReposted = !wasReposted;
     _repostPendingDelta = wasPendingDelta + (optimisticReposted ? 1 : -1);
+    final revision = ++_repostToggleRevision;
 
     emit(
       state.copyWith(
@@ -671,6 +673,7 @@ class VideoInteractionsBloc
         optimisticReposted: optimisticReposted,
         wasReposted: wasReposted,
         wasPendingDelta: wasPendingDelta,
+        revision: revision,
       ),
     );
   }
@@ -680,6 +683,7 @@ class VideoInteractionsBloc
     required bool optimisticReposted,
     required bool wasReposted,
     required int wasPendingDelta,
+    required int revision,
   }) async {
     _RepostSettleOutcome outcome;
     try {
@@ -721,6 +725,7 @@ class VideoInteractionsBloc
       _VideoInteractionsRepostSettled(
         outcome: outcome,
         wasPendingDelta: wasPendingDelta,
+        revision: revision,
       ),
     );
   }
@@ -729,6 +734,7 @@ class VideoInteractionsBloc
     _VideoInteractionsRepostSettled event,
     Emitter<VideoInteractionsState> emit,
   ) {
+    if (event.revision != _repostToggleRevision) return;
     switch (event.outcome) {
       case _RepostSettleConfirmed():
         _repostConfirmedDelta += _repostPendingDelta;
