@@ -1622,7 +1622,7 @@ class DmRepository {
   /// instead of 2×N sequential single-row lookups.
   final List<({Event event, _LiveCatchUp? deferWireTo, Completer<void> done})>
   _pendingLiveGiftWraps = [];
-  Timer? _liveGiftWrapFlushTimer;
+  bool _liveGiftWrapFlushScheduled = false;
   static const int _liveGiftWrapBatchMax = 64;
 
   /// Rooms holding a reply to a message [_roomsAwaitingOwner] does not have
@@ -4292,8 +4292,7 @@ class DmRepository {
   }
 
   void _clearPendingLiveGiftWraps() {
-    _liveGiftWrapFlushTimer?.cancel();
-    _liveGiftWrapFlushTimer = null;
+    _liveGiftWrapFlushScheduled = false;
     if (_pendingLiveGiftWraps.isEmpty) return;
     final dropped = List.of(_pendingLiveGiftWraps);
     _pendingLiveGiftWraps.clear();
@@ -4312,17 +4311,15 @@ class DmRepository {
       deferWireTo: deferWireTo,
       done: done,
     ));
-    // Defer to the next event-loop turn (Duration.zero) so every wrap in a
-    // single broadcast/WebSocket burst lands in the queue before dedup runs.
-    _liveGiftWrapFlushTimer ??= Timer(
-      Duration.zero,
-      _flushPendingLiveGiftWraps,
-    );
+    if (!_liveGiftWrapFlushScheduled) {
+      _liveGiftWrapFlushScheduled = true;
+      scheduleMicrotask(_flushPendingLiveGiftWraps);
+    }
     return done.future;
   }
 
   void _flushPendingLiveGiftWraps() {
-    _liveGiftWrapFlushTimer = null;
+    _liveGiftWrapFlushScheduled = false;
     if (_pendingLiveGiftWraps.isEmpty) return;
     final gen = _resetGeneration;
     final ownerPubkey = _userPubkey;

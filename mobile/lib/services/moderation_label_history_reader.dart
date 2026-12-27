@@ -56,11 +56,13 @@ class ModerationLabelHistoryReader {
            requireAllRelaysSettled: true,
            preserveAllPageEvents: true,
          ),
-         readPageWithPriority: (filters, priority) => client.readEvents(
-           filters,
-           requireAllRelaysSettled: true,
-           preserveAllPageEvents: true,
-           priority: priority,
+         readPageWithPriority: (filters, priority) => runWithNostrQueryPriority(
+           priority,
+           () => client.readEvents(
+             filters,
+             requireAllRelaysSettled: true,
+             preserveAllPageEvents: true,
+           ),
          ),
          pageSize: pageSize,
          maxPages: maxPages,
