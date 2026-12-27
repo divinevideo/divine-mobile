@@ -47,7 +47,7 @@ download() {
 }
 
 sudo python3 "$(dirname "${BASH_SOURCE[0]}")/use_ubuntu_archive_mirror.py" \
-  "$sources" "$mirror_list"
+  --mirror-list "$mirror_list" "$sources"
 
 for (( attempt = 1; attempt <= max_attempts; attempt++ )); do
   if (( attempt == max_attempts )); then

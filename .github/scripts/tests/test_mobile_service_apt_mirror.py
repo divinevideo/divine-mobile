@@ -50,8 +50,13 @@ if args[0] == 'timeout':
 if args[0] != 'apt-get':
     raise SystemExit('Unexpected privileged command: ' + repr(args))
 
+sources = Path(paths['/etc/apt/sources.list.d/ubuntu.sources']).read_text()
+uri = next(line.split()[1] for line in sources.splitlines() if line.startswith('URIs:'))
 mirrors = Path(paths['/etc/apt/apt-mirrors.txt']).read_text()
-mirror = mirrors.split()[0]
+mirror = uri
+if uri.startswith('mirror+file:'):
+    path = uri.removeprefix('mirror+file:')
+    mirror = Path(paths.get(path, path)).read_text().split()[0]
 if 'update' in args:
     step = 'update'
 elif '--download-only' in args:
@@ -63,7 +68,7 @@ with open(os.environ['FAKE_APT_LOG'], 'a') as log:
         'step': step, 'mirror': mirror, 'args': args,
         'limit': limit, 'kill_after': kill_after,
         'mirrors': mirrors,
-        'sources': Path(paths['/etc/apt/sources.list.d/ubuntu.sources']).read_text(),
+        'sources': sources,
     }) + '\n')
 results = json.loads(os.environ['FAKE_APT_RESULTS'])
 raise SystemExit(results.get(mirror, {}).get(step, 0))
@@ -287,17 +292,27 @@ class MobileServiceAptMirrorTest(AptInstallTestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         return calls[0]
 
-    def test_setup_routes_ec2_downloads_before_apt_update(self):
-        update = self.first_update(
-            first_mirror="http://us-east-2.ec2.archive.ubuntu.com/ubuntu/",
-            source_uri="http://us-east-2.ec2.archive.ubuntu.com/ubuntu",
-        )
-        self.assertEqual(update["sources"],
-                         "Types: deb\n"
-                         "URIs: https://archive.ubuntu.com/ubuntu/\n"
-                         "Suites: noble noble-updates noble-backports\n"
-                         "Components: main restricted universe multiverse\n"
-                         "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n")
+    def test_direct_sources_switch_mirrors_after_timeout(self):
+        ec2 = "http://us-east-2.ec2.archive.ubuntu.com/ubuntu/"
+        for source, first, second in (
+            (ec2, ARCHIVE, AZURE), (ARCHIVE, ARCHIVE, AZURE), (AZURE, AZURE, ARCHIVE)
+        ):
+            with self.subTest(source=source):
+                self.log.unlink(missing_ok=True)
+                self.write_runner(first_mirror=source, source_uri=source.rstrip("/"))
+                run, calls = self.run_shell(
+                    "bash ../.github/scripts/install_apt_packages.sh clang",
+                    results={first: {"download": 124}})
+
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual([c["mirror"] for c in calls if c["step"] == "download"],
+                                 [first, second])
+                self.assertEqual(calls[0]["sources"],
+                                 "Types: deb\n"
+                                 f"URIs: mirror+file:{self.mirrors}\n"
+                                 "Suites: noble noble-updates noble-backports\n"
+                                 "Components: main restricted universe multiverse\n"
+                                 "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n")
 
     def test_setup_routes_github_mirror_list_before_apt_update(self):
         update = self.first_update(
