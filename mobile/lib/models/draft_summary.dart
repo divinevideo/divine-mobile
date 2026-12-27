@@ -71,7 +71,10 @@ class DraftSummary extends Equatable {
       clipCount > 0 &&
       publishStatus == PublishStatus.draft;
 
-  bool get canPost => clipCount > 0 && publishStatus != PublishStatus.published;
+  bool get isLocalOnly => publishStatus == PublishStatus.localOnly;
+
+  bool get canPost =>
+      clipCount > 0 && !isLocalOnly && publishStatus != PublishStatus.published;
 
   @override
   List<Object?> get props => [

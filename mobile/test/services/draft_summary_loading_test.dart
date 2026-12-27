@@ -16,6 +16,7 @@ import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/library_backup_service.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -106,6 +107,49 @@ void main() {
         hashtags: {'travel'},
         selectedApproach: 'video',
       );
+
+      test('local recordings reopen in the library without a path to sharing or backup', () async {
+        final kept = makeDraft('local')
+            .copyWith(publishStatus: PublishStatus.localOnly);
+        await service.saveDraft(kept);
+        final reopened = DraftStorageService(
+          draftsDao: db.draftsDao,
+          clipsDao: db.clipsDao,
+          ownerPubkey: owner,
+        );
+        final summary = (await reopened.getDraftSummaries()).single;
+        expect(summary.id, kept.id);
+        expect(summary.isLocalOnly, isTrue);
+        expect(summary.canPost, isFalse);
+        expect(summary.canAddToSeries, isFalse);
+        expect(
+          (await reopened.getValidatedDraftById(kept.id))!.isLocalOnly,
+          isTrue,
+        );
+        expect(await reopened.addToSeries({kept.id}, selection), isFalse);
+        expect(
+          await reopened.getDraftsByPublishStatuses(
+            LibraryBackupService.backedUpStatuses,
+          ),
+          isEmpty,
+        );
+
+        final library = DraftsLibraryBloc(draftStorageService: reopened);
+        addTearDown(library.close);
+        expect(await library.loadDraftForPost(kept.id), isNull);
+        expect(await library.loadDraftForShare(kept.id), isNull);
+
+        final picker = DraftsLibraryBloc(
+          draftStorageService: reopened,
+          onlyShareable: true,
+        );
+        addTearDown(picker.close);
+        final loaded = picker.stream
+            .where((s) => s is DraftsLibraryLoaded)
+            .first;
+        picker.add(const DraftsLibraryLoadRequested());
+        expect((await loaded as DraftsLibraryLoaded).drafts, isEmpty);
+      });
 
       test('a minute without a list cannot join an unrelated series', () async {
         final minute = makeDraft('minute').copyWith(

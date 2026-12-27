@@ -15128,6 +15128,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audience';
+
+  @override
+  String get videoAudienceEveryone => 'Tout le monde';
+
+  @override
+  String get videoAudienceOnlyMe => 'Moi uniquement';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Enregistré dans les brouillons sur cet appareil uniquement. Choisis « Tout le monde » pour publier.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titre';
 
   @override

@@ -14818,6 +14818,19 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Hedef kitle';
+
+  @override
+  String get videoAudienceEveryone => 'Herkes';
+
+  @override
+  String get videoAudienceOnlyMe => 'Yalnızca ben';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Yalnızca bu cihazdaki Taslaklar bölümüne kaydedilir. Paylaşmak için Herkes seçeneğini belirle.';
+
+  @override
   String get videoMetadataTitleLabel => 'Başlık';
 
   @override

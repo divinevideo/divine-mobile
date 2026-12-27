@@ -15018,6 +15018,19 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audience';
+
+  @override
+  String get videoAudienceEveryone => 'Lahat';
+
+  @override
+  String get videoAudienceOnlyMe => 'Ako lang';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Sa Mga Draft lang sa device na ito mase-save. Piliin ang Lahat para mag-post.';
+
+  @override
   String get videoMetadataTitleLabel => 'Pamagat';
 
   @override

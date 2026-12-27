@@ -14257,6 +14257,19 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => '공개 범위';
+
+  @override
+  String get videoAudienceEveryone => '모두';
+
+  @override
+  String get videoAudienceOnlyMe => '나만';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      '이 기기의 임시 보관함에만 저장돼요. 게시하려면 ‘모두’를 선택하세요.';
+
+  @override
   String get videoMetadataTitleLabel => '제목';
 
   @override

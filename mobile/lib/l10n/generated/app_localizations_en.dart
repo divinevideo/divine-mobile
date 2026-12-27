@@ -14990,6 +14990,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audience';
+
+  @override
+  String get videoAudienceEveryone => 'Everyone';
+
+  @override
+  String get videoAudienceOnlyMe => 'Only me';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Save to Drafts on this device only. Choose Everyone to post.';
+
+  @override
   String get videoMetadataTitleLabel => 'Title';
 
   @override
