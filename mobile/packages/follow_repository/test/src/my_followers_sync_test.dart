@@ -1176,6 +1176,21 @@ void main() {
           expect(results.single.count, followers);
         });
       }
+
+      test('loads once the signer resolves a key not cached yet', () async {
+        when(() => client.publicKey).thenReturn('');
+        when(() => client.hasKeys).thenReturn(false);
+        when(() => client.resolvePublicKey()).thenAnswer((_) async {
+          when(() => client.publicKey).thenReturn(owner);
+          when(() => client.hasKeys).thenReturn(true);
+          return owner;
+        });
+
+        final results = watchSummary();
+        await pumpEventQueue();
+
+        expect(results.single.count, 1200);
+      });
     });
 
     group('watchMyFollowersCached while the indexers answer', () {
