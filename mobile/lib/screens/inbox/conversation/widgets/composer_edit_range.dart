@@ -14,10 +14,14 @@ TextRange composerEditRange(TextEditingValue value) {
     return TextRange.collapsed(text.length);
   }
 
-  final range = CharacterRange.at(text, selection.start, selection.end);
-  final end = text.length - range.stringAfterLength;
-  return TextRange(
-    start: selection.isCollapsed ? end : range.stringBeforeLength,
-    end: end,
-  );
+  // Counted from the start: inside a flag that an Indic letter follows,
+  // CharacterRange.at runs on into that letter (dart-lang/core#1074).
+  var start = 0;
+  var end = 0;
+  for (final character in text.characters) {
+    if (end >= selection.end) break;
+    if (end <= selection.start) start = end;
+    end += character.length;
+  }
+  return TextRange(start: selection.isCollapsed ? end : start, end: end);
 }

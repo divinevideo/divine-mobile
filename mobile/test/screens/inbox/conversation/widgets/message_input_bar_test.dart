@@ -839,6 +839,27 @@ void main() {
           },
         );
 
+        testWidgets('backspace inside a flag keeps the letter after it', (
+          tester,
+        ) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'A🇮🇳भारत',
+              selection: TextSelection.collapsed(offset: 3),
+            ),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.text, equals('Aभारत'));
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 1),
+          );
+        });
+
         testWidgets('holding delete inside an emoji removes the whole word', (
           tester,
         ) async {
