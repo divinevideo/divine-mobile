@@ -136,6 +136,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// Badge on a recent upload by a new creator in For You.
+  ///
+  /// In en, this message translates to:
+  /// **'New creator'**
+  String get homeNewCreator;
+
   /// Crossposting destination status or audience control.
   ///
   /// In en, this message translates to:

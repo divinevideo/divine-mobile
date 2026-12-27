@@ -10,6 +10,9 @@ class AppLocalizationsAm extends AppLocalizations {
   AppLocalizationsAm([String locale = 'am']) : super(locale);
 
   @override
+  String get homeNewCreator => 'አዲስ ፈጣሪ';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

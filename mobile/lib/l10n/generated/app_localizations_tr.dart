@@ -10,6 +10,9 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Yeni içerik üreticisi';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

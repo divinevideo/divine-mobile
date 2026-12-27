@@ -10,6 +10,9 @@ class AppLocalizationsFil extends AppLocalizations {
   AppLocalizationsFil([String locale = 'fil']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Bagong creator';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

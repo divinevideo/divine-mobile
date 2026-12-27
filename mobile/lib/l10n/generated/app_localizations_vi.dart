@@ -10,6 +10,9 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Nhà sáng tạo mới';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

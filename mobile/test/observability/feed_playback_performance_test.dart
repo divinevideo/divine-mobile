@@ -80,6 +80,7 @@ void main() {
       });
       expect(trace.metrics, {
         'active_ms': 9000,
+        'fast_skip': 0,
         'ttff_ms': 1234,
         'source_ready_ms': 800,
         'watched_ms': 7000,

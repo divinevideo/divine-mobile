@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get homeNewCreator => '新创作者';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Nuovo creator",
   "dmNotificationSwitchAccountPrompt": "Passare a {account} per aprire questo messaggio?",
   "notificationSettingsDirectMessages": "Messaggi diretti",
   "notificationSettingsDirectMessagesSubtitle": "Mostra una notifica senza il nome del mittente o il testo del messaggio.",

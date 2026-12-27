@@ -10,6 +10,9 @@ class AppLocalizationsSv extends AppLocalizations {
   AppLocalizationsSv([String locale = 'sv']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Ny kreatör';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
