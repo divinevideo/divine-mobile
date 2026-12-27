@@ -1471,10 +1471,16 @@ class VideoEvent {
     bool isParent(String? id) =>
         NostrHexUtils.isValidEventId(id) && id != root && id != audioEventId;
 
+    // audioEventId stores only the first sound. Inspect every reference
+    // while its marker is available, before falling back to a snapshot.
+    var hasReferences = false;
     for (final tag in nostrEventTags) {
       if (tag.length < 2 || tag.first != 'e') continue;
+      hasReferences = true;
+      if (videoAudioReferenceFromTags([tag]) != null) continue;
       if (isParent(tag[1])) return tag[1];
     }
+    if (hasReferences) return null;
     final cached = rawTags['e'];
     return isParent(cached) ? cached : null;
   }
@@ -2229,9 +2235,13 @@ class VideoEvent {
   // The snapshot drops nostrEventTags. Its single 'e' slot would otherwise
   // keep a later sound reference, which already has its own audioEventId.
   Map<String, String> get _rawTagsForCache {
-    if (rawTags['k'] != EventKind.comment.toString()) return rawTags;
+    if (rawTags['k'] != EventKind.comment.toString() || !isVideoReply) {
+      return rawTags;
+    }
     final parent = replyParentCommentId;
-    if (parent == null || parent == rawTags['e']) return rawTags;
+    if (parent == rawTags['e']) return rawTags;
+    // A marker is lost on disk, so never leave a sound in the parent slot.
+    if (parent == null) return {...rawTags}..remove('e');
     return {...rawTags, 'e': parent};
   }
 

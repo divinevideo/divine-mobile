@@ -103,13 +103,18 @@ void main() {
         expect(cached.audioEventId, soundId);
       });
 
-      test('ignores a sound reference before the parent', () {
+      test('ignores every sound reference before the parent', () {
         final reply = replyWith([
           ['e', soundId, '', 'audio'],
+          ['e', '1' * 64, 'audio'],
           ['e', commentId],
           ['k', '1111'],
         ]);
         expect(reply.replyParentCommentId, commentId);
+        expect(
+          VideoEvent.fromJson(reply.toJson()).replyParentCommentId,
+          commentId,
+        );
       });
 
       test('ignores unrelated or invalid event references', () {
@@ -131,6 +136,7 @@ void main() {
           ],
           [
             ['e', soundId, '', 'audio'],
+            ['e', '1' * 64, '', 'audio'],
             ['k', '1111'],
           ],
         ]) {
