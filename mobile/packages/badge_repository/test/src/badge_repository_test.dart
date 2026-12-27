@@ -8061,18 +8061,18 @@ void main() {
             pubkey: _pubkey(2),
             identifier: 'other-badge',
           );
-          _stubQueries(nostrClient, {
-            'profileClaims:${coordinate.value}': [
-              _profileBadgesEvent(
-                id: _eventId(84),
-                pubkey: _pubkey(3),
-                tags: [
-                  ['a', coordinate.value],
-                  ['e', _eventId(70)],
-                ],
-              ),
+          final staleClaim = _profileBadgesEvent(
+            id: _eventId(84),
+            pubkey: _pubkey(3),
+            tags: [
+              ['a', coordinate.value],
+              ['e', _eventId(70)],
             ],
+          );
+          _stubQueries(nostrClient, {
+            'profileClaims:${coordinate.value}': [staleClaim],
             'profileCurrent:${_pubkey(3)}': [
+              staleClaim,
               _profileBadgesEvent(
                 id: _eventId(85),
                 pubkey: _pubkey(3),
@@ -8274,19 +8274,6 @@ void main() {
             'profileClaims:${coordinate.value}': [staleClaim],
             'profileCurrent:${_pubkey(3)}': [staleClaim],
           });
-          when(
-            () => nostrClient.readEvents(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-              maxCollectedEvents: any(named: 'maxCollectedEvents'),
-            ),
-          ).thenAnswer(
-            (_) async => QueryResult(
-              events: [staleClaim],
-              endedBy: QueryEnd.complete,
-            ),
-          );
           _stubPagedReads(nostrClient, (invocation) async {
             final filter = invocation.positionalArguments.single as Filter;
             if (filter.kinds?.contains(EventKind.profileBadges) == true) {
@@ -8327,19 +8314,6 @@ void main() {
             'profileClaims:${coordinate.value}': [staleClaim],
             'profileCurrent:${_pubkey(3)}': [staleClaim],
           });
-          when(
-            () => nostrClient.readEvents(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-              maxCollectedEvents: any(named: 'maxCollectedEvents'),
-            ),
-          ).thenAnswer(
-            (_) async => QueryResult(
-              events: [staleClaim],
-              endedBy: QueryEnd.complete,
-            ),
-          );
           _stubPagedReads(nostrClient, (invocation) async {
             final filter = invocation.positionalArguments.single as Filter;
             if (filter.kinds?.contains(EventKind.badgeSet) == true) {
@@ -8388,19 +8362,6 @@ void main() {
                 .toList(growable: false),
             'profileCurrent:${_pubkey(110)}': [candidates.last],
           });
-          when(
-            () => nostrClient.readEvents(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-              maxCollectedEvents: any(named: 'maxCollectedEvents'),
-            ),
-          ).thenAnswer(
-            (_) async => QueryResult(
-              events: candidates,
-              endedBy: QueryEnd.complete,
-            ),
-          );
           _stubPagedReads(nostrClient, (invocation) async {
             final filter = invocation.positionalArguments.single as Filter;
             if (filter.authors?.contains(_pubkey(110)) == true) {
@@ -9770,27 +9731,27 @@ void _stubPagedReads(
   ).thenAnswer(answer);
 }
 
-/// Stubs [NostrClient.queryEvents] with answer-keyed canned events and
-/// returns a live map of query-key invocation counts for dedup assertions.
+/// Stubs one-shot and paged reads by filter key and returns live invocation
+/// counts for dedup assertions.
 Map<String, int> _stubQueries(
   _MockNostrClient nostrClient,
   Map<String, List<Event>> eventsByQueryKey, {
   Map<String, Exception> errorsByQueryKey = const {},
 }) {
   final callCounts = <String, int>{};
+  List<Event> eventsFor(Filter filter) {
+    final key = _queryKey(filter);
+    callCounts.update(key, (count) => count + 1, ifAbsent: () => 1);
+    final error = errorsByQueryKey[key];
+    if (error != null) {
+      throw error;
+    }
+    return eventsByQueryKey[key] ?? const <Event>[];
+  }
+
   Future<List<Event>> answer(Invocation invocation) async {
     final filters = invocation.positionalArguments.single as List<Filter>;
-    final events = <Event>[];
-    for (final filter in filters) {
-      final key = _queryKey(filter);
-      callCounts.update(key, (count) => count + 1, ifAbsent: () => 1);
-      final error = errorsByQueryKey[key];
-      if (error != null) {
-        throw error;
-      }
-      events.addAll(eventsByQueryKey[key] ?? const <Event>[]);
-    }
-    return events;
+    return [for (final filter in filters) ...eventsFor(filter)];
   }
 
   when(
@@ -9834,14 +9795,8 @@ Map<String, int> _stubQueries(
   );
   _stubPagedReads(nostrClient, (invocation) async {
     final filter = invocation.positionalArguments.single as Filter;
-    final key = _queryKey(filter);
-    callCounts.update(key, (count) => count + 1, ifAbsent: () => 1);
-    final error = errorsByQueryKey[key];
-    if (error != null) {
-      throw error;
-    }
     return PagedQueryResult(
-      events: eventsByQueryKey[key] ?? const <Event>[],
+      events: eventsFor(filter),
       isComplete: true,
       pages: 1,
     );
