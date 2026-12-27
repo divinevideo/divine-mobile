@@ -19,11 +19,17 @@ extension _CuratedListDraftRecovery on CuratedListService {
       }
       return existing.authorScopedId;
     }
-    if (owner != null &&
-        !listId.startsWith('$owner:') &&
-        !listId.startsWith(':') &&
-        !_scopedListIdPattern.hasMatch(listId)) {
-      return '$owner:$listId';
+    if (owner != null && !listId.startsWith('$owner:')) {
+      if (listId.startsWith(':')) {
+        final dTag = listId.substring(1);
+        if (dTag.isNotEmpty && !isSubscribedToList(dTag)) {
+          return '$owner:$dTag';
+        }
+        return listId;
+      }
+      if (!_scopedListIdPattern.hasMatch(listId)) {
+        return '$owner:$listId';
+      }
     }
     return listId;
   }
@@ -82,6 +88,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
               );
               return cancelled;
             }
+            _supersededAcceptedPublicationCreatedAt.remove(laneId);
             return await operation(laneId);
           } finally {
             _offlineListOperations.remove(listId);

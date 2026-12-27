@@ -35,6 +35,7 @@ class CuratedListPublisher {
     bool Function(CuratedList target, String eventId)?
     isAcceptedPublicationAuthorized,
     void Function(CuratedList target, Event event)? onPublicationAccepted,
+    void Function(CuratedList target, Event event)? onPublicationSuperseded,
     void Function(String eventId)? onRevisionReplaced,
     Future<bool> Function(Event event)? persistSignedDefault,
   }) : _client = client,
@@ -47,6 +48,7 @@ class CuratedListPublisher {
        _isPublicationAuthorized = isPublicationAuthorized,
        _isAcceptedPublicationAuthorized = isAcceptedPublicationAuthorized,
        _onPublicationAccepted = onPublicationAccepted,
+       _onPublicationSuperseded = onPublicationSuperseded,
        _onRevisionReplaced = onRevisionReplaced,
        _persistSignedDefault = persistSignedDefault;
 
@@ -62,6 +64,8 @@ class CuratedListPublisher {
   final bool Function(CuratedList target, String eventId)?
   _isAcceptedPublicationAuthorized;
   final void Function(CuratedList target, Event event)? _onPublicationAccepted;
+  final void Function(CuratedList target, Event event)?
+  _onPublicationSuperseded;
   final void Function(String eventId)? _onRevisionReplaced;
 
   final Future<bool> Function(Event event)? _persistSignedDefault;
@@ -282,8 +286,9 @@ class CuratedListPublisher {
         }
       }
       // Only minimal captured evidence can outlive the cache's account lease.
-      if (!_owns(owner) ||
-          !_isCommittedPublicationAuthorized(target, event.id)) {
+      if (!_owns(owner)) return false;
+      if (!_isCommittedPublicationAuthorized(target, event.id)) {
+        _onPublicationSuperseded?.call(target, event);
         return false;
       }
       current = _findList(target.authorScopedId);
@@ -299,8 +304,9 @@ class CuratedListPublisher {
           CuratedListVisibility.fromList(current) !=
           CuratedListVisibility.fromList(target);
       if (commitsPermissions) {
-        if (!_owns(owner) ||
-            !_isCommittedPublicationAuthorized(target, event.id)) {
+        if (!_owns(owner)) return false;
+        if (!_isCommittedPublicationAuthorized(target, event.id)) {
+          _onPublicationSuperseded?.call(target, event);
           return false;
         }
         final journal = target
@@ -319,8 +325,11 @@ class CuratedListPublisher {
         // session. Only an explicit Sync may settle it; cleanup must drain it.
         if (!await _persistList(current, journal) ||
             !savedAcceptance ||
-            !_owns(owner) ||
-            !_isCommittedPublicationAuthorized(target, event.id)) {
+            !_owns(owner)) {
+          return false;
+        }
+        if (!_isCommittedPublicationAuthorized(target, event.id)) {
+          _onPublicationSuperseded?.call(target, event);
           return false;
         }
         current = _findList(target.authorScopedId);
@@ -349,10 +358,15 @@ class CuratedListPublisher {
         clearPendingVisibility: true,
         pendingPlaintextEventIds: plaintextIds.toList(growable: false),
       );
-      if (!_isCommittedPublicationAuthorized(target, event.id) ||
-          !await _persistList(current, committed) ||
-          !_owns(owner) ||
-          !_isCommittedPublicationAuthorized(target, event.id)) {
+      if (!_isCommittedPublicationAuthorized(target, event.id)) {
+        _onPublicationSuperseded?.call(target, event);
+        return false;
+      }
+      if (!await _persistList(current, committed) || !_owns(owner)) {
+        return false;
+      }
+      if (!_isCommittedPublicationAuthorized(target, event.id)) {
+        _onPublicationSuperseded?.call(target, event);
         return false;
       }
       if (!await _recovery.visibilityCommitted(
@@ -360,8 +374,11 @@ class CuratedListPublisher {
             committed.id,
             committed,
           ) ||
-          !_owns(owner) ||
-          !_isCommittedPublicationAuthorized(target, event.id)) {
+          !_owns(owner)) {
+        return false;
+      }
+      if (!_isCommittedPublicationAuthorized(target, event.id)) {
+        _onPublicationSuperseded?.call(target, event);
         return false;
       }
       // Failure of advisory redaction does not undo an accepted replacement.

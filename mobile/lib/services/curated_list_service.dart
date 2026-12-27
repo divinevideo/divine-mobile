@@ -169,6 +169,10 @@ class CuratedListService extends ChangeNotifier {
           _defaultAuthority.canPublish(target) &&
           _relayEvidence.allows(target, acceptedEventId: eventId),
       onPublicationAccepted: _defaultAuthority.accepted,
+      onPublicationSuperseded: (target, event) {
+        _supersededAcceptedPublicationCreatedAt[target.authorScopedId] =
+            event.createdAt;
+      },
       onRevisionReplaced: _relayEvidence.replaced,
       persistSignedDefault: defaultSignedIntentStore == null
           ? null
@@ -304,6 +308,7 @@ class CuratedListService extends ChangeNotifier {
   final Set<Completer<void>> _relaySyncCancels = {};
   final Set<String> _inFlightListPublications = {};
   final Map<String, CuratedList> _inFlightListTargets = {};
+  final Map<String, int> _supersededAcceptedPublicationCreatedAt = {};
   final Set<String> _offlineListOperations = {};
 
   /// Stops saving and publishing while another account signs in.

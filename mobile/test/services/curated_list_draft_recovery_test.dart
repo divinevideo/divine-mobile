@@ -988,19 +988,26 @@ void main() {
           );
           final outgoing = await sent.future;
           expect(outgoing.isSigned, isTrue);
+          final observed = Completer<void>();
           when(
             () => client.subscribe(
               any(),
               closeOnEose: true,
               onEose: any(named: 'onEose'),
             ),
-          ).thenAnswer((i) => completedOwnedListSnapshot(i, [outgoing]));
-          await service.fetchUserListsFromRelays(force: true);
+          ).thenAnswer((i) async* {
+            yield* completedOwnedListSnapshot(i, [outgoing]);
+            if (!observed.isCompleted) observed.complete();
+          });
+          final refresh = service.fetchUserListsFromRelays(force: true);
+          await observed.future;
+          await pumpEventQueue();
           final conflictedBeforeAck = service
               .getListById(cached.id)!
               .hasRelayConflict;
           ack.complete();
           await saving;
+          await refresh;
           expect(conflictedBeforeAck, isFalse);
           restart();
           answer(
@@ -1687,16 +1694,23 @@ void main() {
             name: 'Draft name',
           );
           await entered.future;
+          final observed = Completer<void>();
           when(
             () => client.subscribe(
               any(),
               closeOnEose: true,
               onEose: any(named: 'onEose'),
             ),
-          ).thenAnswer((i) => completedOwnedListSnapshot(i, [remote]));
-          await service.fetchUserListsFromRelays(force: true);
+          ).thenAnswer((i) async* {
+            yield* completedOwnedListSnapshot(i, [remote]);
+            if (!observed.isCompleted) observed.complete();
+          });
+          final refresh = service.fetchUserListsFromRelays(force: true);
+          await observed.future;
+          await pumpEventQueue();
           release.complete();
           expect(await saving, isFalse);
+          await refresh;
           expect(published, isEmpty);
           expect(service.getListById(cached.id)!.name, 'Draft name');
           expect(
