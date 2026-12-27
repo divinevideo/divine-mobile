@@ -471,6 +471,174 @@ void main() {
       },
     );
 
+    group('Popular competing page requests', () {
+      late ProviderContainer container;
+      late PopularVideosFeed feed;
+      final requests = <String?>[];
+      late Completer<PopularVideosPage> pending;
+      late bool failRefresh;
+      late Completer<void> started;
+
+      setUp(() async {
+        requests.clear();
+        failRefresh = false;
+        pending = Completer<PopularVideosPage>();
+        started = Completer<void>();
+        when(
+          () => mockVideosRepository.getPopularVideosPage(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            variant: any(named: 'variant'),
+            skipCache: any(named: 'skipCache'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((invocation) async {
+          final cursor = invocation.namedArguments[#cursor] as String?;
+          requests.add(cursor);
+          if (requests.length == 1) {
+            return _popularPage([_video('initial')], nextCursor: 'old');
+          }
+          if (requests.length == 2) {
+            started.complete();
+            return pending.future;
+          }
+          if (cursor != null) {
+            return _popularPage([_video('more')], hasMore: false);
+          }
+          if (failRefresh) throw Exception('offline');
+          if (invocation.namedArguments[#variant] ==
+              PopularVideosVariant.classic) {
+            return _popularPage([
+              _vineArchiveVideo('classic'),
+            ], nextCursor: 'archive');
+          }
+          return _popularPage([_video('fresh')], nextCursor: 'new');
+        });
+
+        container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+            appReadyProvider.overrideWithValue(true),
+            videoEventServiceProvider.overrideWithValue(mockVideoEventService),
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              mockBlocklistRepository,
+            ),
+            videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+            nostrServiceProvider.overrideWithValue(mockNostrClient),
+          ],
+        );
+        addTearDown(container.dispose);
+        final subscription = container.listen(
+          popularVideosFeedProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await container.read(popularVideosFeedProvider.future);
+        feed = container.read(popularVideosFeedProvider.notifier);
+      });
+
+      for (final fail in [false, true]) {
+        test('a late page cannot undo a refresh (failure: $fail)', () async {
+          final loading = feed.loadMore();
+          await started.future;
+          await feed.refresh();
+          if (fail) {
+            pending.completeError(Exception('offline'));
+          } else {
+            pending.complete(
+              _popularPage([_video('stale')], nextCursor: 'stale'),
+            );
+          }
+          await loading;
+
+          final current = container
+              .read(popularVideosFeedProvider)
+              .requireValue;
+          expect(current.videos.map((v) => v.id), ['fresh']);
+          expect(current.error, isNull);
+          await feed.loadMore();
+          expect(requests, [null, 'old', null, 'new']);
+        });
+      }
+
+      test('scrolling during refresh cannot start the old page', () async {
+        final refreshing = feed.refresh();
+        await started.future;
+        await feed.loadMore();
+        pending.completeError(Exception('offline'));
+        await refreshing;
+
+        final current = container.read(popularVideosFeedProvider).requireValue;
+        expect(current.isRefreshing, isFalse);
+        expect(current.isLoadingMore, isFalse);
+        expect(current.videos.single.id, 'initial');
+        await feed.loadMore();
+        expect(requests, [null, null, 'old']);
+      });
+
+      test('a failed refresh leaves a superseded page retryable', () async {
+        final loading = feed.loadMore();
+        await started.future;
+        failRefresh = true;
+        await feed.refresh();
+        pending.complete(_popularPage([_video('stale')], nextCursor: 'stale'));
+        await loading;
+
+        final current = container.read(popularVideosFeedProvider).requireValue;
+        expect(current.videos.single.id, 'initial');
+        expect(current.error, contains('offline'));
+        expect(current.isLoadingMore, isFalse);
+        await feed.loadMore();
+        expect(requests, [null, 'old', null, 'old']);
+        expect(
+          container
+              .read(popularVideosFeedProvider)
+              .requireValue
+              .videos
+              .map((v) => v.id),
+          ['initial', 'more'],
+        );
+      });
+
+      test('a late refresh cannot replace a different variant', () async {
+        final refreshing = feed.refresh();
+        await started.future;
+        container.read(popularVideosVariantProvider.notifier).state =
+            PopularVideosVariant.classic;
+        await container.read(popularVideosFeedProvider.future);
+        pending.complete(_popularPage([_video('stale')], nextCursor: 'stale'));
+        await refreshing;
+
+        final current = container.read(popularVideosFeedProvider).requireValue;
+        expect(current.videos.single.id, 'classic');
+        expect(
+          container.read(popularVideosLoadedVariantProvider),
+          PopularVideosVariant.classic,
+        );
+        await feed.loadMore();
+        expect(requests, [null, null, null, 'archive']);
+      });
+
+      test('simultaneous load requests share one continuation', () async {
+        final loading = feed.loadMore();
+        final duplicate = feed.loadMore();
+        await started.future;
+        pending.complete(_popularPage([_video('more')], hasMore: false));
+        await Future.wait([loading, duplicate]);
+        expect(requests, [null, 'old']);
+        expect(
+          container
+              .read(popularVideosFeedProvider)
+              .requireValue
+              .videos
+              .map((v) => v.id),
+          ['initial', 'more'],
+        );
+      });
+    });
+
     test('popular videos does not fall back to native leaderboard', () async {
       when(
         () => mockVideosRepository.getPopularVideosPage(
