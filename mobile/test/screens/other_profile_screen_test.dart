@@ -869,6 +869,8 @@ void main() {
       final message = find.text(l10n.commonSomethingWentWrong);
       expect(message, findsOneWidget);
       expect(ModalRoute.of(tester.element(message))!.isCurrent, isTrue);
+      // A screen reader must not hear the choice that was not saved.
+      expect(tester.takeAnnouncements(), isEmpty);
     });
 
     testWidgets('offers no For You choice about a deleted account', (
