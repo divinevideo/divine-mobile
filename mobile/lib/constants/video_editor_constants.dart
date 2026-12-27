@@ -206,6 +206,16 @@ class VideoEditorConstants {
   /// rather than to nothing.
   static const loopPulseScaleFrom = 0.8;
 
+  /// How large a zoom has a layer when first picked, where it is fully faded:
+  /// three times its size.
+  static const defaultZoomFrom = 3.0;
+
+  /// Bounds and snap step of the zoom size slider, in percent of the layer's
+  /// size. It starts above 100 %, as anything smaller is a scale.
+  static const minZoomPercent = 110;
+  static const maxZoomPercent = 500;
+  static const zoomStepPercent = 10;
+
   /// Bounds of the wiggle tilt slider, in whole degrees.
   static const minWiggleDegrees = 2;
   static const maxWiggleDegrees = 30;

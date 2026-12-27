@@ -14068,6 +14068,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Skaluj od';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Pętla';
 
   @override

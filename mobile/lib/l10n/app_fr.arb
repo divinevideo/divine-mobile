@@ -3831,6 +3831,7 @@
   "videoEditorLayerAnimationFade": "Fondu",
   "videoEditorLayerAnimationScale": "Échelle",
   "videoEditorLayerAnimationScaleFrom": "Échelle depuis",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Boucle",
   "videoEditorLayerAnimationWiggle": "Balancement",
   "videoEditorLayerAnimationBounce": "Rebond",

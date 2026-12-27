@@ -13063,6 +13063,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => '起始缩放';
 
   @override
+  String get videoEditorLayerAnimationZoom => '放大';
+
+  @override
   String get videoEditorLayerAnimationLoop => '循环';
 
   @override

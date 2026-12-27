@@ -13731,6 +13731,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Skala dari';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Berulang';
 
   @override

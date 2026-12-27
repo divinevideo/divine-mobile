@@ -13922,6 +13922,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Scale mula sa';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Loop';
 
   @override

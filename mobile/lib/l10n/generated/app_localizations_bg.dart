@@ -13932,6 +13932,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Мащаб от';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Зум';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Цикъл';
 
   @override

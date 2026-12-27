@@ -13979,6 +13979,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Scala da';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Ciclo';
 
   @override

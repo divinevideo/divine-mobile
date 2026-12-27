@@ -3155,6 +3155,7 @@
   "videoEditorLayerAnimationFade": "Fade",
   "videoEditorLayerAnimationScale": "Scale",
   "videoEditorLayerAnimationScaleFrom": "Scale mula sa",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Loop",
   "videoEditorLayerAnimationWiggle": "Pag-uga",
   "videoEditorLayerAnimationBounce": "Talbog",

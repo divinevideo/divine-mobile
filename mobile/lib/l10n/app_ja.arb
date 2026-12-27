@@ -3626,6 +3626,7 @@
   "videoEditorLayerAnimationFade": "フェード",
   "videoEditorLayerAnimationScale": "スケール",
   "videoEditorLayerAnimationScaleFrom": "開始スケール",
+  "videoEditorLayerAnimationZoom": "ズーム",
   "videoEditorLayerAnimationLoop": "ループ",
   "videoEditorLayerAnimationWiggle": "揺れ",
   "videoEditorLayerAnimationBounce": "バウンス",

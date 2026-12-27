@@ -19215,7 +19215,7 @@ abstract class AppLocalizations {
   /// **'Number'**
   String get videoEditorDropsCountLabel;
 
-  /// Slider label in the Drops effect settings: how large the glass drops are.
+  /// Slider label in the Drops effect settings: how large the glass drops are. Also the label above the slider that sets how large the Zoom layer animation has the layer where it is fully faded, in percent of its size.
   ///
   /// In en, this message translates to:
   /// **'Size'**
@@ -23630,6 +23630,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scale from'**
   String get videoEditorLayerAnimationScaleFrom;
+
+  /// Layer animation type next to Scale, and the opposite of it: the layer grows past its own size and fades out as if flying towards the viewer (Leave), or comes from there, large and see-through, and shrinks into place (Enter).
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get videoEditorLayerAnimationZoom;
 
   /// Tab/segment label for the animations a layer repeats for as long as it is visible, next to Enter and Leave.
   ///
