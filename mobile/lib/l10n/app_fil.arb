@@ -304,6 +304,8 @@
   "profileShareText": "Tingnan si {displayName} sa Divine!\n\n{url}",
   "profileShareSubject": "Si {displayName} sa Divine",
   "profileShareFailed": "Hindi na-share ang profile. Subukan ulit.",
+  "profileShowLessForYou": "Magpakita ng mas kaunti mula sa account na ito sa Para Sa Iyo",
+  "profileRestoreForYou": "Ibalik ang account na ito sa Para Sa Iyo",
   "profileCopyPublicKey": "Kopyahin ang public key (npub)",
   "profileGetEmbedCode": "Kunin ang embed code",
   "profilePublicKeyCopied": "Nakopya na sa clipboard ang public key",

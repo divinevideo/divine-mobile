@@ -375,6 +375,8 @@
     }
   },
   "profileShareFailed": "پروفائل شیئر نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔",
+  "profileShowLessForYou": "آپ کے لیے میں اس اکاؤنٹ کی کم ویڈیوز دکھائیں",
+  "profileRestoreForYou": "آپ کے لیے میں اس اکاؤنٹ کی ویڈیوز پہلے کی طرح دکھائیں",
   "profileCopyPublicKey": "عوامی کلید (npub) کاپی کریں",
   "profileGetEmbedCode": "ایمبیڈ کوڈ حاصل کریں",
   "profilePublicKeyCopied": "عوامی کلید کلپ بورڈ پر کاپی ہو گئی",

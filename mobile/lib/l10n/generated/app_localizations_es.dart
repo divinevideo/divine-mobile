@@ -704,6 +704,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo compartir el perfil. Probá de nuevo.';
 
   @override
+  String get profileShowLessForYou => 'Ver menos de esta cuenta en Para ti';
+
+  @override
+  String get profileRestoreForYou => 'Restaurar esta cuenta en Para ti';
+
+  @override
   String get profileCopyPublicKey => 'Copiar clave pública (npub)';
 
   @override

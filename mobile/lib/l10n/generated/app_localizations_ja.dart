@@ -614,6 +614,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileShareFailed => 'プロフィールの共有がうまくいかなかった。もう一回試してみて。';
 
   @override
+  String get profileShowLessForYou => 'おすすめでこの人の動画を減らす';
+
+  @override
+  String get profileRestoreForYou => 'おすすめでこの人の動画を元の頻度に戻す';
+
+  @override
   String get profileCopyPublicKey => '公開鍵 (npub) をコピー';
 
   @override

@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "Gagal membagikan profil. Silakan coba lagi.",
+  "profileShowLessForYou": "Tampilkan lebih sedikit video akun ini di Untukmu",
+  "profileRestoreForYou": "Tampilkan lagi akun ini seperti biasa di Untukmu",
   "profileCopyPublicKey": "Salin kunci publik (npub)",
   "profileGetEmbedCode": "Dapatkan kode sematan",
   "profilePublicKeyCopied": "Kunci publik disalin ke clipboard",

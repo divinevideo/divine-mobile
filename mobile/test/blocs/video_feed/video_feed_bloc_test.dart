@@ -389,6 +389,81 @@ void main() {
       expect(bloc.state.currentIndex, 0);
     });
 
+    group('For You creator preferences', () {
+      test('reduces repeat appearances without hiding the creator', () async {
+        final viewer = 'c' * 64;
+        final creator = 'a' * 64;
+        SharedPreferences.setMockInitialValues({
+          'for_you_show_less:$viewer': [creator],
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final videos = [
+          for (var i = 1; i <= 6; i++)
+            createTestVideo(
+              i.toString() * 64,
+              pubkey: i == 2 || i == 5 ? 'b' * 64 : creator,
+            ),
+        ];
+        when(
+          () => mockVideosRepository.getRecommendedVideos(
+            userPubkey: viewer,
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            skipCache: any(named: 'skipCache'),
+            revalidate: any(named: 'revalidate'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(
+            videos: videos,
+            hasMore: true,
+            paginationCursor: 'p2',
+          ),
+        );
+        final next = [
+          createTestVideo('7' * 64, pubkey: creator),
+          createTestVideo('8' * 64, pubkey: creator),
+        ];
+        when(
+          () => mockVideosRepository.getRecommendedVideos(
+            userPubkey: viewer,
+            cursor: 'p2',
+            skipCache: any(named: 'skipCache'),
+            revalidate: any(named: 'revalidate'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(
+            videos: [videos.first, ...next],
+            hasMore: false,
+          ),
+        );
+        final bloc = VideoFeedBloc(
+          videosRepository: mockVideosRepository,
+          followRepository: mockFollowRepository,
+          curatedListRepository: mockCuratedListRepository,
+          userPubkey: viewer,
+          sharedPreferences: prefs,
+        );
+        addTearDown(bloc.close);
+        final loaded = bloc.stream.firstWhere(
+          (s) =>
+              s.status == VideoFeedStatus.success ||
+              s.status == VideoFeedStatus.failure,
+        );
+        bloc.add(const VideoFeedStarted());
+        expect((await loaded).videos, [
+          videos[0],
+          videos[1],
+          videos[4],
+          videos[5],
+        ]);
+        final prefix = bloc.state.videos;
+        bloc.add(const VideoFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(bloc.state.videos, [...prefix, next.first]);
+        expect(bloc.state.hasMore, isFalse);
+      });
+    });
+
     group('New feed creator limit', () {
       test('keeps two videos per creator in chronological order', () async {
         final videos = [

@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "Profil paylaşılamadı. Lütfen tekrar dene.",
+  "profileShowLessForYou": "Senin için akışında bu hesaptan daha az göster",
+  "profileRestoreForYou": "Senin için akışında bu hesabı eskisi gibi göster",
   "profileCopyPublicKey": "Açık anahtarı (npub) kopyala",
   "profileGetEmbedCode": "Gömme kodunu al",
   "profilePublicKeyCopied": "Açık anahtar panoya kopyalandı",

@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "Kunde inte dela profil. Försök igen.",
+  "profileShowLessForYou": "Visa mindre från det här kontot i För dig",
+  "profileRestoreForYou": "Visa det här kontot som vanligt i För dig",
   "profileCopyPublicKey": "Kopiera publik nyckel (npub)",
   "profileGetEmbedCode": "Hämta inbäddningskod",
   "profilePublicKeyCopied": "Publik nyckel kopierad till urklipp",

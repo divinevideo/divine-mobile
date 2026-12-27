@@ -641,6 +641,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileShareFailed => '分享主页失败，请重试。';
 
   @override
+  String get profileShowLessForYou => '在“为你推荐”中减少这位创作者的视频';
+
+  @override
+  String get profileRestoreForYou => '在“为你推荐”中恢复这位创作者的视频推荐频率';
+
+  @override
   String get profileCopyPublicKey => '复制公钥（npub）';
 
   @override

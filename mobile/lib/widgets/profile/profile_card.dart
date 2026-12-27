@@ -780,6 +780,9 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
       child: SingleChildScrollView(
         child: _GrowingCard(
           child: ProfileCardPages(
+            forYouCreator: canTarget && !isVanished && !isBlocked
+                ? pubkey
+                : null,
             card: card,
             displayName: displayName,
             onAction: (action) => runDetached(

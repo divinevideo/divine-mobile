@@ -688,6 +688,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get profileShareFailed => 'Kunde inte dela profil. Försök igen.';
 
   @override
+  String get profileShowLessForYou =>
+      'Visa mindre från det här kontot i För dig';
+
+  @override
+  String get profileRestoreForYou =>
+      'Visa det här kontot som vanligt i För dig';
+
+  @override
   String get profileCopyPublicKey => 'Kopiera publik nyckel (npub)';
 
   @override

@@ -2,9 +2,18 @@
 // ABOUTME: Copy public key, award badge, unfollow, report, and block actions
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/for_you_creator/for_you_creator_cubit.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
+import 'package:openvine/utils/detached_future.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Menu widget for the More sheet with copy, unfollow, report, and block
 /// actions.
@@ -20,6 +29,7 @@ class MoreSheetMenu extends StatelessWidget {
     this.onAddToList,
     this.onReport,
     this.onEmbedCode,
+    this.forYouCreator,
     this.onAwardBadge,
     super.key,
   });
@@ -32,6 +42,9 @@ class MoreSheetMenu extends StatelessWidget {
 
   /// Whether this user is blocked.
   final bool isBlocked;
+
+  /// Only creator profile surfaces offer recommendation controls.
+  final String? forYouCreator;
 
   /// Called when copy public key is tapped.
   final VoidCallback? onCopy;
@@ -105,6 +118,11 @@ class MoreSheetMenu extends StatelessWidget {
             onTap: onUnfollow,
             semanticIdentifier: SemanticIds.profileUnfollowAction,
           ),
+        if (forYouCreator case final creator?
+            when !isBlocked &&
+                creator.isNotEmpty &&
+                !isCurrentModerationAccount(creator))
+          _ForYouCreatorAction(creator: creator),
         if (onReport != null)
           _MoreSheetMenuItem(
             icon: DivineIconName.flag,
@@ -123,6 +141,55 @@ class MoreSheetMenu extends StatelessWidget {
             color: isBlocked ? context.vineColors.onSurface : VineTheme.error,
           ),
       ],
+    );
+  }
+}
+
+class _ForYouCreatorAction extends ConsumerWidget {
+  const _ForYouCreatorAction({required this.creator});
+
+  final String creator;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final viewer = ref.watch(
+      nostrSessionProvider.select((s) => s.signedInPubkey),
+    );
+    if (viewer == null || viewer.isEmpty || viewer == creator) {
+      return const SizedBox.shrink();
+    }
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return BlocProvider(
+      key: ValueKey((viewer, creator)),
+      create: (_) => ForYouCreatorCubit(
+        ForYouCreatorPreferences(prefs, viewer),
+        creator,
+      ),
+      child: BlocConsumer<ForYouCreatorCubit, ForYouCreatorState>(
+        listenWhen: (_, state) => state.failed,
+        listener: (context, _) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            DivineSnackbarContainer.snackBar(
+              context.l10n.commonSomethingWentWrong,
+              error: true,
+            ),
+          );
+        },
+        builder: (context, state) => _MoreSheetMenuItem(
+          icon: state.reduced
+              ? DivineIconName.arrowCounterClockwise
+              : DivineIconName.minus,
+          label: state.reduced
+              ? context.l10n.profileRestoreForYou
+              : context.l10n.profileShowLessForYou,
+          onTap: () => runDetached(
+            context.read<ForYouCreatorCubit>().toggle(),
+            'Save For You creator preference',
+            logName: 'MoreSheetMenu',
+            category: LogCategory.ui,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -37,6 +37,7 @@ class MoreSheetContent extends StatefulWidget {
     this.showBlock = true,
     this.showCopy = true,
     this.showEmbedCode = false,
+    this.showForYouPreference = false,
     this.showAwardBadge = false,
     super.key,
   });
@@ -89,6 +90,9 @@ class MoreSheetContent extends StatefulWidget {
   /// Other-profile only. Defaults to false: awarding needs one known
   /// recipient, which a group DM or an unavailable profile cannot promise.
   final bool showAwardBadge;
+
+  /// Show creator frequency settings on profile surfaces only.
+  final bool showForYouPreference;
 
   @override
   State<MoreSheetContent> createState() => _MoreSheetContentState();
@@ -210,6 +214,7 @@ class _MoreSheetContentState extends State<MoreSheetContent>
     return MoreSheetMenu(
       displayName: widget.displayName,
       isFollowing: widget.isFollowing,
+      forYouCreator: widget.showForYouPreference ? widget.userIdHex : null,
       isBlocked: widget.isBlocked,
       onCopy: widget.showCopy
           ? () => Navigator.of(context).pop(MoreSheetResult.copy)

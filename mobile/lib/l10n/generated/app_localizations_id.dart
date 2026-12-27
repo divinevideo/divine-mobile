@@ -639,6 +639,14 @@ class AppLocalizationsId extends AppLocalizations {
       'Gagal membagikan profil. Silakan coba lagi.';
 
   @override
+  String get profileShowLessForYou =>
+      'Tampilkan lebih sedikit video akun ini di Untukmu';
+
+  @override
+  String get profileRestoreForYou =>
+      'Tampilkan lagi akun ini seperti biasa di Untukmu';
+
+  @override
   String get profileCopyPublicKey => 'Salin kunci publik (npub)';
 
   @override

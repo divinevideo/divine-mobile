@@ -67,6 +67,7 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
             isBlocked: isBlocked,
             showAddToList: showAddToList,
             showReport: !isOwnProfile,
+            showForYouPreference: !isOwnProfile,
             showAwardBadge: !isOwnProfile,
           );
         },

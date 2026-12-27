@@ -3,12 +3,17 @@
 
 import 'dart:ui' as ui;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
 
@@ -25,6 +30,7 @@ void main() {
     VoidCallback? onUnfollow,
     VoidCallback? onBlockTap,
     VoidCallback? onAwardBadge,
+    String? forYouCreator,
     bool blockable = true,
     String name = displayName,
   }) {
@@ -34,6 +40,7 @@ void main() {
       home: Scaffold(
         body: MoreSheetMenu(
           displayName: name,
+          forYouCreator: forYouCreator,
           isFollowing: isFollowing,
           isBlocked: isBlocked,
           onCopy: blockable ? (onCopy ?? () {}) : null,
@@ -48,6 +55,68 @@ void main() {
   }
 
   group(MoreSheetMenu, () {
+    testWidgets('reduces and restores recommendations for just this viewer', (
+      tester,
+    ) async {
+      final viewer = 'a' * 64;
+      final creator = 'b' * 64;
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+      );
+      addTearDown(container.dispose);
+      final session = container.read(nostrSessionProvider.notifier);
+      session.update(NostrSessionReadiness.identityKnown(pubkey: viewer));
+      final preferences = ForYouCreatorPreferences(prefs, viewer);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: buildSubject(forYouCreator: creator),
+        ),
+      );
+      await tester.tap(find.text(l10n.profileShowLessForYou));
+      await tester.pumpAndSettle();
+      expect(preferences.contains(creator), isTrue);
+      expect(
+        find.text(l10n.profileBlockDisplayName(displayName)),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.profileRestoreForYou), findsOneWidget);
+
+      session.update(NostrSessionReadiness.identityKnown(pubkey: 'c' * 64));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.profileShowLessForYou), findsOneWidget);
+      session.update(NostrSessionReadiness.identityKnown(pubkey: viewer));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.profileRestoreForYou));
+      await tester.pumpAndSettle();
+      expect(
+        prefs.containsKey(ForYouCreatorPreferences.storageKey(viewer)),
+        isFalse,
+      );
+      expect(find.text(l10n.profileShowLessForYou), findsOneWidget);
+
+      session.update(NostrSessionReadiness.identityKnown(pubkey: creator));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.profileShowLessForYou), findsNothing);
+      session.update(const NostrSessionReadiness.signedOut());
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.profileShowLessForYou), findsNothing);
+    });
+
+    testWidgets('omits recommendation controls for blocked accounts', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildSubject(forYouCreator: 'b' * 64, isBlocked: true),
+      );
+      expect(find.text(l10n.profileShowLessForYou), findsNothing);
+      expect(find.text(l10n.profileRestoreForYou), findsNothing);
+    });
+
     testWidgets('renders copy and block actions in default state', (
       tester,
     ) async {

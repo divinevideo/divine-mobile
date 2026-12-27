@@ -722,6 +722,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut partaja profilul. Încearcă din nou.';
 
   @override
+  String get profileShowLessForYou =>
+      'Arată mai puține clipuri din acest cont în Pentru tine';
+
+  @override
+  String get profileRestoreForYou => 'Restabilește acest cont în Pentru tine';
+
+  @override
   String get profileCopyPublicKey => 'Copiază cheia publică (npub)';
 
   @override

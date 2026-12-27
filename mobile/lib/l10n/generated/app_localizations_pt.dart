@@ -707,6 +707,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Falha ao compartilhar perfil. Por favor, tente novamente.';
 
   @override
+  String get profileShowLessForYou => 'Ver menos desta conta em Para você';
+
+  @override
+  String get profileRestoreForYou =>
+      'Voltar a ver esta conta normalmente em Para você';
+
+  @override
   String get profileCopyPublicKey => 'Copiar chave pública (npub)';
 
   @override

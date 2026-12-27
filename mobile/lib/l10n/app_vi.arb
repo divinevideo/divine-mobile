@@ -375,6 +375,8 @@
     }
   },
   "profileShareFailed": "Không thể chia sẻ hồ sơ. Vui lòng thử lại.",
+  "profileShowLessForYou": "Giảm video của tài khoản này trong Dành cho bạn",
+  "profileRestoreForYou": "Hiển thị lại tài khoản này như trước trong Dành cho bạn",
   "profileCopyPublicKey": "Sao chép khóa công khai (npub)",
   "profileGetEmbedCode": "Lấy mã nhúng",
   "profilePublicKeyCopied": "Đã sao chép khóa công khai vào khay nhớ tạm",

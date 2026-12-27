@@ -712,6 +712,13 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się udostępnić profilu. Spróbuj ponownie.';
 
   @override
+  String get profileShowLessForYou =>
+      'Pokazuj mniej filmów z tego konta w sekcji Dla ciebie';
+
+  @override
+  String get profileRestoreForYou => 'Przywróć to konto w sekcji Dla ciebie';
+
+  @override
   String get profileCopyPublicKey => 'Skopiuj klucz publiczny (npub)';
 
   @override

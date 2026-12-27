@@ -673,6 +673,13 @@ class AppLocalizationsFil extends AppLocalizations {
   String get profileShareFailed => 'Hindi na-share ang profile. Subukan ulit.';
 
   @override
+  String get profileShowLessForYou =>
+      'Magpakita ng mas kaunti mula sa account na ito sa Para Sa Iyo';
+
+  @override
+  String get profileRestoreForYou => 'Ibalik ang account na ito sa Para Sa Iyo';
+
+  @override
   String get profileCopyPublicKey => 'Kopyahin ang public key (npub)';
 
   @override

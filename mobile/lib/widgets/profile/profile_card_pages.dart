@@ -21,8 +21,12 @@ class ProfileCardPages extends StatelessWidget {
     required this.card,
     required this.displayName,
     required this.onAction,
+    this.forYouCreator,
     super.key,
   });
+
+  /// Creator eligible for local For You controls.
+  final String? forYouCreator;
 
   /// The first page.
   final Widget card;
@@ -73,6 +77,7 @@ class ProfileCardPages extends StatelessWidget {
         child: switch (page) {
           ProfileCardPage.card => card,
           ProfileCardPage.menu => _MenuPage(
+            forYouCreator: forYouCreator,
             displayName: displayName,
             onAction: act,
           ),
@@ -87,7 +92,13 @@ class ProfileCardPages extends StatelessWidget {
 }
 
 class _MenuPage extends StatelessWidget {
-  const _MenuPage({required this.displayName, required this.onAction});
+  const _MenuPage({
+    required this.displayName,
+    required this.onAction,
+    required this.forYouCreator,
+  });
+
+  final String? forYouCreator;
 
   final String displayName;
   final ValueChanged<MoreSheetResult> onAction;
@@ -104,6 +115,7 @@ class _MenuPage extends StatelessWidget {
         Material(
           type: MaterialType.transparency,
           child: MoreSheetMenu(
+            forYouCreator: forYouCreator,
             displayName: displayName,
             isFollowing: pages.state.isFollowing,
             isBlocked: pages.state.isBlocked,

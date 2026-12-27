@@ -489,6 +489,8 @@
     }
   },
   "profileShareFailed": "ప్రొఫైల్‌ను భాగస్వామ్యం చేయడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+  "profileShowLessForYou": "మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను తగ్గించు",
+  "profileRestoreForYou": "మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను మునుపటిలా చూపించు",
   "profileCopyPublicKey": "పబ్లిక్ కీని కాపీ చేయండి (npub)",
   "profileGetEmbedCode": "పొందుపరిచిన కోడ్‌ని పొందండి",
   "profilePublicKeyCopied": "పబ్లిక్ కీ క్లిప్‌బోర్డ్‌కి కాపీ చేయబడింది",

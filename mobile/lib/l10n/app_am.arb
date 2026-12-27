@@ -425,6 +425,8 @@
     }
   },
   "profileShareFailed": "መገለጫን ማጋራት አልተሳካም። እባክህ እንደገና ሞክር።",
+  "profileShowLessForYou": "በ«ለእርስዎ» ውስጥ ከዚህ መለያ ያነሱ ቪዲዮዎችን አሳይ",
+  "profileRestoreForYou": "ይህን መለያ በ«ለእርስዎ» ውስጥ እንደበፊቱ አሳይ",
   "profileCopyPublicKey": "የህዝብ ቁልፍ ቅዳ (npub)",
   "profileGetEmbedCode": "የተከተተ ኮድ ያግኙ",
   "profilePublicKeyCopied": "የህዝብ ቁልፍ ወደ ቅንጥብ ሰሌዳ ተቀድቷል።",

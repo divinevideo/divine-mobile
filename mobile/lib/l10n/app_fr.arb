@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "Échec du partage du profil. Réessaie.",
+  "profileShowLessForYou": "Voir moins de vidéos de ce compte dans Pour toi",
+  "profileRestoreForYou": "Rétablir ce compte dans Pour toi",
   "profileCopyPublicKey": "Copier la clé publique (npub)",
   "profileGetEmbedCode": "Obtenir le code d'intégration",
   "profilePublicKeyCopied": "Clé publique copiée",

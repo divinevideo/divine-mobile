@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "No se pudo compartir el perfil. Probá de nuevo.",
+  "profileShowLessForYou": "Ver menos de esta cuenta en Para ti",
+  "profileRestoreForYou": "Restaurar esta cuenta en Para ti",
   "profileCopyPublicKey": "Copiar clave pública (npub)",
   "profileGetEmbedCode": "Obtener código de inserción",
   "profilePublicKeyCopied": "Clave pública copiada al portapapeles",

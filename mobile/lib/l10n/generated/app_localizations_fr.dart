@@ -712,6 +712,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get profileShareFailed => 'Échec du partage du profil. Réessaie.';
 
   @override
+  String get profileShowLessForYou =>
+      'Voir moins de vidéos de ce compte dans Pour toi';
+
+  @override
+  String get profileRestoreForYou => 'Rétablir ce compte dans Pour toi';
+
+  @override
   String get profileCopyPublicKey => 'Copier la clé publique (npub)';
 
   @override

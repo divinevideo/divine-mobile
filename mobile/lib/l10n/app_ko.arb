@@ -304,6 +304,8 @@
   "profileShareText": "Divine에서 {displayName}님을 확인해보세요!\n\n{url}",
   "profileShareSubject": "Divine의 {displayName}",
   "profileShareFailed": "프로필을 공유하지 못했어요. 다시 시도해보세요.",
+  "profileShowLessForYou": "추천에서 이 계정의 영상 줄이기",
+  "profileRestoreForYou": "추천에서 이 계정의 영상 빈도 복원하기",
   "profileCopyPublicKey": "공개 키 복사 (npub)",
   "profileGetEmbedCode": "임베드 코드 가져오기",
   "profilePublicKeyCopied": "공개 키를 클립보드에 복사했어요",

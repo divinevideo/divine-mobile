@@ -703,6 +703,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileShareFailed => 'Failed to share profile. Please try again.';
 
   @override
+  String get profileShowLessForYou => 'Show less from this creator in For You';
+
+  @override
+  String get profileRestoreForYou => 'Restore this creator in For You';
+
+  @override
   String get profileCopyPublicKey => 'Copy public key (npub)';
 
   @override

@@ -380,6 +380,8 @@
     }
   },
   "profileShareFailed": "Profiel delen mislukt. Probeer het opnieuw.",
+  "profileShowLessForYou": "Minder van dit account tonen in Voor jou",
+  "profileRestoreForYou": "Dit account weer normaal tonen in Voor jou",
   "profileCopyPublicKey": "Publieke sleutel kopiëren (npub)",
   "profileGetEmbedCode": "Embedcode ophalen",
   "profilePublicKeyCopied": "Publieke sleutel gekopieerd naar klembord",

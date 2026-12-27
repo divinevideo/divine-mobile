@@ -687,6 +687,12 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّرت مشاركة الملف الشخصي. يرجى المحاولة مرّة أخرى.';
 
   @override
+  String get profileShowLessForYou => 'عرض مقاطع أقل من هذا الحساب في «لك»';
+
+  @override
+  String get profileRestoreForYou => 'إعادة عرض هذا الحساب كالمعتاد في «لك»';
+
+  @override
   String get profileCopyPublicKey => 'نسخ المفتاح العام (npub)';
 
   @override
