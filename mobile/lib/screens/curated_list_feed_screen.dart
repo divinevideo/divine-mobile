@@ -465,18 +465,16 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
   /// The video waiting to open, or null when none is or the list has no such
   /// position.
   ///
-  /// The position counts in the list that was opened, whatever order or videos
-  /// the stored one has. The stored list decides only when it may know better:
-  /// nothing was opened, or that list is older and too short.
+  /// The position counts in the order the list is stored in, not the one it
+  /// shows, and in the list that was opened, whatever the stored one has. The
+  /// stored list decides only when it may know better: nothing was opened, or
+  /// that list is older and too short.
   String? _requestedReference({required bool canUseStoredPosition}) {
     final position = _pendingListIndex;
     if (_activeVideoId != null || position == null || position < 0) return null;
     final opened = widget.videoIds?.elementAtOrNull(position);
     if (opened != null || !canUseStoredPosition) return opened;
-    return ref
-        .watch(curatedListVideosProvider(_cacheListId))
-        .value
-        ?.elementAtOrNull(position);
+    return _localList()?.videoEventIds.elementAtOrNull(position);
   }
 
   bool _openedNewerRevisionThan(CuratedList? localList) {

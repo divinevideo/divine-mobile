@@ -42,7 +42,12 @@ class _ListPlaybackLayersState extends State<ListPlaybackLayers> {
             offstage: isPlaying,
             child: TickerMode(
               enabled: !isPlaying,
-              child: ExcludeFocus(excluding: isPlaying, child: widget.list),
+              child: ExcludeFocus(
+                excluding: isPlaying,
+                // A snackbar over the player is built in the list's scaffold
+                // too, and each copy holds a hero with the same tag.
+                child: HeroMode(enabled: !isPlaying, child: widget.list),
+              ),
             ),
           ),
         ?player,

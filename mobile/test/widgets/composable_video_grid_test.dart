@@ -2240,6 +2240,23 @@ void main() {
         expect(position.pixels, 600);
       });
 
+      testWidgets('shows the last video again on release when the list grew '
+          'above it', (tester) async {
+        final videos = manyVideos();
+        await pumpGrid(tester, videos.sublist(40));
+        revealed.value = videos[60];
+        await tester.pumpAndSettle();
+        expectInFullView(tester, 'Clip 60');
+
+        await pumpGrid(tester, videos);
+        await tester.pumpAndSettle();
+        expect(find.text('Clip 60').hitTestable(), findsNothing);
+
+        revealed.value = null;
+        await tester.pumpAndSettle();
+        expectInFullView(tester, 'Clip 60');
+      });
+
       testWidgets('stays put for a video it does not hold', (tester) async {
         final videos = manyVideos();
         final position = await pumpGrid(tester, videos.sublist(0, 60));

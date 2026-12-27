@@ -130,8 +130,9 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
 
   /// Names a video whose tile the grid scrolls into view, by the shortest way
   /// and without animating, each time it changes to one. A tile already in
-  /// full view stays where it is. For a grid kept behind a player, so it
-  /// follows the videos played there.
+  /// full view stays where it is. Going back to null scrolls to the last one
+  /// again, in case the videos changed around it. For a grid kept behind a
+  /// player, so it follows the videos played there.
   final ValueListenable<VideoEvent?>? revealedVideo;
 
   @override
@@ -185,7 +186,9 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
   }
 
   void _onRevealRequested() {
-    final key = widget.revealedVideo?.value?.feedDedupKey;
+    // On release, once more for the last video: the list may have grown above
+    // it since.
+    final key = widget.revealedVideo?.value?.feedDedupKey ?? _revealKey;
     if (key == null) return;
     _revealKey = key;
     _revealAfterFrame(key);

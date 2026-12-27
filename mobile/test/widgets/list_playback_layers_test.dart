@@ -1,8 +1,9 @@
 // ABOUTME: Tests that a list page keeps its place behind the player opened
 // ABOUTME: from it, and is not built before it first shows.
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/list_playback_layers.dart';
 
 void main() {
@@ -33,6 +34,33 @@ void main() {
       expect(find.text('Player'), findsNothing);
       expect(find.text('Row 20'), findsOneWidget);
       expect(find.text('Row 0'), findsNothing);
+    });
+
+    testWidgets('keeps a hero of the hidden list out of a route change', (
+      tester,
+    ) async {
+      final navigator = GlobalKey<NavigatorState>();
+      Widget app({required bool isPlaying}) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        navigatorKey: navigator,
+        home: ListPlaybackLayers(
+          list: const Hero(tag: 'message', child: Text('List')),
+          player: isPlaying
+              ? const Hero(tag: 'message', child: Text('Player'))
+              : null,
+        ),
+      );
+      await tester.pumpWidget(app(isPlaying: false));
+      await tester.pumpWidget(app(isPlaying: true));
+
+      navigator.currentState!.push(
+        PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Text('Next')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Next'), findsOneWidget);
     });
 
     testWidgets('builds the list only once a page that opens in its player '
