@@ -323,13 +323,14 @@ class CuratedListPublisher {
             );
         // Even refused recovery storage projects the retained ACK into this
         // session. Only an explicit Sync may settle it; cleanup must drain it.
-        if (!await _persistList(current, journal) ||
-            !savedAcceptance ||
-            !_owns(owner)) {
+        if (!await _persistList(current, journal) || !_owns(owner)) {
           return false;
         }
         if (!_isCommittedPublicationAuthorized(target, event.id)) {
-          _onPublicationSuperseded?.call(target, event);
+          if (relayAccepted) _onPublicationSuperseded?.call(target, event);
+          return false;
+        }
+        if (!savedAcceptance) {
           return false;
         }
         current = _findList(target.authorScopedId);

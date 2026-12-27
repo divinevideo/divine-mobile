@@ -603,6 +603,87 @@ void main() {
     );
 
     test(
+      'forced sync during a pass started in a microtask does not reuse a stale waiter from the previous pass',
+      () async {
+        final h = await _createHarness();
+        final v3 = await _signedPublicListEvent(
+          h.signer,
+          owner: h.owner,
+          id: 'pass3_list',
+          name: 'Pass Three',
+          videos: const [_videoA, _videoB],
+          createdAt: 1700000040,
+        );
+
+        final pass1Stream = StreamController<Event>();
+        void Function()? pass1OnEose;
+        final pass2Stream = StreamController<Event>();
+        void Function()? pass2OnEose;
+
+        when(
+          () => h.client.subscribe(
+            any(),
+            closeOnEose: true,
+            onEose: any(named: 'onEose'),
+          ),
+        ).thenAnswer((invocation) {
+          h.subscribeCalls++;
+          final onEose = invocation.namedArguments[#onEose] as void Function()?;
+          if (h.subscribeCalls == 1) {
+            pass1OnEose = onEose;
+            return pass1Stream.stream;
+          }
+          if (h.subscribeCalls == 2) {
+            pass2OnEose = onEose;
+            return pass2Stream.stream;
+          }
+          return completedOwnedListSnapshot(invocation, [v3]);
+        });
+
+        final pass1 = h.service.fetchUserListsFromRelays();
+        Future<void>? pass2;
+        Future<void>? forcedDuringPass2;
+        // Register a listener on pass1 BEFORE queuing forced1 so pass2 starts
+        // in the microtask between pass1 completing and forced1 waking up.
+        final pass1Observer = pass1.then((_) {
+          pass2 = h.service.fetchUserListsFromRelays(force: true);
+          forcedDuringPass2 = h.service.fetchUserListsFromRelays(force: true);
+        });
+        await pumpEventQueue();
+
+        final forcedDuringPass1 = h.service.fetchUserListsFromRelays(
+          force: true,
+        );
+        await pumpEventQueue();
+        expect(h.subscribeCalls, 1);
+
+        // Complete pass1: pass1Observer starts pass2 and queues forcedDuringPass2
+        // while forcedDuringPass1's stale waiter has not yet run its continuation.
+        pass1OnEose?.call();
+        await pass1Stream.close();
+        await pass1Observer;
+        await pumpEventQueue();
+        expect(h.subscribeCalls, 2);
+
+        // Complete pass2: forcedDuringPass2 must trigger pass3 instead of being
+        // dropped by attaching to forcedDuringPass1's stale waiter.
+        pass2OnEose?.call();
+        await pass2Stream.close();
+        await Future.wait([
+          forcedDuringPass1,
+          pass2!,
+          forcedDuringPass2!,
+        ]);
+
+        expect(h.subscribeCalls, 3);
+        expect(
+          h.service.getListById(h.scoped('pass3_list'))?.videoEventIds,
+          [_videoA, _videoB],
+        );
+      },
+    );
+
+    test(
       'direct fetchUserListsFromRelays coalesces with initialize background sync',
       () async {
         final h = await _createHarness();

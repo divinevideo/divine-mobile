@@ -172,6 +172,7 @@ class CuratedListService extends ChangeNotifier {
       onPublicationSuperseded: (target, event) {
         _supersededAcceptedPublications[target.authorScopedId] = (
           createdAt: event.createdAt,
+          acceptedEventId: event.id,
           competingEventId: _relayEvidence.retainedFor(target)?.id,
         );
       },
@@ -299,6 +300,7 @@ class CuratedListService extends ChangeNotifier {
   /// finish.
   ({
     Future<void> future,
+    Future<void> after,
     Completer<void> cancel,
     void Function() markForced,
   })?
@@ -310,7 +312,10 @@ class CuratedListService extends ChangeNotifier {
   final Set<Completer<void>> _relaySyncCancels = {};
   final Set<String> _inFlightListPublications = {};
   final Map<String, CuratedList> _inFlightListTargets = {};
-  final Map<String, ({int createdAt, String? competingEventId})>
+  final Map<
+    String,
+    ({int createdAt, String acceptedEventId, String? competingEventId})
+  >
   _supersededAcceptedPublications = {};
   final Set<String> _offlineListOperations = {};
 

@@ -55,6 +55,7 @@ extension CuratedListPublication on CuratedListService {
       if (!allowOfflineDraft || list == null) return false;
       var candidate = getListById(listId);
       if (candidate != null &&
+          (candidate.pubkey == owner || _isUnpublishedLocalList(candidate)) &&
           !_relayEvidence.allows(candidate) &&
           !cancel.isCompleted &&
           _isCurrent(owner)) {

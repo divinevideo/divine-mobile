@@ -94,7 +94,9 @@ extension _CuratedListRelaySync on CuratedListService {
     required bool force,
   }) {
     final existing = _queuedForcedRelaySync;
-    if (existing != null && !existing.cancel.isCompleted) {
+    if (existing != null &&
+        !existing.cancel.isCompleted &&
+        identical(existing.after, inFlight)) {
       if (force) existing.markForced();
       return existing.future;
     }
@@ -105,6 +107,7 @@ extension _CuratedListRelaySync on CuratedListService {
     var forceRequested = force;
     final entry = (
       future: queued,
+      after: inFlight,
       cancel: cancel,
       markForced: () => forceRequested = true,
     );
@@ -470,8 +473,14 @@ extension _CuratedListRelaySync on CuratedListService {
         superseded != null &&
         (superseded.competingEventId == null ||
             superseded.competingEventId == event.id);
+    final newerThanAccepted =
+        superseded != null &&
+        (event.createdAt > superseded.createdAt ||
+            (event.createdAt == superseded.createdAt &&
+                event.id.compareTo(superseded.acceptedEventId) < 0));
     final supersededByIncoming =
-        matchesSupersededTarget && event.createdAt >= superseded.createdAt;
+        newerThanAccepted &&
+        (event.createdAt > superseded.createdAt || matchesSupersededTarget);
     void consumeSupersededIfMatched() {
       if (existing != null &&
           superseded != null &&
@@ -573,12 +582,12 @@ extension _CuratedListRelaySync on CuratedListService {
       _restoreList(existing.copyWith(hasRelayConflict: true));
       return true;
     }
-    consumeSupersededIfMatched();
     if (!_relayEvidence.decoded(event, unsealedItemTags)) return false;
     if (decoded.id == CuratedListService.defaultListId &&
         !_defaultAuthority.hasReadableRevision(event)) {
       return false;
     }
+    consumeSupersededIfMatched();
     if (existing?.hasRelayConflict == true) {
       _restoreList(existing!.copyWith(hasRelayConflict: false));
     }
