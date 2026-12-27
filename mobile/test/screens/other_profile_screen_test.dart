@@ -40,6 +40,7 @@ import 'package:openvine/services/official_accounts_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
+import 'package:openvine/widgets/profile/verified_account_chip.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:reposts_repository/reposts_repository.dart';
@@ -1531,7 +1532,11 @@ void main() {
         // Profile A is displayed.
         expect(find.text('Alice Alpha'), findsOneWidget);
         expect(find.text('@alice'), findsWidgets);
-        expect(find.text('twitter/alice_claim'), findsWidgets);
+        final aliceChip = find.widgetWithText(
+          VerifiedAccountChip,
+          'alice_claim',
+        );
+        expect(aliceChip, findsWidgets);
         expect(find.textContaining('Alice bio text'), findsOneWidget);
         expect(
           find.byWidgetPredicate(
@@ -1550,7 +1555,7 @@ void main() {
         expect(find.text('Alice Alpha'), findsNothing);
         expect(find.textContaining('Alice bio text'), findsNothing);
         expect(find.text('@alice'), findsNothing);
-        expect(find.text('twitter/alice_claim'), findsNothing);
+        expect(aliceChip, findsNothing);
         expect(find.text('Bob Bravo'), findsNothing);
         expect(
           find.byWidgetPredicate(
@@ -1566,8 +1571,11 @@ void main() {
 
         expect(find.text('Bob Bravo'), findsOneWidget);
         expect(find.text('@bob'), findsWidgets);
-        expect(find.text('twitter/bob_claim'), findsWidgets);
-        expect(find.text('twitter/alice_claim'), findsNothing);
+        expect(
+          find.widgetWithText(VerifiedAccountChip, 'bob_claim'),
+          findsWidgets,
+        );
+        expect(aliceChip, findsNothing);
         expect(find.textContaining('Bob bio text'), findsOneWidget);
         expect(
           find.byWidgetPredicate(
