@@ -24,7 +24,7 @@ class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {
 class _MockVideoLocalStorage extends Mock implements VideoLocalStorage {}
 
 const _authorPubkey =
-    '1111111111111111111111111111111111111111111111111111111111111111';
+    'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 const _eventId =
     '2222222222222222222222222222222222222222222222222222222222222222';
 const _otherEventId =
@@ -680,6 +680,37 @@ void main() {
         expect((last as VideoRouteFound).video.nostrLikeCount, equals(2));
       },
     );
+
+    test('clearing the in-memory cache forgets hydrated stats', () async {
+      when(
+        () => localStorage.getEventsByIds([_eventId]),
+      ).thenAnswer((_) async => [_cachedPublishEvent()]);
+      when(() => funnelcake.getBulkVideoStats([_eventId])).thenAnswer(
+        (_) async => const BulkVideoStatsResponse(
+          stats: {
+            _eventId: BulkVideoStatsEntry(
+              eventId: _eventId,
+              reactions: 7,
+              comments: 0,
+              reposts: 0,
+            ),
+          },
+        ),
+      );
+      final repo = buildRepo();
+      Future<int?> likesOffline() async {
+        when(() => funnelcake.isAvailable).thenReturn(false);
+        final result = await repo.lookupVideoForRouteId(_eventId);
+        return (result as VideoRouteFound).video.nostrLikeCount;
+      }
+
+      await repo.lookupVideoForRouteId(_eventId);
+      expect(await likesOffline(), equals(7));
+
+      repo.clearInMemoryFeedCache();
+
+      expect(await likesOffline(), isNull);
+    });
 
     test(
       'feed-cache stats write-back preserves REST-only moderation labels, '

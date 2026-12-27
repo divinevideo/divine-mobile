@@ -19,6 +19,7 @@ import 'package:likes_repository/likes_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/codec_heavy_surface/codec_heavy_surface_cubit.dart';
 import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
 import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
@@ -315,6 +316,7 @@ List _buildOverrides({
   CommentsRepository? commentsRepository,
   RepostsRepository? repostsRepository,
   MockAuthService? authService,
+  NostrClient? nostrService,
 }) {
   final commentModeration = _MockCommentModerationRepository();
   when(
@@ -336,6 +338,7 @@ List _buildOverrides({
     ...getStandardTestOverrides(
       mockAuthService: authService ?? createMockAuthService(),
       analyticsService: _NoopAnalyticsService(),
+      mockNostrService: nostrService,
     ),
     seenVideosServiceProvider.overrideWithValue(_NoopSeenVideosService()),
     connectionStatusServiceProvider.overrideWithValue(
@@ -378,6 +381,7 @@ Future<ProviderContainer> _pumpFeedVideos(
   _MockCommentsRepository? commentsRepository,
   _MockRepostsRepository? repostsRepository,
   MockAuthService? authService,
+  NostrClient? nostrService,
   bool isActive = true,
   bool appForeground = true,
   bool releaseNeighboursWhenInactive = false,
@@ -477,6 +481,7 @@ Future<ProviderContainer> _pumpFeedVideos(
             commentsRepository: commentsRepository,
             repostsRepository: repostsRepository,
             authService: authService,
+            nostrService: nostrService,
           ),
           ...additionalOverrides,
         ].cast(),
@@ -3366,6 +3371,81 @@ void main() {
         isFalse,
         reason: 'no active item owns a pin set from the page that left',
       );
+    });
+  });
+
+  group('interaction counts', () {
+    VideoInteractionsState counts(WidgetTester tester) => tester
+        .element(find.byType(VideoOverlayActions))
+        .read<VideoInteractionsBloc>()
+        .state;
+
+    testWidgets('of a mounted video follow stats that arrive late', (
+      tester,
+    ) async {
+      final video = _makeVideo().copyWith(
+        nostrLikeCount: 0,
+        nostrCommentCount: 0,
+        nostrRepostCount: 0,
+      );
+      final videos = ValueNotifier<List<VideoEvent>>([video]);
+      addTearDown(videos.dispose);
+      await _pumpFeedVideos(
+        tester,
+        videos: videos.value,
+        videosListenable: videos,
+      );
+      expect(counts(tester).likeCount, equals(0));
+
+      videos.value = [
+        video.copyWith(
+          nostrLikeCount: 12,
+          nostrCommentCount: 4,
+          nostrRepostCount: 2,
+        ),
+      ];
+      await tester.pump();
+      await tester.pump();
+
+      expect(counts(tester).likeCount, equals(12));
+      expect(counts(tester).commentCount, equals(4));
+      expect(counts(tester).repostCount, equals(2));
+    });
+
+    testWidgets('are fetched again once relays reconnect', (tester) async {
+      var connectedRelays = 0;
+      final statuses =
+          StreamController<Map<String, RelayConnectionStatus>>.broadcast();
+      addTearDown(statuses.close);
+      final nostr = createMockNostrService();
+      when(() => nostr.connectedRelayCount).thenAnswer((_) => connectedRelays);
+      when(() => nostr.relayStatusStream).thenAnswer((_) => statuses.stream);
+      final likes = _MockLikesRepository()..stubAll();
+      when(
+        () => likes.getLikeCount(
+          any(),
+          addressableId: any(named: 'addressableId'),
+        ),
+      ).thenAnswer((_) async => connectedRelays == 0 ? null : 6);
+      await _pumpFeedVideos(
+        tester,
+        videos: [_makeVideo()],
+        likesRepository: likes,
+        nostrService: nostr,
+      );
+      expect(counts(tester).likeCount, isNull);
+
+      connectedRelays = 1;
+      statuses.add({
+        'wss://relay.test': const RelayConnectionStatus(
+          url: 'wss://relay.test',
+          state: RelayState.connected,
+        ),
+      });
+      await tester.pump();
+      await tester.pump();
+
+      expect(counts(tester).likeCount, equals(6));
     });
   });
 

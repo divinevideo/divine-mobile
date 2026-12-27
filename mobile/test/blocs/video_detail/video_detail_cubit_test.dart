@@ -701,6 +701,69 @@ void main() {
 
         expect(cubit.state.video?.nostrLikeCount, equals(0));
       });
+
+      group('when the late stats hide the video', () {
+        const hidden = VideoVisibility(
+          hiddenReason: HiddenVideoReason.otherContentFilter,
+        );
+        late Completer<VideoRouteLookupResult?> lateHydration;
+        late VideoVisibility visibility;
+
+        Future<VideoDetailCubit> openPlayingVideo() async {
+          final repository = _MockVideosRepository();
+          lateHydration = Completer<VideoRouteLookupResult?>();
+          visibility = const VideoVisibility();
+          when(
+            () => repository.lookupVideoForRouteId(
+              any(),
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+              expectedAuthor: any(named: 'expectedAuthor'),
+              onPlayable: any(named: 'onPlayable'),
+            ),
+          ).thenAnswer(
+            (_) async =>
+                VideoRouteFound(_video, hydration: lateHydration.future),
+          );
+          final cubit = VideoDetailCubit(
+            videosRepository: () => repository,
+            isRelayReady: () => true,
+            relayReadyStream: () => const Stream<bool>.empty(),
+            visibilityOf: (_) => visibility,
+          )..search(routeId: _routeId);
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.status, VideoDetailStatus.ready);
+          return cubit;
+        }
+
+        Future<void> rejectVideo() async {
+          visibility = hidden;
+          lateHydration.complete(VideoRouteHiddenByFilter(_video));
+          await pumpEventQueue();
+        }
+
+        test('replaces the playing video with the hidden notice', () async {
+          final cubit = await openPlayingVideo();
+
+          await rejectVideo();
+
+          expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
+        });
+
+        test(
+          'keeps playing a video the viewer chose to watch anyway',
+          () async {
+            final cubit = await openPlayingVideo();
+            visibility = hidden;
+            cubit.showHiddenVideoAnyway();
+            expect(cubit.state.filterOverridden, isTrue);
+
+            await rejectVideo();
+
+            expect(cubit.state.status, VideoDetailStatus.ready);
+          },
+        );
+      });
     });
   });
 }
