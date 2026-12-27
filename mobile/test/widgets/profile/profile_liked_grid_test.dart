@@ -254,6 +254,39 @@ void main() {
         expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
       });
 
+      testWidgets('a trusted label in a later change removes the thumbnail', (
+        tester,
+      ) async {
+        final labels = createMockModerationLabelService();
+        final changes = StreamController<void>.broadcast();
+        addTearDown(changes.close);
+        when(() => labels.labelChanges).thenAnswer((_) => changes.stream);
+        final video = _createTestVideos().first;
+        when(() => mockBloc.state).thenReturn(
+          ProfileLikedVideosState(
+            status: ProfileLikedVideosStatus.success,
+            videos: [video],
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject(labels: labels));
+        changes.add(null);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileTabThumbnail), findsOneWidget);
+
+        when(() => labels.getContentWarnings(video.id)).thenReturn([
+          ModerationLabel(
+            labelerPubkey: 'b' * 64,
+            labelValue: 'profanity',
+            targetEventId: video.id,
+          ),
+        ]);
+        changes.add(null);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProfileTabThumbnail), findsNothing);
+        expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
+      });
+
       testWidgets('covers warned thumbnails and keeps the next preview', (
         tester,
       ) async {

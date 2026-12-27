@@ -15,9 +15,17 @@ import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
 // Share one subscription across the grid, including tiles restored before
 // labels have arrived. Reading labelChanges does not initiate relay checks.
-final StreamProvider<void> _labelChangesProvider = StreamProvider.autoDispose(
-  (ref) => ref.watch(moderationLabelServiceProvider).labelChanges,
-);
+// Each change carries a new count: Riverpod drops an update equal to the
+// previous value, so repeated void events would notify only once.
+final StreamProvider<int> _labelChangesProvider = StreamProvider.autoDispose((
+  ref,
+) {
+  var changes = 0;
+  return ref
+      .watch(moderationLabelServiceProvider)
+      .labelChanges
+      .map((_) => ++changes);
+});
 
 // Snapshots deliberately omit computed warnings. Apply the same decision as
 // the replies page to the surviving creator, hashtag and moderation inputs.
