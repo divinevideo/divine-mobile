@@ -25,6 +25,7 @@ import 'package:openvine/models/video_editor/interactive_card_placement.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/exclusive_effect_snack_bar.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_control_bar.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_clip_strip.dart';
@@ -298,7 +299,23 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
         !isTimelineHiddenByUser &&
         !hasSelectedOverlay &&
         !hasLoopSuggestion;
-    final fillsHeight = widget.fillHeight && !isTimelineHiddenByUser;
+    // Give contextual tools the whole timeline while they are active. Only
+    // an explicit Timeline tap changes the resting layout for this session.
+    final quick =
+        context.select(
+          (VideoEditorMainBloc b) =>
+              b.state.isQuickEdit && !b.state.isVolumeEditMode,
+        ) &&
+        !isEditing &&
+        !hasSelectedOverlay &&
+        !isMultiSelectMode &&
+        !isMarkerMode &&
+        !hasLoopSuggestion;
+    const clipHeight =
+        TimelineConstants.rulerHeight +
+        TimelineConstants.rulerToBodyGap +
+        TimelineConstants.thumbnailStripHeight;
+    final fillsHeight = widget.fillHeight && !isTimelineHiddenByUser && !quick;
     // The tracks have fixed heights the text has to fit in. Below the preview
     // they keep their fixed height, also while the timeline is being hidden,
     // so their layout stays put while the height animates; beside the
@@ -527,26 +544,48 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
                     ),
                   ),
 
-                  if (fillsHeight)
-                    Expanded(child: tracks)
+                  if (widget.fillHeight && !isTimelineHiddenByUser)
+                    // In a short side panel, give the controls their space
+                    // first and trim the ruler above the clips. Keep the same
+                    // strip mounted when the full tracks take over.
+                    Flexible(
+                      fit: quick ? .loose : .tight,
+                      child: ClipRect(
+                        child: OverflowBox(
+                          alignment: .bottomCenter,
+                          minHeight: quick ? clipHeight : null,
+                          maxHeight: quick ? clipHeight : null,
+                          fit: .deferToChild,
+                          child: tracks,
+                        ),
+                      ),
+                    )
                   else
-                    AnimatedContainer(
-                      duration: _timelineToggleDuration,
-                      height: isTimelineHiddenByUser
-                          ? MediaQuery.viewPaddingOf(context).bottom
-                          : TimelineConstants.height,
-                      child: tracks,
+                    // Keep one strip, scroll controller and thumbnail cache
+                    // as the rest of the tracks come into view.
+                    ClipRect(
+                      child: AnimatedContainer(
+                        duration: _timelineToggleDuration,
+                        height: quick
+                            ? clipHeight
+                            : isTimelineHiddenByUser
+                            ? MediaQuery.viewPaddingOf(context).bottom
+                            : TimelineConstants.height,
+                        child: tracks,
+                      ),
                     ),
+                  if (quick) const VideoEditorMainBottomBar(),
                 ],
               ),
             ),
 
-            _controlsBarFor(
-              isEditing: isEditing,
-              isMarkerMode: isMarkerMode,
-              showEditingTools: showEditingTools,
-              isCanvasToolOpen: isCanvasToolOpen,
-            ),
+            if (!quick)
+              _controlsBarFor(
+                isEditing: isEditing,
+                isMarkerMode: isMarkerMode,
+                showEditingTools: showEditingTools,
+                isCanvasToolOpen: isCanvasToolOpen,
+              ),
           ],
         ),
       ),

@@ -14001,6 +14001,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Calligraphy tool';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Show timeline';
 
   @override

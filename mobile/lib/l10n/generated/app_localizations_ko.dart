@@ -13312,6 +13312,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => '캘리그래피 도구';
 
   @override
+  String get videoEditorTimelineLabel => '타임라인';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => '타임라인 표시';
 
   @override

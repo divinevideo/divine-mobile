@@ -135,6 +135,7 @@ void main() {
       ProImageEditorState? editor,
       VideoEditorMainBloc? mainBloc,
       ValueNotifier<bool>? actionsVisible,
+      VoidCallback? onOpenMusicLibrary,
       bool largeScreenLayout = false,
     }) {
       if (state != null) {
@@ -180,7 +181,7 @@ void main() {
                 onOpenCamera: () {},
                 onOpenClipsEditor: () {},
                 onAddStickers: () {},
-                onOpenMusicLibrary: () {},
+                onOpenMusicLibrary: onOpenMusicLibrary ?? () {},
                 onOpenVoiceOver: () {},
                 onOpenCaptions: () {},
                 onOpenEffects: () {},
@@ -221,6 +222,32 @@ void main() {
     }
 
     group('renders', () {
+      testWidgets(
+        'quick audio opens the music picker until Timeline is chosen',
+        (tester) async {
+          final main = VideoEditorMainBloc(startWithQuickTools: true);
+          addTearDown(main.close);
+          var picked = 0;
+          await tester.pumpWidget(
+            buildWidget(mainBloc: main, onOpenMusicLibrary: () => picked++),
+          );
+          expect(
+            find.bySemanticsLabel(l10n.videoEditorHideTimelineSemanticLabel),
+            findsNothing,
+          );
+          await tester.tap(find.text(l10n.videoEditorAudioAddAudio));
+          await tester.pump();
+          expect(picked, 1);
+          main.add(const VideoEditorTimelineOpened());
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.videoEditorAudioAddAudio), findsNothing);
+          expect(
+            find.bySemanticsLabel(l10n.videoEditorHideTimelineSemanticLabel),
+            findsOneWidget,
+          );
+        },
+      );
+
       testWidgets('blocks continuing while a loop repair is running', (
         tester,
       ) async {

@@ -14027,6 +14027,9 @@ class AppLocalizationsBg extends AppLocalizations {
       'Инструмент калиграфия';
 
   @override
+  String get videoEditorTimelineLabel => 'Времева линия';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel =>
       'Показване на времевата линия';
 

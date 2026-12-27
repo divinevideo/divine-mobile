@@ -14071,6 +14071,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Kalligrafie-Werkzeug';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Timeline anzeigen';
 
   @override

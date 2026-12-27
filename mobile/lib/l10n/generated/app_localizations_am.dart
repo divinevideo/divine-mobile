@@ -13610,6 +13610,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'የካሊግራፊ መሳሪያ';
 
   @override
+  String get videoEditorTimelineLabel => 'የጊዜ መስመር';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'የጊዜ መስመር አሳይ';
 
   @override

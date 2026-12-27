@@ -101,6 +101,25 @@ class VideoEditorAudioChip extends StatelessWidget {
   }
 
   @override
+  Widget build(BuildContext context) => VideoEditorAudioChipButton(
+    selectedSound: selectedSound,
+    onTap: onLockedTap ?? () => _selectAudio(context),
+  );
+}
+
+/// Shared presentation for the recorder's single sound and the editor's
+/// multi-track picker, which owns its own timing, history and selection.
+class VideoEditorAudioChipButton extends StatelessWidget {
+  const VideoEditorAudioChipButton({
+    required this.selectedSound,
+    required this.onTap,
+    super.key,
+  });
+
+  final AudioEvent? selectedSound;
+  final VoidCallback onTap;
+
+  @override
   Widget build(BuildContext context) {
     final hasSelectedSound = selectedSound != null;
 
@@ -117,7 +136,7 @@ class VideoEditorAudioChip extends StatelessWidget {
             // what already carries the sound's title.
             button: true,
             child: InkWell(
-              onTap: onLockedTap ?? () => _selectAudio(context),
+              onTap: onTap,
               borderRadius: .circular(16),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 40),
@@ -164,6 +183,8 @@ class VideoEditorAudioChip extends StatelessWidget {
                               )
                             : Text(
                                 context.l10n.videoEditorAudioAddAudio,
+                                maxLines: 1,
+                                overflow: .ellipsis,
                                 textAlign: .center,
                                 style: VineTheme.titleMediumFont(
                                   color: VineTheme.whiteText,

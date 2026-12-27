@@ -13858,6 +13858,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Công cụ thư pháp';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Hiện timeline';
 
   @override

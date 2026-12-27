@@ -146,6 +146,7 @@ void main() {
     });
 
     Widget buildWidget({
+      VideoEditorMainBloc? mainBloc,
       VideoEditorMainState? mainState,
       ClipEditorState? clipState,
       ProImageEditorState? editor,
@@ -153,6 +154,7 @@ void main() {
       TimelineOverlayBloc? overlayBloc,
       double textScale = 1,
       double? width,
+      double? sideHeight,
     }) {
       if (mainState != null) {
         when(() => mockMainBloc.state).thenReturn(mainState);
@@ -192,7 +194,9 @@ void main() {
               onAddEditTextLayer: ([layer]) async => null,
               child: MultiBlocProvider(
                 providers: [
-                  BlocProvider<VideoEditorMainBloc>.value(value: mockMainBloc),
+                  BlocProvider<VideoEditorMainBloc>.value(
+                    value: mainBloc ?? mockMainBloc,
+                  ),
                   BlocProvider<ClipEditorBloc>.value(value: mockClipBloc),
                   BlocProvider<TimelineOverlayBloc>.value(
                     value: overlayBloc ?? mockOverlayBloc,
@@ -219,7 +223,10 @@ void main() {
                         alignment: AlignmentDirectional.centerStart,
                         child: SizedBox(
                           width: width,
-                          child: const VideoEditorTimelineScaffold(),
+                          height: sideHeight,
+                          child: VideoEditorTimelineScaffold(
+                            fillHeight: sideHeight != null,
+                          ),
                         ),
                       ),
               ),
@@ -451,6 +458,77 @@ void main() {
 
         expect(find.byType(VideoEditorTimelineRulesIndicator), findsOneWidget);
       });
+
+      testWidgets(
+        'a short side panel keeps Timeline and the original strip reachable',
+        (tester) async {
+          final main = VideoEditorMainBloc(startWithQuickTools: true);
+          addTearDown(main.close);
+          await tester.pumpWidget(
+            buildWidget(
+              mainBloc: main,
+              clipState: ClipEditorState(clips: [_createTestClip(id: 'a')]),
+              width: 460,
+              sideHeight: 250,
+              textScale: 2,
+            ),
+          );
+          final strip = find.byType(VideoEditorTimelineClipStrip);
+          final original = tester.state(strip);
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.text(l10n.videoEditorTimelineLabel));
+          await tester.pumpAndSettle();
+          expect(tester.state(strip), same(original));
+          expect(find.text(l10n.videoActionEdit), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets(
+        'Timeline expands the same reorderable strip on a narrow phone',
+        (tester) async {
+          final main = VideoEditorMainBloc(startWithQuickTools: true);
+          addTearDown(main.close);
+          final clips = [_createTestClip(id: 'a'), _createTestClip(id: 'b')];
+          await tester.pumpWidget(
+            buildWidget(
+              mainBloc: main,
+              clipState: ClipEditorState(clips: clips),
+              width: 320,
+              textScale: 2,
+            ),
+          );
+          final strip = find.byType(VideoEditorTimelineClipStrip);
+          final original = tester.state(strip);
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(
+            tester.widget<VideoEditorTimelineClipStrip>(strip).onReorder,
+            isNotNull,
+          );
+          expect(find.text(l10n.videoActionEdit), findsNothing);
+          for (final label in [
+            l10n.videoEditorLibraryLabel,
+            l10n.videoEditorTextLabel,
+            l10n.videoEditorFilterLabel,
+            l10n.videoEditorStickers,
+            l10n.videoEditorTimelineLabel,
+          ]) {
+            expect(find.text(label).hitTestable(), findsOneWidget);
+            expect(
+              tester.getTopLeft(find.text(label)).dy,
+              greaterThan(tester.getBottomLeft(strip).dy),
+            );
+          }
+          await tester.tap(find.text(l10n.videoEditorTimelineLabel));
+          await tester.pumpAndSettle();
+          expect(main.state.isQuickEdit, isFalse);
+          expect(tester.state(strip), same(original));
+          expect(find.text(l10n.videoEditorTimelineLabel), findsNothing);
+          expect(find.text(l10n.videoActionEdit), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
 
       testWidgets('renders $VideoEditorTimelineClipStrip', (tester) async {
         final clips = [_createTestClip(id: 'a')];

@@ -3410,6 +3410,7 @@
   "videoEditorSaveDraftTitle": "下書きを保存しますか？",
   "videoEditorSaveSelectedClip": "選択したクリップを保存",
   "videoEditorSelectFontSemanticLabel": "フォントを選択",
+  "videoEditorTimelineLabel": "タイムライン",
   "videoEditorShowTimelineSemanticLabel": "タイムラインを表示",
   "videoEditorSplitLabel": "分割",
   "videoEditorSplitFailed": "分割に失敗しました。もう一度お試しください。",

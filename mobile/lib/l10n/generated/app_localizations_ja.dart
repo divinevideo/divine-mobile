@@ -13297,6 +13297,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'カリグラフィーツール';
 
   @override
+  String get videoEditorTimelineLabel => 'タイムライン';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'タイムラインを表示';
 
   @override

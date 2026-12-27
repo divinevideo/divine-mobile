@@ -3851,6 +3851,7 @@
   "videoEditorDrawToolNeonSemanticLabel": "Narzędzie neonu",
   "videoEditorDrawToolRainbowSemanticLabel": "Narzędzie tęczy",
   "videoEditorDrawToolCalligraphySemanticLabel": "Narzędzie kaligrafii",
+  "videoEditorTimelineLabel": "Oś czasu",
   "videoEditorShowTimelineSemanticLabel": "Pokaż oś czasu",
   "videoEditorHideTimelineSemanticLabel": "Ukryj oś czasu",
   "videoEditorFeedPreviewContent": "Unikaj umieszczania treści za tymi obszarami.",

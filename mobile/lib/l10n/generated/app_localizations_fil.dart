@@ -14014,6 +14014,9 @@ class AppLocalizationsFil extends AppLocalizations {
       'Tool na kaligrapiya';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Ipakita ang timeline';
 
   @override

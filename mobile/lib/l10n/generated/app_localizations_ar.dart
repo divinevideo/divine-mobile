@@ -13929,6 +13929,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'أداة فن الخط';
 
   @override
+  String get videoEditorTimelineLabel => 'الجدول الزمني';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'إظهار الجدول الزمني';
 
   @override

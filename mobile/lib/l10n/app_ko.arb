@@ -2970,6 +2970,7 @@
   "videoEditorSaveDraftTitle": "임시저장 하시겠어요?",
   "videoEditorSaveSelectedClip": "선택한 클립 저장",
   "videoEditorSelectFontSemanticLabel": "폰트 선택",
+  "videoEditorTimelineLabel": "타임라인",
   "videoEditorShowTimelineSemanticLabel": "타임라인 표시",
   "videoEditorSplitLabel": "분할",
   "videoEditorSplitFailed": "분할에 실패했습니다. 다시 시도해 주세요.",

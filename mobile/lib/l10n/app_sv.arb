@@ -3851,6 +3851,7 @@
   "videoEditorDrawToolNeonSemanticLabel": "Neonverktyg",
   "videoEditorDrawToolRainbowSemanticLabel": "Regnbågsverktyg",
   "videoEditorDrawToolCalligraphySemanticLabel": "Kalligrafiverktyg",
+  "videoEditorTimelineLabel": "Tidslinje",
   "videoEditorShowTimelineSemanticLabel": "Visa tidslinje",
   "videoEditorHideTimelineSemanticLabel": "Dölj tidslinje",
   "videoEditorFeedPreviewContent": "Undvik att placera innehåll bakom dessa områden.",

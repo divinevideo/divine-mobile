@@ -13820,6 +13820,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Alat kaligrafi';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Tampilkan timeline';
 
   @override

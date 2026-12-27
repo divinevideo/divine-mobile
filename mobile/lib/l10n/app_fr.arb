@@ -3851,6 +3851,7 @@
   "videoEditorDrawToolNeonSemanticLabel": "Outil néon",
   "videoEditorDrawToolRainbowSemanticLabel": "Outil arc-en-ciel",
   "videoEditorDrawToolCalligraphySemanticLabel": "Outil calligraphie",
+  "videoEditorTimelineLabel": "Timeline",
   "videoEditorShowTimelineSemanticLabel": "Afficher la timeline",
   "videoEditorHideTimelineSemanticLabel": "Masquer la timeline",
   "videoEditorFeedPreviewContent": "Évitez de placer du contenu derrière ces zones.",

@@ -3410,6 +3410,7 @@
   "videoEditorSaveDraftTitle": "حفظ المسودة؟",
   "videoEditorSaveSelectedClip": "حفظ المقطع المحدد",
   "videoEditorSelectFontSemanticLabel": "اختيار خط",
+  "videoEditorTimelineLabel": "الجدول الزمني",
   "videoEditorShowTimelineSemanticLabel": "إظهار الجدول الزمني",
   "videoEditorSplitLabel": "تقسيم",
   "videoEditorSplitFailed": "فشل التقسيم. يرجى المحاولة مرة أخرى.",
