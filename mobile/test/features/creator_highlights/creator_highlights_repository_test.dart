@@ -536,5 +536,63 @@ void main() {
         );
       },
     );
+    test(
+      'requests view=compact and parses tag-free compact payloads',
+      () async {
+        final seenUris = <Uri>[];
+        final client = FunnelcakeApiClient(
+          baseUrl: 'https://example.com',
+          httpClient: MockClient((request) async {
+            seenUris.add(request.url);
+            if (request.url.path.endsWith('/videos')) {
+              return http.Response(
+                jsonEncode({
+                  'data': [
+                    {
+                      'id': videoId,
+                      'pubkey': owner,
+                      'kind': 34236,
+                      'd_tag': 'compact-one',
+                      'created_at': now.millisecondsSinceEpoch ~/ 1000,
+                      'video_url': 'https://example.com/video.mp4',
+                      'title': 'Compact dance',
+                      'views': 19,
+                      'verified_archive': false,
+                    },
+                  ],
+                  'pagination': {'has_more': false},
+                }),
+                200,
+              );
+            }
+            return http.Response(
+              jsonEncode({
+                'stats': {
+                  videoId: {
+                    'event_id': videoId,
+                    'views': 19,
+                    'reactions': 4,
+                    'comments': 2,
+                  },
+                },
+              }),
+              200,
+            );
+          }),
+        );
+        final repo = FunnelcakeCreatorHighlightsRepository(
+          client: client,
+          preferences: prefs,
+          now: () => now,
+        );
+
+        final card = await repo.load(owner);
+
+        expect(seenUris.first.queryParameters['view'], equals('compact'));
+        expect(card?.createdToday, 1);
+        expect(card?.views, 19);
+        expect(card?.topVideo?.id, videoId);
+      },
+    );
   });
 }
