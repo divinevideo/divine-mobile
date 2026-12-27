@@ -19,6 +19,7 @@ enum PlayerStartupTests {
 
         Task { @MainActor in
             await configuresLoopingAndVolumeBeforeSetClips(mp4: mp4)
+            await prerollsEveryLoadExceptALoopingFeedClip(mp4: mp4)
             // exit(0) would skip a defer.
             try? FileManager.default.removeItem(at: mp4)
             print("Player startup tests passed")
@@ -85,6 +86,29 @@ enum PlayerStartupTests {
             instance.debugPrerollCount == 1,
             "a paused seek should still preroll once, got \(instance.debugPrerollCount)"
         )
+    }
+
+    @MainActor
+    static func prerollsEveryLoadExceptALoopingFeedClip(mp4: URL) async {
+        for (profile, looping) in [(PlayerBufferProfile.feed, false), (.full, true)] {
+            let messenger = TestBinaryMessenger()
+            let instance = DivineVideoPlayerInstance(
+                messenger: messenger,
+                playerId: 102,
+                debugLabel: "startup-test",
+                bufferProfile: profile,
+                requiresExplicitPlayback: false
+            )
+            defer { instance.dispose() }
+
+            let channel = "divine_video_player/player_102"
+            _ = await messenger.invoke(channel: channel, method: "setLooping", arguments: ["looping": looping])
+            _ = await messenger.invoke(channel: channel, method: "setClips", arguments: ["clips": [["uri": mp4.path]]])
+            precondition(
+                instance.debugPrerollCount == 1,
+                "a load should preroll once (\(profile), looping \(looping)), got \(instance.debugPrerollCount)"
+            )
+        }
     }
 
     static func makeTestMP4(at url: URL) throws {
