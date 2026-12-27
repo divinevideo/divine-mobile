@@ -141,8 +141,18 @@ class PopularVideosFeed extends _$PopularVideosFeed {
     _applyPage(page);
     _markLoadedWhenPublished(variant);
     if (page.videos.isEmpty) {
+      Log.warning(
+        'PopularVideosFeed: No videos returned',
+        name: 'PopularVideosFeedProvider',
+        category: LogCategory.video,
+      );
       return const VideoFeedState(videos: [], hasMoreContent: false);
     }
+    Log.info(
+      'PopularVideosFeed: Got ${visible.length} trending videos',
+      name: 'PopularVideosFeedProvider',
+      category: LogCategory.video,
+    );
     _scheduleEnrichment(visible);
     return VideoFeedState(
       videos: visible,
