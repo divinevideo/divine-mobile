@@ -13994,6 +13994,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'Kalligrafiegereedschap';
 
   @override
+  String get videoEditorTimelineLabel => 'Tijdlijn';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Tijdlijn tonen';
 
   @override

@@ -13850,6 +13850,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Kaligrafi aracı';
 
   @override
+  String get videoEditorTimelineLabel => 'Zaman çizelgesi';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Zaman çizelgesini göster';
 
   @override

@@ -14184,6 +14184,9 @@ class AppLocalizationsPl extends AppLocalizations {
       'Narzędzie kaligrafii';
 
   @override
+  String get videoEditorTimelineLabel => 'Oś czasu';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Pokaż oś czasu';
 
   @override

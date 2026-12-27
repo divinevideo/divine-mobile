@@ -14060,6 +14060,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Ferramenta caligrafia';
 
   @override
+  String get videoEditorTimelineLabel => 'Linha do tempo';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Mostrar linha do tempo';
 
   @override

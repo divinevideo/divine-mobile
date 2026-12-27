@@ -23823,6 +23823,12 @@ abstract class AppLocalizations {
   /// **'Calligraphy tool'**
   String get videoEditorDrawToolCalligraphySemanticLabel;
 
+  /// Quick editor button that opens the full timeline with all editing tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get videoEditorTimelineLabel;
+
   /// No description provided for @videoEditorShowTimelineSemanticLabel.
   ///
   /// In en, this message translates to:

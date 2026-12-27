@@ -14243,6 +14243,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'కాలిగ్రఫీ సాధనం';
 
   @override
+  String get videoEditorTimelineLabel => 'కాలక్రమం';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'కాలక్రమాన్ని చూపు';
 
   @override

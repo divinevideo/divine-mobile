@@ -3857,6 +3857,7 @@
   "videoEditorDrawToolNeonSemanticLabel": "Instrument neon",
   "videoEditorDrawToolRainbowSemanticLabel": "Instrument curcubeu",
   "videoEditorDrawToolCalligraphySemanticLabel": "Instrument caligrafie",
+  "videoEditorTimelineLabel": "Cronologie",
   "videoEditorShowTimelineSemanticLabel": "Afișează cronologia",
   "videoEditorHideTimelineSemanticLabel": "Ascunde cronologia",
   "videoEditorFeedPreviewContent": "Evită să plasezi conținut în spatele acestor zone.",

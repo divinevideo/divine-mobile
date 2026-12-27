@@ -3865,6 +3865,7 @@
   "videoEditorDrawToolNeonSemanticLabel": "Herramienta neón",
   "videoEditorDrawToolRainbowSemanticLabel": "Herramienta arcoíris",
   "videoEditorDrawToolCalligraphySemanticLabel": "Herramienta caligrafía",
+  "videoEditorTimelineLabel": "Línea de tiempo",
   "videoEditorShowTimelineSemanticLabel": "Mostrar línea de tiempo",
   "videoEditorHideTimelineSemanticLabel": "Ocultar línea de tiempo",
   "videoEditorFeedPreviewContent": "Evita colocar contenido detrás de estas áreas.",

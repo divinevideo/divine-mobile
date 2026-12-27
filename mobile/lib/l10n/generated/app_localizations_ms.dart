@@ -13941,6 +13941,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Alat kaligrafi';
 
   @override
+  String get videoEditorTimelineLabel => 'Garis masa';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Tunjuk garis masa';
 
   @override

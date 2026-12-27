@@ -14096,6 +14096,9 @@ class AppLocalizationsIt extends AppLocalizations {
       'Strumento calligrafia';
 
   @override
+  String get videoEditorTimelineLabel => 'Timeline';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Mostra timeline';
 
   @override

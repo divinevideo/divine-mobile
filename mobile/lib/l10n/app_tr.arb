@@ -3423,6 +3423,7 @@
   "videoEditorSaveDraftTitle": "Taslağınızı kaydedin?",
   "videoEditorSaveSelectedClip": "Seçili klibi kaydet",
   "videoEditorSelectFontSemanticLabel": "Yazı tipi seç",
+  "videoEditorTimelineLabel": "Zaman çizelgesi",
   "videoEditorShowTimelineSemanticLabel": "Zaman çizelgesini göster",
   "videoEditorSplitLabel": "Böl",
   "videoEditorSplitFailed": "Bölme başarısız oldu. Lütfen tekrar deneyin.",

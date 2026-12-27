@@ -12069,6 +12069,10 @@
   "videoEditorDrawToolNeonSemanticLabel": "Neon tool",
   "videoEditorDrawToolRainbowSemanticLabel": "Rainbow tool",
   "videoEditorDrawToolCalligraphySemanticLabel": "Calligraphy tool",
+  "videoEditorTimelineLabel": "Timeline",
+  "@videoEditorTimelineLabel": {
+    "description": "Quick editor button that opens the full timeline with all editing tools."
+  },
   "videoEditorShowTimelineSemanticLabel": "Show timeline",
   "videoEditorHideTimelineSemanticLabel": "Hide timeline",
   "videoEditorFeedPreviewContent": "Avoid placing content behind these areas.",

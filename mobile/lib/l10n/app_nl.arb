@@ -3857,6 +3857,7 @@
   "videoEditorDrawToolNeonSemanticLabel": "Neongereedschap",
   "videoEditorDrawToolRainbowSemanticLabel": "Regenbooggereedschap",
   "videoEditorDrawToolCalligraphySemanticLabel": "Kalligrafiegereedschap",
+  "videoEditorTimelineLabel": "Tijdlijn",
   "videoEditorShowTimelineSemanticLabel": "Tijdlijn tonen",
   "videoEditorHideTimelineSemanticLabel": "Tijdlijn verbergen",
   "videoEditorFeedPreviewContent": "Plaats geen content achter deze gebieden.",

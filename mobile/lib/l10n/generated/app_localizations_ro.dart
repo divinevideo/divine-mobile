@@ -14194,6 +14194,9 @@ class AppLocalizationsRo extends AppLocalizations {
       'Instrument caligrafie';
 
   @override
+  String get videoEditorTimelineLabel => 'Cronologie';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'Afișează cronologia';
 
   @override

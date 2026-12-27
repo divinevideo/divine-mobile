@@ -4098,6 +4098,7 @@
   "videoEditorDrawToolNeonSemanticLabel": "Инструмент неон",
   "videoEditorDrawToolRainbowSemanticLabel": "Инструмент дъга",
   "videoEditorDrawToolCalligraphySemanticLabel": "Инструмент калиграфия",
+  "videoEditorTimelineLabel": "Времева линия",
   "videoEditorShowTimelineSemanticLabel": "Показване на времевата линия",
   "videoEditorHideTimelineSemanticLabel": "Скриване на времевата линия",
   "videoEditorFeedPreviewContent": "Избягвайте да поставяте съдържание зад тези области.",

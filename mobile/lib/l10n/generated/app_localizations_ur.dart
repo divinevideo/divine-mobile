@@ -13939,6 +13939,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'خطاطی ٹول';
 
   @override
+  String get videoEditorTimelineLabel => 'ٹائم لائن';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => 'ٹائم لائن دکھائیں';
 
   @override

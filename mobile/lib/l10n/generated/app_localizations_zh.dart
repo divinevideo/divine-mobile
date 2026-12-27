@@ -13166,6 +13166,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => '书法工具';
 
   @override
+  String get videoEditorTimelineLabel => '时间线';
+
+  @override
   String get videoEditorShowTimelineSemanticLabel => '显示时间线';
 
   @override

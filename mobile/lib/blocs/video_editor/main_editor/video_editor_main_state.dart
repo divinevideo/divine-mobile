@@ -35,6 +35,7 @@ class VideoEditorMainState extends Equatable {
     this.isShortLoop = false,
     this.isVolumeEditMode = false,
     this.isReordering = false,
+    this.isQuickEdit = false,
     this.isTimelineHiddenByUser = false,
     this.isMarkerMode = false,
     this.isPlacingSlidePoint = false,
@@ -110,6 +111,9 @@ class VideoEditorMainState extends Equatable {
 
   /// Whether the timeline is in clip reorder mode.
   final bool isReordering;
+
+  /// Show the short clip strip and common actions until Timeline is opened.
+  final bool isQuickEdit;
 
   /// Whether timeline visibility was manually toggled off by the user.
   final bool isTimelineHiddenByUser;
@@ -236,6 +240,7 @@ class VideoEditorMainState extends Equatable {
     Duration? totalDuration,
     bool? isShortLoop,
     bool? isReordering,
+    bool? isQuickEdit,
     bool? isTimelineHiddenByUser,
     bool? isMarkerMode,
     bool? isPlacingSlidePoint,
@@ -278,6 +283,7 @@ class VideoEditorMainState extends Equatable {
       isShortLoop: isShortLoop ?? this.isShortLoop,
       isVolumeEditMode: isVolumeEditMode ?? this.isVolumeEditMode,
       isReordering: isReordering ?? this.isReordering,
+      isQuickEdit: isQuickEdit ?? this.isQuickEdit,
       isTimelineHiddenByUser:
           isTimelineHiddenByUser ?? this.isTimelineHiddenByUser,
       isMarkerMode: isMarkerMode ?? this.isMarkerMode,
@@ -322,6 +328,7 @@ class VideoEditorMainState extends Equatable {
     isShortLoop,
     isVolumeEditMode,
     isReordering,
+    isQuickEdit,
     isTimelineHiddenByUser,
     isMarkerMode,
     isPlacingSlidePoint,
