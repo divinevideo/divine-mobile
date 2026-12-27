@@ -51,6 +51,34 @@ extension CuratedListPublication on CuratedListService {
 
     final cancel = Completer<void>();
     _relaySyncCancels.add(cancel);
+    Future<bool> stageOfflineDraftIfAllowed() async {
+      if (!allowOfflineDraft || list == null) return false;
+      var candidate = getListById(listId);
+      if (candidate != null &&
+          !_relayEvidence.allows(candidate) &&
+          !cancel.isCompleted &&
+          _isCurrent(owner)) {
+        final retained = _relayEvidence.retainedFor(candidate);
+        if (retained != null) {
+          await _processReceivedListEvents(
+            [retained],
+            isCurrentRead: () => !cancel.isCompleted && _isCurrent(owner),
+            activeLaneId: activeLaneId,
+            cancelled: cancel.future,
+          );
+        }
+        candidate = getListById(listId);
+      }
+      if (candidate == null ||
+          cancel.isCompleted ||
+          !_isCurrent(owner) ||
+          !_canStageOfflineDraft(candidate)) {
+        return false;
+      }
+      _offlineListOperations.add(listId);
+      return true;
+    }
+
     try {
       final snapshot = await _relayGateway.readOwnedListForMutation(
         owner,
@@ -60,11 +88,7 @@ extension CuratedListPublication on CuratedListService {
       );
       if (cancel.isCompleted || !_isCurrent(owner)) return false;
       if (!snapshot.completedNormally) {
-        if (allowOfflineDraft && list != null && _canStageOfflineDraft(list)) {
-          _offlineListOperations.add(listId);
-          return true;
-        }
-        return false;
+        return await stageOfflineDraftIfAllowed();
       }
       final events = snapshot.events;
       if (events.isNotEmpty &&
@@ -89,15 +113,8 @@ extension CuratedListPublication on CuratedListService {
         name: 'CuratedListService',
         category: LogCategory.system,
       );
-      if (allowOfflineDraft &&
-          list != null &&
-          !cancel.isCompleted &&
-          _isCurrent(owner) &&
-          _canStageOfflineDraft(list)) {
-        _offlineListOperations.add(listId);
-        return true;
-      }
-      return false;
+      final staged = await stageOfflineDraftIfAllowed();
+      return staged;
     } finally {
       _relaySyncCancels.remove(cancel);
     }

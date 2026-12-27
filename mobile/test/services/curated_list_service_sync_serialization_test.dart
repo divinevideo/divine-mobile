@@ -1142,6 +1142,77 @@ void main() {
           await opaqueSync;
         },
       );
+
+      test(
+        'sync waiting on a list lane does not drop an offline draft when pre-mutation read fails',
+        () async {
+          final h = await _createHarness();
+          final baseline = await h.seedPublicList(
+            id: 'offline_lane',
+            name: 'Offline Lane',
+            videos: const [_videoA],
+            createdAt: 1700000010,
+          );
+          h.service.dispose();
+          final service = CuratedListService(
+            nostrService: h.client,
+            authService: h.auth,
+            prefs: h.prefs,
+          );
+          addTearDown(service.dispose);
+
+          final readEntered = Completer<void>();
+          final readFinish = Completer<CurrentVersionRead>();
+          when(
+            () => h.client.readCurrentVersion(
+              kind: any(named: 'kind'),
+              pubkey: any(named: 'pubkey'),
+              dTag: any(named: 'dTag'),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((_) {
+            if (!readEntered.isCompleted) readEntered.complete();
+            return readFinish.future;
+          });
+
+          // Start an edit that holds offline_lane while readCurrentVersion is open.
+          final editFuture = service.addVideoToList('offline_lane', _videoB);
+          await readEntered.future;
+
+          // A concurrent relay sync observes E0 (the already-cached revision)
+          // and queues behind offline_lane's operation lane.
+          final syncObserved = Completer<void>();
+          when(
+            () => h.client.subscribe(
+              any(),
+              closeOnEose: true,
+              onEose: any(named: 'onEose'),
+            ),
+          ).thenAnswer((invocation) async* {
+            yield* completedOwnedListSnapshot(invocation, [baseline]);
+            if (!syncObserved.isCompleted) syncObserved.complete();
+          });
+          final syncFuture = service.fetchUserListsFromRelays(force: true);
+          await syncObserved.future;
+          await pumpEventQueue();
+
+          // Pre-mutation read fails (e.g. one relay timed out).
+          readFinish.complete(const CurrentVersionFailed(noRelay: false));
+
+          // Signed-in offline draft staging returns false, but must retain the
+          // user's edit as an offline draft instead of dropping it.
+          expect(await editFuture, isFalse);
+          await syncFuture;
+
+          final saved = service.getListById(h.scoped('offline_lane'))!;
+          expect(saved.videoEventIds, [_videoA, _videoB]);
+          expect(saved.localEditDraft, isNotNull);
+          expect(saved.localEditDraft!.desired.videoEventIds, [
+            _videoA,
+            _videoB,
+          ]);
+        },
+      );
     },
   );
 }
