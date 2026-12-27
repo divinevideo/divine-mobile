@@ -232,6 +232,38 @@ void main() {
       await runFails;
     });
 
+    test('a late background cancellation cannot recreate a deleted upload', () async {
+      final box = Hive.box<PendingUpload>('pending_uploads');
+      final upload = PendingUpload.create(
+        localVideoPath: (await newVideoFile()).path,
+        nostrPubkey:
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      ).copyWith(status: UploadStatus.uploading);
+      await box.put(upload.id, upload);
+
+      // The user's cancel waits on the OS. Account cleanup issues its own
+      // cancellation and finishes before the first call returns.
+      final pendingCancel = Completer<void>();
+      final cancelStarted = Completer<void>();
+      when(() => mockBlossomService.cancelBackgroundUpload(upload.id))
+          .thenAnswer((_) {
+            cancelStarted.complete();
+            return pendingCancel.future;
+          });
+      final cancel = uploadManager.cancelUpload(upload.id);
+      await cancelStarted.future;
+      when(() => mockBlossomService.cancelBackgroundUpload(upload.id))
+          .thenAnswer((_) async {});
+
+      final removed = await uploadManager.deleteAllForOwner(upload.nostrPubkey);
+      expect(removed, 1);
+      expect(box.containsKey(upload.id), isFalse);
+
+      pendingCancel.complete();
+      await cancel;
+      expect(box.containsKey(upload.id), isFalse);
+    });
+
     test('deleting the uploads of an account cancels the running '
         'one', () async {
       final (:upload, :run, transfer: _) = await startRunningUpload();
