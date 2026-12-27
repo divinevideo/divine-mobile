@@ -7,6 +7,10 @@ import 'package:flutter/services.dart';
 /// A partial selection covers the entire character it touches. A caret inside
 /// a character stays a caret, immediately after that character, so insertion
 /// preserves it and backspace removes it as a unit.
+///
+/// A `\r\n` is the exception: a tap at the end of a line can land inside it. A
+/// caret there goes in front of it, and so does the end of a selection, unless
+/// that would leave nothing selected.
 TextRange composerEditRange(TextEditingValue value) {
   final selection = value.selection;
   final text = value.text;
@@ -22,6 +26,11 @@ TextRange composerEditRange(TextEditingValue value) {
     if (end >= selection.end) break;
     if (end <= selection.start) start = end;
     end += character.length;
+  }
+  if (end > selection.end &&
+      text.startsWith('\r\n', end - 2) &&
+      (selection.isCollapsed || start < end - 2)) {
+    end -= 2;
   }
   return TextRange(start: selection.isCollapsed ? end : start, end: end);
 }

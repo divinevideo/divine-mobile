@@ -818,6 +818,12 @@ void main() {
           });
         }
 
+        /// The text [marked] shows, with the cursor in place of its `|`.
+        TextEditingValue withCursor(String marked) => TextEditingValue(
+          text: marked.replaceFirst('|', ''),
+          selection: TextSelection.collapsed(offset: marked.indexOf('|')),
+        );
+
         testWidgets(
           'backspace inside a surrogate pair removes the whole emoji',
           (tester) async {
@@ -915,6 +921,66 @@ void main() {
             controller.selection,
             const TextSelection.collapsed(offset: 3),
           );
+        });
+
+        // On Android, a tap at the end of a line puts the cursor here.
+        testWidgets('backspace inside a Windows line break removes the letter '
+            'before it', (tester) async {
+          final controller = await openWith(
+            tester,
+            withCursor('one two\r|\nthree'),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.value, equals(withCursor('one tw|\r\nthree')));
+        });
+
+        testWidgets('a pick inside a Windows line break stays on its line', (
+          tester,
+        ) async {
+          final controller = await openWith(
+            tester,
+            withCursor('one two\r|\nthree'),
+          );
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(controller.value, equals(withCursor('one two😀|\r\nthree')));
+        });
+
+        testWidgets('a selection ending inside a Windows line break keeps the '
+            'line break', (tester) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'one two\r\nthree',
+              selection: TextSelection(baseOffset: 4, extentOffset: 8),
+            ),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.value, equals(withCursor('one |\r\nthree')));
+        });
+
+        testWidgets('a selection of half a Windows line break covers all of '
+            'it', (tester) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'one two\r\nthree',
+              selection: TextSelection(baseOffset: 7, extentOffset: 8),
+            ),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.value, equals(withCursor('one two|three')));
         });
 
         testWidgets('a pick replaces the selected text', (tester) async {
