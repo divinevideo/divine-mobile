@@ -53,6 +53,21 @@ class _MockDmRepository extends Mock implements DmRepository {}
 class _MockBoundPreferenceStore extends Mock
     implements AccountPreferenceStore {}
 
+/// Counts the account of whoever is signed in as read. These tests pin the
+/// outbox and its retries; the wait for the read is covered by the preferences
+/// service tests.
+class _ReadAccountStore extends AccountPreferenceStore {
+  _ReadAccountStore(super._preferences, this._authService);
+
+  final AuthService _authService;
+
+  @override
+  bool get hasReadAccount => true;
+
+  @override
+  String? get boundPubkey => _authService.currentIdentity?.pubkey;
+}
+
 class _MockMessagePreferences extends Mock
     implements NotificationPreferencesService {}
 
@@ -231,6 +246,7 @@ void main() {
   late _MockNostrClient nostrClient;
   late _MockNostrClient defaultCleanupClient;
   late _FakeNotificationPreferencesStore preferenceStore;
+  late _ReadAccountStore readAccounts;
   late StreamController<AuthState> authStateController;
   late StreamController<String> defaultTokenRefreshController;
   BeforeSessionTeardownCallback? beforeSessionTeardownCallback;
@@ -274,6 +290,8 @@ void main() {
     nostrClient = _MockNostrClient();
     defaultCleanupClient = _MockNostrClient();
     preferenceStore = _FakeNotificationPreferencesStore();
+    readAccounts = _ReadAccountStore(sharedPreferences, authService);
+    addTearDown(readAccounts.dispose);
     authStateController = StreamController<AuthState>.broadcast();
     defaultTokenRefreshController = StreamController<String>.broadcast();
     beforeSessionTeardownCallback = null;
@@ -365,6 +383,7 @@ void main() {
 
   ProviderContainer buildContainer({
     _TestNostrSession? nostrSession,
+    AccountPreferenceStore? accountPreferences,
     List<Override> extraOverrides = const [],
   }) {
     final container = ProviderContainer(
@@ -374,6 +393,9 @@ void main() {
         authServiceProvider.overrideWithValue(authService),
         pushNotificationServiceProvider.overrideWithValue(pushService),
         notificationPreferencesStoreProvider.overrideWithValue(preferenceStore),
+        accountPreferenceStoreProvider.overrideWithValue(
+          accountPreferences ?? readAccounts,
+        ),
         // These tests pin the dirty outbox and its retries. The push-ticket
         // read-back and union are covered by the preferences service tests.
         dmTicketRegistrationProvider.overrideWithValue(null),
@@ -516,6 +538,7 @@ void main() {
           nostrSession: _TestNostrSession(
             const NostrSessionReadiness.identityKnown(pubkey: pubkeyA),
           ),
+          accountPreferences: accountStore,
           extraOverrides: [
             firebaseOnMessageProvider.overrideWithValue(pushes.stream),
             dmRepositoryProvider.overrideWithValue(dm),
@@ -523,7 +546,6 @@ void main() {
             notificationPreferencesServiceProvider.overrideWithValue(
               preferences,
             ),
-            accountPreferenceStoreProvider.overrideWithValue(accountStore),
             isDmRestrictedProvider.overrideWith((_) => restricted),
           ],
         );
@@ -798,6 +820,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
@@ -880,6 +903,7 @@ void main() {
           notificationPreferencesStoreProvider.overrideWithValue(
             preferenceStore,
           ),
+          accountPreferenceStoreProvider.overrideWithValue(readAccounts),
           dmTicketRegistrationProvider.overrideWithValue(null),
           notificationServiceProvider.overrideWithValue(
             _MockNotificationService(),
@@ -2193,6 +2217,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
@@ -2288,6 +2313,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
@@ -2394,6 +2420,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
@@ -2547,6 +2574,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
@@ -2685,6 +2713,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
@@ -2787,6 +2816,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
@@ -2835,6 +2865,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
@@ -2883,6 +2914,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWith((ref) {
@@ -2952,6 +2984,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
@@ -3003,6 +3036,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWith((ref) {
@@ -3065,6 +3099,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
@@ -3124,6 +3159,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
@@ -3189,6 +3225,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
@@ -3244,6 +3281,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
             dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWith((ref) {

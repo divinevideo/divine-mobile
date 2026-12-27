@@ -43,7 +43,7 @@ abstract interface class NotificationPreferencesStore {
   /// Schema version of the kinds list last published for [pubkey], or `null`
   /// when nothing has been published since the marker was introduced. Negative
   /// when it went out with a protected minor's forced summarized delivery, so
-  /// compare it for equality, never by order.
+  /// compare two versions for equality, never by order.
   Future<int?> loadPublishedSchemaVersion(String pubkey);
 
   Future<void> savePublishedSchemaVersion(String pubkey, int version);

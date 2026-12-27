@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -196,6 +199,82 @@ void main() {
         container.dispose();
         await events.close();
         await statuses.close();
+      },
+    );
+
+    test(
+      'a new device reads the account again until the Divine relay answers',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final signer = LocalNostrSigner('1'.padLeft(64, '0'));
+        final pubkey = (await signer.getPublicKey())!;
+        final divineRelay = EnvironmentConfig.production.relayUrl;
+        const otherRelay = 'wss://other.example';
+        final client = _readyClient(signer, pubkey);
+        var answered = [otherRelay];
+        var reads = 0;
+        when(() => client.subscribe(any())).thenAnswer(
+          (_) => const Stream.empty(),
+        );
+        when(() => client.relayStatusStream).thenAnswer(
+          (_) => const Stream.empty(),
+        );
+        when(() => client.configuredRelays).thenReturn([
+          divineRelay,
+          otherRelay,
+        ]);
+        when(
+          () => client.readEvents(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((_) async {
+          reads++;
+          return QueryResult(
+            events: const [],
+            endedBy: QueryEnd.deadline,
+            answeredRelays: answered,
+          );
+        });
+
+        fakeAsync((clock) {
+          final container = ProviderContainer(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(preferences),
+              currentEnvironmentProvider.overrideWithValue(
+                EnvironmentConfig.production,
+              ),
+              nostrServiceProvider.overrideWithValue(client),
+              nostrSessionProvider.overrideWith(
+                () => _Session(
+                  NostrSessionReadiness.nostrReady(
+                    pubkey: pubkey,
+                    client: client,
+                  ),
+                ),
+              ),
+            ],
+          );
+          final account = container.listen(
+            accountPreferenceSyncProvider,
+            (_, _) {},
+          );
+          clock.flushMicrotasks();
+          expect(reads, equals(1));
+          expect(account.read()!.hasReadAccount, isFalse);
+
+          answered = [divineRelay];
+          clock
+            ..elapse(const Duration(seconds: 1))
+            ..flushMicrotasks();
+          expect(reads, equals(2));
+          expect(account.read()!.hasReadAccount, isTrue);
+
+          container.dispose();
+          clock.flushMicrotasks();
+        });
       },
     );
 
