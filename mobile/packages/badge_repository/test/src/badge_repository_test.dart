@@ -92,6 +92,24 @@ void main() {
         () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
       ).thenAnswer((_) async => []);
       when(
+        () => nostrClient.readEvents(
+          any(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+          maxCollectedEvents: any(named: 'maxCollectedEvents'),
+        ),
+      ).thenAnswer(
+        (_) async => const QueryResult(events: [], endedBy: QueryEnd.complete),
+      );
+      _stubPagedReads(
+        nostrClient,
+        (_) async => const PagedQueryResult(
+          events: [],
+          isComplete: true,
+          pages: 1,
+        ),
+      );
+      when(
         () => nostrClient.queryEventsDetailed(
           any(),
           requireAllRelaysSettled: true,
@@ -7992,6 +8010,8 @@ void main() {
                   ['e', _eventId(70)],
                 ],
               ),
+            ],
+            'profileLegacyBatch:${_pubkey(3)},${_pubkey(4)}': [
               _profileBadgesEvent(
                 id: _eventId(83),
                 pubkey: _pubkey(4),
@@ -8008,10 +8028,15 @@ void main() {
           final claimants = await repository.loadClaimantPubkeys(coordinate);
 
           expect(claimants, {_pubkey(3), _pubkey(4)});
-          final capturedFilters = verify(
-            () => nostrClient.queryEvents(captureAny()),
+          final capturedClaims = verify(
+            () => nostrClient.readEvents(
+              captureAny(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
           ).captured;
-          final claimFilter = (capturedFilters.first as List<Filter>).single;
+          final claimFilter = (capturedClaims.first as List<Filter>).single;
           expect(
             claimFilter.kinds,
             containsAll([EventKind.profileBadges, EventKind.badgeSet]),
@@ -8019,6 +8044,10 @@ void main() {
           expect(claimFilter.a, [coordinate.value]);
           expect(
             callCounts['profileCurrentBatch:${_pubkey(3)},${_pubkey(4)}'],
+            1,
+          );
+          expect(
+            callCounts['profileLegacyBatch:${_pubkey(3)},${_pubkey(4)}'],
             1,
           );
           expect(callCounts['profileCurrent:${_pubkey(3)}'], isNull);
@@ -8100,13 +8129,14 @@ void main() {
 
           expect(claimants, {_pubkey(3)});
           final capturedFilters = verify(
-            () => nostrClient.queryEvents(captureAny()),
-          ).captured.cast<List<Filter>>();
-          final authorFilters = capturedFilters
-              .expand((filters) => filters)
-              .where((filter) => filter.authors?.isNotEmpty == true);
+            () => nostrClient.readAllEvents(
+              captureAny(),
+              timeout: any(named: 'timeout'),
+            ),
+          ).captured.cast<Filter>();
+          expect(capturedFilters, isNotEmpty);
           expect(
-            authorFilters.every(
+            capturedFilters.every(
               (filter) => filter.authors?.contains(_pubkey(1)) == false,
             ),
             isTrue,
@@ -8140,14 +8170,20 @@ void main() {
 
         expect(claimants, hasLength(101));
         final capturedFilters = verify(
-          () => nostrClient.queryEvents(captureAny()),
-        ).captured.cast<List<Filter>>();
-        final authorFilterGroups = capturedFilters
-            .where((filters) => filters.any((filter) => filter.authors != null))
+          () => nostrClient.readAllEvents(
+            captureAny(),
+            timeout: any(named: 'timeout'),
+          ),
+        ).captured.cast<Filter>();
+        final currentFilters = capturedFilters
+            .where(
+              (filter) =>
+                  filter.kinds?.contains(EventKind.profileBadges) == true,
+            )
             .toList(growable: false);
-        expect(authorFilterGroups, hasLength(2));
-        expect(authorFilterGroups.first.first.authors, hasLength(100));
-        expect(authorFilterGroups.last.first.authors, [_pubkey(110)]);
+        expect(currentFilters, hasLength(2));
+        expect(currentFilters.first.authors, hasLength(100));
+        expect(currentFilters.last.authors, [_pubkey(110)]);
       });
 
       test(
@@ -8172,11 +8208,311 @@ void main() {
 
           expect(claimants, isEmpty);
           verify(
-            () => nostrClient.queryEvents(
+            () => nostrClient.readEvents(
               any(),
-              useCache: any(named: 'useCache'),
+              useCache: false,
+              requireAllRelaysSettled: true,
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
             ),
           ).called(1);
+          verifyNever(
+            () => nostrClient.readAllEvents(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'throws BadgeReadIncompleteException when claimant discovery is '
+        'incomplete',
+        () async {
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [
+                _profileBadgesEvent(
+                  id: _eventId(801),
+                  pubkey: _pubkey(3),
+                  tags: [
+                    ['a', coordinate.value],
+                    ['e', _eventId(70)],
+                  ],
+                ),
+              ],
+              endedBy: QueryEnd.deadline,
+            ),
+          );
+
+          await expectLater(
+            repository.loadClaimantPubkeys(coordinate),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+        },
+      );
+
+      test(
+        'throws BadgeReadIncompleteException instead of blocking on an '
+        'incomplete current profile-badge read',
+        () async {
+          final staleClaim = _profileBadgesEvent(
+            id: _eventId(802),
+            pubkey: _pubkey(3),
+            tags: [
+              ['a', coordinate.value],
+              ['e', _eventId(70)],
+            ],
+          );
+          _stubQueries(nostrClient, {
+            'profileClaims:${coordinate.value}': [staleClaim],
+            'profileCurrent:${_pubkey(3)}': [staleClaim],
+          });
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [staleClaim],
+              endedBy: QueryEnd.complete,
+            ),
+          );
+          _stubPagedReads(nostrClient, (invocation) async {
+            final filter = invocation.positionalArguments.single as Filter;
+            if (filter.kinds?.contains(EventKind.profileBadges) == true) {
+              return PagedQueryResult(
+                events: [staleClaim],
+                isComplete: false,
+                pages: 1,
+                stoppedBy: QueryEnd.settledEarly,
+              );
+            }
+            return const PagedQueryResult(
+              events: [],
+              isComplete: true,
+              pages: 1,
+            );
+          });
+
+          await expectLater(
+            repository.loadClaimantPubkeys(coordinate),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+        },
+      );
+
+      test(
+        'throws BadgeReadIncompleteException when legacy profile-badge '
+        'verification is incomplete',
+        () async {
+          final staleClaim = _profileBadgesEvent(
+            id: _eventId(803),
+            pubkey: _pubkey(3),
+            tags: [
+              ['a', coordinate.value],
+              ['e', _eventId(70)],
+            ],
+          );
+          _stubQueries(nostrClient, {
+            'profileClaims:${coordinate.value}': [staleClaim],
+            'profileCurrent:${_pubkey(3)}': [staleClaim],
+          });
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [staleClaim],
+              endedBy: QueryEnd.complete,
+            ),
+          );
+          _stubPagedReads(nostrClient, (invocation) async {
+            final filter = invocation.positionalArguments.single as Filter;
+            if (filter.kinds?.contains(EventKind.badgeSet) == true) {
+              return const PagedQueryResult(
+                events: [],
+                isComplete: false,
+                pages: 1,
+                stoppedBy: QueryEnd.socketDropped,
+              );
+            }
+            return PagedQueryResult(
+              events: [staleClaim],
+              isComplete: true,
+              pages: 1,
+            );
+          });
+
+          await expectLater(
+            repository.loadClaimantPubkeys(coordinate),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+        },
+      );
+
+      test(
+        'throws BadgeReadIncompleteException when a later candidate chunk '
+        'cannot be completely verified',
+        () async {
+          final candidates = [
+            for (var i = 0; i < 101; i++)
+              _profileBadgesEvent(
+                id: _eventId(1500 + i),
+                pubkey: _pubkey(10 + i),
+                tags: [
+                  ['a', coordinate.value],
+                  ['e', _eventId(2500 + i)],
+                ],
+              ),
+          ];
+          _stubQueries(nostrClient, {
+            'profileClaims:${coordinate.value}': candidates,
+            'profileCurrentBatch:${[
+              for (var i = 0; i < 100; i++) _pubkey(10 + i),
+            ].join(',')}': candidates
+                .take(100)
+                .toList(growable: false),
+            'profileCurrent:${_pubkey(110)}': [candidates.last],
+          });
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: candidates,
+              endedBy: QueryEnd.complete,
+            ),
+          );
+          _stubPagedReads(nostrClient, (invocation) async {
+            final filter = invocation.positionalArguments.single as Filter;
+            if (filter.authors?.contains(_pubkey(110)) == true) {
+              return PagedQueryResult(
+                events: [candidates.last],
+                isComplete: false,
+                pages: 1,
+                stoppedBy: QueryEnd.relayClosed,
+              );
+            }
+            if (filter.kinds?.contains(EventKind.profileBadges) == true) {
+              return PagedQueryResult(
+                events: candidates.take(100).toList(growable: false),
+                isComplete: true,
+                pages: 1,
+              );
+            }
+            return const PagedQueryResult(
+              events: [],
+              isComplete: true,
+              pages: 1,
+            );
+          });
+
+          await expectLater(
+            repository.loadClaimantPubkeys(coordinate),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+        },
+      );
+
+      test(
+        'throws BadgeReadIncompleteException when claimant discovery leaves '
+        'an unanswered relay',
+        () async {
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [
+                _profileBadgesEvent(
+                  id: _eventId(805),
+                  pubkey: _pubkey(3),
+                  tags: [
+                    ['a', coordinate.value],
+                    ['e', _eventId(70)],
+                  ],
+                ),
+              ],
+              endedBy: QueryEnd.complete,
+              unansweredRelayCount: 1,
+            ),
+          );
+
+          await expectLater(
+            repository.loadClaimantPubkeys(coordinate),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+        },
+      );
+
+      test(
+        'still verifies candidates when discovery settles at the candidate '
+        'limit',
+        () async {
+          final claim = _profileBadgesEvent(
+            id: _eventId(804),
+            pubkey: _pubkey(3),
+            tags: [
+              ['a', coordinate.value],
+              ['e', _eventId(70)],
+            ],
+          );
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [claim],
+              endedBy: QueryEnd.complete,
+              possiblyCapped: true,
+              hasCapEvidence: true,
+            ),
+          );
+          _stubPagedReads(nostrClient, (invocation) async {
+            final filter = invocation.positionalArguments.single as Filter;
+            if (filter.kinds?.contains(EventKind.profileBadges) == true) {
+              return PagedQueryResult(
+                events: [claim],
+                isComplete: true,
+                pages: 1,
+              );
+            }
+            return const PagedQueryResult(
+              events: [],
+              isComplete: true,
+              pages: 1,
+            );
+          });
+
+          final claimants = await repository.loadClaimantPubkeys(coordinate);
+
+          expect(claimants, {_pubkey(3)});
         },
       );
     });
@@ -8818,6 +9154,222 @@ void main() {
           throwsA(isA<BadgePublishException>()),
         );
       });
+
+      test(
+        'throws BadgeReadIncompleteException without reporting success when '
+        'the award walk is incomplete',
+        () async {
+          _stubPagedReads(
+            nostrClient,
+            (_) async => const PagedQueryResult(
+              events: [],
+              isComplete: false,
+              pages: 1,
+              stoppedBy: QueryEnd.deadline,
+            ),
+          );
+
+          await expectLater(
+            repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+        },
+      );
+
+      test(
+        'publishes neither a replacement award nor a deletion when a partial '
+        'award walk is incomplete',
+        () async {
+          final partialAward = _awardEvent(
+            id: _eventId(810),
+            issuerPubkey: _pubkey(1),
+            definitionCoordinate: coordinate.value,
+            recipients: [_pubkey(2), _pubkey(3)],
+          );
+          _stubQueries(nostrClient, {
+            'awardsFor:${coordinate.value}': [partialAward],
+          });
+          _stubPagedReads(
+            nostrClient,
+            (_) async => PagedQueryResult(
+              events: [partialAward],
+              isComplete: false,
+              pages: 1,
+              stoppedBy: QueryEnd.socketDropped,
+            ),
+          );
+
+          await expectLater(
+            repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+        },
+      );
+
+      test(
+        'does not unpin on self-revoke when the award walk is incomplete',
+        () async {
+          _stubQueries(nostrClient, {
+            'profileCurrent:${_pubkey(1)}': [
+              _signed(
+                _profileBadgesEvent(
+                  id: _eventId(811),
+                  pubkey: _pubkey(1),
+                  tags: [
+                    ['a', coordinate.value],
+                    ['e', _eventId(67)],
+                  ],
+                ),
+              ),
+            ],
+          });
+          _stubPagedReads(
+            nostrClient,
+            (_) async => const PagedQueryResult(
+              events: [],
+              isComplete: false,
+              pages: 1,
+              stoppedBy: QueryEnd.noRelay,
+            ),
+          );
+
+          await expectLater(
+            repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(1),
+            ),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+        },
+      );
+
+      test('walks past 200 awards to revoke an older award', () async {
+        final awards = [
+          for (var i = 0; i < 205; i++)
+            _awardEvent(
+              id: _eventId(3000 + i),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [if (i == 204) _pubkey(2) else _pubkey(100 + i)],
+              createdAt: 5000 - i,
+            ),
+        ];
+        _stubPagedReads(
+          nostrClient,
+          (_) async => PagedQueryResult(
+            events: awards,
+            isComplete: true,
+            pages: 2,
+          ),
+        );
+
+        await repository.revokeAward(
+          coordinate: coordinate,
+          recipientPubkey: _pubkey(2),
+        );
+
+        final capturedFilter =
+            verify(
+                  () => nostrClient.readAllEvents(captureAny()),
+                ).captured.single
+                as Filter;
+        expect(capturedFilter.limit, isNull);
+        final published = verify(
+          () => nostrClient.publishEventAwaitOk(captureAny()),
+        ).captured.cast<Event>();
+        expect(published.single.kind, EventKind.eventDeletion);
+        expect(published.single.tags, [
+          ['e', _eventId(3204)],
+          ['k', '${EventKind.badgeAward}'],
+        ]);
+      });
+      test(
+        'reuses a replacement award found past the first 200 awards',
+        () async {
+          final awards = [
+            _awardEvent(
+              id: _eventId(3500),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(2), _pubkey(3)],
+              createdAt: 6000,
+            ),
+            for (var i = 0; i < 200; i++)
+              _awardEvent(
+                id: _eventId(3501 + i),
+                issuerPubkey: _pubkey(1),
+                definitionCoordinate: coordinate.value,
+                recipients: [_pubkey(100 + i)],
+                createdAt: 5999 - i,
+              ),
+            _awardEvent(
+              id: _eventId(3800),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(3)],
+            ),
+          ];
+          _stubPagedReads(
+            nostrClient,
+            (_) async => PagedQueryResult(
+              events: awards,
+              isComplete: true,
+              pages: 2,
+            ),
+          );
+
+          await repository.revokeAward(
+            coordinate: coordinate,
+            recipientPubkey: _pubkey(2),
+          );
+
+          final published = verify(
+            () => nostrClient.publishEventAwaitOk(captureAny()),
+          ).captured.cast<Event>();
+          expect(published.single.kind, EventKind.eventDeletion);
+          expect(published.single.tags, [
+            ['e', _eventId(3500)],
+            ['k', '${EventKind.badgeAward}'],
+          ]);
+        },
+      );
+
+      test(
+        'ignores awards signed by someone other than the badge issuer',
+        () async {
+          _stubPagedReads(
+            nostrClient,
+            (_) async => PagedQueryResult(
+              events: [
+                _awardEvent(
+                  id: _eventId(3801),
+                  issuerPubkey: _pubkey(9),
+                  definitionCoordinate: coordinate.value,
+                  recipients: [_pubkey(2)],
+                ),
+              ],
+              isComplete: true,
+              pages: 1,
+            ),
+          );
+
+          await repository.revokeAward(
+            coordinate: coordinate,
+            recipientPubkey: _pubkey(2),
+          );
+
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+        },
+      );
     });
 
     group('deleteBadge', () {
@@ -8947,6 +9499,112 @@ void main() {
           throwsA(isA<BadgePublishException>()),
         );
       });
+
+      test(
+        'throws BadgeReadIncompleteException without deleting when the award '
+        'walk is incomplete',
+        () async {
+          _stubCurrentVersion(nostrClient);
+          await repository.createDefinition(
+            identifier: 'scene-stealer',
+            draft: const BadgeDefinitionDraft(
+              name: 'Scene Stealer',
+              imageUrl: _artworkUrl,
+            ),
+          );
+          clearInteractions(nostrClient);
+          _stubPagedReads(
+            nostrClient,
+            (_) async => PagedQueryResult(
+              events: [
+                _awardEvent(
+                  id: _eventId(820),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: coordinate.value,
+                  recipients: [_pubkey(2)],
+                ),
+              ],
+              isComplete: false,
+              pages: 1,
+              stoppedBy: QueryEnd.deadline,
+            ),
+          );
+
+          await expectLater(
+            repository.deleteBadge(coordinate),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          expect(repository.isKnownBadgeCreator, isTrue);
+        },
+      );
+
+      test(
+        'walks past 200 awards so none are left behind as nameless badges',
+        () async {
+          final awards = [
+            for (var i = 0; i < 205; i++)
+              _awardEvent(
+                id: _eventId(4000 + i),
+                issuerPubkey: _pubkey(1),
+                definitionCoordinate: coordinate.value,
+                recipients: [_pubkey(100 + i)],
+                createdAt: 5000 - i,
+              ),
+          ];
+          _stubPagedReads(
+            nostrClient,
+            (_) async => PagedQueryResult(
+              events: awards,
+              isComplete: true,
+              pages: 2,
+            ),
+          );
+
+          await repository.deleteBadge(coordinate);
+
+          final capturedFilter =
+              verify(
+                    () => nostrClient.readAllEvents(captureAny()),
+                  ).captured.single
+                  as Filter;
+          expect(capturedFilter.limit, isNull);
+          final eTags = lastSignedEvent()!.tags
+              .where((tag) => tag.first == 'e')
+              .map((tag) => tag[1])
+              .toList();
+          expect(eTags, hasLength(205));
+          expect(eTags, contains(_eventId(4204)));
+        },
+      );
+
+      test(
+        'ignores awards signed by someone other than the badge issuer',
+        () async {
+          _stubPagedReads(
+            nostrClient,
+            (_) async => PagedQueryResult(
+              events: [
+                _awardEvent(
+                  id: _eventId(4500),
+                  issuerPubkey: _pubkey(9),
+                  definitionCoordinate: coordinate.value,
+                  recipients: [_pubkey(2)],
+                ),
+              ],
+              isComplete: true,
+              pages: 1,
+            ),
+          );
+
+          await repository.deleteBadge(coordinate);
+
+          expect(lastSignedEvent()!.tags, [
+            ['a', coordinate.value],
+            ['k', '${EventKind.badgeDefinition}'],
+          ]);
+        },
+      );
     });
 
     test('loadDashboard reads the issued awards query once', () async {
@@ -9145,6 +9803,33 @@ Map<String, int> _stubQueries(
       maxCollectedEvents: any(named: 'maxCollectedEvents'),
     ),
   ).thenAnswer(read);
+  when(
+    () => nostrClient.readEvents(
+      any(),
+      useCache: false,
+      requireAllRelaysSettled: true,
+      maxCollectedEvents: any(named: 'maxCollectedEvents'),
+    ),
+  ).thenAnswer(
+    (call) async => QueryResult(
+      events: await answer(call),
+      endedBy: QueryEnd.complete,
+    ),
+  );
+  _stubPagedReads(nostrClient, (invocation) async {
+    final filter = invocation.positionalArguments.single as Filter;
+    final key = _queryKey(filter);
+    callCounts.update(key, (count) => count + 1, ifAbsent: () => 1);
+    final error = errorsByQueryKey[key];
+    if (error != null) {
+      throw error;
+    }
+    return PagedQueryResult(
+      events: eventsByQueryKey[key] ?? const <Event>[],
+      isComplete: true,
+      pages: 1,
+    );
+  });
   return callCounts;
 }
 

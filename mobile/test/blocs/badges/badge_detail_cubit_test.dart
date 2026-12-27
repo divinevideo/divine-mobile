@@ -392,6 +392,34 @@ void main() {
     );
 
     blocTest<BadgeDetailCubit, BadgeDetailState>(
+      'revokeAward reports an incomplete award read as a failure instead of '
+      'revoked',
+      setUp: () {
+        when(
+          () => repository.revokeAward(
+            coordinate: any(named: 'coordinate'),
+            recipientPubkey: any(named: 'recipientPubkey'),
+          ),
+        ).thenThrow(
+          const BadgeReadIncompleteException(
+            'Badge awards could not be fully loaded',
+          ),
+        );
+      },
+      build: buildCubit,
+      act: (cubit) => cubit.revokeAward(_pubkey(2)),
+      skip: 1,
+      expect: () => [
+        isA<BadgeDetailState>().having(
+          (state) => state.actionStatus,
+          'actionStatus',
+          BadgeDetailActionStatus.failure,
+        ),
+      ],
+      errors: () => [isA<BadgeReadIncompleteException>()],
+    );
+
+    blocTest<BadgeDetailCubit, BadgeDetailState>(
       'blockClaimants blocks the resolved pubkeys without reloading',
       setUp: () {
         when(
@@ -460,6 +488,25 @@ void main() {
       expect(await cubit.loadClaimantPubkeys(), {_pubkey(2)});
       verify(() => repository.loadClaimantPubkeys(_coordinate)).called(1);
     });
+
+    test(
+      'loadClaimantPubkeys propagates BadgeReadIncompleteException for retry',
+      () async {
+        when(() => repository.loadClaimantPubkeys(any())).thenAnswer(
+          (_) async => throw const BadgeReadIncompleteException(
+            'Badge holder profiles could not be fully loaded',
+          ),
+        );
+
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        await expectLater(
+          cubit.loadClaimantPubkeys(),
+          throwsA(isA<BadgeReadIncompleteException>()),
+        );
+      },
+    );
 
     blocTest<BadgeDetailCubit, BadgeDetailState>(
       'deleteBadge publishes the request and does not reload',
@@ -560,6 +607,29 @@ void main() {
         ),
       ],
       errors: () => [isA<BadgePublishException>()],
+    );
+
+    blocTest<BadgeDetailCubit, BadgeDetailState>(
+      'deleteBadge reports an incomplete award read as a failure instead of '
+      'deleted',
+      setUp: () {
+        when(() => repository.deleteBadge(any())).thenThrow(
+          const BadgeReadIncompleteException(
+            'Badge awards could not be fully loaded',
+          ),
+        );
+      },
+      build: buildCubit,
+      act: (cubit) => cubit.deleteBadge(),
+      skip: 1,
+      expect: () => [
+        isA<BadgeDetailState>().having(
+          (state) => state.actionStatus,
+          'actionStatus',
+          BadgeDetailActionStatus.failure,
+        ),
+      ],
+      errors: () => [isA<BadgeReadIncompleteException>()],
     );
 
     blocTest<BadgeDetailCubit, BadgeDetailState>(
