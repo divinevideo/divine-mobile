@@ -9,6 +9,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/constants/app_constants.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
@@ -477,6 +478,7 @@ void main() {
       late ProviderContainer container;
       late PopularVideosFeed feed;
       final requests = <String?>[];
+      final skippedCache = <bool>[];
       late Completer<PopularVideosPage> pending;
       Completer<PopularVideosPage>? refreshResult;
       Completer<PopularVideosPage>? nextPage;
@@ -485,6 +487,7 @@ void main() {
 
       setUp(() async {
         requests.clear();
+        skippedCache.clear();
         refreshResult = null;
         nextPage = null;
         refreshStarted = Completer<void>();
@@ -503,6 +506,7 @@ void main() {
         ).thenAnswer((invocation) async {
           final cursor = invocation.namedArguments[#cursor] as String?;
           requests.add(cursor);
+          skippedCache.add(invocation.namedArguments[#skipCache] as bool);
           if (requests.length == 1) {
             return _popularPage([_video('initial')], nextCursor: 'old');
           }
@@ -656,6 +660,8 @@ void main() {
         );
         await feed.loadMore();
         expect(requests, [null, null, null, 'archive']);
+        // Only the refresh itself skips the cache.
+        expect(skippedCache, [false, true, false, false]);
       });
 
       test('simultaneous load requests share one continuation', () async {
@@ -929,7 +935,7 @@ void main() {
 
       for (final fail in [false, true]) {
         test(
-          'a rebuild during a refresh asks the API again (failure: $fail)',
+          'leaving the app mid-refresh asks the API again (failure: $fail)',
           () async {
             final refreshStarted = Completer<void>();
             final refreshResult = Completer<V2PopularVideosResponse>();
@@ -961,7 +967,6 @@ void main() {
             final container = ProviderContainer(
               overrides: [
                 sharedPreferencesProvider.overrideWithValue(sharedPreferences),
-                appReadyProvider.overrideWithValue(true),
                 videoEventServiceProvider.overrideWithValue(
                   mockVideoEventService,
                 ),
@@ -979,6 +984,8 @@ void main() {
               ],
             );
             addTearDown(container.dispose);
+            final foreground = container.read(appForegroundProvider.notifier)
+              ..setForeground(true);
             final sub = container.listen(popularVideosFeedProvider, (_, _) {});
             addTearDown(sub.close);
             await container.read(popularVideosFeedProvider.future);
@@ -987,8 +994,10 @@ void main() {
                 .read(popularVideosFeedProvider.notifier)
                 .refresh();
             await refreshStarted.future;
-            container.invalidate(popularVideosFeedProvider);
-            await container.read(popularVideosFeedProvider.future);
+            for (final isForeground in [false, true]) {
+              foreground.setForeground(isForeground);
+              await container.read(popularVideosFeedProvider.future);
+            }
             refreshResult.complete(
               V2PopularVideosResponse(
                 videos: [_videoStats('late')],
