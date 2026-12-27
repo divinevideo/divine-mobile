@@ -17394,6 +17394,23 @@ class AppLocalizationsMs extends AppLocalizations {
       'Siarkan npub anda pada akaun anda, kemudian tampal pautan ke siaran itu.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'npub anda';
 
   @override
