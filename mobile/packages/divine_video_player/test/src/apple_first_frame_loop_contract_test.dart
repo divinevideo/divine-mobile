@@ -28,12 +28,18 @@ void main() {
     });
 
     test('an empty edit on either track moves the lap start', () {
+      final source = _instanceSource();
       expect(
-        _instanceSource(),
-        contains(
-          'return CMTimeMaximum(videoStart, '
-          'await leadingEmptyEditEnd(of: audio))',
-        ),
+        source,
+        contains('async let videoStart = leadingEmptyEditEnd(of: video)'),
+      );
+      expect(
+        source,
+        contains('async let audioStart = leadingEmptyEditEnd(of: audio)'),
+      );
+      expect(
+        source,
+        contains('return await CMTimeMaximum(videoStart, audioStart)'),
         reason:
             'A 7 ms empty edit opening only the audio track held the picture '
             '~330 ms at every restart, like the video track’s 23 ms one.',
@@ -52,7 +58,10 @@ void main() {
       );
       expect(
         source,
-        contains('startTime = await Self.lapStartPastEmptyEdits('),
+        contains(
+          'Self.lapStartPastEmptyEdits('
+          'video: sourceVideoTrack, audio: sourceAudioTrack)',
+        ),
       );
     });
 

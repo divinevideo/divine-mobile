@@ -2008,6 +2008,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       );
       await controller.initialize();
       if (!guardInitOwnership('initialize')) return false;
+      // Configure looping before setSource so native backends build their
+      // looping queue once instead of tearing down and re-seeking after load.
+      await controller.setLooping(looping: true);
+      if (!guardInitOwnership('setLooping')) return false;
       _updateSurfaceActivity(index);
       unawaited(_networkSubscriptions.remove(index)?.cancel());
       _networkSubscriptions[index] = controller.playbackNetworkEvents.listen((
@@ -2137,8 +2141,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       }
       _firstFrameTimerFor(index)?.markSourceReady();
 
-      await controller.setLooping(looping: true);
-      if (!guardInitOwnership('setLooping')) return false;
       await controller.setVolume(_volume);
       if (!guardInitOwnership('setVolume')) return false;
 

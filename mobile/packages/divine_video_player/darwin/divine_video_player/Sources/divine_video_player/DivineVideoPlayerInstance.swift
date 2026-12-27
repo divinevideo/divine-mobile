@@ -735,6 +735,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     startSeekFinished = await existing.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero)
                 } else {
                     let newPlayer = AVQueuePlayer()
+                    newPlayer.volume = Float(self.volume)
                     self.player = newPlayer
                     self.textureOutput?.attachPlayer(newPlayer)
                     self.addTimeObserver()
@@ -1128,18 +1129,17 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
 
             let assetDuration: CMTime
-            let assetVideoTracks: [AVAssetTrack]
-            let assetAudioTracks: [AVAssetTrack]
+            let allTracks: [AVAssetTrack]
             do {
-                assetDuration = try await asset.load(.duration)
-                assetVideoTracks = try await asset.loadTracks(withMediaType: .video)
-                assetAudioTracks = try await asset.loadTracks(withMediaType: .audio)
+                (assetDuration, allTracks) = try await asset.load(.duration, .tracks)
             } catch {
                 if let preserved = loader?.preservedHTTPFailure(for: error as NSError) {
                     throw preserved
                 }
                 throw error
             }
+            let assetVideoTracks = allTracks.filter { $0.mediaType == .video }
+            let assetAudioTracks = allTracks.filter { $0.mediaType == .audio }
 
             guard let sourceVideoTrack = assetVideoTracks.first else {
                 DivineVideoPlayerLog.shared.warning(
@@ -1148,9 +1148,30 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 )
                 continue
             }
-            let (naturalSize, transform) = try await sourceVideoTrack.load(
-                .naturalSize, .preferredTransform
-            )
+            let sourceAudioTrack = assetAudioTracks.first
+            let needsCommonTrackEndCheck = trimToCommonTrackEnd && sourceAudioTrack != nil
+            let needsMinFrameDurationCheck = offsets.isEmpty
+
+            // Batch track metadata loads concurrently so remote and local MP4
+            // clips avoid a chain of sequential @MainActor awaits per track.
+            async let videoShapeLoad = sourceVideoTrack.load(.naturalSize, .preferredTransform)
+            async let lapStartLoad: CMTime = (trimToCommonTrackEnd && startMs == 0)
+                ? Self.lapStartPastEmptyEdits(video: sourceVideoTrack, audio: sourceAudioTrack)
+                : CMTime(value: startMs, timescale: 1000)
+            async let videoRangeLoad: Result<CMTimeRange, Error>? = needsCommonTrackEndCheck
+                ? Self.loadTrackTimeRange(sourceVideoTrack)
+                : nil
+            async let audioRangeLoad: Result<CMTimeRange, Error>? = (needsCommonTrackEndCheck && sourceAudioTrack != nil)
+                ? Self.loadTrackTimeRange(sourceAudioTrack!)
+                : nil
+            async let minFrameDurationLoad: Result<CMTime, Error>? = needsMinFrameDurationCheck
+                ? Self.loadTrackMinFrameDuration(sourceVideoTrack)
+                : nil
+            async let audioFormatLoad: AudioFormat? = sourceAudioTrack != nil
+                ? AudioFormat.of(sourceAudioTrack!)
+                : nil
+
+            let (naturalSize, transform) = try await videoShapeLoad
             let displaySize = naturalSize.applying(transform).absoluteSize
             guard displaySize.isPositive else {
                 DivineVideoPlayerLog.shared.warning(
@@ -1166,10 +1187,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             // tracks. Only one that starts at zero, as on Android: an
             // explicit start is the caller's own cut.
             if trimToCommonTrackEnd, startMs == 0 {
-                startTime = await Self.lapStartPastEmptyEdits(
-                    video: sourceVideoTrack,
-                    audio: assetAudioTracks.first
-                )
+                startTime = await lapStartLoad
             }
             var endTime = Self.clampedEndTime(
                 requestedEndMs: endMs,
@@ -1179,17 +1197,21 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             // a stretch where the shorter track has already run out — silence,
             // or a frozen frame. On a looping player that stretch is the seam.
             // Clamping may only ever shorten: an earlier explicit trim wins.
-            if trimToCommonTrackEnd, let sourceAudioTrack = assetAudioTracks.first {
+            if needsCommonTrackEndCheck {
                 do {
-                    let videoRange = try await sourceVideoTrack.load(.timeRange)
-                    let audioRange = try await sourceAudioTrack.load(.timeRange)
-                    if let commonEnd = boundedCommonTrackEnd(
-                        startTime: startTime,
-                        requestedEnd: endTime,
-                        videoEnd: videoRange.end,
-                        audioEnd: audioRange.end
-                    ) {
-                        endTime = CMTimeMinimum(endTime, commonEnd)
+                    if let videoRangeResult = await videoRangeLoad,
+                        let audioRangeResult = await audioRangeLoad
+                    {
+                        let videoRange = try videoRangeResult.get()
+                        let audioRange = try audioRangeResult.get()
+                        if let commonEnd = boundedCommonTrackEnd(
+                            startTime: startTime,
+                            requestedEnd: endTime,
+                            videoEnd: videoRange.end,
+                            audioEnd: audioRange.end
+                        ) {
+                            endTime = CMTimeMinimum(endTime, commonEnd)
+                        }
                     }
                 } catch {
                     DivineVideoPlayerLog.shared.warning(
@@ -1226,9 +1248,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     // valid-but-zero on assets without frame-timing metadata, and
                     // setVideoComposition rejects a zero/non-numeric frameDuration,
                     // so guard and fall back to 30fps.
-                    let minFrameDuration = try await sourceVideoTrack.load(
-                        .minFrameDuration
-                    )
+                    let minFrameDuration: CMTime
+                    if let preloaded = await minFrameDurationLoad {
+                        minFrameDuration = try preloaded.get()
+                    } else {
+                        minFrameDuration = try await sourceVideoTrack.load(.minFrameDuration)
+                    }
                     if minFrameDuration.isNumeric, minFrameDuration.seconds > 0 {
                         mutableVideoComposition.frameDuration = minFrameDuration
                     } else {
@@ -1242,8 +1267,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
             try videoTrack.insertTimeRange(timeRange, of: sourceVideoTrack, at: insertTime)
 
-            if let sourceAudioTrack = assetAudioTracks.first {
-                let format = await AudioFormat.of(sourceAudioTrack)
+            if let sourceAudioTrack {
+                let format = await audioFormatLoad
                 try audioTracks.track(for: format)?.insertTimeRange(
                     timeRange,
                     of: sourceAudioTrack,
@@ -1674,6 +1699,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         guard let args = call.arguments as? [String: Any],
             let loop = args["looping"] as? Bool
         else {
+            result(nil)
+            return
+        }
+        guard loop != isLooping else {
             result(nil)
             return
         }
@@ -2207,9 +2236,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         video: AVAssetTrack,
         audio: AVAssetTrack?
     ) async -> CMTime {
-        let videoStart = await leadingEmptyEditEnd(of: video)
-        guard let audio else { return videoStart }
-        return CMTimeMaximum(videoStart, await leadingEmptyEditEnd(of: audio))
+        async let videoStart = leadingEmptyEditEnd(of: video)
+        guard let audio else { return await videoStart }
+        async let audioStart = leadingEmptyEditEnd(of: audio)
+        return await CMTimeMaximum(videoStart, audioStart)
     }
 
     /// Where [track]'s media starts, when an empty edit of at most
@@ -2223,6 +2253,22 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             return .zero
         }
         return end
+    }
+
+    private static func loadTrackTimeRange(_ track: AVAssetTrack) async -> Result<CMTimeRange, Error> {
+        do {
+            return .success(try await track.load(.timeRange))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private static func loadTrackMinFrameDuration(_ track: AVAssetTrack) async -> Result<CMTime, Error> {
+        do {
+            return .success(try await track.load(.minFrameDuration))
+        } catch {
+            return .failure(error)
+        }
     }
 
     private func boundedCommonTrackEnd(

@@ -9819,6 +9819,92 @@ void main() {
         );
       },
     );
+
+    group('looping configuration order', () {
+      testWidgets(
+        'configures looping before setClips on network playback so native '
+        'players build their looping queue once',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: const [0]);
+
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: [_makeVideo('v0')],
+                  cache: cache,
+                  keepNextAlive: false,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            final player0Calls = harness.methodCalls
+                .where((call) => call.startsWith('player_0:'))
+                .toList();
+            final setLoopingIndex = player0Calls.indexOf('player_0:setLooping');
+            final setClipsIndex = player0Calls.indexOf('player_0:setClips');
+            final playIndex = player0Calls.indexOf('player_0:play');
+
+            expect(setLoopingIndex, greaterThanOrEqualTo(0));
+            expect(setClipsIndex, greaterThan(setLoopingIndex));
+            expect(playIndex, greaterThan(setClipsIndex));
+            expect(harness.countCallsForPlayer(0, 'setLooping'), equals(1));
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'configures looping before setClips on cached playback',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: const [0]);
+          when(
+            () => cache.getCachedFileSync('cached-v0'),
+          ).thenReturn(File('/tmp/cached-v0.mp4'));
+
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: [_makeVideo('cached-v0')],
+                  cache: cache,
+                  keepNextAlive: false,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            final player0Calls = harness.methodCalls
+                .where((call) => call.startsWith('player_0:'))
+                .toList();
+            final setLoopingIndex = player0Calls.indexOf('player_0:setLooping');
+            final setClipsIndex = player0Calls.indexOf('player_0:setClips');
+
+            expect(setLoopingIndex, greaterThanOrEqualTo(0));
+            expect(setClipsIndex, greaterThan(setLoopingIndex));
+            expect(harness.countCallsForPlayer(0, 'setLooping'), equals(1));
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+    });
   });
 }
 
