@@ -466,7 +466,8 @@ class _PlatformCard extends StatelessWidget {
                 ],
               ),
               if (stacked) action,
-              if (entry.isConnected) ...[
+              if (entry.isConnected ||
+                  entry.activeConnection?.isConnected == true) ...[
                 _ModeSelector(
                   entry: entry,
                   busy: busy,

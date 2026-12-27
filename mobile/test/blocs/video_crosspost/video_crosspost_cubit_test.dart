@@ -517,6 +517,8 @@ void main() {
 
       for (final (code, expected) in [
         ('not_owner', VideoCrosspostSubmitError.notOwner),
+        ('youtube_channel_changed', VideoCrosspostSubmitError.reviewAgain),
+        ('tiktok_confirmation_changed', VideoCrosspostSubmitError.reviewAgain),
         ('not_eligible', VideoCrosspostSubmitError.notEligible),
         ('not_connected', VideoCrosspostSubmitError.notConnected),
         ('unauthorized', VideoCrosspostSubmitError.unauthorized),
@@ -541,6 +543,50 @@ void main() {
           expect(cubit.state.submitError, equals(expected));
         });
       }
+
+      test(
+        'emits reviewAgain without calling the API when YouTube confirmation '
+        'is missing or stale',
+        () async {
+          const youtubeConnection = CrosspostingConnection(
+            id: 'yt-1',
+            platform: CrosspostingPlatform.youtube,
+            status: CrosspostingConnectionStatus.connected,
+            externalAccountId: 'channel-1',
+            externalAccountName: 'My Channel',
+          );
+          final cubit = buildCubit(initialConnections: [youtubeConnection]);
+          addTearDown(cubit.close);
+
+          await cubit.submit();
+          expect(cubit.state.status, equals(VideoCrosspostStatus.submitFailed));
+          expect(
+            cubit.state.submitError,
+            equals(VideoCrosspostSubmitError.reviewAgain),
+          );
+
+          await cubit.submit(
+            youtube: (
+              eventId: eventId,
+              connectionId: 'yt-other',
+              channelId: 'channel-1',
+              audience: YouTubeAudience.unlisted,
+            ),
+          );
+          expect(cubit.state.status, equals(VideoCrosspostStatus.submitFailed));
+          expect(
+            cubit.state.submitError,
+            equals(VideoCrosspostSubmitError.reviewAgain),
+          );
+          verifyNever(
+            () => client.createCrossposts(
+              eventId: any(named: 'eventId'),
+              platforms: any(named: 'platforms'),
+              youtube: any(named: 'youtube'),
+            ),
+          );
+        },
+      );
 
       test('does nothing when no platform is selected', () async {
         final cubit = buildCubit(initialConnections: [disconnectedTiktok]);
