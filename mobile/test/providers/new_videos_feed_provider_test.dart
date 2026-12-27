@@ -696,6 +696,40 @@ void main() {
         },
       );
 
+      test(
+        'stops a duplicate-only cursor cycle at the first revisit',
+        () async {
+          final requests = <String?>[];
+          final first = _videos(1);
+          when(
+            () => videosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+            ),
+          ).thenAnswer((call) async {
+            final cursor = call.namedArguments[#cursor] as String?;
+            requests.add(cursor);
+            return HomeFeedResult(
+              videos: first,
+              hasMore: true,
+              paginationCursor: cursor == 'second' ? 'third' : 'second',
+            );
+          });
+          final container = createContainer();
+          final feed = newVideosFeedProvider(PublicationFeed.latest);
+          await container.read(feed.future);
+          await container.read(feed.notifier).loadMore();
+
+          expect(requests, [null, 'second', 'third']);
+          final state = container.read(feed).requireValue;
+          expect(state.videos, first);
+          expect(state.hasMoreContent, isFalse);
+          expect(state.isLoadingMore, isFalse);
+        },
+      );
+
       test('ends after a run of pages with nothing new to show', () async {
         var continuations = 0;
         when(

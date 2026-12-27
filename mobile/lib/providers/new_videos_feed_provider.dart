@@ -207,6 +207,8 @@ class NewVideosFeed extends _$NewVideosFeed {
 
     var activeVideos = currentState.videos;
     var pagesWithNothingNew = 0;
+    // A cursor cycle can span several duplicate-only pages.
+    final requestedCursors = {paginationCursor};
     try {
       final videosRepository = _videosRepository;
       while (true) {
@@ -234,7 +236,7 @@ class NewVideosFeed extends _$NewVideosFeed {
         // New Diviners pages only by the server's cursor: without one, the
         // next request would return its first page again.
         final progressed = _paginationCursor != null
-            ? _paginationCursor != requestedCursor
+            ? requestedCursors.add(_paginationCursor)
             : feed == PublicationFeed.latest &&
                   _nextCursor != null &&
                   (requestedUntil == null || _nextCursor! < requestedUntil);
