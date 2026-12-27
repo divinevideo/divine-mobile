@@ -8,6 +8,7 @@ import 'package:equatable/equatable.dart';
 import 'package:http/http.dart' as http;
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/models/crosspost_models.dart';
+import 'package:openvine/models/tiktok_review.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 
 export 'package:openvine/models/crosspost_models.dart';
@@ -492,6 +493,22 @@ class CrosspostingApiClient {
     );
   }
 
+  /// Sign the two reads sequentially for remote signers.
+  Future<TikTokReview> reviewTikTok(String eventId, String connectionId) async {
+    final account = await _get('/connections/tiktok/creator-info');
+    final preview = await _get(
+      '/videos/${Uri.encodeComponent(eventId)}/tiktok-preview',
+    );
+    try {
+      return TikTokReview.parse(eventId, connectionId, account, preview);
+    } on FormatException {
+      throw const CrosspostingApiException(
+        'Review the current video and account again',
+        code: 'not_eligible',
+      );
+    }
+  }
+
   /// Triggers crossposts of the video [eventId] to [platforms].
   ///
   /// Idempotent server-side: repeat calls return the existing jobs rather
@@ -503,12 +520,23 @@ class CrosspostingApiClient {
   Future<List<CrosspostJob>> createCrossposts({
     required String eventId,
     required List<String> platforms,
+    TikTokConfirmation? confirmation,
     bool allowUserInteraction = true,
   }) async {
+    if (platforms.contains('tiktok') != (confirmation != null) ||
+        (confirmation != null && confirmation.eventId != eventId)) {
+      throw const CrosspostingApiException(
+        'Review TikTok before sharing',
+        code: 'not_eligible',
+      );
+    }
     final json = await _send(
       'POST',
       '/videos/${Uri.encodeComponent(eventId)}/crossposts',
-      body: {'platforms': platforms},
+      body: {
+        'platforms': platforms,
+        if (confirmation != null) 'tiktokPostOptions': confirmation.options,
+      },
       allowEmpty: false,
       allowUserInteraction: allowUserInteraction,
     );

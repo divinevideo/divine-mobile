@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
+import 'package:openvine/models/tiktok_review.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 
 export 'package:openvine/services/crossposting_api_client.dart'
@@ -59,6 +60,9 @@ class CrosspostingRepository {
   Future<List<CrosspostJob>> getCrossposts({required String eventId}) =>
       _apiClient.getCrossposts(eventId: eventId);
 
+  Future<TikTokReview> reviewTikTok(String eventId, String connectionId) =>
+      _apiClient.reviewTikTok(eventId, connectionId);
+
   /// Submits a crosspost once its newly published source is indexed.
   ///
   /// Relay acceptance can precede the crossposter's source lookup. Only an
@@ -76,6 +80,7 @@ class CrosspostingRepository {
     required String eventId,
     required List<String> platforms,
     required Future<void> cancelled,
+    TikTokConfirmation? confirmation,
   }) async {
     var isCancelled = false;
     unawaited(cancelled.then<void>((_) => isCancelled = true));
@@ -87,6 +92,7 @@ class CrosspostingRepository {
         return await _apiClient.createCrossposts(
           eventId: eventId,
           platforms: destinations,
+          confirmation: confirmation,
           allowUserInteraction: attempt == 0,
         );
       } on CrosspostingApiException catch (error) {

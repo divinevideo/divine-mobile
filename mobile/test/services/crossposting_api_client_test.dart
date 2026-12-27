@@ -1263,6 +1263,98 @@ void main() {
         ).thenAnswer((_) async => http.Response(body, statusCode));
       }
 
+      test('signs separate creator and preview reads and sends the reviewed choices only for this event', () async {
+        final paths = <String>[];
+        when(() => httpClient.get(any(), headers: any(named: 'headers')))
+            .thenAnswer((invocation) async {
+              final uri = invocation.positionalArguments.first as Uri;
+              paths.add(uri.path);
+              _expectNip98(
+                invocation.namedArguments[#headers] as Map<String, String>,
+                uri: uri,
+                method: 'GET',
+              );
+              return http.Response(
+                jsonEncode(
+                  paths.length == 1
+                      ? {
+                          'connectionId': 'target',
+                          'creatorInfo': {
+                            'creator_username': 'creator',
+                            'creator_nickname': 'Creator',
+                            'privacy_level_options': ['SELF_ONLY'],
+                            'max_video_post_duration_sec': 60,
+                            'duet_disabled': false,
+                            'comment_disabled': false,
+                            'stitch_disabled': true,
+                          },
+                        }
+                      : {
+                          'caption': 'original',
+                          'durationSeconds': 6,
+                          'mediaUrl': 'https://media.divine.video/test.mp4',
+                        },
+                ),
+                200,
+              );
+            });
+        final review = await client.reviewTikTok(eventId, 'target');
+        expect(paths, [
+          '/connections/tiktok/creator-info',
+          '/videos/$eventId/tiktok-preview',
+        ]);
+        final choice = review.confirm(
+          text: '',
+          visibility: 'SELF_ONLY',
+          agreed: true,
+        )!;
+        for (final invalid in [
+          () =>
+              client.createCrossposts(eventId: eventId, platforms: ['tiktok']),
+          () => client.createCrossposts(
+            eventId: 'b' * 64,
+            platforms: ['tiktok'],
+            confirmation: choice,
+          ),
+          () => client.createCrossposts(
+            eventId: eventId,
+            platforms: ['instagram'],
+            confirmation: choice,
+          ),
+        ]) {
+          await expectLater(invalid, throwsA(isA<CrosspostingApiException>()));
+        }
+        stubPost(
+          jsonEncode({
+            'jobs': [
+              {'id': 'post', 'platform': 'tiktok', 'status': 'queued'},
+            ],
+          }),
+        );
+        await client.createCrossposts(
+          eventId: eventId,
+          platforms: ['tiktok'],
+          confirmation: choice,
+        );
+        final args = verify(
+          () => httpClient.post(
+            captureAny(),
+            headers: captureAny(named: 'headers'),
+            body: captureAny(named: 'body'),
+          ),
+        ).captured;
+        _expectNip98(
+          args[1] as Map<String, String>,
+          uri: args.first as Uri,
+          method: 'POST',
+          body: args.last as String,
+        );
+        expect(jsonDecode(args.last as String), {
+          'platforms': ['tiktok'],
+          'tiktokPostOptions': choice.options,
+        });
+      });
+
       group('createCrossposts', () {
         test('rejects an empty success body instead of completing no jobs', () {
           stubPost('');

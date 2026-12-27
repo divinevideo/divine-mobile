@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_state.dart';
+import 'package:openvine/models/tiktok_review.dart';
 import 'package:openvine/repositories/crossposting_repository.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -82,7 +83,7 @@ class VideoCrosspostCubit extends Cubit<VideoCrosspostState> {
 
   /// Fires the crosspost request and starts polling; returns before polling
   /// ends. Safe to call again after a failure.
-  Future<void> submit() async {
+  Future<void> submit({TikTokConfirmation? confirmation}) async {
     if (isClosed ||
         (state.status != VideoCrosspostStatus.ready &&
             state.status != VideoCrosspostStatus.submitFailed)) {
@@ -95,6 +96,7 @@ class VideoCrosspostCubit extends Cubit<VideoCrosspostState> {
       final jobs = await _repository.createCrossposts(
         eventId: _eventId,
         platforms: platforms,
+        confirmation: confirmation,
         cancelled: _submissionCancelled.future,
       );
       if (isClosed || jobs == null) return;

@@ -10,12 +10,15 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_cubit.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_state.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/tiktok_review.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/repositories/crossposting_repository.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/widgets/crosspost_sheet.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 class _MockVideoCrosspostCubit extends MockCubit<VideoCrosspostState>
     implements VideoCrosspostCubit {}
@@ -66,6 +69,7 @@ void main() {
       ).thenAnswer((_) => response.future);
       container = ProviderContainer(
         overrides: [
+          crosspostingOwnerPubkeyProvider.overrideWithValue('a' * 64),
           crosspostingRepositoryProvider.overrideWithValue(
             CrosspostingRepository(client),
           ),
@@ -75,7 +79,10 @@ void main() {
 
     tearDown(() => container.dispose());
 
-    Future<void> openSheet(WidgetTester tester) async {
+    Future<void> openSheet(
+      WidgetTester tester, {
+      CrosspostingConnection target = connection,
+    }) async {
       response = Completer<List<CrosspostJob>>();
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -93,7 +100,7 @@ void main() {
                           context: context,
                           container: container,
                           eventId: eventId,
-                          connections: [connection],
+                          connections: [target],
                         );
                         sheetClosed = true;
                       },
@@ -113,6 +120,103 @@ void main() {
       await tester.tap(find.text('Open crosspost'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets(
+      'opens review before submission and never posts on save or cancel',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final interval = VisibilityDetectorController.instance.updateInterval;
+        VisibilityDetectorController.instance.updateInterval = Duration.zero;
+        addTearDown(
+          () => VisibilityDetectorController.instance.updateInterval = interval,
+        );
+        const target = CrosspostingConnection(
+          id: 'target',
+          platform: CrosspostingPlatform.tiktok,
+          status: CrosspostingConnectionStatus.connected,
+        );
+        final review = TikTokReview.parse(
+          eventId,
+          target.id,
+          {
+            'connectionId': target.id,
+            'creatorInfo': {
+              'creator_username': 'creator',
+              'creator_nickname': 'Creator',
+              'privacy_level_options': ['SELF_ONLY'],
+              'max_video_post_duration_sec': 60,
+              'duet_disabled': false,
+              'comment_disabled': false,
+              'stitch_disabled': true,
+            },
+          },
+          {
+            'caption': 'original',
+            'durationSeconds': 6,
+            'mediaUrl': 'https://media.divine.video/test.mp4',
+          },
+        );
+        when(() => client.reviewTikTok(eventId, target.id))
+            .thenAnswer((_) async => review);
+        await openSheet(tester, target: target);
+        Future<void> tap(String text) async {
+          final label = find.text(text);
+          await tester.ensureVisible(label);
+          await tester.pumpAndSettle();
+          await tester.tap(label);
+          await tester.pumpAndSettle();
+        }
+
+        await tap(l10n.tiktokReview);
+        expect(find.text('Creator (@creator)'), findsOneWidget);
+        await tester.enterText(find.byType(TextFormField), 'revised');
+        await tap(l10n.tiktokSave);
+        expect(find.text(l10n.tiktokSaved), findsOneWidget);
+        await tap(l10n.commonCancel);
+        await tap(l10n.tiktokReview);
+        expect(find.text('revised'), findsOneWidget);
+        await tap(l10n.tiktokOnlyMe);
+        await tap(l10n.tiktokAgree);
+        await tap(l10n.commonCancel);
+        verify(() => client.reviewTikTok(eventId, target.id)).called(2);
+        verifyNoMoreInteractions(client);
+        when(
+          () => client.createCrossposts(
+            eventId: eventId,
+            platforms: ['tiktok'],
+            confirmation: any(named: 'confirmation'),
+          ),
+        ).thenAnswer(
+          (_) async => const [
+            CrosspostJob(
+              id: 'job',
+              platform: 'tiktok',
+              status: CrosspostJobStatus.posted,
+            ),
+          ],
+        );
+        await tap(l10n.tiktokReview);
+        expect(
+          tester.widget<ChoiceChip>(find.byType(ChoiceChip)).selected,
+          isFalse,
+        );
+        await tap(l10n.tiktokOnlyMe);
+        await tap(l10n.tiktokAgree);
+        await tap(l10n.tiktokPost);
+        final choice =
+            verify(
+                  () => client.createCrossposts(
+                    eventId: eventId,
+                    platforms: ['tiktok'],
+                    confirmation: captureAny(named: 'confirmation'),
+                  ),
+                ).captured.single
+                as TikTokConfirmation;
+        expect(choice.options['confirmedCaption'], 'revised');
+        expect(choice.options['privacyLevel'], 'SELF_ONLY');
+        expect(sheetClosed, isTrue);
+      },
+    );
 
     testWidgets('dismisses and acknowledges before the request completes', (
       tester,

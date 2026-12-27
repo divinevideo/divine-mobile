@@ -136,6 +136,162 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// Manual TikTok video review. Review control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Review TikTok post'**
+  String get tiktokReview;
+
+  /// Manual TikTok video review. PreviewError control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load this video and TikTok account. Check the connection and video eligibility before trying again.'**
+  String get tiktokPreviewError;
+
+  /// Manual TikTok video review. Caption control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption'**
+  String get tiktokCaption;
+
+  /// Manual TikTok video review. Visibility control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can view this video?'**
+  String get tiktokVisibility;
+
+  /// Manual TikTok video review. Everyone control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get tiktokEveryone;
+
+  /// Manual TikTok video review. Friends control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends'**
+  String get tiktokFriends;
+
+  /// Manual TikTok video review. Followers control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Followers'**
+  String get tiktokFollowers;
+
+  /// Manual TikTok video review. OnlyMe control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Only me'**
+  String get tiktokOnlyMe;
+
+  /// Manual TikTok video review. Comments control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow comments'**
+  String get tiktokComments;
+
+  /// Manual TikTok video review. Duet control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Duet'**
+  String get tiktokDuet;
+
+  /// Manual TikTok video review. Stitch control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Stitch'**
+  String get tiktokStitch;
+
+  /// Manual TikTok video review. Commercial control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Disclose commercial content'**
+  String get tiktokCommercial;
+
+  /// Manual TikTok video review. Disclosure control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what this video promotes.'**
+  String get tiktokDisclosure;
+
+  /// Manual TikTok video review. OwnBrand control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Your brand'**
+  String get tiktokOwnBrand;
+
+  /// Manual TikTok video review. OtherBrand control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Branded content'**
+  String get tiktokOtherBrand;
+
+  /// Manual TikTok video review. Promotion control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video will be labeled “Promotional content”.'**
+  String get tiktokPromotion;
+
+  /// Manual TikTok video review. Partnership control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.'**
+  String get tiktokPartnership;
+
+  /// Manual TikTok video review. Music control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Music Usage Confirmation'**
+  String get tiktokMusic;
+
+  /// Manual TikTok video review. Policy control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Branded Content Policy'**
+  String get tiktokPolicy;
+
+  /// Manual TikTok video review. Agree control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'By posting, I agree to TikTok’s Music Usage Confirmation.'**
+  String get tiktokAgree;
+
+  /// Manual TikTok video review. AgreeBranded control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.'**
+  String get tiktokAgreeBranded;
+
+  /// Manual TikTok video review. Save control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Save caption on this device'**
+  String get tiktokSave;
+
+  /// Manual TikTok video review. Discard control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard saved caption'**
+  String get tiktokDiscard;
+
+  /// Manual TikTok video review. Saved control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption saved. Review your settings again before posting.'**
+  String get tiktokSaved;
+
+  /// Manual TikTok video review. Post control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Post to TikTok'**
+  String get tiktokPost;
+
+  /// Manual TikTok video review. PostOthers control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Post to all selected accounts'**
+  String get tiktokPostOthers;
+
   /// Asks before switching to a known account to open its direct message.
   ///
   /// In en, this message translates to:
