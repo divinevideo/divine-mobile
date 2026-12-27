@@ -669,6 +669,11 @@ void main() {
 // Keep this list small and reviewable so new translation gaps stay visible.
 const _knownUntranslatedDebt = <String>{
   'authHostedOptions',
+  // Post-signup email marketing consent sheet for one-tap Google/Apple sign-ups.
+  'authSocialMarketingConsentTitle',
+  'authSocialMarketingConsentBody',
+  'authSocialMarketingConsentOptIn',
+  'authSocialMarketingConsentDecline',
   // Creator review for manual crossposting.
   'crosspostingUnavailable',
   'crosspostYouTubeChannel',

@@ -1482,5 +1482,195 @@ void main() {
         },
       );
     });
+
+    group('email marketing consent', () {
+      const createdSession = KeycastSession(
+        bunkerUrl: 'bunker://new-user',
+        accessToken: 'new-user-jwt',
+      );
+      const createdResult = SocialSignInResult(createdSession, created: true);
+      const returningSession = KeycastSession(
+        bunkerUrl: 'bunker://returning-user',
+        accessToken: 'returning-user-jwt',
+      );
+      const returningResult = SocialSignInResult(
+        returningSession,
+        created: false,
+      );
+
+      setUp(() {
+        when(
+          () => repository.recordEmailMarketingConsent(
+            accessToken: any(named: 'accessToken'),
+            marketingConsent: any(named: 'marketingConsent'),
+          ),
+        ).thenAnswer((_) async => true);
+      });
+
+      test(
+        'pauses at awaitingMarketingConsent for newly created accounts with an access token and activates on opt-in',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => createdResult);
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.google);
+
+          expect(
+            cubit.state.status,
+            SocialSignInStatus.awaitingMarketingConsent,
+          );
+          expect(cubit.state.needsMarketingConsent, isTrue);
+          verifyNever(activateAny);
+
+          await cubit.submitMarketingConsent(true);
+
+          verify(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: 'new-user-jwt',
+              marketingConsent: true,
+            ),
+          ).called(1);
+          verify(
+            () => authService.signInWithDivineOAuth(
+              createdSession,
+              newlyRegistered: true,
+              pendingAttempt: attempt,
+            ),
+          ).called(1);
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+        },
+      );
+
+      test(
+        'records explicit decline and still activates the new account',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.apple,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => createdResult);
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.apple);
+          await cubit.submitMarketingConsent(false);
+
+          verify(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: 'new-user-jwt',
+              marketingConsent: false,
+            ),
+          ).called(1);
+          verify(
+            () => authService.signInWithDivineOAuth(
+              createdSession,
+              newlyRegistered: true,
+              pendingAttempt: attempt,
+            ),
+          ).called(1);
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+        },
+      );
+
+      test(
+        'activates the new account when the sheet is dismissed without choosing',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => createdResult);
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.google);
+          await cubit.skipMarketingConsent();
+
+          verifyNever(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: any(named: 'accessToken'),
+              marketingConsent: any(named: 'marketingConsent'),
+            ),
+          );
+          verify(
+            () => authService.signInWithDivineOAuth(
+              createdSession,
+              newlyRegistered: true,
+              pendingAttempt: attempt,
+            ),
+          ).called(1);
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+        },
+      );
+
+      test(
+        'never blocks sign-in if recording consent throws',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => createdResult);
+          when(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: any(named: 'accessToken'),
+              marketingConsent: any(named: 'marketingConsent'),
+            ),
+          ).thenThrow(Exception('offline'));
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.google);
+          await cubit.submitMarketingConsent(true);
+
+          verify(
+            () => authService.signInWithDivineOAuth(
+              createdSession,
+              newlyRegistered: true,
+              pendingAttempt: attempt,
+            ),
+          ).called(1);
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+        },
+      );
+
+      test(
+        'skips the consent prompt for returning social logins',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => returningResult);
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.google);
+
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+          verifyNever(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: any(named: 'accessToken'),
+              marketingConsent: any(named: 'marketingConsent'),
+            ),
+          );
+        },
+      );
+    });
   });
 }
