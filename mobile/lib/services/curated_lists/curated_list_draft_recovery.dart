@@ -321,7 +321,8 @@ extension _CuratedListDraftRecovery on CuratedListService {
             // copy for this explicit discard choice, and must not auto-replay.
             final replacement = draft.baseline.copyWith(
               createdAt: current.createdAt,
-              pendingRepublish: false,
+              pendingRepublish:
+                  !draft.relayBlocked && draft.baseline.pendingRepublish,
               pendingPlaintextEventIds: current.pendingPlaintextEventIds,
               clearLocalEditDraft: true,
               hasRelayConflict: false,
