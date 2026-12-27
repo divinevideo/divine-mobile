@@ -21328,6 +21328,51 @@ void main() {
           ),
         ).called(2);
       });
+
+      test('propagates FunnelcakeException when v2 API throws', () async {
+        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+        when(
+          () => mockFunnelcakeClient.getV2PopularVideosPage(
+            variant: any(named: 'variant'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            before: any(named: 'before'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenThrow(const FunnelcakeException('upstream 503'));
+
+        final repositoryWithApi = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: mockFunnelcakeClient,
+        );
+
+        await expectLater(
+          () => repositoryWithApi.getPopularVideosPage(
+            variant: PopularVideosVariant.native,
+          ),
+          throwsA(isA<FunnelcakeException>()),
+        );
+      });
+
+      test(
+        'throws FunnelcakeNotConfiguredException when API is unavailable',
+        () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
+
+          final repositoryWithApi = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          await expectLater(
+            () => repositoryWithApi.getPopularVideosPage(
+              variant: PopularVideosVariant.native,
+            ),
+            throwsA(isA<FunnelcakeNotConfiguredException>()),
+          );
+        },
+      );
     });
 
     group('getClassicVideos', () {
