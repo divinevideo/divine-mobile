@@ -22,12 +22,35 @@ extension _CuratedListRelaySync on CuratedListService {
       return Future<void>.value();
     }
 
+    final userPubkey = _relayGateway.currentAuthenticatedPubkey();
+    if (userPubkey == null) return Future<void>.value();
+
     final inFlight = _inFlightRelaySync;
     if (inFlight != null) {
-      if (!force) return inFlight;
-      final requestedOwner = _authService.currentPublicKeyHex;
-      if (requestedOwner == null) return Future<void>.value();
-      return _enqueueForcedRelaySync(inFlight, requestedOwner);
+      if (!inFlight.cancel.isCompleted) {
+        if (!force) return inFlight.future;
+        return _enqueueRelaySyncAfter(
+          inFlight.future,
+          userPubkey,
+          force: true,
+        );
+      }
+      if (_hasSyncedWithRelays && !force) {
+        Log.debug(
+          'Already synced with relays this session',
+          name: 'CuratedListService',
+          category: LogCategory.system,
+        );
+        return Future<void>.value();
+      }
+      // The active pass was cancelled (e.g. suspend + resume) and is winding
+      // down. Wait for it to finish rather than overlapping or dropping this
+      // post-resume request.
+      return _enqueueRelaySyncAfter(
+        inFlight.future,
+        userPubkey,
+        force: force,
+      );
     }
 
     if (_hasSyncedWithRelays && !force) {
@@ -39,9 +62,6 @@ extension _CuratedListRelaySync on CuratedListService {
       return Future<void>.value();
     }
 
-    final userPubkey = _authService.currentPublicKeyHex;
-    if (userPubkey == null) return Future<void>.value();
-
     return _startRelaySync(userPubkey);
   }
 
@@ -49,16 +69,17 @@ extension _CuratedListRelaySync on CuratedListService {
     final done = Completer<void>();
     final sync = done.future;
     final cancel = Completer<void>();
+    final entry = (future: sync, cancel: cancel);
     // Mark in-flight synchronously before any relay call or await so even
     // re-entrant callers coalesce behind this pass.
-    _inFlightRelaySync = sync;
+    _inFlightRelaySync = entry;
     _relaySyncCancels.add(cancel);
     unawaited(() async {
       try {
         await _runRelaySync(userPubkey, cancel);
       } finally {
         _relaySyncCancels.remove(cancel);
-        if (identical(_inFlightRelaySync, sync)) {
+        if (identical(_inFlightRelaySync, entry)) {
           _inFlightRelaySync = null;
         }
         if (!done.isCompleted) done.complete();
@@ -67,22 +88,32 @@ extension _CuratedListRelaySync on CuratedListService {
     return sync;
   }
 
-  Future<void> _enqueueForcedRelaySync(
+  Future<void> _enqueueRelaySyncAfter(
     Future<void> inFlight,
-    String requestedOwner,
-  ) {
+    String requestedOwner, {
+    required bool force,
+  }) {
     final existing = _queuedForcedRelaySync;
-    if (existing != null) return existing;
+    if (existing != null && !existing.cancel.isCompleted) {
+      if (force) existing.markForced();
+      return existing.future;
+    }
 
     final done = Completer<void>();
     final queued = done.future;
     final cancel = Completer<void>();
-    _queuedForcedRelaySync = queued;
+    var forceRequested = force;
+    final entry = (
+      future: queued,
+      cancel: cancel,
+      markForced: () => forceRequested = true,
+    );
+    _queuedForcedRelaySync = entry;
     _relaySyncCancels.add(cancel);
     unawaited(() async {
       try {
-        await inFlight;
-        if (identical(_queuedForcedRelaySync, queued)) {
+        await Future.any<void>([inFlight, cancel.future]);
+        if (identical(_queuedForcedRelaySync, entry)) {
           _queuedForcedRelaySync = null;
         }
         if (cancel.isCompleted ||
@@ -94,14 +125,15 @@ extension _CuratedListRelaySync on CuratedListService {
         // completing and this continuation running, it is already newer than
         // our request, so join it instead of overlapping.
         final active = _inFlightRelaySync;
-        if (active != null) {
-          await active;
+        if (active != null && !active.cancel.isCompleted) {
+          await active.future;
           return;
         }
+        if (!forceRequested && _hasSyncedWithRelays) return;
         await _startRelaySync(requestedOwner);
       } finally {
         _relaySyncCancels.remove(cancel);
-        if (identical(_queuedForcedRelaySync, queued)) {
+        if (identical(_queuedForcedRelaySync, entry)) {
           _queuedForcedRelaySync = null;
         }
         if (!done.isCompleted) done.complete();
@@ -161,7 +193,9 @@ extension _CuratedListRelaySync on CuratedListService {
 
       // After the merge, so a list the relay already holds is not republished
       // from a stale local copy.
-      if (await _backfillUnpublishedLists() &&
+      if (await _backfillUnpublishedLists(
+            isCurrentRead: () => !cancel.isCompleted,
+          ) &&
           !cancel.isCompleted &&
           _isCurrent(userPubkey)) {
         _hasSyncedWithRelays = true;
@@ -478,6 +512,10 @@ extension _CuratedListRelaySync on CuratedListService {
       return true;
     }
     if (!_relayEvidence.decoded(event, unsealedItemTags)) return false;
+    if (decoded.id == CuratedListService.defaultListId &&
+        !_defaultAuthority.hasReadableRevision(event)) {
+      return false;
+    }
     if (existing?.hasRelayConflict == true) {
       _restoreList(existing!.copyWith(hasRelayConflict: false));
     }

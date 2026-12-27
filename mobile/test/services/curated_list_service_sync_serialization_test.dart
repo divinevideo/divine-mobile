@@ -551,6 +551,58 @@ void main() {
     );
 
     test(
+      'post-resume forced sync runs after suspend + resume instead of joining a cancelled waiter',
+      () async {
+        final h = await _createHarness();
+        final postResumeEvent = await _signedPublicListEvent(
+          h.signer,
+          owner: h.owner,
+          id: 'post_resume_list',
+          name: 'Post Resume',
+          videos: const [_videoA],
+          createdAt: 1700000030,
+        );
+        final firstStream = StreamController<Event>();
+
+        when(
+          () => h.client.subscribe(
+            any(),
+            closeOnEose: true,
+            onEose: any(named: 'onEose'),
+          ),
+        ).thenAnswer((invocation) {
+          h.subscribeCalls++;
+          if (h.subscribeCalls == 1) {
+            return firstStream.stream;
+          }
+          return completedOwnedListSnapshot(invocation, [postResumeEvent]);
+        });
+
+        final first = h.service.fetchUserListsFromRelays();
+        await pumpEventQueue();
+        final cancelledQueued = h.service.fetchUserListsFromRelays(force: true);
+        await pumpEventQueue();
+        expect(h.subscribeCalls, 1);
+
+        // Immediately suspend, resume, and issue a fresh forced sync before the
+        // cancelled pass's microtasks have cleared _inFlightRelaySync.
+        h.service
+          ..suspend()
+          ..resume();
+        final postResume = h.service.fetchUserListsFromRelays(force: true);
+
+        await Future.wait([first, cancelledQueued, postResume]);
+        await firstStream.close();
+
+        expect(h.subscribeCalls, 2);
+        expect(
+          h.service.getListById(h.scoped('post_resume_list'))?.videoEventIds,
+          [_videoA],
+        );
+      },
+    );
+
+    test(
       'direct fetchUserListsFromRelays coalesces with initialize background sync',
       () async {
         final h = await _createHarness();
@@ -622,8 +674,8 @@ void main() {
           );
           addTearDown(service.dispose);
 
-          // Make relay emit a competing revision with a different video during sync
-          // (same second or older) while addVideoToList is paused mid-publish.
+          // Relay sync emits the pre-mutation baseline revision while
+          // addVideoToList is paused mid-publish.
           final remoteDuringPublish = await _signedPublicListEvent(
             h.signer,
             owner: h.owner,
@@ -947,7 +999,147 @@ void main() {
 
           expect(syncDone, isTrue);
           final settled = h.service.getListById(h.scoped('local_only'))!;
-          expect(settled.videoEventIds, contains(_videoB));
+          expect(settled.videoEventIds, containsAll([_videoA, _videoB]));
+          expect(settled.nostrEventId, isNotNull);
+          expect(settled.pubkey, h.owner);
+        },
+      );
+
+      test(
+        'retryListSync does not self-deadlock when subscribeToList adds an ownerless namesake mid-retry',
+        () async {
+          final h = await _createHarness();
+          // Retain unreadable opaque evidence for $owner:flip_list so
+          // CuratedListRelayEvidence holds that coordinate.
+          final opaqueCiphertext = await h.signer.nip44Encrypt(
+            h.owner,
+            'unsupported opaque payload',
+          );
+          final opaqueEvent = Event(
+            h.owner,
+            30005,
+            const [
+              ['d', 'flip_list'],
+              ['title', 'Flip List'],
+            ],
+            opaqueCiphertext!,
+            createdAt: 1700000010,
+          );
+          await h.signer.signEvent(opaqueEvent);
+          h.remoteEvents.add(opaqueEvent);
+          await h.service.fetchUserListsFromRelays(force: true);
+
+          // Start retryListSync for the uncached bare d-tag while concurrently
+          // subscribing an ownerless list with the same id. Must resolve cleanly
+          // without re-entering the lane or deadlocking.
+          final retryFuture = h.service.retryListSync('flip_list');
+          final subscribeFuture = h.service.subscribeToList(
+            'flip_list',
+            CuratedList(
+              id: 'flip_list',
+              name: 'Ownerless Subscribed',
+              videoEventIds: const [_videoA],
+              createdAt: DateTime.utc(2026),
+              updatedAt: DateTime.utc(2026),
+            ),
+          );
+
+          final retryResult = await retryFuture.timeout(
+            const Duration(seconds: 2),
+          );
+          await subscribeFuture;
+          expect(retryResult, isFalse);
+        },
+      );
+
+      test(
+        'acceptedEventId allows committing our own echoed publish while still blocking a different newer opaque revision',
+        () async {
+          final h = await _createHarness();
+          await h.seedPublicList(
+            id: 'echo_guard',
+            name: 'Echo Guard',
+            videos: const [_videoA],
+            createdAt: 1700000010,
+          );
+          h.service.dispose();
+          final service = CuratedListService(
+            nostrService: h.client,
+            authService: h.auth,
+            prefs: h.prefs,
+          );
+          addTearDown(service.dispose);
+
+          // Case 1: Concurrent sync echoes our own exact published event while
+          // publishEventAwaitOk is awaiting OK -> commit succeeds cleanly.
+          Future<void>? echoSync;
+          when(() => h.client.publishEventAwaitOk(any())).thenAnswer((
+            invocation,
+          ) async {
+            final event = invocation.positionalArguments.single as Event;
+            h.publishedEvents.add(event);
+            h.remoteEvents
+              ..removeWhere((e) => e.dTagValue == 'echo_guard')
+              ..add(event);
+            echoSync = service.fetchUserListsFromRelays(force: true);
+            await pumpEventQueue();
+            return acceptedOutcome(event);
+          });
+
+          expect(
+            await service.updateList(listId: 'echo_guard', name: 'Renamed'),
+            isTrue,
+          );
+          await echoSync;
+          expect(service.getListById(h.scoped('echo_guard'))?.name, 'Renamed');
+
+          // Case 2: Concurrent sync observes a DIFFERENT newer opaque event
+          // during publishEventAwaitOk -> commit is still blocked.
+          final opaqueCiphertext = await h.signer.nip44Encrypt(
+            h.owner,
+            'unsupported opaque payload',
+          );
+          final newerOpaque = Event(
+            h.owner,
+            30005,
+            const [
+              ['d', 'echo_guard'],
+              ['title', 'Newer Opaque'],
+            ],
+            opaqueCiphertext!,
+            createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000 + 5,
+          );
+          await h.signer.signEvent(newerOpaque);
+
+          Future<void>? opaqueSync;
+          when(() => h.client.publishEventAwaitOk(any())).thenAnswer((
+            invocation,
+          ) async {
+            final event = invocation.positionalArguments.single as Event;
+            h.publishedEvents.add(event);
+            when(
+              () => h.client.subscribe(
+                any(),
+                closeOnEose: true,
+                onEose: any(named: 'onEose'),
+              ),
+            ).thenAnswer(
+              (subInvocation) =>
+                  completedOwnedListSnapshot(subInvocation, [newerOpaque]),
+            );
+            opaqueSync = service.fetchUserListsFromRelays(force: true);
+            await pumpEventQueue();
+            return acceptedOutcome(event);
+          });
+
+          expect(
+            await service.updateList(
+              listId: 'echo_guard',
+              name: 'Blocked Edit',
+            ),
+            isFalse,
+          );
+          await opaqueSync;
         },
       );
     },

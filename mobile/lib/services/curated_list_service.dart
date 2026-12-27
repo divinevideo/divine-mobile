@@ -286,11 +286,17 @@ class CuratedListService extends ChangeNotifier {
   // Track relay sync status
   bool _hasSyncedWithRelays = false;
 
-  /// The currently running relay sync pass, if any.
-  Future<void>? _inFlightRelaySync;
+  /// The currently running relay sync pass and its cancellation signal, if any.
+  ({Future<void> future, Completer<void> cancel})? _inFlightRelaySync;
 
-  /// A single coalesced forced sync waiting for [_inFlightRelaySync] to finish.
-  Future<void>? _queuedForcedRelaySync;
+  /// A single coalesced follow-up sync waiting for [_inFlightRelaySync] to
+  /// finish.
+  ({
+    Future<void> future,
+    Completer<void> cancel,
+    void Function() markForced,
+  })?
+  _queuedForcedRelaySync;
 
   /// Stops the service while the outgoing account is quiescent.
   bool _isSuspended = false;

@@ -181,8 +181,14 @@ extension CuratedListPublication on CuratedListService {
   /// created while the app could not reach a relay. Failed edits keep
   /// [CuratedList.nostrEventId] as the marker that a relay may still hold this
   /// coordinate, and set [CuratedList.pendingRepublish] for the retry.
-  Future<bool> _backfillUnpublishedLists() async {
-    if (!_authService.isAuthenticated || !isReadyForMutations) return false;
+  Future<bool> _backfillUnpublishedLists({
+    bool Function()? isCurrentRead,
+  }) async {
+    if (!_authService.isAuthenticated ||
+        !isReadyForMutations ||
+        (isCurrentRead != null && !isCurrentRead())) {
+      return false;
+    }
 
     final owner = _relayGateway.currentAuthenticatedPubkey();
     if (owner == null) return false;
@@ -210,11 +216,13 @@ extension CuratedListPublication on CuratedListService {
     );
 
     for (final list in stranded) {
+      if (isCurrentRead != null && !isCurrentRead()) return false;
       final saved = await _serializeListOperation<bool>(
         list.id,
         () async {
           final currentOwner = _relayGateway.currentAuthenticatedPubkey();
-          if (currentOwner == null ||
+          if ((isCurrentRead != null && !isCurrentRead()) ||
+              currentOwner == null ||
               currentOwner != owner ||
               !_isCurrent(owner)) {
             return false;
@@ -289,22 +297,33 @@ extension CuratedListPublication on CuratedListService {
     }
 
     final requestedPermissions = permissionIntent(getListById(listId));
-    return _serializeListOperation(
+    return _serializeListOperationWithLane(
       listId,
-      () async {
+      (laneId) async {
         final operationOwner = _relayGateway.currentAuthenticatedPubkey();
         if (operationOwner == null || !_isCurrent(operationOwner)) return false;
         final retainedList = getListById(listId);
-        if (retainedList != null && !_relayEvidence.allows(retainedList)) {
+        if (retainedList != null &&
+            (retainedList.pubkey == operationOwner ||
+                _isUnpublishedLocalList(retainedList)) &&
+            !_relayEvidence.allows(retainedList)) {
           final event = _relayEvidence.retainedFor(retainedList);
-          if (event == null ||
-              !await _processReceivedListEvents(
-                [event],
-                isCurrentRead: () => _isCurrent(operationOwner),
-                activeLaneId: _operationLaneId(listId, owner: operationOwner),
-              ) ||
-              !_relayEvidence.allows(retainedList)) {
-            return false;
+          if (event == null) return false;
+          final cancel = Completer<void>();
+          _relaySyncCancels.add(cancel);
+          try {
+            if (!await _processReceivedListEvents(
+                  [event],
+                  isCurrentRead: () =>
+                      !cancel.isCompleted && _isCurrent(operationOwner),
+                  activeLaneId: laneId,
+                  cancelled: cancel.future,
+                ) ||
+                !_relayEvidence.allows(retainedList)) {
+              return false;
+            }
+          } finally {
+            _relaySyncCancels.remove(cancel);
           }
         }
         final list = getListById(listId);
