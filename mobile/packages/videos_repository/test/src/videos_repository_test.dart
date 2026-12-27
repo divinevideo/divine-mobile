@@ -32349,8 +32349,8 @@ void main() {
       );
 
       test(
-        'rethrows a paginated recommendations failure when popular fallback '
-        'also returns no videos',
+        'reports failed recommendation updates with no fallback videos '
+        'but still allows an empty cold start',
         () async {
           when(
             () => mockFunnelcakeClient.getRecommendations(
@@ -32390,6 +32390,23 @@ void main() {
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
           );
+
+          final initial = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          expect(initial.videos, isEmpty);
+          for (final manual in [true, false]) {
+            await expectLater(
+              repo.getRecommendedVideos(
+                userPubkey: 'user-pubkey',
+                limit: 10,
+                skipCache: manual,
+                revalidate: !manual,
+              ),
+              throwsA(isA<FunnelcakeTimeoutException>()),
+            );
+          }
 
           await expectLater(
             repo.getRecommendedVideos(

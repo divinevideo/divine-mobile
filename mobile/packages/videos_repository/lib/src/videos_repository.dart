@@ -8016,6 +8016,8 @@ class VideosRepository {
   ///   keeps the current recommendation session seed, so session-start
   ///   revalidation refetches the first page without reshuffling the
   ///   session.
+  /// - If a refresh or revalidation fails and the fallback has no videos or
+  ///   continuation, the original [FunnelcakeException] reaches the caller.
   /// - [readFirstPageRestInBackground]: Pass `false` where more videos load
   ///   only on scroll, so a short first page would stay short. The first page
   ///   then reads on until half of it is unseen, and a short first page left
@@ -8236,11 +8238,11 @@ class VideosRepository {
             recommendationCursor != null && !isInvalidCursor,
         seedVideoId: effectiveSeedVideoId,
       );
-      // When a paginated request fails while offline, popular fallback also
-      // comes up empty (with hasMore: false). Rethrow instead of replacing the
-      // still-valid server cursor with end-of-feed so the viewer can retry
-      // once connectivity returns.
-      if (recommendationCursor != null &&
+      // A failed refresh with no fallback would replace the visible feed
+      // and its cursor with an empty page. As with pagination, let callers
+      // retain their last good page and retry when connectivity returns.
+      final refreshing = isFirstPage && (skipCache || revalidate);
+      if ((recommendationCursor != null || refreshing) &&
           !isInvalidCursor &&
           fallback.videos.isEmpty &&
           fallback.hasMore != true) {
