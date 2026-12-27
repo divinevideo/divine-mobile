@@ -102,7 +102,7 @@ class PopularVideosFeed extends _$PopularVideosFeed {
 
     final generation = _generation;
     try {
-      final page = await _fetchFirstPage(variant, skipCache: false);
+      final page = await _fetchFirstPageForBuild(variant);
 
       if (!ref.mounted || generation != _generation) {
         return const VideoFeedState(videos: [], hasMoreContent: true);
@@ -164,6 +164,28 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       preferredLanguages: hints.preferredLanguages,
       viewerCountry: hints.viewerCountry,
     );
+  }
+
+  /// A rebuild discards the refresh it interrupts, so it asks the server
+  /// itself, and falls back to the cached page if that fails.
+  Future<PopularVideosPage> _fetchFirstPageForBuild(
+    PopularVideosVariant variant,
+  ) async {
+    final interruptedRefresh =
+        (state.value?.isRefreshing ?? false) &&
+        ref.read(popularVideosLoadedVariantProvider) == variant;
+    if (interruptedRefresh) {
+      try {
+        return await _fetchFirstPage(variant, skipCache: true);
+      } on FunnelcakeException catch (e) {
+        Log.warning(
+          'PopularVideosFeed: Error refreshing during rebuild: $e',
+          name: 'PopularVideosFeedProvider',
+          category: LogCategory.video,
+        );
+      }
+    }
+    return _fetchFirstPage(variant, skipCache: false);
   }
 
   /// Warms the repository-backed first page for [variant] without changing the

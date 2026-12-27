@@ -927,6 +927,85 @@ void main() {
         );
       });
 
+      for (final fail in [false, true]) {
+        test(
+          'a rebuild during a refresh asks the API again (failure: $fail)',
+          () async {
+            final refreshStarted = Completer<void>();
+            final refreshResult = Completer<V2PopularVideosResponse>();
+            var callCount = 0;
+            when(
+              () => mockFunnelcakeApiClient.getV2PopularVideosPage(
+                variant: any(named: 'variant'),
+                limit: any(named: 'limit'),
+                cursor: any(named: 'cursor'),
+                before: any(named: 'before'),
+                preferredLanguages: any(named: 'preferredLanguages'),
+                viewerCountry: any(named: 'viewerCountry'),
+              ),
+            ).thenAnswer((_) async {
+              callCount += 1;
+              if (callCount == 2) {
+                refreshStarted.complete();
+                return refreshResult.future;
+              }
+              if (callCount > 2 && fail) {
+                throw const FunnelcakeException('upstream 503');
+              }
+              return V2PopularVideosResponse(
+                videos: [_videoStats(callCount == 1 ? 'initial' : 'fresh')],
+                hasMore: false,
+              );
+            });
+
+            final container = ProviderContainer(
+              overrides: [
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+                appReadyProvider.overrideWithValue(true),
+                videoEventServiceProvider.overrideWithValue(
+                  mockVideoEventService,
+                ),
+                contentBlocklistRepositoryProvider.overrideWithValue(
+                  mockBlocklistRepository,
+                ),
+                videosRepositoryProvider.overrideWithValue(
+                  VideosRepository(
+                    nostrClient: mockNostrClient,
+                    funnelcakeApiClient: mockFunnelcakeApiClient,
+                    inMemoryFeedCache: InMemoryFeedCache(),
+                  ),
+                ),
+                nostrServiceProvider.overrideWithValue(mockNostrClient),
+              ],
+            );
+            addTearDown(container.dispose);
+            final sub = container.listen(popularVideosFeedProvider, (_, _) {});
+            addTearDown(sub.close);
+            await container.read(popularVideosFeedProvider.future);
+
+            final refreshing = container
+                .read(popularVideosFeedProvider.notifier)
+                .refresh();
+            await refreshStarted.future;
+            container.invalidate(popularVideosFeedProvider);
+            await container.read(popularVideosFeedProvider.future);
+            refreshResult.complete(
+              V2PopularVideosResponse(
+                videos: [_videoStats('late')],
+                hasMore: false,
+              ),
+            );
+            await refreshing;
+
+            final current = container
+                .read(popularVideosFeedProvider)
+                .requireValue;
+            expect(current.videos.single.id, fail ? 'initial' : 'fresh');
+            expect(current.isRefreshing, isFalse);
+          },
+        );
+      }
+
       test(
         'keeps visible videos and active continuation when API refresh fails',
         () async {
