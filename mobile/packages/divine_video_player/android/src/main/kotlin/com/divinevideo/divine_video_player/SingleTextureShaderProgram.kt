@@ -1,8 +1,9 @@
-// ABOUTME: Base of the player's GL stages: one output texture, and no frame of a former clip
-// ABOUTME: in it once Media3 has switched the stage to the next clip
+// ABOUTME: Base of the player's GL stages: one output texture, without the frame of a former
+// ABOUTME: clip and the end of a clip that Media3 can hand over as frames after a seek
 
 package com.divinevideo.divine_video_player
 
+import androidx.media3.common.C
 import androidx.media3.common.GlObjectsProvider
 import androidx.media3.common.GlTextureInfo
 import androidx.media3.common.util.UnstableApi
@@ -10,8 +11,17 @@ import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlShaderProgram
 
 /**
- * A GL stage that draws into one output texture and leaves out the frame that
- * [FormerInputFilter] finds.
+ * A GL stage that draws into one output texture and leaves out what Media3 can
+ * hand it by mistake after a seek near the end of a clip: the frame that
+ * [FormerInputFilter] finds, and the end of the clip.
+ *
+ * While frames wait for the stage, Media3 queues the end of a clip behind them
+ * as an entry without a texture, and skips one such entry, not two in a row.
+ * The early end described at [FormerInputFilter] and the clip's own one can be
+ * two in a row, and the second then comes here as a frame (1.11.1,
+ * `FrameConsumptionManager.onReadyToAcceptInputFrame`). Drawing it fails with
+ * "width or height is less than 0". The stage has passed on the end by then,
+ * and the next frame comes from the next input or after a flush.
  */
 @UnstableApi
 internal abstract class SingleTextureShaderProgram(useHdr: Boolean) :
@@ -28,6 +38,7 @@ internal abstract class SingleTextureShaderProgram(useHdr: Boolean) :
         inputTexture: GlTextureInfo,
         presentationTimeUs: Long,
     ) {
+        if (presentationTimeUs == C.TIME_END_OF_SOURCE) return
         if (!formerInput.accepts(inputTexture)) return
         super.queueInputFrame(glObjectsProvider, inputTexture, presentationTimeUs)
     }
@@ -51,6 +62,11 @@ internal abstract class SingleTextureShaderProgram(useHdr: Boolean) :
  *
  * Only the first frame after a switch can be such a frame: the stage has one
  * output texture, so no more than one is on its way.
+ *
+ * The texture tells the inputs apart because Media3 builds a new sampling stage
+ * for every clip. Once it reuses one, as a TODO in
+ * `InputSwitcher.switchToInput` plans, this would leave out the first frame of
+ * every clip, so check that when upgrading Media3.
  */
 internal class FormerInputFilter {
     private var current: Any? = null
