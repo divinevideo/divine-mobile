@@ -4226,22 +4226,18 @@ class AppLocalizationsAr extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'المتابعة بدون بريد إلكتروني';
+  String get authContinueWithEmail => 'المتابعة بالبريد الإلكتروني';
 
   @override
-  String get authSkipConfirmTitle => 'أمر أخير...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'أنت في الداخل! سننشئ مفتاحًا آمنًا يشغّل حسابك في Divine.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'بدون بريد إلكتروني، مفتاحك هو الطريقة الوحيدة ليعرف Divine أن هذا الحساب لك.';
+  String get authSkipConfirmTitle => 'حساب بلا نسخة احتياطية';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'يرجى حفظ نسخة من مفتاحك. بدونها، لن يكون الوصول إلى حسابك ممكنًا في حال فقدان هذا الجهاز أو مسح بيانات التطبيق أو المتصفح.';
+      'قد يؤدي فقدان هذا الجهاز أو مسح بيانات التطبيق أو المتصفح إلى فقدان الوصول إلى الحساب نهائيًا.';
+
+  @override
+  String get authRecoveryReminder =>
+      'يمكن إضافة بريد إلكتروني وكلمة مرور من الإعدادات ما دام الوصول إلى هذا الجهاز ممكنًا.';
 
   @override
   String get authAddEmailPassword => 'إضافة بريد وكلمة مرور';

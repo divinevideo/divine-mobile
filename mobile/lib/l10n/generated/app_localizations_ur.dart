@@ -4214,22 +4214,18 @@ class AppLocalizationsUr extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'ای میل کے بغیر جاری رکھیں';
+  String get authContinueWithEmail => 'ای میل کے ساتھ جاری رکھیں';
 
   @override
-  String get authSkipConfirmTitle => 'ایک آخری بات...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'آپ داخل ہو گئے! ہم ایک محفوظ کلید بنائیں گے جو آپ کے Divine اکاؤنٹ کو چلائے گی۔';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'ای میل کے بغیر، آپ کی کلید ہی واحد طریقہ ہے جس سے Divine جانتا ہے کہ یہ اکاؤنٹ آپ کا ہے۔';
+  String get authSkipConfirmTitle => 'اکاؤنٹ کا بیک اپ نہیں ہے';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'اپنی کلید کی ایک نقل محفوظ کریں۔ اس کے بغیر، اگر یہ آلہ کھو گیا یا آپ نے ایپ یا براؤزر کا ڈیٹا صاف کر دیا تو آپ اپنے اکاؤنٹ تک رسائی کھو دیں گے۔';
+      'اگر یہ ڈیوائس گم ہو جائے یا آپ ایپ یا براؤزر کا ڈیٹا مٹا دیں تو آپ اپنے اکاؤنٹ تک رسائی ہمیشہ کے لیے کھو سکتے ہیں۔';
+
+  @override
+  String get authRecoveryReminder =>
+      'جب تک آپ کو اس ڈیوائس تک رسائی ہے، آپ سیٹنگز میں ای میل اور پاس ورڈ شامل کر سکتے ہیں۔';
 
   @override
   String get authAddEmailPassword => 'ای میل اور پاس ورڈ شامل کریں';

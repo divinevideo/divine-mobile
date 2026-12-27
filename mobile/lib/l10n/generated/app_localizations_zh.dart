@@ -3948,20 +3948,17 @@ class AppLocalizationsZh extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => '不使用邮箱继续';
+  String get authContinueWithEmail => '使用邮箱继续';
 
   @override
-  String get authSkipConfirmTitle => '最后一件事...';
-
-  @override
-  String get authSkipConfirmKeyCreated => '你进来了！我们会生成一把安全密钥，为你的 Divine 账号保驾护航。';
-
-  @override
-  String get authSkipConfirmKeyOnly => '没有邮箱，密钥就是 Divine 识别这个账号的唯一方式。';
+  String get authSkipConfirmTitle => '账号无备份';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      '请保存一份密钥副本。没有副本，如果你丢失此设备或清除应用或浏览器数据，就无法再访问你的账号。';
+      '如果丢失此设备或清除应用或浏览器数据，你可能会永久失去此账号的访问权限。';
+
+  @override
+  String get authRecoveryReminder => '你可以趁还能使用此设备时，在设置中添加邮箱和密码。';
 
   @override
   String get authAddEmailPassword => '添加邮箱和密码';

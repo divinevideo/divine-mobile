@@ -173,7 +173,7 @@ void main() {
         expect(
           tester
               .widget<DivineButton>(
-                find.widgetWithText(DivineButton, l10n.authCreateAccountTitle),
+                find.widgetWithText(DivineButton, l10n.authContinueWithEmail),
               )
               .onPressed,
           isNull,
@@ -181,7 +181,7 @@ void main() {
         expect(
           tester
               .widget<TextButton>(
-                find.widgetWithText(TextButton, l10n.authUseDivineNoBackup),
+                find.widgetWithText(TextButton, l10n.settingsAdvancedSection),
               )
               .onPressed,
           isNull,
@@ -249,19 +249,20 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.widgetWithText(DivineButton, 'Create account'),
+          find.widgetWithText(DivineButton, l10n.authContinueWithEmail),
           findsOneWidget,
         );
       });
 
-      testWidgets('displays skip button', (tester) async {
+      testWidgets('keeps device-only signup behind Advanced', (tester) async {
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
         expect(
-          find.widgetWithText(TextButton, l10n.authUseDivineNoBackup),
+          find.widgetWithText(TextButton, l10n.settingsAdvancedSection),
           findsOneWidget,
         );
+        expect(find.text(l10n.authUseThisDeviceOnly), findsNothing);
         // The identifier has to sit on the node that also announces and
         // activates the button. A bare Semantics wrapper over a TextButton
         // yields a separate, non-focusable node that iOS never exposes as an
@@ -273,7 +274,7 @@ void main() {
           ),
           isSemantics(
             identifier: SemanticIds.authUseWithoutBackupButton,
-            label: l10n.authUseDivineNoBackup,
+            label: l10n.settingsAdvancedSection,
             isButton: true,
             hasTapAction: true,
           ),
@@ -292,7 +293,7 @@ void main() {
     });
 
     group('interactions', () {
-      testWidgets('tapping skip shows confirmation bottom sheet', (
+      testWidgets('Advanced explains the risk and how to add recovery', (
         tester,
       ) async {
         await tester.pumpWidget(createTestWidget());
@@ -300,14 +301,15 @@ void main() {
 
         final skipButton = find.widgetWithText(
           TextButton,
-          l10n.authUseDivineNoBackup,
+          l10n.settingsAdvancedSection,
         );
         await tester.ensureVisible(skipButton);
         await tester.pumpAndSettle();
         await tester.tap(skipButton);
         await tester.pumpAndSettle();
 
-        expect(find.text('One last thing...'), findsOneWidget);
+        expect(find.text('No account backup'), findsOneWidget);
+        expect(find.text(l10n.authRecoveryReminder), findsOneWidget);
         expect(
           find.text(l10n.authSkipConfirmRecommendEmail),
           findsOneWidget,
@@ -348,7 +350,7 @@ void main() {
 
         final skipButton = find.widgetWithText(
           TextButton,
-          l10n.authUseDivineNoBackup,
+          l10n.settingsAdvancedSection,
         );
         await tester.ensureVisible(skipButton);
         await tester.pumpAndSettle();
@@ -379,7 +381,7 @@ void main() {
         await tester.pumpAndSettle();
         final skipButton = find.widgetWithText(
           TextButton,
-          l10n.authUseDivineNoBackup,
+          l10n.settingsAdvancedSection,
         );
         await tester.ensureVisible(skipButton);
         await tester.tap(skipButton);
@@ -410,7 +412,7 @@ void main() {
 
           final skipButton = find.widgetWithText(
             TextButton,
-            l10n.authUseDivineNoBackup,
+            l10n.settingsAdvancedSection,
           );
           await tester.ensureVisible(skipButton);
           await tester.pumpAndSettle();
@@ -422,7 +424,7 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.text('One last thing...'), findsNothing);
+          expect(find.text(l10n.authSkipConfirmTitle), findsNothing);
           verifyNever(() => mockAuthService.createAnonymousAccount());
         },
       );
@@ -539,7 +541,9 @@ void main() {
             'SecurePass123!',
           );
 
-          await tester.tap(find.widgetWithText(DivineButton, 'Create account'));
+          await tester.tap(
+            find.widgetWithText(DivineButton, l10n.authContinueWithEmail),
+          );
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 100));
 
@@ -643,7 +647,9 @@ void main() {
             'SecurePass123!',
           );
 
-          await tester.tap(find.widgetWithText(DivineButton, 'Create account'));
+          await tester.tap(
+            find.widgetWithText(DivineButton, l10n.authContinueWithEmail),
+          );
           await tester.pumpAndSettle();
 
           expect(
@@ -709,7 +715,9 @@ void main() {
           'DifferentPass123!',
         );
 
-        await tester.tap(find.widgetWithText(DivineButton, 'Create account'));
+        await tester.tap(
+          find.widgetWithText(DivineButton, l10n.authContinueWithEmail),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text("Passwords don't match"), findsOneWidget);
@@ -754,7 +762,9 @@ void main() {
         );
 
         // Tap create account
-        await tester.tap(find.widgetWithText(DivineButton, 'Create account'));
+        await tester.tap(
+          find.widgetWithText(DivineButton, l10n.authContinueWithEmail),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('Please enter a valid email'), findsOneWidget);
@@ -824,7 +834,9 @@ void main() {
         );
 
         // Tap create account
-        await tester.tap(find.widgetWithText(DivineButton, 'Create account'));
+        await tester.tap(
+          find.widgetWithText(DivineButton, l10n.authContinueWithEmail),
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
@@ -884,7 +896,10 @@ void main() {
           'SecurePass123!',
         );
 
-        final button = find.widgetWithText(DivineButton, 'Create account');
+        final button = find.widgetWithText(
+          DivineButton,
+          l10n.authContinueWithEmail,
+        );
         await tester.tap(button);
         // No pump between the taps: the request is still in flight, which is
         // exactly when an impatient second tap lands.

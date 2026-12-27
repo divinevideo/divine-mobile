@@ -3963,20 +3963,17 @@ class AppLocalizationsJa extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'メールアドレスなしで続ける';
+  String get authContinueWithEmail => 'メールアドレスで続ける';
 
   @override
-  String get authSkipConfirmTitle => '最後にひとつだけ...';
-
-  @override
-  String get authSkipConfirmKeyCreated => 'やった！ Divine アカウントを動かす安全な鍵を作るよ。';
-
-  @override
-  String get authSkipConfirmKeyOnly => 'メールなしだと、この鍵がアカウントがあなたのものだと知る唯一の手段になるよ。';
+  String get authSkipConfirmTitle => 'アカウントのバックアップなし';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      '鍵のコピーを保存してください。コピーがないと、この端末を紛失したり、アプリやブラウザのデータを消去したりしたときに、アカウントにアクセスできなくなります。';
+      'この端末を紛失したり、アプリやブラウザのデータを消去したりすると、アカウントに二度とアクセスできなくなるおそれがあります。';
+
+  @override
+  String get authRecoveryReminder => 'この端末を使えるうちに、設定でメールアドレスとパスワードを追加できます。';
 
   @override
   String get authAddEmailPassword => 'メールとパスワードを追加';

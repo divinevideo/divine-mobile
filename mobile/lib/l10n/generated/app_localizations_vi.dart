@@ -4168,22 +4168,18 @@ class AppLocalizationsVi extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Tiếp tục không cần email';
+  String get authContinueWithEmail => 'Tiếp tục bằng email';
 
   @override
-  String get authSkipConfirmTitle => 'Một điều cuối nữa thôi...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'Bạn vào được rồi! Bọn mình sẽ tạo một khóa bảo mật để vận hành tài khoản Divine của bạn.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'Không có email, khóa là cách duy nhất để Divine biết tài khoản này là của bạn.';
+  String get authSkipConfirmTitle => 'Tài khoản không có bản sao lưu';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Hãy lưu một bản sao khóa của bạn. Nếu không có bản sao, bạn sẽ mất quyền truy cập tài khoản khi mất thiết bị này hoặc xóa dữ liệu ứng dụng hay trình duyệt.';
+      'Nếu mất thiết bị này hoặc xóa dữ liệu ứng dụng hay trình duyệt, bạn có thể mất quyền truy cập tài khoản vĩnh viễn.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Khi vẫn còn dùng được thiết bị này, bạn có thể thêm email và mật khẩu trong phần Cài đặt.';
 
   @override
   String get authAddEmailPassword => 'Thêm email & mật khẩu';

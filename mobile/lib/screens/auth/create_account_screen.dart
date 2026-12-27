@@ -252,11 +252,11 @@ class _CreateAccountBodyState extends State<_CreateAccountBody> {
           : null,
       primaryButton: DivineButton(
         expanded: true,
-        label: context.l10n.authCreateAccountTitle,
+        label: context.l10n.authContinueWithEmail,
         isLoading: isSubmitting,
         onPressed: isDisabled ? null : _submit,
       ),
-      secondaryButton: _SkipButton(
+      secondaryButton: _AdvancedButton(
         isSkipping: isSkipping,
         isDisabled: isDisabled,
         onPressed: _skip,
@@ -306,9 +306,9 @@ class _MarketingOptInCheckbox extends StatelessWidget {
   }
 }
 
-/// Skip button for users who want anonymous keys.
-class _SkipButton extends StatelessWidget {
-  const _SkipButton({
+/// Opens the recovery warning before offering device-only signup.
+class _AdvancedButton extends StatelessWidget {
+  const _AdvancedButton({
     required this.isSkipping,
     required this.isDisabled,
     required this.onPressed,
@@ -350,7 +350,7 @@ class _SkipButton extends StatelessWidget {
                     ),
                   )
                 : Text(
-                    context.l10n.authUseDivineNoBackup,
+                    context.l10n.settingsAdvancedSection,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
@@ -402,6 +402,7 @@ class _SkipConfirmationSheet extends StatelessWidget {
           // Title
           Text(
             context.l10n.authSkipConfirmTitle,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: VineTheme.fontFamilyBricolage,
               fontSize: 24,
@@ -411,34 +412,19 @@ class _SkipConfirmationSheet extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Description
-          Text(
-            context.l10n.authSkipConfirmKeyCreated,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              color: context.vineColors.secondaryText,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            context.l10n.authSkipConfirmKeyOnly,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              color: context.vineColors.secondaryText,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 12),
           Text(
             context.l10n.authSkipConfirmRecommendEmail,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
+            style: VineTheme.bodyLargeFont(
+              color: context.vineColors.primaryText,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            context.l10n.authRecoveryReminder,
+            textAlign: TextAlign.center,
+            style: VineTheme.bodyLargeFont(
               color: context.vineColors.secondaryText,
-              height: 1.4,
             ),
           ),
           const SizedBox(height: 32),
@@ -455,7 +441,7 @@ class _SkipConfirmationSheet extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             height: 56,
-            // Merged for the same reason as _SkipButton above: the identifier
+            // Merged for the same reason as _AdvancedButton above: the identifier
             // has to land on the node that carries the label and the tap.
             child: MergeSemantics(
               child: Semantics(

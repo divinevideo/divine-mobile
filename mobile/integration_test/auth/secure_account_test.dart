@@ -49,7 +49,7 @@ void main() {
 
           await navigateToCreateAccount(tester);
 
-          // Tap "Continue without email" to show confirmation sheet
+          // Tap "Advanced" to show confirmation sheet
           final skipButton = find.bySemanticsIdentifier(
             SemanticIds.authUseWithoutBackupButton,
           );

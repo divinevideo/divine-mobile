@@ -4280,22 +4280,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Continuer sans e-mail';
+  String get authContinueWithEmail => 'Continuer par e-mail';
 
   @override
-  String get authSkipConfirmTitle => 'Une dernière chose...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'C\'est bon ! On va créer une clé sécurisée qui anime ton compte Divine.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'Sans e-mail, ta clé est le seul moyen pour Divine de savoir que ce compte est à toi.';
+  String get authSkipConfirmTitle => 'Compte sans sauvegarde';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Garde une copie de ta clé. Sans elle, tu perdras l’accès à ton compte si tu perds cet appareil ou effaces les données de l’appli ou du navigateur.';
+      'Si tu perds cet appareil ou effaces les données de l’appli ou du navigateur, tu risques de perdre définitivement l’accès à ton compte.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Tant que tu as accès à cet appareil, tu peux ajouter une adresse e-mail et un mot de passe dans les paramètres.';
 
   @override
   String get authAddEmailPassword => 'Ajouter e-mail et mot de passe';

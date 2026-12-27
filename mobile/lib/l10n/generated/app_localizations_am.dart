@@ -4116,22 +4116,18 @@ class AppLocalizationsAm extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'ያለ ኢሜይል ይቀጥሉ';
+  String get authContinueWithEmail => 'በኢሜይል ይቀጥሉ';
 
   @override
-  String get authSkipConfirmTitle => 'አንድ የመጨረሻ ነገር...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'ገብተሃል! የእርስዎን Divine መለያ የሚያስተናግድ አስተማማኝ ቁልፍ እንፈጥራለን።';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'ያለ ኢሜል፣ ይህ መለያ የእርስዎ መሆኑን የሚያውቅ ብቸኛው መንገድ የእርስዎ ቁልፍ ነው።';
+  String get authSkipConfirmTitle => 'ያለ መጠባበቂያ ቅጂ';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'የቁልፍዎን ቅጂ ያስቀምጡ። ያለ ቅጂ ይህን መሣሪያ ካጡ ወይም የመተግበሪያውን ወይም የአሳሹን ውሂብ ካጸዱ መለያዎን ማግኘት አይችሉም።';
+      'ይህን መሣሪያ ካጡ ወይም የመተግበሪያውን ወይም የአሳሹን ውሂብ ካጸዱ ወደ መለያዎ ዳግም መግባት ላይችሉ ይችላሉ።';
+
+  @override
+  String get authRecoveryReminder =>
+      'ይህን መሣሪያ መጠቀም እስከቻሉ ድረስ በቅንብሮች ውስጥ ኢሜይል እና የይለፍ ቃል ማከል ይችላሉ።';
 
   @override
   String get authAddEmailPassword => 'ኢሜይል እና የይለፍ ቃል ያክሉ';

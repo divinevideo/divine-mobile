@@ -79,7 +79,7 @@ Future<void> navigateToLoginOptions(WidgetTester tester) async {
 /// Fill the create account form and submit.
 ///
 /// Expects to be on the CreateAccountScreen. Fills email and password,
-/// dismisses keyboard, and taps "Create account".
+/// dismisses keyboard, and taps "Continue with email".
 Future<void> registerNewUser(
   WidgetTester tester,
   String email,
@@ -110,7 +110,7 @@ Future<void> registerNewUser(
   // Submit — use widgetWithText to avoid matching the page title
   final submitButton = find.widgetWithText(
     DivineButton,
-    _en.authCreateAccountTitle,
+    _en.authContinueWithEmail,
   );
   expect(submitButton, findsOneWidget);
   await tester.tap(submitButton);

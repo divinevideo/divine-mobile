@@ -4191,22 +4191,18 @@ class AppLocalizationsMs extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Teruskan tanpa e-mel';
+  String get authContinueWithEmail => 'Teruskan dengan e-mel';
 
   @override
-  String get authSkipConfirmTitle => 'Satu lagi perkara...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'Anda masuk! Kami akan mencipta kunci selamat yang menggerakkan akaun Divine anda.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'Tanpa e-mel, kunci anda ialah satu-satunya cara Divine mengetahui akaun ini milik anda.';
+  String get authSkipConfirmTitle => 'Akaun tanpa sandaran';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Simpan salinan kunci anda. Tanpanya, anda akan kehilangan akses kepada akaun jika peranti ini hilang atau anda memadam data aplikasi atau pelayar.';
+      'Jika peranti ini hilang atau anda memadamkan data aplikasi atau pelayar, anda mungkin kehilangan akses kepada akaun anda selama-lamanya.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Selagi anda boleh mengakses peranti ini, anda boleh menambah e-mel dan kata laluan dalam Tetapan.';
 
   @override
   String get authAddEmailPassword => 'Tambah e-mel & kata laluan';

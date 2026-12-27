@@ -6932,35 +6932,29 @@ abstract class AppLocalizations {
   /// **'Get Divine app updates and news'**
   String get authCreateAccountMarketingOptIn;
 
-  /// No description provided for @authUseDivineNoBackup.
+  /// No description provided for @authContinueWithEmail.
   ///
   /// In en, this message translates to:
-  /// **'Continue without email'**
-  String get authUseDivineNoBackup;
+  /// **'Continue with email'**
+  String get authContinueWithEmail;
 
   /// No description provided for @authSkipConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'One last thing...'**
+  /// **'No account backup'**
   String get authSkipConfirmTitle;
-
-  /// No description provided for @authSkipConfirmKeyCreated.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re in! We\'ll create a secure key that powers your Divine account.'**
-  String get authSkipConfirmKeyCreated;
-
-  /// No description provided for @authSkipConfirmKeyOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Without an email, your key is the only way Divine knows this account is yours.'**
-  String get authSkipConfirmKeyOnly;
 
   /// No description provided for @authSkipConfirmRecommendEmail.
   ///
   /// In en, this message translates to:
-  /// **'Save a copy of your key. Without it, you’ll lose access to your account if you lose this device or clear your app or browser data.'**
+  /// **'If you lose this device or clear your app or browser data, you could lose access to your account for good.'**
   String get authSkipConfirmRecommendEmail;
+
+  /// No description provided for @authRecoveryReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add an email and password in Settings while you still have access to this device.'**
+  String get authRecoveryReminder;
 
   /// No description provided for @authAddEmailPassword.
   ///

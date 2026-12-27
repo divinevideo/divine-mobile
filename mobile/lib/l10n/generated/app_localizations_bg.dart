@@ -4260,22 +4260,18 @@ class AppLocalizationsBg extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Продължи без имейл';
+  String get authContinueWithEmail => 'Продължи с имейл';
 
   @override
-  String get authSkipConfirmTitle => 'Едно последно нещо...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'Готово, вътре си! Ще създадем сигурен ключ за Divine акаунта ти.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'Без имейл ключът ти е единственият начин Divine да разбере, че акаунтът е твой.';
+  String get authSkipConfirmTitle => 'Профил без резервно копие';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Запази копие на ключа си. Без него ще загубиш достъп до профила си, ако изгубиш това устройство или изтриеш данните на приложението или браузъра.';
+      'Ако загубиш това устройство или изтриеш данните на приложението или браузъра, може да загубиш достъпа до профила си завинаги.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Докато имаш достъп до това устройство, можеш да добавиш имейл и парола в настройките.';
 
   @override
   String get authAddEmailPassword => 'Добави имейл и парола';

@@ -4135,22 +4135,18 @@ class AppLocalizationsId extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Lanjutkan tanpa email';
+  String get authContinueWithEmail => 'Lanjutkan dengan email';
 
   @override
-  String get authSkipConfirmTitle => 'Satu hal lagi...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'Kamu masuk! Kami akan membuat kunci aman yang menjalankan akun Divine-mu.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'Tanpa email, kuncimu adalah satu-satunya cara Divine mengetahui akun ini milikmu.';
+  String get authSkipConfirmTitle => 'Akun tanpa cadangan';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Simpan salinan kuncimu. Tanpanya, kamu akan kehilangan akses ke akun jika perangkat ini hilang atau kamu menghapus data aplikasi atau browser.';
+      'Jika perangkat ini hilang atau kamu menghapus data aplikasi atau browser, kamu bisa kehilangan akses ke akunmu selamanya.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Selagi masih punya akses ke perangkat ini, kamu bisa menambahkan email dan kata sandi di Pengaturan.';
 
   @override
   String get authAddEmailPassword => 'Tambah email & kata sandi';

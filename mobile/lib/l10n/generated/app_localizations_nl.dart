@@ -4228,22 +4228,18 @@ class AppLocalizationsNl extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Doorgaan zonder e-mailadres';
+  String get authContinueWithEmail => 'Doorgaan met e-mail';
 
   @override
-  String get authSkipConfirmTitle => 'Nog één ding...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'Je zit erin! We maken een veilige sleutel die je Divine-account aandrijft.';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'Zonder e-mail is je sleutel de enige manier waarop Divine weet dat dit account van jou is.';
+  String get authSkipConfirmTitle => 'Account zonder back-up';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Bewaar een kopie van je sleutel. Zonder die kopie kun je niet meer bij je account als je dit apparaat kwijtraakt of je app- of browsergegevens wist.';
+      'Als je dit apparaat kwijtraakt of je app- of browsergegevens wist, kun je voorgoed de toegang tot je account verliezen.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Zolang je toegang hebt tot dit apparaat, kun je in de instellingen een e-mailadres en wachtwoord toevoegen.';
 
   @override
   String get authAddEmailPassword => 'E-mail & wachtwoord toevoegen';
