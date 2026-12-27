@@ -984,10 +984,18 @@ class NotificationPreferencesService {
       pubkey,
       explicit: true,
     );
-    if (!_disposed &&
-        outcome == NotificationPreferencesSyncOutcome.stillDirty) {
-      _onStillDirty?.call(pubkey);
+    if (outcome == NotificationPreferencesSyncOutcome.stillDirty) {
+      _onUnsent(pubkey, generation);
     }
+  }
+
+  /// Hands choices that did not go out to the retry of the app, and lets the
+  /// next event of the account, such as its first read, send them again even if
+  /// it changes none of them.
+  void _onUnsent(String pubkey, int generation) {
+    if (_disposed) return;
+    if (generation == _generation) _lastAccountPreferences = null;
+    _onStillDirty?.call(pubkey);
   }
 
   void dispose() {
@@ -1134,14 +1142,13 @@ class NotificationPreferencesService {
             unawaited(
               _publishAndClearDirtyPreferences(owner, explicit: true)
                   .then((outcome) {
-                    if (!_disposed &&
-                        outcome ==
-                            NotificationPreferencesSyncOutcome.stillDirty) {
-                      _onStillDirty?.call(owner);
+                    if (outcome ==
+                        NotificationPreferencesSyncOutcome.stillDirty) {
+                      _onUnsent(owner, generation);
                     }
                   })
                   .catchError((Object error, StackTrace stack) {
-                    if (!_disposed) _onStillDirty?.call(owner);
+                    _onUnsent(owner, generation);
                   }),
             );
           }

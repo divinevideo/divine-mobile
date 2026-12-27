@@ -148,7 +148,8 @@ class AccountStateRepository {
   bool get hasReadAccount => _hasReadAccount;
 
   /// The fields the account's events held when [hasReadAccount] became true,
-  /// reset ones included. Fields only this device changed are not among them.
+  /// reset ones included. A field this device changed is among them once it was
+  /// published.
   Set<String> get keysAtFirstRead => _keysAtFirstRead;
 
   Future<void> setValue(String key, Object? value) => setValues({key: value});

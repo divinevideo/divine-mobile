@@ -1326,6 +1326,46 @@ void main() {
       });
     });
 
+    test('a change that failed to send without them goes out after a read that '
+        'finds nothing new', () {
+      run((clock, device) {
+        device
+          ..accepts = false
+          ..turnOff(NotificationPreference.repostsEnabled);
+        clock.elapse(NotificationPreferencesService.accountReadGrace);
+        expect(device.queue.dirty, equals({_account: repostsOff}));
+
+        device
+          ..accepts = true
+          ..account!.answer();
+        clock.flushMicrotasks();
+        expect(device.sent, equals([repostsOff]));
+        expect(device.queue.dirty, isEmpty);
+      });
+    });
+
+    test('a change that failed to send after the read goes out with the next '
+        'account event', () {
+      run((clock, device) {
+        device.account!.answer(storedLikesOff);
+        clock.flushMicrotasks();
+        device
+          ..accepts = false
+          ..turnOff(NotificationPreference.repostsEnabled);
+        clock.flushMicrotasks();
+        expect(device.sent, equals([likesOff]));
+
+        device
+          ..accepts = true
+          ..account!.receive({});
+        clock.flushMicrotasks();
+        expect(
+          device.sent,
+          equals([likesOff, likesOff.copyWith(repostsEnabled: false)]),
+        );
+      });
+    });
+
     test('a second change does not make the first one wait longer', () {
       run((clock, device) {
         device.turnOff(NotificationPreference.repostsEnabled);

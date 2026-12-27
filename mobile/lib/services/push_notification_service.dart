@@ -703,7 +703,8 @@ class PushNotificationService {
       );
       return preferences.copyWith(
         campaignsEnabled: record['campaignsEnabled'] == true,
-        // Apps from before the switch existed left new posts out.
+        // Apps from before the switch existed left new posts out. Only the date
+        // hints at them: one that was updated late counts as a choice.
         newPostsEnabled:
             preferences.newPostsEnabled ||
             event.createdAt < _newPostsSwitchIntroducedAt,
