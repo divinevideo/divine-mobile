@@ -3061,39 +3061,19 @@ void main() {
     });
 
     group('getOthersFollowing', () {
-      test('times out when the relay query never completes', () {
-        fakeAsync((async) {
+      void stubContactList(Event event) =>
           when(
-            () => mockNostrClient.queryEvents(any()),
-          ).thenAnswer((_) => Completer<List<Event>>().future);
-          Object? error;
-
-          unawaited(
-            repository
-                .getOthersFollowing(testTargetPubkey)
-                .then<void>(
-                  (_) {},
-                  onError: (Object caught) => error = caught,
-                ),
+            () => mockNostrClient.readEvents(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [event],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            ),
           );
-          async
-            ..elapse(const Duration(seconds: 8))
-            ..flushMicrotasks();
-
-          expect(error, isA<TimeoutException>());
-        });
-      });
-
-      test('returns empty snapshot when no events found', () async {
-        when(
-          () => mockNostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => []);
-
-        final snapshot = await repository.getOthersFollowing(testTargetPubkey);
-
-        expect(snapshot.pubkeys, isEmpty);
-        expect(snapshot.count, equals(0));
-      });
 
       // Invalid entries must not become ghost rows in another user's
       // Following list or be persisted by CacheSync.
@@ -3109,9 +3089,7 @@ void main() {
           createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
         );
 
-        when(
-          () => mockNostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [event]);
+        stubContactList(event);
 
         final snapshot = await repository.getOthersFollowing(testTargetPubkey);
 
@@ -3131,9 +3109,7 @@ void main() {
           createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
         );
 
-        when(
-          () => mockNostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [event]);
+        stubContactList(event);
 
         final snapshot = await repository.getOthersFollowing(testTargetPubkey);
 
@@ -3155,9 +3131,7 @@ void main() {
           createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
         );
 
-        when(
-          () => mockNostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [event]);
+        stubContactList(event);
 
         final snapshot = await repository.getOthersFollowing(testTargetPubkey);
 
@@ -3178,9 +3152,7 @@ void main() {
           createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
         );
 
-        when(
-          () => mockNostrClient.queryEvents(any()),
-        ).thenAnswer((_) async => [event]);
+        stubContactList(event);
 
         final snapshot = await repository.getOthersFollowing(testTargetPubkey);
 

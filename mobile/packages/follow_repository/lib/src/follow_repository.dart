@@ -11,6 +11,7 @@ import 'package:follow_repository/src/followers_snapshot.dart';
 import 'package:follow_repository/src/following_cache_record.dart';
 import 'package:follow_repository/src/following_snapshot.dart';
 import 'package:follow_repository/src/incomplete_follower_lookup_exception.dart';
+import 'package:follow_repository/src/incomplete_following_lookup_exception.dart';
 import 'package:follow_repository/src/my_followers_sync_state.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:meta/meta.dart';
@@ -1322,28 +1323,61 @@ class FollowRepository {
   /// contact list event from Nostr relays.
   ///
   /// Returns a [FollowingSnapshot] with the deduplicated list of followed
-  /// pubkeys. Returns an empty snapshot if no event is found.
+  /// pubkeys. It is empty when the contact list names nobody, or when a relay
+  /// answered that it holds none and no other relay may still have one to send.
+  ///
+  /// Throws an [IncompleteFollowingLookupException] when no contact list was
+  /// found and the relays' answers do not show that there is none.
   Future<FollowingSnapshot> getOthersFollowing(String pubkey) async {
-    final events = await _nostrClient
-        .queryEvents([
-          Filter(
-            authors: [pubkey],
-            kinds: const [EventKind.contactList],
-            limit: 1,
-          ),
-        ])
-        .timeout(_fetchFollowersTimeout);
+    final filters = [
+      Filter(
+        authors: [pubkey],
+        kinds: const [EventKind.contactList],
+        limit: 1,
+      ),
+    ];
+    var read = await _nostrClient.readEvents(
+      filters,
+      timeout: _fetchFollowersTimeout,
+    );
+    // One relay answering that it has no list ends this read about a second
+    // later, even while the relay that holds the list is still working on it.
+    if (read.events.isEmpty &&
+        read.unansweredRelayCount > 0 &&
+        read.endedBy != QueryEnd.deadline) {
+      read = await _nostrClient.readEvents(
+        filters,
+        requireAllRelaysSettled: true,
+        timeout: _fetchFollowersTimeout,
+      );
+    }
 
-    if (events.isEmpty) {
+    if (read.events.isEmpty) {
+      if (!_showsNoContactList(read)) {
+        throw const IncompleteFollowingLookupException();
+      }
       return const FollowingSnapshot(pubkeys: [], count: 0);
     }
 
     final follows = _followsOf(
-      events.first,
+      read.events.first,
       source: 'Kind 3 event from $pubkey',
     );
     return FollowingSnapshot(pubkeys: follows, count: follows.length);
   }
+
+  /// Whether [read], which found no contact list, shows that there is none:
+  /// a relay answered so, and no relay that took the request held events back
+  /// or may still send one.
+  ///
+  /// Unlike in [_isConclusiveNetworkAnswer], a relay that could not be asked
+  /// or refuses to serve this viewer does not matter. One such relay in the
+  /// viewer's own list would otherwise turn every account that follows nobody
+  /// into a failed lookup.
+  static bool _showsNoContactList(QueryResult read) =>
+      read.answeredNetworkRelayCount > 0 &&
+      !read.hasCapEvidence &&
+      (read.isComplete || NostrClient.isSettledByRefusals(read));
 
   // ---- CacheSync-backed stale-while-revalidate watchers --------------------
   //

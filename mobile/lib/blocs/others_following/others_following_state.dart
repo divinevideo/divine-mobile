@@ -5,7 +5,7 @@ part of 'others_following_bloc.dart';
 
 /// Enum representing the status of the following list loading.
 enum OthersFollowingStatus {
-  /// Initial state, no data loaded yet.
+  /// No data loaded yet: the first load, or another try after a failed one.
   initial,
 
   /// Data loaded successfully (may be from cache while refreshing).

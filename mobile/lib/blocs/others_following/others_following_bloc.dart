@@ -76,7 +76,7 @@ class OthersFollowingBloc
   /// stale-while-revalidate: cached pubkeys are served immediately
   /// ([isRefreshing] = true) while the live fetch runs. A cache entry still
   /// within its TTL ends the stream without a fetch, so [isRefreshing] is
-  /// cleared once the stream is done.
+  /// cleared, and an empty list shown, once the stream is done.
   Future<void> _onLoadRequested(
     OthersFollowingListLoadRequested event,
     Emitter<OthersFollowingState> emit,
@@ -85,6 +85,7 @@ class OthersFollowingBloc
         state.targetPubkey != event.targetPubkey) {
       emit(
         state.copyWith(
+          status: OthersFollowingStatus.initial,
           targetPubkey: event.targetPubkey,
           followingPubkeys: state.targetPubkey == event.targetPubkey
               ? state.followingPubkeys
@@ -100,10 +101,16 @@ class OthersFollowingBloc
           forceRefresh: event.forceRefresh,
         ),
         onData: (result) {
+          final pubkeys = result.data.pubkeys;
+          // The cache can hold an empty list that an unanswered lookup of an
+          // older build left there, so it is not shown until the refresh ends.
+          final isUnconfirmed = result.isStale && pubkeys.isEmpty;
           return state.copyWith(
-            status: OthersFollowingStatus.success,
-            rawFollowingPubkeys: result.data.pubkeys,
-            followingPubkeys: _visiblePubkeys(result.data.pubkeys),
+            status: isUnconfirmed
+                ? state.status
+                : OthersFollowingStatus.success,
+            rawFollowingPubkeys: pubkeys,
+            followingPubkeys: _visiblePubkeys(pubkeys),
             isRefreshing: result.isStale,
           );
         },
@@ -124,7 +131,12 @@ class OthersFollowingBloc
         },
       );
       if (!emit.isDone && state.isRefreshing) {
-        emit(state.copyWith(isRefreshing: false));
+        emit(
+          state.copyWith(
+            status: OthersFollowingStatus.success,
+            isRefreshing: false,
+          ),
+        );
       }
     } catch (e, stackTrace) {
       Log.error(
