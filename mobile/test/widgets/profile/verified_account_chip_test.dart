@@ -109,6 +109,10 @@ void main() {
       await tester.pump();
 
       expect(find.text('customnet/alice'), findsOneWidget);
+      expect(
+        tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+        DivineIconName.globe,
+      );
       expect(find.byType(InkWell), findsNothing);
     });
 

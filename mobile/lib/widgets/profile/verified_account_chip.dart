@@ -58,12 +58,11 @@ class VerifiedAccountChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            if (platformLogo != null || uri != null)
-              DivineIcon(
-                icon: platformLogo ?? DivineIconName.globe,
-                size: 14,
-                color: iconColor,
-              ),
+            DivineIcon(
+              icon: platformLogo ?? DivineIconName.globe,
+              size: 14,
+              color: iconColor,
+            ),
             Text(
               displayText,
               style: VineTheme.labelMediumFont(
