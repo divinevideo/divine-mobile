@@ -15498,7 +15498,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get badgeAutoBlockEnabled =>
-      'Automatisk blockering är på för det här märket.';
+      'Automatisk blockering är på för den här badgen.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Konton med badgen blockerade';

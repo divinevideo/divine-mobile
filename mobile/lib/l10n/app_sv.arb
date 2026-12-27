@@ -4844,7 +4844,7 @@
   "badgeDetailBlockClaimantsConfirm": "{count, plural, =1{Blockera 1 konto} other{Blockera {count} konton}}",
   "badgeAutoBlockTitle": "Blockera framtida innehavare",
   "badgeAutoBlockHelp": "Enheten letar efter nya innehavare när du återvänder. Blockeringar synkas mellan enheter. Befintliga blockeringar kvarstår om du stänger av detta under Säkerhet.",
-  "badgeAutoBlockEnabled": "Automatisk blockering är på för det här märket.",
+  "badgeAutoBlockEnabled": "Automatisk blockering är på för den här badgen.",
   "badgeDetailBlockClaimantsSuccess": "Konton med badgen blockerade",
   "badgeDetailBlockClaimantsFailure": "Kunde inte blockera kontona med badgen",
   "badgeDetailLoadError": "Den här badgen kunde inte laddas",

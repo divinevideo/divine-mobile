@@ -15634,7 +15634,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get badgeAutoBlockTitle =>
-      'Bloquear a quienes la reclamen en el futuro';
+      'Bloquear a quienes lleven la insignia en el futuro';
 
   @override
   String get badgeAutoBlockHelp =>

@@ -15705,7 +15705,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get badgeAutoBlockTitle => 'Bloquer les futurs titulaires';
+  String get badgeAutoBlockTitle => 'Bloquer les futurs porteurs du badge';
 
   @override
   String get badgeAutoBlockHelp =>

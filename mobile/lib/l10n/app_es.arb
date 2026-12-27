@@ -4842,7 +4842,7 @@
   "badgeDetailBlockClaimantsHeading": "{count, plural, =1{¿Bloquear 1 cuenta?} other{¿Bloquear {count} cuentas?}}",
   "badgeDetailBlockClaimantsBody": "{count, plural, =1{Esto bloquea la cuenta que lleva esta insignia ahora mismo. Sus publicaciones no van a aparecer en tus feeds y no le vamos a avisar.} other{Esto bloquea las {count} cuentas que llevan esta insignia ahora mismo. Sus publicaciones no van a aparecer en tus feeds y no les vamos a avisar.}}",
   "badgeDetailBlockClaimantsConfirm": "{count, plural, =1{Bloquear 1 cuenta} other{Bloquear {count} cuentas}}",
-  "badgeAutoBlockTitle": "Bloquear a quienes la reclamen en el futuro",
+  "badgeAutoBlockTitle": "Bloquear a quienes lleven la insignia en el futuro",
   "badgeAutoBlockHelp": "Este dispositivo busca nuevas aceptaciones cuando volvés. Los bloqueos se sincronizan entre dispositivos. Desactivar esta opción en Seguridad conserva los bloqueos actuales.",
   "badgeAutoBlockEnabled": "El bloqueo automático está activado para esta insignia.",
   "badgeDetailBlockClaimantsSuccess": "Cuentas con la insignia bloqueadas",
