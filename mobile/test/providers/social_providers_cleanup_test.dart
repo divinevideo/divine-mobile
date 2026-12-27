@@ -236,6 +236,69 @@ void main() {
       }
     });
 
+    Future<Box<dynamic>> seedPeopleLists(Iterable<String> owners) async {
+      final box = await Hive.openBox<dynamic>(HiveBoxNames.peopleLists);
+      final cache = LocalPeopleListsCache(openBox: () async => box);
+      final stamp = DateTime.utc(2020);
+      for (final owner in owners) {
+        await cache.putList(
+          ownerPubkey: owner,
+          list: model.UserList(
+            id: 'crew:local',
+            name: 'Crew',
+            pubkeys: const [_pubkeyQ],
+            createdAt: stamp,
+            updatedAt: stamp,
+          ),
+          receivedAt: stamp,
+        );
+        await cache.markDeleted(
+          ownerPubkey: owner,
+          listId: 'gone:local',
+          deletedAt: stamp,
+        );
+      }
+      expect(box.length, 2 * owners.length);
+      return box;
+    }
+
+    test('sweeps people lists only for accounts no longer on device', () async {
+      final box = await seedPeopleLists([_pubkeyA, _pubkeyB, _pubkeyQ]);
+      final subscription = container.listen(
+        userDataCleanupServiceProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final cleanup = subscription.read();
+      await cleanup.sweepRowsOfUnknownAccounts();
+      expect(box.length, 6);
+      await prefs.setString(kKnownAccountsKey, 'unreadable');
+      await cleanup.sweepRowsOfUnknownAccounts();
+      expect(box.length, 6);
+      await prefs.setString(
+        kKnownAccountsKey,
+        jsonEncode([
+          KnownAccount(
+            pubkeyHex: _pubkeyA,
+            authSource: AuthenticationSource.importedKeys,
+            addedAt: DateTime.utc(2026),
+            lastUsedAt: DateTime.utc(2026),
+          ).toJson(),
+        ]),
+      );
+      await prefs.setString('current_user_pubkey_hex', _pubkeyB);
+      await cleanup.sweepRowsOfUnknownAccounts();
+      expect(
+        box.keys,
+        unorderedEquals([
+          for (final owner in [_pubkeyA, _pubkeyB]) ...[
+            'list:$owner:crew:local',
+            'deleted:$owner:gone:local',
+          ],
+        ]),
+      );
+    });
+
     for (final removal in ['switch', 'erase', 'forget']) {
       test('DM push tickets respect owner during $removal', () async {
         for (final owner in [_pubkeyA, _pubkeyB]) {
@@ -267,6 +330,31 @@ void main() {
           removal == 'switch' ? hasLength(1) : isEmpty,
         );
         expect(await ticketsOf(_pubkeyB), hasLength(1));
+      });
+
+      test('owned lists and tombstones respect $removal', () async {
+        final box = await seedPeopleLists([_pubkeyA, _pubkeyB]);
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await subscription.read().onDatabaseCleanup!(
+          userPubkey: _pubkeyA,
+          deleteUserData: removal == 'erase',
+          forgetAccount: removal == 'forget',
+        );
+        expect(
+          box.keys,
+          unorderedEquals([
+            if (removal == 'switch') ...[
+              'list:$_pubkeyA:crew:local',
+              'deleted:$_pubkeyA:gone:local',
+            ],
+            'list:$_pubkeyB:crew:local',
+            'deleted:$_pubkeyB:gone:local',
+          ]),
+        );
       });
 
       test('profile visits respect owner during $removal', () async {

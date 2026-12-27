@@ -465,6 +465,61 @@ void main() {
       });
     });
 
+    group('sweepOwners', () {
+      test('keeps deleted revisions hidden for remembered accounts and '
+          'leaves followed copies alone', () async {
+        final open = makeOpener();
+        final cache = LocalPeopleListsCache(openBox: open);
+        final stamp = DateTime.utc(2020);
+        final stale = _list(id: 'gone:old', updatedAt: stamp);
+        for (final owner in [_ownerA, _ownerB]) {
+          await cache.markDeleted(
+            ownerPubkey: owner,
+            listId: stale.id,
+            deletedAt: stamp,
+          );
+        }
+        await cache.putFollowedCopy(
+          viewerPubkey: _ownerA,
+          ownerPubkey: _ownerB,
+          list: stale,
+        );
+        final box = await open();
+        await box.put('deleted:malformed', 'unknown');
+        expect(await cache.sweepOwners(() => null), 0);
+        expect(box.length, 4);
+        expect(await cache.sweepOwners(() => {_ownerA.toUpperCase()}), 1);
+        expect(await cache.sweepOwners(() => {_ownerA}), 0);
+        expect(box.get('deleted:malformed'), 'unknown');
+        expect(
+          await cache.readFollowedCopies(viewerPubkey: _ownerA),
+          hasLength(1),
+        );
+
+        await cache.putList(
+          ownerPubkey: _ownerA,
+          list: stale,
+          receivedAt: DateTime.utc(2026),
+        );
+        expect(await cache.readLists(ownerPubkey: _ownerA), isEmpty);
+        expect(await cache.sweepOwners(() => {}), 1);
+      });
+
+      test('reads the account registry after the box opens', () async {
+        final box = await makeOpener()();
+        final opening = Completer<Box<dynamic>>();
+        final cache = LocalPeopleListsCache(openBox: () => opening.future);
+        final keep = <String>{};
+        final sweep = cache.sweepOwners(() => {...keep});
+        keep.add(_ownerB);
+        await box.put('deleted:$_ownerB:new', {'deletedAtMillis': 42});
+        opening.complete(box);
+
+        expect(await sweep, 0);
+        expect(box.containsKey('deleted:$_ownerB:new'), isTrue);
+      });
+    });
+
     group('clearOwner', () {
       test('removes lists and tombstones for only that owner', () async {
         final cache = LocalPeopleListsCache(openBox: makeOpener());

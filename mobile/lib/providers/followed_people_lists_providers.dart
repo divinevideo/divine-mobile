@@ -2,6 +2,7 @@
 // ABOUTME: record of the follows, and their removal with the account's data.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/hive_box_opener.dart';
@@ -40,6 +41,22 @@ final followedPeopleListsWriteCoordinatorProvider =
           FollowedPeopleListsWriteCoordinator();
     });
 
+/// Open the current box for each cleanup. Cache recovery can close a
+/// previous box while the account cleanup service remains alive.
+LocalPeopleListsCache _cleanupCache() => LocalPeopleListsCache(
+  openBox: () => HiveBoxOpener.open<dynamic>(HiveBoxNames.peopleLists),
+);
+
+/// Removes the departing account's own lists without touching other viewers.
+Future<void> clearOwnedPeopleLists(String owner) =>
+    _cleanupCache().clearOwner(ownerPubkey: owner);
+
+/// Avoid creating a box on startup for devices that never used people lists.
+Future<int> sweepOwnedPeopleLists(Set<String>? Function() readOwners) async {
+  if (!await Hive.boxExists(HiveBoxNames.peopleLists)) return 0;
+  return _cleanupCache().sweepOwners(readOwners);
+}
+
 /// Deletes the people lists [viewerPubkey] follows during account deletion:
 /// the follows, and the copies of those lists held in the local cache.
 ///
@@ -58,9 +75,7 @@ final followedPeopleListsClearProvider =
       );
       return (viewerPubkey) {
         final store = ref.read(followedPeopleListsStoreProvider);
-        final cache = LocalPeopleListsCache(
-          openBox: () => HiveBoxOpener.open<dynamic>(HiveBoxNames.peopleLists),
-        );
+        final cache = _cleanupCache();
         return coordinator.run(
           viewerPubkey: viewerPubkey,
           operation: () async {

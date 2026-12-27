@@ -155,9 +155,13 @@ class UserDataCleanupService {
   /// an account's visits for its return. Set by the provider layer.
   Future<int> Function(Set<String> keepOwnerPubkeys)? onProfileVisitSweep;
 
+  /// Owned people lists and deletion markers share an account lifetime.
+  /// Hive may need to open first, so pass a fresh account reader.
+  Future<int> Function(Set<String>? Function() readOwners)? onPeopleListsSweep;
+
   /// Deletes what is kept for accounts this device no longer knows: DM
   /// conversations, queued retractions, queued view events, received video
-  /// DMs, DM push tickets and profile visits.
+  /// DMs, DM push tickets, profile visits and owned people lists.
   ///
   /// A switch or sign-out keeps the departing account's rows for its return
   /// (#10276, #10290, #9772), but an account can later leave the
@@ -167,25 +171,8 @@ class UserDataCleanupService {
   /// written or cannot be decoded, so an unreadable list never counts as "no
   /// accounts". Never throws.
   Future<void> sweepRowsOfUnknownAccounts() async {
-    final Set<String> keep;
-    try {
-      final raw = _prefs.getString(kKnownAccountsKey);
-      if (raw == null) return;
-      final active = _prefs.getString('current_user_pubkey_hex');
-      keep = {
-        if (raw.isNotEmpty)
-          for (final entry in jsonDecode(raw) as List<dynamic>)
-            KnownAccount.fromJson(entry as Map<String, dynamic>).pubkeyHex,
-        if (active != null && active.isNotEmpty) active,
-      };
-    } on Object catch (e) {
-      Log.warning(
-        'Skipping the unknown-account sweep: known accounts unreadable: $e',
-        name: 'UserDataCleanupService',
-        category: LogCategory.auth,
-      );
-      return;
-    }
+    final keep = _ownersToKeep();
+    if (keep == null) return;
     await _sweepUnknownDmPreferences(keep);
     await _sweepUnknownOwners(
       shareRecents?.sweepUnknown,
@@ -198,6 +185,32 @@ class UserDataCleanupService {
     await _sweepUnknownOwners(onKeptDmVideoSweep, keep, 'kept video DMs');
     await _sweepUnknownOwners(onDmPushTicketSweep, keep, 'DM push tickets');
     await _sweepUnknownOwners(onProfileVisitSweep, keep, 'profile visits');
+    await _sweepUnknownOwners(
+      onPeopleListsSweep,
+      _ownersToKeep,
+      'owned people lists',
+    );
+  }
+
+  Set<String>? _ownersToKeep() {
+    try {
+      final raw = _prefs.getString(kKnownAccountsKey);
+      if (raw == null) return null;
+      final active = _prefs.getString('current_user_pubkey_hex');
+      return {
+        if (raw.isNotEmpty)
+          for (final entry in jsonDecode(raw) as List<dynamic>)
+            KnownAccount.fromJson(entry as Map<String, dynamic>).pubkeyHex,
+        if (active != null && active.isNotEmpty) active,
+      };
+    } on Object catch (e) {
+      Log.warning(
+        'Skipping the unknown-account sweep: known accounts unreadable: $e',
+        name: 'UserDataCleanupService',
+        category: LogCategory.auth,
+      );
+      return null;
+    }
   }
 
   /// Removes ticket publication flags and moderation journals outside [keep].
@@ -224,9 +237,9 @@ class UserDataCleanupService {
     }
   }
 
-  Future<void> _sweepUnknownOwners(
-    Future<int> Function(Set<String> keepOwnerPubkeys)? sweep,
-    Set<String> keep,
+  Future<void> _sweepUnknownOwners<T>(
+    Future<int> Function(T)? sweep,
+    T keep,
     String rows,
   ) async {
     if (sweep == null) return;
