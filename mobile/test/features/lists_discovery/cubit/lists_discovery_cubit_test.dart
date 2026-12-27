@@ -421,6 +421,51 @@ void main() {
         );
       }
 
+      test('a failed people refresh keeps the cards already shown, without the '
+          'error state', () async {
+        answerVideos(() => const Stream.empty());
+        var calls = 0;
+        answerPeople(() async {
+          if (calls++ == 0) return [_peopleList('old')];
+          throw Exception('refresh failed');
+        });
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        await cubit.load();
+        expect(cubit.state.peopleLists.map((result) => result.list.id), [
+          'old',
+        ]);
+        await cubit.load();
+
+        expect(cubit.state.peopleStatus, ListsDiscoveryColumnStatus.success);
+        expect(cubit.state.peopleLists.map((result) => result.list.id), [
+          'old',
+        ]);
+      });
+
+      test(
+        'a failed people refresh with no cards shown keeps the error state',
+        () async {
+          answerVideos(() => const Stream.empty());
+          var calls = 0;
+          answerPeople(() async {
+            if (calls++ == 0) return const <PeopleListSearchResult>[];
+            throw Exception('refresh failed');
+          });
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.load();
+          expect(cubit.state.peopleStatus, ListsDiscoveryColumnStatus.success);
+          expect(cubit.state.peopleLists, isEmpty);
+          await cubit.load();
+
+          expect(cubit.state.peopleStatus, ListsDiscoveryColumnStatus.failure);
+          expect(cubit.state.peopleLists, isEmpty);
+        },
+      );
+
       test('closing ignores a live people query already in flight', () async {
         final videoStream = StreamController<List<CuratedListSearchResult>>();
         answerVideos(() => videoStream.stream);
