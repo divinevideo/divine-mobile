@@ -1706,10 +1706,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             result(nil)
             return
         }
-        guard loop != isLooping else {
-            result(nil)
-            return
-        }
         isLooping = loop
         rebuildQueueForLoopingChange()
         if loop {

@@ -14,7 +14,6 @@ enum PlayerStartupTests {
         Task { @MainActor in
             defer { try? FileManager.default.removeItem(at: mp4) }
             await configuresLoopingAndVolumeBeforeSetClips(mp4: mp4)
-            await repeatedSetLoopingIsANoOp(mp4: mp4)
             print("Player startup tests passed")
             exit(0)
         }
@@ -59,48 +58,6 @@ enum PlayerStartupTests {
         precondition(
             instance.playbackDiagnosticState.pendingLoads == 0,
             "pendingLoads should settle to 0"
-        )
-    }
-
-    @MainActor
-    static func repeatedSetLoopingIsANoOp(mp4: URL) async {
-        let messenger = TestBinaryMessenger()
-        let instance = DivineVideoPlayerInstance(
-            messenger: messenger,
-            playerId: 102,
-            debugLabel: "idempotent-loop-test",
-            bufferProfile: .feed,
-            requiresExplicitPlayback: false
-        )
-        defer { instance.dispose() }
-
-        let channel = "divine_video_player/player_102"
-        _ = await messenger.invoke(channel: channel, method: "setLooping", arguments: ["looping": true])
-        let setClipsReply = await messenger.invoke(
-            channel: channel,
-            method: "setClips",
-            arguments: [
-                "clips": [[
-                    "uri": mp4.path,
-                    "trimToCommonTrackEnd": true,
-                ]],
-            ]
-        )
-        precondition(!(setClipsReply is FlutterError), "setClips failed: \(String(describing: setClipsReply))")
-        precondition(instance.debugQueueConfigurationCount == 1)
-
-        // A redundant setLooping(true) must be a no-op without rebuilding the
-        // AVPlayerLooper queue, while toggling to false must rebuild it once.
-        _ = await messenger.invoke(channel: channel, method: "setLooping", arguments: ["looping": true])
-        precondition(
-            instance.debugQueueConfigurationCount == 1,
-            "redundant setLooping(true) rebuilt the queue (\(instance.debugQueueConfigurationCount) times)"
-        )
-
-        _ = await messenger.invoke(channel: channel, method: "setLooping", arguments: ["looping": false])
-        precondition(
-            instance.debugQueueConfigurationCount == 2,
-            "toggling looping to false should rebuild the queue once, got \(instance.debugQueueConfigurationCount)"
         )
     }
 
