@@ -10,6 +10,7 @@ import 'package:meta/meta.dart';
 import 'package:models/src/caption_text_track.dart';
 import 'package:models/src/content_warning_tag.dart';
 import 'package:models/src/nip71_video_kinds.dart';
+import 'package:models/src/nostr_hex_utils.dart';
 import 'package:models/src/sound_credit.dart';
 import 'package:models/src/video_attribution.dart';
 import 'package:models/src/video_sticker_region.dart';
@@ -1458,6 +1459,32 @@ class VideoEvent {
     return replyRootAddressableId ?? replyRootEventId;
   }
 
+  /// The NIP-22 comment this video answers, if it isn't a direct reply
+  /// to the root video. A sound can have its own lowercase `e` tag.
+  String? get replyParentCommentId {
+    if (_firstNostrTagValue('k') != EventKind.comment.toString() ||
+        !isVideoReply) {
+      return null;
+    }
+
+    final root = replyRootEventId;
+    bool isParent(String? id) =>
+        NostrHexUtils.isValidEventId(id) && id != root && id != audioEventId;
+
+    // audioEventId stores only the first sound. Inspect every reference
+    // while its marker is available, before falling back to a snapshot.
+    var hasReferences = false;
+    for (final tag in nostrEventTags) {
+      if (tag.length < 2 || tag.first != 'e') continue;
+      hasReferences = true;
+      if (videoAudioReferenceFromTags([tag]) != null) continue;
+      if (isParent(tag[1])) return tag[1];
+    }
+    if (hasReferences) return null;
+    final cached = rawTags['e'];
+    return isParent(cached) ? cached : null;
+  }
+
   /// Total likes combining original Vine likes and live Nostr reactions.
   int get totalLikes => (originalLikes ?? 0) + (nostrLikeCount ?? 0);
 
@@ -2205,6 +2232,19 @@ class VideoEvent {
       'createdAt: $createdAt'
       ')';
 
+  // The snapshot drops nostrEventTags. Its single 'e' slot would otherwise
+  // keep a later sound reference, which already has its own audioEventId.
+  Map<String, String> get _rawTagsForCache {
+    if (rawTags['k'] != EventKind.comment.toString() || !isVideoReply) {
+      return rawTags;
+    }
+    final parent = replyParentCommentId;
+    if (parent == rawTags['e']) return rawTags;
+    // A marker is lost on disk, so never leave a sound in the parent slot.
+    if (parent == null) return {...rawTags}..remove('e');
+    return {...rawTags, 'e': parent};
+  }
+
   /// Serialize VideoEvent to a JSON-encodable map.
   ///
   /// Explicit allow-list of declared persisted fields. Computed getters,
@@ -2230,7 +2270,7 @@ class VideoEvent {
     'timestamp': timestamp.toIso8601String(),
     'eventCreatedAt': eventCreatedAt,
     'publishedAt': publishedAt,
-    'rawTags': rawTags,
+    'rawTags': _rawTagsForCache,
     'vineId': vineId,
     'addressableDTag': addressableDTag,
     'group': group,

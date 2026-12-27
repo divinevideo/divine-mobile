@@ -29,6 +29,7 @@ void main() {
       expect(video.rawTags['a'], rootAddressableId);
       expect(video.replyRootAddressableId, rootAddressableId);
       expect(video.replyRootRouteId, rootAddressableId);
+      expect(video.replyParentCommentId, isNull);
     });
 
     test("carries a Kind 34236 video reply's own coordinate (#6980)", () {
@@ -171,6 +172,7 @@ void main() {
 
       expect(video.stickerRegions.single.target, equals(parentCommentId));
       expect(video.replyRootEventId, equals(rootEventId));
+      expect(video.replyParentCommentId, parentCommentId);
     });
   });
 }
