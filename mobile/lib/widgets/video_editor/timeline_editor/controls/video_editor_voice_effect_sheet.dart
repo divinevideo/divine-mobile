@@ -98,7 +98,14 @@ class _VideoEditorVoiceEffectViewState
   _PickedEffect? _fineTuned;
 
   void _openSliders() {
-    final state = context.read<VoiceEffectBloc>().state;
+    final bloc = context.read<VoiceEffectBloc>();
+    final state = bloc.state;
+    // Replacing the carousel before it settles drops its scroll-end callback.
+    // Audition the pending pick here, leaving a playing or loading clip alone.
+    if (state.status == VoiceEffectStatus.editing &&
+        state.audition == VoiceEffectAudition.none) {
+      bloc.add(const VoiceEffectSettingsChanged());
+    }
     setState(
       () => _fineTuned = (preset: state.preset, strength: state.strength),
     );

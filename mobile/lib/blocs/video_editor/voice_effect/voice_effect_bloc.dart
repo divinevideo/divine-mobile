@@ -235,8 +235,9 @@ class VoiceEffectBloc extends Bloc<VoiceEffectEvent, VoiceEffectState> {
       return;
     }
 
-    // What a failed save goes back to playing.
-    final audition = state.audition;
+    // An unsettled pick still has the previous clip's path. Only resume a
+    // clip that was already playing for the current setting.
+    final resumeAudition = state.audition == VoiceEffectAudition.playing;
     emit(
       state.copyWith(
         status: VoiceEffectStatus.applying,
@@ -286,11 +287,12 @@ class VoiceEffectBloc extends Bloc<VoiceEffectEvent, VoiceEffectState> {
       emit(
         state.copyWith(
           status: VoiceEffectStatus.failure,
-          audition: audition == VoiceEffectAudition.playing
-              ? audition
+          audition: resumeAudition
+              ? VoiceEffectAudition.playing
               : VoiceEffectAudition.none,
         ),
       );
+      if (!resumeAudition) return;
       runDetached(
         _restartAudition(),
         'resume voice-effect audition after a failed save',

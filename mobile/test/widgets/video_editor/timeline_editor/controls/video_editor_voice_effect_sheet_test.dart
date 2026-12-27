@@ -321,9 +321,7 @@ void main() {
         verify(() => player.play()).called(1);
       });
 
-      testWidgets('auditions an effect once the swipe comes to rest', (
-        tester,
-      ) async {
+      Future<TestGesture> swipeToHighPitch(WidgetTester tester) async {
         await open(tester);
 
         final swipe = await tester.startGesture(
@@ -338,10 +336,30 @@ void main() {
         );
         verifyNothingRendered();
 
+        return swipe;
+      }
+
+      testWidgets('auditions an effect once the swipe comes to rest', (
+        tester,
+      ) async {
+        final swipe = await swipeToHighPitch(tester);
         await swipe.up();
         await tester.pumpAndSettle();
 
         verifyRendered(const VoiceEffect(pitch: 8));
+      });
+
+      testWidgets('auditions the pick when Fine-tune interrupts a swipe', (
+        tester,
+      ) async {
+        final swipe = await swipeToHighPitch(tester);
+        await swipe.up();
+        // Open the sliders before the page settles.
+        await openFineTune(tester);
+
+        expect(find.byType(PageView), findsNothing);
+        verifyRendered(const VoiceEffect(pitch: 8));
+        verify(() => player.play()).called(2);
       });
 
       testWidgets('auditions the strength once the slider is let go', (

@@ -1201,6 +1201,36 @@ void main() {
       );
 
       blocTest<VoiceEffectBloc, VoiceEffectState>(
+        'does not resume the previous clip when saving an unsettled pick fails',
+        setUp: () => when(
+          () => service.process(
+            source: any(named: 'source'),
+            effect: any(named: 'effect'),
+            noiseReduction: any(named: 'noiseReduction'),
+          ),
+        ).thenThrow(const VoiceEffectException('write failed')),
+        build: () => build(_recording()),
+        act: (bloc) async {
+          bloc.add(const VoiceEffectSettingsChanged());
+          await pumpEventQueue();
+          expect(bloc.state.audition, VoiceEffectAudition.playing);
+          bloc.add(
+            const VoiceEffectSettingsChanged(effect: _robot, audition: false),
+          );
+          await pumpEventQueue();
+          bloc.add(const VoiceEffectApplyRequested());
+        },
+        verify: (bloc) {
+          expect(bloc.state.status, VoiceEffectStatus.failure);
+          expect(bloc.state.audition, VoiceEffectAudition.none);
+          expect(bloc.state.effect, _robot);
+          verifyNever(() => player.seek(any()));
+          verify(() => player.play()).called(1);
+        },
+        errors: () => [isA<VoiceEffectException>()],
+      );
+
+      blocTest<VoiceEffectBloc, VoiceEffectState>(
         'resumes the picked audition when saving fails',
         setUp: () {
           stubAudition('/tmp/audition_1.wav');
