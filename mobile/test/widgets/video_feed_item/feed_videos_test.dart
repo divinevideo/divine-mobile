@@ -385,6 +385,7 @@ Future<ProviderContainer> _pumpFeedVideos(
   bool isLoadingMore = false,
   Key? feedKey,
   bool replaceInPlaceOnAdvance = false,
+  bool startPaused = false,
   ViewTrafficSource trafficSource = ViewTrafficSource.unknown,
   String? sourceDetail,
   int feedSessionRevision = 0,
@@ -428,6 +429,7 @@ Future<ProviderContainer> _pumpFeedVideos(
         isLoadingMore: isLoadingMore,
         stageStyle: stageStyle,
         replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+        startPaused: startPaused,
         onActiveVideoChanged: onActiveVideoChanged,
       );
     }
@@ -445,6 +447,7 @@ Future<ProviderContainer> _pumpFeedVideos(
       showTopScrim: showTopScrim,
       stageStyle: stageStyle,
       replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+      startPaused: startPaused,
       onActiveVideoChanged: onActiveVideoChanged,
     );
   }
@@ -2984,12 +2987,14 @@ void main() {
       Future<InfiniteVideoFeedState> pumpSeries(
         WidgetTester tester,
         List<VideoEvent> episodes,
-        VideoPlaybackStatusCubit playback,
-      ) async {
+        VideoPlaybackStatusCubit playback, {
+        bool startPaused = false,
+      }) async {
         await _pumpFeedVideos(
           tester,
           videos: episodes,
           replaceInPlaceOnAdvance: true,
+          startPaused: startPaused,
           videoPlaybackStatusCubit: playback,
           feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
             ..stub(const FeedAutoAdvanceState(enabled: true)),
@@ -3026,6 +3031,30 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(seconds: 4));
       });
+
+      for (final (startPaused, landsOn) in [(false, 1), (true, 0)]) {
+        testWidgets('a failed episode lands on $landsOn with startPaused '
+            '$startPaused', (tester) async {
+          final first = _makeVideo();
+          final last = _makeVideo(id: 'b' * 64);
+          final playback = VideoPlaybackStatusCubit();
+          addTearDown(playback.close);
+          final feed = await pumpSeries(
+            tester,
+            [first, last],
+            playback,
+            startPaused: startPaused,
+          );
+
+          playback.report(first.id, PlaybackStatus.generic);
+          await tester.pump();
+          await tester.pump();
+
+          expect(feed.currentIndex, landsOn);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(seconds: 4));
+        });
+      }
 
       testWidgets('stays on the current error when every episode failed', (
         tester,

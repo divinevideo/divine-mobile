@@ -543,6 +543,20 @@ void main() {
           await unmount(tester);
         });
 
+        testWidgets('View Anyway plays the video', (tester) async {
+          await pumpFeed(tester, [
+            _makeVideo(0, warnLabels: const ['nsfw']),
+          ], startPaused: true);
+          expect(harness.countCalls('play'), 0);
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.tap(find.text(l10n.contentWarningViewAnyway));
+          await tester.pump();
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+          await unmount(tester);
+        });
+
         testWidgets('enables Auto from a startPaused series under reduced '
             'motion', (tester) async {
           addTearDown(
