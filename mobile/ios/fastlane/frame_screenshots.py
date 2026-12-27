@@ -42,8 +42,7 @@ CANVASES = {
 DEFAULT_CANVAS = (1290, 2796)
 
 # Ordered slide set. Each captured slide's `src` is the raw snapshot name on
-# disk; the endcard has src=None and is generated. The old share sheet is
-# intentionally absent — captured by the tests but excluded from the export.
+# disk; the endcard has src=None and is generated.
 SLIDES = [
     ("01_classics", "01_classics"),
     ("02_verification", "02_verification"),
@@ -57,10 +56,8 @@ SLIDES = [
 ]
 
 
-# Captures intentionally left unexported. Kept explicit so leftover files from
-# earlier runs (with Snapfile clear_previous_screenshots(false)) do not fail
-# framing, while any new unmapped numbered capture fails loudly before
-# rendering begins.
+# Snapfile keeps earlier captures. Ignore the retired share sheet explicitly
+# so new unmapped captures still fail validation before rendering.
 EXCLUDED_CAPTURES = frozenset({"09_share"})
 
 DEVICE_CAPTURE_RE = re.compile(r"^(.+?)-(\d\d_.*)\.png$")
