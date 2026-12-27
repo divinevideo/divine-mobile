@@ -1027,10 +1027,9 @@ void main() {
             isLiked: true,
             likeCount: 11,
           ),
-          // Fetch resolves: isLiked + likeCount drifted from the
-          // pre-fetch baseline (false, 10) to the optimistic values
-          // (true, 11), so the success emit MUST preserve them and only
-          // apply the untouched commentCount + repostCount.
+          // Fetch resolves: isLiked drifted from its pre-fetch value, so the
+          // success emit MUST preserve it. The like count is the seeded 10
+          // plus the tap.
           const VideoInteractionsState(
             status: VideoInteractionsStatus.success,
             isLiked: true,
@@ -2732,6 +2731,152 @@ void main() {
           await pumpEventQueue();
           expect(bloc.state.isLiked, isFalse);
           expect(bloc.state.likeCount, equals(0));
+        },
+      );
+    });
+
+    test('a like tapped during the initial fetch is not raised again by a '
+        'total that already includes it', () async {
+      final publish = Completer<bool>();
+      final likeCount = Completer<int?>();
+      when(
+        () => mockLikesRepository.toggleLike(
+          eventId: testEventId,
+          authorPubkey: testAuthorPubkey,
+          addressableId: testAddressableId,
+          targetKind: any(named: 'targetKind'),
+        ),
+      ).thenAnswer((_) => publish.future);
+      when(
+        () => mockLikesRepository.isLikedResolvingCoordinate(
+          eventId: testEventId,
+          addressableId: testAddressableId,
+        ),
+      ).thenAnswer((_) async => false);
+      when(
+        () => mockLikesRepository.getLikeCount(
+          testEventId,
+          addressableId: testAddressableId,
+        ),
+      ).thenAnswer((_) => likeCount.future);
+      final bloc = createBloc(
+        addressableId: testAddressableId,
+        initialLikeCount: 10,
+        initialCommentCount: 0,
+        initialRepostCount: 0,
+      )..add(const VideoInteractionsFetchRequested());
+      addTearDown(bloc.close);
+      await pumpEventQueue();
+
+      bloc.add(const VideoInteractionsLikeToggled());
+      await pumpEventQueue();
+      likeCount.complete(11);
+      await pumpEventQueue();
+      expect(bloc.state.status, equals(VideoInteractionsStatus.success));
+      expect(bloc.state.isLiked, isTrue);
+      expect(bloc.state.likeCount, equals(11));
+
+      publish.complete(true);
+      await pumpEventQueue();
+      bloc.add(const VideoInteractionsServerCountsSynced(likeCount: 11));
+      await pumpEventQueue();
+      expect(bloc.state.likeCount, equals(11));
+    });
+
+    group('viewer state changing during the initial fetch', () {
+      late Completer<int?> likeCount;
+      late Completer<int?> repostCount;
+
+      setUp(() {
+        likeCount = Completer<int?>();
+        repostCount = Completer<int?>();
+        when(
+          () => mockLikesRepository.isLikedResolvingCoordinate(
+            eventId: testEventId,
+            addressableId: testAddressableId,
+          ),
+        ).thenAnswer((_) async => false);
+        when(
+          () => mockLikesRepository.getLikeCount(
+            testEventId,
+            addressableId: testAddressableId,
+          ),
+        ).thenAnswer((_) => likeCount.future);
+        when(
+          () => mockCommentsRepository.getCommentsCount(
+            testEventId,
+            rootAddressableId: testAddressableId,
+          ),
+        ).thenAnswer((_) async => 0);
+        when(
+          () => mockRepostsRepository.getRepostCount(testAddressableId),
+        ).thenAnswer((_) => repostCount.future);
+      });
+
+      test('shows the fetched counts of a video already liked and '
+          'reposted', () async {
+        final bloc = createBloc(addressableId: testAddressableId)
+          ..add(const VideoInteractionsSubscriptionRequested())
+          ..add(const VideoInteractionsFetchRequested());
+        addTearDown(bloc.close);
+        await pumpEventQueue();
+
+        likedIdsController.add([testEventId]);
+        repostedIdsController.add({testAddressableId});
+        await pumpEventQueue();
+        expect(bloc.state.isLiked, isTrue);
+        expect(bloc.state.isReposted, isTrue);
+        expect(bloc.state.likeCount, isNull);
+
+        likeCount.complete(7);
+        repostCount.complete(4);
+        await pumpEventQueue();
+
+        expect(bloc.state.isLiked, isTrue);
+        expect(bloc.state.isReposted, isTrue);
+        expect(bloc.state.likeCount, equals(7));
+        expect(bloc.state.repostCount, equals(4));
+      });
+
+      test(
+        'adds a like and a repost tapped before the counts arrive',
+        () async {
+          final publish = Completer<bool>();
+          when(
+            () => mockLikesRepository.toggleLike(
+              eventId: testEventId,
+              authorPubkey: testAuthorPubkey,
+              addressableId: testAddressableId,
+              targetKind: any(named: 'targetKind'),
+            ),
+          ).thenAnswer((_) => publish.future);
+          when(
+            () => mockRepostsRepository.toggleRepost(
+              addressableId: testAddressableId,
+              originalAuthorPubkey: testAuthorPubkey,
+              eventId: testEventId,
+            ),
+          ).thenAnswer((_) => publish.future);
+
+          final bloc = createBloc(addressableId: testAddressableId)
+            ..add(const VideoInteractionsFetchRequested());
+          addTearDown(bloc.close);
+          await pumpEventQueue();
+
+          bloc
+            ..add(const VideoInteractionsLikeToggled())
+            ..add(const VideoInteractionsRepostToggled());
+          await pumpEventQueue();
+          expect(bloc.state.likeCount, isNull);
+
+          likeCount.complete(7);
+          repostCount.complete(4);
+          await pumpEventQueue();
+
+          expect(bloc.state.isLiked, isTrue);
+          expect(bloc.state.likeCount, equals(8));
+          expect(bloc.state.isReposted, isTrue);
+          expect(bloc.state.repostCount, equals(5));
         },
       );
     });

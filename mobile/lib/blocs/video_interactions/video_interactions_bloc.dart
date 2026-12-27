@@ -258,11 +258,11 @@ class VideoInteractionsBloc
     final wasRelayReady = _isRelayReady?.call() ?? true;
 
     // Snapshot the interactive fields. Fetch and toggle handlers run
-    // concurrently (default transformer). If a tap lands while we await
-    // the relay round-trips below, state.* drifts from the snapshot and
-    // the fetched values are stale relative to the user's intent — pass
-    // null to copyWith for any drifted field so the optimistic flip
-    // survives.
+    // concurrently (default transformer). If a tap or a repository tick
+    // lands while we await the relay round-trips below, the fetched
+    // isLiked, isReposted and comment count are older than state.*, so a
+    // drifted one is left alone. The like and repost counts always apply:
+    // the pending and confirmed deltas already carry the viewer's taps.
     final preFetchIsLiked = state.isLiked;
     final preFetchLikeBaseline = _currentLikeBaseline();
     final preFetchIsReposted = state.isReposted;
@@ -339,15 +339,18 @@ class VideoInteractionsBloc
       final commentCount = preFetchCommentCount ?? fetchedCommentCount;
       final repostCount = preFetchRepostBaseline ?? fetchedRepostCount;
 
-      _mergeLikeServerBaseline(likeCount);
+      // A total equal to the count on screen is taken to include the like
+      // still being published, so that like isn't added a second time.
+      if (_likePendingDelta <= 0 || likeCount != state.likeCount) {
+        _mergeLikeServerBaseline(likeCount);
+      }
       _mergeRepostServerBaseline(repostCount);
 
-      final nextLikeCount = state.isLiked != preFetchIsLiked
-          ? null
-          : _applyDelta(_likeServerBaseline, _likeTotalDelta);
-      final nextRepostCount = state.isReposted != preFetchIsReposted
-          ? null
-          : _applyDelta(_repostServerBaseline, _repostTotalDelta);
+      final nextLikeCount = _applyDelta(_likeServerBaseline, _likeTotalDelta);
+      final nextRepostCount = _applyDelta(
+        _repostServerBaseline,
+        _repostTotalDelta,
+      );
       final nextCommentCount = state.commentCount == preFetchCommentCount
           ? commentCount
           : null;
