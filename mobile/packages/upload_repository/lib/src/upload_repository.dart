@@ -303,8 +303,8 @@ class UploadRepository {
   ///
   /// Returns the most recent upload matching [filePath] that is in a
   /// resumable state (uploading, retrying, processing, readyToPublish,
-  /// or failed with a resumable session). Skips published, pending, and
-  /// paused uploads.
+  /// or failed with a resumable session and retries left). Skips published,
+  /// pending, and paused uploads.
   ///
   /// Relies on [pendingUploads] being sorted newest-first (by
   /// [PendingUpload.createdAt] descending) so the first match is the

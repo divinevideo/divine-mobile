@@ -225,6 +225,35 @@ void main() {
     );
 
     test(
+      'stops offering a resumable session once manual retries are exhausted',
+      () async {
+        final repository = buildRepository();
+        await repository.initialize();
+        stubVideoTransfer(_recoverableResumableFailure(503));
+
+        await expectLater(
+          repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+          throwsA(isA<Exception>()),
+        );
+
+        final id = repository.pendingUploads.single.id;
+        for (var attempt = 0; attempt < 3; attempt++) {
+          final reusable = repository.findReusableUpload(videoFile.path);
+          expect(reusable?.id, id);
+          expect(reusable?.retryCount, attempt);
+          await repository.retryUpload(id);
+        }
+
+        final failed = repository.pendingUploads.single;
+        expect(failed.status, UploadStatus.failed);
+        expect(failed.retryCount, 3);
+        expect(failed.resumableSession?.uploadId, _session.uploadId);
+        expect(failed.canRetry, isFalse);
+        expect(repository.findReusableUpload(videoFile.path), isNull);
+      },
+    );
+
+    test(
       'resumes the session on each retry and keeps it for a manual retry',
       () async {
         final repository = buildRepository();

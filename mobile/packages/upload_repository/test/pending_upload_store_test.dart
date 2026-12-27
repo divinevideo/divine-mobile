@@ -845,6 +845,43 @@ void main() {
         expect(result, isNotNull);
       });
 
+      test(
+        'an exhausted session does not hide an older publishable upload',
+        () async {
+          final store = await _openStore();
+          addTearDown(store.disposeStore);
+          final ready = PendingUpload(
+            id: 'ready',
+            localVideoPath: videoFile.path,
+            nostrPubkey: _pubkeyA,
+            createdAt: DateTime.utc(2026),
+            status: UploadStatus.readyToPublish,
+            videoId: 'ready-video',
+            cdnUrl: 'https://media.example.com/video.mp4',
+            thumbnailPath: 'https://media.example.com/thumb.jpg',
+          );
+          await store.save(ready);
+          await store.save(
+            PendingUpload(
+              id: 'failed',
+              localVideoPath: videoFile.path,
+              nostrPubkey: _pubkeyA,
+              createdAt: DateTime.utc(2026, 1, 2),
+              status: UploadStatus.failed,
+              retryCount: 3,
+              resumableSession: const BlossomResumableUploadSession(
+                uploadId: 'up_2',
+                uploadUrl: 'https://upload.example.com/sessions/up_2',
+                chunkSize: 8,
+                nextOffset: 8,
+              ),
+            ),
+          );
+
+          expect(store.findReusableUpload(videoFile.path)?.id, ready.id);
+        },
+      );
+
       test('skips pending and published uploads', () async {
         final store = await _openStore();
         addTearDown(store.disposeStore);
