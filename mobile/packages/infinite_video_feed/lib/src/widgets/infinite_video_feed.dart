@@ -1663,9 +1663,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       ..observePlayback(controller, reportsStalls: _reportsStalls);
   }
 
-  /// Whether the player reports a wait for data as buffering. On iOS and macOS
-  /// that includes a streamed clip whose picture fell behind a running clock,
-  /// which AVPlayer itself does not wait for.
+  /// Whether the feed counts stalls on this platform. On iOS and macOS the
+  /// player also reports buffering for a streamed clip whose picture fell
+  /// behind a running clock, which AVPlayer itself does not wait for.
   static bool get _reportsStalls =>
       !kIsWeb &&
       {

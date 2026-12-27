@@ -316,7 +316,7 @@ final class _PlaybackClock {
 
   final Duration Function() _now;
 
-  /// Whether the player reports a wait for data as buffering.
+  /// Whether buffering after playback started counts as a stall.
   final bool reportsStalls;
 
   DivineVideoPlayerController? _controller;
