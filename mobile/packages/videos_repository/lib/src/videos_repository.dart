@@ -154,6 +154,14 @@ const String _authorFeedCacheKeyPrefix = 'author:';
 /// user-configured personal relays.
 const Duration _relaySearchTimeout = Duration(seconds: 15);
 
+/// How long [VideosRepository.searchVideos] waits for Funnelcake before
+/// falling back to NIP-50 relays.
+///
+/// Shorter than [FunnelcakeApiClient]'s 15-second request timeout, which also
+/// spans its retries, so a stalled backend falls back to relays within seconds
+/// — matching people search and list search.
+const Duration _apiSearchTimeout = Duration(seconds: 5);
+
 /// Timeout for the Funnelcake bulk-stats hydration phase inside
 /// [VideosRepository.fetchVideoWithStats].
 ///
@@ -6565,11 +6573,11 @@ class VideosRepository {
   ///
   /// When the API answers (even with an empty list), relays are not queried
   /// and the stream closes once the local cache and API settle. When the API
-  /// is unconfigured, unavailable, or fails with an operational exception,
-  /// relays run as a fallback until all relays answer or [_relaySearchTimeout]
-  /// passes without a result, appending relay-only results as they arrive.
-  /// Programming errors are forwarded with their stack trace without starting
-  /// relay fallback.
+  /// is unconfigured, unavailable, exceeds [_apiSearchTimeout], or fails with
+  /// an operational exception, relays run as a fallback until all relays
+  /// answer or [_relaySearchTimeout] passes without a result, appending
+  /// relay-only results as they arrive. Programming errors are forwarded with
+  /// their stack trace without starting relay fallback.
   ///
   /// Blank queries emit nothing. Cancelling the subscription stops emissions
   /// immediately and releases any active relay subscription; outstanding
@@ -6611,12 +6619,53 @@ class VideosRepository {
     }
 
     Future<void> searchApi() async {
-      final page = await _searchApi(
+      final outcome =
+          Completer<
+            ({List<VideoEvent> videos, int totalCount, bool hasMore})?
+          >();
+      final apiFuture = _searchApi(
         query: trimmed,
         limit: limit,
         sort: sort,
-        onContentFiltered: (video) => hiddenApiIds.add(video.id),
+        onContentFiltered: (video) {
+          if (!outcome.isCompleted && !cancelled.isCompleted) {
+            hiddenApiIds.add(video.id);
+          }
+        },
       );
+      final timer = Timer(_apiSearchTimeout, () {
+        if (!outcome.isCompleted) {
+          outcome.completeError(
+            TimeoutException(
+              'Funnelcake video search timed out',
+              _apiSearchTimeout,
+            ),
+          );
+        }
+      });
+      unawaited(
+        cancelled.future.then((_) {
+          if (!outcome.isCompleted) outcome.complete(null);
+        }),
+      );
+      unawaited(
+        apiFuture.then(
+          (page) {
+            if (!outcome.isCompleted) outcome.complete(page);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!outcome.isCompleted) {
+              outcome.completeError(error, stackTrace);
+            }
+          },
+        ),
+      );
+      final ({List<VideoEvent> videos, int totalCount, bool hasMore})? page;
+      try {
+        page = await outcome.future;
+      } finally {
+        timer.cancel();
+      }
       if (page == null || cancelled.isCompleted) return;
       apiAnswered = true;
       api = page.videos;

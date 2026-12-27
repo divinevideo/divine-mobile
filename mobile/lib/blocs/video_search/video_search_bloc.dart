@@ -38,8 +38,9 @@ EventTransformer<E> _debounceRestartable<E>(bool Function(E event) test) {
 /// to the repository layer, keeping the BLoC focused on state management.
 ///
 /// Search is progressive — the repository stream yields accumulated
-/// results as they arrive: once each from the local cache and the API, and
-/// with every video a relay sends. It ends when all sources are done.
+/// results as they arrive from the local cache and the API, falling back to
+/// streaming relay results only when the API cannot answer. It ends when the
+/// active sources are done.
 ///
 /// After the initial search, [VideoSearchLoadMore] fetches additional
 /// pages from the API for infinite scroll.

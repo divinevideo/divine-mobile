@@ -387,6 +387,116 @@ void main() {
     );
 
     test(
+      'stalled API falls back to relays after 5 seconds',
+      () {
+        fakeAsync((async) {
+          setUpSearch();
+          final emissions = <List<VideoEvent>>[];
+          var done = false;
+          repository
+              .searchVideos(query: 'test-loop')
+              .listen(emissions.add, onDone: () => done = true);
+          localResults.complete([_event('3')]);
+          async
+            ..flushMicrotasks()
+            ..elapse(const Duration(seconds: 4));
+
+          verifyNever(
+            () => nostr.searchVideos(any(), limit: any(named: 'limit')),
+          );
+          expect(done, isFalse);
+
+          async.elapse(const Duration(seconds: 1));
+          verify(() => nostr.searchVideos('test-loop', limit: 50)).called(1);
+          expect(relayResults.hasListener, isTrue);
+
+          relayResults.add(_event('4'));
+          async.flushMicrotasks();
+          expect(emissions.last.map((video) => video.id), [
+            _id('3'),
+            _id('4'),
+          ]);
+
+          // Late API response after timeout is ignored and never overwrites
+          // relay fallback results.
+          apiResults.complete(_response([_stats('9')]));
+          async.flushMicrotasks();
+          expect(emissions.last.map((video) => video.id), [
+            _id('3'),
+            _id('4'),
+          ]);
+
+          // Relay fallback still gets its full 15s inactivity window.
+          async.elapse(const Duration(seconds: 14));
+          expect(done, isFalse);
+          async.elapse(const Duration(seconds: 1));
+          expect(done, isTrue);
+          expect(async.pendingTimers, isEmpty);
+        });
+      },
+    );
+
+    test(
+      'late API error after 5-second timeout does not interrupt relay fallback',
+      () {
+        fakeAsync((async) {
+          setUpSearch();
+          final emissions = <List<VideoEvent>>[];
+          final errors = <Object>[];
+          var done = false;
+          repository
+              .searchVideos(query: 'test-loop')
+              .listen(
+                emissions.add,
+                onError: errors.add,
+                onDone: () => done = true,
+              );
+          localResults.complete([]);
+          async
+            ..flushMicrotasks()
+            ..elapse(const Duration(seconds: 5));
+
+          expect(relayResults.hasListener, isTrue);
+
+          // Late API rejection after timeout must be observed and ignored.
+          apiResults.completeError(StateError('late API error'));
+          relayResults.add(_event('4'));
+          unawaited(relayResults.close());
+          async.flushMicrotasks();
+
+          expect(errors, isEmpty);
+          expect(emissions.last.map((video) => video.id), [_id('4')]);
+          expect(done, isTrue);
+          expect(async.pendingTimers, isEmpty);
+        });
+      },
+    );
+
+    test(
+      'cancelling while API is in flight clears the API timeout timer',
+      () {
+        fakeAsync((async) {
+          setUpSearch();
+          final subscription = repository
+              .searchVideos(query: 'test-loop')
+              .listen((_) {});
+          async.flushMicrotasks();
+          expect(async.pendingTimers, hasLength(1));
+
+          unawaited(subscription.cancel());
+          async
+            ..flushMicrotasks()
+            ..elapse(const Duration(seconds: 10));
+
+          expect(async.pendingTimers, isEmpty);
+          verifyNever(
+            () => nostr.searchVideos(any(), limit: any(named: 'limit')),
+          );
+        });
+      },
+    );
+
+    test(
       'cancelling while API is in flight never starts relay fallback',
       () async {
         setUpSearch();
