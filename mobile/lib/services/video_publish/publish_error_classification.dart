@@ -1,19 +1,20 @@
 // ABOUTME: Maps a publish failure to the PublishErrorKind the UI localizes,
-// ABOUTME: by its type for deliberate refusals and else by its text.
+// ABOUTME: by its type for deliberate refusals and a full phone, else by text.
 
+import 'package:db_client/db_client.dart' show indicatesFullStorage;
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart'
     show DraftOverlayRestoreException;
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/utils/disk_full_error.dart';
 import 'package:rsvp_repository/rsvp_repository.dart'
     show RsvpRestrictedException;
 
-/// Maps a typed publish refusal to its [PublishErrorKind], or null when [e]
-/// is not one.
+/// Maps a typed publish refusal, or a phone without storage left, to its
+/// [PublishErrorKind], or null when [e] is neither.
 ///
-/// These are deliberate refusals rather than transport failures, so they are
-/// matched on type and must be consulted *before*
-/// [classifyPublishErrorMessage].
+/// These are not transport failures, so they are matched on type and must be
+/// consulted *before* [classifyPublishErrorMessage].
 ///
 /// The precedence is load-bearing: a refusal's message interpolates a
 /// 64-character hex Nostr id, and hex digits include every digit the
@@ -21,7 +22,8 @@ import 'package:rsvp_repository/rsvp_repository.dart'
 /// `serverInternalError`, `502` and `503` `serverDown`, `401`
 /// `notSignedIn`, `403` `forbidden`, `413` `fileTooLarge`, `429`
 /// `rateLimited`. Roughly one id in nine hits one of them, and
-/// `serverNotFound` even names the Blossom host in the copy.
+/// `serverNotFound` even names the Blossom host in the copy. The container id
+/// in an iOS file path does the same to a full phone.
 PublishErrorKind? classifyPublishErrorObject(Object? e) {
   if (e is AccountRestrictedPublishException) {
     return PublishErrorKind.accountRestricted;
@@ -42,6 +44,9 @@ PublishErrorKind? classifyPublishErrorObject(Object? e) {
     // transport failure, and not something a plain retry fixes. The user
     // picks another time or posts now (#3538).
     return PublishErrorKind.scheduleRejected;
+  }
+  if (e != null && (isDiskFullFileSystemError(e) || indicatesFullStorage(e))) {
+    return PublishErrorKind.lowStorage;
   }
   return null;
 }
