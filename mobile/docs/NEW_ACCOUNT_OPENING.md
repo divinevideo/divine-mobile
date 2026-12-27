@@ -27,8 +27,8 @@ can change later picks while the current and next clips stay in place.
 
 Before shipping collection, verify the dedicated production writer on every
 replica and verify a consented test batch was actually stored. A disabled
-endpoint acknowledges and discards events. Production builds with DEFAULT_ENV
-set to PRODUCTION enable the product pipeline unless PRODUCT_ANALYTICS_ENABLED
+endpoint acknowledges and discards events. Native Android and iOS builds with
+DEFAULT_ENV set to PRODUCTION enable the pipeline unless PRODUCT_ANALYTICS_ENABLED
 is explicitly false. The production queue requires a saved affirmative usage
 analytics preference and current confirmation that the account is not a
 protected minor. The opening can be served with the existing initialized

@@ -356,8 +356,16 @@ final class ProductEventQueueProvider
 
 String _$productEventQueueHash() => r'ee915061a8faf6d1f99a21a704358925fb023500';
 
+/// Analytics service with opt-out support.
+///
+/// Publishes Kind 22236 ephemeral Nostr view events via [ViewEventPublisher].
+
 @ProviderFor(analyticsService)
 final analyticsServiceProvider = AnalyticsServiceProvider._();
+
+/// Analytics service with opt-out support.
+///
+/// Publishes Kind 22236 ephemeral Nostr view events via [ViewEventPublisher].
 
 final class AnalyticsServiceProvider
     extends
@@ -367,6 +375,9 @@ final class AnalyticsServiceProvider
           AnalyticsService
         >
     with $Provider<AnalyticsService> {
+  /// Analytics service with opt-out support.
+  ///
+  /// Publishes Kind 22236 ephemeral Nostr view events via [ViewEventPublisher].
   AnalyticsServiceProvider._()
     : super(
         from: null,
@@ -400,7 +411,7 @@ final class AnalyticsServiceProvider
   }
 }
 
-String _$analyticsServiceHash() => r'ce097c0cfeaa693a1c480c8e9a6eded5eef5de61';
+String _$analyticsServiceHash() => r'755929ede799f34c0c5d9755104d829b44ca5e6f';
 
 /// Draft storage service for persisting vine drafts
 

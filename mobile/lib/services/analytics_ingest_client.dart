@@ -69,6 +69,7 @@ class AnalyticsIngestClient {
   Future<AnalyticsIngestResult> publishBatch(
     List<Map<String, Object?>> events, {
     required String subjectPubkey,
+    bool Function()? canSend,
   }) async {
     if (events.isEmpty) return const AnalyticsIngestAccepted();
 
@@ -83,6 +84,11 @@ class AnalyticsIngestClient {
       method: HttpMethod.post,
       payload: body,
     );
+    // Signing can wait on another app. Re-check the original permission
+    // immediately before handing any product events to the HTTP transport.
+    if (canSend != null && !canSend()) {
+      return const AnalyticsIngestTransientFailure('delivery_cancelled');
+    }
     if (token == null) {
       return const AnalyticsIngestTransientFailure('nip98_token_unavailable');
     }

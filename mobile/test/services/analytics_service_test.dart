@@ -765,6 +765,27 @@ void main() {
       },
     );
 
+    test(
+      'disposal during preference loading keeps the shared queue off',
+      () async {
+        SharedPreferences.setMockInitialValues({'analytics_enabled': true});
+        final queue = _MockProductEventQueue();
+        when(queue.recoverPublishingAndFlush).thenAnswer((_) async {});
+        analyticsService.dispose();
+        analyticsService = AnalyticsService(
+          backgroundActivityManager: BackgroundActivityManager(),
+          productEventQueue: queue,
+          requireProductOptIn: true,
+          productAnalyticsEnabled: true,
+        )..setProductAccountAllowed(allowed: true);
+        final pending = analyticsService.initialize();
+        analyticsService.dispose();
+        await pending;
+        verifyNever(() => queue.setSendingEnabled(true));
+        verifyNever(queue.recoverPublishingAndFlush);
+      },
+    );
+
     test('production needs both stored opt-in and current clearance', () async {
       SharedPreferences.setMockInitialValues({});
       final queue = _MockProductEventQueue();
@@ -1931,18 +1952,34 @@ void main() {
           expect(await service.setAnalyticsEnabled(false), isFalse);
         });
 
-        test('a failed opt-in does not start collecting', () async {
-          // Consent that did not reach storage is gone at the next launch, so
-          // honouring it in memory would collect under an answer the person
-          // will never see again.
-          final service = await serviceWithFailingWrites(
-            _WriteFailure.rejected,
-            storedConsent: false,
-          );
+        for (final mode in _WriteFailure.values) {
+          test(
+            'failed opt-in ($mode) stays off across service rebuilds',
+            () async {
+              final service = await serviceWithFailingWrites(
+                mode,
+                storedConsent: false,
+              );
 
-          expect(await service.setAnalyticsEnabled(true), isFalse);
-          expect(service.analyticsEnabled, isFalse);
-        });
+              expect(await service.setAnalyticsEnabled(true), isFalse);
+              expect(service.analyticsEnabled, isFalse);
+              service.dispose();
+
+              final queue = _MockProductEventQueue();
+              when(queue.clear).thenAnswer((_) async {});
+              when(queue.recoverPublishingAndFlush).thenAnswer((_) async {});
+              analyticsService = AnalyticsService(
+                backgroundActivityManager: BackgroundActivityManager(),
+                productEventQueue: queue,
+                requireProductOptIn: true,
+                productAnalyticsEnabled: true,
+              )..setProductAccountAllowed(allowed: true);
+              await analyticsService.initialize();
+              expect(analyticsService.analyticsEnabled, isFalse);
+              verifyNever(() => queue.setSendingEnabled(true));
+            },
+          );
+        }
 
         test('a failed opt-out still stops collecting', () async {
           final service = await serviceWithFailingWrites(

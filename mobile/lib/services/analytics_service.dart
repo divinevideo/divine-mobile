@@ -243,6 +243,7 @@ class AnalyticsService implements BackgroundAwareService {
     try {
       // Load analytics preference from storage
       final prefs = await SharedPreferences.getInstance();
+      if (_isDisposed) return;
       final storedConsent = storedAnalyticsConsent(prefs);
       _explicitOptIn = prefs.get(_analyticsEnabledKey) == true;
       _isInitialized = true;
@@ -327,6 +328,7 @@ class AnalyticsService implements BackgroundAwareService {
   /// which is the case a retry has to be able to fix.
   Future<bool> setAnalyticsEnabled(bool enabled) async {
     final persisted = await _persistAnalyticsPreference(enabled);
+    if (_isDisposed) return persisted;
     _explicitOptIn = persisted && enabled;
     await _applyAnalyticsConsent(persisted && enabled);
     return persisted;
@@ -338,7 +340,16 @@ class AnalyticsService implements BackgroundAwareService {
       final prefs = await SharedPreferences.getInstance();
       // `setBool` returns false when the platform rejected the write; that is
       // a failure the caller has to see, not a value to discard.
-      final written = await prefs.setBool(_analyticsEnabledKey, enabled);
+      var written = false;
+      try {
+        written = await prefs.setBool(_analyticsEnabledKey, enabled);
+      } finally {
+        // SharedPreferences caches before writing. A rejected opt-in must
+        // not appear as consent to the next service in this process.
+        if (enabled && !written) {
+          await prefs.setBool(_analyticsEnabledKey, false);
+        }
+      }
       if (!written) {
         Log.error(
           'Storage rejected the analytics preference write',
@@ -369,6 +380,7 @@ class AnalyticsService implements BackgroundAwareService {
   /// switch, so the two cannot drift — the startup path is where an opt-out is
   /// most likely to be quietly incomplete, since nobody is watching it happen.
   Future<void> _applyAnalyticsConsent(bool enabled) async {
+    if (_isDisposed) return;
     _analyticsEnabled = enabled;
     _notifyPrivacyChange();
     _productEventQueue?.setSendingEnabled(_productAnalyticsEnabled && enabled);

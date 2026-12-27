@@ -72,6 +72,7 @@ void main() {
         verifyNever(
           () => client.publishBatch(
             any(),
+            canSend: any(named: 'canSend'),
             subjectPubkey: any(named: 'subjectPubkey'),
           ),
         );
@@ -106,11 +107,20 @@ void main() {
         );
         when(() => dao.markPublishing(any())).thenAnswer((_) async => true);
         when(() => dao.deleteById(any())).thenAnswer((_) async => 1);
-        when(() => client.publishBatch(any(), subjectPubkey: owner))
-            .thenAnswer((_) async => const AnalyticsIngestAccepted());
+        when(
+          () => client.publishBatch(
+            any(),
+            canSend: any(named: 'canSend'),
+            subjectPubkey: owner,
+          ),
+        ).thenAnswer((_) async => const AnalyticsIngestAccepted());
         await queue.flush();
         final sent = verify(
-          () => client.publishBatch(captureAny(), subjectPubkey: owner),
+          () => client.publishBatch(
+            captureAny(),
+            canSend: any(named: 'canSend'),
+            subjectPubkey: owner,
+          ),
         ).captured.single;
         expect(sent, [jsonDecode(kept.payloadJson)]);
         verify(() => dao.deleteById('legacy')).called(1);
@@ -167,6 +177,7 @@ void main() {
       verifyNever(
         () => client.publishBatch(
           any(),
+          canSend: any(named: 'canSend'),
           subjectPubkey: any(named: 'subjectPubkey'),
         ),
       );
@@ -187,6 +198,7 @@ void main() {
       verifyNever(
         () => client.publishBatch(
           any(),
+          canSend: any(named: 'canSend'),
           subjectPubkey: any(named: 'subjectPubkey'),
         ),
       );
@@ -213,7 +225,11 @@ void main() {
           () => client.publishAnonymousBatch(any()),
         ).thenAnswer((_) async => const AnalyticsIngestAccepted());
         when(
-          () => client.publishBatch(any(), subjectPubkey: owner),
+          () => client.publishBatch(
+            any(),
+            canSend: any(named: 'canSend'),
+            subjectPubkey: owner,
+          ),
         ).thenAnswer((_) async => const AnalyticsIngestAccepted());
         when(() => dao.deleteById(any())).thenAnswer((_) async => 1);
 
@@ -226,7 +242,11 @@ void main() {
                 as List<Map<String, Object?>>;
         final signedPayload =
             verify(
-                  () => client.publishBatch(captureAny(), subjectPubkey: owner),
+                  () => client.publishBatch(
+                    captureAny(),
+                    canSend: any(named: 'canSend'),
+                    subjectPubkey: owner,
+                  ),
                 ).captured.single
                 as List<Map<String, Object?>>;
         expect(anonymousPayload.single['event_id'], 'anonymous');
@@ -252,7 +272,11 @@ void main() {
         });
         when(() => dao.markPublishing('event-a')).thenAnswer((_) async => true);
         when(
-          () => client.publishBatch(any(), subjectPubkey: owner),
+          () => client.publishBatch(
+            any(),
+            canSend: any(named: 'canSend'),
+            subjectPubkey: owner,
+          ),
         ).thenAnswer(
           (_) async => const AnalyticsIngestTransientFailure('timeout'),
         );
@@ -268,7 +292,11 @@ void main() {
 
         final sent =
             verify(
-                  () => client.publishBatch(captureAny(), subjectPubkey: owner),
+                  () => client.publishBatch(
+                    captureAny(),
+                    canSend: any(named: 'canSend'),
+                    subjectPubkey: owner,
+                  ),
                 ).captured.single
                 as List<Map<String, Object?>>;
         expect(sent.single['event_id'], 'event-a');
@@ -301,7 +329,11 @@ void main() {
       });
       when(() => dao.markPublishing('event-a')).thenAnswer((_) async => true);
       when(
-        () => client.publishBatch(any(), subjectPubkey: owner),
+        () => client.publishBatch(
+          any(),
+          canSend: any(named: 'canSend'),
+          subjectPubkey: owner,
+        ),
       ).thenAnswer(
         (_) async => const AnalyticsIngestTransientFailure('network_error'),
       );
@@ -339,7 +371,11 @@ void main() {
       });
       when(() => dao.markPublishing('event-a')).thenAnswer((_) async => true);
       when(
-        () => client.publishBatch(any(), subjectPubkey: owner),
+        () => client.publishBatch(
+          any(),
+          canSend: any(named: 'canSend'),
+          subjectPubkey: owner,
+        ),
       ).thenAnswer(
         (_) async => const AnalyticsIngestRejected(
           statusCode: 422,

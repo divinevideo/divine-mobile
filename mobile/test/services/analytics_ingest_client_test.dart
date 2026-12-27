@@ -1,6 +1,7 @@
 // ABOUTME: Tests the version-two product analytics HTTP client.
 // ABOUTME: Covers signed and anonymous request shapes plus retry classification.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
@@ -108,6 +109,34 @@ void main() {
   });
 
   group('publishBatch', () {
+    test('withdrawal during signing prevents the HTTP request', () async {
+      final signing = Completer<Nip98Token?>();
+      when(
+        () => mockNip98.createAuthToken(
+          url: any(named: 'url'),
+          method: any(named: 'method'),
+          payload: any(named: 'payload'),
+        ),
+      ).thenAnswer((_) => signing.future);
+      var posted = false;
+      final client = buildClient(
+        MockClient((_) async {
+          posted = true;
+          return http.Response('{}', 200);
+        }),
+      );
+      var allowed = true;
+      final pending = client.publishBatch(
+        [event],
+        subjectPubkey: testPubkey,
+        canSend: () => allowed,
+      );
+      allowed = false;
+      signing.complete(buildToken());
+      expect(await pending, isA<AnalyticsIngestTransientFailure>());
+      expect(posted, isFalse);
+    });
+
     test('signed batches put the subject outside version-two events', () async {
       stubToken(buildToken());
       http.Request? captured;

@@ -9,6 +9,8 @@ import 'package:async/async.dart';
 import 'package:collaborator_repository/collaborator_repository.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
@@ -641,9 +643,14 @@ ProductEventQueue productEventQueue(Ref ref) {
   return queue;
 }
 
-/// Analytics service with opt-out support.
-///
-/// Publishes Kind 22236 ephemeral Nostr view events via [ViewEventPublisher].
+/// The mobile event envelope supports native iOS and Android only.
+bool supportsMobileProductEvents(
+  TargetPlatform platform, {
+  required bool web,
+}) =>
+    !web &&
+    (platform == TargetPlatform.iOS || platform == TargetPlatform.android);
+
 String resolveProductAnalyticsRelease({
   required String runtimeVersion,
   required String environment,
@@ -656,6 +663,9 @@ String resolveProductAnalyticsRelease({
   return isStaging && isSmokeMarker ? stagingOverride : runtimeVersion;
 }
 
+/// Analytics service with opt-out support.
+///
+/// Publishes Kind 22236 ephemeral Nostr view events via [ViewEventPublisher].
 @Riverpod(keepAlive: true) // Keep alive to maintain singleton behavior
 AnalyticsService analyticsService(Ref ref) {
   final db = ref.watch(databaseProvider);
@@ -674,9 +684,10 @@ AnalyticsService analyticsService(Ref ref) {
   final service = AnalyticsService(
     requireProductOptIn: production,
     productAnalyticsEnabled: production
-        ? (const bool.hasEnvironment('PRODUCT_ANALYTICS_ENABLED')
-              ? const bool.fromEnvironment('PRODUCT_ANALYTICS_ENABLED')
-              : productionBuild)
+        ? supportsMobileProductEvents(defaultTargetPlatform, web: kIsWeb) &&
+              (const bool.hasEnvironment('PRODUCT_ANALYTICS_ENABLED')
+                  ? const bool.fromEnvironment('PRODUCT_ANALYTICS_ENABLED')
+                  : productionBuild)
         : null,
     backgroundActivityManager: ref.read(backgroundActivityManagerProvider),
     viewEventPublisher: viewPublisher,

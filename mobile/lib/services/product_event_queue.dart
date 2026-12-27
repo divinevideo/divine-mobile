@@ -88,7 +88,10 @@ class ProductEventQueue {
     await _prune();
   }
 
-  Future<void> clear() => _dao.deleteAll();
+  Future<void> clear() {
+    _generation++;
+    return _dao.deleteAll();
+  }
 
   Future<void> flush() async {
     if (!_sendingEnabled || _isFlushing) return;
@@ -172,21 +175,26 @@ class ProductEventQueue {
     if (publishable.isEmpty) return;
     // Consent or account eligibility can change while the DAO claims rows.
     // Discard this batch across a boundary, even if delivery reopened.
-    if (!_sendingEnabled ||
-        generation != _generation ||
-        (ownerPubkey != null && _currentOwnerPubkey?.call() != ownerPubkey)) {
+    bool canSend() =>
+        _sendingEnabled &&
+        generation == _generation &&
+        (ownerPubkey == null || _currentOwnerPubkey?.call() == ownerPubkey);
+
+    Future<void> discard() async {
       for (final row in publishable) {
         await _dao.deleteById(row.id);
       }
-      return;
     }
 
+    if (!canSend()) return discard();
     final result = ownerPubkey == null
         ? await _ingestClient.publishAnonymousBatch(events)
         : await _ingestClient.publishBatch(
             events,
             subjectPubkey: ownerPubkey,
+            canSend: canSend,
           );
+    if (!canSend()) return discard();
     await _applyResult(publishable, result);
   }
 

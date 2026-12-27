@@ -30,71 +30,83 @@ VideoEvent _clip(
 );
 
 void main() {
-  test('assignment ignores server bucket and fails closed', () {
-    expect(openingTreatment(_key(1), 5), isTrue);
-    expect(openingTreatment('ff${'0' * 62}', 5), isTrue);
-    expect(openingTreatment('00ff${'0' * 60}', 5), isFalse);
-    expect(openingTreatment(null, 5), isNull);
-    expect(openingTreatment(_key(1), 0), isNull);
-    expect(openingTreatment(_key(1), 101), isNull);
-  });
+  group('New account opening', () {
+    test('assignment ignores server bucket and fails closed', () {
+      expect(openingTreatment(_key(1), 5), isTrue);
+      expect(openingTreatment('ff${'0' * 62}', 5), isTrue);
+      expect(openingTreatment('00ff${'0' * 60}', 5), isFalse);
+      expect(openingTreatment(null, 5), isNull);
+      expect(openingTreatment(_key(1), 0), isNull);
+      expect(openingTreatment(_key(1), 101), isNull);
+    });
 
-  test('uncategorized newcomers can earn a slot without growing a page', () {
-    final page = [
-      for (var i = 1; i <= 12; i++) _clip(i),
-      _clip(13, archive: false, views: 100),
-      _clip(14, archive: false, age: -1),
-      _clip(15, archive: false, labels: ['spam']),
-      _clip(16, archive: false, age: 604801),
-      _clip(17, archive: false, creator: 1001),
-      _clip(18, archive: false),
-      _clip(19, archive: false, views: 99),
-      _clip(20, archive: false),
-    ];
-    final mixed = openingFeed(
-      page,
-      nowSeconds: _now,
-      reduced: (author) => author == _key(1018),
-    );
-    expect(mixed[3].id, _key(19));
-    expect(mixed[8].id, _key(20));
-    expect(mixed, unorderedEquals(page));
-    expect(page[3].id, _key(4));
-    expect(openingFeed([page.first], nowSeconds: _now, reduced: (_) => false), [
-      page.first,
-    ]);
-  });
+    test('uncategorized newcomers can earn a slot without growing a page', () {
+      final page = [
+        for (var i = 1; i <= 12; i++) _clip(i),
+        _clip(13, archive: false, views: 100),
+        _clip(14, archive: false, age: -1),
+        _clip(15, archive: false, labels: ['spam']),
+        _clip(16, archive: false, age: 604801),
+        _clip(17, archive: false, creator: 1001),
+        _clip(18, archive: false),
+        _clip(19, archive: false, views: 99),
+        _clip(20, archive: false),
+      ];
+      final mixed = openingFeed(
+        page,
+        nowSeconds: _now,
+        reduced: (author) => author == _key(1018),
+      );
+      expect(mixed[3].id, _key(19));
+      expect(mixed[8].id, _key(20));
+      expect(mixed, unorderedEquals(page));
+      expect(page[3].id, _key(4));
+      expect(
+        openingFeed([page.first], nowSeconds: _now, reduced: (_) => false),
+        [
+          page.first,
+        ],
+      );
+    });
 
-  test('early exposure and follow-up share the same budget', () {
-    final page = [
-      for (var i = 1; i <= 12; i++) _clip(i),
-      _clip(13, archive: false, views: 12).copyWith(nostrLikeCount: 2),
-      _clip(14, archive: false),
-      _clip(15, archive: false),
-    ];
-    final result = openingFeed(page, nowSeconds: _now, reduced: (_) => false);
-    expect(result[3].id, _key(14));
-    expect(result[8].id, _key(13));
-    expect(result, unorderedEquals(page));
-  });
+    test('early exposure and follow-up share the same budget', () {
+      final page = [
+        for (var i = 1; i <= 12; i++) _clip(i),
+        _clip(13, archive: false, views: 12).copyWith(nostrLikeCount: 2),
+        _clip(14, archive: false),
+        _clip(15, archive: false),
+      ];
+      final result = openingFeed(page, nowSeconds: _now, reduced: (_) => false);
+      expect(result[3].id, _key(14));
+      expect(result[8].id, _key(13));
+      expect(result, unorderedEquals(page));
+    });
 
-  test('recent feedback changes only the upcoming queue', () {
-    final page = [
-      _clip(1, tags: ['Cats']),
-      _clip(2),
-      _clip(3, tags: ['cats']),
-      _clip(4),
-      _clip(5, tags: ['cats']),
-    ];
-    List<VideoEvent> rerank(ClassicFeedSignal signal) => openingFeed(
-      page,
-      nowSeconds: _now,
-      reduced: (_) => false,
-      first: 2,
-      feedback: ClassicFeedInteraction(videoId: page.first.id, signal: signal),
-    );
-    expect(rerank(ClassicFeedSignal.skip).take(3), [page[0], page[1], page[3]]);
-    expect(rerank(ClassicFeedSignal.replay).take(3), page.take(3));
-    expect(rerank(ClassicFeedSignal.completed), unorderedEquals(page));
+    test('recent feedback changes only the upcoming queue', () {
+      final page = [
+        _clip(1, tags: ['Cats']),
+        _clip(2),
+        _clip(3, tags: ['cats']),
+        _clip(4),
+        _clip(5, tags: ['cats']),
+      ];
+      List<VideoEvent> rerank(ClassicFeedSignal signal) => openingFeed(
+        page,
+        nowSeconds: _now,
+        reduced: (_) => false,
+        first: 2,
+        feedback: ClassicFeedInteraction(
+          videoId: page.first.id,
+          signal: signal,
+        ),
+      );
+      expect(rerank(ClassicFeedSignal.skip).take(3), [
+        page[0],
+        page[1],
+        page[3],
+      ]);
+      expect(rerank(ClassicFeedSignal.replay).take(3), page.take(3));
+      expect(rerank(ClassicFeedSignal.completed), unorderedEquals(page));
+    });
   });
 }

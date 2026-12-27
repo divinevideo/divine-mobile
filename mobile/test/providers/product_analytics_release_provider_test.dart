@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -26,6 +27,18 @@ class _MockViewEventPublisher extends Mock implements ViewEventPublisher {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('supportsMobileProductEvents', () {
+    test('only native Android and iOS use the mobile envelope', () {
+      for (final platform in TargetPlatform.values) {
+        expect(supportsMobileProductEvents(platform, web: true), isFalse);
+        expect(
+          supportsMobileProductEvents(platform, web: false),
+          platform == TargetPlatform.iOS || platform == TargetPlatform.android,
+        );
+      }
+    });
+  });
 
   group('resolveProductAnalyticsRelease', () {
     test('a staging dogfood build may use a unique smoke-test release', () {
