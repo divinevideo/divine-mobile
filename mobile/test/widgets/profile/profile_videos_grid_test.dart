@@ -269,6 +269,28 @@ void main() {
         expect(find.byType(ProfileVideosGridSkeleton), findsOneWidget);
       });
 
+      testWidgets('covers warned thumbnails and keeps the next preview', (
+        tester,
+      ) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+        final videos = _createTestVideos(pubkey: _otherPubkey);
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _otherPubkey,
+            videos: [
+              videos.first.copyWith(warnLabels: ['violence']),
+              videos.last,
+            ],
+          ),
+        );
+        expect(
+          tester
+              .widget<ProfileTabThumbnail>(find.byType(ProfileTabThumbnail))
+              .thumbnailUrl,
+          videos.last.thumbnailUrl,
+        );
+      });
+
       testWidgets('video grid when videos are provided', (tester) async {
         when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
         final videos = _createTestVideos(pubkey: _otherPubkey);

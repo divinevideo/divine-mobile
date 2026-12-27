@@ -23,6 +23,7 @@ import 'package:openvine/widgets/feed_refresh_control.dart';
 import 'package:openvine/widgets/owner_video_actions_sheet.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
 import 'package:openvine/widgets/user_name.dart';
+import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
@@ -471,21 +472,19 @@ class _VideoItem extends StatelessWidget {
         borderRadius: borderRadius,
         child: Stack(
           children: [
-            // Per the design, a selected tile dims to half opacity over
-            // the page surface so the pending removal reads at a glance.
-            if (isSelected ?? false)
-              ColoredBox(
-                color: context.vineColors.surface,
-                child: Opacity(
-                  opacity: 0.5,
-                  child: _VideoThumbnail(video: video),
-                ),
-              )
-            else
-              VideoTileThumbnailBoundary(
-                key: ValueKey(video.id),
-                child: _VideoThumbnail(video: video),
-              ),
+            VideoGridPreview(
+              video: video,
+              captureThumbnail: !(isSelected ?? false),
+              child: (isSelected ?? false)
+                  ? ColoredBox(
+                      color: context.vineColors.surface,
+                      child: Opacity(
+                        opacity: 0.5,
+                        child: _VideoThumbnail(video: video),
+                      ),
+                    )
+                  : _VideoThumbnail(video: video),
+            ),
             Positioned(
               left: 0,
               right: 0,

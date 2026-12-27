@@ -201,6 +201,9 @@ void main() {
           stickerTags: const [
             ['sticker', 'reply', 'root', '0.5 0.5 0.5 0.1', '0'],
           ],
+          contentWarningTags: const [
+            ['content-warning'],
+          ],
           emojiTags: const [
             ['emoji', 'cat', 'https://example.com/cat.webp'],
           ],
@@ -210,7 +213,7 @@ void main() {
           downvotes: 2,
         );
 
-        expect(comment.props, hasLength(22));
+        expect(comment.props, hasLength(23));
         expect(
           comment.props,
           equals([
@@ -232,6 +235,9 @@ void main() {
             'LEHV6nWB2y',
             [
               ['sticker', 'reply', 'root', '0.5 0.5 0.5 0.1', '0'],
+            ],
+            [
+              ['content-warning'],
             ],
             [
               ['emoji', 'cat', 'https://example.com/cat.webp'],

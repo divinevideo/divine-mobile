@@ -1,0 +1,71 @@
+// ABOUTME: Keeps warned video tiles tappable without mounting any preview media.
+// ABOUTME: Preserves masonry sizing while community warnings are being checked.
+
+import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/widgets/community_warning_preview.dart';
+import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
+
+/// Only an uncovered thumbnail can supply a fullscreen transition snapshot.
+class VideoGridPreview extends StatelessWidget {
+  const VideoGridPreview({
+    required this.video,
+    required this.child,
+    this.captureThumbnail = true,
+    super.key,
+  });
+
+  final VideoEvent video;
+  final Widget child;
+  final bool captureThumbnail;
+
+  @override
+  Widget build(BuildContext context) => CommunityWarningPreview(
+    video: video,
+    placeholder: _CoveredThumbnail(video: video),
+    warningBuilder: (warnings) => _CoveredThumbnail(
+      video: video,
+      labels: contentWarningOverlayLabels(
+        contentWarningLabels: video.contentWarningLabels,
+        warnLabels: warnings,
+      ),
+    ),
+    child: captureThumbnail
+        ? VideoTileThumbnailBoundary(key: ValueKey(video.id), child: child)
+        : child,
+  );
+}
+
+class _CoveredThumbnail extends StatelessWidget {
+  const _CoveredThumbnail({required this.video, this.labels = const []});
+
+  final List<String> labels;
+
+  final VideoEvent video;
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: VideoThumbnailWidget.gridAspectRatio(video),
+      child: ColoredBox(
+        color: context.vineColors.surfaceContainer,
+        child: Center(
+          child: Semantics(
+            label: labels.isEmpty
+                ? null
+                : labels
+                      .map((label) => humanizeContentLabel(context, label))
+                      .join(', '),
+            child: DivineIcon(
+              icon: DivineIconName.eyeSlash,
+              color: context.vineColors.secondaryText,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -5,7 +5,6 @@ import 'package:comments_repository/comments_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -23,6 +22,7 @@ import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../helpers/go_router.dart';
+import '../../helpers/test_provider_overrides.dart';
 
 class _MockProfileCommentsBloc
     extends MockBloc<ProfileCommentsEvent, ProfileCommentsState>
@@ -80,8 +80,8 @@ void main() {
       MockGoRouter? goRouter,
       List<Override> overrides = const [],
     }) {
-      final app = ProviderScope(
-        overrides: overrides,
+      final app = testProviderScope(
+        additionalOverrides: overrides,
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -102,7 +102,7 @@ void main() {
 
     Widget buildNestedScrollSubject({
       double headerHeight = 200,
-    }) => ProviderScope(
+    }) => testProviderScope(
       child: MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -210,6 +210,26 @@ void main() {
         await tester.pumpWidget(buildSubject());
 
         expect(find.text('Video Replies'), findsOneWidget);
+      });
+
+      testWidgets('covers a video reply with a bare creator warning', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            videoReplies: [
+              _createVideoComment(id: 'v1').copyWith(
+                contentWarningTags: const [
+                  ['content-warning'],
+                ],
+              ),
+            ],
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+        expect(find.text('Video Replies'), findsOneWidget);
+        expect(find.byType(ProfileTabThumbnail), findsNothing);
       });
 
       testWidgets('sizes each video reply tile from its dimensions', (

@@ -44,6 +44,7 @@ import 'package:openvine/repositories/creator_delete_enforcement_repository.dart
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/broken_video_tracker.dart' as broken_tracker;
 import 'package:openvine/services/content_deletion_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/subscribed_list_video_cache.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -77,6 +78,8 @@ final _deletionEvent = Event.fromJson({
   'content': '',
   'sig': '12' * 64,
 });
+
+class _MockContentFilterService extends Mock implements ContentFilterService {}
 
 class _MockContentDeletionService extends Mock
     implements ContentDeletionService {}
@@ -227,6 +230,35 @@ void main() {
       // Create mock tracker with no broken videos
       mockTracker = broken_tracker.BrokenVideoTracker();
       await mockTracker.initialize();
+    });
+
+    testWidgets('covers warned thumbnails in Explore', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _gridOverrides(mockTracker),
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ComposableVideoGrid(
+                videos: [
+                  testVideos.first.copyWith(warnLabels: ['violence']),
+                  testVideos.last,
+                ],
+                onVideoTap: (videos, index, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        tester
+            .widget<VideoThumbnailWidget>(find.byType(VideoThumbnailWidget))
+            .video
+            .id,
+        testVideos.last.id,
+      );
     });
 
     testWidgets('renders grid with provided videos', (tester) async {
@@ -474,11 +506,19 @@ void main() {
           warnLabels: ['profanity'],
         ),
       ];
+      final filters = _MockContentFilterService();
+      when(() => filters.getPreferenceForLabels(['profanity']))
+          .thenReturn(ContentFilterPreference.show);
       final tappedOrigins = <String, VideoTileOrigin?>{};
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: _gridOverrides(mockTracker),
+          overrides: _gridOverrides(
+            mockTracker,
+            extra: [
+              contentFilterServiceProvider.overrideWithValue(filters),
+            ],
+          ),
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -496,10 +536,10 @@ void main() {
 
       await tester.pump();
 
-      final thumbnails = find.byType(VideoTileThumbnailBoundary);
-      expect(thumbnails, findsNWidgets(2));
-      await tester.tap(thumbnails.at(0));
-      await tester.tap(thumbnails.at(1));
+      expect(find.byType(VideoTileThumbnailBoundary), findsOneWidget);
+      final tiles = find.byType(VideoTileScrimBoundary);
+      await tester.tap(tiles.at(0));
+      await tester.tap(tiles.at(1));
 
       expect(tappedOrigins, containsPair(videos[0].id, isA<VideoTileOrigin>()));
       expect(tappedOrigins, containsPair(videos[1].id, isNull));

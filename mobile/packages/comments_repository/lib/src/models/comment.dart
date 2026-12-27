@@ -35,6 +35,7 @@ class Comment extends Equatable {
     this.videoDuration,
     this.videoBlurhash,
     this.stickerTags = const [],
+    this.contentWarningTags = const [],
     this.emojiTags = const [],
     this.authorName,
     this.authorAvatar,
@@ -109,6 +110,9 @@ class Comment extends Equatable {
   /// sticker a viewer can tap stands on the video and what it opens.
   final List<List<String>> stickerTags;
 
+  /// Creator warning tags (NIP-36 and NIP-32) on this reply itself.
+  final List<List<String>> contentWarningTags;
+
   /// The NIP-30 `emoji` tags the comment was published with, which say where
   /// each `:shortcode:` in its content points.
   final List<List<String>> emojiTags;
@@ -152,6 +156,7 @@ class Comment extends Equatable {
     int? videoDuration,
     String? videoBlurhash,
     List<List<String>>? stickerTags,
+    List<List<String>>? contentWarningTags,
     List<List<String>>? emojiTags,
     String? authorName,
     String? authorAvatar,
@@ -175,6 +180,7 @@ class Comment extends Equatable {
     videoDuration: videoDuration ?? this.videoDuration,
     videoBlurhash: videoBlurhash ?? this.videoBlurhash,
     stickerTags: stickerTags ?? this.stickerTags,
+    contentWarningTags: contentWarningTags ?? this.contentWarningTags,
     emojiTags: emojiTags ?? this.emojiTags,
     authorName: authorName ?? this.authorName,
     authorAvatar: authorAvatar ?? this.authorAvatar,
@@ -201,6 +207,7 @@ class Comment extends Equatable {
     videoDuration,
     videoBlurhash,
     stickerTags,
+    contentWarningTags,
     emojiTags,
     authorName,
     authorAvatar,

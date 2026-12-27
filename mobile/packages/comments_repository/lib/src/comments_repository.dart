@@ -555,6 +555,7 @@ class CommentsRepository {
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
         stickerTags: _stickerTagsOf(sentEvent.tags),
+        contentWarningTags: _contentWarningTagsOf(sentEvent.tags),
         emojiTags: _emojiTagsOf(sentEvent.tags),
       );
 
@@ -1857,6 +1858,7 @@ class CommentsRepository {
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
         stickerTags: _stickerTagsOf(event.tags),
+        contentWarningTags: _contentWarningTagsOf(event.tags),
         emojiTags: _emojiTagsOf(event.tags),
       );
     } on Exception {
@@ -2059,6 +2061,7 @@ class CommentsRepository {
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
         stickerTags: _stickerTagsOf(restComment.tags),
+        contentWarningTags: _contentWarningTagsOf(restComment.tags),
         emojiTags: _emojiTagsOf(restComment.tags),
         authorName: restComment.authorName,
         authorAvatar: restComment.authorAvatar,
@@ -2069,6 +2072,13 @@ class CommentsRepository {
       return null;
     }
   }
+
+  // Keep the wire tags for the same creator-label parser as ordinary videos.
+  static List<List<String>> _contentWarningTagsOf(List<List<String>> tags) => [
+    for (final tag in tags)
+      if (tag case ['content-warning', ...] || ['l', _, 'content-warning', ...])
+        List.unmodifiable(tag),
+  ];
 
   /// The `sticker` tags among [tags], which a video reply keeps so a viewer
   /// can tap its stickers wherever it plays.
