@@ -1418,7 +1418,7 @@
   "authSkipConfirmTitle": "أمر أخير...",
   "authSkipConfirmKeyCreated": "أنت في الداخل! سننشئ مفتاحًا آمنًا يشغّل حسابك في Divine.",
   "authSkipConfirmKeyOnly": "بدون بريد إلكتروني، مفتاحك هو الطريقة الوحيدة ليعرف Divine أن هذا الحساب لك.",
-  "authSkipConfirmRecommendEmail": "احفظ نسخة من مفتاحك. بدونها، ستفقد إمكانية الدخول إلى حسابك إذا فقدت هذا الجهاز أو مسحت بيانات التطبيق أو المتصفح.",
+  "authSkipConfirmRecommendEmail": "يرجى حفظ نسخة من مفتاحك. بدونها، لن يكون الوصول إلى حسابك ممكنًا في حال فقدان هذا الجهاز أو مسح بيانات التطبيق أو المتصفح.",
   "authAddEmailPassword": "إضافة بريد وكلمة مرور",
   "authUseThisDeviceOnly": "استخدم هذا الجهاز فقط",
   "authCompleteRegistration": "أكمل تسجيلك",

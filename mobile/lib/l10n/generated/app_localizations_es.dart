@@ -4260,7 +4260,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Continuar sin correo';
+  String get authUseDivineNoBackup => 'Continuar sin email';
 
   @override
   String get authSkipConfirmTitle => 'Una última cosa...';
@@ -4275,7 +4275,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Guarda una copia de tu clave. Sin ella, perderás el acceso a tu cuenta si pierdes este dispositivo o borras los datos de la app o del navegador.';
+      'Guardá una copia de tu clave. Sin ella, vas a perder el acceso a tu cuenta si perdés este dispositivo o borrás los datos de la app o del navegador.';
 
   @override
   String get authAddEmailPassword => 'Agregar email y contraseña';

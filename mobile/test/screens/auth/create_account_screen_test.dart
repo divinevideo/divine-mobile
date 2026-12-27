@@ -114,6 +114,8 @@ void main() {
   }
 
   group(CreateAccountScreen, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
     testWidgets('records landing registration entry once', (tester) async {
       final analytics = _RecordingRegistrationAnalyticsService();
 
@@ -145,7 +147,6 @@ void main() {
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
-        final l10n = lookupAppLocalizations(const Locale('en'));
         final google = find.text(l10n.authContinueWithGoogle);
         expect(find.byType(AuthTermsNotice), findsOneWidget);
         for (final label in [
@@ -258,7 +259,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.widgetWithText(TextButton, 'Continue without email'),
+          find.widgetWithText(TextButton, l10n.authUseDivineNoBackup),
           findsOneWidget,
         );
         // The identifier has to sit on the node that also announces and
@@ -272,7 +273,7 @@ void main() {
           ),
           isSemantics(
             identifier: SemanticIds.authUseWithoutBackupButton,
-            label: 'Continue without email',
+            label: l10n.authUseDivineNoBackup,
             isButton: true,
             hasTapAction: true,
           ),
@@ -299,7 +300,7 @@ void main() {
 
         final skipButton = find.widgetWithText(
           TextButton,
-          'Continue without email',
+          l10n.authUseDivineNoBackup,
         );
         await tester.ensureVisible(skipButton);
         await tester.pumpAndSettle();
@@ -308,7 +309,7 @@ void main() {
 
         expect(find.text('One last thing...'), findsOneWidget);
         expect(
-          find.textContaining('clear your app or browser data'),
+          find.text(l10n.authSkipConfirmRecommendEmail),
           findsOneWidget,
         );
         verifyNever(() => mockAuthService.createAnonymousAccount());
@@ -347,7 +348,7 @@ void main() {
 
         final skipButton = find.widgetWithText(
           TextButton,
-          'Continue without email',
+          l10n.authUseDivineNoBackup,
         );
         await tester.ensureVisible(skipButton);
         await tester.pumpAndSettle();
@@ -376,10 +377,9 @@ void main() {
         );
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
-        final l10n = lookupAppLocalizations(const Locale('en'));
         final skipButton = find.widgetWithText(
           TextButton,
-          'Continue without email',
+          l10n.authUseDivineNoBackup,
         );
         await tester.ensureVisible(skipButton);
         await tester.tap(skipButton);
@@ -410,7 +410,7 @@ void main() {
 
           final skipButton = find.widgetWithText(
             TextButton,
-            'Continue without email',
+            l10n.authUseDivineNoBackup,
           );
           await tester.ensureVisible(skipButton);
           await tester.pumpAndSettle();
@@ -934,7 +934,6 @@ void main() {
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
-        final l10n = lookupAppLocalizations(const Locale('en'));
         expect(
           find.text(l10n.authCreateAccountMarketingOptIn),
           findsOneWidget,
@@ -946,7 +945,6 @@ void main() {
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
-        final l10n = lookupAppLocalizations(const Locale('en'));
         await tester.tap(find.text(l10n.authCreateAccountMarketingOptIn));
         await tester.pumpAndSettle();
 
@@ -959,7 +957,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final l10n = lookupAppLocalizations(const Locale('en'));
         expect(
           find.text(l10n.authCreateAccountMarketingOptIn),
           findsOneWidget,

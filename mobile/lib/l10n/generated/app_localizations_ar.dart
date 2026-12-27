@@ -4241,7 +4241,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'احفظ نسخة من مفتاحك. بدونها، ستفقد إمكانية الدخول إلى حسابك إذا فقدت هذا الجهاز أو مسحت بيانات التطبيق أو المتصفح.';
+      'يرجى حفظ نسخة من مفتاحك. بدونها، لن يكون الوصول إلى حسابك ممكنًا في حال فقدان هذا الجهاز أو مسح بيانات التطبيق أو المتصفح.';
 
   @override
   String get authAddEmailPassword => 'إضافة بريد وكلمة مرور';
