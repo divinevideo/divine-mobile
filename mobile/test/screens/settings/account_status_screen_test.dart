@@ -316,6 +316,37 @@ void main() {
         expect(find.text(l10n.accountAppealBody), findsNothing);
       });
 
+      testWidgets('the dispute falls back to an appeal email', (tester) async {
+        String? emailSubject;
+        String? emailBody;
+        await _pumpWith(
+          tester,
+          AccountEnforcementKind.banned,
+          category: AccountEnforcementCategory.ageReview,
+          openSupportMessages: () async => false,
+          composeEmail:
+              ({
+                required toEmail,
+                required subject,
+                required body,
+                sharePositionOrigin,
+              }) async {
+                emailSubject = subject;
+                emailBody = body;
+              },
+        );
+
+        await tester.tap(find.text(l10n.supportContactSupport));
+        await tester.pumpAndSettle();
+
+        expect(emailSubject, l10n.supportAppealEmailSubject);
+        expect(
+          emailBody,
+          '${l10n.supportCouldNotOpenMessages}\n\n'
+          '${l10n.supportAppealEmailBody}',
+        );
+      });
+
       testWidgets('points the way back at the kids policy, not Greenlight', (
         tester,
       ) async {
