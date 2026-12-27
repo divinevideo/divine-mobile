@@ -145,7 +145,7 @@ void main() {
       expect(rules().enabled, isEmpty);
     });
 
-    test('account change or erasure during a read prevents a block', () async {
+    test('account change during a read prevents a block', () async {
       final store = rules(
         load: (_) async {
           current = false;
@@ -155,9 +155,23 @@ void main() {
       await store.enable(first, alreadyHandled: {});
       await store.refresh();
       expect(batches, isEmpty);
-      current = true;
+    });
+
+    test('erasure during a read prevents a block and any later save', () async {
+      final response = Completer<Set<String>>();
+      final started = Completer<void>();
+      final store = rules(
+        load: (_) {
+          started.complete();
+          return response.future;
+        },
+      );
+      await store.enable(first, alreadyHandled: {});
+      final pending = store.refresh();
+      await started.future;
       await store.close();
-      await store.refresh();
+      response.complete({next});
+      await pending;
       expect(batches, isEmpty);
       await expectLater(
         store.enable(second, alreadyHandled: {}),

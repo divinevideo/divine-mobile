@@ -701,6 +701,45 @@ void main() {
       },
     );
 
+    testWidgets('one confirmation blocks claimants now and in future', (
+      tester,
+    ) async {
+      final claimants = {_pubkey(2), _pubkey(3)};
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(definition: _definition(), isOwner: false),
+      );
+      when(
+        () => repository.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) async => claimants);
+      when(
+        () => contentBlocklistRepository.blockUsers(any()),
+      ).thenAnswer((_) async => true);
+      final rules = BadgeClaimantRules(
+        owner: _pubkey(5),
+        preferences: createMockSharedPreferences(),
+        blocks: contentBlocklistRepository,
+        isCurrent: () => true,
+        loadClaimants: repository.loadClaimantPubkeys,
+      );
+      await tester.pumpWidget(
+        buildSubject(
+          overrides: [badgeClaimantRulesProvider.overrideWithValue(rules)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.badgeDetailBlockClaimantsAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.badgeAutoBlockTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(l10n.badgeDetailBlockClaimantsConfirm(claimants.length)),
+      );
+      await tester.pumpAndSettle();
+
+      verify(() => contentBlocklistRepository.blockUsers(claimants)).called(1);
+      expect(rules.enabled, {_coordinate});
+    });
+
     testWidgets('fits a long opt-in label on a narrow phone', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 780);

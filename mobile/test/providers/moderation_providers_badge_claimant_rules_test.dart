@@ -1,6 +1,8 @@
 // ABOUTME: Runs badgeClaimantRulesProvider with the real blocklist and storage.
 // ABOUTME: Covers the check the blocklist sync bridge starts for new claimants.
 
+import 'dart:async';
+
 import 'package:badge_repository/badge_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -42,6 +45,7 @@ class _TestNostrSession extends NostrSession {
 void main() {
   group('badgeClaimantRulesProvider', () {
     final owner = testPubkeyFromSeed(1);
+    final alice = testPubkeyFromSeed(2);
     final badge = BadgeCoordinate(
       pubkey: testPubkeyFromSeed(3),
       identifier: 'night-owl',
@@ -101,6 +105,42 @@ void main() {
       container.read(appForegroundProvider.notifier).setForeground(true);
       await pumpEventQueue();
     }
+
+    test('blocks a new claimant when the app returns, once', () async {
+      when(
+        () => badges.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) async => {alice, owner});
+      final rules = container.read(badgeClaimantRulesProvider)!;
+      final blocks = container.read(contentBlocklistRepositoryProvider);
+      await rules.enable(badge, alreadyHandled: const {});
+
+      await returnToApp();
+      verify(() => badges.loadClaimantPubkeys(badge)).called(1);
+      expect(blocks.isBlocked(alice), isTrue);
+      expect(blocks.isBlocked(owner), isFalse);
+
+      await blocks.unblockUser(alice);
+      await returnToApp();
+      expect(blocks.isBlocked(alice), isFalse);
+    });
+
+    test('erasing the account stops a check that is still loading', () async {
+      final response = Completer<Set<String>>();
+      when(
+        () => badges.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) => response.future);
+      final rules = container.read(badgeClaimantRulesProvider)!;
+      await rules.enable(badge, alreadyHandled: const {});
+      await returnToApp();
+      verify(() => badges.loadClaimantPubkeys(badge)).called(1);
+
+      await container.read(accountStateWriteBarrierProvider).stop(owner);
+      response.complete({alice});
+      await pumpEventQueue();
+
+      final blocks = container.read(contentBlocklistRepositoryProvider);
+      expect(blocks.isBlocked(alice), isFalse);
+    });
 
     test('reports a failed check under its own name', () async {
       when(() => badges.loadClaimantPubkeys(any())).thenThrow(TypeError());

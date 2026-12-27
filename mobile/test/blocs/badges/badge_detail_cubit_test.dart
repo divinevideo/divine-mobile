@@ -478,6 +478,46 @@ void main() {
         );
       });
 
+      test(
+        'opting in blocks current claimants and respects an unblock',
+        () async {
+          final bob = testPubkeyFromSeed(3);
+          when(
+            () => contentBlocklistRepository.dmHiddenPubkeysForAccount(any()),
+          ).thenReturn(const <String>{});
+          when(
+            () => contentBlocklistRepository.blockUsers(any()),
+          ).thenAnswer((_) async => true);
+          when(
+            () => repository.loadClaimantPubkeys(any()),
+          ).thenAnswer((_) async => {alice, bob});
+          final cubit = buildCubit(claimantRules: rules);
+          addTearDown(cubit.close);
+
+          await cubit.blockClaimants({alice}, includeFuture: true);
+          verify(() => contentBlocklistRepository.blockUsers({alice}))
+              .called(1);
+          expect(cubit.ruleEnabled, isTrue);
+
+          // Nobody is hidden, as if Alice was unblocked by hand. Bob is new.
+          await rules.refresh();
+          verify(() => contentBlocklistRepository.blockUsers({bob})).called(1);
+        },
+      );
+
+      test('blocking current claimants alone turns no rule on', () async {
+        when(
+          () => contentBlocklistRepository.blockUsers(any()),
+        ).thenAnswer((_) async => true);
+        final cubit = buildCubit(claimantRules: rules);
+        addTearDown(cubit.close);
+
+        await cubit.blockClaimants({alice});
+
+        verify(() => contentBlocklistRepository.blockUsers({alice})).called(1);
+        expect(rules.enabled, isEmpty);
+      });
+
       blocTest<BadgeDetailCubit, BadgeDetailState>(
         'an account change while blocking is not reported as a crash',
         setUp: () {
