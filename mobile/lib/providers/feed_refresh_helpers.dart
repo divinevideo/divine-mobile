@@ -44,13 +44,7 @@ Future<void> staleWhileRevalidate({
     if (currentState != null) {
       setState(
         AsyncData(
-          // Refresh can supersede an in-flight page. Its discarded result
-          // cannot clear the old loading flag, so leave pagination retryable.
-          currentState.copyWith(
-            isRefreshing: false,
-            isLoadingMore: false,
-            error: e.toString(),
-          ),
+          currentState.copyWith(isRefreshing: false, error: e.toString()),
         ),
       );
       return;

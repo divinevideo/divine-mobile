@@ -175,7 +175,9 @@ class ForYouFeed extends _$ForYouFeed {
   Future<void> loadMore() async {
     final currentState = await future;
 
-    if (!ref.mounted || currentState.isLoadingMore) {
+    if (!ref.mounted ||
+        currentState.isLoadingMore ||
+        currentState.isRefreshing) {
       return;
     }
 
@@ -268,7 +270,10 @@ class ForYouFeed extends _$ForYouFeed {
     // the previous account's feed, which staleWhileRevalidate captured upfront.
     final viewer = ref.read(authServiceProvider).currentPublicKeyHex;
     await staleWhileRevalidate(
-      getCurrentState: () => state,
+      // The new generation discards the pending page. Do not restore its
+      // loading flag if the refresh fails.
+      getCurrentState: () =>
+          state.whenData((feed) => feed.copyWith(isLoadingMore: false)),
       isMounted: () =>
           ref.mounted &&
           ref.read(authServiceProvider).currentPublicKeyHex == viewer,

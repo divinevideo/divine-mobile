@@ -166,11 +166,16 @@ void main() {
         final requests = <String?>[];
         final pageStarted = Completer<void>();
         final pendingPage = Completer<HomeFeedResult>();
+        final refreshStarted = Completer<void>();
+        final refresh = Completer<HomeFeedResult>();
         final harness = await _FeedHarness.start(
           recommend: (viewer, cursor) async {
             requests.add(cursor);
             if (requests.length == 1) return _page(viewer, next: 'next');
-            if (cursor == null) throw Exception('offline');
+            if (cursor == null) {
+              refreshStarted.complete();
+              return refresh.future;
+            }
             if (!pageStarted.isCompleted) {
               pageStarted.complete();
               return pendingPage.future;
@@ -183,7 +188,12 @@ void main() {
 
         final loading = harness.feed.loadMore();
         await pageStarted.future;
-        await harness.feed.refresh();
+        final refreshing = harness.feed.refresh();
+        await refreshStarted.future;
+        await harness.feed.loadMore();
+        expect(requests, [null, 'next', null]);
+        refresh.completeError(Exception('offline'));
+        await refreshing;
         pendingPage.complete(_page(_accountA, number: 3));
         await loading;
 

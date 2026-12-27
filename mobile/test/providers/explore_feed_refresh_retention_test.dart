@@ -389,6 +389,67 @@ void main() {
     );
 
     test(
+      'popular videos keeps a pending page active after a failed refresh',
+      () async {
+        final pageStarted = Completer<void>();
+        final pendingPage = Completer<PopularVideosPage>();
+        final cursors = <String?>[];
+        when(
+          () => mockVideosRepository.getPopularVideosPage(
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            variant: any(named: 'variant'),
+            skipCache: any(named: 'skipCache'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((invocation) async {
+          final cursor = invocation.namedArguments[#cursor] as String?;
+          cursors.add(cursor);
+          if (invocation.namedArguments[#skipCache] == true) {
+            throw StateError('offline');
+          }
+          if (cursor == null) {
+            return _popularPage([_video('first')], nextCursor: 'next');
+          }
+          if (pageStarted.isCompleted) {
+            throw StateError('duplicate page request');
+          }
+          pageStarted.complete();
+          return pendingPage.future;
+        });
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+            appReadyProvider.overrideWithValue(true),
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              mockBlocklistRepository,
+            ),
+            videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+            nostrServiceProvider.overrideWithValue(mockNostrClient),
+          ],
+        );
+        addTearDown(container.dispose);
+        await container.read(popularVideosFeedProvider.future);
+        final feed = container.read(popularVideosFeedProvider.notifier);
+        final loading = feed.loadMore();
+        await pageStarted.future;
+        await feed.refresh();
+        final retained = container.read(popularVideosFeedProvider).requireValue;
+        expect(retained.error, contains('offline'));
+        expect(retained.isLoadingMore, isTrue);
+        await feed.loadMore();
+        pendingPage.complete(_popularPage([_video('second')], hasMore: false));
+        await loading;
+        final result = container.read(popularVideosFeedProvider).requireValue;
+        expect(result.videos.map((video) => video.id), ['first', 'second']);
+        expect(result.isLoadingMore, isFalse);
+        expect(cursors, [null, 'next', null]);
+      },
+    );
+
+    test(
       'popular videos load more uses opaque cursor and filters duplicates',
       () async {
         final initialRawVideos = [

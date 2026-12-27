@@ -82,7 +82,7 @@ void main() {
         final errorState = states[1].asData!.value;
         expect(errorState.videos.map((v) => v.id), ['existing']);
         expect(errorState.isRefreshing, isFalse);
-        expect(errorState.isLoadingMore, isFalse);
+        expect(errorState.isLoadingMore, isTrue);
         expect(errorState.hasMoreContent, isTrue);
         expect(errorState.error, contains('network error'));
       },
