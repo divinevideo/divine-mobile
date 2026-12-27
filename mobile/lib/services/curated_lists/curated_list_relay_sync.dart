@@ -254,7 +254,7 @@ extension _CuratedListRelaySync on CuratedListService {
       final scopedId = dTag == null ? null : '${event.pubkey}:$dTag';
       final hadSuperseded =
           scopedId != null &&
-          _supersededAcceptedPublicationCreatedAt.containsKey(scopedId);
+          _supersededAcceptedPublications.containsKey(scopedId);
       final outcome = await _processListEvent(
         event,
         isCurrentRead: isCurrentRead,
@@ -272,9 +272,7 @@ extension _CuratedListRelaySync on CuratedListService {
           if (scopedId != null) {
             inlineScopedIds.add(scopedId);
             if (hadSuperseded &&
-                !_supersededAcceptedPublicationCreatedAt.containsKey(
-                  scopedId,
-                )) {
+                !_supersededAcceptedPublications.containsKey(scopedId)) {
               inlineSupersededScopedIds.add(scopedId);
             }
           }
@@ -285,20 +283,25 @@ extension _CuratedListRelaySync on CuratedListService {
     if (!isCurrentRead() || owner == null || !_isCurrent(owner)) return false;
     if (inlineEvents.isEmpty) return true;
 
-    // Reattach minimal owner recovery after inline relay replacement, then
-    // store it.
+    // Reattach minimal owner recovery synchronously before persisting, then
+    // retire superseded recovery visibility only after durable cache save.
+    final supersededRowsToCommit = <CuratedList>[];
     for (var i = 0; i < _lists.length; i++) {
       final scopedId = _lists[i].authorScopedId;
       if (inlineScopedIds.contains(scopedId)) {
+        final recovered = _recovery.recover(_lists[i], owner);
+        _lists[i] = recovered;
         if (inlineSupersededScopedIds.contains(scopedId)) {
-          await _recovery.visibilityCommitted(owner, _lists[i].id, _lists[i]);
-          if (!isCurrentRead() || !_isCurrent(owner)) return false;
+          supersededRowsToCommit.add(recovered);
         }
-        _lists[i] = _recovery.recover(_lists[i], owner);
       }
     }
     if (!await _saveLists() || !isCurrentRead() || !_isCurrent(owner)) {
       return false;
+    }
+    for (final persistedRow in supersededRowsToCommit) {
+      await _recovery.visibilityCommitted(owner, persistedRow.id, persistedRow);
+      if (!isCurrentRead() || !_isCurrent(owner)) return false;
     }
     await _relayEvidence.reconciled(inlineEvents);
     return isCurrentRead() && _isCurrent(owner);
@@ -385,36 +388,41 @@ extension _CuratedListRelaySync on CuratedListService {
                   !_isCurrent(owner)) {
                 return _RelayEventProcessOutcome.failed;
               }
-              final hadSupersededPublication =
-                  _supersededAcceptedPublicationCreatedAt.containsKey(
-                    decoded.authorScopedId,
-                  );
+              final hadSupersededPublication = _supersededAcceptedPublications
+                  .containsKey(decoded.authorScopedId);
               if (!_mergeDecodedListEvent(event, decoded, unsealedItemTags)) {
                 return _RelayEventProcessOutcome.skipped;
               }
+              final supersededConsumed =
+                  hadSupersededPublication &&
+                  !_supersededAcceptedPublications.containsKey(
+                    decoded.authorScopedId,
+                  );
+              CuratedList? persistedSupersededRow;
               final idx = _lists.indexWhere(
                 (row) => row.authorScopedId == decoded.authorScopedId,
               );
               if (idx != -1) {
-                if (hadSupersededPublication &&
-                    !_supersededAcceptedPublicationCreatedAt.containsKey(
-                      decoded.authorScopedId,
-                    )) {
-                  await _recovery.visibilityCommitted(
-                    owner,
-                    decoded.id,
-                    _lists[idx],
-                  );
-                  if (!isCurrentRead() || !_isCurrent(owner)) {
-                    return _RelayEventProcessOutcome.failed;
-                  }
+                final recovered = _recovery.recover(_lists[idx], owner);
+                _lists[idx] = recovered;
+                if (supersededConsumed) {
+                  persistedSupersededRow = recovered;
                 }
-                _lists[idx] = _recovery.recover(_lists[idx], owner);
               }
               if (!await _saveLists() ||
                   !isCurrentRead() ||
                   !_isCurrent(owner)) {
                 return _RelayEventProcessOutcome.failed;
+              }
+              if (persistedSupersededRow != null) {
+                await _recovery.visibilityCommitted(
+                  owner,
+                  persistedSupersededRow.id,
+                  persistedSupersededRow,
+                );
+                if (!isCurrentRead() || !_isCurrent(owner)) {
+                  return _RelayEventProcessOutcome.failed;
+                }
               }
               await _relayEvidence.reconciled([event]);
               return isCurrentRead() && _isCurrent(owner)
@@ -455,11 +463,23 @@ extension _CuratedListRelaySync on CuratedListService {
         _ignoredStaleRevision(existing, decoded, event, unsealedItemTags)) {
       return true;
     }
-    final supersededAt = existing == null
+    final superseded = existing == null
         ? null
-        : _supersededAcceptedPublicationCreatedAt[existing.authorScopedId];
+        : _supersededAcceptedPublications[existing.authorScopedId];
+    final matchesSupersededTarget =
+        superseded != null &&
+        (superseded.competingEventId == null ||
+            superseded.competingEventId == event.id);
     final supersededByIncoming =
-        supersededAt != null && event.createdAt >= supersededAt;
+        matchesSupersededTarget && event.createdAt >= superseded.createdAt;
+    void consumeSupersededIfMatched() {
+      if (existing != null &&
+          superseded != null &&
+          (matchesSupersededTarget || event.createdAt > superseded.createdAt)) {
+        _supersededAcceptedPublications.remove(existing.authorScopedId);
+      }
+    }
+
     if (existing != null && existing.localEditDraft != null) {
       final target = _inFlightListTargets[existing.authorScopedId];
       final confirmsTarget =
@@ -505,11 +525,7 @@ extension _CuratedListRelaySync on CuratedListService {
                     existing.nostrEventId!,
                 }.toList(),
               );
-        if (supersededByIncoming) {
-          _supersededAcceptedPublicationCreatedAt.remove(
-            existing.authorScopedId,
-          );
-        }
+        consumeSupersededIfMatched();
         _warnRelayConflict(existing, event);
         _restoreList(retained.copyWith(hasRelayConflict: true));
         return true;
@@ -522,11 +538,10 @@ extension _CuratedListRelaySync on CuratedListService {
                     merged.localEditDraft!.desired,
                   ) ==
                   null)) {
+        consumeSupersededIfMatched();
         return false;
       }
-      if (supersededByIncoming) {
-        _supersededAcceptedPublicationCreatedAt.remove(existing.authorScopedId);
-      }
+      consumeSupersededIfMatched();
       _publishClock.observe(decoded);
       _restoreList(
         merged
@@ -553,13 +568,12 @@ extension _CuratedListRelaySync on CuratedListService {
               _inFlightListPublications.contains(existing.authorScopedId) ||
               supersededByIncoming,
         )) {
+      consumeSupersededIfMatched();
       _warnRelayConflict(existing, event);
       _restoreList(existing.copyWith(hasRelayConflict: true));
       return true;
     }
-    if (existing != null && supersededByIncoming) {
-      _supersededAcceptedPublicationCreatedAt.remove(existing.authorScopedId);
-    }
+    consumeSupersededIfMatched();
     if (!_relayEvidence.decoded(event, unsealedItemTags)) return false;
     if (decoded.id == CuratedListService.defaultListId &&
         !_defaultAuthority.hasReadableRevision(event)) {

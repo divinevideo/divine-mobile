@@ -288,7 +288,7 @@ class CuratedListPublisher {
       // Only minimal captured evidence can outlive the cache's account lease.
       if (!_owns(owner)) return false;
       if (!_isCommittedPublicationAuthorized(target, event.id)) {
-        _onPublicationSuperseded?.call(target, event);
+        if (relayAccepted) _onPublicationSuperseded?.call(target, event);
         return false;
       }
       current = _findList(target.authorScopedId);
@@ -359,14 +359,12 @@ class CuratedListPublisher {
         pendingPlaintextEventIds: plaintextIds.toList(growable: false),
       );
       if (!_isCommittedPublicationAuthorized(target, event.id)) {
-        _onPublicationSuperseded?.call(target, event);
+        if (relayAccepted) _onPublicationSuperseded?.call(target, event);
         return false;
       }
-      if (!await _persistList(current, committed) || !_owns(owner)) {
-        return false;
-      }
-      if (!_isCommittedPublicationAuthorized(target, event.id)) {
-        _onPublicationSuperseded?.call(target, event);
+      if (!await _persistList(current, committed) ||
+          !_owns(owner) ||
+          !_isCommittedPublicationAuthorized(target, event.id)) {
         return false;
       }
       if (!await _recovery.visibilityCommitted(
@@ -374,11 +372,8 @@ class CuratedListPublisher {
             committed.id,
             committed,
           ) ||
-          !_owns(owner)) {
-        return false;
-      }
-      if (!_isCommittedPublicationAuthorized(target, event.id)) {
-        _onPublicationSuperseded?.call(target, event);
+          !_owns(owner) ||
+          !_isCommittedPublicationAuthorized(target, event.id)) {
         return false;
       }
       // Failure of advisory redaction does not undo an accepted replacement.

@@ -88,7 +88,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
               );
               return cancelled;
             }
-            _supersededAcceptedPublicationCreatedAt.remove(laneId);
+            _supersededAcceptedPublications.remove(laneId);
             return await operation(laneId);
           } finally {
             _offlineListOperations.remove(listId);
@@ -329,6 +329,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     return _sessionLease.runListOperation<bool>(
       original.authorScopedId,
       () async {
+        _supersededAcceptedPublications.remove(original.authorScopedId);
         final current = getListById(original.authorScopedId);
         if (current == null ||
             current != original ||
