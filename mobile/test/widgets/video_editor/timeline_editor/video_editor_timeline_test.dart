@@ -30,6 +30,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_controls.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_layer_multi_select_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_clip_strip.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_overlay_strip.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline.dart';
@@ -527,6 +528,99 @@ void main() {
           expect(find.text(l10n.videoEditorTimelineLabel), findsNothing);
           expect(find.text(l10n.videoActionEdit), findsOneWidget);
           expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets(
+        'layer multi-select keeps full tracks and controls in quick mode',
+        (tester) async {
+          final main = VideoEditorMainBloc(startWithQuickTools: true);
+          final overlay = TimelineOverlayBloc();
+          addTearDown(main.close);
+          addTearDown(overlay.close);
+          final layerA = TextLayer(text: 'A');
+          final layerB = TextLayer(text: 'B');
+          overlay.add(
+            TimelineOverlayItemsUpdate(
+              layers: [layerA, layerB],
+              filters: const [],
+              audioTracks: const [],
+              totalVideoDuration: const Duration(seconds: 5),
+            ),
+          );
+          await tester.pumpWidget(
+            buildWidget(
+              mainBloc: main,
+              overlayBloc: overlay,
+              clipState: ClipEditorState(clips: [_createTestClip(id: 'a')]),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(find.text(l10n.videoEditorTimelineLabel), findsOneWidget);
+
+          overlay.add(TimelineOverlayLayerMultiSelectStarted(layerA.id));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.videoEditorTimelineLabel), findsNothing);
+          expect(
+            find.byType(TimelineLayerMultiSelectControls),
+            findsOneWidget,
+          );
+          expect(
+            tester.getSize(find.byType(AnimatedContainer).first).height,
+            TimelineConstants.height,
+          );
+
+          overlay.add(const TimelineOverlayLayerMultiSelectCancelled());
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.videoEditorTimelineLabel), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'dragging an overlay strip keeps full timeline height in quick mode',
+        (tester) async {
+          final main = VideoEditorMainBloc(startWithQuickTools: true);
+          final overlay = TimelineOverlayBloc();
+          addTearDown(main.close);
+          addTearDown(overlay.close);
+          final layer = TextLayer(text: 'Drag me');
+          overlay.add(
+            TimelineOverlayItemsUpdate(
+              layers: [layer],
+              filters: const [],
+              audioTracks: const [],
+              totalVideoDuration: const Duration(seconds: 5),
+            ),
+          );
+          await tester.pumpWidget(
+            buildWidget(
+              mainBloc: main,
+              overlayBloc: overlay,
+              clipState: ClipEditorState(clips: [_createTestClip(id: 'a')]),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          overlay
+            ..add(TimelineOverlayItemSelected(layer.id))
+            ..add(const TimelineOverlayItemSelected(null))
+            ..add(TimelineOverlayDragStarted(layer.id));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.videoEditorTimelineLabel), findsNothing);
+          expect(
+            tester.getSize(find.byType(AnimatedContainer).first).height,
+            TimelineConstants.height,
+          );
+
+          overlay.add(const TimelineOverlayDragEnded());
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.videoEditorTimelineLabel), findsOneWidget);
         },
       );
 

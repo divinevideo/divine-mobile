@@ -274,6 +274,12 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     final hasSelectedOverlay = context.select(
       (TimelineOverlayBloc b) => b.state.selectedItemId != null,
     );
+    final isOverlayInteractionActive = context.select(
+      (TimelineOverlayBloc b) =>
+          b.state.isLayerMultiSelectMode ||
+          b.state.draggingItemId != null ||
+          b.state.trimmingItemId != null,
+    );
 
     final isTimelineHiddenByUser = context.select(
       (VideoEditorMainBloc b) => b.state.isTimelineHiddenByUser,
@@ -308,6 +314,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
         ) &&
         !isEditing &&
         !hasSelectedOverlay &&
+        !isOverlayInteractionActive &&
         !isMultiSelectMode &&
         !isMarkerMode &&
         !hasLoopSuggestion;
