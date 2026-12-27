@@ -104,14 +104,15 @@ long viewers waited before leaving; the share of `played` samples with a
 
 **Stalls are measured on Android and iOS; iOS samples carry them in builds that
 include #12579.** `stall_count` and `stall_ms` count the episodes in which the
-player reported buffering after playback had started, including the wait after a
-seek and the restart of each lap of a looping video from another host's HLS,
-which Android loops by seeking; the start-up wait before playback first moves is
-not a stall. Up to the first frame that wait is in `ttff_ms`; after it, a wait
-reported as buffering is only in `active_ms`. Builds before #12579 counted from
-the first playing report on, so the Android numbers can drop slightly with that
-change. Older iOS samples leave both metrics out rather than report zero, and in
-builds before #11439 their `watched_ms` includes the waits for data.
+player reported buffering after playback had started, including, on Android, the
+wait after every seek and the restart of each lap of a looping video from
+another host's HLS, which it loops by seeking. On iOS a seek counts only when
+its data is late. The start-up wait before playback first moves is not a stall.
+Up to the first frame that wait is in `ttff_ms`; after it, a wait reported as
+buffering is only in `active_ms`. Builds before #12579 counted from the first
+playing report on, so the Android numbers can drop slightly with that change.
+Older iOS samples leave both metrics out rather than report zero, and in builds
+before #11439 their `watched_ms` includes the waits for data.
 
 **Compare each platform's stalls with its own.** On iOS a streamed MP4, the
 feed's main source, does not wait for its data: its clock runs on while the
