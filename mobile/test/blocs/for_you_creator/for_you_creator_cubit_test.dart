@@ -33,6 +33,22 @@ void main() {
 
     for (final reduced in [false, true]) {
       blocTest<ForYouCreatorCubit, ForYouCreatorState>(
+        'changes the choice "reduced: $reduced" once it is saved',
+        setUp: () {
+          when(() => preferences.contains(creator)).thenReturn(reduced);
+          when(
+            () => preferences.setReduced(creator, reduced: !reduced),
+          ).thenAnswer((_) async {});
+        },
+        build: () => ForYouCreatorCubit(preferences, creator),
+        act: (cubit) => cubit.toggle(),
+        expect: () => [
+          (reduced: reduced, saving: true, failed: false),
+          (reduced: !reduced, saving: false, failed: false),
+        ],
+      );
+
+      blocTest<ForYouCreatorCubit, ForYouCreatorState>(
         'keeps the choice "reduced: $reduced" and reports a failed save',
         setUp: () {
           when(() => preferences.contains(creator)).thenReturn(reduced);

@@ -263,7 +263,10 @@ void main() {
           'creator-a',
         ]);
 
-        await service.clearUserSpecificData(isIdentityChange: true);
+        await service.clearUserSpecificData(
+          isIdentityChange: true,
+          userPubkey: owner,
+        );
 
         expect(
           prefs.getStringList(ForYouCreatorPreferences.storageKey(owner)),

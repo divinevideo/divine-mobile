@@ -31,6 +31,7 @@ import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/services/auth_service.dart'
     show AuthService, AuthState;
 import 'package:openvine/services/classics_warmup.dart';
@@ -42,6 +43,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/feed_bloc_test_helper.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockBadgeNostrClient extends Mock implements NostrClient {}
 
@@ -461,6 +463,58 @@ void main() {
         await pumpEventQueue();
         expect(bloc.state.videos, [...prefix, next.first]);
         expect(bloc.state.hasMore, isFalse);
+      });
+
+      test('leaves the Following feed as it is', () async {
+        final viewer = testPubkeyFromSeed(1);
+        final creator = testPubkeyFromSeed(2);
+        SharedPreferences.setMockInitialValues({
+          ForYouCreatorPreferences.storageKey(viewer): [creator],
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final videos = [
+          for (var i = 1; i <= 4; i++)
+            createTestVideo(
+              i.toString() * 64,
+              pubkey: creator,
+              createdAt: 1000 - i,
+            ),
+        ];
+        when(() => mockFollowRepository.followingPubkeys).thenReturn([creator]);
+        when(
+          () => mockVideosRepository.getHomeFeedVideos(
+            authors: any(named: 'authors'),
+            videoRefs: any(named: 'videoRefs'),
+            userPubkey: any(named: 'userPubkey'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer(
+          (call) async => switch (call.namedArguments[#cursor]) {
+            null => HomeFeedResult(
+              videos: videos.sublist(0, 2),
+              hasMore: true,
+              paginationCursor: 'page-2',
+            ),
+            _ => HomeFeedResult(videos: videos.sublist(2), hasMore: false),
+          },
+        );
+        final bloc = VideoFeedBloc(
+          videosRepository: mockVideosRepository,
+          followRepository: mockFollowRepository,
+          curatedListRepository: mockCuratedListRepository,
+          userPubkey: viewer,
+          sharedPreferences: prefs,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoFeedStarted(mode: FeedMode.following));
+        await pumpEventQueue();
+        expect(bloc.state.videos, videos.sublist(0, 2));
+
+        bloc.add(const VideoFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(bloc.state.videos, videos);
       });
     });
 

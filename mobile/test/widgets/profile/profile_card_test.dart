@@ -40,6 +40,7 @@ import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
+import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
 import 'package:openvine/widgets/profile/profile_badge_chip.dart';
 import 'package:openvine/widgets/profile/profile_card.dart';
 import 'package:openvine/widgets/profile/profile_card_expansion.dart';
@@ -1415,6 +1416,29 @@ void main() {
         expect(forYouRow, findsOneWidget);
         expect(tester.getTopLeft(blockRow), blockRowPlace);
       });
+
+      for (final (name, isVanished, canTarget) in [
+        ('a deleted account', true, true),
+        ('someone who blocked the viewer', false, false),
+      ]) {
+        testWidgets('offers no For You choice about $name', (tester) async {
+          stubBadges(viewerHasBadges: false);
+          stubBlocklist();
+          stubProfile();
+          await openCard(
+            tester,
+            isVanished: isVanished,
+            overrides: [
+              canTargetUserProvider(_author).overrideWithValue(canTarget),
+            ],
+          );
+
+          await openMenu(tester);
+
+          expect(find.byType(MoreSheetMenu), findsOneWidget);
+          expect(find.text(_l10n.profileShowLessForYou), findsNothing);
+        });
+      }
 
       testWidgets('swiping the menu up opens nothing', (tester) async {
         stubBadges(viewerHasBadges: false);

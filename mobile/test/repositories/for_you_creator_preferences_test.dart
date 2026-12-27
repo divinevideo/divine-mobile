@@ -1,10 +1,11 @@
 // ABOUTME: Tests the stored choice of creators to show less in For You.
-// ABOUTME: Covers writes that the platform refuses or that fail.
+// ABOUTME: Covers refused and failed writes, and the videos kept on a page.
 
 import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart';
 import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
@@ -65,6 +66,19 @@ void main() {
     });
 
     group('setReduced', () {
+      test('changes only the choice about this creator', () async {
+        await preferences.setReduced(creator, reduced: true);
+        await preferences.setReduced(otherCreator, reduced: true);
+
+        expect(preferences.contains(creator), isTrue);
+        expect(preferences.contains(otherCreator), isTrue);
+
+        await preferences.setReduced(creator, reduced: false);
+
+        expect(preferences.contains(creator), isFalse);
+        expect(preferences.contains(otherCreator), isTrue);
+      });
+
       test('keeps the previous choices when the write is refused', () async {
         await preferences.setReduced(creator, reduced: true);
         store.writeToDisk = () => false;
@@ -130,6 +144,31 @@ void main() {
         );
 
         expect(preferences.contains(viewer), isFalse);
+      });
+    });
+
+    group('applyToPage', () {
+      VideoEvent video(String id, {required String by}) => VideoEvent(
+        id: id,
+        pubkey: by,
+        createdAt: 1,
+        content: '',
+        timestamp: DateTime.fromMillisecondsSinceEpoch(1000),
+      );
+
+      test('counts the videos of each chosen creator separately', () async {
+        await preferences.setReduced(creator, reduced: true);
+        await preferences.setReduced(otherCreator, reduced: true);
+        final page = [
+          for (var i = 1; i <= 4; i++) ...[
+            video('a$i', by: creator),
+            video('b$i', by: otherCreator),
+          ],
+        ];
+
+        final kept = ForYouCreatorPreferences.applyToPage(page, prefs, viewer);
+
+        expect(kept.map((video) => video.id), ['a1', 'b1', 'a4', 'b4']);
       });
     });
   });

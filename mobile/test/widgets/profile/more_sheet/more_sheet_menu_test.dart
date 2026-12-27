@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -142,6 +143,22 @@ void main() {
       );
       expect(find.text(l10n.profileShowLessForYou), findsNothing);
       expect(find.text(l10n.profileRestoreForYou), findsNothing);
+    });
+
+    testWidgets('omits recommendation controls for the moderation account', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        testProviderScope(
+          nostrSession: NostrSessionReadiness.identityKnown(
+            pubkey: testPubkeyFromSeed(1),
+          ),
+          child: buildSubject(forYouCreator: kModerationPubkeyHex),
+        ),
+      );
+
+      expect(find.byType(MoreSheetMenu), findsOneWidget);
+      expect(find.text(l10n.profileShowLessForYou), findsNothing);
     });
 
     testWidgets('renders copy and block actions in default state', (
