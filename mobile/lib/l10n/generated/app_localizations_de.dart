@@ -6349,6 +6349,37 @@ class AppLocalizationsDe extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Lass andere diese Serie sehen';
 
   @override
+  String get seriesSaveVideoAction => 'Als ein Video speichern';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Alle deine Folgen hintereinander, in einem Video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Gerade sind nur $available von $total Folgen verfügbar. Die anderen fehlen im Video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Folgen werden heruntergeladen: $done von $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Deine Folgen werden zusammengefügt';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Lass Divine offen, bis es fertig ist.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Es konnten nicht alle Folgen heruntergeladen werden. Prüf deine Verbindung und versuch es noch mal.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Deine Serie konnte nicht als ein Video gespeichert werden. Versuch es noch mal.';
+
+  @override
   String get seriesDeleteAction => 'Serie löschen';
 
   @override
@@ -12175,8 +12206,34 @@ class AppLocalizationsDe extends AppLocalizations {
       'Text, der diesen Style schon nutzt, behält seinen Look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Gespeicherte Effekt-Styles';
+  String get videoEditorEffectStylesTitle => 'Effekt-Styles';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Fertig gemischt';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Heimvideo';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Stummfilm';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Tagtraum';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Sommerabend';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Clubnacht';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neonregen';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Geisterstunde';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Comic-Action';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13954,6 +14011,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Skalieren von';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Loop';
 
   @override
@@ -15518,6 +15578,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get badgeDetailMadeBy => 'Gemacht von';
+
+  @override
+  String get badgeDetailWatchSeriesAction => 'Highlight-Serie ansehen';
 
   @override
   String get badgeDetailRecipientsTitle => 'Vergeben an';
@@ -17581,6 +17644,23 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Poste deinen npub in deinem Konto und füge dann den Link zu diesem Post ein.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'Dein npub';

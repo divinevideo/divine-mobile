@@ -6328,6 +6328,37 @@ class AppLocalizationsBg extends AppLocalizations {
       'Позволи на другите да виждат тази поредица';
 
   @override
+  String get seriesSaveVideoAction => 'Запази като едно видео';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Всичките ти епизоди един след друг, в едно видео.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Налични епизоди в момента: $available от $total. Останалите няма да са във видеото.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Изтегляне на епизодите: $done от $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Епизодите ти се обединяват';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Дръж Divine отворен, докато приключи.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Не всички епизоди можаха да се изтеглят. Провери връзката си и опитай пак.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Поредицата не можа да се запази като едно видео. Опитай пак.';
+
+  @override
   String get seriesDeleteAction => 'Изтрий поредицата';
 
   @override
@@ -12127,8 +12158,34 @@ class AppLocalizationsBg extends AppLocalizations {
       'Текстът, който вече използва този стил, запазва вида си.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Запазени стилове с ефекти';
+  String get videoEditorEffectStylesTitle => 'Стилове с ефекти';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Готови';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Домашно видео';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Ням филм';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Блян';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Лятна вечер';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Клубна нощ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Неонов дъжд';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Призрачна нощ';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Комиксов екшън';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13906,6 +13963,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Мащаб от';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Зум';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Цикъл';
 
   @override
@@ -15471,6 +15531,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get badgeDetailMadeBy => 'Създаден от';
+
+  @override
+  String get badgeDetailWatchSeriesAction =>
+      'Гледай поредицата с най-добрите моменти';
 
   @override
   String get badgeDetailRecipientsTitle => 'Раздаден на';
@@ -17534,6 +17598,23 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Публикувай своя npub в профила си и после постави линка към публикацията.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'Твоят npub';

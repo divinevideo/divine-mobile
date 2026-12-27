@@ -183,7 +183,8 @@ abstract final class RoutePaths {
   static String renameGroupForId(String id) => '${conversationForId(id)}/name';
 
   /// A curated list at the web's address, `/list/{pubkey}/{listId}`. With
-  /// [play], the list opens playing the video at that position in the list.
+  /// [play], the list opens playing the video at that position in the list as
+  /// stored, which is not the order a regular list is shown in.
   static String curatedListByAuthorFor({
     required String pubkey,
     required String listId,

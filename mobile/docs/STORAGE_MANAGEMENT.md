@@ -63,11 +63,12 @@ Removes:
 - the transition previews under the documents directory:
   `transition_seams/` and `transition_frames/`.
 
-Leaves alone: a temp render that is the input of a pending upload (protected
-by path); everything else under the documents directory; Application Support;
-the database; preferences. The **Cache** figure is exactly the set this
-action and Remove leftover files delete, so it goes to zero afterwards unless
-something is protected.
+Leaves alone: a temp render that is the input of an unfinished upload of any
+account (protected by path), and every temp render directly under the temporary
+directory when the upload list cannot be read; everything else under the
+documents directory; Application Support; the database; preferences. The
+**Cache** figure is exactly the set this action and Remove leftover files
+delete, so it goes to zero afterwards unless something is protected.
 
 ### Remove leftover files
 
@@ -97,9 +98,13 @@ A file is removed when **all** of these hold:
    covers the rendered file, both thumbnails and the layer manifest (the
    media of detached clips and the full-size animated stickers,
    `animated_sticker_*.webp`).
-5. No pending upload names it as its video or thumbnail (matched by basename,
-   because iOS moves the container on update and the upload stored the old
-   absolute path).
+5. No unfinished upload of any account names it as its video or thumbnail
+   (matched by basename, because iOS moves the container on update and the
+   upload stored the old absolute path). A failed upload counts as unfinished.
+   When the upload list cannot be read, nothing is removed. It rarely comes to
+   that: when the list does not open, for any reason and not only damage,
+   `UploadInitializationHelper` deletes it and starts an empty one, which
+   protects nothing. The list counts as unreadable only when that fails too.
 6. It was last modified more than `StorageManagementService.orphanGraceAge`
    ago (one hour, the same as `TempRenderJanitor.staleRenderAge`). A render
    writes its output before any row exists for it, and the camera holds a
@@ -274,7 +279,8 @@ Independent of the screen, these sweeps run on their own:
 
 - `TempRenderJanitor.deleteStaleTempRenders` — called before a new watermark
   render and before a merged upload render, for that pattern only, older than
-  one hour, never a pending upload's input.
+  one hour, never the input of any account's unfinished upload. When the upload
+  list cannot be read, the merged renders stay.
 - `C2paDebrisJanitor` — at startup, deletes from the documents and temporary
   directories, when older than one hour: *empty* `c2pa_signed_*.mp4` files
   left by failed signs, and the unsigned originals builds up to 1.0.19 renamed

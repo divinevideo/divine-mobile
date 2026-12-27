@@ -6221,6 +6221,37 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Cho người khác xem loạt video này';
 
   @override
+  String get seriesSaveVideoAction => 'Lưu thành một video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Tất cả các tập của bạn nối tiếp nhau, trong một video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Hiện chỉ có $available/$total tập khả dụng. Các tập còn lại sẽ không có trong video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Đang tải các tập xuống: $done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Đang ghép các tập của bạn';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Hãy để Divine mở cho đến khi xong.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Không thể tải xuống tất cả các tập. Hãy kiểm tra kết nối rồi thử lại.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Không thể lưu loạt video của bạn thành một video. Hãy thử lại.';
+
+  @override
   String get seriesDeleteAction => 'Xóa loạt video';
 
   @override
@@ -11983,8 +12014,34 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chữ đang dùng kiểu này vẫn giữ nguyên diện mạo.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Kiểu hiệu ứng đã lưu';
+  String get videoEditorEffectStylesTitle => 'Kiểu hiệu ứng';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Có sẵn';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video gia đình';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Phim câm';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Mộng mơ';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Chiều hè';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Đêm câu lạc bộ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Mưa neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Đêm ma ám';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Hành động truyện tranh';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'Lưu hiệu ứng của video này';
@@ -13744,6 +13801,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Thu phóng từ';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Phóng to';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Lặp lại';
 
   @override
@@ -15290,6 +15350,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get badgeDetailMadeBy => 'Người tạo';
+
+  @override
+  String get badgeDetailWatchSeriesAction => 'Xem loạt video nổi bật';
 
   @override
   String get badgeDetailRecipientsTitle => 'Đã trao cho';
@@ -17301,6 +17364,23 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Đăng npub của bạn trên tài khoản đó, rồi dán liên kết tới bài đăng.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'npub của bạn';

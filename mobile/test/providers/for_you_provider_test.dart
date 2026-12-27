@@ -208,6 +208,139 @@ void main() {
         },
       );
     });
+
+    group('refresh during pagination', () {
+      test('simultaneous scrolls request a page only once', () async {
+        final requests = <String?>[];
+        final started = Completer<void>();
+        final page = Completer<HomeFeedResult>();
+        final finishDuplicate = Completer<void>();
+        final harness = await _FeedHarness.start(
+          recommend: (viewer, cursor) async {
+            requests.add(cursor);
+            if (cursor == null) return _page(viewer, next: 'next');
+            if (!started.isCompleted) {
+              started.complete();
+              return page.future;
+            }
+            await finishDuplicate.future;
+            throw Exception('offline');
+          },
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), [_id(_accountA, 1)]);
+
+        final scrolling = harness.feed.loadMore();
+        final duplicate = harness.feed.loadMore();
+        await started.future;
+        page.complete(_page(_accountA, number: 2));
+        await scrolling;
+        finishDuplicate.complete();
+        await duplicate;
+
+        expect(await harness.feedIds(), [_id(_accountA, 1), _id(_accountA, 2)]);
+        expect(requests, [null, 'next']);
+      });
+
+      test('simultaneous refresh supersedes a queued scroll', () async {
+        final requests = <String?>[];
+        final harness = await _FeedHarness.start(
+          recommend: (viewer, cursor) async {
+            requests.add(cursor);
+            if (requests.length == 1) return _page(viewer, next: 'next');
+            return _page(viewer, number: cursor == null ? 3 : 2);
+          },
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), [_id(_accountA, 1)]);
+
+        await Future.wait([harness.feed.loadMore(), harness.feed.refresh()]);
+
+        expect(requests, [null, null]);
+        expect(await harness.feedIds(), [_id(_accountA, 3)]);
+      });
+
+      test('simultaneous refreshes ignore the older failure', () async {
+        final started = Completer<void>();
+        final stale = Completer<HomeFeedResult>();
+        var requests = 0;
+        final harness = await _FeedHarness.start(
+          recommend: (viewer, cursor) async {
+            requests++;
+            if (requests == 1) return _page(viewer, next: 'next');
+            if (requests == 2) {
+              started.complete();
+              return stale.future;
+            }
+            return _page(viewer, number: 3);
+          },
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), [_id(_accountA, 1)]);
+
+        final first = harness.feed.refresh();
+        await started.future;
+        await harness.feed.refresh();
+        expect(await harness.feedIds(), [_id(_accountA, 3)]);
+        stale.completeError(Exception('offline'));
+        await first;
+
+        expect(await harness.feedIds(), [_id(_accountA, 3)]);
+        expect(
+          harness.container.read(forYouFeedProvider).requireValue.error,
+          isNull,
+        );
+      });
+
+      test('can retry a superseded page when refresh fails', () async {
+        final requests = <String?>[];
+        final pageStarted = Completer<void>();
+        final pendingPage = Completer<HomeFeedResult>();
+        final refreshStarted = Completer<void>();
+        final refresh = Completer<HomeFeedResult>();
+        final harness = await _FeedHarness.start(
+          recommend: (viewer, cursor) async {
+            requests.add(cursor);
+            if (requests.length == 1) return _page(viewer, next: 'next');
+            if (cursor == null) {
+              refreshStarted.complete();
+              return refresh.future;
+            }
+            if (!pageStarted.isCompleted) {
+              pageStarted.complete();
+              return pendingPage.future;
+            }
+            return _page(viewer, number: 2);
+          },
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), [_id(_accountA, 1)]);
+
+        final loading = harness.feed.loadMore();
+        await pageStarted.future;
+        final refreshing = harness.feed.refresh();
+        await refreshStarted.future;
+        await harness.feed.loadMore();
+        expect(requests, [null, 'next', null]);
+        refresh.completeError(Exception('offline'));
+        await refreshing;
+        pendingPage.complete(_page(_accountA, number: 3));
+        await loading;
+
+        final retained = harness.container
+            .read(forYouFeedProvider)
+            .requireValue;
+        expect(retained.error, contains('offline'));
+        expect(retained.videos.single.id, _id(_accountA, 1));
+        expect(retained.hasMoreContent, isTrue);
+        expect(retained.isRefreshing, isFalse);
+        expect(retained.isLoadingMore, isFalse);
+
+        await harness.feed.loadMore();
+        expect(requests, [null, 'next', null, 'next']);
+        expect(await harness.feedIds(), [_id(_accountA, 1), _id(_accountA, 2)]);
+      });
+    });
   });
 }
 

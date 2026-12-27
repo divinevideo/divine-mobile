@@ -238,7 +238,7 @@ void main() {
     });
 
     group('getOrderedVideoIds()', () {
-      test('returns chronological order by default', () async {
+      test('puts the video added last first, and stores it last', () async {
         final list = await service.createList(name: 'Test List');
         await service.addVideoToList(list!.id, 'video_1');
         await service.addVideoToList(list.id, 'video_2');
@@ -246,7 +246,12 @@ void main() {
 
         final ordered = service.getOrderedVideoIds(list.id);
 
-        expect(ordered, ['video_1', 'video_2', 'video_3']);
+        expect(ordered, ['video_3', 'video_2', 'video_1']);
+        expect(service.getListById(list.id)!.videoEventIds, [
+          'video_1',
+          'video_2',
+          'video_3',
+        ]);
       });
 
       test('returns reverse chronological order', () async {

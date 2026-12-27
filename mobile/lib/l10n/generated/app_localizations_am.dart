@@ -6119,6 +6119,36 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'ሌሎች ይህን ተከታታይ እንዲያዩ ይፍቀዱ';
 
   @override
+  String get seriesSaveVideoAction => 'እንደ አንድ ቪዲዮ አስቀምጥ';
+
+  @override
+  String get seriesSaveVideoBody => 'ሁሉም ክፍሎችዎ በተከታታይ፣ በአንድ ቪዲዮ ውስጥ።';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'አሁን የሚገኙ ክፍሎች፦ $available ከ$total። ሌሎቹ በቪዲዮው ውስጥ አይካተቱም።';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'ክፍሎችን በማውረድ ላይ፦ $done ከ$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'ክፍሎችዎን በማገናኘት ላይ';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'እስኪጨርስ ድረስ Divineን ክፍት ያድርጉት።';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'ሁሉንም ክፍሎች ማውረድ አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'ተከታታይዎን እንደ አንድ ቪዲዮ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
   String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
 
   @override
@@ -11781,7 +11811,34 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን ስታይል አስቀድሞ የሚጠቀም ጽሑፍ መልኩን ይይዛል።';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => 'የተቀመጡ የተፅዕኖ ስታይሎች';
+  String get videoEditorEffectStylesTitle => 'የተፅዕኖ ስታይሎች';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'የተዘጋጁ';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'የቤት ቪዲዮ';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'ድምፅ አልባ ፊልም';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'የቀን ህልም';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'የበጋ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'የክለብ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'የኒዮን ዝናብ';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'አስፈሪ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'የኮሚክ አክሽን';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'የዚህን ቪዲዮ ተፅዕኖዎች ያስቀምጡ';
@@ -13494,6 +13551,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'ከመጠን';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'ማጉላት';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'ድግግሞሽ';
 
   @override
@@ -15007,6 +15067,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get badgeDetailMadeBy => 'የሠራው';
+
+  @override
+  String get badgeDetailWatchSeriesAction => 'የድምቀቶች ተከታታይ ቪዲዮዎችን ይመልከቱ';
 
   @override
   String get badgeDetailRecipientsTitle => 'የተሰጠው ለ';
@@ -16993,6 +17056,23 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'npub ህን በመለያህ ላይ ለጥፍ፣ ከዚያ የዚያን ልጥፍ አገናኝ ለጥፍ።';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'የአንተ npub';

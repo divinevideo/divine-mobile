@@ -736,14 +736,25 @@ class _IdentityFieldState extends State<_IdentityField> {
   }
 }
 
-class _NpubCard extends StatelessWidget {
+class _NpubCard extends StatefulWidget {
   const _NpubCard({required this.npub});
 
   final String npub;
 
   @override
+  State<_NpubCard> createState() => _NpubCardState();
+}
+
+class _NpubCardState extends State<_NpubCard> {
+  bool _preview = false;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final npub = widget.npub;
+    final text = _preview
+        ? l10n.verifyPostTemplate('https://divine.video/profile/$npub', npub)
+        : npub;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: context.vineColors.surface,
@@ -751,39 +762,58 @@ class _NpubCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        child: Row(
-          spacing: 12,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Text(
-                    l10n.verifyNpubLabel,
-                    style: VineTheme.labelMediumFont(
-                      color: context.vineColors.mutedText,
-                    ),
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        _preview
+                            ? l10n.verifyPreviewPost
+                            : l10n.verifyNpubLabel,
+                        style: VineTheme.labelMediumFont(
+                          color: context.vineColors.mutedText,
+                        ),
+                      ),
+                      Text(
+                        text,
+                        style: VineTheme.bodySmallFont(
+                          color: context.vineColors.primaryText,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    npub,
-                    style: VineTheme.bodySmallFont(
-                      color: context.vineColors.primaryText,
-                    ),
+                ),
+                DivineIconButton(
+                  icon: DivineIconName.copy,
+                  type: .secondary,
+                  size: .small,
+                  semanticLabel: _preview
+                      ? l10n.verifyCopyPost
+                      : l10n.verifyCopyNpubSemanticLabel,
+                  onPressed: () => ClipboardUtils.copyVerified(
+                    context,
+                    text,
+                    message: _preview
+                        ? l10n.verifyPostCopied
+                        : l10n.verifyNpubCopied,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            DivineIconButton(
-              icon: DivineIconName.copy,
-              type: .secondary,
+            DivineButton(
+              type: .quiet,
               size: .small,
-              semanticLabel: l10n.verifyCopyNpubSemanticLabel,
-              onPressed: () => ClipboardUtils.copyVerified(
-                context,
-                npub,
-                message: l10n.verifyNpubCopied,
-              ),
+              label: _preview
+                  ? l10n.verifyShowOnlyNpub
+                  : l10n.verifyPreviewPost,
+              onPressed: () => setState(() => _preview = !_preview),
             ),
           ],
         ),

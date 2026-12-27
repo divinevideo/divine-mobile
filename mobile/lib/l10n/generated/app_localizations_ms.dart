@@ -6264,6 +6264,38 @@ class AppLocalizationsMs extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Benarkan orang lain melihat siri ini';
 
   @override
+  String get seriesSaveVideoAction => 'Simpan sebagai satu video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Semua episod anda berturut-turut, dalam satu video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Hanya $available daripada $total episod tersedia sekarang. Yang lain tidak akan ada dalam video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Memuat turun episod: $done daripada $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Menggabungkan episod anda';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'Biarkan Divine terbuka sehingga selesai.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Tidak dapat memuat turun semua episod. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Tidak dapat menyimpan siri anda sebagai satu video. Cuba lagi.';
+
+  @override
   String get seriesDeleteAction => 'Padam siri';
 
   @override
@@ -12036,8 +12068,34 @@ class AppLocalizationsMs extends AppLocalizations {
       'Teks yang sudah menggunakan gaya ini mengekalkan rupanya.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Gaya kesan tersimpan';
+  String get videoEditorEffectStylesTitle => 'Gaya kesan';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Sedia digunakan';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video Rumah';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Filem Bisu';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Lamunan';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Senja Emas';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Malam Kelab';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Hujan Neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Malam Berhantu';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Aksi Komik';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'Simpan kesan video ini';
@@ -13805,6 +13863,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Skala daripada';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zum';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Ulang';
 
   @override
@@ -15351,6 +15412,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get badgeDetailMadeBy => 'Dicipta oleh';
+
+  @override
+  String get badgeDetailWatchSeriesAction => 'Tonton siri detik terbaik';
 
   @override
   String get badgeDetailRecipientsTitle => 'Diberikan kepada';
@@ -17363,6 +17427,23 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Siarkan npub anda pada akaun anda, kemudian tampal pautan ke siaran itu.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'npub anda';

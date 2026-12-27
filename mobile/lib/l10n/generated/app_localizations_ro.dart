@@ -6435,6 +6435,37 @@ class AppLocalizationsRo extends AppLocalizations {
       'Lasă-i pe alții să vadă această serie';
 
   @override
+  String get seriesSaveVideoAction => 'Salvează ca un singur videoclip';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Toate episoadele tale unul după altul, într-un singur videoclip.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Episoade disponibile acum: $available din $total. Celelalte nu vor fi în videoclip.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Se descarcă episoadele: $done din $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Se unesc episoadele tale';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Ține Divine deschis până se termină.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Nu am putut descărca toate episoadele. Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Nu ți-am putut salva seria ca un singur videoclip. Încearcă din nou.';
+
+  @override
   String get seriesDeleteAction => 'Șterge seria';
 
   @override
@@ -12270,8 +12301,34 @@ class AppLocalizationsRo extends AppLocalizations {
       'Textele care folosesc deja acest stil își păstrează look-ul.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Stiluri de efecte salvate';
+  String get videoEditorEffectStylesTitle => 'Stiluri de efecte';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Gata de folosit';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video de familie';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Film mut';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Reverie';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Seară de vară';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Noapte în club';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Ploaie de neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Noapte bântuită';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Bandă desenată';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -14052,6 +14109,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Scalare de la';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Buclă';
 
   @override
@@ -15634,6 +15694,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get badgeDetailMadeBy => 'Creată de';
+
+  @override
+  String get badgeDetailWatchSeriesAction =>
+      'Vezi seria cu cele mai bune momente';
 
   @override
   String get badgeDetailRecipientsTitle => 'Acordată';
@@ -17718,6 +17782,23 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Postează-ți npub-ul pe cont, apoi lipește linkul către acea postare.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'npub-ul tău';

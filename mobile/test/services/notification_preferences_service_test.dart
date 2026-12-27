@@ -267,36 +267,44 @@ void main() {
       },
     );
 
-    test('saves and publishes the same legacy preference snapshot', () async {
+    test('saves a legacy choice at once and publishes the same snapshot after '
+        'the wait for the account', () async {
       SharedPreferences.setMockInitialValues({});
       final account = AccountPreferenceStore(
         await SharedPreferences.getInstance(),
       );
+      addTearDown(account.dispose);
       final store = _MemoryNotificationPreferencesStore();
       final published = <NotificationPreferences>[];
       final owner = 'a' * 64;
-      final service = NotificationPreferencesService(
-        store: store,
-        currentPubkey: () => owner,
-        accountPreferences: account,
-        publishPreferences: (_, preferences) async {
-          published.add(preferences);
-          return false;
-        },
-      );
-      addTearDown(service.dispose);
-      addTearDown(account.dispose);
       const choices = NotificationPreferences(commentsEnabled: false);
-      await service.updatePreferences(choices);
-      await pumpEventQueue();
-      expect(await service.loadPreferences(), choices);
-      expect(await store.loadDirty(owner), choices);
-      expect(published, [choices]);
-      await service.resetToDefaults();
-      await pumpEventQueue();
-      expect(await service.loadPreferences(), const NotificationPreferences());
-      expect(await store.loadDirty(owner), const NotificationPreferences());
-      expect(published, [choices, const NotificationPreferences()]);
+      const defaults = NotificationPreferences();
+      fakeAsync((clock) {
+        final service = NotificationPreferencesService(
+          store: store,
+          currentPubkey: () => owner,
+          accountPreferences: account,
+          publishPreferences: (_, preferences) async {
+            published.add(preferences);
+            return false;
+          },
+        );
+        unawaited(service.updatePreferences(choices));
+        clock.flushMicrotasks();
+        expect(store.preferences, choices);
+        expect(published, isEmpty);
+
+        clock.elapse(NotificationPreferencesService.accountReadGrace);
+        expect(store.dirty, {owner: choices});
+        expect(published, [choices]);
+
+        unawaited(service.resetToDefaults());
+        clock.flushMicrotasks();
+        expect(store.preferences, defaults);
+        expect(store.dirty, {owner: defaults});
+        expect(published, [choices, defaults]);
+        service.dispose();
+      });
     });
   });
 

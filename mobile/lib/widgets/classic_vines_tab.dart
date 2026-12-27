@@ -94,7 +94,13 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
       _feedLoad = _feedTracker?.startFeedLoad('classics');
     }
 
-    if (isReplacingWindow) return const _ClassicVinesLoadingState();
+    // Start the independent ranking request while the first video page loads.
+    final loadingContent = _ClassicVinesContent(
+      videos: const [],
+      isInitialLoad: true,
+      onRefresh: _refreshClassics,
+    );
+    if (isReplacingWindow) return loadingContent;
 
     // Check hasValue FIRST before isLoading
     if (classicVinesAsync.hasValue && classicVinesAsync.value != null) {
@@ -119,8 +125,7 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
       );
     }
 
-    // Show loading state
-    return const _ClassicVinesLoadingState();
+    return loadingContent;
   }
 
   Widget _buildDataState(VideoFeedState feedState) {
@@ -167,6 +172,7 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
       // The user can leave the tab while the availability check is in flight.
       if (!mounted) return;
     }
+    ref.invalidate(rankedClassicVinersProvider);
     await ref.read(classicVinesFeedProvider.notifier).refresh();
   }
 
@@ -187,12 +193,14 @@ class _ClassicVinesContent extends ConsumerStatefulWidget {
   const _ClassicVinesContent({
     required this.videos,
     required this.onRefresh,
+    this.isInitialLoad = false,
     this.isLoadingMore = false,
     this.hasMoreContent = false,
   });
 
   final List<VideoEvent> videos;
   final RefreshCallback onRefresh;
+  final bool isInitialLoad;
   final bool isLoadingMore;
   final bool hasMoreContent;
 
@@ -245,49 +253,54 @@ class _ClassicVinesContentState extends ConsumerState<_ClassicVinesContent>
         slivers: [
           // Viners slider at top
           const SliverToBoxAdapter(child: ClassicVinersSlider()),
-          // Video grid below
-          _ClassicVideosSliverGrid(
-            videos: widget.videos,
-            onVideoTap: (videos, index, captureOrigin) {
-              final selected = videos[index];
-              final visible = ref.read(visibleClassicVinesFeedProvider).value;
-              // A pointer can hit the previous grid before Flutter redraws it.
-              if (visible == null) return;
-              final selectedIndex = visible.videos.indexWhere(
-                (video) => video.id == selected.id,
-              );
-              if (selectedIndex < 0) return;
-              Log.info(
-                '🎯 ClassicVinesTab TAP: gridIndex=$index, '
-                'videoId=${selected.id}',
-                category: LogCategory.video,
-              );
-              runDetached(
-                PooledFullscreenVideoFeedRouteData(
-                  video: selected.id,
-                  $extra: PooledFullscreenVideoFeedArgs(
-                    source: ClassicVinesViewSource(
-                      anchor: selected,
-                      archiveSeed: visible.containsRecommendations
-                          ? const []
-                          : List.unmodifiable(
-                              visible.videos.skip(selectedIndex + 1),
-                            ),
+          if (widget.isInitialLoad)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: _ClassicVinesLoadingState(),
+            )
+          else
+            _ClassicVideosSliverGrid(
+              videos: widget.videos,
+              onVideoTap: (videos, index, captureOrigin) {
+                final selected = videos[index];
+                final visible = ref.read(visibleClassicVinesFeedProvider).value;
+                // A pointer can hit the previous grid before Flutter redraws it.
+                if (visible == null) return;
+                final selectedIndex = visible.videos.indexWhere(
+                  (video) => video.id == selected.id,
+                );
+                if (selectedIndex < 0) return;
+                Log.info(
+                  '🎯 ClassicVinesTab TAP: gridIndex=$index, '
+                  'videoId=${selected.id}',
+                  category: LogCategory.video,
+                );
+                runDetached(
+                  PooledFullscreenVideoFeedRouteData(
+                    video: selected.id,
+                    $extra: PooledFullscreenVideoFeedArgs(
+                      source: ClassicVinesViewSource(
+                        anchor: selected,
+                        archiveSeed: visible.containsRecommendations
+                            ? const []
+                            : List.unmodifiable(
+                                visible.videos.skip(selectedIndex + 1),
+                              ),
+                      ),
+                      feedRepository: ref.read(feedRepositoryProvider),
+                      initialIndex: 0,
+                      initialVideoId: selected.id,
+                      tileOrigin: captureOrigin(),
+                      contextTitle: context.l10n.exploreTabClassics,
+                      trafficSource: ViewTrafficSource.discoveryClassic,
                     ),
-                    feedRepository: ref.read(feedRepositoryProvider),
-                    initialIndex: 0,
-                    initialVideoId: selected.id,
-                    tileOrigin: captureOrigin(),
-                    contextTitle: context.l10n.exploreTabClassics,
-                    trafficSource: ViewTrafficSource.discoveryClassic,
-                  ),
-                ).push<void>(context),
-                'open classic video',
-                logName: 'ClassicVinesTab',
-                category: LogCategory.video,
-              );
-            },
-          ),
+                  ).push<void>(context),
+                  'open classic video',
+                  logName: 'ClassicVinesTab',
+                  category: LogCategory.video,
+                );
+              },
+            ),
           // Loading indicator at bottom
           if (widget.isLoadingMore || widget.hasMoreContent)
             SliverToBoxAdapter(

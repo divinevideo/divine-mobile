@@ -6215,6 +6215,36 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Başkaları bu seriyi görebilsin';
 
   @override
+  String get seriesSaveVideoAction => 'Tek video olarak kaydet';
+
+  @override
+  String get seriesSaveVideoBody => 'Tüm bölümlerin art arda, tek bir videoda.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Şu anda $total bölümden yalnızca $available tanesi kullanılabilir. Diğerleri videoda olmayacak.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Bölümler indiriliyor: $done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Bölümlerin birleştiriliyor';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Bitene kadar Divine\'ı açık tut.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Bölümlerin hepsi indirilemedi. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Serin tek video olarak kaydedilemedi. Tekrar dene.';
+
+  @override
   String get seriesDeleteAction => 'Seriyi sil';
 
   @override
@@ -11956,8 +11986,34 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu stili zaten kullanan metinler görünümünü korur.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Kaydedilmiş efekt stilleri';
+  String get videoEditorEffectStylesTitle => 'Efekt stilleri';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Hazır';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Ev Videosu';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Sessiz Film';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Hayal';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Yaz Akşamı';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Kulüp Gecesi';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neon Yağmur';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Perili Gece';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Çizgi Roman Aksiyonu';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13714,6 +13770,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Ölçek başlangıcı';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Döngü';
 
   @override
@@ -15263,6 +15322,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get badgeDetailMadeBy => 'Yapan';
+
+  @override
+  String get badgeDetailWatchSeriesAction => 'Öne çıkan anlar serisini izle';
 
   @override
   String get badgeDetailRecipientsTitle => 'Verildiği kişiler';
@@ -17293,6 +17355,23 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'npub\'ını hesabında paylaş, sonra o gönderinin bağlantısını yapıştır.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'npub\'ın';

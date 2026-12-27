@@ -32,6 +32,7 @@ import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/finders.dart';
+import '../helpers/large_screen_layout.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../test_data/video_test_data.dart';
 
@@ -609,6 +610,127 @@ void main() {
         expect(find.text(l10n.peopleListsFailedToLoadVideos), findsNothing);
       },
     );
+
+    group('returning from a video', () {
+      final videos = [
+        for (var index = 0; index < 60; index++)
+          createTestVideoEvent(
+            id: index.toRadixString(16).padLeft(64, '0'),
+            pubkey: _ownerPubkey,
+            title: 'Clip $index',
+          ),
+      ];
+
+      ScrollPosition gridPosition(WidgetTester tester) => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ComposableVideoGrid),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+
+      Future<void> open(WidgetTester tester, int index) async {
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        grid.onVideoTap(grid.videos, index, () => null);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(ListVideoPlayerMode), findsOneWidget);
+        expect(find.byType(ComposableVideoGrid), findsNothing);
+      }
+
+      /// Scrolls the list down and opens one of its videos from there.
+      Future<double> openFromScrolledList(WidgetTester tester) async {
+        setTestWindowSize(tester, 402, height: 874);
+        final list = _buildList(pubkeys: const [_ownerPubkey]);
+        final bloc = _MockPeopleListsBloc();
+        whenListen(
+          bloc,
+          const Stream<PeopleListsState>.empty(),
+          initialState: PeopleListsState(
+            status: PeopleListsStatus.ready,
+            ownerPubkey: _ownerPubkey,
+            lists: [list],
+          ),
+        );
+        await _pumpPeopleListScreen(
+          tester,
+          bloc: bloc,
+          list: list,
+          overrides: [
+            userListMemberVideosProvider(
+              list.pubkeys,
+            ).overrideWith((ref) => Stream.value(videos)),
+          ],
+        );
+        await tester.pump();
+        gridPosition(tester).jumpTo(1500);
+        await tester.pump();
+        final offset = gridPosition(tester).pixels;
+        expect(offset, greaterThan(1000));
+        expect(find.text('Clip 50').hitTestable(), findsNothing);
+
+        await open(tester, 12);
+        return offset;
+      }
+
+      ListVideoPlayerMode player(WidgetTester tester) =>
+          tester.widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode));
+
+      /// Moves the player on to [video], then goes back to the list.
+      Future<void> watchAndGoBack(WidgetTester tester, VideoEvent video) async {
+        player(tester).onVideoShown!(video);
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        player(tester).onExit();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+      }
+
+      testWidgets('shows the list where it was scrolled', (tester) async {
+        final offset = await openFromScrolledList(tester);
+
+        player(tester).onExit();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(gridPosition(tester).pixels, offset);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched when it was further down', (
+        tester,
+      ) async {
+        await openFromScrolledList(tester);
+
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched again after a second visit '
+          'ends on it', (tester) async {
+        await openFromScrolledList(tester);
+        await watchAndGoBack(tester, videos[50]);
+
+        gridPosition(tester).jumpTo(0);
+        await tester.pump();
+        expect(find.text('Clip 50').hitTestable(), findsNothing);
+        await open(tester, 2);
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    });
 
     testWidgets('opens the tapped video when a newer relay post arrives', (
       tester,
