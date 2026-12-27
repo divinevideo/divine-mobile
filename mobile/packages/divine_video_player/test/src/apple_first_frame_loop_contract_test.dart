@@ -10,9 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// that time, and a composition cut from zero held it ~55 ms. Started past
 /// both, every lap joined on time — the start Android uses for the picture.
 ///
-/// None of this has a Dart runtime surface and the package's Swift harness
-/// cannot run an `AVPlayer`, so the invariants are pinned as a source
-/// contract, as the other Apple guards are.
+/// None of this has a Dart runtime surface, so the invariants are pinned as a
+/// source contract, as the other Apple guards are.
 void main() {
   group('Apple first-frame loop contract', () {
     test('only a short empty edit is skipped', () {
@@ -28,12 +27,18 @@ void main() {
     });
 
     test('an empty edit on either track moves the lap start', () {
+      final source = _instanceSource();
       expect(
-        _instanceSource(),
-        contains(
-          'return CMTimeMaximum(videoStart, '
-          'await leadingEmptyEditEnd(of: audio))',
-        ),
+        source,
+        contains('async let videoStart = leadingEmptyEditEnd(of: video)'),
+      );
+      expect(
+        source,
+        contains('async let audioStart = leadingEmptyEditEnd(of: audio)'),
+      );
+      expect(
+        source,
+        contains('return await CMTimeMaximum(videoStart, audioStart)'),
         reason:
             'A 7 ms empty edit opening only the audio track held the picture '
             '~330 ms at every restart, like the video track’s 23 ms one.',
@@ -52,8 +57,12 @@ void main() {
       );
       expect(
         source,
-        contains('startTime = await Self.lapStartPastEmptyEdits('),
+        contains(
+          'Self.lapStartPastEmptyEdits('
+          'video: sourceVideoTrack, audio: sourceAudioTrack)',
+        ),
       );
+      expect(source, contains('startTime = await lapStartLoad'));
     });
 
     test('the sound loop starts where the picture does', () {
