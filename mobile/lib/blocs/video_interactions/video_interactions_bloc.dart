@@ -401,9 +401,8 @@ class VideoInteractionsBloc
     _relayRecoverySubscription = streamFactory().listen((ready) {
       if (!ready || isClosed || _hasRetriedAfterRelayReady) return;
       _hasRetriedAfterRelayReady = true;
-      final sub = _relayRecoverySubscription;
+      unawaited(_relayRecoverySubscription?.cancel());
       _relayRecoverySubscription = null;
-      if (sub != null) unawaited(sub.cancel());
       add(const _VideoInteractionsRelayRecoveryRequested());
     });
   }
@@ -720,12 +719,9 @@ class VideoInteractionsBloc
   }
 
   @override
-  Future<void> close() {
-    final sub = _relayRecoverySubscription;
+  Future<void> close() async {
+    await _relayRecoverySubscription?.cancel();
     _relayRecoverySubscription = null;
-    if (sub != null) {
-      unawaited(sub.cancel());
-    }
     return super.close();
   }
 }

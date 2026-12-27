@@ -64,7 +64,7 @@ class InMemoryFeedCache {
     _authorStore.remove(key);
   }
 
-  /// Replaces any cached video matching [updated.id] across home-feed and
+  /// Replaces any cached video matching `updated.id` across home-feed and
   /// author-feed entries so subsequent cache reads reflect refreshed stats.
   void updateVideo(VideoEvent updated) {
     if (updated.id.isEmpty) return;

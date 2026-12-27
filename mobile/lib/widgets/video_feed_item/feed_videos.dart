@@ -2004,38 +2004,34 @@ class __OverlayState extends ConsumerState<_Overlay> {
               repostsRepository: repostsRepository,
               video: video,
             ),
-            create: (_) =>
-                VideoInteractionsBloc(
-                    eventId: video.id,
-                    authorPubkey: video.pubkey,
-                    likesRepository: likesRepository,
-                    commentsRepository: commentsRepository,
-                    repostsRepository: repostsRepository,
-                    addressableId: addressableId,
-                    eventKind: video.eventKind,
-                    initialLikeCount: liveLikeCountSeed(video),
-                    archivedLikeCount: video.originalLikes,
-                    initialCommentCount: liveCommentCountSeed(video),
-                    initialRepostCount: liveRepostCountSeed(video),
-                    consumptionAnalytics: ref.read(
-                      consumptionAnalyticsTrackerProvider,
-                    ),
-                    isRelayReady: () {
-                      final client = ref.read(nostrServiceProvider);
-                      return client.isInitialized &&
-                          client.connectedRelayCount > 0;
-                    },
-                    relayReadyStream: () => ref
-                        .read(nostrServiceProvider)
-                        .relayStatusStream
-                        .map(
-                          (statuses) => statuses.values.any(
-                            (status) => status.isConnected,
-                          ),
-                        ),
-                  )
-                  ..add(const VideoInteractionsSubscriptionRequested())
-                  ..add(const VideoInteractionsFetchRequested()),
+            create: (_) {
+              final nostrService = ref.read(nostrServiceProvider);
+              return VideoInteractionsBloc(
+                  eventId: video.id,
+                  authorPubkey: video.pubkey,
+                  likesRepository: likesRepository,
+                  commentsRepository: commentsRepository,
+                  repostsRepository: repostsRepository,
+                  addressableId: addressableId,
+                  eventKind: video.eventKind,
+                  initialLikeCount: liveLikeCountSeed(video),
+                  archivedLikeCount: video.originalLikes,
+                  initialCommentCount: liveCommentCountSeed(video),
+                  initialRepostCount: liveRepostCountSeed(video),
+                  consumptionAnalytics: ref.read(
+                    consumptionAnalyticsTrackerProvider,
+                  ),
+                  isRelayReady: () =>
+                      nostrService.isInitialized &&
+                      nostrService.connectedRelayCount > 0,
+                  relayReadyStream: () => nostrService.relayStatusStream.map(
+                    (statuses) =>
+                        statuses.values.any((status) => status.isConnected),
+                  ),
+                )
+                ..add(const VideoInteractionsSubscriptionRequested())
+                ..add(const VideoInteractionsFetchRequested());
+            },
             child: VideoInteractionsServerCountsSync(
               video: video,
               child: VideoInteractionsRestrictionListener(

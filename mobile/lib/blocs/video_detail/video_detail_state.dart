@@ -111,7 +111,7 @@ class VideoDetailState extends Equatable {
       '${video.nostrLikeCount ?? ''}',
       '${video.nostrCommentCount ?? ''}',
       '${video.nostrRepostCount ?? ''}',
-      '${video.proofSummary?.status ?? ''}',
+      video.proofSummary?.status ?? '',
       ...video.warnLabels,
     ].join('|');
   }

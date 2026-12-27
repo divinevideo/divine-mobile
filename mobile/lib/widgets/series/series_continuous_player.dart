@@ -618,36 +618,33 @@ class _EpisodeOverlay extends ConsumerWidget {
         repostsRepository: repostsRepository,
         video: episode,
       ),
-      create: (_) =>
-          VideoInteractionsBloc(
-              eventId: episode.id,
-              authorPubkey: episode.pubkey,
-              likesRepository: likesRepository,
-              commentsRepository: commentsRepository,
-              repostsRepository: repostsRepository,
-              addressableId: episode.addressableId,
-              eventKind: episode.eventKind,
-              initialLikeCount: liveLikeCountSeed(episode),
-              archivedLikeCount: episode.originalLikes,
-              initialCommentCount: liveCommentCountSeed(episode),
-              initialRepostCount: liveRepostCountSeed(episode),
-              consumptionAnalytics: ref.read(
-                consumptionAnalyticsTrackerProvider,
-              ),
-              isRelayReady: () {
-                final client = ref.read(nostrServiceProvider);
-                return client.isInitialized && client.connectedRelayCount > 0;
-              },
-              relayReadyStream: () => ref
-                  .read(nostrServiceProvider)
-                  .relayStatusStream
-                  .map(
-                    (statuses) =>
-                        statuses.values.any((status) => status.isConnected),
-                  ),
-            )
-            ..add(const VideoInteractionsSubscriptionRequested())
-            ..add(const VideoInteractionsFetchRequested()),
+      create: (_) {
+        final nostrService = ref.read(nostrServiceProvider);
+        return VideoInteractionsBloc(
+            eventId: episode.id,
+            authorPubkey: episode.pubkey,
+            likesRepository: likesRepository,
+            commentsRepository: commentsRepository,
+            repostsRepository: repostsRepository,
+            addressableId: episode.addressableId,
+            eventKind: episode.eventKind,
+            initialLikeCount: liveLikeCountSeed(episode),
+            archivedLikeCount: episode.originalLikes,
+            initialCommentCount: liveCommentCountSeed(episode),
+            initialRepostCount: liveRepostCountSeed(episode),
+            consumptionAnalytics: ref.read(
+              consumptionAnalyticsTrackerProvider,
+            ),
+            isRelayReady: () =>
+                nostrService.isInitialized &&
+                nostrService.connectedRelayCount > 0,
+            relayReadyStream: () => nostrService.relayStatusStream.map(
+              (statuses) => statuses.values.any((status) => status.isConnected),
+            ),
+          )
+          ..add(const VideoInteractionsSubscriptionRequested())
+          ..add(const VideoInteractionsFetchRequested());
+      },
       child: VideoInteractionsServerCountsSync(
         video: episode,
         child: VideoInteractionsRestrictionListener(

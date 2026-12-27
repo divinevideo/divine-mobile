@@ -1396,7 +1396,7 @@ class VideosRepository {
     }
     if (error is FunnelcakeApiException) {
       final statusCode = error.statusCode;
-      return statusCode == 429 || (statusCode != null && statusCode >= 500);
+      return statusCode == 429 || statusCode >= 500;
     }
     return false;
   }
@@ -8927,9 +8927,7 @@ class VideosRepository {
       _hydrateRouteVideoWithRetry(
         client,
         video,
-        onInitialAttempt: (candidate, {required answered, required willRetry}) {
-          resolveInitial(candidate, answered: answered, willRetry: willRetry);
-        },
+        onInitialAttempt: resolveInitial,
       ).then(
         (finalAttempt) {
           timer?.cancel();

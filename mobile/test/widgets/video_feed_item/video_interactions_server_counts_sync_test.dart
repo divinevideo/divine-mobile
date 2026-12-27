@@ -67,13 +67,14 @@ void main() {
           nostrRepostCount: 2,
         );
 
-        Widget buildTree(VideoEvent video) => BlocProvider.value(
-          value: bloc,
-          child: VideoInteractionsServerCountsSync(
-            video: video,
-            child: const SizedBox.shrink(),
-          ),
-        );
+        Widget buildTree(VideoEvent video) =>
+            BlocProvider<VideoInteractionsBloc>.value(
+              value: bloc,
+              child: VideoInteractionsServerCountsSync(
+                video: video,
+                child: const SizedBox.shrink(),
+              ),
+            );
 
         await tester.pumpWidget(buildTree(initial));
         verifyNever(() => bloc.add(any()));

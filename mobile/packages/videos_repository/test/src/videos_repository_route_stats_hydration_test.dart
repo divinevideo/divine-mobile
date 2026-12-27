@@ -1,5 +1,5 @@
-// ABOUTME: Tests route-lookup bulk-stats hydration from localCache and slow wakes.
-// ABOUTME: Verifies stale zeros refresh, >3s responses still hydrate, and caches update.
+// ABOUTME: Tests route bulk-stats hydration from localCache and slow wakes.
+// ABOUTME: Verifies stale zeros refresh, >3s responses hydrate, caches update.
 
 import 'dart:async';
 
