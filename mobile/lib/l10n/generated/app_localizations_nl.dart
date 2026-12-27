@@ -18917,6 +18917,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get listRetrySync => 'Nu synchroniseren';
 
   @override
+  String get listRelayBlocked =>
+      'De relay heeft deze wijziging geweigerd. Je wijzigingen zijn op dit apparaat opgeslagen.';
+
+  @override
   String get listConflictNotice =>
       'Deze lijst is ergens anders gewijzigd. Je lokale wijzigingen zijn hier nog opgeslagen.';
 

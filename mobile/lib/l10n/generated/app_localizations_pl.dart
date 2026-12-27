@@ -19202,6 +19202,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get listRetrySync => 'Synchronizuj teraz';
 
   @override
+  String get listRelayBlocked =>
+      'Przekaźnik odrzucił tę zmianę. Twoje zmiany są zapisane na tym urządzeniu.';
+
+  @override
   String get listConflictNotice =>
       'Ta lista została zmieniona gdzie indziej. Twoje lokalne zmiany są nadal tutaj zapisane.';
 

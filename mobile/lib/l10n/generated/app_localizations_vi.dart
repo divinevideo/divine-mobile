@@ -18738,6 +18738,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get listRetrySync => 'Đồng bộ ngay';
 
   @override
+  String get listRelayBlocked =>
+      'Máy chủ chuyển tiếp đã từ chối thay đổi này. Các chỉnh sửa của bạn đã được lưu trên thiết bị này.';
+
+  @override
   String get listConflictNotice =>
       'Danh sách này đã thay đổi ở nơi khác. Các chỉnh sửa cục bộ của bạn vẫn được lưu ở đây.';
 

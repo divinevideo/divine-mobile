@@ -146,6 +146,12 @@ class _SaveFailedMessage extends StatelessWidget {
         recoveryPending) {
       return const SizedBox.shrink();
     }
+    // The conflict recovery control already explains the blocked revision.
+    if (context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.relayBlocked,
+    )) {
+      return const SizedBox.shrink();
+    }
     if (status != CuratedListInfoStatus.failure &&
         status != CuratedListInfoStatus.privateListFull &&
         status != CuratedListInfoStatus.permissionsUnconfirmed) {
@@ -186,18 +192,19 @@ class _RecoveryMessage extends StatelessWidget {
             ListInfoRecoveryPendingMessage(
               permissionRecoveryPending: state.permissionRecoveryPending,
             ),
-          DivineButton(
-            label: context.l10n.listRetrySync,
-            type: DivineButtonType.link,
-            onPressed: state.isSaving
-                ? null
-                : () => runDetached(
-                    context.read<CuratedListInfoCubit>().retrySync(),
-                    'recover list sync',
-                    logName: 'ListInfoForm',
-                    category: LogCategory.ui,
-                  ),
-          ),
+          if (!state.relayBlocked)
+            DivineButton(
+              label: context.l10n.listRetrySync,
+              type: DivineButtonType.link,
+              onPressed: state.isSaving
+                  ? null
+                  : () => runDetached(
+                      context.read<CuratedListInfoCubit>().retrySync(),
+                      'recover list sync',
+                      logName: 'ListInfoForm',
+                      category: LogCategory.ui,
+                    ),
+            ),
         ],
       ),
     );
@@ -220,6 +227,8 @@ class _ConflictRecovery extends StatelessWidget {
           child: Text(
             state.confirmDiscardDraft
                 ? l10n.listDiscardDraftConfirmation
+                : state.relayBlocked
+                ? l10n.listRelayBlocked
                 : state.hasRelayConflict
                 ? l10n.listConflictNotice
                 : l10n.listRecoveryPending,

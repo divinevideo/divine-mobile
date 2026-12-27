@@ -18692,6 +18692,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get listRetrySync => 'Sinkronkan sekarang';
 
   @override
+  String get listRelayBlocked =>
+      'Relay menolak perubahan ini. Editan kamu tersimpan di perangkat ini.';
+
+  @override
   String get listConflictNotice =>
       'Daftar ini berubah di tempat lain. Perubahan lokalmu masih tersimpan di sini.';
 

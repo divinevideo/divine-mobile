@@ -7059,6 +7059,7 @@
   "listPrivateCollaboratorsWarning": "ይህን ዝርዝር የግል ማድረግ ተባባሪዎቹንም ያስወግዳል።",
   "listVideoPendingSync": "ዝርዝርዎ እና ቪዲዮዎ እዚህ ተቀምጠዋል። ቪዲዮው ለመመሳሰል በመጠባበቅ ላይ ነው።",
   "listRetrySync": "አሁን አመሳስል",
+  "listRelayBlocked": "ሪሌው ይህን ለውጥ አልተቀበለም። ማስተካከያዎችዎ በዚህ መሣሪያ ላይ ተቀምጠዋል።",
   "listConflictNotice": "ይህ ዝርዝር በሌላ ቦታ ተቀይሯል። የእርስዎ አርትዖቶች አሁንም እዚህ ተቀምጠዋል።",
   "listUseLatestVersion": "የቅርብ ጊዜውን የተመሳሰለ ዝርዝር ይጠቀሙ",
   "listDiscardDraftConfirmation": "ይህ በመሣሪያዎ ላይ ያሉትን አርትዖቶች ሰርዞ በቅርብ ጊዜው የተመሳሰለ ዝርዝር ይተካቸዋል።",

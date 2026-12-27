@@ -7009,6 +7009,7 @@
   "listPrivateCollaboratorsWarning": "Rendere questa lista privata rimuove anche i suoi collaboratori.",
   "listVideoPendingSync": "La tua lista e il tuo video sono salvati qui. Il video è in attesa di sincronizzazione.",
   "listRetrySync": "Sincronizza ora",
+  "listRelayBlocked": "Il relay ha rifiutato questa modifica. Le tue modifiche sono salvate su questo dispositivo.",
   "listConflictNotice": "Questo elenco è stato modificato altrove. Le tue modifiche locali sono ancora salvate qui.",
   "listUseLatestVersion": "Usa l’ultimo elenco sincronizzato",
   "listDiscardDraftConfirmation": "Le tue modifiche locali verranno scartate e sostituite con l’ultimo elenco sincronizzato.",

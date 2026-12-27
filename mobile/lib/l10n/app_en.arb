@@ -16957,6 +16957,10 @@
   },
   "listVideoPendingSync": "Your list and video are saved here. The video is waiting to sync.",
   "listRetrySync": "Sync now",
+  "listRelayBlocked": "The relay rejected this change. Your edits are saved on this device.",
+  "@listRelayBlocked": {
+    "description": "A relay refused a list or series edit. The draft remains available locally without automatic retries."
+  },
   "listConflictNotice": "This list changed elsewhere. Your local edits are still saved here.",
   "listUseLatestVersion": "Use latest synced list",
   "listDiscardDraftConfirmation": "This discards your local edits and replaces them with the latest synced list.",

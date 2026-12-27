@@ -7009,6 +7009,7 @@
   "listPrivateCollaboratorsWarning": "Als je deze lijst privé maakt, worden ook de bijdragers verwijderd.",
   "listVideoPendingSync": "Je lijst en video zijn hier opgeslagen. De video wacht op synchronisatie.",
   "listRetrySync": "Nu synchroniseren",
+  "listRelayBlocked": "De relay heeft deze wijziging geweigerd. Je wijzigingen zijn op dit apparaat opgeslagen.",
   "listConflictNotice": "Deze lijst is ergens anders gewijzigd. Je lokale wijzigingen zijn hier nog opgeslagen.",
   "listUseLatestVersion": "Nieuwste gesynchroniseerde lijst gebruiken",
   "listDiscardDraftConfirmation": "Hiermee worden je lokale wijzigingen verworpen en vervangen door de nieuwste gesynchroniseerde lijst.",

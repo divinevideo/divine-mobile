@@ -18730,6 +18730,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get listRetrySync => 'Şimdi eşitle';
 
   @override
+  String get listRelayBlocked =>
+      'Röle bu değişikliği reddetti. Düzenlemelerin bu cihazda kayıtlı.';
+
+  @override
   String get listConflictNotice =>
       'Bu liste başka bir yerde değişti. Yerel düzenlemelerin hâlâ burada kayıtlı.';
 

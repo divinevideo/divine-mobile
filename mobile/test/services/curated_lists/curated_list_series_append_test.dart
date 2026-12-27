@@ -281,6 +281,161 @@ void main() {
       SharedPreferencesStorePlatform.instance = previousStorage;
     });
 
+    Future<(CuratedListService, CuratedList)> seriesOf(
+      List<String> episodes,
+    ) async {
+      final service = await buildService();
+      final series = await createSeries(service);
+      await service.appendAllToSeries(series.authorScopedId, episodes);
+      sent.clear();
+      forgotten.clear();
+      return (service, series);
+    }
+
+    PublishOutcome blocked(Event event) => PublishOutcome(
+      eventId: event.id,
+      acceptedBy: const [],
+      rejectedBy: const {'wss://relay.test': 'blocked: list unavailable'},
+      noResponseFrom: const [],
+    );
+
+    PublishOutcome noReply(Event event) => PublishOutcome(
+      eventId: event.id,
+      acceptedBy: const [],
+      rejectedBy: const {},
+      noResponseFrom: const ['wss://relay.test'],
+    );
+
+    group('relay refusals', () {
+      test(
+        'a blocked append fails and stays off the retry queue after a refresh',
+        () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(blocked);
+          sent.clear();
+
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesAppendFailed>().having(
+              (result) => result.relayBlocked,
+              'relayBlocked',
+              isTrue,
+            ),
+          );
+          expect(sent, hasLength(1));
+          final stored = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(stored.localEditDraft?.desired.seriesEpisodes, [_episode1]);
+          expect(stored.localEditDraft?.canReplay, isFalse);
+          expect(stored.pendingRepublish, isFalse);
+          expect(stored.hasRelayConflict, isTrue);
+
+          answerPublishes(acceptedOutcome);
+          answerListReads([completedOwnedListSnapshot]);
+          await service.fetchUserListsFromRelays(force: true);
+          expect(await service.retryListSync(series.id), isFalse);
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesAppendFailed>().having(
+              (result) => result.relayBlocked,
+              'relayBlocked',
+              isTrue,
+            ),
+          );
+          expect(sent, hasLength(1));
+        },
+      );
+
+      test(
+        'a blocked reorder does not report the local order as saved',
+        () async {
+          final (service, series) = await seriesOf([_episode1, _episode2]);
+          answerPublishes(blocked);
+          final saved = await service.arrangeSeries(
+            series.authorScopedId,
+            before: [_episode1, _episode2],
+            after: [_episode2, _episode1],
+          );
+          expect(saved, isFalse);
+          final stored = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(stored.localEditDraft?.canReplay, isFalse);
+          expect(stored.pendingRepublish, isFalse);
+        },
+      );
+
+      test(
+        'a blocked edit keeps the text for recovery without auto-publishing',
+        () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(blocked);
+          expect(
+            await service.updateList(listId: series.id, name: 'New title'),
+            isFalse,
+          );
+          final stored = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(stored.localEditDraft?.desired.name, 'New title');
+          expect(stored.localEditDraft?.canReplay, isFalse);
+          expect(stored.pendingRepublish, isFalse);
+        },
+      );
+
+      test(
+        'a rate limit reports failure but leaves a retryable draft',
+        () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(
+            (event) => PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [],
+              rejectedBy: const {'wss://relay.test': 'rate-limited: slow down'},
+              noResponseFrom: const [],
+            ),
+          );
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesAppendFailed>(),
+          );
+          expect(
+            service.getListById(series.id)?.localEditDraft?.canReplay,
+            isTrue,
+          );
+          answerPublishes(acceptedOutcome);
+          expect(await service.retryListSync(series.id), isTrue);
+        },
+      );
+
+      test(
+        'an acceptance still wins over a refusal from another relay',
+        () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(
+            (event) => PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const ['wss://other.test'],
+              rejectedBy: const {
+                'wss://relay.test': 'blocked: list unavailable',
+              },
+              noResponseFrom: const [],
+            ),
+          );
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesEpisodeAppended>(),
+          );
+          expect(service.getListById(series.id)?.needsSync, isFalse);
+        },
+      );
+    });
+
     group('refreshSeriesMoveSource', () {
       test('loads an uncached source series before the move', () async {
         final service = await buildService();
@@ -943,17 +1098,6 @@ void main() {
     group('arrangeSeries', () {
       final episode3 = '34236:$_owner:episode-3';
 
-      Future<(CuratedListService, CuratedList)> seriesOf(
-        List<String> episodes,
-      ) async {
-        final service = await buildService();
-        final series = await createSeries(service);
-        await service.appendAllToSeries(series.authorScopedId, episodes);
-        sent.clear();
-        forgotten.clear();
-        return (service, series);
-      }
-
       test('sends a new order and a removal in one revision', () async {
         final (service, series) = await seriesOf([
           _episode1,
@@ -1079,9 +1223,9 @@ void main() {
         },
       );
 
-      test('keeps the order to send later when no relay takes it', () async {
+      test('keeps the order to send later when no relay answers', () async {
         final (service, series) = await seriesOf([_episode1, _episode2]);
-        answerPublishes(rejectedOutcome);
+        answerPublishes(noReply);
 
         final saved = await service.arrangeSeries(
           series.authorScopedId,
@@ -1386,7 +1530,7 @@ void main() {
         test('keeps the episode marked for republishing', () async {
           final service = await buildService();
           final series = await createSeries(service);
-          answerPublishes(rejectedOutcome);
+          answerPublishes(noReply);
 
           final result = await service.appendToSeries(series.id, _episode1);
 
@@ -1498,7 +1642,7 @@ void main() {
             'sync sends the series', () async {
           final service = await buildService();
           final series = await createSeries(service);
-          answerPublishes(rejectedOutcome);
+          answerPublishes(noReply);
           expect(
             await service.appendToSeries(series.id, _episode1),
             isA<SeriesEpisodeAppendedLocally>(),

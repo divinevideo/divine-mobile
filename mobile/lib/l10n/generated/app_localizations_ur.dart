@@ -18824,6 +18824,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get listRetrySync => 'اب ہم آہنگ کریں';
 
   @override
+  String get listRelayBlocked =>
+      'ریلے نے یہ تبدیلی مسترد کر دی۔ آپ کی ترامیم اس ڈیوائس پر محفوظ ہیں۔';
+
+  @override
   String get listConflictNotice =>
       'یہ فہرست کسی اور جگہ تبدیل ہوئی ہے۔ آپ کی مقامی تبدیلیاں اب بھی یہاں محفوظ ہیں۔';
 

@@ -18916,6 +18916,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get listRetrySync => 'زامن الآن';
 
   @override
+  String get listRelayBlocked =>
+      'رفض خادم الترحيل هذا التغيير. حُفظت تعديلاتك على هذا الجهاز.';
+
+  @override
   String get listConflictNotice =>
       'تغيّرت هذه القائمة في مكان آخر. تعديلاتك المحلية ما زالت محفوظة هنا.';
 

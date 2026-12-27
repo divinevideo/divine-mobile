@@ -8249,6 +8249,7 @@
   "listVideoNotAdded": "你的列表已创建，但未添加此视频。",
   "listVideoPendingSync": "你的列表和视频已保存在此设备上。视频正在等待同步。",
   "listRetrySync": "立即同步",
+  "listRelayBlocked": "中继拒绝了这次更改。你的修改已保存在此设备上。",
   "listConflictNotice": "此列表已在其他地方更改。你在此设备上的编辑仍保存在这里。",
   "listUseLatestVersion": "使用最新同步的列表",
   "listDiscardDraftConfirmation": "这会舍弃你在此设备上的编辑，并替换为最新同步的列表。",

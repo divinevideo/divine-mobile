@@ -18981,6 +18981,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get listRetrySync => 'Синхронизирай сега';
 
   @override
+  String get listRelayBlocked =>
+      'Релето отхвърли тази промяна. Редакциите ти са запазени на това устройство.';
+
+  @override
   String get listConflictNotice =>
       'Този списък е променен другаде. Локалните ти промени все още са запазени тук.';
 

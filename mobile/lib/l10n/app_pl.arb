@@ -7009,6 +7009,7 @@
   "listPrivateCollaboratorsWarning": "Ustawienie tej listy jako prywatnej usunie też jej współtwórców.",
   "listVideoPendingSync": "Twoja lista i film są zapisane tutaj. Film czeka na synchronizację.",
   "listRetrySync": "Synchronizuj teraz",
+  "listRelayBlocked": "Przekaźnik odrzucił tę zmianę. Twoje zmiany są zapisane na tym urządzeniu.",
   "listConflictNotice": "Ta lista została zmieniona gdzie indziej. Twoje lokalne zmiany są nadal tutaj zapisane.",
   "listUseLatestVersion": "Użyj najnowszej zsynchronizowanej listy",
   "listDiscardDraftConfirmation": "Twoje lokalne zmiany zostaną odrzucone i zastąpione najnowszą zsynchronizowaną listą.",

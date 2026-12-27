@@ -19121,6 +19121,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get listRetrySync => 'Synchroniser maintenant';
 
   @override
+  String get listRelayBlocked =>
+      'Le relais a refusé cette modification. Tes modifications sont enregistrées sur cet appareil.';
+
+  @override
   String get listConflictNotice =>
       'Cette liste a été modifiée ailleurs. Tes modifications locales sont toujours enregistrées ici.';
 

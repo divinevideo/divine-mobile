@@ -140,7 +140,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
   /// Saves [updatedList] and, while signed in, publishes it. True means it was
   /// sent, or with [confirmed] that a relay accepted it; signed out, only that
   /// it was saved. Signed in, an offline draft is saved but not sent, and
-  /// returns false. An edit no relay took stays queued for the next sync; with
+  /// returns false. A blocked draft waits for explicit recovery. With
   /// [queueUnsent] false it is saved only once a relay accepted it, so a
   /// failure or a closed app leaves nothing to replay. Editors that can
   /// discard the failed edit use [rollbackOnStorageError] to keep an
@@ -150,6 +150,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     bool confirmed = false,
     bool queueUnsent = true,
     bool rollbackOnStorageError = false,
+    void Function({required bool blocked})? onPublicationRejected,
   }) async {
     final listIndex = _lists.indexWhere(
       (list) => list.authorScopedId == updatedList.authorScopedId,
@@ -244,6 +245,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
         !await _publishListToNostr(
           ownedUpdate.copyWith(localEditDraft: draft),
           confirmed: confirmed,
+          onPublicationRejected: onPublicationRejected,
         )) {
       final currentIndex = _lists.indexWhere(
         (list) => list.authorScopedId == ownedUpdate.authorScopedId,
