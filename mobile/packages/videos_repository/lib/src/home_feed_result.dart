@@ -31,6 +31,7 @@ class HomeFeedResult extends Equatable {
     this.recommendationPageCount = 0,
     this.followingPageCount = 0,
     this.seenVideosHidden = false,
+    this.returnedEarly = false,
     this.removedKeys = const {},
   });
 
@@ -76,6 +77,10 @@ class HomeFeedResult extends Equatable {
   /// had been seen, not that the feed has nothing.
   final bool seenVideosHidden;
 
+  /// Whether this is a first page that returned before half of it was unseen,
+  /// leaving the rest to load in the background.
+  final bool returnedEarly;
+
   /// Lowercase event IDs and canonical feed keys refused by this page (for
   /// example by moderation or unplayable-row filtering) so callers can remove
   /// previously cached copies from an active feed.
@@ -93,6 +98,7 @@ class HomeFeedResult extends Equatable {
     recommendationPageCount: recommendationPageCount,
     followingPageCount: followingPageCount,
     seenVideosHidden: seenVideosHidden,
+    returnedEarly: returnedEarly,
     removedKeys: removedKeys,
   );
 
@@ -108,6 +114,7 @@ class HomeFeedResult extends Equatable {
     recommendationPageCount,
     followingPageCount,
     seenVideosHidden,
+    returnedEarly,
     removedKeys,
   ];
 }

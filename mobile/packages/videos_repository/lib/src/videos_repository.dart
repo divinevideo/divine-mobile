@@ -8200,8 +8200,7 @@ class VideosRepository {
         // A first page that returned early serves only callers that return
         // early too.
         if (visible.videos.isNotEmpty &&
-            (readsFirstPageRestInBackground ||
-                _firstPagesReturnedEarly[cached] != true)) {
+            (readsFirstPageRestInBackground || !cached.returnedEarly)) {
           return visible;
         }
       }
@@ -8439,9 +8438,6 @@ class VideosRepository {
     _pendingRecommendationFirstPages[key] = request;
     return request;
   }
-
-  /// First pages that returned before half of them was unseen.
-  final _firstPagesReturnedEarly = Expando<bool>('firstPageReturnedEarly');
 
   /// The rest of a first page of For You, read in the background, and the
   /// request for the next page it answers. Only the latest read is kept.
@@ -8716,14 +8712,13 @@ class VideosRepository {
 
     // A batch read before a later one was filtered when it arrived. Someone
     // blocked or a video deleted while the walk waited is left out now.
-    final result = HomeFeedResult(
+    return HomeFeedResult(
       videos: _withoutSeenVideos(_withoutHiddenVideos(videos)),
       paginationCursor: nextCursor,
       hasMore: hasMore,
       recommendationPageCount: pageCount,
+      returnedEarly: returnedEarly,
     );
-    if (returnedEarly) _firstPagesReturnedEarly[result] = true;
-    return result;
   }
 
   /// Sizes the next recommendations page so that, at the share of candidates
