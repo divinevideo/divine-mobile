@@ -818,6 +818,84 @@ void main() {
           });
         }
 
+        testWidgets(
+          'backspace inside a surrogate pair removes the whole emoji',
+          (tester) async {
+            final controller = await openWith(
+              tester,
+              const TextEditingValue(
+                text: 'A😀B',
+                selection: TextSelection.collapsed(offset: 2),
+              ),
+            );
+            await tester.tap(deleteKey());
+            await tester.pump();
+            expect(controller.text, 'AB');
+            expect(
+              controller.selection,
+              const TextSelection.collapsed(offset: 1),
+            );
+            expect(tester.takeException(), isNull);
+          },
+        );
+
+        testWidgets('holding delete inside an emoji removes the whole word', (
+          tester,
+        ) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'Hi ok🦋!',
+              selection: TextSelection.collapsed(offset: 6),
+            ),
+          );
+          await tester.longPress(deleteKey());
+          await tester.pump();
+          expect(controller.text, 'Hi!');
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 2),
+          );
+        });
+
+        testWidgets('a pick inside an emoji follows the whole emoji', (
+          tester,
+        ) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'A🏳️‍🌈B',
+              selection: TextSelection.collapsed(offset: 2),
+            ),
+          );
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+          expect(controller.text, 'A🏳️‍🌈😀B');
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 'A🏳️‍🌈😀'.length),
+          );
+        });
+
+        testWidgets('a reversed partial selection replaces the whole emoji', (
+          tester,
+        ) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'A🦋B',
+              selection: TextSelection(baseOffset: 3, extentOffset: 2),
+            ),
+          );
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+          expect(controller.text, 'A😀B');
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 3),
+          );
+        });
+
         testWidgets('a pick replaces the selected text', (tester) async {
           final controller = await openWith(
             tester,
@@ -1159,6 +1237,25 @@ void main() {
           ]);
         },
       );
+
+      testWidgets('Bold expands a partial selection to the whole emoji', (
+        tester,
+      ) async {
+        final harness = await pumpAndBuildToolbar(
+          tester,
+          seedText: 'A🦋B',
+          selStart: 1,
+          selEnd: 2,
+        );
+        final toolbar = harness.toolbar as AdaptiveTextSelectionToolbar;
+        toolbar.buttonItems!.first.onPressed!();
+        await tester.pump();
+        expect(harness.controller.text, 'A**🦋**B');
+        expect(
+          harness.controller.selection,
+          const TextSelection(baseOffset: 3, extentOffset: 5),
+        );
+      });
 
       testWidgets('Bold wraps the selection with **', (tester) async {
         final harness = await pumpAndBuildToolbar(

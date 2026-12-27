@@ -4,6 +4,11 @@ import 'package:openvine/models/caption_mention.dart';
 
 void main() {
   group('activeMentionQuery', () {
+    test('never queries with half an emoji at the caret', () {
+      expect(activeMentionQuery('@a😀b', 3), isNull);
+      expect(activeMentionQuery('@a😀b', 4), 'a😀');
+    });
+
     test('returns the token being typed after the caret-nearest @', () {
       const text = 'hi @ali';
       expect(activeMentionQuery(text, text.length), equals('ali'));
@@ -40,6 +45,19 @@ void main() {
   });
 
   group('applyMentionSelection', () {
+    test('a late suggestion cannot split a character after a cursor move', () {
+      expect(
+        applyMentionSelection(text: '@a😀b', cursor: 3, display: 'Alex'),
+        isNull,
+      );
+      final insertion = applyMentionSelection(
+        text: '@a😀b',
+        cursor: 2,
+        display: 'Alex',
+      );
+      expect(insertion?.text, '@Alex 😀b');
+    });
+
     test('replaces the typed token and reports the inserted range', () {
       final insertion = applyMentionSelection(
         text: 'hi @ali',

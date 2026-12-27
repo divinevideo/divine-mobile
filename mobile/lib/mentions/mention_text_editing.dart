@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:openvine/models/caption_mention.dart';
 
 /// The result of inserting a picked mention into a text field.
@@ -15,6 +16,13 @@ typedef MentionInsertion = ({
   int end,
 });
 
+// Caret offsets are UTF-16 code units. When one bisects a character, neither
+// the query prefix nor the suffix kept after a pick is safe to cut there.
+bool _isCharacterBoundary(String text, int cursor) =>
+    cursor >= 0 &&
+    cursor <= text.length &&
+    (cursor == text.length || CharacterRange.at(text, cursor).isEmpty);
+
 /// The mention being typed immediately before [cursor], without the `@`.
 ///
 /// Returns null when the caret is not inside a mention. A query is active from
@@ -22,7 +30,7 @@ typedef MentionInsertion = ({
 /// first space or newline — the same rule the comment composer has always
 /// used, so a token like `OG-AB` or `st.allison` stays one query.
 String? activeMentionQuery(String text, int cursor) {
-  if (cursor < 0 || cursor > text.length) return null;
+  if (!_isCharacterBoundary(text, cursor)) return null;
 
   final beforeCursor = text.substring(0, cursor);
   final atIndex = beforeCursor.lastIndexOf('@');
@@ -42,7 +50,7 @@ MentionInsertion? applyMentionSelection({
   required int cursor,
   required String display,
 }) {
-  if (cursor < 0 || cursor > text.length) return null;
+  if (!_isCharacterBoundary(text, cursor)) return null;
 
   final beforeCursor = text.substring(0, cursor);
   final atIndex = beforeCursor.lastIndexOf('@');
