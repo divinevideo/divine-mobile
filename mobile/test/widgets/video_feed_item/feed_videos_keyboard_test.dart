@@ -694,6 +694,27 @@ void main() {
           await unmount(tester);
         });
 
+        testWidgets('a bottom-bar jump plays after a paused start', (
+          tester,
+        ) async {
+          final feedKey = GlobalKey<FeedVideosState>();
+          await pumpFeed(
+            tester,
+            [_makeVideo(0), _makeVideo(1)],
+            feedKey: feedKey,
+            replaceInPlaceOnAdvance: true,
+            startPaused: true,
+          );
+          expect(harness.countCalls('play'), 0);
+
+          await feedKey.currentState!.advanceFromUserAction(1);
+          await tester.pump();
+          await tester.pump();
+          expect(activeIndices, equals([1]));
+          expect(harness.countCalls('play'), 1);
+          await unmount(tester);
+        });
+
         testWidgets('a bottom-bar jump cuts straight to the episode', (
           tester,
         ) async {
