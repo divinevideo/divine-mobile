@@ -89,9 +89,9 @@ class AppShellBadgeScope extends ConsumerWidget {
 ///
 /// Ignores notifications after `deactivate()`: `ref.listen` subscriptions
 /// stay open until `unmount()` and `mounted` stays true in between, so a
-/// remount in the same frame (a sign-out after an account switch, #10283) can
-/// reach these listeners when `context.read` and `ref.read` throw. Skipping is
-/// safe: the replacement creates its cubits from the current repositories.
+/// provider refreshing during a remount (#10283) can reach these listeners
+/// when `context.read` and `ref.read` throw. Skipping is safe: the replacement
+/// creates its cubits from the current repositories.
 class _InboxBadgeRepositorySync extends ConsumerStatefulWidget {
   const _InboxBadgeRepositorySync({required this.child});
 
