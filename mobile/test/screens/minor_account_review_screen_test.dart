@@ -1222,6 +1222,35 @@ void main() {
         },
       );
 
+      testWidgets('an appeal email with no review case has no case line', (
+        tester,
+      ) async {
+        String? emailBody;
+        await _pumpAppeal(
+          tester,
+          ageBand: SuspectedAgeBand.unknown,
+          noCase: true,
+          openSupportMessages: () async => false,
+          composeEmail:
+              ({
+                required toEmail,
+                required subject,
+                required body,
+                sharePositionOrigin,
+              }) async {
+                emailBody = body;
+              },
+        );
+        await tester.tap(find.text(l10n.supportContactSupport));
+        await tester.pumpAndSettle();
+
+        expect(
+          emailBody,
+          '${l10n.supportCouldNotOpenMessages}\n\n'
+          '${l10n.supportAppealEmailBody}',
+        );
+      });
+
       testWidgets('a teen appeal shows progress and ignores a repeated tap', (
         tester,
       ) async {
