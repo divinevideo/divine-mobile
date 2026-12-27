@@ -95,6 +95,7 @@ void main() {
       VideosRepository? videosRepository,
       List<Override> overrides = const [],
       ValueChanged<PooledFullscreenVideoFeedArgs>? onFullscreenOpened,
+      Locale? locale,
     }) {
       final router = GoRouter(
         initialLocation: BadgeDetailScreen.pathFor(coordinate),
@@ -156,6 +157,7 @@ void main() {
           ...overrides,
         ],
         child: MaterialApp.router(
+          locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
@@ -698,6 +700,46 @@ void main() {
         await rules.close();
       },
     );
+
+    testWidgets('fits a long opt-in label on a narrow phone', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 780);
+      addTearDown(tester.view.reset);
+      const spanish = Locale('es');
+      final es = lookupAppLocalizations(spanish);
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(definition: _definition(), isOwner: false),
+      );
+      when(
+        () => repository.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) async => <String>{});
+      final rules = BadgeClaimantRules(
+        owner: _pubkey(5),
+        preferences: createMockSharedPreferences(),
+        blocks: contentBlocklistRepository,
+        isCurrent: () => true,
+        loadClaimants: repository.loadClaimantPubkeys,
+      );
+      await tester.pumpWidget(
+        buildSubject(
+          locale: spanish,
+          overrides: [badgeClaimantRulesProvider.overrideWithValue(rules)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(es.badgeDetailBlockClaimantsAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(es.badgeAutoBlockTitle));
+      await tester.pumpAndSettle();
+
+      final label = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.widgetWithText(DivineButton, es.badgeAutoBlockTitle),
+          matching: find.text(es.badgeAutoBlockTitle),
+        ),
+      );
+      expect(label.didExceedMaxLines, isFalse);
+    });
 
     testWidgets('blocks badge claimants only after confirmation', (
       tester,
