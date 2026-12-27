@@ -2875,10 +2875,9 @@ class BadgeRepository {
       requireAllRelaysSettled: true,
       maxCollectedEvents: limit,
     );
-    // A settled, capped candidate window is expected for a widely claimed
-    // badge; an unsettled read must not report "no claimants" or feed
-    // incomplete data.
-    if (!result.isComplete || result.unansweredRelayCount > 0) {
+    // Only the full candidate window is intentional. A relay's smaller
+    // limit must not turn a partial answer into a confirmed claimant count.
+    if (!_isAnsweredInFull(result, allowedWindowSize: limit)) {
       throw const BadgeReadIncompleteException(
         'Badge claimants could not be completely loaded',
       );
@@ -3212,13 +3211,16 @@ class BadgeRepository {
     return coordinates;
   }
 
-  /// Whether every readable relay sent all it holds for [read].
+  /// Whether every readable relay answered without an unexpected cap.
   ///
   /// `isComplete` covers only the relays that took the request; one that could
-  /// not take it may hold more.
-  static bool _isAnsweredInFull(QueryResult read) =>
+  /// not take it may hold more. A bounded lookup may accept a cap once it
+  /// has collected its entire [allowedWindowSize].
+  static bool _isAnsweredInFull(QueryResult read, {int? allowedWindowSize}) =>
       read.isComplete &&
-      !read.hasCapEvidence &&
+      (!read.hasCapEvidence ||
+          (allowedWindowSize != null &&
+              read.events.length >= allowedWindowSize)) &&
       read.unsentNetworkRelayCount == 0 &&
       read.unansweredRelayCount == 0;
 

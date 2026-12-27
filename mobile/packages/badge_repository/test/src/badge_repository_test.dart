@@ -8432,10 +8432,34 @@ void main() {
         },
       );
 
-      test(
-        'throws BadgeReadIncompleteException when claimant discovery leaves '
-        'an unanswered relay',
-        () async {
+      for (final (reason, result) in [
+        (
+          'leaves an unanswered relay',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            unansweredRelayCount: 1,
+          ),
+        ),
+        (
+          'misses a readable relay',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            unsentNetworkRelayCount: 1,
+          ),
+        ),
+        (
+          'hits a relay cap below the candidate limit',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            possiblyCapped: true,
+            hasCapEvidence: true,
+          ),
+        ),
+      ]) {
+        test('throws when claimant discovery $reason', () async {
           when(
             () => nostrClient.readEvents(
               any(),
@@ -8443,52 +8467,40 @@ void main() {
               requireAllRelaysSettled: true,
               maxCollectedEvents: any(named: 'maxCollectedEvents'),
             ),
-          ).thenAnswer(
-            (_) async => QueryResult(
-              events: [
-                _profileBadgesEvent(
-                  id: _eventId(805),
-                  pubkey: _pubkey(3),
-                  tags: [
-                    ['a', coordinate.value],
-                    ['e', _eventId(70)],
-                  ],
-                ),
-              ],
-              endedBy: QueryEnd.complete,
-              unansweredRelayCount: 1,
-            ),
-          );
+          ).thenAnswer((_) async => result);
 
           await expectLater(
             repository.loadClaimantPubkeys(coordinate),
             throwsA(isA<BadgeReadIncompleteException>()),
           );
-        },
-      );
+        });
+      }
 
       test(
         'still verifies candidates when discovery settles at the candidate '
         'limit',
         () async {
-          final claim = _profileBadgesEvent(
-            id: _eventId(804),
-            pubkey: _pubkey(3),
-            tags: [
-              ['a', coordinate.value],
-              ['e', _eventId(70)],
-            ],
-          );
+          final claims = [
+            for (var i = 0; i < 1000; i++)
+              _profileBadgesEvent(
+                id: _eventId(3000 + i),
+                pubkey: _pubkey(10 + i),
+                tags: [
+                  ['a', coordinate.value],
+                  ['e', _eventId(4000 + i)],
+                ],
+              ),
+          ];
           when(
             () => nostrClient.readEvents(
               any(),
               useCache: false,
               requireAllRelaysSettled: true,
-              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+              maxCollectedEvents: 1000,
             ),
           ).thenAnswer(
             (_) async => QueryResult(
-              events: [claim],
+              events: claims,
               endedBy: QueryEnd.complete,
               possiblyCapped: true,
               hasCapEvidence: true,
@@ -8496,15 +8508,8 @@ void main() {
           );
           _stubPagedReads(nostrClient, (invocation) async {
             final filter = invocation.positionalArguments.single as Filter;
-            if (filter.kinds?.contains(EventKind.profileBadges) == true) {
-              return PagedQueryResult(
-                events: [claim],
-                isComplete: true,
-                pages: 1,
-              );
-            }
-            return const PagedQueryResult(
-              events: [],
+            return PagedQueryResult(
+              events: claims.where(filter.checkEvent).toList(),
               isComplete: true,
               pages: 1,
             );
@@ -8512,7 +8517,10 @@ void main() {
 
           final claimants = await repository.loadClaimantPubkeys(coordinate);
 
-          expect(claimants, {_pubkey(3)});
+          expect(
+            claimants,
+            unorderedEquals(claims.map((event) => event.pubkey)),
+          );
         },
       );
     });
