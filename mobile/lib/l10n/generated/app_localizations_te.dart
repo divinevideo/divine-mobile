@@ -15250,6 +15250,19 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ప్రేక్షకులు';
+
+  @override
+  String get videoAudienceEveryone => 'అందరూ';
+
+  @override
+  String get videoAudienceOnlyMe => 'నేను మాత్రమే';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'ఈ పరికరంలో మాత్రమే డ్రాఫ్ట్‌లలో సేవ్ అవుతుంది. పోస్ట్ చేయడానికి అందరూ ఎంచుకోండి.';
+
+  @override
   String get videoMetadataTitleLabel => 'శీర్షిక';
 
   @override

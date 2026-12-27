@@ -25408,6 +25408,30 @@ abstract class AppLocalizations {
   /// **'Schedules this video for {time}'**
   String videoMetadataScheduleVideoHint(String time);
 
+  /// Heading and accessible name of the video audience selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Audience'**
+  String get videoAudienceLabel;
+
+  /// Public posting audience for a new recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get videoAudienceEveryone;
+
+  /// Device-only recording option and Library status.
+  ///
+  /// In en, this message translates to:
+  /// **'Only me'**
+  String get videoAudienceOnlyMe;
+
+  /// Explains device-only storage and the choice required to publish.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Drafts on this device only. Choose Everyone to post.'**
+  String get videoAudienceLocalHelp;
+
   /// No description provided for @videoMetadataTitleLabel.
   ///
   /// In en, this message translates to:

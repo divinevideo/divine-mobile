@@ -14955,6 +14955,19 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'الجمهور';
+
+  @override
+  String get videoAudienceEveryone => 'الجميع';
+
+  @override
+  String get videoAudienceOnlyMe => 'أنا فقط';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'يُحفظ في المسودات على هذا الجهاز فقط. اختر «الجميع» للنشر.';
+
+  @override
   String get videoMetadataTitleLabel => 'العنوان';
 
   @override

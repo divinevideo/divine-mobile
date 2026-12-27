@@ -14935,6 +14935,19 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ناظرین';
+
+  @override
+  String get videoAudienceEveryone => 'سب';
+
+  @override
+  String get videoAudienceOnlyMe => 'صرف میں';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'صرف اس آلے پر مسودوں میں محفوظ ہوتا ہے۔ پوسٹ کرنے کے لیے سب منتخب کریں۔';
+
+  @override
   String get videoMetadataTitleLabel => 'عنوان';
 
   @override

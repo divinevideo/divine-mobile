@@ -13242,6 +13242,22 @@
       }
     }
   },
+  "videoAudienceLabel": "Audience",
+  "@videoAudienceLabel": {
+    "description": "Heading and accessible name of the video audience selector."
+  },
+  "videoAudienceEveryone": "Everyone",
+  "@videoAudienceEveryone": {
+    "description": "Public posting audience for a new recording."
+  },
+  "videoAudienceOnlyMe": "Only me",
+  "@videoAudienceOnlyMe": {
+    "description": "Device-only recording option and Library status."
+  },
+  "videoAudienceLocalHelp": "Save to Drafts on this device only. Choose Everyone to post.",
+  "@videoAudienceLocalHelp": {
+    "description": "Explains device-only storage and the choice required to publish."
+  },
   "videoMetadataTitleLabel": "Title",
   "videoMetadataDescriptionLabel": "Description",
   "videoMetadataTagsLabel": "Tags",

@@ -14944,6 +14944,19 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Målgrupp';
+
+  @override
+  String get videoAudienceEveryone => 'Alla';
+
+  @override
+  String get videoAudienceOnlyMe => 'Bara jag';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Sparas i Utkast bara på den här enheten. Välj Alla för att publicera.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override

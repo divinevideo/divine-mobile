@@ -100,6 +100,7 @@ void main() {
     DraftSummary createDraft({
       String? id,
       String title = 'Test Draft',
+      PublishStatus status = PublishStatus.draft,
       // Defaults to one clip because a draft without any is not a state the
       // library can produce — and post eligibility keys off having something
       // to publish.
@@ -116,7 +117,7 @@ void main() {
           selectedApproach: 'default',
           createdAt: DateTime(2026),
           lastModified: DateTime(2026),
-          publishStatus: PublishStatus.draft,
+          publishStatus: status,
           publishAttempts: 0,
           finalRenderedClip: finalRenderedClip,
         ),
@@ -422,6 +423,28 @@ void main() {
       // publishing one shipped the raw recording without its editor layers.
       // Publish now renders on demand with those layers restored, so the
       // action stays available.
+      testWidgets(
+        'a local draft is labelled and offers edit without delivery shortcuts',
+        (tester) async {
+          when(() => mockBloc.state).thenReturn(
+            DraftsLibraryLoaded(
+              drafts: [
+                createDraft(id: 'local', status: PublishStatus.localOnly),
+              ],
+            ),
+          );
+          await tester.pumpWidget(buildWidget());
+          expect(find.textContaining(en.videoAudienceOnlyMe), findsOneWidget);
+          await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
+          await tester.pumpAndSettle();
+          expect(find.text(en.libraryDraftActionPost), findsNothing);
+          expect(find.text(en.libraryDraftActionShare), findsNothing);
+          expect(find.text(en.libraryDraftActionConvertToClip), findsNothing);
+          expect(find.text(en.libraryDraftActionEdit), findsOneWidget);
+          expect(find.text(en.libraryDraftActionDuplicate), findsOneWidget);
+        },
+      );
+
       testWidgets('shows post action when draft has no final render', (
         tester,
       ) async {

@@ -120,7 +120,7 @@ void main() {
       );
     });
 
-    testWidgets('offers no Series field for a published video', (
+    testWidgets('offers no audience or series change for a published video', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -133,6 +133,9 @@ void main() {
         find.byType(VideoMetadataFormFields),
       );
       expect(form.enableSeries, isFalse);
+      expect(form.enableAudience, isFalse);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.videoAudienceOnlyMe), findsNothing);
     });
   });
 }

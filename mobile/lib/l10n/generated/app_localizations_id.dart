@@ -14831,6 +14831,19 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audiens';
+
+  @override
+  String get videoAudienceEveryone => 'Semua orang';
+
+  @override
+  String get videoAudienceOnlyMe => 'Hanya aku';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Disimpan di Draf hanya di perangkat ini. Pilih Semua orang untuk memposting.';
+
+  @override
   String get videoMetadataTitleLabel => 'Judul';
 
   @override

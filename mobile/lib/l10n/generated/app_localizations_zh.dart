@@ -14094,6 +14094,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => '可见范围';
+
+  @override
+  String get videoAudienceEveryone => '所有人';
+
+  @override
+  String get videoAudienceOnlyMe => '仅自己';
+
+  @override
+  String get videoAudienceLocalHelp => '仅保存在此设备的草稿中。要发布，请选择“所有人”。';
+
+  @override
   String get videoMetadataTitleLabel => '标题';
 
   @override

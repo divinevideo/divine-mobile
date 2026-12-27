@@ -203,6 +203,25 @@ void main() {
     );
   });
 
+  group('device-only recordings', () {
+    test(
+      'rejects delivery before authentication, upload or publication',
+      () async {
+        final draft = _createTestDraft().copyWith(
+          publishStatus: PublishStatus.localOnly,
+        );
+        expect(
+          await service.publishVideo(draft: draft),
+          const PublishError(PublishErrorKind.localOnly),
+        );
+        verifyZeroInteractions(mockUploadManager);
+        verifyZeroInteractions(mockAuthService);
+        verifyZeroInteractions(mockVideoEventPublisher);
+        verifyZeroInteractions(mockBlossomService);
+      },
+    );
+  });
+
   group('published draft recovery', () {
     test(
       'published recovery returns its exact event without uploading or signing',

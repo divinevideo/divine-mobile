@@ -15048,6 +15048,19 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Аудитория';
+
+  @override
+  String get videoAudienceEveryone => 'Всички';
+
+  @override
+  String get videoAudienceOnlyMe => 'Само аз';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Запазва се в „Чернови“ само на това устройство. За да публикуваш, избери „Всички“.';
+
+  @override
   String get videoMetadataTitleLabel => 'Заглавие';
 
   @override

@@ -15082,6 +15082,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audiencia';
+
+  @override
+  String get videoAudienceEveryone => 'Todo el mundo';
+
+  @override
+  String get videoAudienceOnlyMe => 'Solo yo';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Se guarda en Borradores solo en este dispositivo. Elige «Todo el mundo» para publicar.';
+
+  @override
   String get videoMetadataTitleLabel => 'Título';
 
   @override

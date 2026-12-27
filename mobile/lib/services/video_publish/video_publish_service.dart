@@ -216,6 +216,9 @@ class VideoPublishService {
     required DivineVideoDraft draft,
     SeriesPublishControl? seriesControl,
   }) async {
+    if (draft.isLocalOnly) {
+      return const PublishError(PublishErrorKind.localOnly);
+    }
     if (draft.publishStatus == PublishStatus.published) {
       return _roomNotification.recover(draft);
     }

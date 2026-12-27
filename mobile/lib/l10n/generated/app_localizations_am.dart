@@ -14598,6 +14598,19 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ታዳሚዎች';
+
+  @override
+  String get videoAudienceEveryone => 'ሁሉም';
+
+  @override
+  String get videoAudienceOnlyMe => 'እኔ ብቻ';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'በዚህ መሣሪያ ላይ ብቻ በረቂቆች ውስጥ ይቀመጣል። ለመለጠፍ ሁሉም የሚለውን ይምረጡ።';
+
+  @override
   String get videoMetadataTitleLabel => 'ርዕስ';
 
   @override

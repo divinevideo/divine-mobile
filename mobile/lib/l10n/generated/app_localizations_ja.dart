@@ -14264,6 +14264,18 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => '公開範囲';
+
+  @override
+  String get videoAudienceEveryone => '全員';
+
+  @override
+  String get videoAudienceOnlyMe => '自分のみ';
+
+  @override
+  String get videoAudienceLocalHelp => 'この端末の下書きにのみ保存されます。投稿するには「全員」を選んでください。';
+
+  @override
   String get videoMetadataTitleLabel => 'タイトル';
 
   @override

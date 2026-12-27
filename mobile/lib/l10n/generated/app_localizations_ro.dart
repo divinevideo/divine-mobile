@@ -15209,6 +15209,19 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Public';
+
+  @override
+  String get videoAudienceEveryone => 'Oricine';
+
+  @override
+  String get videoAudienceOnlyMe => 'Doar eu';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Se salvează în ciorne doar pe acest dispozitiv. Alege Oricine pentru a publica.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titlu';
 
   @override

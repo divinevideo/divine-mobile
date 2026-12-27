@@ -15095,6 +15095,19 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Zielgruppe';
+
+  @override
+  String get videoAudienceEveryone => 'Alle';
+
+  @override
+  String get videoAudienceOnlyMe => 'Nur ich';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Wird nur auf diesem Gerät in den Entwürfen gespeichert. Wähle zum Posten „Alle“.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override

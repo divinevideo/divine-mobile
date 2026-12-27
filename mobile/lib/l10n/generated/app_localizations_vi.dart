@@ -14873,6 +14873,19 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Đối tượng';
+
+  @override
+  String get videoAudienceEveryone => 'Mọi người';
+
+  @override
+  String get videoAudienceOnlyMe => 'Chỉ mình tôi';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Chỉ lưu vào Bản nháp trên thiết bị này. Chọn Mọi người để đăng.';
+
+  @override
   String get videoMetadataTitleLabel => 'Tiêu đề';
 
   @override

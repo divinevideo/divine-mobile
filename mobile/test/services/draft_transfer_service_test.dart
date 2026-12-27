@@ -269,6 +269,19 @@ void main() {
   }
 
   group(DraftTransferService, () {
+    group('device-only recordings', () {
+      test('refuses export even if the caller bypasses the picker', () async {
+        final draft = makeDraft().copyWith(
+          publishStatus: PublishStatus.localOnly,
+        );
+        await expectLater(
+          transfer.exportDraft(draft, temporaryDirectory: outbox),
+          throwsFormatException,
+        );
+        expect(outbox.listSync(), isEmpty);
+      });
+    });
+
     group('importDraft', () {
       test(
         'restores repeated undo steps with their own editable metadata',

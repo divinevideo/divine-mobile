@@ -14993,6 +14993,19 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Publiek';
+
+  @override
+  String get videoAudienceEveryone => 'Iedereen';
+
+  @override
+  String get videoAudienceOnlyMe => 'Alleen ik';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Wordt alleen op dit apparaat opgeslagen in Concepten. Kies Iedereen om te plaatsen.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override

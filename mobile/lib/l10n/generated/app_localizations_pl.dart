@@ -15203,6 +15203,19 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Odbiorcy';
+
+  @override
+  String get videoAudienceEveryone => 'Każda osoba';
+
+  @override
+  String get videoAudienceOnlyMe => 'Tylko ja';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Zapis tylko w szkicach na tym urządzeniu. Aby opublikować, wybierz „Każda osoba”.';
+
+  @override
   String get videoMetadataTitleLabel => 'Tytuł';
 
   @override

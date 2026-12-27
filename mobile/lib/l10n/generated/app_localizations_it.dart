@@ -15109,6 +15109,19 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Pubblico';
+
+  @override
+  String get videoAudienceEveryone => 'Chiunque';
+
+  @override
+  String get videoAudienceOnlyMe => 'Solo io';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Si salva nelle bozze solo su questo dispositivo. Scegli Chiunque per pubblicare.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titolo';
 
   @override

@@ -14933,6 +14933,19 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Khalayak';
+
+  @override
+  String get videoAudienceEveryone => 'Semua orang';
+
+  @override
+  String get videoAudienceOnlyMe => 'Saya sahaja';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Disimpan dalam Draf pada peranti ini sahaja. Pilih Semua orang untuk menyiarkan.';
+
+  @override
   String get videoMetadataTitleLabel => 'Tajuk';
 
   @override
