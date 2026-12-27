@@ -8,13 +8,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/video_crosspost/tiktok_review_cubit.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_cubit.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_state.dart';
 import 'package:openvine/features/crossposting/crossposting_navigation.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/crosspost_models.dart';
+import 'package:openvine/models/tiktok_review.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/crossposting/tiktok_review_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Shows the crosspost flow for the current user's own [video].
@@ -64,22 +67,98 @@ Future<void> showCrosspostSheetForEvent({
         builder: (sheetContext) {
           var submitted = false;
           return CrosspostSheetView(
-            onSubmit: () {
+            onSubmit: () async {
               if (submitted) return;
               submitted = true;
               final selected = sheetContext
                   .read<VideoCrosspostCubit>()
                   .state
                   .selectedConnections;
+              final accounts = selected.where(
+                (c) => c.platform.wireName == 'tiktok',
+              );
+              TikTokConfirmation? confirmation;
+              if (accounts.isNotEmpty) {
+                try {
+                  final owner = container.read(crosspostingOwnerPubkeyProvider);
+                  if (owner == null ||
+                      owner.isEmpty ||
+                      accounts.length != 1 ||
+                      !identical(
+                        repository,
+                        container.read(crosspostingRepositoryProvider),
+                      )) {
+                    messenger.showSnackBar(
+                      DivineSnackbarContainer.snackBar(
+                        l10n.tiktokPreviewError,
+                        error: true,
+                      ),
+                    );
+                    return;
+                  }
+                  confirmation = await VineBottomSheet.show<TikTokConfirmation>(
+                    context: sheetContext,
+                    contentTitle: l10n.tiktokReview,
+                    initialChildSize: 0.9,
+                    closeSemanticLabel: l10n.commonClose,
+                    buildScrollBody: (controller) => Material(
+                      type: MaterialType.transparency,
+                      child: SingleChildScrollView(
+                        controller: controller,
+                        child: BlocProvider(
+                          create: (_) {
+                            final cubit = TikTokReviewCubit(
+                              repository,
+                              eventId,
+                              accounts.single,
+                              owner,
+                            );
+                            unawaited(cubit.load());
+                            return cubit;
+                          },
+                          child: TikTokReviewSheet(
+                            destinations: [
+                              for (final c in selected) c.platform.displayName,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                  if (confirmation == null || !sheetContext.mounted) return;
+                  if (owner !=
+                          container.read(crosspostingOwnerPubkeyProvider) ||
+                      !identical(
+                        repository,
+                        container.read(crosspostingRepositoryProvider),
+                      )) {
+                    messenger.showSnackBar(
+                      DivineSnackbarContainer.snackBar(
+                        l10n.tiktokPreviewError,
+                        error: true,
+                      ),
+                    );
+                    return;
+                  }
+                } finally {
+                  submitted = false;
+                }
+                submitted = true;
+              }
               navigator.pop();
               messenger.showSnackBar(
-                DivineSnackbarContainer.snackBar(l10n.crosspostStarted),
+                DivineSnackbarContainer.snackBar(
+                  confirmation == null
+                      ? l10n.crosspostStarted
+                      : l10n.tiktokProcessing,
+                ),
               );
               runDetached(
                 _submitInBackground(
                   container: container,
                   eventId: eventId,
                   connections: selected,
+                  confirmation: confirmation,
                   messenger: messenger,
                   l10n: l10n,
                 ),
@@ -105,6 +184,7 @@ Future<void> _submitInBackground({
   required List<CrosspostingConnection> connections,
   required ScaffoldMessengerState messenger,
   required AppLocalizations l10n,
+  TikTokConfirmation? confirmation,
 }) async {
   void showFailure(String message) {
     if (!messenger.mounted) return;
@@ -147,6 +227,7 @@ Future<void> _submitInBackground({
       eventId: eventId,
       connections: connections,
       onUpdate: onUpdate,
+      confirmation: confirmation,
     );
   } catch (_) {
     // Not a crossposter response, so retrying later would not help.
@@ -236,7 +317,9 @@ class CrosspostSheetView extends StatelessWidget {
                     ),
                   const SizedBox(height: 16),
                   DivineButton(
-                    label: context.l10n.crosspostSubmit,
+                    label: state.selectedPlatforms.contains('tiktok')
+                        ? context.l10n.tiktokReview
+                        : context.l10n.crosspostSubmit,
                     isLoading: state.status == VideoCrosspostStatus.submitting,
                     onPressed:
                         state.status == VideoCrosspostStatus.ready &&
@@ -259,7 +342,9 @@ class CrosspostSheetView extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   DivineButton(
-                    label: context.l10n.crosspostSubmit,
+                    label: state.selectedPlatforms.contains('tiktok')
+                        ? context.l10n.tiktokReview
+                        : context.l10n.crosspostSubmit,
                     onPressed: state.selectedPlatforms.isNotEmpty
                         ? onSubmit ??
                               () => context.read<VideoCrosspostCubit>().submit()
