@@ -14,6 +14,8 @@ import 'package:videos_repository/src/recommendation_session_seed.dart';
 import 'package:videos_repository/src/tutorial_feed_mixer.dart';
 import 'package:videos_repository/src/video_merge_helpers.dart';
 
+part 'classic_feed_highlights.dart';
+
 /// Most recent outcomes a request carries as context.
 const _maxRecentInteractions = 20;
 
@@ -79,6 +81,7 @@ class ClassicFeedSession {
   ClassicFeedSession({
     required ClassicRecommendationsLoader loadPage,
     ClassicFeedPageDecorator? decoratePage,
+    ClassicFeedHighlights? highlights,
     bool Function(VideoEvent video)? isProtectedPrefix,
     List<VideoEvent> initialVideos = const [],
     bool Function()? canPersonalize,
@@ -91,6 +94,7 @@ class ClassicFeedSession {
     String? viewerCountry,
   }) : _loadPage = loadPage,
        _decoratePage = decoratePage,
+       _highlights = highlights,
        _isProtectedPrefix = isProtectedPrefix,
        _canPersonalize = canPersonalize ?? _allowed,
        _filter = filter,
@@ -120,6 +124,7 @@ class ClassicFeedSession {
 
   final ClassicRecommendationsLoader _loadPage;
   final ClassicFeedPageDecorator? _decoratePage;
+  final ClassicFeedHighlights? _highlights;
   final bool Function(VideoEvent video)? _isProtectedPrefix;
   final bool Function() _canPersonalize;
   final List<VideoEvent> Function(List<VideoEvent>)? _filter;
@@ -228,9 +233,30 @@ class ClassicFeedSession {
       return;
     }
     final changed = index != state.currentIndex;
+    final advancing = index > _furthestIndex;
     _furthestIndex = max(_furthestIndex, index);
     if (changed) _reach(state.videos[index].id);
-    _emit(currentIndex: index);
+    // Offer a pick only ahead of playback, after the prepared neighbour.
+    // A backward swipe or an overdue load must never reorder reached clips.
+    final highlights = _highlights;
+    final insertAt = index + 1 + _stableVideosAhead;
+    final pick =
+        advancing &&
+            highlights != null &&
+            _adaptiveAvailable &&
+            _personalizationAllowed
+        ? highlights._pick(
+            insertAt: insertAt,
+            queue: state.videos,
+            interactions: _interactions,
+            filter: (videos) =>
+                _filterVideos(videos, keepUnavailablePrefix: false),
+          )
+        : null;
+    _emit(
+      currentIndex: index,
+      videos: pick == null ? null : ([...state.videos]..insert(insertAt, pick)),
+    );
     if (changed && --_swipesUntilAdaptation <= 0) {
       _swipesUntilAdaptation = _navigationInterval;
       _requestAdaptation(navigation: true);
@@ -329,6 +355,7 @@ class ClassicFeedSession {
       candidates,
       keepUnavailablePrefix: keepUnavailablePrefix,
     ).where((video) => keep?.call(video) ?? true).toList();
+    _highlights?._checkUpcoming(videos);
     final current = videos.indexWhere((v) => v.feedDedupKey == currentKey);
     _furthestIndex = max(
       0,
@@ -356,6 +383,13 @@ class ClassicFeedSession {
     _seed = generateRecommendationSessionSeed();
     _interactions.clear();
     _recentIds.clear();
+    final highlights = _highlights;
+    final pending = highlights?._upcoming;
+    if (pending != null) {
+      reapplyFilters(
+        keep: (video) => video.feedDedupKey != pending.feedDedupKey,
+      );
+    }
     _emit(clearCursor: true, hasMore: true);
     if (_started && _active) _requestAdaptation();
   }
@@ -392,6 +426,10 @@ class ClassicFeedSession {
   bool get _personalizationAllowed => !_revoked && _canPersonalize();
 
   void _reach(String id) {
+    final highlights = _highlights;
+    if (highlights != null && highlights._upcoming?.id == id) {
+      highlights._upcoming = null;
+    }
     _recentIds
       ..remove(id)
       ..add(id);
@@ -475,10 +513,18 @@ class ClassicFeedSession {
         final isProtected = _isProtectedPrefix;
         if (isProtected != null) {
           var prefixEnd = 0;
-          while (prefixEnd < queue.length && isProtected(queue[prefixEnd])) {
+          while (prefixEnd < queue.length &&
+              (isProtected(queue[prefixEnd]) ||
+                  (_highlights?._contains(queue[prefixEnd]) ?? false))) {
             prefixEnd++;
           }
           protectedCount = max(protectedCount, prefixEnd);
+        }
+        // A pick immediately after the lookahead can also fall beyond the
+        // end of the starter run. Keep it through concurrent adaptations.
+        if (protectedCount < queue.length &&
+            (_highlights?._contains(queue[protectedCount]) ?? false)) {
+          protectedCount++;
         }
         return queue.take(protectedCount).toList();
       }
@@ -505,6 +551,7 @@ class ClassicFeedSession {
         merged,
         keepUnavailablePrefix: !replaceAll,
       );
+      _highlights?._checkUpcoming(filtered);
       final currentId = replaceAll || existing.isEmpty
           ? null
           : existing[state.currentIndex].feedDedupKey;
