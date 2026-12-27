@@ -764,7 +764,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     self.player === seekingPlayer, let seekingItem,
                     seekingPlayer.currentItem === seekingItem {
                     self.textureOutput?.forceRefresh(for: startTime)
-                    self.safePreroll(at: startTime)
+                    // Not for a looping feed clip: played right after its
+                    // preroll, a clip of about a second can freeze on its last
+                    // picture at the first loop.
+                    if !self.isLooping || self.bufferProfile != .feed {
+                        self.safePreroll(at: startTime)
+                    }
                 }
 
                 if self.player === seekingPlayer,

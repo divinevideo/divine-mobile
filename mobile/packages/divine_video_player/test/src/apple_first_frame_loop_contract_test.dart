@@ -84,6 +84,21 @@ void main() {
             'the empty edit is dropped as the picture skips it.',
       );
     });
+
+    test('a looping feed clip loads without a preroll', () {
+      expect(
+        _instanceSource(),
+        matches(
+          RegExp(
+            r'if !self\.isLooping \|\| self\.bufferProfile != \.feed \{\s+'
+            r'self\.safePreroll\(at: startTime\)\s+\}',
+          ),
+        ),
+        reason:
+            'Played right after its preroll, a one-second clip held its last '
+            'picture up to 81 ms too long at the first loop.',
+      );
+    });
   });
 }
 
