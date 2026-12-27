@@ -599,6 +599,7 @@ class _VideoGridTile extends StatelessWidget {
               key: ValueKey(videoEvent.id),
               child: ProfileTabThumbnail(
                 thumbnailUrl: videoEvent.thumbnailUrl,
+                fadeInDuration: const Duration(milliseconds: 120),
                 blurhash: videoEvent.blurhash,
               ),
             ),

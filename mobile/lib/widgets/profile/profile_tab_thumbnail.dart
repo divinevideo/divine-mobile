@@ -19,12 +19,14 @@ class ProfileTabThumbnail extends StatelessWidget {
     required this.thumbnailUrl,
     this.blurhash,
     this.isPrecached = false,
+    this.fadeInDuration = const Duration(milliseconds: 500),
     super.key,
   });
 
   final String? thumbnailUrl;
   final String? blurhash;
   final bool isPrecached;
+  final Duration fadeInDuration;
 
   @override
   Widget build(BuildContext context) {
@@ -41,9 +43,7 @@ class ProfileTabThumbnail extends StatelessWidget {
             url: thumbnailUrl!,
             memCacheWidth: memCacheWidth,
             alignment: Alignment.center,
-            fadeInDuration: isPrecached
-                ? Duration.zero
-                : const Duration(milliseconds: 500),
+            fadeInDuration: isPrecached ? Duration.zero : fadeInDuration,
             fadeOutDuration: isPrecached
                 ? Duration.zero
                 : const Duration(milliseconds: 1000),
