@@ -2753,13 +2753,15 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     VideoFeedSwipeMeasured event,
     Emitter<VideoFeedBlocState> emit,
   ) {
-    if (state.source.type != VideoFeedSourceType.forYou || event.index >= 20)
+    if (state.source.type != VideoFeedSourceType.forYou || event.index >= 20) {
       return;
+    }
     final video = state.videos.elementAtOrNull(event.index);
     if (video == null ||
         video.id != event.id ||
-        video.homePlacement?.cold != true)
+        video.homePlacement?.cold != true) {
       return;
+    }
     _taste.record(
       video,
       event.watched,

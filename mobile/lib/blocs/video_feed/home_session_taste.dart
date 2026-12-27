@@ -7,7 +7,7 @@ import 'package:models/models.dart';
 class HomeSessionTaste {
   int? _revision;
   int _frontier = -1;
-  final _signals = <String, ({String topic, bool positive})>{};
+  final _signals = <String, ({String? topic, String? sound, bool positive})>{};
 
   static final _allowed = RegExp(r'^[a-z0-9_-]{1,64}$');
 
@@ -18,9 +18,11 @@ class HomeSessionTaste {
 
   String? headerFor(int revision) {
     if (revision != _revision || _signals.isEmpty) return null;
-    return _signals.values
+    final header = _signals.values
+        .where((signal) => signal.topic != null)
         .map((s) => "${s.positive ? '+' : '-'}${s.topic}")
         .join(',');
+    return header.isEmpty ? null : header;
   }
 
   String? seedFor(int revision) => revision == _revision
@@ -43,9 +45,12 @@ class HomeSessionTaste {
     final positive = liked || (duration > 0 && ms >= duration * 1500);
     if (!positive && (ms <= 0 || ms >= 1000)) return;
     final topic = _topics(video).firstOrNull;
-    if (topic == null) return;
+    // A positive seed can still surface item neighbours and the same sound
+    // even when the upload has no topic labels.
+    final sound = video.audioEventId;
+    if (topic == null && sound == null && !positive) return;
     _signals.remove(video.id);
-    _signals[video.id] = (topic: topic, positive: positive);
+    _signals[video.id] = (topic: topic, sound: sound, positive: positive);
     if (_signals.length > 3) _signals.remove(_signals.keys.first);
   }
 
@@ -65,7 +70,11 @@ class HomeSessionTaste {
     int score(int i) {
       final topics = _topics(videos[i]).toSet();
       return _signals.values
-          .where((s) => topics.contains(s.topic))
+          .where(
+            (s) =>
+                topics.contains(s.topic) ||
+                (s.sound != null && videos[i].audioEventId == s.sound),
+          )
           .fold<int>(0, (sum, s) => sum + (s.positive ? 1 : -1));
     }
 
@@ -74,8 +83,9 @@ class HomeSessionTaste {
         final diff = score(b).compareTo(score(a));
         return diff == 0 ? a.compareTo(b) : diff;
       });
-    if (indices.indexed.every((pair) => pair.$2 == ranked[pair.$1]))
+    if (indices.indexed.every((pair) => pair.$2 == ranked[pair.$1])) {
       return null;
+    }
     final result = [...videos];
     for (final (i, slot) in indices.indexed) {
       result[slot] = videos[ranked[i]];
