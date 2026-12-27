@@ -223,6 +223,44 @@ void main() {
       });
 
       test(
+        'keeps a local-only parked publish copy in place of its original',
+        () async {
+          final source = makeDraft('original-local').copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          );
+          final parked = makeDraft('${VideoEditorConstants.publishPrefixId}_2')
+              .copyWith(
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                sourceDraftId: source.id,
+                publishStatus: PublishStatus.localOnly,
+              );
+          await service.saveDraft(source);
+          await service.saveDraft(parked);
+
+          final summaries = await service.getDraftSummaries();
+          expect(summaries.map((d) => d.id), [parked.id]);
+          expect(summaries.single.isLocalOnly, isTrue);
+          expect(await service.isPendingSeriesDraft(source.id), isTrue);
+          expect(await service.isPendingSeriesDraft(parked.id), isFalse);
+
+          final library = DraftsLibraryBloc(draftStorageService: service);
+          addTearDown(library.close);
+          expect(await library.loadDraftForPost(source.id), isNull);
+          expect(await library.loadDraftForShare(source.id), isNull);
+          expect(
+            await service.getDraftsByPublishStatuses(
+              LibraryBackupService.backedUpStatuses,
+            ),
+            isEmpty,
+          );
+
+          await service.deleteListedDraft(parked.id);
+          expect(await service.getDraftById(parked.id), isNull);
+          expect(await service.getDraftById(source.id), isNull);
+        },
+      );
+
+      test(
         'a failed series move rolls back and retry keeps exactly one draft',
         () async {
           const slot = VideoEditorConstants.autoSaveId;
