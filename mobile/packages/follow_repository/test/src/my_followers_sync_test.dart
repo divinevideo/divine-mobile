@@ -960,6 +960,66 @@ void main() {
       });
     });
 
+    group('watchMyFollowerSummary', () {
+      setUp(() {
+        when(() => api.isAvailable).thenReturn(true);
+        when(() => api.getFollowing(pubkey: owner, offset: 0)).thenAnswer(
+          (_) async => PaginatedPubkeys(pubkeys: [second]),
+        );
+        when(() => api.getSocialCounts(owner)).thenAnswer(
+          (_) async => SocialCounts(
+            pubkey: owner,
+            followerCount: 1200,
+            followingCount: 250,
+          ),
+        );
+      });
+
+      test('remounting the header never fetches follower lists', () async {
+        dao.rows[owner] = {first: 100};
+        await repository.initialize();
+        for (var mount = 0; mount < 2; mount++) {
+          final summary = await repository.watchMyFollowerSummary(owner).first;
+          expect(summary.count, 1200);
+          expect(summary.pubkeys, [first]);
+        }
+
+        verify(() => api.getSocialCounts(owner)).called(1);
+        verifyNever(() => api.getFollowers(pubkey: owner, limit: 5000));
+        verifyNever(() => client.queryEvents(any()));
+      });
+
+      test('picks up local followers hydrated after the count', () async {
+        final results = <FollowersSnapshot>[];
+        final subscription = repository
+            .watchMyFollowerSummary(owner)
+            .listen(results.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(results.single.pubkeys, isEmpty);
+        dao.rows[owner] = {first: 100};
+        await repository.initialize();
+        await pumpEventQueue();
+        expect(results.last.pubkeys, [first]);
+        expect(results.last.count, 1200);
+      });
+
+      test('drops an outstanding count when the account switches', () async {
+        final pending = Completer<SocialCounts>();
+        when(
+          () => api.getSocialCounts(owner),
+        ).thenAnswer((_) => pending.future);
+        final result = repository.watchMyFollowerSummary(owner).toList();
+        await pumpEventQueue();
+        verify(() => api.getSocialCounts(owner)).called(1);
+        when(() => client.publicKey).thenReturn(otherOwner);
+        pending.complete(
+          SocialCounts(pubkey: owner, followerCount: 123, followingCount: 1),
+        );
+        expect(await result, isEmpty);
+      });
+    });
+
     group('watchMyFollowersCached while the indexers answer', () {
       late Completer<void> indexersAnswer;
 

@@ -638,6 +638,7 @@ class FollowRepository {
   ({String owner, Future<void> load})? _localFollowingLoad;
 
   // In-memory cache — my followers (populated after first fetch)
+  final _followerSummaryChanges = StreamController<String>.broadcast();
   List<String> _cachedMyFollowersPubkeys = [];
   List<String>? _myFollowersLookupSource;
   Set<String> _myFollowersLookupCache = const {};
@@ -798,6 +799,7 @@ class FollowRepository {
   /// Dispose resources (idempotent — safe to call multiple times).
   Future<void> dispose() async {
     _isDisposed = true;
+    unawaited(_followerSummaryChanges.close());
     unawaited(_contactListSubscription?.cancel());
     if (_contactListSubscriptionId != null) {
       await _nostrClient.unsubscribe(_contactListSubscriptionId!);
@@ -921,6 +923,7 @@ class FollowRepository {
     _cachedMyFollowersDatedCount = ordered.datedCount;
     _hasMyFollowersCache = true;
     _myFollowersOwner = owner;
+    if (!_isDisposed) _followerSummaryChanges.add(owner);
   }
 
   Future<void> _loadPersistedMyFollowers(String owner) async {
@@ -1249,6 +1252,33 @@ class FollowRepository {
     final count = await getFollowerCount(owner);
     _cachedMyFollowerCount = count;
     return count;
+  }
+
+  /// The profile header needs the aggregate and only the followers already
+  /// known locally for block filtering. Fetching the list here would download
+  /// every follower's contact list even if the user never opens Followers.
+  ///
+  /// Keep up with local hydration and independent syncs without starting one.
+  Stream<FollowersSnapshot> watchMyFollowerSummary(String owner) async* {
+    if (await _nostrClient.resolvePublicKey() != owner ||
+        !_isCurrentFollowerOwner(owner)) {
+      return;
+    }
+    final count = await getFollowerCount(owner);
+    if (!_isCurrentFollowerOwner(owner)) return;
+
+    yield* _followerSummaryChanges.stream
+        .startWith(owner)
+        .takeWhile((_) => _isCurrentFollowerOwner(owner))
+        .where((key) => key == owner)
+        .map(
+          (_) => FollowersSnapshot(
+            count: _followerStatsCache[owner]?.stats.followers ?? count,
+            pubkeys: _myFollowersOwner == owner
+                ? List.unmodifiable(_cachedMyFollowersPubkeys)
+                : const [],
+          ),
+        );
   }
 
   /// Progressively streams the current user's followers.
@@ -1995,6 +2025,7 @@ class FollowRepository {
 
   void _cacheFollowerStats(String pubkey, FollowerStats stats) {
     _followerStatsCache[pubkey] = (stats: stats, cachedAt: _now());
+    if (!_isDisposed) _followerSummaryChanges.add(pubkey);
   }
 
   /// Fetch follower stats from the network.

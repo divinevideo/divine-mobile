@@ -417,6 +417,9 @@ MockFollowRepository createMockFollowRepository({
 }) {
   final mock = MockFollowRepository();
 
+  when(() => mock.watchMyFollowerSummary(any())).thenAnswer(
+    (_) => const Stream<FollowersSnapshot>.empty(),
+  );
   when(() => mock.followingPubkeys).thenReturn(followingPubkeys);
   when(() => mock.isInitialized).thenReturn(true);
   when(() => mock.followingCount).thenReturn(followingPubkeys.length);

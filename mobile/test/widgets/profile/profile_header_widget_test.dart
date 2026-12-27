@@ -170,6 +170,10 @@ class MockFollowRepository extends Mock implements FollowRepository {
   bool isFollowing(String pubkey) => false;
 
   @override
+  Stream<FollowersSnapshot> watchMyFollowerSummary(String owner) =>
+      watchMyFollowers();
+
+  @override
   Stream<FollowersSnapshot> watchMyFollowers() {
     return Stream.value(const FollowersSnapshot(pubkeys: <String>[], count: 0));
   }

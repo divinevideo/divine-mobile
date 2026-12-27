@@ -22,6 +22,7 @@ const _targetPubkey =
 void main() {
   group(ProfileFollowersStat, () {
     late _MockOthersFollowersBloc othersFollowersBloc;
+    late MockFollowRepository followRepository;
 
     setUp(() {
       othersFollowersBloc = _MockOthersFollowersBloc();
@@ -47,10 +48,12 @@ void main() {
         initialCount: 7,
       );
 
-      final followRepository = createMockFollowRepository();
-      when(followRepository.watchMyFollowersCached).thenAnswer(
-        (_) => const Stream<CacheResult<FollowersSnapshot>>.empty(),
-      );
+      followRepository = createMockFollowRepository();
+      when(() => followRepository.watchMyFollowerSummary(_targetPubkey))
+          .thenAnswer(
+            (_) =>
+                Stream.value(const FollowersSnapshot(pubkeys: [], count: 51)),
+          );
       return testMaterialApp(
         mockFollowRepository: followRepository,
         home: Scaffold(
@@ -66,6 +69,18 @@ void main() {
         ),
       );
     }
+
+    testWidgets('showing my count does not start a follower list download', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildSubject(isOwnProfile: true));
+      await tester.pumpAndSettle();
+
+      verifyNever(followRepository.watchMyFollowersCached);
+      verify(() => followRepository.watchMyFollowerSummary(_targetPubkey))
+          .called(1);
+      expect(find.text('51'), findsOneWidget);
+    });
 
     testWidgets('shows the ancestor bloc count on another profile', (
       tester,

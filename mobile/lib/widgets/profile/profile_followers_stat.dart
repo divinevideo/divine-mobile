@@ -44,7 +44,7 @@ class ProfileFollowersStat extends ConsumerWidget {
         create: (_) => MyFollowersBloc(
           followRepository: followRepository,
           contentBlocklistRepository: blocklistRepository,
-        )..add(const MyFollowersListLoadRequested()),
+        )..add(MyFollowersListLoadRequested.forProfile(pubkey)),
         child: _MyFollowersStatView(
           pubkey: pubkey,
           displayName: displayName,
