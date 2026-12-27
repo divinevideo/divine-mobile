@@ -90,6 +90,9 @@ class DesktopCiWorkflowContractTest(unittest.TestCase):
         self.assertEqual(push["branches"], ["main"])
         self.assertIn("mobile/**", push["paths"])
         self.assertIn(".github/workflows/desktop_ci.yaml", push["paths"])
+        for script in ("install_apt_packages.sh", "use_ubuntu_archive_mirror.py"):
+            self.assertIn(f".github/scripts/{script}", pr["paths"])
+            self.assertIn(f".github/scripts/{script}", push["paths"])
         self.assertIn("workflow_dispatch", triggers)
         self.assertEqual(triggers["schedule"], [{"cron": "47 7 * * *"}])
         self.assertEqual(
