@@ -729,9 +729,9 @@ class PushNotificationService {
     String pushServicePubkey, {
     required List<int?> untils,
   }) async {
-    final ({List<Event> events, bool timedOut, bool noRelays}) result;
+    final QueryResult result;
     try {
-      result = await _nostrClient.queryEventsDetailed(
+      result = await _nostrClient.readEvents(
         [
           for (final until in untils)
             Filter(
@@ -759,7 +759,14 @@ class PushNotificationService {
       return null;
     }
     if (!await _isIdentityCurrent(identity, null)) return null;
-    return result.noRelays || result.timedOut ? null : result.events;
+    // An EOSE can still withhold events. Treat that as an unknown state,
+    // especially when an empty answer would otherwise import defaults.
+    if (!result.isComplete ||
+        result.authRestrictedRelays.isNotEmpty ||
+        result.cappedWithoutEvents.isNotEmpty) {
+      return null;
+    }
+    return result.events;
   }
 
   List<Event> _ownNewestFirst(NostrIdentity identity, Iterable<Event> events) =>

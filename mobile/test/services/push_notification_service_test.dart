@@ -13,6 +13,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:nostr_sdk/signer/signer_failure.dart';
@@ -1690,7 +1691,7 @@ void main() {
           bool timedOut = false,
         }) =>
             when(
-              () => mockNostrClient.queryEventsDetailed(
+              () => mockNostrClient.readEvents(
                 any(),
                 // Only the relay the preferences are published to.
                 tempRelays: [testEnvironment.relayUrl],
@@ -1708,10 +1709,9 @@ void main() {
                 for (final event in events)
                   if (until == null || event.createdAt <= until) event,
               ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-              return (
+              return QueryResult(
                 events: page.take(filter.limit!).toList(),
-                timedOut: timedOut,
-                noRelays: false,
+                endedBy: timedOut ? QueryEnd.deadline : QueryEnd.complete,
               );
             });
 
@@ -2704,9 +2704,13 @@ void main() {
 
       /// The relay holds one record per entry, by `created_at`. A record's
       /// content is its plaintext.
-      void relayHolds(Map<int, String> records, {bool timedOut = false}) {
+      void relayHolds(
+        Map<int, String> records, {
+        bool timedOut = false,
+        bool authRestricted = false,
+      }) {
         when(
-          () => mockNostrClient.queryEventsDetailed(
+          () => mockNostrClient.readEvents(
             any(),
             // Only the relay the preferences are published to.
             tempRelays: [testEnvironment.relayUrl],
@@ -2737,10 +2741,12 @@ void main() {
               for (final event in page.take(filter.limit!)) event.id: event,
             });
           }
-          return (
+          return QueryResult(
             events: events.values.toList(),
-            timedOut: timedOut,
-            noRelays: false,
+            endedBy: timedOut ? QueryEnd.deadline : QueryEnd.complete,
+            authRestrictedRelays: [
+              if (authRestricted) testEnvironment.relayUrl,
+            ],
           );
         });
         decrypted = [];
@@ -2855,6 +2861,15 @@ void main() {
         expect(decrypted, isEmpty);
       });
 
+      test(
+        'an auth-restricted answer cannot establish default choices',
+        () async {
+          relayHolds({}, authRestricted: true);
+
+          expect(await buildService().fetchPublishedPreferences(), isNull);
+        },
+      );
+
       test('needs one answer from the relay', () async {
         relayHolds({november: choices, december20: synced});
 
@@ -2862,7 +2877,7 @@ void main() {
 
         expect(read?.likesEnabled, isFalse);
         verify(
-          () => mockNostrClient.queryEventsDetailed(
+          () => mockNostrClient.readEvents(
             any(),
             tempRelays: any(named: 'tempRelays'),
             relayTypes: any(named: 'relayTypes'),

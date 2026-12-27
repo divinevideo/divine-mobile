@@ -371,23 +371,16 @@ class _Device {
       (call) => relays.read(call.positionalArguments.first as List<Filter>),
     );
     when(
-      () => client.queryEventsDetailed(
+      () => client.readEvents(
         any(),
         tempRelays: [_divineRelay],
         relayTypes: const [RelayType.temp],
         useCache: false,
         requireAllRelaysSettled: true,
       ),
-    ).thenAnswer((call) async {
-      final answer = await relays.read(
-        call.positionalArguments.first as List<Filter>,
-      );
-      return (
-        events: answer.events,
-        timedOut: !relays.divineAnswers,
-        noRelays: false,
-      );
-    });
+    ).thenAnswer(
+      (call) => relays.read(call.positionalArguments.first as List<Filter>),
+    );
     Future<PublishOutcome> publish(Invocation call) async {
       final event = call.positionalArguments.first as Event;
       relays.store(event);
