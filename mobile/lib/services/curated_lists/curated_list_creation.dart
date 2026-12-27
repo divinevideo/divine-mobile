@@ -324,6 +324,7 @@ extension _CuratedListCreation on CuratedListService {
         return null;
       }
 
+      final targetId = ownerPubkey == null ? listId : newList.authorScopedId;
       if (_authService.isAuthenticated) {
         if (duringInitialization) {
           await _publishListToNostr(
@@ -332,8 +333,8 @@ extension _CuratedListCreation on CuratedListService {
             duringInitialization: true,
           );
         } else {
-          await _serializeListOperation(listId, () async {
-            final current = getListById(listId);
+          await _serializeListOperation(targetId, () async {
+            final current = getListById(targetId);
             if (current == null || current.nostrEventId != null) return;
             await _publishListToNostr(current, confirmed: true);
           });
@@ -346,7 +347,7 @@ extension _CuratedListCreation on CuratedListService {
         category: LogCategory.system,
       );
 
-      return isCurrentSession ? getListById(listId) ?? newList : null;
+      return isCurrentSession ? getListById(targetId) ?? newList : null;
     } catch (e) {
       Log.error(
         'Failed to create curated list: $e',

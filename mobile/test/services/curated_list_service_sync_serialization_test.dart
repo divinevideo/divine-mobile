@@ -1139,6 +1139,7 @@ void main() {
             ),
             isFalse,
           );
+          expect(opaqueSync, isNotNull);
           await opaqueSync;
         },
       );
@@ -1211,6 +1212,95 @@ void main() {
             _videoA,
             _videoB,
           ]);
+        },
+      );
+
+      test(
+        'deleteOwnedList uses author-scoped lane even when a subscribed ownerless namesake precedes the owned list',
+        () async {
+          final ts = DateTime.utc(2026);
+          final ownerlessNamesake = CuratedList(
+            id: 'shared_dtag',
+            name: 'Subscribed Ownerless',
+            videoEventIds: const [_videoOther],
+            createdAt: ts,
+            updatedAt: ts,
+          );
+          final h = await _createHarness(initialLists: [ownerlessNamesake]);
+          expect(await h.service.subscribeToList('shared_dtag'), isTrue);
+
+          final ownedRemote = await _signedPublicListEvent(
+            h.signer,
+            owner: h.owner,
+            id: 'shared_dtag',
+            name: 'Owned Shared',
+            videos: const [_videoA],
+            createdAt: 1700000010,
+          );
+          h.remoteEvents.add(ownedRemote);
+          await h.service.fetchUserListsFromRelays(force: true);
+          expect(
+            h.service.getListById(h.scoped('shared_dtag'))?.name,
+            'Owned Shared',
+          );
+
+          final newerOwnedRemote = await _signedPublicListEvent(
+            h.signer,
+            owner: h.owner,
+            id: 'shared_dtag',
+            name: 'Owned Shared Newer',
+            videos: const [_videoA, _videoRemote],
+            createdAt: 1700000025,
+          );
+
+          final deleteEntered = Completer<void>();
+          final deleteRelease = Completer<void>();
+          when(() => h.client.publishEventAwaitOk(any())).thenAnswer((
+            invocation,
+          ) async {
+            final event = invocation.positionalArguments.single as Event;
+            h.publishedEvents.add(event);
+            if (event.kind == 5 && !deleteEntered.isCompleted) {
+              deleteEntered.complete();
+              await deleteRelease.future;
+            }
+            return acceptedOutcome(event);
+          });
+
+          final deleteFuture = h.service.deleteOwnedList(
+            h.scoped('shared_dtag'),
+          );
+          await deleteEntered.future;
+
+          when(
+            () => h.client.subscribe(
+              any(),
+              closeOnEose: true,
+              onEose: any(named: 'onEose'),
+            ),
+          ).thenAnswer(
+            (invocation) =>
+                completedOwnedListSnapshot(invocation, [newerOwnedRemote]),
+          );
+
+          var syncDone = false;
+          final syncFuture = h.service
+              .fetchUserListsFromRelays(force: true)
+              .whenComplete(() => syncDone = true);
+          await pumpEventQueue();
+
+          // Relay sync for $owner:shared_dtag must wait behind deleteOwnedList
+          // on $owner:shared_dtag's lane instead of interleaving while delete
+          // ran on ':shared_dtag'.
+          expect(syncDone, isFalse);
+
+          deleteRelease.complete();
+          expect(await deleteFuture, isTrue);
+          await syncFuture;
+
+          expect(syncDone, isTrue);
+          expect(h.service.getListById(h.scoped('shared_dtag')), isNull);
+          expect(h.service.wasListDeleted(h.scoped('shared_dtag')), isTrue);
         },
       );
     },

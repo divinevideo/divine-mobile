@@ -1084,7 +1084,7 @@ class CuratedListService extends ChangeNotifier {
     }
     if (!isOwnedList(list.authorScopedId)) return Future.value(false);
     return _serializeListOperation(
-      list.id,
+      list.authorScopedId,
       () => _deleteOwnedList(list.authorScopedId),
       cancelled: false,
     );

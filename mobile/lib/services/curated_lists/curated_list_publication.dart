@@ -235,7 +235,7 @@ extension CuratedListPublication on CuratedListService {
     for (final list in stranded) {
       if (isCurrentRead != null && !isCurrentRead()) return false;
       final saved = await _serializeListOperation<bool>(
-        list.id,
+        list.pubkey == null ? list.id : list.authorScopedId,
         () async {
           final currentOwner = _relayGateway.currentAuthenticatedPubkey();
           if ((isCurrentRead != null && !isCurrentRead()) ||
