@@ -18,10 +18,12 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/inbox/widgets/conversation_tile.dart';
 import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
+import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import '../../../helpers/contrast.dart';
 import '../../../helpers/retired_key_custody.dart';
 import '../../../helpers/test_provider_overrides.dart';
 
@@ -1393,6 +1395,18 @@ void main() {
         expect(find.byType(VineCachedImage), findsNothing);
         final emblem = tester.widget<DivineIcon>(moderationMarkFinder());
         expect(emblem.color, VineTheme.onPrimaryButton);
+        // UserAvatar paints nothing behind fixed artwork, so the avatar's own
+        // fill is all that keeps the dark mark visible on a dark inbox.
+        final fill = tester.widget<ColoredBox>(
+          find.descendant(
+            of: find.byType(ModerationAvatar),
+            matching: find.byType(ColoredBox),
+          ),
+        );
+        expect(
+          contrastRatio(emblem.color!, fill.color),
+          greaterThanOrEqualTo(3),
+        );
         // A square avatar would crop the 3.8:1 wordmark to its middle.
         expect(
           find.byWidgetPredicate(
