@@ -117,6 +117,14 @@ void main() {
             ),
           ),
           GoRoute(
+            path: '/list/:pubkey/:listId',
+            builder: (_, state) => Scaffold(
+              body: Text(
+                'series ${state.pathParameters['pubkey']}/${state.pathParameters['listId']}',
+              ),
+            ),
+          ),
+          GoRoute(
             path: '/badges',
             builder: (_, _) => const Scaffold(body: Text('badge dashboard')),
             routes: [
@@ -1652,6 +1660,57 @@ void main() {
       expect(find.text(l10n.badgeDetailLoadError), findsOneWidget);
       expect(find.text(l10n.commonRetry), findsOneWidget);
     });
+
+    testWidgets(
+      'opens linked kind-30005 highlight series when badge carries a series tag',
+      (tester) async {
+        final curator = _pubkey(9);
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
+          (_) async => _detail(
+            isOwner: false,
+            definition: _definition(
+              tags: [
+                [
+                  'a',
+                  '30005:$curator:diviner-of-the-week',
+                  'wss://relay.divine.video',
+                  'series',
+                ],
+              ],
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.badgeDetailWatchSeriesAction),
+          findsOneWidget,
+        );
+        await tester.tap(find.text(l10n.badgeDetailWatchSeriesAction));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('series $curator/diviner-of-the-week'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'hides highlight series button when badge has no kind-30005 link',
+      (tester) async {
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
+          (_) async => _detail(isOwner: false, definition: _definition()),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.badgeDetailWatchSeriesAction), findsNothing);
+      },
+    );
   });
 }
 
@@ -1684,9 +1743,12 @@ BadgeRecipientViewData _recipient({bool isViewer = false}) {
   );
 }
 
-Nip58BadgeDefinition _definition({String? pubkey}) {
+Nip58BadgeDefinition _definition({
+  String? pubkey,
+  List<List<String>> tags = const [],
+}) {
   return Nip58BadgeDefinition(
-    event: _event(kind: EventKind.badgeDefinition, pubkey: pubkey),
+    event: _event(kind: EventKind.badgeDefinition, pubkey: pubkey, tags: tags),
     coordinate: _coordinate.value,
     dTag: _coordinate.identifier,
     name: 'Scene Stealer',
@@ -1701,13 +1763,17 @@ Nip58BadgeAward _award() {
   );
 }
 
-Event _event({required int kind, String? pubkey}) {
+Event _event({
+  required int kind,
+  String? pubkey,
+  List<List<String>> tags = const [],
+}) {
   return Event.fromJson({
     'id': '1'.padLeft(64, '0'),
     'pubkey': pubkey ?? _pubkey(1),
     'created_at': 1000,
     'kind': kind,
-    'tags': <List<String>>[],
+    'tags': tags,
     'content': '',
     'sig': '',
   });

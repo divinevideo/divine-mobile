@@ -669,6 +669,8 @@ void main() {
 // Keep this list small and reviewable so new translation gaps stay visible.
 const _knownUntranslatedDebt = <String>{
   'authHostedOptions',
+  // Badge detail link to curated highlight series playlist.
+  'badgeDetailWatchSeriesAction',
   // Creator review for manual crossposting.
   'crosspostingUnavailable',
   'crosspostYouTubeChannel',

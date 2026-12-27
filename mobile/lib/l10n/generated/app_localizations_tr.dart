@@ -15227,6 +15227,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get badgeDetailMadeBy => 'Yapan';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Verildiği kişiler';
 
   @override

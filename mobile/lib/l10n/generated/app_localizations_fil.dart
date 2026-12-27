@@ -15429,6 +15429,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get badgeDetailMadeBy => 'Ginawa ni';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Naibigay kay';
 
   @override

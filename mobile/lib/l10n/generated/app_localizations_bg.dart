@@ -15436,6 +15436,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get badgeDetailMadeBy => 'Създаден от';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Раздаден на';
 
   @override

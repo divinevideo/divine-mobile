@@ -4,6 +4,42 @@ import 'dart:convert';
 
 import 'package:badge_repository/badge_repository.dart';
 
+final _hexPubkeyPattern = RegExp(r'^[0-9a-f]{64}$');
+
+/// A NIP-51 kind-30005 curated playlist linked from a badge definition.
+class BadgeSeriesReference {
+  const BadgeSeriesReference({required this.pubkey, required this.listId});
+
+  /// Lowercase 64-character hex pubkey of the playlist curator.
+  final String pubkey;
+
+  /// The `d` identifier of the kind-30005 playlist.
+  final String listId;
+}
+
+/// Extracts the highlight series playlist (`30005:<pubkey>:<d-tag>`) referenced
+/// by a badge definition's `a` tags, preferring a tag marked `"series"`.
+BadgeSeriesReference? badgeSeriesReference(Nip58BadgeDefinition? definition) {
+  final tags = definition?.event.tags;
+  if (tags == null || tags.isEmpty) return null;
+
+  BadgeSeriesReference? fallback;
+  for (final tag in tags) {
+    if (tag.length < 2 || tag[0] != 'a') continue;
+    final parts = tag[1].split(':');
+    if (parts.length < 3 || parts[0] != '30005') continue;
+    final pubkey = parts[1].trim().toLowerCase();
+    final listId = parts.sublist(2).join(':').trim();
+    if (!_hexPubkeyPattern.hasMatch(pubkey) || listId.isEmpty) continue;
+
+    final ref = BadgeSeriesReference(pubkey: pubkey, listId: listId);
+    final marker = tag.length > 3 ? tag[3].trim().toLowerCase() : '';
+    if (marker == 'series') return ref;
+    fallback ??= ref;
+  }
+  return fallback;
+}
+
 /// Percent-encoded path segment for the badge routes: the naddr, or the raw
 /// coordinate when the identifier is too long for NIP-19.
 String badgeRouteReference(BadgeCoordinate coordinate) =>

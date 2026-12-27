@@ -15379,6 +15379,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get badgeDetailMadeBy => 'Gemaakt door';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Uitgereikt aan';
 
   @override

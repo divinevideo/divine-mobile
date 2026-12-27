@@ -15315,6 +15315,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get badgeDetailMadeBy => 'Dicipta oleh';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Diberikan kepada';
 
   @override

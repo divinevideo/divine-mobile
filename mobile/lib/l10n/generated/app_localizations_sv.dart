@@ -15329,6 +15329,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get badgeDetailMadeBy => 'Skapad av';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Utdelad till';
 
   @override

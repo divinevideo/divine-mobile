@@ -14974,6 +14974,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get badgeDetailMadeBy => 'የሠራው';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'የተሰጠው ለ';
 
   @override

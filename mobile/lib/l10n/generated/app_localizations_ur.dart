@@ -15318,6 +15318,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get badgeDetailMadeBy => 'بنانے والا';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'دیا گیا';
 
   @override

@@ -15599,6 +15599,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get badgeDetailMadeBy => 'Creată de';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Acordată';
 
   @override

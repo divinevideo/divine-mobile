@@ -14647,6 +14647,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get badgeDetailMadeBy => '만든 사람';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => '받은 사람';
 
   @override

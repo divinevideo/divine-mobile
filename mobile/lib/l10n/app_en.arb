@@ -13446,6 +13446,10 @@
   "badgeEditorLoadError": "Could not load this badge",
   "badgeDetailTitle": "Badge",
   "badgeDetailMadeBy": "Made by",
+  "badgeDetailWatchSeriesAction": "Watch highlight series",
+  "@badgeDetailWatchSeriesAction": {
+    "description": "Button on a badge detail page that opens the badge's linked curated video playlist."
+  },
   "badgeDetailRecipientsTitle": "Awarded to",
   "badgeDetailNoRecipients": "Nobody has this one yet.",
   "badgeDetailAwardAction": "Award this badge",
