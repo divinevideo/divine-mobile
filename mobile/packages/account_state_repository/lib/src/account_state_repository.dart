@@ -380,29 +380,23 @@ class AccountStateRepository {
       useCache: false,
       requireAllRelaysSettled: true,
     );
-    final hasAccount = _answeredInFull(read, primary);
-    // EOSE can end the query even when the primary was offline or withheld
-    // events. Keep retrying and never replace the account from that answer.
-    return (
-      events: read.events,
-      isComplete: read.isComplete && hasAccount,
-      hasAccount: hasAccount,
-    );
-  }
-
-  /// Whether the relays that decide [hasReadAccount] answered [read] without
-  /// saying that they hold events back.
-  bool _answeredInFull(QueryResult read, String primary) {
     String key(String url) => normalizeRelayUrl(url) ?? url;
     final answered = read.answeredRelays.map(key).toSet()
       ..removeAll(read.authRestrictedRelays.map(key))
       ..removeAll(read.moreRelays.map(key))
       ..removeAll(read.cappedWithoutEvents.map(key));
     final configured = _client.configuredRelays.map(key).toSet();
-    final required = configured.contains(key(primary))
-        ? {key(primary)}
-        : configured;
-    return required.isNotEmpty && answered.containsAll(required);
+    // Push delivery can use the primary answer, but a replacement snapshot
+    // must also preserve choices held only by a secondary relay.
+    final allAnswered =
+        configured.isNotEmpty && answered.containsAll(configured);
+    return (
+      events: read.events,
+      isComplete: read.isComplete && allAnswered,
+      hasAccount: configured.contains(key(primary))
+          ? answered.contains(key(primary))
+          : allAnswered,
+    );
   }
 
   Future<void> _synchronize({

@@ -958,6 +958,45 @@ void main() {
         });
       }
 
+      for (final MapEntry(key: reason, value: read) in const {
+        'offline': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary],
+          unsentNetworkRelayCount: 1,
+        ),
+        'withholding events': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary, other],
+          authRestrictedRelays: [other],
+        ),
+      }.entries) {
+        test('the primary unlocks push but cannot replace the account while '
+            'the secondary is $reason', () async {
+          answer = read;
+          final phone = device(primaryRelayUrl: primary);
+          await phone.seed({'choice': false});
+
+          await expectLater(
+            phone.synchronize(),
+            throwsA(isA<AccountStateException>()),
+          );
+          expect(phone.hasReadAccount, isTrue);
+          expect(relay, isEmpty);
+          expect(phone.hasPendingChanges, isTrue);
+
+          answer = const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredRelays: [primary, other],
+          );
+          await phone.synchronize();
+          expect(relay, hasLength(1));
+          expect(phone.hasPendingChanges, isFalse);
+        });
+      }
+
       test('an auth-restricted first read retries without replacing the '
           'account with a local edit', () {
         withFakeClock((clock) {
