@@ -233,6 +233,13 @@ void main() {
           series.description,
           equals('Six seconds a day across the country.'),
         );
+        expect(sent.single.content, isEmpty);
+        expect(
+          sent.single.tags,
+          contains(
+            equals(['description', 'Six seconds a day across the country.']),
+          ),
+        );
         final published = CuratedListConverter.fromEvent(sent.single)!;
         expect(
           published.description,

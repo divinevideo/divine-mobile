@@ -309,13 +309,41 @@ void main() {
           expect(tags, contains(equals(['description', text])));
           final event = _makeEvent(
             tags: tags,
-            content: isPublic ? cached.description! : _sealedPayload,
+            content: isPublic ? '' : _sealedPayload,
           );
           final restored = CuratedListConverter.fromEvent(event)!;
           expect(restored.isPublic, isPublic);
           expect(restored.description, text);
         });
       }
+
+      test(
+        'does not expose encrypted content as name or description on a '
+        'mixed public and private list',
+        () {
+          const videoId =
+              '11111111111111111111111111111111'
+              '11111111111111111111111111111111';
+          final event = _makeEvent(
+            tags: [
+              ['d', 'mixed-list'],
+              ['e', videoId],
+            ],
+            content: _sealedPayload,
+          );
+
+          final list = CuratedListConverter.fromEvent(event)!;
+
+          expect(list.isPublic, isTrue);
+          expect(list.videoEventIds, equals([videoId]));
+          expect(list.name, equals('Untitled List'));
+          expect(list.description, isNull);
+          expect(
+            CuratedListConverter.legacyPublicDescriptionSource(event),
+            isEmpty,
+          );
+        },
+      );
 
       test('does not expose sealed content as name or description', () {
         final event = _makeEvent(

@@ -568,15 +568,23 @@ void main() {
         expect(event!.content, isEmpty);
       });
 
-      test('signs a public list with its description as content', () async {
-        final event = await gateway.signList(
-          _list(isPublic: true).copyWith(description: 'Best of 2025'),
-          ownerPubkey: _ownerPubkey,
-          createdAt: () => 1786000000,
-        );
+      test(
+        'signs a public list with empty content and keeps description in tags',
+        () async {
+          final event = await gateway.signList(
+            _list(isPublic: true).copyWith(description: 'Best of 2025'),
+            ownerPubkey: _ownerPubkey,
+            createdAt: () => 1786000000,
+          );
 
-        expect(event!.content, equals('Best of 2025'));
-      });
+          expect(event, isNotNull);
+          expect(event!.content, isEmpty);
+          expect(
+            event.tags,
+            contains(equals(['description', 'Best of 2025'])),
+          );
+        },
+      );
 
       for (final isPublic in [false, true]) {
         test(
