@@ -2619,6 +2619,27 @@ void main() {
         expect(find.text(l10n.listVideoCount(4)), findsOneWidget);
       });
 
+      testWidgets('reads a list put in order by hand in that order', (
+        tester,
+      ) async {
+        final readVideoIds = <List<String>>[];
+
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [part(1), part(2), part(3)],
+            discoveredList: roadTrip(
+              isSeries: false,
+            ).copyWith(playOrder: PlayOrder.manual),
+            readVideoIds: readVideoIds,
+          ),
+        );
+        await tester.pump();
+
+        expect(readVideoIds, isNotEmpty);
+        expect(readVideoIds, everyElement(equals(references)));
+      });
+
       testWidgets('reads and counts only its episodes', (tester) async {
         final guestAuthor = testPubkeyFromSeed(5);
         final withGuest = [...references, '34236:$guestAuthor:guest'];
@@ -3119,20 +3140,7 @@ void main() {
           )
           .position;
 
-      /// Scrolls the list down and opens the video at [index] from there.
-      Future<double> openFromScrolledList(
-        WidgetTester tester,
-        int index,
-      ) async {
-        _usePhoneWindow(tester);
-        await tester.pumpWidget(buildSubject(videoEvents: videos));
-        await tester.pump();
-        await tester.pump();
-        gridPosition(tester).jumpTo(1500);
-        await tester.pump();
-        final offset = gridPosition(tester).pixels;
-        expect(offset, greaterThan(1000));
-
+      Future<void> open(WidgetTester tester, int index) async {
         final grid = tester.widget<ComposableVideoGrid>(
           find.byType(ComposableVideoGrid),
         );
@@ -3141,11 +3149,42 @@ void main() {
         await tester.pump();
         expect(find.byType(ListVideoPlayerMode), findsOneWidget);
         expect(find.byType(ComposableVideoGrid), findsNothing);
+      }
+
+      /// Scrolls the list down and opens the video at [index] from there.
+      Future<double> openFromScrolledList(
+        WidgetTester tester,
+        int index, {
+        Widget? subject,
+      }) async {
+        _usePhoneWindow(tester);
+        await tester.pumpWidget(subject ?? buildSubject(videoEvents: videos));
+        await tester.pump();
+        await tester.pump();
+        gridPosition(tester).jumpTo(1500);
+        await tester.pump();
+        final offset = gridPosition(tester).pixels;
+        expect(offset, greaterThan(1000));
+        expect(find.text('Clip 50').hitTestable(), findsNothing);
+
+        await open(tester, index);
         return offset;
       }
 
       ListVideoPlayerMode player(WidgetTester tester) =>
           tester.widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode));
+
+      /// Moves the player on to [video], then goes back to the list.
+      Future<void> watchAndGoBack(WidgetTester tester, VideoEvent video) async {
+        player(tester).onVideoShown!(video);
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        player(tester).onExit();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+      }
 
       testWidgets('shows the list where it was scrolled', (tester) async {
         final offset = await openFromScrolledList(tester, 12);
@@ -3162,17 +3201,63 @@ void main() {
       testWidgets('shows the last video watched when it was further down', (
         tester,
       ) async {
-        final offset = await openFromScrolledList(tester, 12);
+        await openFromScrolledList(tester, 12);
 
-        player(tester).onVideoShown!(videos[50]);
-        for (var frame = 0; frame < 10; frame++) {
-          await tester.pump();
-        }
-        player(tester).onExit();
-        await tester.pump();
-        await tester.pump();
+        await watchAndGoBack(tester, videos[50]);
 
-        expect(gridPosition(tester).pixels, greaterThan(offset));
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched again after a second visit '
+          'ends on it', (tester) async {
+        await openFromScrolledList(tester, 12);
+        await watchAndGoBack(tester, videos[50]);
+
+        gridPosition(tester).jumpTo(0);
+        await tester.pump();
+        expect(find.text('Clip 50').hitTestable(), findsNothing);
+        await open(tester, 2);
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last episode watched of a series', (tester) async {
+        final author = testPubkeyFromSeed(4);
+        final references = [
+          for (var index = 0; index < 60; index++) '34236:$author:clip-$index',
+        ];
+        await openFromScrolledList(
+          tester,
+          12,
+          subject: buildSubject(
+            videoIds: references,
+            videoEvents: videos,
+            discoveredList: CuratedList(
+              id: 'external-list',
+              name: 'Road trip',
+              pubkey: author,
+              videoEventIds: references,
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              preservedTags: const [
+                ['series', 'true'],
+              ],
+            ),
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+            ],
+          ),
+        );
+        expect(player(tester).series, isNotNull);
+
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       });
 

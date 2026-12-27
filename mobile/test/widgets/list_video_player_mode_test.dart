@@ -184,7 +184,7 @@ void main() {
             dimensions: '720x1280',
           );
 
-          testWidgets('reports the video swiped to, not the one opened', (
+          testWidgets('reports each video swiped to, not the one opened', (
             tester,
           ) async {
             _answerNativePlayers(tester);
@@ -208,6 +208,17 @@ void main() {
             await tester.pump(const Duration(seconds: 1));
 
             expect(shown, [nextEpisode]);
+
+            // Back to the video opened: it is the last one watched now.
+            await tester.fling(
+              find.byType(InfiniteVideoFeed),
+              const Offset(0, 400),
+              2000,
+            );
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+
+            expect(shown, [nextEpisode, episode]);
             await unmount(tester);
           });
 
