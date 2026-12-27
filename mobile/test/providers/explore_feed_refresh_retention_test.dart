@@ -476,12 +476,14 @@ void main() {
       late PopularVideosFeed feed;
       final requests = <String?>[];
       late Completer<PopularVideosPage> pending;
-      late bool failRefresh;
+      Completer<PopularVideosPage>? refreshResult;
+      late Completer<void> refreshStarted;
       late Completer<void> started;
 
       setUp(() async {
         requests.clear();
-        failRefresh = false;
+        refreshResult = null;
+        refreshStarted = Completer<void>();
         pending = Completer<PopularVideosPage>();
         started = Completer<void>();
         when(
@@ -507,7 +509,10 @@ void main() {
           if (cursor != null) {
             return _popularPage([_video('more')], hasMore: false);
           }
-          if (failRefresh) throw Exception('offline');
+          if (refreshResult case final refresh?) {
+            refreshStarted.complete();
+            return refresh.future;
+          }
           if (invocation.namedArguments[#variant] ==
               PopularVideosVariant.classic) {
             return _popularPage([
@@ -578,29 +583,56 @@ void main() {
         expect(requests, [null, null, 'old']);
       });
 
-      test('a failed refresh leaves a superseded page retryable', () async {
-        final loading = feed.loadMore();
-        await started.future;
-        failRefresh = true;
-        await feed.refresh();
-        pending.complete(_popularPage([_video('stale')], nextCursor: 'stale'));
-        await loading;
+      for (final pageFirst in [true, false]) {
+        test(
+          'a failed refresh keeps the active page (page first: $pageFirst)',
+          () async {
+            final loading = feed.loadMore();
+            await started.future;
+            final refresh = refreshResult = Completer<PopularVideosPage>();
+            final refreshing = feed.refresh();
+            await refreshStarted.future;
 
-        final current = container.read(popularVideosFeedProvider).requireValue;
-        expect(current.videos.single.id, 'initial');
-        expect(current.error, contains('offline'));
-        expect(current.isLoadingMore, isFalse);
-        await feed.loadMore();
-        expect(requests, [null, 'old', null, 'old']);
-        expect(
-          container
-              .read(popularVideosFeedProvider)
-              .requireValue
-              .videos
-              .map((v) => v.id),
-          ['initial', 'more'],
+            Future<void> finishPage() async {
+              pending.complete(
+                _popularPage([_video('second')], nextCursor: 'third'),
+              );
+              await loading;
+            }
+
+            if (pageFirst) {
+              await finishPage();
+              expect(
+                container
+                    .read(popularVideosFeedProvider)
+                    .requireValue
+                    .isRefreshing,
+                isTrue,
+              );
+            }
+            refresh.completeError(Exception('offline'));
+            await refreshing;
+            final retained = container
+                .read(popularVideosFeedProvider)
+                .requireValue;
+            expect(retained.error, contains('offline'));
+            expect(retained.isLoadingMore, !pageFirst);
+            if (!pageFirst) {
+              await feed.loadMore();
+              await finishPage();
+            }
+
+            final current = container
+                .read(popularVideosFeedProvider)
+                .requireValue;
+            expect(current.videos.map((v) => v.id), ['initial', 'second']);
+            expect(current.isLoadingMore, isFalse);
+            expect(current.isRefreshing, isFalse);
+            await feed.loadMore();
+            expect(requests, [null, 'old', null, 'third']);
+          },
         );
-      });
+      }
 
       test('a late refresh cannot replace a different variant', () async {
         final refreshing = feed.refresh();

@@ -100,58 +100,21 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       return const VideoFeedState(videos: [], hasMoreContent: true);
     }
 
-    return _loadFirstPage(variant);
-  }
-
-  Future<VideoFeedState> _loadFirstPage(
-    PopularVideosVariant variant, {
-    bool skipCache = false,
-    bool preserveExistingOnError = false,
-  }) async {
     final generation = _generation;
     try {
-      final page = await _fetchFirstPage(variant, skipCache: skipCache);
+      final page = await _fetchFirstPage(variant, skipCache: false);
 
       if (!ref.mounted || generation != _generation) {
         return const VideoFeedState(videos: [], hasMoreContent: true);
       }
 
-      if (page.videos.isNotEmpty) {
-        _applyPage(page);
-
-        final filteredVideos = _filterVideos(page.videos, variant);
-        _scheduleEnrichment(filteredVideos);
-
-        Log.info(
-          'PopularVideosFeed: Got ${filteredVideos.length} trending videos',
-          name: 'PopularVideosFeedProvider',
-          category: LogCategory.video,
-        );
-
-        final feedState = VideoFeedState(
-          videos: filteredVideos,
-          hasMoreContent: _pageHasMoreContent(page),
-          lastUpdated: DateTime.now(),
-        );
-        _markLoadedWhenPublished(variant);
-        return feedState;
-      }
-
-      Log.warning(
-        'PopularVideosFeed: No videos returned',
-        name: 'PopularVideosFeedProvider',
-        category: LogCategory.video,
-      );
-
-      _markLoadedWhenPublished(variant);
-      return const VideoFeedState(videos: [], hasMoreContent: false);
+      return _firstPageState(variant, page);
     } catch (e) {
       Log.error(
         'PopularVideosFeed: Error loading videos: $e',
         name: 'PopularVideosFeedProvider',
         category: LogCategory.video,
       );
-      if (preserveExistingOnError) rethrow;
       if (!ref.mounted || generation != _generation) {
         return const VideoFeedState(videos: [], hasMoreContent: true);
       }
@@ -162,6 +125,30 @@ class PopularVideosFeed extends _$PopularVideosFeed {
         error: e.toString(),
       );
     }
+  }
+
+  VideoFeedState _firstPageState(
+    PopularVideosVariant variant,
+    PopularVideosPage page, {
+    bool refresh = false,
+  }) {
+    final visible = page.videos.isEmpty
+        ? const <VideoEvent>[]
+        : _filterVideos(page.videos, variant);
+    // Only replacing the window invalidates a pending continuation. A failed
+    // refresh still needs that page, whether it arrived before or after it.
+    if (refresh) _generation++;
+    _applyPage(page);
+    _markLoadedWhenPublished(variant);
+    if (page.videos.isEmpty) {
+      return const VideoFeedState(videos: [], hasMoreContent: false);
+    }
+    _scheduleEnrichment(visible);
+    return VideoFeedState(
+      videos: visible,
+      hasMoreContent: _pageHasMoreContent(page),
+      lastUpdated: DateTime.now(),
+    );
   }
 
   Future<PopularVideosPage> _fetchFirstPage(
@@ -226,9 +213,10 @@ class PopularVideosFeed extends _$PopularVideosFeed {
 
       if (!ref.mounted || generation != _generation) return;
 
+      final active = state.requireValue;
       if (newVideos.videos.isEmpty) {
         state = AsyncData(
-          currentState.copyWith(hasMoreContent: false, isLoadingMore: false),
+          active.copyWith(hasMoreContent: false, isLoadingMore: false),
         );
         return;
       }
@@ -238,21 +226,21 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       // Deduplicate against existing videos by addressable identity.
       final dedupedNew = dedupeByFeedKey(
         newVideos.videos,
-        alreadySeen: currentState.videos.map((v) => v.feedDedupKey),
+        alreadySeen: active.videos.map((v) => v.feedDedupKey),
       );
 
       final filteredNew = _filterVideos(dedupedNew, variant);
 
       if (filteredNew.isEmpty) {
         state = AsyncData(
-          currentState.copyWith(
+          active.copyWith(
             hasMoreContent: _pageHasMoreContent(newVideos),
             isLoadingMore: false,
           ),
         );
         return;
       }
-      final allVideos = [...currentState.videos, ...filteredNew];
+      final allVideos = [...active.videos, ...filteredNew];
 
       Log.info(
         'PopularVideosFeed: Loaded ${filteredNew.length} more videos '
@@ -262,8 +250,10 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       );
 
       state = AsyncData(
-        VideoFeedState(
+        active.copyWith(
           videos: allVideos,
+          isLoadingMore: false,
+          error: null,
           hasMoreContent: _pageHasMoreContent(newVideos),
           lastUpdated: DateTime.now(),
         ),
@@ -279,35 +269,33 @@ class PopularVideosFeed extends _$PopularVideosFeed {
 
       if (!ref.mounted || generation != _generation) return;
       state = AsyncData(
-        currentState.copyWith(isLoadingMore: false, error: e.toString()),
+        state.requireValue.copyWith(isLoadingMore: false, error: e.toString()),
       );
     }
   }
 
   /// Refresh the feed while preserving visible videos during revalidation.
   Future<void> refresh() async {
-    if (state.isLoading) return;
-    final generation = ++_generation;
-    Log.info(
-      'PopularVideosFeed: Refreshing',
-      name: 'PopularVideosFeedProvider',
-      category: LogCategory.video,
-    );
-
+    final current = state.asData?.value;
+    if (current == null || state.isLoading || current.isRefreshing) return;
+    final generation = _generation;
     final variant = ref.read(popularVideosVariantProvider);
-    await staleWhileRevalidate(
-      // The old continuation is discarded even if this refresh fails.
-      getCurrentState: () => state.whenData(
-        (current) => current.copyWith(isLoadingMore: false),
-      ),
-      isMounted: () => ref.mounted && generation == _generation,
-      setState: (s) => state = s,
-      fetchFresh: () => _loadFirstPage(
-        variant,
-        skipCache: true,
-        preserveExistingOnError: true,
-      ),
-    );
+    state = AsyncData(current.copyWith(isRefreshing: true, error: null));
+    try {
+      final page = await _fetchFirstPage(variant, skipCache: true);
+      if (!ref.mounted || generation != _generation) return;
+      state = AsyncData(_firstPageState(variant, page, refresh: true));
+    } catch (error) {
+      if (!ref.mounted || generation != _generation) return;
+      // A continuation may already have added rows while refresh was pending.
+      // Keep its latest state and cursor together.
+      state = AsyncData(
+        state.requireValue.copyWith(
+          isRefreshing: false,
+          error: error.toString(),
+        ),
+      );
+    }
   }
 
   /// Keeps the videos this platform plays, this variant lists and the viewer
