@@ -238,56 +238,81 @@ void main() {
     });
 
     testWidgets(
-      'shows error snackbar when external launcher returns false or throws',
+      'shows inline error inside open modal sheet when external launcher '
+      'returns false or throws, and clears on subsequent success',
       (tester) async {
-        await tester.pumpWidget(
-          _wrap(
-            SingleChildScrollView(
-              child: ProfileConfirmationSheetContent(
-                claims: const [
-                  IdentityClaim(
-                    pubkey: _hex64,
-                    platform: 'github',
-                    identity: 'octocat',
-                    proof: 'gist123',
-                  ),
-                ],
-                launcher: (_) async => false,
-              ),
-            ),
-          ),
-        );
-        await tester.tap(find.text('octocat'));
-        await tester.pumpAndSettle();
-        expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
+        var behavior = 'false';
 
         await tester.pumpWidget(
           _wrap(
-            SingleChildScrollView(
-              child: ProfileConfirmationSheetContent(
-                claims: const [
-                  IdentityClaim(
-                    pubkey: _hex64,
-                    platform: 'github',
-                    identity: 'octocat',
-                    proof: 'gist123',
-                  ),
-                ],
-                launcher: (_) async => throw Exception('boom'),
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showProfileConfirmationSheet(
+                  context,
+                  claims: const [
+                    IdentityClaim(
+                      pubkey: _hex64,
+                      platform: 'github',
+                      identity: 'octocat',
+                      proof: 'gist123',
+                    ),
+                  ],
+                  launcher: (_) async {
+                    if (behavior == 'throw') {
+                      throw Exception('boom');
+                    }
+                    return behavior == 'true';
+                  },
+                ),
+                child: const Text('Open'),
               ),
             ),
           ),
         );
+
+        await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
+
+        // Launcher returns false: inline error renders inside the modal sheet,
+        // not behind it in a background SnackBar.
         await tester.tap(find.text('octocat'));
         await tester.pumpAndSettle();
-        expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ProfileConfirmationSheetContent),
+            matching: find.text(l10n.profileCouldNotOpenWebsite),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(SnackBar), findsNothing);
+
+        // Subsequent successful tap clears the inline error.
+        behavior = 'true';
+        await tester.tap(find.text('octocat'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.profileCouldNotOpenWebsite), findsNothing);
+
+        // Launcher throws: inline error reappears inside the modal sheet.
+        behavior = 'throw';
+        await tester.tap(find.text('octocat'));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(ProfileConfirmationSheetContent),
+            matching: find.text(l10n.profileCouldNotOpenWebsite),
+          ),
+          findsOneWidget,
+        );
       },
     );
 
     testWidgets(
-      'renders cleanly in light mode and aligns Close to logical end in RTL',
+      'renders cleanly in light mode without theme fallback and places Close '
+      'on the logical end (left side) in RTL',
       (tester) async {
+        VineThemeColors.debugFallbackCount = 0;
+        addTearDown(() => VineThemeColors.debugFallbackCount = 0);
+
         await tester.pumpWidget(
           ProviderScope(
             child: MaterialApp(
@@ -314,13 +339,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final align = tester.widget<Align>(
-          find.ancestor(
-            of: find.byType(DivineButton),
-            matching: find.byType(Align),
-          ),
+        expect(VineThemeColors.debugFallbackCount, isZero);
+        final sheetCenter = tester.getCenter(
+          find.byType(ProfileConfirmationSheetContent),
         );
-        expect(align.alignment, equals(AlignmentDirectional.centerEnd));
+        final closeCenter = tester.getCenter(find.byType(DivineButton));
+        expect(closeCenter.dx, lessThan(sheetCenter.dx));
       },
     );
   });

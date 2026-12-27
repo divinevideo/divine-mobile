@@ -1,6 +1,8 @@
 // ABOUTME: Where the app reads Divine Confirmation access from, and the
 // ABOUTME: developer settings that force an answer or simulate the requirement.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/blocs/verify/confirmation_requirement.dart';
@@ -100,17 +102,44 @@ final FutureProvider<ConfirmationAccess> ownConfirmationAccessProvider =
       return readAccess();
     });
 
+final Map<ConfirmationAccessReader, Future<ConfirmationAccess>>
+_inFlightConfirmationAccessRefreshes = {};
+
 /// Re-reads Divine Confirmation access past the repository's short in-memory
 /// cache and invalidates [ownConfirmationAccessProvider] so the profile header
 /// reflects a newly acquired or lapsed Supporter membership immediately.
+///
+/// Coalesces concurrent refreshes for the same [ConfirmationAccessReader]
+/// instance (for example when multiple Supporter scopes react to one
+/// transition) and skips invalidation if the widget unmounted or the active
+/// reader changed while refreshing.
 ///
 /// No-ops when [confirmationAccessReaderProvider] has never been initialized in
 /// this container (nothing has cached a prior answer yet).
 Future<void> refreshOwnConfirmationAccess(WidgetRef ref) async {
   if (!ref.exists(confirmationAccessReaderProvider)) return;
   final readAccess = ref.read(confirmationAccessReaderProvider);
-  await readAccess(refresh: true);
+  final existing = _inFlightConfirmationAccessRefreshes[readAccess];
+  if (existing != null) {
+    await existing;
+  } else {
+    final inFlight = readAccess(refresh: true);
+    _inFlightConfirmationAccessRefreshes[readAccess] = inFlight;
+    try {
+      await inFlight;
+    } finally {
+      if (identical(
+        _inFlightConfirmationAccessRefreshes[readAccess],
+        inFlight,
+      )) {
+        unawaited(_inFlightConfirmationAccessRefreshes.remove(readAccess));
+      }
+    }
+  }
   if (!ref.context.mounted) return;
+  if (!identical(ref.read(confirmationAccessReaderProvider), readAccess)) {
+    return;
+  }
   ref.invalidate(ownConfirmationAccessProvider);
 }
 

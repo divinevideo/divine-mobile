@@ -39,7 +39,7 @@ Future<void> showProfileConfirmationSheet(
 }
 
 /// Content of the confirmation detail sheet showing how a profile is confirmed.
-class ProfileConfirmationSheetContent extends StatelessWidget {
+class ProfileConfirmationSheetContent extends StatefulWidget {
   /// Creates [ProfileConfirmationSheetContent] for [claims].
   const ProfileConfirmationSheetContent({
     required this.claims,
@@ -53,6 +53,30 @@ class ProfileConfirmationSheetContent extends StatelessWidget {
 
   /// External URL launcher, injectable for tests.
   final ChipUrlLauncher launcher;
+
+  @override
+  State<ProfileConfirmationSheetContent> createState() =>
+      _ProfileConfirmationSheetContentState();
+}
+
+class _ProfileConfirmationSheetContentState
+    extends State<ProfileConfirmationSheetContent> {
+  bool _launchFailed = false;
+
+  Future<void> _openProfileUrl(Uri uri) async {
+    if (_launchFailed) {
+      setState(() => _launchFailed = false);
+    }
+    var launched = false;
+    try {
+      launched = await widget.launcher(uri);
+    } on Object {
+      launched = false;
+    }
+    if (!launched && mounted) {
+      setState(() => _launchFailed = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,14 +108,52 @@ class ProfileConfirmationSheetContent extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          for (final claim in claims)
+          for (final claim in widget.claims)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _ConfirmedAccountTile(
                 claim: claim,
-                launcher: launcher,
+                onOpenUrl: _openProfileUrl,
               ),
             ),
+          if (_launchFailed) ...[
+            const SizedBox(height: 4),
+            Semantics(
+              liveRegion: true,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.errorContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: DivineIcon(
+                          icon: DivineIconName.info,
+                          size: 16,
+                          color: colors.onErrorContainer,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          l10n.profileCouldNotOpenWebsite,
+                          style: VineTheme.bodySmallFont(
+                            color: colors.onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           const SizedBox(height: 8),
           DecoratedBox(
             decoration: BoxDecoration(
@@ -143,11 +205,11 @@ class ProfileConfirmationSheetContent extends StatelessWidget {
 class _ConfirmedAccountTile extends StatelessWidget {
   const _ConfirmedAccountTile({
     required this.claim,
-    required this.launcher,
+    required this.onOpenUrl,
   });
 
   final IdentityClaim claim;
-  final ChipUrlLauncher launcher;
+  final Future<void> Function(Uri uri) onOpenUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -229,26 +291,10 @@ class _ConfirmedAccountTile extends StatelessWidget {
             ? labeledContent
             : InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => unawaited(_openProfileUrl(context, uri)),
+                onTap: () => unawaited(onOpenUrl(uri)),
                 child: labeledContent,
               ),
       ),
     );
-  }
-
-  Future<void> _openProfileUrl(BuildContext context, Uri uri) async {
-    var launched = false;
-    try {
-      launched = await launcher(uri);
-    } on Object {
-      launched = false;
-    }
-    if (!launched && context.mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        DivineSnackbarContainer.snackBar(
-          context.l10n.profileCouldNotOpenWebsite,
-        ),
-      );
-    }
   }
 }

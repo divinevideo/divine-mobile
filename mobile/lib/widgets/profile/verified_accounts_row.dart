@@ -63,10 +63,13 @@ class VerifiedAccountsRow extends StatelessWidget {
       children: [
         Padding(
           padding: headingPadding,
-          child: Text(
-            context.l10n.profileLinkedAccountsHeading,
-            style: VineTheme.labelSmallFont(
-              color: context.vineColors.mutedText,
+          child: Semantics(
+            header: true,
+            child: Text(
+              context.l10n.profileLinkedAccountsHeading,
+              style: VineTheme.labelSmallFont(
+                color: context.vineColors.mutedText,
+              ),
             ),
           ),
         ),

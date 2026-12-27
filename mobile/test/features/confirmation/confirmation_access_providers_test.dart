@@ -1,6 +1,9 @@
 // ABOUTME: Tests for the Divine Confirmation access reader and the developer
 // ABOUTME: settings that force an answer or simulate the requirement.
 
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -364,5 +367,146 @@ void main() {
       expect(container.read(confirmationRequirementSimulatedProvider), isFalse);
       expect(prefs.containsKey(confirmationRequirementSimulatedKey), isFalse);
     });
+  });
+
+  group('refreshOwnConfirmationAccess', () {
+    testWidgets('no-ops when confirmationAccessReaderProvider is unused', (
+      tester,
+    ) async {
+      var calls = 0;
+      late WidgetRef capturedRef;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            confirmationAccessReaderProvider.overrideWithValue(({
+              bool refresh = false,
+            }) async {
+              calls++;
+              return ConfirmationAccess.has;
+            }),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              capturedRef = ref;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      await refreshOwnConfirmationAccess(capturedRef);
+      expect(calls, isZero);
+    });
+
+    testWidgets(
+      'coalesces concurrent refreshes for the same reader and invalidates '
+      'ownConfirmationAccessProvider',
+      (tester) async {
+        final completer = Completer<ConfirmationAccess>();
+        var refreshCalls = 0;
+        var current = ConfirmationAccess.hasNot;
+        late WidgetRef capturedRef;
+
+        Future<ConfirmationAccess> reader({bool refresh = false}) {
+          if (refresh) {
+            refreshCalls++;
+            return completer.future.then((value) {
+              current = value;
+              return value;
+            });
+          }
+          return Future.value(current);
+        }
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              confirmationAccessReaderProvider.overrideWithValue(reader),
+            ],
+            child: Consumer(
+              builder: (context, ref, _) {
+                capturedRef = ref;
+                ref.watch(ownConfirmationAccessProvider);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(
+          capturedRef.read(ownConfirmationAccessProvider).value,
+          equals(ConfirmationAccess.hasNot),
+        );
+
+        var firstDone = false;
+        var secondDone = false;
+        unawaited(
+          refreshOwnConfirmationAccess(capturedRef).then((_) {
+            firstDone = true;
+          }),
+        );
+        unawaited(
+          refreshOwnConfirmationAccess(capturedRef).then((_) {
+            secondDone = true;
+          }),
+        );
+        expect(refreshCalls, equals(1));
+
+        completer.complete(ConfirmationAccess.has);
+        await tester.pump();
+        await tester.pump();
+
+        expect(firstDone, isTrue);
+        expect(secondDone, isTrue);
+        expect(
+          capturedRef.read(ownConfirmationAccessProvider).value,
+          equals(ConfirmationAccess.has),
+        );
+      },
+    );
+
+    testWidgets(
+      'skips invalidation cleanly when widget unmounts while refreshing',
+      (tester) async {
+        final completer = Completer<ConfirmationAccess>();
+        late WidgetRef capturedRef;
+
+        Future<ConfirmationAccess> reader({bool refresh = false}) {
+          if (refresh) return completer.future;
+          return Future.value(ConfirmationAccess.hasNot);
+        }
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              confirmationAccessReaderProvider.overrideWithValue(reader),
+            ],
+            child: Consumer(
+              builder: (context, ref, _) {
+                capturedRef = ref;
+                ref.watch(ownConfirmationAccessProvider);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+
+        var completed = false;
+        unawaited(
+          refreshOwnConfirmationAccess(capturedRef).then((_) {
+            completed = true;
+          }),
+        );
+
+        // Unmount the widget before the refresh resolves.
+        await tester.pumpWidget(const SizedBox.shrink());
+        completer.complete(ConfirmationAccess.has);
+        await tester.pump();
+
+        expect(completed, isTrue);
+      },
+    );
   });
 }
