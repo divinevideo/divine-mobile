@@ -315,7 +315,7 @@ class _StrengthSlider extends StatelessWidget {
   }
 }
 
-/// Takes back what the sliders changed since they opened, down to [pick].
+/// Restores the preset and strength in [pick], clearing even saved fine-tuning.
 class _ResetButton extends StatelessWidget {
   const _ResetButton({required this.pick});
 
