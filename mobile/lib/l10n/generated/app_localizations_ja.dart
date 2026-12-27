@@ -5921,6 +5921,35 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesMakePublicSubtitle => '他の人もこのシリーズを見られます';
 
   @override
+  String get seriesSaveVideoAction => '1本の動画として保存';
+
+  @override
+  String get seriesSaveVideoBody => 'すべてのエピソードを続けて、1本の動画にまとめます。';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '現在利用できるエピソードは$total話中$available話です。残りは動画に含まれません。';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'エピソードをダウンロード中：$done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'エピソードをつなげています';
+
+  @override
+  String get seriesSaveVideoKeepOpen => '完了するまでDivineを開いたままにしてください。';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      '一部のエピソードをダウンロードできませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get seriesSaveVideoFailed => 'シリーズを1本の動画として保存できませんでした。もう一度お試しください。';
+
+  @override
   String get seriesDeleteAction => 'シリーズを削除';
 
   @override
@@ -11511,7 +11540,34 @@ class AppLocalizationsJa extends AppLocalizations {
       'このスタイルをすでに使っているテキストの見た目は変わりません。';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => '保存済みのエフェクトスタイル';
+  String get videoEditorEffectStylesTitle => 'エフェクトスタイル';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'すぐ使えるスタイル';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'ホームビデオ';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'サイレント映画';
+
+  @override
+  String get videoEditorEffectStyleDaydream => '白昼夢';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => '夏の夕暮れ';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'クラブナイト';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'ネオンの雨';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'おばけの夜';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'コミックアクション';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'この動画のエフェクトを保存';
@@ -13183,6 +13239,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => '開始スケール';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'ズーム';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'ループ';
 
   @override
@@ -14264,6 +14323,18 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => '公開範囲';
+
+  @override
+  String get videoAudienceEveryone => '全員';
+
+  @override
+  String get videoAudienceOnlyMe => '自分のみ';
+
+  @override
+  String get videoAudienceLocalHelp => 'この端末の下書きにのみ保存されます。投稿するには「全員」を選んでください。';
+
+  @override
   String get videoMetadataTitleLabel => 'タイトル';
 
   @override
@@ -14653,6 +14724,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get badgeDetailMadeBy => '作った人';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'ハイライトシリーズを見る';
+
+  @override
   String get badgeDetailRecipientsTitle => '贈った相手';
 
   @override
@@ -14739,6 +14813,16 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => '今後バッジを受け取る人をブロック';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'アプリに戻ると、この端末で新たな受け取りを確認します。ブロックは端末間で同期されます。「安全」でオフにしても既存のブロックは残ります。';
+
+  @override
+  String get badgeAutoBlockEnabled => 'このバッジの自動ブロックをオンにしました。';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'バッジ申請者をブロックしました';
@@ -16568,6 +16652,23 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       '自分の npub をそのアカウントで投稿して、その投稿のリンクを貼ってね。';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'あなたの npub';

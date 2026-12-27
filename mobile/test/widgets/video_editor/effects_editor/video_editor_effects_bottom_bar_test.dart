@@ -12,14 +12,17 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
+import 'package:openvine/models/video_editor/ready_made_effect_style.dart';
 import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
-import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show VideoEffectPreview, VideoEffectType;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -1410,6 +1413,57 @@ void main() {
       expect(police[1], greaterThan(police[2]));
       expect(police[3], greaterThan(police[5]));
       expect(police[8], greaterThan(police[6]));
+    });
+
+    group('$EffectStylePreview', () {
+      testWidgets('shows the built-in effects at their own strength', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: EffectStylePreview(
+              path: '/no/such/thumbnail.jpg',
+              style: EffectStyle(
+                effects: [
+                  EditorVideoEffect.of(
+                    id: 'vignette',
+                    type: const EditorEffectType.builtIn(.vignette),
+                    intensity: 0.6,
+                  ),
+                  EditorVideoEffect.of(
+                    id: 'horror',
+                    type: EditorEffectType.horror,
+                    intensity: 0.8,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final preview = tester.widget<VideoEffectPreview>(
+          find.byType(VideoEffectPreview),
+        );
+        expect(preview.effects, hasLength(1));
+        expect(preview.effects.single.type, equals(VideoEffectType.vignette));
+        expect(preview.effects.single.intensity, equals(0.6));
+      });
+
+      test('has a tile for every effect of the ready-made styles that shows '
+          'on a still', () {
+        for (final style in ReadyMadeEffectStyle.values) {
+          for (final effect in style.style.effects) {
+            if (effect.custom == null || effect.type.isIntroOutro) continue;
+            expect(
+              shaderTileOf(effect.type),
+              isNotNull,
+              reason: '${style.name}: ${effect.type.name}',
+            );
+          }
+        }
+      });
     });
 
     group('colorSplashKeyOf', () {

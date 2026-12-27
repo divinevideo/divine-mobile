@@ -6298,6 +6298,37 @@ class AppLocalizationsNl extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Laat anderen deze serie zien';
 
   @override
+  String get seriesSaveVideoAction => 'Opslaan als één video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Al je afleveringen achter elkaar, in één video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Er zijn nu maar $available van de $total afleveringen beschikbaar. De andere komen niet in de video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Afleveringen downloaden: $done van $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Je afleveringen worden samengevoegd';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Houd Divine open tot het klaar is.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Niet alle afleveringen konden worden gedownload. Controleer je verbinding en probeer het opnieuw.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Je serie als één video opslaan is mislukt. Probeer het opnieuw.';
+
+  @override
   String get seriesDeleteAction => 'Serie verwijderen';
 
   @override
@@ -12087,8 +12118,34 @@ class AppLocalizationsNl extends AppLocalizations {
       'Tekst die deze stijl al gebruikt, houdt zijn look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Opgeslagen effectstijlen';
+  String get videoEditorEffectStylesTitle => 'Effectstijlen';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Kant-en-klaar';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Homevideo';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Stomme film';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Dagdroom';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Zomeravond';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Clubnacht';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neonregen';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Spookuur';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Stripactie';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13855,6 +13912,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Schalen vanaf';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Lus';
 
   @override
@@ -14993,6 +15053,19 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Publiek';
+
+  @override
+  String get videoAudienceEveryone => 'Iedereen';
+
+  @override
+  String get videoAudienceOnlyMe => 'Alleen ik';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Wordt alleen op dit apparaat opgeslagen in Concepten. Kies Iedereen om te plaatsen.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override
@@ -15404,6 +15477,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get badgeDetailMadeBy => 'Gemaakt door';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Bekijk de hoogtepuntenserie';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Uitgereikt aan';
 
   @override
@@ -15496,6 +15572,17 @@ class AppLocalizationsNl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Nieuwe houders blokkeren';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Dit apparaat controleert bij terugkomst wie de badge heeft geaccepteerd. Blokkades worden gesynchroniseerd tussen apparaten. Als je dit uitschakelt bij Veiligheid, blijven bestaande blokkades staan.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatisch blokkeren staat aan voor deze badge.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17450,6 +17537,23 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Post je npub op je account en plak daarna de link naar die post.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'Je npub';

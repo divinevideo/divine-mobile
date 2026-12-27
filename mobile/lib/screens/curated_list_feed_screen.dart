@@ -4,7 +4,7 @@
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, listEquals;
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -48,12 +48,13 @@ import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/rounded_grid_viewport.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
 import 'package:openvine/widgets/series/series_notify_bell_scope.dart';
+import 'package:openvine/widgets/series/series_video_save_sheet.dart';
 import 'package:openvine/widgets/share_list_button.dart';
 import 'package:openvine/widgets/video_feed_item/series_chip.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Owner actions offered by the `...` bottom sheet.
-enum _CuratedListAction { editInfo, delete, report }
+enum _CuratedListAction { editInfo, saveVideo, delete, report }
 
 class CuratedListFeedScreen extends ConsumerStatefulWidget {
   /// Route name for this screen.
@@ -739,6 +740,11 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       ?.getListById(_cacheListId);
 
   Future<void> _showOwnerActions() async {
+    final list = _localList();
+    final isSeries = list?.isSeries ?? false;
+    // One episode is a single video, which its own share menu saves. The web
+    // has neither the renderer nor a gallery.
+    final canSaveVideo = isSeries && !kIsWeb && list!.seriesEpisodes.length > 1;
     final action = await VineBottomSheet.show<_CuratedListAction>(
       context: context,
       expanded: false,
@@ -746,15 +752,22 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       children: [
         ListOwnerActionTile(
           identifier: 'list_edit_info_option',
-          label: (_localList()?.isSeries ?? false)
+          label: isSeries
               ? context.l10n.seriesEditInfoAction
               : context.l10n.listEditInfoAction,
           icon: DivineIconName.info,
           action: _CuratedListAction.editInfo,
         ),
+        if (canSaveVideo)
+          ListOwnerActionTile(
+            identifier: 'series_save_as_one_video_option',
+            label: context.l10n.seriesSaveVideoAction,
+            icon: DivineIconName.downloadSimple,
+            action: _CuratedListAction.saveVideo,
+          ),
         ListOwnerActionTile(
           identifier: 'list_delete_option',
-          label: (_localList()?.isSeries ?? false)
+          label: isSeries
               ? context.l10n.seriesDeleteAction
               : context.l10n.listDeleteAction,
           icon: DivineIconName.trash,
@@ -770,6 +783,12 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     switch (action) {
       case _CuratedListAction.editInfo:
         await _editList();
+      case _CuratedListAction.saveVideo:
+        await showSeriesVideoSaveSheet(
+          context,
+          series: list!,
+          listId: _cacheListId,
+        );
       case _CuratedListAction.delete:
         await _confirmDeleteList();
       case _CuratedListAction.report:

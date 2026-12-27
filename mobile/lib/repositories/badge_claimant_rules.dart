@@ -1,0 +1,170 @@
+// ABOUTME: Per-account, device-local opt-ins to block new badge claimants.
+// ABOUTME: Remembers handled claims so an individual unblock survives refresh.
+
+import 'dart:convert';
+
+import 'package:badge_repository/badge_repository.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:openvine/config/official_accounts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// A rule is local. Its matches become ordinary blocks via the same batch
+/// operation used on the badge page. Removing a rule never undoes a block.
+class BadgeClaimantRules {
+  BadgeClaimantRules({
+    required this.owner,
+    required SharedPreferences preferences,
+    required ContentBlocklistRepository blocks,
+    required Future<Set<String>> Function(BadgeCoordinate) loadClaimants,
+    required bool Function() isCurrent,
+  }) : _prefs = preferences,
+       _blocks = blocks,
+       _load = loadClaimants,
+       _isCurrent = isCurrent {
+    final raw = _prefs.get(storageKey(owner));
+    if (raw is! String) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return;
+      for (final entry in decoded.entries) {
+        final badge = BadgeCoordinate.parse(entry.key);
+        final peers = entry.value;
+        if (badge == null ||
+            peers is! List ||
+            !peers.every((p) => p is String && isBadgePubkey(p))) {
+          continue;
+        }
+        _handled[badge] = peers.cast<String>().toSet();
+      }
+    } on FormatException {
+      // An unreadable record cannot authorize automatic blocks.
+    }
+  }
+
+  /// A badge must never become a way to suppress enforcement notices.
+  static bool canBlock(String peer, {required String? viewer}) =>
+      isBadgePubkey(peer) &&
+      peer != viewer &&
+      !isCurrentModerationAccount(peer);
+
+  static const storagePrefix = 'badge_claimant_rules_v1:';
+  static String storageKey(String owner) => '$storagePrefix$owner';
+
+  final String owner;
+  final SharedPreferences _prefs;
+  final ContentBlocklistRepository _blocks;
+  final Future<Set<String>> Function(BadgeCoordinate) _load;
+  final bool Function() _isCurrent;
+  final _handled = <BadgeCoordinate, Set<String>>{};
+  Future<void> _writes = Future.value();
+  Future<void>? _refreshing;
+  bool _closed = false;
+
+  Set<BadgeCoordinate> get enabled => Set.unmodifiable(_handled.keys);
+  bool get isCurrent => !_closed && owner.isNotEmpty && _isCurrent();
+  // The blocklist exposes its owner-scoped hides only after adopting this
+  // account and draining any durable DM revocations. This works even before
+  // the account has ever published its first kind 10000.
+  bool get _ready =>
+      isCurrent && _blocks.dmHiddenPubkeysForAccount(owner) != null;
+
+  Future<void> enable(
+    BadgeCoordinate badge, {
+    required Set<String> alreadyHandled,
+  }) => _update((next) {
+    next[badge] = {...?next[badge], ...alreadyHandled.where(isBadgePubkey)};
+  });
+
+  Future<void> stop(BadgeCoordinate badge) =>
+      _update((next) => next.remove(badge));
+
+  /// Serialize preference writes. A stopped or replaced rule invalidates the
+  /// snapshot captured before its outstanding network read.
+  Future<void> _update(void Function(Map<BadgeCoordinate, Set<String>>) edit) {
+    final write = _writes.then((_) async {
+      if (!isCurrent) throw StateError('Badge rule owner changed');
+      final previous = Map.of(_handled);
+      edit(_handled);
+      final key = storageKey(owner);
+      try {
+        final saved = _handled.isEmpty
+            ? await _prefs.remove(key)
+            : await _prefs.setString(
+                key,
+                jsonEncode({
+                  for (final entry in _handled.entries)
+                    entry.key.value: entry.value.toList(),
+                }),
+              );
+        if (!saved) throw StateError('Could not save badge rules');
+      } on Object {
+        _handled
+          ..clear()
+          ..addAll(previous);
+        await _prefs.reload();
+        rethrow;
+      }
+    });
+    // The caller observes the original failure. It must not poison the queue.
+    _writes = write.then<void>((_) {}, onError: (Object _) {});
+    return write;
+  }
+
+  Future<void> refresh() =>
+      _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+
+  Future<void> _refresh() async {
+    await _writes;
+    if (_handled.isEmpty || !_ready) return;
+    final snapshot = Map.of(_handled);
+    final matches = <BadgeCoordinate, Set<String>>{};
+    for (final entry in snapshot.entries) {
+      if (!isCurrent) return;
+      try {
+        // The repository verifies the latest profile badge list for each
+        // candidate. An award by the issuer alone never counts as a claim.
+        final peers = await _load(entry.key);
+        matches[entry.key] = {
+          for (final peer in peers)
+            if (canBlock(peer, viewer: owner) && !entry.value.contains(peer))
+              peer,
+        };
+      } on Exception {
+        // Retry this badge on the next sync. Other rules still run.
+        continue;
+      }
+    }
+    await _writes;
+    if (!isCurrent) return;
+    matches.removeWhere(
+      (badge, peers) =>
+          peers.isEmpty || !identical(snapshot[badge], _handled[badge]),
+    );
+    if (matches.isEmpty) return;
+    final hidden = _blocks.dmHiddenPubkeysForAccount(owner);
+    if (hidden == null) return;
+    final fresh = <String>{for (final peers in matches.values) ...peers}
+      ..removeAll(hidden);
+    // A false result can mean the local block is active and awaiting sync.
+    // Leave that retry to the blocklist. Reissuing this same intent could
+    // reverse a manual unblock that landed while publication was pending.
+    if (fresh.isNotEmpty) await _blocks.blockUsers(fresh);
+    if (!isCurrent) return;
+    await _update((next) {
+      for (final entry in matches.entries) {
+        if (identical(snapshot[entry.key], next[entry.key])) {
+          next[entry.key] = {
+            ...snapshot[entry.key]!,
+            ...entry.value,
+          };
+        }
+      }
+    });
+  }
+
+  /// Account erasure drains local writes without waiting on the network.
+  Future<void> close() {
+    _closed = true;
+    return _writes;
+  }
+}

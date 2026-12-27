@@ -6278,6 +6278,37 @@ class AppLocalizationsAr extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'السماح للآخرين برؤية هذه السلسلة';
 
   @override
+  String get seriesSaveVideoAction => 'حفظ كفيديو واحد';
+
+  @override
+  String get seriesSaveVideoBody => 'كل الحلقات متتالية في فيديو واحد.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'الحلقات المتاحة الآن: $available من $total. لن تظهر البقية في الفيديو.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'جارٍ تنزيل الحلقات: $done من $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'جارٍ دمج الحلقات';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'يُرجى إبقاء Divine مفتوحًا حتى الانتهاء.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'تعذّر تنزيل كل الحلقات. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'تعذّر حفظ السلسلة كفيديو واحد. يُرجى إعادة المحاولة.';
+
+  @override
   String get seriesDeleteAction => 'حذف السلسلة';
 
   @override
@@ -12063,8 +12094,34 @@ class AppLocalizationsAr extends AppLocalizations {
       'النصوص التي تستخدم هذا النمط بالفعل تحتفظ بمظهرها.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'أنماط التأثيرات المحفوظة';
+  String get videoEditorEffectStylesTitle => 'أنماط التأثيرات';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'جاهزة';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'فيديو منزلي';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'فيلم صامت';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'حلم يقظة';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'أمسية صيفية';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'ليلة في النادي';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'مطر نيون';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'ليلة مسكونة';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'أكشن كوميكس';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'حفظ تأثيرات هذا الفيديو';
@@ -13809,6 +13866,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'التحجيم من';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'تكبير';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'تكرار';
 
   @override
@@ -14955,6 +15015,19 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'الجمهور';
+
+  @override
+  String get videoAudienceEveryone => 'الجميع';
+
+  @override
+  String get videoAudienceOnlyMe => 'أنا فقط';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'يُحفظ في المسودات على هذا الجهاز فقط. اختر «الجميع» للنشر.';
+
+  @override
   String get videoMetadataTitleLabel => 'العنوان';
 
   @override
@@ -15365,6 +15438,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get badgeDetailMadeBy => 'من صنعها';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'شاهد سلسلة أبرز اللحظات';
+
+  @override
   String get badgeDetailRecipientsTitle => 'مُنحت لـ';
 
   @override
@@ -15454,6 +15530,16 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'حظر من يقبل الشارة لاحقًا';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'يتحقق هذا الجهاز عند عودتك ممن قبل الشارة مؤخرًا. تتم مزامنة الحظر بين الأجهزة. عند إيقاف الخيار في الأمان، يبقى الحظر الحالي.';
+
+  @override
+  String get badgeAutoBlockEnabled => 'الحظر التلقائي مفعّل لهذه الشارة.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'تم حظر من يضعون الشارة';
@@ -17424,6 +17510,23 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'انشر npub الخاص بك على حسابك، ثم الصق رابط ذلك المنشور.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'npub الخاص بك';

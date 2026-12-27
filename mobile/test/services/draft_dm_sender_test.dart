@@ -158,6 +158,14 @@ void main() {
         ).called(1);
       });
 
+      test('does not sign, export or send a local draft picked before its audience changed', () async {
+        draft = draft!.copyWith(publishStatus: PublishStatus.localOnly);
+        expect(await draftSender.send(_draftId), DraftDmSendOutcome.failed);
+        expect(steps, isEmpty);
+        expect(exported, isFalse);
+        verifyZeroInteractions(outbox);
+      });
+
       test('signs the draft before exporting it', () async {
         await draftSender.send(_draftId);
 

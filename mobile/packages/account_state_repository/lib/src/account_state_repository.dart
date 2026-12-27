@@ -21,6 +21,12 @@ class AccountStateException implements Exception {
 
 typedef _Entry = ({Object? value, int updatedAt});
 
+typedef _RelayRead = ({
+  List<Event> events,
+  bool isComplete,
+  bool hasAccount,
+});
+
 /// Account-scoped, durable per-field state encrypted to self using NIP-44/78.
 ///
 /// Local persistence and network synchronization have separate queues: a slow
@@ -37,6 +43,7 @@ class AccountStateRepository {
     String entryValueKey = 'value',
     String? cacheKeyPrefix,
     this.perFieldSnapshots = false,
+    this.primaryRelayUrl,
     AccountStateStorage? storage,
     Map<String, AccountStateMergeRule> mergeRules = const {},
     AccountStateMergeRule defaultMergeRule = AccountStateMergeRule.latest,
@@ -59,6 +66,12 @@ class AccountStateRepository {
   final String pubkey;
   final String namespace;
   final bool perFieldSnapshots;
+
+  /// The relay whose answer alone makes [hasReadAccount] true.
+  ///
+  /// Once the user removed it, every relay they configured has to answer. When
+  /// this is null, or with [perFieldSnapshots], the whole read has to complete.
+  final String? primaryRelayUrl;
   AccountStateStorage? _storage;
   late final Future<void> _ready;
   final NostrClient _client;
@@ -90,6 +103,8 @@ class AccountStateRepository {
   String? _unreadableState;
   bool _storageRestored = false;
   bool _localStateReadable = true;
+  int _accountReads = 0;
+  Set<String> _keysAtFirstRead = const {};
   int _revision = 0;
   Timer? _retryTimer;
   var _retrySeconds = 1;
@@ -124,6 +139,22 @@ class AccountStateRepository {
   /// intent cannot recover them. Keep that distinction across restarts.
   bool get hasReadableLocalState =>
       !_closed && _storageRestored && _localStateReadable;
+
+  /// Whether this repository has read what the relays hold for the account.
+  ///
+  /// Until then an absent value may only be unknown to this device, so it must
+  /// not be published anywhere as the user's choice. The first [changes] event
+  /// that carries the read already sees this as true.
+  bool get hasReadAccount => _accountReads > 0;
+
+  /// How often the relays that decide [hasReadAccount] have answered. A higher
+  /// number than before means that they can be reached again.
+  int get accountReads => _accountReads;
+
+  /// The fields the account's events held when [hasReadAccount] became true,
+  /// reset ones included. A field this device changed is among them once it was
+  /// published.
+  Set<String> get keysAtFirstRead => _keysAtFirstRead;
 
   Future<void> setValue(String key, Object? value) => setValues({key: value});
 
@@ -286,7 +317,8 @@ class AccountStateRepository {
     if (!_started ||
         _closed ||
         _retryTimer != null ||
-        (!_pending &&
+        (!_awaitsFirstRead &&
+            !_pending &&
             _entries.isEmpty &&
             _events.isEmpty &&
             _receivedSources.isEmpty)) {
@@ -308,6 +340,10 @@ class AccountStateRepository {
     _retrySeconds = math.min(_retrySeconds * 2, 60);
   }
 
+  /// A new device holds nothing locally, but its owner may still wait to learn
+  /// what the account holds.
+  bool get _awaitsFirstRead => primaryRelayUrl != null && !hasReadAccount;
+
   void _clearRetry() {
     _retryTimer?.cancel();
     _retryTimer = null;
@@ -323,6 +359,55 @@ class AccountStateRepository {
     if (!_closed) _installSources(sources);
   });
 
+  /// Reads this account's events. `hasAccount` says whether the answer covers
+  /// what the relays hold, which one silent relay does not prevent when
+  /// [primaryRelayUrl] answered.
+  Future<_RelayRead> _readRelays() async {
+    final primary = primaryRelayUrl;
+    if (primary == null || perFieldSnapshots) {
+      final read = perFieldSnapshots
+          ? await _readFields()
+          : await _client.queryEventsDetailed(
+              _filters,
+              useCache: false,
+              requireAllRelaysSettled: true,
+            );
+      final isComplete = !read.noRelays && !read.timedOut;
+      return (
+        events: read.events,
+        isComplete: isComplete,
+        hasAccount: isComplete,
+      );
+    }
+    final read = await _client.readEvents(
+      _filters,
+      useCache: false,
+      requireAllRelaysSettled: true,
+    );
+    String key(String url) => normalizeRelayUrl(url) ?? url;
+    final answered = read.answeredRelays.map(key).toSet()
+      ..removeAll(read.authRestrictedRelays.map(key))
+      ..removeAll(read.moreRelays.map(key))
+      ..removeAll(read.cappedWithoutEvents.map(key));
+    final configured = _client.configuredRelays.map(key).toSet();
+    final hasAccount = configured.contains(key(primary))
+        ? answered.contains(key(primary))
+        : configured.isNotEmpty && answered.containsAll(configured);
+    // Keep blocking replacement snapshots when a connected relay withheld
+    // events or failed to finish the read, without letting an unreachable
+    // secondary relay stall all preference sync. An offline relay keeps its
+    // own copy until it comes back online and merges by per-field timestamp.
+    final withheld =
+        read.authRestrictedRelays.isNotEmpty ||
+        read.moreRelays.isNotEmpty ||
+        read.cappedWithoutEvents.isNotEmpty;
+    return (
+      events: read.events,
+      isComplete: read.isComplete && hasAccount && !withheld,
+      hasAccount: hasAccount,
+    );
+  }
+
   Future<void> _synchronize({
     Future<void> Function()? beforeMerge,
     void Function()? onReconciled,
@@ -333,13 +418,7 @@ class AccountStateRepository {
     if (_closed) return;
     final signer = await _checkedSigner();
     if (_closed) return;
-    final read = perFieldSnapshots
-        ? await _readFields()
-        : await _client.queryEventsDetailed(
-            _filters,
-            useCache: false,
-            requireAllRelaysSettled: true,
-          );
+    final read = await _readRelays();
     if (_closed) return;
     await beforeMerge?.call();
     if (_closed) return;
@@ -366,6 +445,7 @@ class AccountStateRepository {
     for (final snapshot in snapshots.values) {
       _merge(remote, snapshot);
     }
+    final decodedIds = snapshots.keys.toSet();
     var publishing = <String, _Entry>{};
     var revision = 0;
     await _write(() async {
@@ -406,13 +486,21 @@ class AccountStateRepository {
       if (_closed) return;
       _entries = merged;
       _installSources(sources);
+      // A source received during decryption is durable but not yet merged.
+      // Do not let listeners publish the older snapshot while it waits.
+      if (read.hasAccount && !_hasNewSources(decodedIds)) {
+        if (!hasReadAccount) {
+          _keysAtFirstRead = Set.unmodifiable(remote.keys);
+        }
+        _accountReads++;
+      }
       _emit();
       publishing = Map.of(merged);
       revision = _revision;
     });
     if (_closed) return;
     onReconciled?.call();
-    if (read.noRelays || read.timedOut) {
+    if (!read.isComplete) {
       throw const AccountStateException(
         'Incomplete account state read',
         retryable: true,
@@ -423,7 +511,7 @@ class AccountStateRepository {
         ? <String, _Entry>{}
         : snapshots[latest.id]!;
     // New sources arriving during decoding must be decoded before any repair.
-    if (_hasNewSources(snapshots.keys.toSet())) {
+    if (_hasNewSources(decodedIds)) {
       _backgroundSync();
       return;
     }
@@ -475,13 +563,13 @@ class AccountStateRepository {
       _remember(signed.id, jsonEncode(signed.toJson()), publishing);
       await _checkedSigner();
       if (_closed) return;
-      if (!await _confirmCurrent(signed, snapshots.keys.toSet())) return;
+      if (!await _confirmCurrent(signed, decodedIds)) return;
       confirmed = signed;
     } else if (latest != null &&
         !read.events.any((event) => event.id == latest.id)) {
       await _checkedSigner();
       if (_closed) return;
-      if (!await _confirmCurrent(latest, snapshots.keys.toSet())) return;
+      if (!await _confirmCurrent(latest, decodedIds)) return;
       confirmed = latest;
     }
     if (_closed) return;

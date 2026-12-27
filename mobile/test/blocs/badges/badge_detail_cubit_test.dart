@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/badges/badge_detail_cubit.dart';
+import 'package:openvine/config/official_accounts.dart';
 
 class _MockBadgeRepository extends Mock implements BadgeRepository {}
 
@@ -477,10 +478,10 @@ void main() {
           verifyNever(() => contentBlocklistRepository.blockUsers(any())),
     );
 
-    test('loadClaimantPubkeys delegates to the badge repository', () async {
+    test('only eligible claimants count toward a batch block', () async {
       when(
         () => repository.loadClaimantPubkeys(any()),
-      ).thenAnswer((_) async => {_pubkey(2)});
+      ).thenAnswer((_) async => {_pubkey(2), kModerationPubkeyHex, ''});
 
       final cubit = buildCubit();
       addTearDown(cubit.close);

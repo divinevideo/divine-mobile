@@ -6342,6 +6342,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Let others see this series';
 
   @override
+  String get seriesSaveVideoAction => 'Save as one video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'All your episodes back to back, in one video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Only $available of $total episodes are available right now. The others won\'t be in the video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Downloading episodes: $done of $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Putting your episodes together';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Keep Divine open until it\'s done.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Couldn\'t download all episodes. Check your connection and try again.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Couldn\'t save your series as one video. Try again.';
+
+  @override
   String get seriesDeleteAction => 'Delete series';
 
   @override
@@ -12117,8 +12148,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Text already using this style keeps its look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Saved effect styles';
+  String get videoEditorEffectStylesTitle => 'Effect styles';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Ready-made';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Home Video';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Silent Movie';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Daydream';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Summer Evening';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Club Night';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neon Rain';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Haunted Night';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Comic Action';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'Save this video\'s effects';
@@ -13884,6 +13941,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Scale from';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Loop';
 
   @override
@@ -15013,6 +15073,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audience';
+
+  @override
+  String get videoAudienceEveryone => 'Everyone';
+
+  @override
+  String get videoAudienceOnlyMe => 'Only me';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Save to Drafts on this device only. Choose Everyone to post.';
+
+  @override
   String get videoMetadataTitleLabel => 'Title';
 
   @override
@@ -15417,6 +15490,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get badgeDetailMadeBy => 'Made by';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Watch highlight series';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Awarded to';
 
   @override
@@ -15507,6 +15583,17 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Block future claimants';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'This device checks for new claims when you return. Blocks sync across devices. Turning this off in Safety keeps existing blocks.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatic blocking is on for this badge.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Badge claimants blocked';
@@ -17446,6 +17533,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Post your npub on your account, then paste the link to that post.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'Your npub';

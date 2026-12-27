@@ -7,6 +7,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 
 part 'badge_detail_state.dart';
 
@@ -18,11 +19,19 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
     required BadgeRepository repository,
     required ContentBlocklistRepository contentBlocklistRepository,
     required BadgeCoordinate coordinate,
+    BadgeClaimantRules? claimantRules,
   }) : _repository = repository,
+       _claimantRules = claimantRules,
        _contentBlocklistRepository = contentBlocklistRepository,
        super(BadgeDetailState(coordinate: coordinate));
 
   final BadgeRepository _repository;
+  final BadgeClaimantRules? _claimantRules;
+
+  bool get canEnableRule => _claimantRules?.isCurrent ?? false;
+  bool get ruleEnabled =>
+      _claimantRules?.enabled.contains(state.coordinate) ?? false;
+
   final ContentBlocklistRepository _contentBlocklistRepository;
 
   /// Loads the badge, showing the loading state.
@@ -122,16 +131,39 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
   }
 
   /// Loads the current pubkeys claiming this badge.
-  Future<Set<String>> loadClaimantPubkeys() {
-    return _repository.loadClaimantPubkeys(state.coordinate);
+  Future<Set<String>> loadClaimantPubkeys() async {
+    final peers = await _repository.loadClaimantPubkeys(state.coordinate);
+    return peers
+        .where(
+          (peer) =>
+              BadgeClaimantRules.canBlock(peer, viewer: _claimantRules?.owner),
+        )
+        .toSet();
   }
 
   /// Blocks the provided badge claimants in one blocklist update.
-  Future<void> blockClaimants(Set<String> pubkeys) {
-    if (pubkeys.isEmpty) return Future<void>.value();
+  Future<void> blockClaimants(
+    Set<String> pubkeys, {
+    bool includeFuture = false,
+  }) {
+    if (isClosed || state.isBusy || (pubkeys.isEmpty && !includeFuture)) {
+      return Future<void>.value();
+    }
     return _runAction(
       BadgeDetailActionStatus.blockingClaimants,
-      () => _contentBlocklistRepository.blockUsers(pubkeys),
+      () async {
+        final rules = _claimantRules;
+        if (rules != null && !rules.isCurrent ||
+            includeFuture && rules == null) {
+          throw StateError('The account for this badge changed');
+        }
+        if (pubkeys.isNotEmpty) {
+          await _contentBlocklistRepository.blockUsers(pubkeys);
+        }
+        if (rules != null && (includeFuture || ruleEnabled)) {
+          await rules.enable(state.coordinate, alreadyHandled: pubkeys);
+        }
+      },
       reload: false,
     );
   }

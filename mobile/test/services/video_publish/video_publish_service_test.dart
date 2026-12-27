@@ -172,7 +172,7 @@ void main() {
     when(
       () => mockDraftMaterializer.materialize(
         draft: any(named: 'draft'),
-        pendingUploads: any(named: 'pendingUploads'),
+        unfinishedUploads: any(named: 'unfinishedUploads'),
         videoDuration: any(named: 'videoDuration'),
       ),
     ).thenAnswer(
@@ -200,6 +200,25 @@ void main() {
         required double progress,
         required String draftId,
       }) => progressChanges.add(progress),
+    );
+  });
+
+  group('device-only recordings', () {
+    test(
+      'rejects delivery before authentication, upload or publication',
+      () async {
+        final draft = _createTestDraft().copyWith(
+          publishStatus: PublishStatus.localOnly,
+        );
+        expect(
+          await service.publishVideo(draft: draft),
+          const PublishError(PublishErrorKind.localOnly),
+        );
+        verifyZeroInteractions(mockUploadManager);
+        verifyZeroInteractions(mockAuthService);
+        verifyZeroInteractions(mockVideoEventPublisher);
+        verifyZeroInteractions(mockBlossomService);
+      },
     );
   });
 
@@ -431,7 +450,7 @@ void main() {
         verifyNever(
           () => mockDraftMaterializer.materialize(
             draft: any(named: 'draft'),
-            pendingUploads: any(named: 'pendingUploads'),
+            unfinishedUploads: any(named: 'unfinishedUploads'),
             videoDuration: any(named: 'videoDuration'),
           ),
         );
@@ -486,7 +505,7 @@ void main() {
             verify(
                   () => mockDraftMaterializer.materialize(
                     draft: captureAny(named: 'draft'),
-                    pendingUploads: any(named: 'pendingUploads'),
+                    unfinishedUploads: any(named: 'unfinishedUploads'),
                     videoDuration: any(named: 'videoDuration'),
                   ),
                 ).captured.single
@@ -526,7 +545,7 @@ void main() {
           verifyNever(
             () => mockDraftMaterializer.materialize(
               draft: any(named: 'draft'),
-              pendingUploads: any(named: 'pendingUploads'),
+              unfinishedUploads: any(named: 'unfinishedUploads'),
               videoDuration: any(named: 'videoDuration'),
             ),
           );
@@ -2534,7 +2553,6 @@ void main() {
             () => mockDraftService.saveDraft(any()),
           ).thenAnswer((_) async {});
           when(() => mockUploadManager.isInitialized).thenReturn(true);
-          when(() => mockUploadManager.pendingUploads).thenReturn([]);
           when(
             () => mockUploadManager.startUpload(
               videoFile: any(named: 'videoFile'),
@@ -2749,7 +2767,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -2880,7 +2897,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -2991,7 +3007,6 @@ void main() {
             () => mockDraftService.saveDraft(any()),
           ).thenAnswer((_) async {});
           when(() => mockUploadManager.isInitialized).thenReturn(true);
-          when(() => mockUploadManager.pendingUploads).thenReturn([]);
 
           final pausedUpload = _createPendingUpload(
             status: UploadStatus.paused,
@@ -3024,6 +3039,33 @@ void main() {
     });
 
     group('draft upload composition', () {
+      test("hands the materializer every account's unfinished "
+          'uploads', () async {
+        _setupSuccessfulPublish(
+          mockAuthService: mockAuthService,
+          mockUploadManager: mockUploadManager,
+          mockDraftService: mockDraftService,
+          mockVideoEventPublisher: mockVideoEventPublisher,
+        );
+        final unfinished = [_createPendingUpload(status: UploadStatus.failed)];
+        when(
+          () => mockUploadManager.unfinishedUploadsOfAllOwners(),
+        ).thenAnswer((_) async => unfinished);
+
+        await service.publishVideo(draft: _createTestDraft());
+
+        final readUploads =
+            verify(
+                  () => mockDraftMaterializer.materialize(
+                    draft: any(named: 'draft'),
+                    unfinishedUploads: captureAny(named: 'unfinishedUploads'),
+                    videoDuration: any(named: 'videoDuration'),
+                  ),
+                ).captured.single
+                as Future<List<PendingUpload>> Function();
+        expect(await readUploads(), same(unfinished));
+      });
+
       test(
         'forwards materialized output and registers transient renders',
         () async {
@@ -3038,7 +3080,7 @@ void main() {
           when(
             () => mockDraftMaterializer.materialize(
               draft: any(named: 'draft'),
-              pendingUploads: any(named: 'pendingUploads'),
+              unfinishedUploads: any(named: 'unfinishedUploads'),
               videoDuration: any(named: 'videoDuration'),
             ),
           ).thenAnswer(
@@ -3094,7 +3136,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
 
         final readyUpload = _createPendingUpload(
           status: UploadStatus.readyToPublish,
@@ -3186,7 +3227,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
 
         final uploadingUpload = _createPendingUpload(
           status: UploadStatus.uploading,
@@ -3259,7 +3299,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3298,7 +3337,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3335,7 +3373,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3369,7 +3406,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3403,7 +3439,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3441,7 +3476,6 @@ void main() {
             () => mockDraftService.saveDraft(any()),
           ).thenAnswer((_) async {});
           when(() => mockUploadManager.isInitialized).thenReturn(true);
-          when(() => mockUploadManager.pendingUploads).thenReturn([]);
           when(
             () => mockUploadManager.startUpload(
               videoFile: any(named: 'videoFile'),
@@ -3482,7 +3516,6 @@ void main() {
             () => mockDraftService.saveDraft(any()),
           ).thenAnswer((_) async {});
           when(() => mockUploadManager.isInitialized).thenReturn(true);
-          when(() => mockUploadManager.pendingUploads).thenReturn([]);
           when(
             () => mockUploadManager.startUpload(
               videoFile: any(named: 'videoFile'),
@@ -3519,7 +3552,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3553,7 +3585,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3587,7 +3618,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3621,7 +3651,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3655,7 +3684,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3693,7 +3721,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -3727,7 +3754,6 @@ void main() {
         ).thenReturn('test_pubkey');
         when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
         when(() => mockUploadManager.isInitialized).thenReturn(true);
-        when(() => mockUploadManager.pendingUploads).thenReturn([]);
         when(
           () => mockUploadManager.startUpload(
             videoFile: any(named: 'videoFile'),
@@ -5899,7 +5925,6 @@ void _stubFailedUpload({
   when(() => mockAuthService.currentPublicKeyHex).thenReturn('test_pubkey');
   when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
   when(() => mockUploadManager.isInitialized).thenReturn(true);
-  when(() => mockUploadManager.pendingUploads).thenReturn([]);
   final failed = _createPendingUpload(
     status: UploadStatus.failed,
     errorMessage: errorMessage,
@@ -6105,7 +6130,6 @@ void _setupSuccessfulPublish({
   when(() => mockAuthService.currentPublicKeyHex).thenReturn('test_pubkey');
   when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {});
   when(() => mockUploadManager.isInitialized).thenReturn(true);
-  when(() => mockUploadManager.pendingUploads).thenReturn([]);
   when(
     () => mockUploadManager.startUpload(
       videoFile: any(named: 'videoFile'),

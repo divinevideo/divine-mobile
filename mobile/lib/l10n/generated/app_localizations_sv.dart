@@ -6265,6 +6265,37 @@ class AppLocalizationsSv extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'Låt andra se den här serien';
 
   @override
+  String get seriesSaveVideoAction => 'Spara som en video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Alla dina avsnitt efter varandra, i en video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Just nu är bara $available av $total avsnitt tillgängliga. De andra kommer inte med i videon.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Laddar ner avsnitt: $done av $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Sätter ihop dina avsnitt';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Håll Divine öppet tills det är klart.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Det gick inte att ladda ner alla avsnitt. Kolla anslutningen och försök igen.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Det gick inte att spara din serie som en video. Försök igen.';
+
+  @override
   String get seriesDeleteAction => 'Ta bort serie';
 
   @override
@@ -12038,8 +12069,34 @@ class AppLocalizationsSv extends AppLocalizations {
       'Text som redan använder stilen behåller sin look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Sparade effektstilar';
+  String get videoEditorEffectStylesTitle => 'Effektstilar';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Färdiga';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Hemvideo';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Stumfilm';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Dagdröm';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Sommarkväll';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Klubbnatt';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neonregn';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Spöknatt';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Serieaction';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13810,6 +13867,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Skala från';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Loop';
 
   @override
@@ -14944,6 +15004,19 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Målgrupp';
+
+  @override
+  String get videoAudienceEveryone => 'Alla';
+
+  @override
+  String get videoAudienceOnlyMe => 'Bara jag';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Sparas i Utkast bara på den här enheten. Välj Alla för att publicera.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override
@@ -15354,6 +15427,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get badgeDetailMadeBy => 'Skapad av';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Se serien med höjdpunkter';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Utdelad till';
 
   @override
@@ -15446,6 +15522,17 @@ class AppLocalizationsSv extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Blockera framtida innehavare';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Enheten kontrollerar vilka som har tagit emot märket när du återvänder. Blockeringar synkas mellan enheter. Befintliga blockeringar kvarstår om du stänger av detta under Säkerhet.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatisk blockering är på för det här märket.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Konton med badgen blockerade';
@@ -17388,6 +17475,23 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Posta din npub på ditt konto och klistra sedan in länken till inlägget.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'Din npub';

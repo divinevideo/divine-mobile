@@ -60,6 +60,7 @@ class VideoEditorProviderState {
     this.seriesTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
+    this.localOnly = false,
     this.seriesSelection,
     this.pendingSeries,
     bool metadataLimitReached = false,
@@ -228,6 +229,16 @@ class VideoEditorProviderState {
 
   /// When the post should go live (UTC), or null to post right away.
   final DateTime? scheduledAt;
+
+  /// Keep this recording in the device's draft library until its creator
+  /// explicitly changes the audience.
+  final bool localOnly;
+
+  /// A series with live episodes cannot become a device-only recording.
+  bool get canChooseAudience =>
+      seriesPartsPublished == 0 &&
+      seriesPublishedUntil == null &&
+      seriesEpisodeNotAdded == null;
 
   /// The series the post is published into, or null for none (#8105).
   final VideoSeriesSelection? seriesSelection;
@@ -511,6 +522,7 @@ class VideoEditorProviderState {
   bool get isValidToPost => _readyToPost && !metadataLimitReached;
 
   bool get _readyToPost =>
+      !localOnly &&
       !isProcessing &&
       finalRenderedClip != null &&
       hasValidPublicAudioAttribution;
@@ -610,6 +622,7 @@ class VideoEditorProviderState {
     VideoMetadataExpiration? expiration,
     DateTime? scheduledAt,
     bool clearScheduledAt = false,
+    bool? localOnly,
     VideoSeriesSelection? seriesSelection,
     bool clearSeriesSelection = false,
     NewVideoSeries? pendingSeries,
@@ -710,6 +723,7 @@ class VideoEditorProviderState {
       captionTags: captionTags ?? this.captionTags,
       seriesTags: seriesTags ?? this.seriesTags,
       expiration: expiration ?? this.expiration,
+      localOnly: localOnly ?? this.localOnly,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
       seriesSelection: clearSeriesSelection
           ? null

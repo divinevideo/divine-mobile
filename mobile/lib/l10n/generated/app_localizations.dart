@@ -10448,6 +10448,54 @@ abstract class AppLocalizations {
   /// **'Let others see this series'**
   String get seriesMakePublicSubtitle;
 
+  /// Owner menu action on a creator's own series: saves all its episodes to the phone's gallery as one video. Also the title of the sheet it opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as one video'**
+  String get seriesSaveVideoAction;
+
+  /// In the sheet that saves a series as one video, under its title, when every episode is available.
+  ///
+  /// In en, this message translates to:
+  /// **'All your episodes back to back, in one video.'**
+  String get seriesSaveVideoBody;
+
+  /// In the sheet that saves a series as one video, when some episodes did not load or were removed. available and total are already formatted numbers; total is at least 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {available} of {total} episodes are available right now. The others won\'t be in the video.'**
+  String seriesSaveVideoMissingEpisodes(String available, String total);
+
+  /// Progress title while the episodes of a series are downloaded before they are joined into one video. done and total are already formatted numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading episodes: {done} of {total}'**
+  String seriesSaveVideoDownloading(String done, String total);
+
+  /// Progress title while the episodes of a series are joined into one video.
+  ///
+  /// In en, this message translates to:
+  /// **'Putting your episodes together'**
+  String get seriesSaveVideoJoining;
+
+  /// Under the progress title while a series is saved as one video, which stops when the app is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Divine open until it\'s done.'**
+  String get seriesSaveVideoKeepOpen;
+
+  /// Shown when a series could not be saved as one video because an episode could not be downloaded. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download all episodes. Check your connection and try again.'**
+  String get seriesSaveVideoDownloadFailed;
+
+  /// Shown when the episodes of a series could not be joined into one video, or that video could not be saved. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your series as one video. Try again.'**
+  String get seriesSaveVideoFailed;
+
   /// Owner menu action that deletes a series.
   ///
   /// In en, this message translates to:
@@ -19215,7 +19263,7 @@ abstract class AppLocalizations {
   /// **'Number'**
   String get videoEditorDropsCountLabel;
 
-  /// Slider label in the Drops effect settings: how large the glass drops are.
+  /// Slider label in the Drops effect settings: how large the glass drops are. Also the label above the slider that sets how large the Zoom layer animation has the layer where it is fully faded, in percent of its size.
   ///
   /// In en, this message translates to:
   /// **'Size'**
@@ -20415,31 +20463,85 @@ abstract class AppLocalizations {
   /// **'Text already using this style keeps its look.'**
   String get videoEditorTitleSavedStyleDeleteConfirmMessage;
 
-  /// Tooltip and screen reader label of the effects editor button that opens the sheet of saved effect styles: combinations of video effects saved to reuse on other videos.
+  /// Title of the sheet of effect styles, and the tooltip and screen reader label of the button in the video effects editor that opens it. An effect style is a combination of video effects that goes on a video in one tap: some come with the app, others the user saved.
   ///
   /// In en, this message translates to:
-  /// **'Saved effect styles'**
-  String get videoEditorEffectStylesButtonSemanticLabel;
+  /// **'Effect styles'**
+  String get videoEditorEffectStylesTitle;
 
-  /// Button in the saved effect styles sheet that saves every effect of the video being edited as a new style.
+  /// Heading in the effect styles sheet over the styles that come with the app, as opposed to the ones the user saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready-made'**
+  String get videoEditorEffectStylesReadyMade;
+
+  /// Name of an effect style that comes with the app: a home video taped with an old camcorder. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Home Video'**
+  String get videoEditorEffectStyleHomeVideo;
+
+  /// Name of an effect style that comes with the app: a grainy, flickering silent film from the early days of cinema, in warm gray. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent Movie'**
+  String get videoEditorEffectStyleSilentMovie;
+
+  /// Name of an effect style that comes with the app: faded colors with a soft glow and discs of light. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Daydream'**
+  String get videoEditorEffectStyleDaydream;
+
+  /// Name of an effect style that comes with the app: warm late sun with fireflies. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Summer Evening'**
+  String get videoEditorEffectStyleSummerEvening;
+
+  /// Name of an effect style that comes with the app: the spots of a mirror ball and laser beams in a nightclub. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Club Night'**
+  String get videoEditorEffectStyleClubNight;
+
+  /// Name of an effect style that comes with the app: a neon city at night in the rain. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon Rain'**
+  String get videoEditorEffectStyleNeonRain;
+
+  /// Name of an effect style that comes with the app: dark and sickly green, with fog and bats. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Haunted Night'**
+  String get videoEditorEffectStyleHauntedNight;
+
+  /// Name of an effect style that comes with the app: a comic panel with speed lines. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Comic Action'**
+  String get videoEditorEffectStyleComicAction;
+
+  /// Button in the effect styles sheet that saves every effect of the video being edited as a new style.
   ///
   /// In en, this message translates to:
   /// **'Save this video\'s effects'**
   String get videoEditorEffectStylesSaveCurrent;
 
-  /// Note under the save button of the saved effect styles sheet, shown while the video has effects: tapping a saved style replaces all of them, and the editor's Undo restores them.
+  /// Note under the save button of the effect styles sheet, shown while the video has effects: tapping a style replaces all of them, and the editor's Undo restores them.
   ///
   /// In en, this message translates to:
   /// **'Applying a style replaces this video\'s effects. Undo brings them back.'**
   String get videoEditorEffectStylesApplyReplaces;
 
-  /// Note under the disabled save button of the saved effect styles sheet, shown while the video has no effects to save.
+  /// Note under the disabled save button of the effect styles sheet, shown while the video has no effects to save.
   ///
   /// In en, this message translates to:
   /// **'Add an effect to this video first, then save the look here.'**
   String get videoEditorEffectStylesNothingToSave;
 
-  /// Empty state of the saved effect styles sheet, before any combination of effects was saved.
+  /// Note in the effect styles sheet where the saved styles will be listed, shown before any combination of effects was saved.
   ///
   /// In en, this message translates to:
   /// **'Nothing saved yet. Save your mix of effects here and give your next video the same look in one tap.'**
@@ -23577,6 +23679,12 @@ abstract class AppLocalizations {
   /// **'Scale from'**
   String get videoEditorLayerAnimationScaleFrom;
 
+  /// Layer animation type next to Scale, and the opposite of it: the layer grows past its own size and fades out as if flying towards the viewer (Leave), or comes from there, large and see-through, and shrinks into place (Enter).
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get videoEditorLayerAnimationZoom;
+
   /// Tab/segment label for the animations a layer repeats for as long as it is visible, next to Enter and Leave.
   ///
   /// In en, this message translates to:
@@ -25408,6 +25516,30 @@ abstract class AppLocalizations {
   /// **'Schedules this video for {time}'**
   String videoMetadataScheduleVideoHint(String time);
 
+  /// Heading and accessible name of the video audience selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Audience'**
+  String get videoAudienceLabel;
+
+  /// Public posting audience for a new recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get videoAudienceEveryone;
+
+  /// Device-only recording option and Library status.
+  ///
+  /// In en, this message translates to:
+  /// **'Only me'**
+  String get videoAudienceOnlyMe;
+
+  /// Explains device-only storage and the choice required to publish.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Drafts on this device only. Choose Everyone to post.'**
+  String get videoAudienceLocalHelp;
+
   /// No description provided for @videoMetadataTitleLabel.
   ///
   /// In en, this message translates to:
@@ -26092,6 +26224,12 @@ abstract class AppLocalizations {
   /// **'Made by'**
   String get badgeDetailMadeBy;
 
+  /// Button on a badge detail page that opens the badge's linked curated video playlist.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch highlight series'**
+  String get badgeDetailWatchSeriesAction;
+
   /// No description provided for @badgeDetailRecipientsTitle.
   ///
   /// In en, this message translates to:
@@ -26211,6 +26349,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Block 1 account} other{Block {count} accounts}}'**
   String badgeDetailBlockClaimantsConfirm(int count);
+
+  /// Opt-in switch and Safety heading for blocking future claimants of a badge.
+  ///
+  /// In en, this message translates to:
+  /// **'Block future claimants'**
+  String get badgeAutoBlockTitle;
+
+  /// Explain that rules are local and removal keeps individual blocks.
+  ///
+  /// In en, this message translates to:
+  /// **'This device checks for new claims when you return. Blocks sync across devices. Turning this off in Safety keeps existing blocks.'**
+  String get badgeAutoBlockHelp;
+
+  /// Confirmation after opting into a badge blocking rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic blocking is on for this badge.'**
+  String get badgeAutoBlockEnabled;
 
   /// No description provided for @badgeDetailBlockClaimantsSuccess.
   ///
@@ -29241,6 +29397,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Post your npub on your account, then paste the link to that post.'**
   String get verifyConnectProofExplainer;
+
+  /// Show a suggested public post with the profile link and public key.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview proof post'**
+  String get verifyPreviewPost;
+
+  /// Return to copying just the public key.
+  ///
+  /// In en, this message translates to:
+  /// **'Show only my npub'**
+  String get verifyShowOnlyNpub;
+
+  /// Copy the previewed proof post to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy proof post'**
+  String get verifyCopyPost;
+
+  /// Confirmation after copying a proof post.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof post copied'**
+  String get verifyPostCopied;
+
+  /// Optional public verification post. Keep the full public key outside the link so sites that shorten links still show the key.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m on Divine, bringing back six-second loops made by real people.\n\n{profileUrl}\n\nMy Divine public key is {npub}'**
+  String verifyPostTemplate(String profileUrl, String npub);
 
   /// Caption above the user's own npub, shown so it can be copied into a proof post.
   ///

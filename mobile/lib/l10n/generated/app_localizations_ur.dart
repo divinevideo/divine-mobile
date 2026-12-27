@@ -6278,6 +6278,37 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesMakePublicSubtitle => 'دوسروں کو یہ سیریز دیکھنے دیں';
 
   @override
+  String get seriesSaveVideoAction => 'ایک ویڈیو کے طور پر محفوظ کریں';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'آپ کی تمام اقساط یکے بعد دیگرے، ایک ہی ویڈیو میں۔';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'اس وقت $total میں سے صرف $available اقساط دستیاب ہیں۔ باقی ویڈیو میں شامل نہیں ہوں گی۔';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'اقساط ڈاؤن لوڈ ہو رہی ہیں: $done از $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'آپ کی اقساط جوڑی جا رہی ہیں';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'مکمل ہونے تک Divine کھلا رکھیں۔';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'تمام اقساط ڈاؤن لوڈ نہیں ہو سکیں۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'آپ کی سیریز ایک ویڈیو کے طور پر محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
+
+  @override
   String get seriesDeleteAction => 'سیریز حذف کریں';
 
   @override
@@ -12035,8 +12066,34 @@ class AppLocalizationsUr extends AppLocalizations {
       'جو ٹیکسٹ پہلے سے یہ اسٹائل استعمال کر رہا ہے اس کا لُک برقرار رہے گا۔';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'محفوظ ایفیکٹ اسٹائلز';
+  String get videoEditorEffectStylesTitle => 'ایفیکٹ اسٹائلز';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'تیار';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'گھریلو ویڈیو';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'خاموش فلم';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'دن کا خواب';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'گرمیوں کی شام';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'کلب نائٹ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'نیون بارش';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'آسیب زدہ رات';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'کامک ایکشن';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13803,6 +13860,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'اسکیل آغاز';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'زوم';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'لوپ';
 
   @override
@@ -14935,6 +14995,19 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ناظرین';
+
+  @override
+  String get videoAudienceEveryone => 'سب';
+
+  @override
+  String get videoAudienceOnlyMe => 'صرف میں';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'صرف اس آلے پر مسودوں میں محفوظ ہوتا ہے۔ پوسٹ کرنے کے لیے سب منتخب کریں۔';
+
+  @override
   String get videoMetadataTitleLabel => 'عنوان';
 
   @override
@@ -15343,6 +15416,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get badgeDetailMadeBy => 'بنانے والا';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'نمایاں لمحات کی سیریز دیکھیں';
+
+  @override
   String get badgeDetailRecipientsTitle => 'دیا گیا';
 
   @override
@@ -15433,6 +15509,16 @@ class AppLocalizationsUr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'آئندہ بیج قبول کرنے والوں کو بلاک کریں';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'آپ کی واپسی پر یہ آلہ نئے بیج قبول کرنے والوں کو دیکھتا ہے۔ بلاک تمام آلات پر ہم آہنگ ہوتے ہیں۔ حفاظت میں یہ اختیار بند کرنے سے موجودہ بلاک برقرار رہتے ہیں۔';
+
+  @override
+  String get badgeAutoBlockEnabled => 'اس بیج کے لیے خودکار بلاک فعال ہے۔';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17365,6 +17451,23 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'اپنا npub اپنے اکاؤنٹ پر پوسٹ کریں، پھر اس پوسٹ کا لنک یہاں چسپاں کریں۔';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'آپ کا npub';
