@@ -819,9 +819,8 @@ class VideoOverlayActions extends ConsumerWidget {
                             ),
                             child: Text(
                               context.l10n.homeNewCreator,
-                              style: const TextStyle(
+                              style: VineTheme.labelMediumFont(
                                 color: VineTheme.whiteText,
-                                fontSize: 12,
                               ),
                             ),
                           ),
