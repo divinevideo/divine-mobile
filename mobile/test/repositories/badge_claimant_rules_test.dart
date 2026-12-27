@@ -14,6 +14,8 @@ import 'package:unified_logger/unified_logger.dart';
 
 class _Blocks extends Mock implements ContentBlocklistRepository {}
 
+class _RefusingPreferences extends Mock implements SharedPreferences {}
+
 void main() {
   final owner = 'a' * 64;
   final old = 'b' * 64;
@@ -144,6 +146,48 @@ void main() {
       expect(batches, isEmpty);
       expect(rules().enabled, isEmpty);
     });
+
+    test('a rule stopped while its blocks are applied stays off', () async {
+      final applied = Completer<bool>();
+      final started = Completer<void>();
+      when(() => blocks.blockUsers(any())).thenAnswer((_) {
+        started.complete();
+        return applied.future;
+      });
+      final store = rules();
+      await store.enable(first, alreadyHandled: {});
+      final pending = store.refresh();
+      await started.future;
+      await store.stop(first);
+      applied.complete(true);
+      await pending;
+      expect(store.enabled, isEmpty);
+      expect(rules().enabled, isEmpty);
+    });
+
+    test(
+      'a refused save changes nothing and does not block later ones',
+      () async {
+        var accepts = false;
+        final storage = _RefusingPreferences();
+        when(() => storage.get(any())).thenReturn(null);
+        when(
+          () => storage.setString(any(), any()),
+        ).thenAnswer((_) async => accepts);
+        when(storage.reload).thenAnswer((_) async {});
+        prefs = storage;
+        final store = rules();
+        await expectLater(
+          store.enable(first, alreadyHandled: {}),
+          throwsStateError,
+        );
+        expect(store.enabled, isEmpty);
+        verify(storage.reload).called(1);
+        accepts = true;
+        await store.enable(second, alreadyHandled: {});
+        expect(store.enabled, {second});
+      },
+    );
 
     test('account change during a read prevents a block', () async {
       final store = rules(

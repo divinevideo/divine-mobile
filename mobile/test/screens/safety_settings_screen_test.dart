@@ -355,6 +355,23 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('says so when a badge rule could not be removed', (
+      tester,
+    ) async {
+      final rules = await enableRules(['night-owl']);
+      await tester.pumpWidget(createTestWidget(badgeRules: rules));
+      await tester.pumpAndSettle();
+      final remove = find.text(l10n.badgesActionRemove);
+      await scrollUntilTappable(tester, remove, 180);
+      await rules.close();
+
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.commonSomethingWentWrong), findsOneWidget);
+      expect(find.text('night-owl'), findsOneWidget);
+    });
+
     testWidgets('lines badge rules up with the rest of the list', (
       tester,
     ) async {

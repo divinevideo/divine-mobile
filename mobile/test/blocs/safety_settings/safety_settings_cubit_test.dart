@@ -1045,6 +1045,15 @@ void main() {
         );
       }
 
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'keeps the rule and reports a failed removal',
+        build: () => buildCubit(claimantRules: unremovableRule()),
+        seed: () => SafetySettingsState(badgeRules: {badge}),
+        act: (cubit) async => expect(await cubit.stopBadgeRule(badge), isFalse),
+        expect: () => <SafetySettingsState>[],
+        errors: () => [isA<StateError>()],
+      );
+
       test('reports a failed removal after the screen is gone', () async {
         final previousObserver = Bloc.observer;
         final observer = _RecordingObserver();

@@ -740,6 +740,38 @@ void main() {
       expect(rules.enabled, {_coordinate});
     });
 
+    testWidgets('a rule that is already on cannot be turned off here', (
+      tester,
+    ) async {
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(definition: _definition(), isOwner: false),
+      );
+      when(
+        () => repository.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) async => <String>{});
+      final rules = BadgeClaimantRules(
+        owner: _pubkey(5),
+        preferences: createMockSharedPreferences(),
+        blocks: contentBlocklistRepository,
+        isCurrent: () => true,
+        loadClaimants: repository.loadClaimantPubkeys,
+      );
+      await rules.enable(_coordinate, alreadyHandled: const {});
+      await tester.pumpWidget(
+        buildSubject(
+          overrides: [badgeClaimantRulesProvider.overrideWithValue(rules)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.badgeDetailBlockClaimantsAction));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.byType(Switch)),
+        isSemantics(isToggled: true, isEnabled: false, hasTapAction: false),
+      );
+    });
+
     testWidgets('fits a long opt-in label on a narrow phone', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 780);

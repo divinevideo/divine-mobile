@@ -505,6 +505,30 @@ void main() {
         },
       );
 
+      test(
+        'a rule that is on respects an unblock after a hand block',
+        () async {
+          when(
+            () => contentBlocklistRepository.dmHiddenPubkeysForAccount(any()),
+          ).thenReturn(const <String>{});
+          when(
+            () => contentBlocklistRepository.blockUsers(any()),
+          ).thenAnswer((_) async => true);
+          when(
+            () => repository.loadClaimantPubkeys(any()),
+          ).thenAnswer((_) async => {alice});
+          await rules.enable(_coordinate, alreadyHandled: const {});
+          final cubit = buildCubit(claimantRules: rules);
+          addTearDown(cubit.close);
+
+          await cubit.blockClaimants({alice});
+          await rules.refresh();
+
+          verify(() => contentBlocklistRepository.blockUsers({alice}))
+              .called(1);
+        },
+      );
+
       test('blocking current claimants alone turns no rule on', () async {
         when(
           () => contentBlocklistRepository.blockUsers(any()),
