@@ -856,6 +856,7 @@ void main() {
             nostrPubkey: _pubkeyA,
             createdAt: DateTime.utc(2026),
             status: UploadStatus.readyToPublish,
+            retryCount: 3,
             videoId: 'ready-video',
             cdnUrl: 'https://media.example.com/video.mp4',
             thumbnailPath: 'https://media.example.com/thumb.jpg',
