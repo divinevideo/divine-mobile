@@ -314,6 +314,22 @@ void main() {
       return rules;
     }
 
+    testWidgets('leaves the badge section out when no rule is on', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        createTestWidget(badgeRules: await enableRules([])),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(l10n.safetySettingsNoBlockedUsers),
+        200,
+      );
+
+      expect(find.text(l10n.badgeAutoBlockTitle), findsNothing);
+      expect(find.text(l10n.badgeAutoBlockHelp), findsNothing);
+    });
+
     testWidgets('keeps the text of a single badge rule out of its button', (
       tester,
     ) async {

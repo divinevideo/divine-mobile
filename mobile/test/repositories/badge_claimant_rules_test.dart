@@ -16,12 +16,13 @@ import '../helpers/test_pubkeys.dart';
 
 class _Blocks extends Mock implements ContentBlocklistRepository {}
 
-class _RefusingPreferences extends Mock implements SharedPreferences {}
+class _MockPreferences extends Mock implements SharedPreferences {}
 
 void main() {
   final owner = 'a' * 64;
   final old = testPubkeyFromSeed(1);
   final next = testPubkeyFromSeed(2);
+  final other = testPubkeyFromSeed(3);
   final first = BadgeCoordinate(pubkey: 'd' * 64, identifier: 'same:badge');
   final second = BadgeCoordinate(pubkey: 'e' * 64, identifier: 'same:badge');
 
@@ -55,7 +56,9 @@ void main() {
       };
       batches = [];
       hidden = {};
-      when(() => blocks.dmHiddenPubkeysForAccount(owner)).thenReturn(hidden);
+      when(
+        () => blocks.dmHiddenPubkeysForAccount(owner),
+      ).thenAnswer((_) => {...hidden});
       when(() => blocks.blockUsers(any())).thenAnswer((i) async {
         final peers = (i.positionalArguments.single as Iterable<String>)
             .toSet();
@@ -120,6 +123,39 @@ void main() {
       },
     );
 
+    test('an unblock sticks whichever rule blocked the claimant', () async {
+      claims[second] = {other};
+      final store = rules();
+      await store.enable(first, alreadyHandled: {});
+      await store.enable(second, alreadyHandled: {});
+      await store.refresh();
+      expect(batches, [
+        {old, next, other},
+      ]);
+      hidden.clear();
+      await rules().refresh();
+      expect(batches, hasLength(1));
+    });
+
+    test('blocking claimants again keeps earlier ones handled', () async {
+      final store = rules();
+      await store.enable(first, alreadyHandled: {old});
+      await store.enable(first, alreadyHandled: {next});
+      await store.refresh();
+      expect(batches, isEmpty);
+    });
+
+    test('tries a failed block again on the next check', () async {
+      when(
+        () => blocks.blockUsers(any()),
+      ).thenAnswer((_) async => throw Exception('not saved'));
+      final store = rules();
+      await store.enable(first, alreadyHandled: {old});
+      await expectLater(store.refresh(), throwsException);
+      await expectLater(store.refresh(), throwsException);
+      verify(() => blocks.blockUsers({next})).called(2);
+    });
+
     test('invalid persisted data never enables a rule', () async {
       final key = BadgeClaimantRules.storageKey(owner);
       for (final data in ['{', '{"invalid":[]}', '{"${first.value}":[0]}']) {
@@ -171,7 +207,7 @@ void main() {
       'a refused save changes nothing and does not block later ones',
       () async {
         var accepts = false;
-        final storage = _RefusingPreferences();
+        final storage = _MockPreferences();
         when(() => storage.get(any())).thenReturn(null);
         when(
           () => storage.setString(any(), any()),
@@ -225,6 +261,26 @@ void main() {
       );
     });
 
+    test('erasure waits for a save that has started', () async {
+      final saved = Completer<bool>();
+      final storage = _MockPreferences();
+      when(() => storage.get(any())).thenReturn(null);
+      when(
+        () => storage.setString(any(), any()),
+      ).thenAnswer((_) => saved.future);
+      prefs = storage;
+      final store = rules();
+      final saving = store.enable(first, alreadyHandled: {});
+      await pumpEventQueue();
+      var closed = false;
+      final closing = store.close().whenComplete(() => closed = true);
+      await pumpEventQueue();
+      expect(closed, isFalse);
+      saved.complete(true);
+      await Future.wait([saving, closing]);
+      expect(store.enabled, {first});
+    });
+
     test(
       'waits for the owning blocklist and retries an unanswered badge',
       () async {
@@ -240,7 +296,9 @@ void main() {
         when(() => blocks.dmHiddenPubkeysForAccount(owner)).thenReturn(null);
         await store.refresh();
         expect(batches, isEmpty);
-        when(() => blocks.dmHiddenPubkeysForAccount(owner)).thenReturn(hidden);
+        when(
+          () => blocks.dmHiddenPubkeysForAccount(owner),
+        ).thenAnswer((_) => {...hidden});
         await store.refresh();
         expect(batches, [
           {next},

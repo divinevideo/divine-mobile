@@ -46,10 +46,12 @@ void main() {
   group('badgeClaimantRulesProvider', () {
     final owner = testPubkeyFromSeed(1);
     final alice = testPubkeyFromSeed(2);
+    final otherOwner = testPubkeyFromSeed(4);
     final badge = BadgeCoordinate(
       pubkey: testPubkeyFromSeed(3),
       identifier: 'night-owl',
     );
+    late _MockAuthService auth;
     late _MockBadgeRepository badges;
     late ProviderContainer container;
 
@@ -58,25 +60,33 @@ void main() {
       registerFallbackValue(badge);
     });
 
-    setUp(() async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+    NostrSessionReadiness readySession(String account) {
       final client = _MockNostrClient();
       when(() => client.hasKeys).thenReturn(true);
-      when(() => client.publicKey).thenReturn(owner);
+      when(() => client.publicKey).thenReturn(account);
       stubBlocklistMuteSubscription(client);
       when(
         () => client.subscribe(any()),
       ).thenAnswer((_) => const Stream<Event>.empty());
       when(
-        () => client.readCurrentVersion(kind: 10000, pubkey: owner),
+        () => client.readCurrentVersion(kind: 10000, pubkey: account),
       ).thenAnswer((_) async => const CurrentVersionAbsent());
-      final auth = _MockAuthService();
-      when(() => auth.isAuthenticated).thenReturn(false);
-      when(() => auth.currentPublicKeyHex).thenReturn(owner);
+      return NostrSessionReadiness.nostrReady(pubkey: account, client: client);
+    }
+
+    void signIn(String account) {
+      when(() => auth.currentPublicKeyHex).thenReturn(account);
       when(
         () => auth.currentIdentity,
-      ).thenReturn(PubkeyOnlyNostrIdentity(pubkey: owner));
+      ).thenReturn(PubkeyOnlyNostrIdentity(pubkey: account));
+    }
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      auth = _MockAuthService();
+      when(() => auth.isAuthenticated).thenReturn(false);
+      signIn(owner);
       badges = _MockBadgeRepository();
       final connectionStatus = ConnectionStatusService(
         offlineGrace: Duration.zero,
@@ -89,9 +99,7 @@ void main() {
           badgeRepositoryProvider.overrideWithValue(badges),
           connectionStatusServiceProvider.overrideWithValue(connectionStatus),
           nostrSessionProvider.overrideWith(
-            () => _TestNostrSession(
-              NostrSessionReadiness.nostrReady(pubkey: owner, client: client),
-            ),
+            () => _TestNostrSession(readySession(owner)),
           ),
         ],
       );
@@ -103,6 +111,14 @@ void main() {
     Future<void> returnToApp() async {
       container.read(appForegroundProvider.notifier).setForeground(false);
       container.read(appForegroundProvider.notifier).setForeground(true);
+      await pumpEventQueue();
+    }
+
+    Future<void> switchTo(String account) async {
+      signIn(account);
+      container
+          .read(nostrSessionProvider.notifier)
+          .update(readySession(account));
       await pumpEventQueue();
     }
 
@@ -121,6 +137,44 @@ void main() {
 
       await blocks.unblockUser(alice);
       await returnToApp();
+      verify(() => badges.loadClaimantPubkeys(badge)).called(1);
+      expect(blocks.isBlocked(alice), isFalse);
+    });
+
+    test('checks only the badges of the signed-in account', () async {
+      when(
+        () => badges.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) async => <String>{});
+      await container
+          .read(badgeClaimantRulesProvider)!
+          .enable(badge, alreadyHandled: const {});
+
+      await switchTo(otherOwner);
+      expect(container.read(badgeClaimantRulesProvider)!.enabled, isEmpty);
+      await returnToApp();
+      verifyNever(() => badges.loadClaimantPubkeys(any()));
+
+      await switchTo(owner);
+      expect(container.read(badgeClaimantRulesProvider)!.enabled, {badge});
+      await returnToApp();
+      verify(() => badges.loadClaimantPubkeys(badge)).called(greaterThan(0));
+    });
+
+    test('a sign-in that is ahead of the session blocks nobody', () async {
+      final response = Completer<Set<String>>();
+      when(
+        () => badges.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) => response.future);
+      final rules = container.read(badgeClaimantRulesProvider)!;
+      await rules.enable(badge, alreadyHandled: const {});
+      await returnToApp();
+      verify(() => badges.loadClaimantPubkeys(badge)).called(1);
+
+      signIn(otherOwner);
+      response.complete({alice});
+      await pumpEventQueue();
+
+      final blocks = container.read(contentBlocklistRepositoryProvider);
       expect(blocks.isBlocked(alice), isFalse);
     });
 
