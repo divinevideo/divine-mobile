@@ -27,7 +27,10 @@ enum SeriesAudioJoins {
 
     private static func cutsToSilence(_ asset: AVAsset, tracks: [AVAssetTrack], at cut: CMTime) -> Bool {
         guard let reader = try? AVAssetReader(asset: asset) else { return false }
-        reader.timeRange = CMTimeRange(start: cut - window, end: cut + window)
+        // Resampling 44.1 kHz can shorten or extend the returned buffers.
+        // Read some margin and place their frames by presentation time.
+        let margin = window + window
+        reader.timeRange = CMTimeRange(start: max(.zero, cut - margin), end: cut + margin)
         let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVSampleRateKey: Double(rate),
@@ -42,25 +45,32 @@ enum SeriesAudioJoins {
         guard reader.startReading() else { return false }
         defer { reader.cancelReading() }
 
-        let half = Int(window.value) * 2
-        var samples = [Float](repeating: 0, count: 2 * half)
-        var copied = 0
+        let frames = Int(window.value)
+        let bytesPerFrame = 2 * MemoryLayout<Float>.size
+        var samples = [Float](repeating: .nan, count: 4 * frames)
         while !Task.isCancelled, let buffer = output.copyNextSampleBuffer() {
             guard let block = CMSampleBufferGetDataBuffer(buffer) else { return false }
-            let length = CMBlockBufferGetDataLength(block)
-            let ok = samples.withUnsafeMutableBytes { bytes in
-                length <= bytes.count - copied && CMBlockBufferCopyDataBytes(
-                    block, atOffset: 0, dataLength: length,
-                    destination: bytes.baseAddress!.advanced(by: copied)
-                ) == noErr
+            let delta = CMSampleBufferGetPresentationTimeStamp(buffer) - cut
+            guard delta.isNumeric else { return false }
+            let offset = Int(CMTimeConvertScale(delta, timescale: rate, method: .default).value)
+            let count = CMBlockBufferGetDataLength(block) / bytesPerFrame
+            guard offset < frames, offset > -frames - count else { continue }
+            let start = max(-frames, offset)
+            let end = min(frames, offset + count)
+            let status = samples.withUnsafeMutableBytes { bytes in
+                CMBlockBufferCopyDataBytes(
+                    block, atOffset: (start - offset) * bytesPerFrame,
+                    dataLength: (end - start) * bytesPerFrame,
+                    destination: bytes.baseAddress!.advanced(by: (frames + start) * bytesPerFrame)
+                )
             }
-            guard ok else { return false }
-            copied += length
+            guard status == noErr else { return false }
         }
         // About -26 dBFS into less than -54 dBFS in BOTH channels.
         // Check a window because a decoder can pad the very last millisecond.
-        return reader.status == .completed && copied == samples.count * MemoryLayout<Float>.size
-            && samples[..<half].contains { abs($0) >= 0.05 }
-            && samples[half...].allSatisfy { abs($0) <= 0.002 }
+        // Ignore 0.25 ms of resampler ringing just inside the silent clip.
+        return reader.status == .completed && samples.allSatisfy(\.isFinite)
+            && samples.prefix(frames * 2).contains { abs($0) >= 0.05 }
+            && samples.dropFirst((frames + 12) * 2).allSatisfy { abs($0) <= 0.002 }
     }
 }

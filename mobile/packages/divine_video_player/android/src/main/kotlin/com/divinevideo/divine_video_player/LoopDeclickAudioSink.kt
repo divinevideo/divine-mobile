@@ -35,23 +35,64 @@ internal class LoopDeclickAudioSink(
 ) : ForwardingAudioSink(sink) {
 
     private var format: Format? = null
+    private var priming: Priming? = null
+
+    private class Priming(val data: ByteBuffer, val timeUs: Long, val count: Int)
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         super.configure(audioSinkConfig)
+        if (format != audioSinkConfig.format) priming = null
         format = audioSinkConfig.format
     }
 
     // The first buffer of the next episode triggers the drain of the last
     // one. This is the last chance to see both sides of the cut together.
-    override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+    override fun handleBuffer(
+        buffer: ByteBuffer,
+        presentationTimeUs: Long,
+        encodedAccessUnitCount: Int,
+    ): Boolean {
         val next = format
+        val pending = priming
         if (processor.awaitingPreview && next != null && next.pcmEncoding == C.ENCODING_PCM_16BIT) {
-            processor.previewNextStream(buffer, next.sampleRate, next.channelCount, next.encoderDelay)
+            // AAC priming can occupy an entire decoder buffer. Forwarding
+            // it now drains the previous clip before we can hear the next.
+            // Keep at most one priming-only buffer, never playable audio.
+            if (pending == null && next.encoderDelay in 1..4096 && next.channelCount in 1..8 &&
+                buffer.remaining() == next.encoderDelay * next.channelCount * 2
+            ) {
+                val copy = ByteBuffer.allocateDirect(buffer.remaining()).order(buffer.order())
+                copy.put(buffer)
+                copy.flip()
+                priming = Priming(copy, presentationTimeUs, encodedAccessUnitCount)
+                return true
+            }
+            val delay = if (pending == null) next.encoderDelay else 0
+            processor.previewNextStream(buffer, next.sampleRate, next.channelCount, delay)
+        }
+        if (pending != null) {
+            // Media3 can apply backpressure. Retry the very same buffer
+            // before consuming any of the renderer's incoming buffer.
+            if (!super.handleBuffer(pending.data, pending.timeUs, pending.count)) return false
+            priming = null
         }
         return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
     }
 
+    override fun flush() {
+        priming = null
+        processor.cancelPreview()
+        super.flush()
+    }
+
+    override fun playToEndOfStream() {
+        priming = null
+        super.playToEndOfStream()
+    }
+
     override fun reset() {
+        priming = null
+        processor.cancelPreview()
         format = null
         super.reset()
     }

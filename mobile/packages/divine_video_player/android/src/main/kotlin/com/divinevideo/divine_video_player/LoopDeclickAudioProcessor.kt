@@ -95,6 +95,11 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
         }
     }
 
+    fun cancelPreview() {
+        awaitingPreview = false
+        nextStartsSilent = false
+    }
+
     /** Enough level to click even if a decoder padded the final millisecond. */
     private fun loudEnding(): Boolean {
         val channels = inputAudioFormat.channelCount
@@ -177,8 +182,7 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
         // media3 1.10 — DefaultAudioSink flushes the pipeline without one — so
         // the start position comes from [nextStreamStartUs] instead. It stays
         // set: a seek flushes twice before the first frame arrives.
-        awaitingPreview = false
-        nextStartsSilent = false
+        cancelPreview()
         readFrames = 0
         val sampleRate = inputAudioFormat.sampleRate
         anchorFrames = if (sampleRate > 0) {
@@ -203,8 +207,7 @@ internal class LoopDeclickAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onReset() {
-        awaitingPreview = false
-        nextStartsSilent = false
+        cancelPreview()
         readFrames = 0
         anchorFrames = 0
         nextStreamStartUs = 0
