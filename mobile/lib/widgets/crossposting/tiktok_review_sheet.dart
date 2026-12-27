@@ -177,43 +177,43 @@ class _ReviewFormState extends State<_ReviewForm> {
           ),
           Wrap(
             children: [
-              TextButton(
+              DivineButton(
+                type: DivineButtonType.link,
                 onPressed: _busy ? null : _save,
-                child: Text(l.tiktokSave),
+                label: l.tiktokSave,
               ),
               if (_hasDraft)
-                TextButton(
+                DivineButton(
+                  type: DivineButtonType.link,
                   onPressed: _busy ? null : () => _save(discard: true),
-                  child: Text(l.tiktokDiscard),
+                  label: l.tiktokDiscard,
                 ),
             ],
           ),
           if (_message != null)
             Semantics(liveRegion: true, child: Text(_message!)),
-          DropdownButton<String>(
-            isExpanded: true,
-            value: _visibility,
-            hint: Text(l.tiktokVisibility),
-            items: [
+          DropdownMenu<String>(
+            selectOnly: true,
+            expandedInsets: EdgeInsets.zero,
+            initialSelection: _visibility,
+            hintText: l.tiktokVisibility,
+            dropdownMenuEntries: [
               for (final level in review.privacyLevels)
-                DropdownMenuItem<String>(
+                DropdownMenuEntry<String>(
                   value: level,
+                  label: labels[level]!,
                   enabled:
                       !_other || TikTokReview.brandedPrivacy.contains(level),
-                  child: _other && !TikTokReview.brandedPrivacy.contains(level)
+                  labelWidget:
+                      _other && !TikTokReview.brandedPrivacy.contains(level)
                       ? Tooltip(
                           message: l.tiktokBrandedVisibility,
-                          child: Text(
-                            labels[level]!,
-                            style: TextStyle(
-                              color: Theme.of(context).disabledColor,
-                            ),
-                          ),
+                          child: Text(labels[level]!),
                         )
-                      : Text(labels[level]!),
+                      : null,
                 ),
             ],
-            onChanged: (level) => setState(() {
+            onSelected: (level) => setState(() {
               _visibility = level;
               _agreed = false;
             }),
@@ -277,15 +277,17 @@ class _ReviewFormState extends State<_ReviewForm> {
           ],
           Wrap(
             children: [
-              TextButton(
+              DivineButton(
+                type: DivineButtonType.link,
                 onPressed: () =>
                     _policy('/legal/page/global/music-usage-confirmation/en'),
-                child: Text(l.tiktokMusic),
+                label: l.tiktokMusic,
               ),
               if (_other)
-                TextButton(
+                DivineButton(
+                  type: DivineButtonType.link,
                   onPressed: () => _policy('/legal/page/global/bc-policy/en'),
-                  child: Text(l.tiktokPolicy),
+                  label: l.tiktokPolicy,
                 ),
             ],
           ),
@@ -307,9 +309,10 @@ class _ReviewFormState extends State<_ReviewForm> {
                     Navigator.of(context).pop(confirmation);
                   },
           ),
-          TextButton(
+          DivineButton(
+            type: DivineButtonType.link,
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(l.commonCancel),
+            label: l.commonCancel,
           ),
         ],
       ),

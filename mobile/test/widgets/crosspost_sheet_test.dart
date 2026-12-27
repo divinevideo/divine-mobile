@@ -175,9 +175,9 @@ void main() {
         await tap(l10n.commonCancel);
         await tap(l10n.tiktokReview);
         expect(find.text('revised'), findsOneWidget);
-        final dropdown = find.byType(DropdownButton<String>);
-        DropdownButton<String> visibility() =>
-            tester.widget<DropdownButton<String>>(dropdown);
+        final dropdown = find.byType(DropdownMenu<String>);
+        DropdownMenu<String> visibility() =>
+            tester.widget<DropdownMenu<String>>(dropdown);
         Future<void> choosePrivate() async {
           await tester.ensureVisible(dropdown);
           await tester.pumpAndSettle();
@@ -187,14 +187,14 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        expect(visibility().value, isNull);
+        expect(visibility().initialSelection, isNull);
         await tap(l10n.tiktokCommercial);
         await tap(l10n.tiktokOtherBrand);
-        expect(visibility().items!.first.enabled, isFalse);
-        expect(visibility().items!.last.enabled, isTrue);
+        expect(visibility().dropdownMenuEntries.first.enabled, isFalse);
+        expect(visibility().dropdownMenuEntries.last.enabled, isTrue);
         await tap(l10n.tiktokOtherBrand);
         await choosePrivate();
-        expect(visibility().value, 'SELF_ONLY');
+        expect(visibility().initialSelection, 'SELF_ONLY');
         final branded = find.widgetWithText(
           CheckboxListTile,
           l10n.tiktokOtherBrand,
@@ -222,7 +222,7 @@ void main() {
           ],
         );
         await tap(l10n.tiktokReview);
-        expect(visibility().value, isNull);
+        expect(visibility().initialSelection, isNull);
         await choosePrivate();
         await tap(l10n.tiktokAgree);
         await tap(l10n.tiktokPost);
