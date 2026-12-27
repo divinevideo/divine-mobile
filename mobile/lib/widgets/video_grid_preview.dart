@@ -9,6 +9,9 @@ import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
+/// Shows a grid tile's thumbnail [child] only when [video] may be previewed,
+/// and a neutral cover of the same size otherwise.
+///
 /// Only an uncovered thumbnail can supply a fullscreen transition snapshot.
 class VideoGridPreview extends StatelessWidget {
   const VideoGridPreview({
