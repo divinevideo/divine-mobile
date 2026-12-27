@@ -18988,6 +18988,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get listRetrySync => 'I-sync ngayon';
 
   @override
+  String get listRelayBlocked =>
+      'Tinanggihan ng relay ang pagbabagong ito. Naka-save sa device na ito ang mga edit mo.';
+
+  @override
   String get listConflictNotice =>
       'Nabago ang listahang ito sa ibang lugar. Naka-save pa rin dito ang mga lokal mong pagbabago.';
 

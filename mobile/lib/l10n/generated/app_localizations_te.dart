@@ -19222,6 +19222,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get listRetrySync => 'ఇప్పుడే సింక్ చేయండి';
 
   @override
+  String get listRelayBlocked =>
+      'రిలే ఈ మార్పును తిరస్కరించింది. మీరు చేసిన సవరణలు ఈ పరికరంలో సేవ్ అయ్యాయి.';
+
+  @override
   String get listConflictNotice =>
       'ఈ జాబితా మరోచోట మార్చబడింది. ఈ పరికరంలో మీరు చేసిన మార్పులు ఇంకా ఇక్కడ భద్రంగా ఉన్నాయి.';
 

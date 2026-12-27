@@ -140,7 +140,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
   /// Saves [updatedList] and, while signed in, publishes it. True means it was
   /// sent, or with [confirmed] that a relay accepted it; signed out, only that
   /// it was saved. Signed in, an offline draft is saved but not sent, and
-  /// returns false. An edit no relay took stays queued for the next sync; with
+  /// returns false. A blocked draft waits for explicit recovery. With
   /// [queueUnsent] false it is saved only once a relay accepted it, so a
   /// failure or a closed app leaves nothing to replay. Editors that can
   /// discard the failed edit use [rollbackOnStorageError] to keep an
@@ -150,6 +150,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     bool confirmed = false,
     bool queueUnsent = true,
     bool rollbackOnStorageError = false,
+    void Function({required bool blocked})? onPublicationRejected,
   }) async {
     final listIndex = _lists.indexWhere(
       (list) => list.authorScopedId == updatedList.authorScopedId,
@@ -244,6 +245,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
         !await _publishListToNostr(
           ownedUpdate.copyWith(localEditDraft: draft),
           confirmed: confirmed,
+          onPublicationRejected: onPublicationRejected,
         )) {
       final currentIndex = _lists.indexWhere(
         (list) => list.authorScopedId == ownedUpdate.authorScopedId,
@@ -308,15 +310,19 @@ extension _CuratedListDraftRecovery on CuratedListService {
               .toList();
           final draft = current.localEditDraft;
           if (events.isEmpty &&
-              current.nostrEventId == null &&
               draft != null &&
-              draft.baseline.nostrEventId == null &&
+              (draft.relayBlocked ||
+                  (current.nostrEventId == null &&
+                      draft.baseline.nostrEventId == null)) &&
               _relayEvidence.allows(current) &&
               _defaultAuthority.canMutate(current)) {
-            // No remote replacement exists. The original local list is the
-            // only proven baseline for this explicit discard choice.
+            // No remote replacement exists (never published, or hidden by a
+            // moderation address ban). The saved baseline is the only proven
+            // copy for this explicit discard choice, and must not auto-replay.
             final replacement = draft.baseline.copyWith(
               createdAt: current.createdAt,
+              pendingRepublish:
+                  !draft.relayBlocked && draft.baseline.pendingRepublish,
               pendingPlaintextEventIds: current.pendingPlaintextEventIds,
               clearLocalEditDraft: true,
               hasRelayConflict: false,

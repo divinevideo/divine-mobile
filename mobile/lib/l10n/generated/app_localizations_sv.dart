@@ -18859,6 +18859,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get listRetrySync => 'Synkronisera nu';
 
   @override
+  String get listRelayBlocked =>
+      'Reläet avvisade ändringen. Dina ändringar finns sparade på den här enheten.';
+
+  @override
   String get listConflictNotice =>
       'Den här listan har ändrats någon annanstans. Dina lokala ändringar är fortfarande sparade här.';
 

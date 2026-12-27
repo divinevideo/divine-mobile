@@ -8251,6 +8251,7 @@
   "listVideoNotAdded": "Danh sách của bạn đã được tạo, nhưng video này chưa được thêm.",
   "listVideoPendingSync": "Danh sách và video của bạn đã được lưu tại đây. Video đang chờ đồng bộ.",
   "listRetrySync": "Đồng bộ ngay",
+  "listRelayBlocked": "Máy chủ chuyển tiếp đã từ chối thay đổi này. Các chỉnh sửa của bạn đã được lưu trên thiết bị này.",
   "listConflictNotice": "Danh sách này đã thay đổi ở nơi khác. Các chỉnh sửa cục bộ của bạn vẫn được lưu ở đây.",
   "listUseLatestVersion": "Dùng danh sách đã đồng bộ mới nhất",
   "listDiscardDraftConfirmation": "Thao tác này sẽ bỏ các chỉnh sửa cục bộ của bạn và thay bằng danh sách đã đồng bộ mới nhất.",

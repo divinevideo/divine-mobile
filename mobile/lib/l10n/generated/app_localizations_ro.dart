@@ -19188,6 +19188,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get listRetrySync => 'Sincronizează acum';
 
   @override
+  String get listRelayBlocked =>
+      'Releul a respins această modificare. Modificările tale sunt salvate pe acest dispozitiv.';
+
+  @override
   String get listConflictNotice =>
       'Această listă a fost modificată în altă parte. Modificările tale locale sunt încă salvate aici.';
 

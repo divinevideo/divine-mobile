@@ -31546,6 +31546,12 @@ abstract class AppLocalizations {
   /// **'Sync now'**
   String get listRetrySync;
 
+  /// A relay refused a list or series edit. The draft remains available locally without automatic retries.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay rejected this change. Your edits are saved on this device.'**
+  String get listRelayBlocked;
+
   /// Curated list conflict recovery: listConflictNotice
   ///
   /// In en, this message translates to:

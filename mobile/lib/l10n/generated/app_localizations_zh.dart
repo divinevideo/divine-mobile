@@ -17745,6 +17745,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get listRetrySync => '立即同步';
 
   @override
+  String get listRelayBlocked => '中继拒绝了这次更改。你的修改已保存在此设备上。';
+
+  @override
   String get listConflictNotice => '此列表已在其他地方更改。你在此设备上的编辑仍保存在这里。';
 
   @override

@@ -17988,6 +17988,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get listRetrySync => '지금 동기화';
 
   @override
+  String get listRelayBlocked => '릴레이가 이 변경을 거부했어요. 수정한 내용은 이 기기에 저장되어 있어요.';
+
+  @override
   String get listConflictNotice =>
       '다른 곳에서 이 목록이 변경되었어요. 이 기기에서 수정한 내용은 여기에 그대로 저장되어 있어요.';
 

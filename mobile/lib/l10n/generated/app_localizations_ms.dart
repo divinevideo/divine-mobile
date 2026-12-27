@@ -18807,6 +18807,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get listRetrySync => 'Segerakkan sekarang';
 
   @override
+  String get listRelayBlocked =>
+      'Geganti menolak perubahan ini. Suntingan anda disimpan pada peranti ini.';
+
+  @override
   String get listConflictNotice =>
       'Senarai ini telah berubah di tempat lain. Suntingan setempat anda masih disimpan di sini.';
 

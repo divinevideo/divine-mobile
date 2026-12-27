@@ -6079,6 +6079,7 @@
   "listPrivateCollaboratorsWarning": "Kapag ginawang pribado ang listahang ito, aalisin din ang mga collaborator nito.",
   "listVideoPendingSync": "Naka-save dito ang listahan at video mo. Naghihintay ang video na ma-sync.",
   "listRetrySync": "I-sync ngayon",
+  "listRelayBlocked": "Tinanggihan ng relay ang pagbabagong ito. Naka-save sa device na ito ang mga edit mo.",
   "listConflictNotice": "Nabago ang listahang ito sa ibang lugar. Naka-save pa rin dito ang mga lokal mong pagbabago.",
   "listUseLatestVersion": "Gamitin ang pinakabagong naka-sync na listahan",
   "listDiscardDraftConfirmation": "Aalisin nito ang mga lokal mong pagbabago at papalitan ng pinakabagong naka-sync na listahan.",

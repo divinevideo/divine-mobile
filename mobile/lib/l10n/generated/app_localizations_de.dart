@@ -19041,6 +19041,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get listRetrySync => 'Jetzt synchronisieren';
 
   @override
+  String get listRelayBlocked =>
+      'Das Relay hat diese Änderung abgelehnt. Deine Änderungen sind auf diesem Gerät gespeichert.';
+
+  @override
   String get listConflictNotice =>
       'Diese Liste wurde anderswo geändert. Deine lokalen Änderungen sind hier weiterhin gespeichert.';
 

@@ -18404,6 +18404,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get listRetrySync => 'አሁን አመሳስል';
 
   @override
+  String get listRelayBlocked =>
+      'ሪሌው ይህን ለውጥ አልተቀበለም። ማስተካከያዎችዎ በዚህ መሣሪያ ላይ ተቀምጠዋል።';
+
+  @override
   String get listConflictNotice =>
       'ይህ ዝርዝር በሌላ ቦታ ተቀይሯል። የእርስዎ አርትዖቶች አሁንም እዚህ ተቀምጠዋል።';
 

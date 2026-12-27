@@ -7011,6 +7011,7 @@
   "listPrivateCollaboratorsWarning": "Om du gör den här listan privat tas även dess medskapare bort.",
   "listVideoPendingSync": "Din lista och video är sparade här. Videon väntar på synkronisering.",
   "listRetrySync": "Synkronisera nu",
+  "listRelayBlocked": "Reläet avvisade ändringen. Dina ändringar finns sparade på den här enheten.",
   "listConflictNotice": "Den här listan har ändrats någon annanstans. Dina lokala ändringar är fortfarande sparade här.",
   "listUseLatestVersion": "Använd senaste synkroniserade listan",
   "listDiscardDraftConfirmation": "Det här tar bort dina lokala ändringar och ersätter dem med den senaste synkroniserade listan.",
