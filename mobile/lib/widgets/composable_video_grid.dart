@@ -266,12 +266,7 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
       oldWidget.revealedVideo?.removeListener(_onRevealRequested);
       widget.revealedVideo?.addListener(_onRevealRequested);
     }
-    if (!widget.fillViewport || !canLoadMore()) return;
-    if (!oldWidget.fillViewport ||
-        !oldWidget.hasMoreContent ||
-        widget.videos.length > oldWidget.videos.length) {
-      continuePagination();
-    }
+    if (widget.fillViewport && canLoadMore()) continuePagination();
   }
 
   @override

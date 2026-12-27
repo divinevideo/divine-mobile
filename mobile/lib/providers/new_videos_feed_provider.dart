@@ -204,6 +204,11 @@ class NewVideosFeed extends _$NewVideosFeed {
     }
 
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
+    Log.info(
+      'NewVideosFeed: Loading more',
+      name: 'NewVideosFeedProvider',
+      category: LogCategory.video,
+    );
 
     var activeVideos = currentState.videos;
     var pagesWithNothingNew = 0;
