@@ -1452,6 +1452,22 @@ void main() {
       });
     });
 
+    test('an expired wait cannot send the previous account choices '
+        'for a new login', () {
+      run((clock, device) {
+        final previous = device.account!;
+        device.turnOff(NotificationPreference.repostsEnabled);
+        clock.elapse(NotificationPreferencesService.accountReadGrace);
+        expect(device.sent, equals([repostsOff]));
+
+        device.account = FakeAccountState(_incoming);
+        previous.receive(storedLikesOff);
+        clock.flushMicrotasks();
+        expect(device.sent, equals([repostsOff]));
+        expect(device.queue.dirty, isEmpty);
+      });
+    });
+
     test('the summarized delivery of a protected minor waits as well', () {
       run((clock, device) {
         device.isProtectedMinor = true;

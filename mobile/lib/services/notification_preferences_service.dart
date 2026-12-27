@@ -798,7 +798,7 @@ class NotificationPreferencesService {
 
   /// The account binding whose choices may go out unread, because a change to
   /// them waited [accountReadGrace].
-  AccountPreferenceWriteLease? _released;
+  ({String owner, AccountPreferenceWriteLease lease})? _released;
   ({String owner, Timer timer})? _heldChange;
 
   /// The account binding whose signer could not decrypt the published choices.
@@ -812,12 +812,18 @@ class NotificationPreferencesService {
   /// replaces them all, so sending them unread could reset what others chose.
   bool get _maySend {
     final account = _accountPreferences;
-    return account == null ||
+    if (account == null) return true;
+    final owner = _currentPubkey();
+    if (owner == null || (account.isBound && account.boundPubkey != owner)) {
+      return false;
+    }
+    final released = _released;
+    return (released != null &&
+            released.owner == owner &&
+            released.lease.isCurrent) ||
         (account.hasReadAccount &&
-            account.boundPubkey == _currentPubkey() &&
             (_fetchPublishedPreferences == null ||
-                !account.needsPublishedNotificationImport)) ||
-        (_released?.isCurrent ?? false);
+                !account.needsPublishedNotificationImport));
   }
 
   /// Brings the choices an account published before it synced them into the
@@ -907,7 +913,7 @@ class NotificationPreferencesService {
           name: 'NotificationPreferencesService',
           category: LogCategory.system,
         );
-        _released = account?.captureWrite();
+        _released = (owner: owner, lease: account!.captureWrite());
         _accountChanged();
       }),
     );
