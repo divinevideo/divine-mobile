@@ -1276,7 +1276,15 @@ class VideosRepository {
         fetchedAt: fetchedAt,
         replaceInteractionCounts: replaceInteractionCounts,
       );
-      _inMemoryFeedCache?.updateVideo(updated);
+      _inMemoryFeedCache?.updateVideo(
+        video.id,
+        (existing) => _applyBulkStatsToVideo(
+          existing,
+          stats,
+          fetchedAt: fetchedAt,
+          replaceInteractionCounts: true,
+        ),
+      );
       return updated;
     }).toList();
     return (videos: hydrated, unanswered: unanswered);
@@ -8999,7 +9007,15 @@ class VideosRepository {
         fetchedAt: fetchedAt,
         replaceInteractionCounts: true,
       );
-      _inMemoryFeedCache?.updateVideo(updated);
+      _inMemoryFeedCache?.updateVideo(
+        video.id,
+        (existing) => _applyBulkStatsToVideo(
+          existing,
+          stats,
+          fetchedAt: fetchedAt,
+          replaceInteractionCounts: true,
+        ),
+      );
       return (video: updated, answered: true, shouldRetry: false);
     } on Object catch (e, stackTrace) {
       if (client.isDisposed) {

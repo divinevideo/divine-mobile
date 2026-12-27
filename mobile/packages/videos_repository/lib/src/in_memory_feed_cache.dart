@@ -64,20 +64,25 @@ class InMemoryFeedCache {
     _authorStore.remove(key);
   }
 
-  /// Replaces any cached video matching `updated.id` across home-feed and
-  /// author-feed entries so subsequent cache reads reflect refreshed stats.
-  void updateVideo(VideoEvent updated) {
-    if (updated.id.isEmpty) return;
+  /// Transforms any cached video matching [videoId] across home-feed and
+  /// author-feed entries so refreshed stats merge into the cached row without
+  /// overwriting REST-only metadata such as moderation labels or warnings.
+  void updateVideo(
+    String videoId,
+    VideoEvent Function(VideoEvent existing) transform,
+  ) {
+    if (videoId.isEmpty) return;
 
     for (final entry in _store.entries.toList()) {
       final videos = entry.value.result.videos;
       var changed = false;
       final nextVideos = <VideoEvent>[
         for (final video in videos)
-          if (video.id == updated.id)
+          if (video.id == videoId)
             (() {
-              changed = true;
-              return updated;
+              final next = transform(video);
+              if (!identical(next, video)) changed = true;
+              return next;
             })()
           else
             video,
@@ -95,10 +100,11 @@ class InMemoryFeedCache {
       var changed = false;
       final nextVideos = <VideoEvent>[
         for (final video in result.videos)
-          if (video.id == updated.id)
+          if (video.id == videoId)
             (() {
-              changed = true;
-              return updated;
+              final next = transform(video);
+              if (!identical(next, video)) changed = true;
+              return next;
             })()
           else
             video,

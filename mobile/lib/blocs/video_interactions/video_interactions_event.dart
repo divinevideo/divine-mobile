@@ -93,30 +93,30 @@ class _VideoInteractionsRelayRecoveryRequested extends VideoInteractionsEvent {
 class _VideoInteractionsLikeSettled extends VideoInteractionsEvent {
   const _VideoInteractionsLikeSettled({
     required this.outcome,
-    required this.wasCount,
+    required this.wasPendingDelta,
     required this.revision,
   });
 
   final _LikeSettleOutcome outcome;
-  final int? wasCount;
+  final int wasPendingDelta;
   final int revision;
 
   @override
-  List<Object?> get props => [outcome, wasCount, revision];
+  List<Object?> get props => [outcome, wasPendingDelta, revision];
 }
 
 /// Internal event dispatched when a fire-and-forget repost publish settles.
 class _VideoInteractionsRepostSettled extends VideoInteractionsEvent {
   const _VideoInteractionsRepostSettled({
     required this.outcome,
-    required this.wasCount,
+    required this.wasPendingDelta,
   });
 
   final _RepostSettleOutcome outcome;
-  final int? wasCount;
+  final int wasPendingDelta;
 
   @override
-  List<Object?> get props => [outcome, wasCount];
+  List<Object?> get props => [outcome, wasPendingDelta];
 }
 
 /// Outcome of a fire-and-forget like publish.

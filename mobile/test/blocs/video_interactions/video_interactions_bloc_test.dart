@@ -2417,6 +2417,323 @@ void main() {
           ),
         ],
       );
+
+      blocTest<VideoInteractionsBloc, VideoInteractionsState>(
+        'preserves unlike delta when a stale pre-unlike server snapshot '
+        'arrives later',
+        setUp: () {
+          when(
+            () => mockLikesRepository.toggleLike(
+              eventId: testEventId,
+              authorPubkey: testAuthorPubkey,
+              addressableId: testAddressableId,
+              targetKind: any(named: 'targetKind'),
+            ),
+          ).thenAnswer((_) async => false);
+        },
+        build: () => createBloc(
+          addressableId: testAddressableId,
+          initialLikeCount: 1,
+        ),
+        seed: () => const VideoInteractionsState(
+          status: VideoInteractionsStatus.success,
+          isLiked: true,
+          likeCount: 1,
+        ),
+        act: (bloc) async {
+          bloc
+            ..add(const VideoInteractionsLikeToggled())
+            ..add(const VideoInteractionsServerCountsSynced(likeCount: 1))
+            ..add(const VideoInteractionsServerCountsSynced(likeCount: 5));
+        },
+        expect: () => [
+          // Optimistic unlike drops 1 -> 0.
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            likeCount: 0,
+          ),
+          // Stale snapshot of 1 (still including user's old like) keeps 0;
+          // higher snapshot of 5 applies the -1 local delta -> 4.
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            likeCount: 4,
+          ),
+        ],
+      );
+
+      blocTest<VideoInteractionsBloc, VideoInteractionsState>(
+        'preserves hydrated server count when an in-flight like toggle fails',
+        setUp: () {
+          when(
+            () => mockLikesRepository.toggleLike(
+              eventId: testEventId,
+              authorPubkey: testAuthorPubkey,
+              addressableId: testAddressableId,
+              targetKind: any(named: 'targetKind'),
+            ),
+          ).thenAnswer((_) async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            throw Exception('relay write failed');
+          });
+        },
+        build: () => createBloc(
+          addressableId: testAddressableId,
+          initialLikeCount: 0,
+        ),
+        seed: () => const VideoInteractionsState(
+          status: VideoInteractionsStatus.success,
+          likeCount: 0,
+        ),
+        act: (bloc) async {
+          bloc
+            ..add(const VideoInteractionsLikeToggled())
+            ..add(const VideoInteractionsServerCountsSynced(likeCount: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        },
+        expect: () => [
+          // Optimistic like: 0 -> 1.
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            isLiked: true,
+            likeCount: 1,
+          ),
+          // Late server hydration raises baseline to 10 (+1 local delta = 11).
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            isLiked: true,
+            likeCount: 11,
+          ),
+          // Publish fails: rolls back local delta to 0 against hydrated 10,
+          // NOT the stale pre-tap 0.
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            likeCount: 10,
+          ),
+        ],
+        errors: () => [isA<Reportable>()],
+      );
+
+      blocTest<VideoInteractionsBloc, VideoInteractionsState>(
+        'preserves hydrated server count when an in-flight repost toggle fails '
+        'and preserves un-repost delta on stale snapshots',
+        setUp: () {
+          when(
+            () => mockRepostsRepository.toggleRepost(
+              addressableId: testAddressableId,
+              originalAuthorPubkey: testAuthorPubkey,
+              eventId: testEventId,
+            ),
+          ).thenAnswer((_) async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            throw Exception('repost failed');
+          });
+        },
+        build: () => createBloc(
+          addressableId: testAddressableId,
+          initialRepostCount: 0,
+        ),
+        seed: () => const VideoInteractionsState(
+          status: VideoInteractionsStatus.success,
+          repostCount: 0,
+        ),
+        act: (bloc) async {
+          bloc
+            ..add(const VideoInteractionsRepostToggled())
+            ..add(const VideoInteractionsServerCountsSynced(repostCount: 6));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        },
+        expect: () => [
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            isReposted: true,
+            repostCount: 1,
+          ),
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            isReposted: true,
+            repostCount: 7,
+          ),
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            repostCount: 6,
+          ),
+        ],
+        errors: () => [isA<Reportable>()],
+      );
+
+      test(
+        'does not restore a higher seeded comment count when '
+        'VideoInteractionsCommentCountUpdated lowers it during initial fetch',
+        () async {
+          final likeStarted = Completer<void>();
+          final likeCompleter = Completer<int?>();
+
+          when(
+            () => mockLikesRepository.isLikedResolvingCoordinate(
+              eventId: testEventId,
+              addressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) async => false);
+          when(
+            () => mockRepostsRepository.isReposted(testAddressableId),
+          ).thenAnswer((_) async => false);
+          when(
+            () => mockLikesRepository.getLikeCount(
+              testEventId,
+              addressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) async {
+            if (!likeStarted.isCompleted) likeStarted.complete();
+            return likeCompleter.future;
+          });
+
+          final bloc = createBloc(
+            addressableId: testAddressableId,
+            initialCommentCount: 5,
+            initialRepostCount: 0,
+          );
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoInteractionsFetchRequested());
+          await likeStarted.future;
+
+          // Comments sheet reports authoritative count 4 while fetch is active.
+          bloc.add(const VideoInteractionsCommentCountUpdated(4));
+          await Future<void>.delayed(Duration.zero);
+          expect(bloc.state.commentCount, equals(4));
+
+          likeCompleter.complete(2);
+          await Future<void>.delayed(Duration.zero);
+          expect(bloc.state.status, equals(VideoInteractionsStatus.success));
+          expect(bloc.state.commentCount, equals(4));
+        },
+      );
+
+      test(
+        'does not double-count a confirmed like when a synced server total '
+        'already includes it',
+        () async {
+          var liked = false;
+          when(
+            () => mockLikesRepository.toggleLike(
+              eventId: testEventId,
+              authorPubkey: testAuthorPubkey,
+              addressableId: testAddressableId,
+              targetKind: any(named: 'targetKind'),
+            ),
+          ).thenAnswer((_) async => liked = !liked);
+
+          final bloc = createBloc(
+            addressableId: testAddressableId,
+            initialLikeCount: 10,
+          );
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoInteractionsLikeToggled());
+          await Future<void>.delayed(Duration.zero);
+          expect(bloc.state.isLiked, isTrue);
+          expect(bloc.state.likeCount, equals(11));
+
+          // Server total of 11 already includes the confirmed like.
+          bloc.add(const VideoInteractionsServerCountsSynced(likeCount: 11));
+          await Future<void>.delayed(Duration.zero);
+          expect(bloc.state.likeCount, equals(11));
+
+          // Subsequent unlike drops cleanly back to 10.
+          bloc.add(const VideoInteractionsLikeToggled());
+          await Future<void>.delayed(Duration.zero);
+          expect(bloc.state.isLiked, isFalse);
+          expect(bloc.state.likeCount, equals(10));
+        },
+      );
+
+      test(
+        'does not double-count a confirmed like or repost when relay recovery '
+        'runs after reconnect',
+        () async {
+          var relayReady = false;
+          final relayController = StreamController<bool>.broadcast();
+          addTearDown(relayController.close);
+
+          var isLiked = false;
+          var isReposted = false;
+          when(
+            () => mockLikesRepository.isLikedResolvingCoordinate(
+              eventId: testEventId,
+              addressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) async => isLiked);
+          when(
+            () => mockRepostsRepository.isReposted(testAddressableId),
+          ).thenAnswer((_) async => isReposted);
+          when(
+            () => mockLikesRepository.getLikeCount(
+              testEventId,
+              addressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) async => relayReady ? 1 : null);
+          when(
+            () => mockLikesRepository.toggleLike(
+              eventId: testEventId,
+              authorPubkey: testAuthorPubkey,
+              addressableId: testAddressableId,
+              targetKind: any(named: 'targetKind'),
+            ),
+          ).thenAnswer((_) async => isLiked = !isLiked);
+          when(
+            () => mockRepostsRepository.toggleRepost(
+              addressableId: testAddressableId,
+              originalAuthorPubkey: testAuthorPubkey,
+              eventId: testEventId,
+            ),
+          ).thenAnswer((_) async => isReposted = !isReposted);
+
+          final bloc = VideoInteractionsBloc(
+            eventId: testEventId,
+            authorPubkey: testAuthorPubkey,
+            likesRepository: mockLikesRepository,
+            commentsRepository: mockCommentsRepository,
+            repostsRepository: mockRepostsRepository,
+            addressableId: testAddressableId,
+            consumptionAnalytics: mockConsumptionAnalytics,
+            initialLikeCount: 0,
+            initialCommentCount: 0,
+            initialRepostCount: 0,
+            isRelayReady: () => relayReady,
+            relayReadyStream: () => relayController.stream,
+          );
+          addTearDown(bloc.close);
+
+          // Initial fetch with 0 relays connected arms relay recovery.
+          bloc.add(const VideoInteractionsFetchRequested());
+          await Future<void>.delayed(Duration.zero);
+          expect(bloc.state.likeCount, equals(0));
+          expect(bloc.state.repostCount, equals(0));
+
+          // Viewer likes and reposts before relays reconnect; both confirm.
+          bloc
+            ..add(const VideoInteractionsLikeToggled())
+            ..add(const VideoInteractionsRepostToggled());
+          await Future<void>.delayed(Duration.zero);
+          expect(bloc.state.isLiked, isTrue);
+          expect(bloc.state.likeCount, equals(1));
+          expect(bloc.state.isReposted, isTrue);
+          expect(bloc.state.repostCount, equals(1));
+
+          // Relays reconnect and recovery fetch runs.
+          relayReady = true;
+          relayController.add(true);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          expect(bloc.state.likeCount, equals(1));
+          expect(bloc.state.repostCount, equals(1));
+
+          // Later unlike drops back to 0 (baseline was not inflated).
+          bloc.add(const VideoInteractionsLikeToggled());
+          await Future<void>.delayed(Duration.zero);
+          expect(bloc.state.isLiked, isFalse);
+          expect(bloc.state.likeCount, equals(0));
+        },
+      );
     });
 
     group('relay reconnect recovery', () {

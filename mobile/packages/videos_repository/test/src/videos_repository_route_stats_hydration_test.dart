@@ -516,5 +516,77 @@ void main() {
         expect((last as VideoRouteFound).video.nostrLikeCount, equals(2));
       },
     );
+
+    test(
+      'feed-cache stats write-back preserves REST-only moderation labels, '
+      'warn labels, authorName, and textTrackContent on cached rows',
+      () async {
+        final rawEvent = _cachedPublishEvent();
+        final restCachedVideo = VideoEvent.fromNostrEvent(rawEvent).copyWith(
+          moderationLabels: const ['graphic-media'],
+          warnLabels: const ['graphic-media'],
+          authorName: 'Synthetic Creator',
+          textTrackContent: 'WEBVTT\n\n00:00.000 --> 00:02.000\nHello',
+          nostrLikeCount: 0,
+          nostrCommentCount: 0,
+          nostrRepostCount: 0,
+        );
+        feedCache
+          ..set('popular', HomeFeedResult(videos: [restCachedVideo]))
+          ..setAuthorFeed(
+            'author:$_authorPubkey',
+            AuthorFeedResult(
+              authorPubkey: _authorPubkey,
+              videos: [restCachedVideo],
+            ),
+          );
+
+        // Route lookup resolves from SQLite (no REST-only fields).
+        when(
+          () => localStorage.getEventsByIds([_eventId]),
+        ).thenAnswer((_) async => [rawEvent]);
+        when(() => funnelcake.getBulkVideoStats([_eventId])).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(
+            stats: {
+              _eventId: BulkVideoStatsEntry(
+                eventId: _eventId,
+                reactions: 14,
+                comments: 5,
+                reposts: 3,
+                loops: 42,
+                views: 42,
+              ),
+            },
+          ),
+        );
+
+        final repo = buildRepo();
+        final result = await repo.lookupVideoForRouteId(_eventId);
+        expect(result, isA<VideoRouteFound>());
+
+        final popularCached = feedCache.get('popular')!.videos.single;
+        expect(popularCached.nostrLikeCount, equals(14));
+        expect(popularCached.nostrCommentCount, equals(5));
+        expect(popularCached.nostrRepostCount, equals(3));
+        expect(popularCached.liveLoops, equals(42));
+        expect(popularCached.rawTags['views'], equals('42'));
+        expect(popularCached.moderationLabels, equals(['graphic-media']));
+        expect(popularCached.warnLabels, equals(['graphic-media']));
+        expect(popularCached.authorName, equals('Synthetic Creator'));
+        expect(
+          popularCached.textTrackContent,
+          equals('WEBVTT\n\n00:00.000 --> 00:02.000\nHello'),
+        );
+
+        final authorCached = feedCache
+            .getAuthorFeed('author:$_authorPubkey')!
+            .videos
+            .single;
+        expect(authorCached.nostrLikeCount, equals(14));
+        expect(authorCached.moderationLabels, equals(['graphic-media']));
+        expect(authorCached.warnLabels, equals(['graphic-media']));
+        expect(authorCached.authorName, equals('Synthetic Creator'));
+      },
+    );
   });
 }
