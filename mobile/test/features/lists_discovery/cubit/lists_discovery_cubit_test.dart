@@ -438,6 +438,7 @@ void main() {
         ]);
         await cubit.load();
 
+        expect(calls, equals(2));
         expect(cubit.state.peopleStatus, ListsDiscoveryColumnStatus.success);
         expect(cubit.state.peopleLists.map((result) => result.list.id), [
           'old',
@@ -445,7 +446,7 @@ void main() {
       });
 
       test(
-        'a failed people refresh with no cards shown keeps the error state',
+        'a failed people refresh with no cards shown reports the error state',
         () async {
           answerVideos(() => const Stream.empty());
           var calls = 0;
