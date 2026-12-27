@@ -10,6 +10,9 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get homeNewCreator => '신규 크리에이터';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

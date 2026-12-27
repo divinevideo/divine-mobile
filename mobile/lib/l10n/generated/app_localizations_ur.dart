@@ -10,6 +10,9 @@ class AppLocalizationsUr extends AppLocalizations {
   AppLocalizationsUr([String locale = 'ur']) : super(locale);
 
   @override
+  String get homeNewCreator => 'نیا تخلیق کار';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

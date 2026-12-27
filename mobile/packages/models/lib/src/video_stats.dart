@@ -57,6 +57,7 @@ class VideoStats {
     this.textTrackLang,
     this.textTrackContent,
     this.categories = const [],
+    this.homePlacement,
     this.collaboratorPubkeys = const [],
     this.proofSummary,
     this.isVerifiedArchive = false,
@@ -83,6 +84,8 @@ class VideoStats {
   factory VideoStats.fromJson(
     Map<String, dynamic> json, {
     bool preferServerPublishedAt = false,
+    Set<String> runwayIds = const {},
+    bool coldOpening = false,
   }) {
     // Handle nested format: { "event": {...}, "stats": {...} }
     final eventData = json['event'] as Map<String, dynamic>? ?? json;
@@ -456,12 +459,25 @@ class VideoStats {
     }
 
     // Parse categories from Funnelcake VLM classification.
-    final categoriesRaw = json['categories'] ?? eventData['categories'];
+    final labels = eventData['content_labels'] ?? json['content_labels'];
+    final categoriesRaw =
+        json['categories'] ??
+        eventData['categories'] ??
+        (coldOpening && labels is List
+            ? labels
+                  .whereType<String>()
+                  .where((s) => s.startsWith('topic:'))
+                  .map((s) => s.substring(6))
+                  .toList()
+            : null);
     final categories = categoriesRaw is List
         ? categoriesRaw.map((e) => e.toString()).toList()
         : <String>[];
 
     return VideoStats(
+      homePlacement: coldOpening || runwayIds.contains(id)
+          ? (runway: runwayIds.contains(id), cold: coldOpening)
+          : null,
       id: id,
       pubkey: pubkey,
       createdAt: createdAt,
@@ -615,6 +631,10 @@ class VideoStats {
   ///
   /// Empty until the API includes a `categories` field in video responses.
   final List<String> categories;
+
+  /// Request-scoped Home attribution. Never serialized into an event or
+  /// persisted in a feed resume snapshot.
+  final ({bool runway, bool cold})? homePlacement;
 
   /// Complete ordered Nostr tag array from the REST event payload.
   ///
@@ -776,6 +796,7 @@ class VideoStats {
       originalLoops: loops,
       liveLoops: liveLoops,
       hashtags: hashtags,
+      homePlacement: homePlacement,
       altText: rawTags['alt'],
       duration: int.tryParse(rawTags['duration'] ?? ''),
       textTrackRef: textTrackRef,

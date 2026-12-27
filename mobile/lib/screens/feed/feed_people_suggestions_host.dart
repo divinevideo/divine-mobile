@@ -18,16 +18,17 @@ import 'package:openvine/screens/find_people/widgets/find_people_recommendations
 /// The optional page and its visibility/index callbacks for the native feed.
 class FeedPeopleSlot {
   const FeedPeopleSlot({
+    this.boundary = FeedPeopleInterstitialCubit.insertBeforeIndex,
     this.builder,
     this.onVisibilityChanged,
     this.onVideoChanged,
   });
 
+  final int boundary;
   final WidgetBuilder? builder;
   final ValueChanged<bool>? onVisibilityChanged;
   final ValueChanged<int>? onVideoChanged;
-  int? get index =>
-      builder == null ? null : FeedPeopleInterstitialCubit.insertBeforeIndex;
+  int? get index => builder == null ? null : boundary;
 }
 
 class FeedPeopleSuggestionsHost extends ConsumerWidget {
@@ -37,6 +38,7 @@ class FeedPeopleSuggestionsHost extends ConsumerWidget {
     required this.currentVideoIndex,
     required this.isFeedActive,
     required this.onContinue,
+    this.boundary = FeedPeopleInterstitialCubit.insertBeforeIndex,
     super.key,
   });
 
@@ -44,6 +46,7 @@ class FeedPeopleSuggestionsHost extends ConsumerWidget {
   final Object sessionKey;
   final int Function() currentVideoIndex;
   final bool isFeedActive;
+  final int boundary;
   final VoidCallback onContinue;
 
   @override
@@ -55,7 +58,7 @@ class FeedPeopleSuggestionsHost extends ConsumerWidget {
     final repository = ref.watch(findPeopleRepositoryProvider);
     final follows = ref.watch(followRepositoryProvider);
     return _PeopleSession(
-      key: ValueKey((repository, follows)),
+      key: ValueKey((repository, follows, boundary)),
       configuration: this,
       createCubit: () {
         final cubit = FindPeopleCubit(
@@ -92,6 +95,7 @@ class _PeopleSessionState extends State<_PeopleSession> {
   void initState() {
     super.initState();
     _policy = FeedPeopleInterstitialCubit(
+      boundary: widget.configuration.boundary,
       initialVideoIndex: widget.configuration.currentVideoIndex(),
     );
     _people = widget.createCubit();
@@ -149,6 +153,7 @@ class _PeopleSessionState extends State<_PeopleSession> {
             builder: (context, armed) => widget.configuration.builder(
               context,
               FeedPeopleSlot(
+                boundary: _policy.boundary,
                 builder: armed
                     ? (context) => _FeedPeopleCard(
                         people: _people,

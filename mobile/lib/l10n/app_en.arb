@@ -1,4 +1,6 @@
 {
+  "homeNewCreator": "New creator",
+  "@homeNewCreator": {"description": "Badge on a recent upload by a new creator in For You."},
   "crosspostingUnavailable": "Crossposting is unavailable right now.",
   "@crosspostingUnavailable": {"description": "Crossposting destination status or audience control."},
   "crosspostYouTubeChannel": "Choose who can see this video on {channel}",

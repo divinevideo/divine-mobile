@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Yeni içerik üreticisi",
   "dmNotificationSwitchAccountPrompt": "Bu mesajı açmak için {account} hesabına geçilsin mi?",
   "notificationSettingsDirectMessages": "Özel mesajlar",
   "notificationSettingsDirectMessagesSubtitle": "Gönderenin adını veya mesaj içeriğini göstermeden bildirim gönder.",

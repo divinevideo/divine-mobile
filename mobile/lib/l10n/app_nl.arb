@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Nieuwe maker",
   "dmNotificationSwitchAccountPrompt": "Overschakelen naar {account} om dit bericht te openen?",
   "notificationSettingsDirectMessages": "Privéberichten",
   "notificationSettingsDirectMessagesSubtitle": "Toon een melding zonder de naam van de afzender of de tekst van het bericht.",

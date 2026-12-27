@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Nowy twórca",
   "dmNotificationSwitchAccountPrompt": "Przełączyć się na konto {account}, aby otworzyć tę wiadomość?",
   "notificationSettingsDirectMessages": "Wiadomości prywatne",
   "notificationSettingsDirectMessagesSubtitle": "Pokazuj powiadomienie bez nazwy nadawcy i treści wiadomości.",

@@ -10,6 +10,9 @@ class AppLocalizationsBg extends AppLocalizations {
   AppLocalizationsBg([String locale = 'bg']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Нов творец';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

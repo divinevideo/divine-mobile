@@ -10,6 +10,9 @@ class AppLocalizationsNl extends AppLocalizations {
   AppLocalizationsNl([String locale = 'nl']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Nieuwe maker';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

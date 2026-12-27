@@ -10,6 +10,9 @@ class AppLocalizationsId extends AppLocalizations {
   AppLocalizationsId([String locale = 'id']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Kreator baru';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 

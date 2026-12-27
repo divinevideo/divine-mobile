@@ -788,9 +788,12 @@ class VideoOverlayActions extends ConsumerWidget {
                           PositionedDirectional(
                             start: _followTargetOffset,
                             top: _followTargetOffset,
-                            child: VideoFollowButton(
-                              pubkey: authorPubkey,
-                              videoId: video.id,
+                            child: _FollowHint(
+                              cold: video.homePlacement?.cold == true,
+                              child: VideoFollowButton(
+                                pubkey: authorPubkey,
+                                videoId: video.id,
+                              ),
                             ),
                           ),
                       ],
@@ -803,6 +806,25 @@ class VideoOverlayActions extends ConsumerWidget {
                   video: video,
                   builder: (context, collaborators) {
                     final belowAuthorRow = [
+                      if (video?.homePlacement?.runway == true)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: VineTheme.whiteText.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            child: Text(
+                              context.l10n.homeNewCreator,
+                              style: VineTheme.labelMediumFont(
+                                color: VineTheme.whiteText,
+                              ),
+                            ),
+                          ),
+                        ),
                       ...belowAuthorRowBeforeCollaborators,
                       // These are video relationships, not caption
                       // content. Keep them visible when stripping
@@ -1636,6 +1658,31 @@ class _ContentWarningDetailsSheet extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// Emphasize the existing one-tap control once. Its own visibility and
+// permission checks still decide whether there is anything to display.
+class _FollowHint extends StatelessWidget {
+  const _FollowHint({required this.cold, required this.child});
+  final bool cold;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!cold || MediaQuery.disableAnimationsOf(context)) return child;
+    final replayed = context.select<VideoLoopsCubit?, bool>(
+      (cubit) => (cubit?.state.localLoops ?? 0) >= 2,
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: replayed ? 1 : 0),
+      duration: const Duration(milliseconds: 750),
+      builder: (_, value, button) => Transform.scale(
+        scale: 1 + value * (1 - value),
+        child: button,
+      ),
+      child: child,
     );
   }
 }

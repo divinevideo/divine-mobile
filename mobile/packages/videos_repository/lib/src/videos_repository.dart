@@ -8028,6 +8028,7 @@ class VideosRepository {
     int? until,
     String? cursor,
     String? seedVideoId,
+    String? sessionTopics,
     bool skipCache = false,
     bool revalidate = false,
     List<String> preferredLanguages = const [],
@@ -8039,6 +8040,7 @@ class VideosRepository {
     until: until,
     cursor: cursor,
     seedVideoId: seedVideoId,
+    sessionTopics: sessionTopics,
     skipCache: skipCache,
     revalidate: revalidate,
     preferredLanguages: preferredLanguages,
@@ -8063,6 +8065,7 @@ class VideosRepository {
     int? until,
     String? cursor,
     String? seedVideoId,
+    String? sessionTopics,
   }) async {
     final effectiveUserPubkey =
         userPubkey ??
@@ -8131,7 +8134,7 @@ class VideosRepository {
         ? null
         : (cursor ?? until?.toString());
     _RecommendationPageKey pageKey(String? pageCursor) => (
-      cacheKey: cacheKey,
+      cacheKey: sessionTopics == null ? cacheKey : '$cacheKey:$sessionTopics',
       cursor: pageCursor,
       limit: limit,
       seed: requestSeed,
@@ -8148,6 +8151,7 @@ class VideosRepository {
       required bool readsRestInBackground,
     }) async {
       final response = await _fetchRecommendationsPage(
+        sessionTopics: sessionTopics,
         pubkey: effectiveUserPubkey,
         limit: requestLimit,
         cursor: pageCursor,
@@ -8462,12 +8466,14 @@ class VideosRepository {
     required List<String> preferredLanguages,
     required String? viewerCountry,
     String? seedVideoId,
+    String? sessionTopics,
   }) => _funnelcakeApiClient!.getRecommendations(
     pubkey: pubkey,
     limit: limit,
     cursor: cursor,
     seed: seed,
     seedVideoId: seedVideoId,
+    sessionTopics: sessionTopics,
     preferredLanguages: preferredLanguages,
     viewerCountry: viewerCountry,
   );
