@@ -625,10 +625,15 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
   }
 
   void _openMenu() {
+    final pubkey = widget.pubkey;
     final profile = context.read<OtherProfileBloc>();
+    final offersForYou =
+        ref.read(canTargetUserProvider(pubkey)) &&
+        !ref.read(profileVanishedProvider(pubkey));
     context.read<ProfileCardPagesCubit>().menuOpened(
       isFollowing: profile.isFollowing,
       isBlocked: profile.isBlocked,
+      forYouCreator: offersForYou ? pubkey : null,
     );
   }
 
@@ -780,9 +785,6 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
       child: SingleChildScrollView(
         child: _GrowingCard(
           child: ProfileCardPages(
-            forYouCreator: canTarget && !isVanished && !isBlocked
-                ? pubkey
-                : null,
             card: card,
             displayName: displayName,
             onAction: (action) => runDetached(

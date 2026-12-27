@@ -13,13 +13,18 @@ class ProfileCardPagesCubit extends Cubit<ProfileCardPagesState> {
 
   /// Opens the More menu.
   ///
-  /// [isFollowing] and [isBlocked] hold for as long as the menu is open, so a
-  /// row does not change under the viewer's finger.
-  void menuOpened({required bool isFollowing, required bool isBlocked}) => emit(
+  /// [isFollowing], [isBlocked] and [forYouCreator] hold for as long as the menu
+  /// is open, so a row does not change under the viewer's finger.
+  void menuOpened({
+    required bool isFollowing,
+    required bool isBlocked,
+    String? forYouCreator,
+  }) => emit(
     ProfileCardPagesState(
       page: ProfileCardPage.menu,
       isFollowing: isFollowing,
       isBlocked: isBlocked,
+      forYouCreator: forYouCreator,
     ),
   );
 

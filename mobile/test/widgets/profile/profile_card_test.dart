@@ -8,6 +8,7 @@ import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -1385,6 +1386,34 @@ void main() {
         await tester.tap(back);
         await tester.pumpAndSettle();
         expect(blockRow, findsOneWidget);
+      });
+
+      testWidgets('keeps its rows in place while it is open', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        final canTarget = StateProvider((_) => true);
+        await openCard(
+          tester,
+          overrides: [
+            canTargetUserProvider(
+              _author,
+            ).overrideWith((ref) => ref.watch(canTarget)),
+          ],
+        );
+        await openMenu(tester);
+        final forYouRow = find.text(_l10n.profileShowLessForYou);
+        expect(forYouRow, findsOneWidget);
+        final blockRowPlace = tester.getTopLeft(blockRow);
+
+        // As when the person's own block list arrives and names the viewer.
+        ProviderScope.containerOf(
+          tester.element(blockRow),
+        ).read(canTarget.notifier).state = false;
+        await tester.pumpAndSettle();
+
+        expect(forYouRow, findsOneWidget);
+        expect(tester.getTopLeft(blockRow), blockRowPlace);
       });
 
       testWidgets('swiping the menu up opens nothing', (tester) async {
