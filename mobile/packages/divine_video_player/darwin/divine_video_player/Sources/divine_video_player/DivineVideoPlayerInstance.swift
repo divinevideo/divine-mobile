@@ -1112,8 +1112,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             // fetching the file a second time. Only a clip the loop can stand
             // in for — whole, at full volume and normal speed, not HLS — and
             // only on a surface that loops a finished clip, which is what
-            // trimToCommonTrackEnd declares. isLooping cannot tell: the feed
-            // turns looping on only once the clip has loaded.
+            // trimToCommonTrackEnd declares. isLooping cannot tell: most
+            // callers turn looping on only once the clip has loaded.
             if clipsRaw.count == 1, startMs == 0, clipVol == 1.0, clipSpeed == 1.0,
                 trimToCommonTrackEnd,
                 url.pathExtension.lowercased() != "m3u8",
