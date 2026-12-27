@@ -10,6 +10,7 @@ import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
@@ -44,7 +45,7 @@ class LoopDeclickAudioSinkTest {
             .setEncoderDelay(1024)
             .build()
         sink.configure(AudioSink.AudioSinkConfig.Builder(format).build())
-        val priming = buffer(0)
+        val priming = buffer(123)
         assertTrue(sink.handleBuffer(priming, 0L, 1))
         assertFalse(priming.hasRemaining())
         assertTrue(timestamps.isEmpty())
@@ -53,18 +54,36 @@ class LoopDeclickAudioSinkTest {
     @Test
     fun `one whole buffer of priming before silence still fades the outgoing sound on drain`() {
         var lastSample = -1
+        val silence = buffer(0)
+        lateinit var held: ByteBuffer
         every { inner.handleBuffer(any(), any(), any()) } answers {
-            if (timestamps.isEmpty()) {
-                processor.queueEndOfStream()
-                val tail = processor.output
-                lastSample = tail.getShort(tail.limit() - 2).toInt()
+            val data = firstArg<ByteBuffer>()
+            when (timestamps.size) {
+                0 -> {
+                    held = data
+                    assertEquals(2048, data.remaining())
+                    assertEquals(123, data.short.toInt())
+                    processor.queueEndOfStream()
+                    val tail = processor.output
+                    lastSample = tail.getShort(tail.limit() - 2).toInt()
+                }
+                1 -> {
+                    assertSame(held, data)
+                    assertEquals(2, data.position())
+                }
+                else -> assertSame(silence, data)
             }
             timestamps.add(secondArg())
-            timestamps.size > 1
+            if (timestamps.size == 1) {
+                false
+            } else {
+                data.position(data.limit())
+                true
+            }
         }
         startJoin()
-        val silence = buffer(0)
         assertFalse(sink.handleBuffer(silence, 23_220L, 1))
+        assertEquals(0, silence.position())
         assertTrue(sink.handleBuffer(silence, 23_220L, 1))
         assertEquals(listOf(0L, 0L, 23_220L), timestamps)
         assertEquals(0, lastSample)
