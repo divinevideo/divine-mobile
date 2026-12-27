@@ -386,16 +386,21 @@ class AccountStateRepository {
       ..removeAll(read.moreRelays.map(key))
       ..removeAll(read.cappedWithoutEvents.map(key));
     final configured = _client.configuredRelays.map(key).toSet();
-    // Push delivery can use the primary answer, but a replacement snapshot
-    // must also preserve choices held only by a secondary relay.
-    final allAnswered =
-        configured.isNotEmpty && answered.containsAll(configured);
+    final hasAccount = configured.contains(key(primary))
+        ? answered.contains(key(primary))
+        : configured.isNotEmpty && answered.containsAll(configured);
+    // Keep blocking replacement snapshots when a connected relay withheld
+    // events or failed to finish the read, without letting an unreachable
+    // secondary relay stall all preference sync. An offline relay keeps its
+    // own copy until it comes back online and merges by per-field timestamp.
+    final withheld =
+        read.authRestrictedRelays.isNotEmpty ||
+        read.moreRelays.isNotEmpty ||
+        read.cappedWithoutEvents.isNotEmpty;
     return (
       events: read.events,
-      isComplete: read.isComplete && allAnswered,
-      hasAccount: configured.contains(key(primary))
-          ? answered.contains(key(primary))
-          : allAnswered,
+      isComplete: read.isComplete && hasAccount && !withheld,
+      hasAccount: hasAccount,
     );
   }
 

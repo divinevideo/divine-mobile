@@ -959,17 +959,28 @@ void main() {
       }
 
       for (final MapEntry(key: reason, value: read) in const {
-        'offline': QueryResult(
-          events: [],
-          endedBy: QueryEnd.complete,
-          answeredRelays: [primary],
-          unsentNetworkRelayCount: 1,
-        ),
         'withholding events': QueryResult(
           events: [],
           endedBy: QueryEnd.complete,
           answeredRelays: [primary, other],
           authRestrictedRelays: [other],
+        ),
+        'reporting more events': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary, other],
+          moreRelays: [other],
+        ),
+        'capped without events': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary, other],
+          cappedWithoutEvents: [other],
+        ),
+        'failing to finish a read it took': QueryResult(
+          events: [],
+          endedBy: QueryEnd.deadline,
+          answeredRelays: [primary],
         ),
       }.entries) {
         test('the primary unlocks push but cannot replace the account while '
@@ -996,6 +1007,24 @@ void main() {
           expect(phone.hasPendingChanges, isFalse);
         });
       }
+
+      test('publishes to the primary relay while an unreachable secondary '
+          'never took the read', () async {
+        answer = const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary],
+          unsentNetworkRelayCount: 1,
+        );
+        final phone = device(primaryRelayUrl: primary);
+        await phone.seed({'choice': false});
+
+        await phone.synchronize();
+
+        expect(phone.hasReadAccount, isTrue);
+        expect(relay, hasLength(1));
+        expect(phone.hasPendingChanges, isFalse);
+      });
 
       test('an auth-restricted first read retries without replacing the '
           'account with a local edit', () {

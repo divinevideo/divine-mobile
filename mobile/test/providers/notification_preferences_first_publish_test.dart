@@ -71,6 +71,7 @@ class _Relays {
       StreamController<Map<String, RelayConnectionStatus>>.broadcast();
   Completer<void>? _held;
   bool divineAnswers = true;
+  bool otherOnline = true;
 
   Stream<Map<String, RelayConnectionStatus>> get statuses => _statuses.stream;
 
@@ -79,7 +80,11 @@ class _Relays {
     return QueryResult(
       events: divineAnswers ? _matching(filters) : const [],
       endedBy: divineAnswers ? QueryEnd.complete : QueryEnd.deadline,
-      answeredRelays: [if (divineAnswers) _divineRelay, _otherRelay],
+      answeredRelays: [
+        if (divineAnswers) _divineRelay,
+        if (otherOnline) _otherRelay,
+      ],
+      unsentNetworkRelayCount: otherOnline ? 0 : 1,
     );
   }
 
@@ -610,6 +615,25 @@ void main() {
       relays.release();
       await _settle();
       expect(await device.takeSentKinds(), [_defaults.toKindsList()]);
+    });
+
+    test('syncs a changed setting to the next device while a secondary relay '
+        'is unreachable', () async {
+      relays.otherOnline = false;
+      final firstDevice = newDevice();
+      await firstDevice.launch();
+      expect(await firstDevice.takeSentKinds(), [_defaults.toKindsList()]);
+
+      await firstDevice.settings.updatePreference(
+        NotificationPreference.likesEnabled,
+        false,
+      );
+      await _settle();
+      expect(await firstDevice.takeSentKinds(), [_likesOff.toKindsList()]);
+
+      final secondDevice = newDevice();
+      await secondDevice.launch();
+      expect(await secondDevice.takeSentKinds(), [_likesOff.toKindsList()]);
     });
   });
 
