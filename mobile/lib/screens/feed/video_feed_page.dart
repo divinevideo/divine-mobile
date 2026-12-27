@@ -293,9 +293,6 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   late int _currentIndex;
 
   final _feedVideosKey = GlobalKey<FeedVideosState>();
-
-  // Automatic refreshes can unmount the player while the new page loads.
-  final _playbackBudget = FeedPlaybackBudget();
   int? _pendingTuningAutoAdvanceIndex;
 
   /// Feed-scoped Auto playback state. Owned by this state so tests can drive
@@ -528,10 +525,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     }) => DesktopStage(
       key: ValueKey(viewer),
       suspended: suspended,
-      topBar: DesktopStageTopBar(
-        onInteraction: _playbackBudget.recordInteraction,
-      ),
-      onInteraction: _playbackBudget.recordInteraction,
+      topBar: const DesktopStageTopBar(),
       onPreviousVideo: canPage
           ? () => _feedVideosKey.currentState?.showPreviousVideo()
           : null,
@@ -609,7 +603,6 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                 listenWhen: (previous, current) =>
                     previous.source != current.source,
                 listener: (_, state) {
-                  _playbackBudget.reset();
                   _isPeopleCardVisible = false;
                   if (state.source.type == VideoFeedSourceType.following &&
                       ref.read(
@@ -785,7 +778,6 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     ),
                     builder: (context, peopleSlot) => FeedVideos(
                       key: _feedVideosKey,
-                      playbackBudget: _playbackBudget,
                       interstitialIndex: peopleSlot.index,
                       interstitialBuilder: peopleSlot.builder,
                       onInterstitialChanged: (visible) {
@@ -863,9 +855,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     child: Stack(
                       children: [
                         feedVideos(staged: false),
-                        FeedModeSwitch(
-                          onInteraction: _playbackBudget.recordInteraction,
-                        ),
+                        const FeedModeSwitch(),
                       ],
                     ),
                   ),
@@ -943,7 +933,6 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   /// closes without matching and [Stream.firstWhere] returns the bloc's
   /// last known state via `orElse`.
   Future<VideoFeedStatus> _refreshFeed(BuildContext context) async {
-    _playbackBudget.reset();
     final bloc = context.read<VideoFeedBloc>();
     _currentIndex = 0;
     _pagePosition.value = 0;
