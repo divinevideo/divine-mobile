@@ -340,6 +340,7 @@ void main() {
             // A preloaded clip on iOS that has its first frame but too little
             // data to play.
             push(async, controller, at(PlaybackStatus.playing, 33));
+            push(async, controller, at(PlaybackStatus.playing, 33));
             push(async, controller, at(PlaybackStatus.buffering, 33));
             async.elapse(const Duration(milliseconds: 3700));
             push(async, controller, at(PlaybackStatus.playing, 33));
