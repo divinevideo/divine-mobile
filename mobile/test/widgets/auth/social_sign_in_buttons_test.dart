@@ -141,10 +141,32 @@ void main() {
           ),
         );
 
-        await pumpButtons(tester);
+        when(() => cubit.offersHostedSignIn).thenReturn(true);
+        await pumpButtons(tester, hosted: true);
+        await tester.pump();
 
+        expect(_button(tester, _l10n.authHostedOptions).isLoading, isFalse);
+        expect(_button(tester, _l10n.authHostedOptions).onPressed, isNull);
         expect(_button(tester, _l10n.authContinueWithGoogle).isLoading, isTrue);
         expect(_button(tester, _l10n.authContinueWithApple).onPressed, isNull);
+      });
+
+      testWidgets('only the hosted button spins during hosted sign-in', (
+        tester,
+      ) async {
+        when(() => cubit.state).thenReturn(
+          bothProviders.copyWith(status: SocialSignInStatus.inProgress),
+        );
+        when(() => cubit.offersHostedSignIn).thenReturn(true);
+        await pumpButtons(tester, hosted: true);
+        await tester.pump();
+
+        expect(_button(tester, _l10n.authHostedOptions).isLoading, isTrue);
+        expect(_button(tester, _l10n.authContinueWithApple).isLoading, isFalse);
+        expect(
+          _button(tester, _l10n.authContinueWithGoogle).isLoading,
+          isFalse,
+        );
       });
 
       testWidgets('no taps while another sign-in on the screen runs', (

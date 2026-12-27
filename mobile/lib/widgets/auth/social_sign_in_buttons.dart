@@ -155,7 +155,7 @@ class SocialSignInButtons extends ConsumerWidget {
                       ? context.l10n.authHostedOptions
                       : context.l10n.authContinueWithGoogleOrApple,
                   semanticIdentifier: SemanticIds.authHostedSignInButton,
-                  isLoading: state.isBusy,
+                  isLoading: state.isBusy && state.activeProvider == null,
                   onPressed: enabled && !state.isBusy
                       ? cubit.signInHosted
                       : null,

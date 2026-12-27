@@ -159,6 +159,31 @@ void main() {
         },
       );
 
+      test('hosted sign-in clears the last native provider', () async {
+        final mobile = buildCubit(hosted: hosted);
+        addTearDown(mobile.close);
+        when(
+          () => repository.signIn(
+            SocialProvider.apple,
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenThrow(
+          const SocialIdentityException(
+            SocialProvider.apple,
+            SocialIdentityFailure.cancelled,
+          ),
+        );
+        await mobile.signIn(SocialProvider.apple);
+        expect(mobile.state.status, SocialSignInStatus.idle);
+
+        final pending = mobile.signInHosted();
+        expect(mobile.state.isBusy, isTrue);
+        expect(mobile.state.activeProvider, isNull);
+        expect(mobile.state.availableProviders, contains(SocialProvider.apple));
+        reply.complete(null);
+        await pending;
+      });
+
       test('closing the chooser re-enables other sign-in options', () async {
         reply.complete(null);
         await cubit.signInHosted();
