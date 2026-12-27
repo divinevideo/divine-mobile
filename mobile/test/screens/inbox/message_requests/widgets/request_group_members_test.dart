@@ -164,7 +164,7 @@ void main() {
 
       // #10151: a room's members are whoever its author listed, so the
       // moderation account is listed by its own name but never as Divine.
-      testWidgets('the moderation account without the wordmark or a handle', (
+      testWidgets('the moderation account without the mark or a handle', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -201,7 +201,8 @@ void main() {
         expect(
           find.byWidgetPredicate(
             (widget) =>
-                widget is DivineIcon && widget.icon == DivineIconName.logo,
+                widget is DivineIcon &&
+                widget.icon == DivineIconName.divineMark,
           ),
           findsNothing,
         );

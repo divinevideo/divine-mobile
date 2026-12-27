@@ -18,10 +18,12 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/inbox/widgets/conversation_tile.dart';
 import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
+import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
+import '../../../helpers/contrast.dart';
 import '../../../helpers/retired_key_custody.dart';
 import '../../../helpers/test_provider_overrides.dart';
 
@@ -1319,9 +1321,10 @@ void main() {
         description: 'closed-thread lock',
       );
 
-      Finder wordmarkFinder() => find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.logo,
-        description: 'bundled Divine wordmark',
+      Finder moderationMarkFinder() => find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+        description: 'bundled Divine mark',
       );
 
       Future<void> pumpTileFor(
@@ -1374,10 +1377,10 @@ void main() {
         );
 
         expect(find.byType(VineCachedImage), findsOneWidget);
-        expect(wordmarkFinder(), findsNothing);
+        expect(moderationMarkFinder(), findsNothing);
       });
 
-      testWidgets('the moderation account renders the bundled wordmark instead '
+      testWidgets('the moderation account renders the bundled mark instead '
           'of its kind-0 picture', (tester) async {
         // divine-logo.svg colours itself through a <style> block that
         // flutter_svg's parser discards, so the account's own picture paints
@@ -1388,12 +1391,30 @@ void main() {
           picture: 'https://divine.video/divine-logo.svg',
         );
 
-        expect(wordmarkFinder(), findsOneWidget);
+        expect(moderationMarkFinder(), findsOneWidget);
         expect(find.byType(VineCachedImage), findsNothing);
-        // The wordmark is 3.8:1. Contain would letterbox the whole lockup
-        // into an illegible sliver; cover crops it to the middle "Vi", which
-        // is how divine-web frames the same artwork.
-        expect(tester.widget<DivineIcon>(wordmarkFinder()).fit, BoxFit.cover);
+        final emblem = tester.widget<DivineIcon>(moderationMarkFinder());
+        expect(emblem.color, VineTheme.onPrimaryButton);
+        // UserAvatar paints nothing behind fixed artwork, so the avatar's own
+        // fill is all that keeps the dark mark visible on a dark inbox.
+        final fill = tester.widget<ColoredBox>(
+          find.descendant(
+            of: find.byType(ModerationAvatar),
+            matching: find.byType(ColoredBox),
+          ),
+        );
+        expect(
+          contrastRatio(emblem.color!, fill.color),
+          greaterThanOrEqualTo(3),
+        );
+        // A square avatar would crop the 3.8:1 wordmark to its middle.
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIcon && widget.icon == DivineIconName.logo,
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('a retired moderation pubkey is covered too', (tester) async {
@@ -1401,7 +1422,7 @@ void main() {
         // pubkey, and it is the same team on the other end of it.
         await pumpTileFor(tester, kLegacyModerationPubkeys.first);
 
-        expect(wordmarkFinder(), findsOneWidget);
+        expect(moderationMarkFinder(), findsOneWidget);
       });
 
       // The cases above stub a kind-0 that already carries the right name, so
@@ -1456,7 +1477,7 @@ void main() {
 
           expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
           expect(find.text(l10n.dmRetiredThreadClosedTitle), findsOneWidget);
-          // Without the override this row rendered Divine's own wordmark
+          // Without the override this row rendered Divine's own mark
           // beside a generated "Adjective Animal N" stranger.
           expect(
             find.text(UserProfile.defaultDisplayNameFor(retired)),
@@ -1467,7 +1488,7 @@ void main() {
         testWidgets('a retired thread is marked closed, not previewed', (
           tester,
         ) async {
-          // Name and wordmark are deliberately identical to the live pinned
+          // Name and mark are deliberately identical to the live pinned
           // support row, so the closed sentence used to be the only thing
           // separating them — rendered in the preview's own slot, font and
           // colour, which reads as "the last thing they said" rather than as
@@ -1604,15 +1625,16 @@ void main() {
     });
 
     // Official branding follows recorded custody (#9963): a retired key keeps
-    // Divine's name and wordmark only while nobody can sign as it. The
+    // Divine's name and mark only while nobody can sign as it. The
     // closed-thread treatment is a safety behavior and holds for every custody.
     group('a retired moderation key, by recorded custody (#9963)', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
       final retired = shippedRetiredKey;
 
-      Finder wordmarkFinder() => find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.logo,
-        description: 'bundled Divine wordmark',
+      Finder moderationMarkFinder() => find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+        description: 'bundled Divine mark',
       );
 
       Finder lockFinder() => find.byWidgetPredicate(
@@ -1660,19 +1682,19 @@ void main() {
       }
 
       for (final custody in keptCustodies) {
-        testWidgets("${custody.name}: keeps Divine's name and wordmark", (
+        testWidgets("${custody.name}: keeps Divine's name and mark", (
           tester,
         ) async {
           await pumpTileFor(tester, custody);
 
           expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
-          expect(wordmarkFinder(), findsOneWidget);
+          expect(moderationMarkFinder(), findsOneWidget);
           expect(find.text(l10n.dmFormerModerationAccountName), findsNothing);
         });
       }
 
       for (final custody in withdrawnCustodies) {
-        testWidgets('${custody.name}: neutral label, no wordmark, no picture', (
+        testWidgets('${custody.name}: neutral label, no mark, no picture', (
           tester,
         ) async {
           await pumpTileFor(tester, custody);
@@ -1680,7 +1702,7 @@ void main() {
           expect(find.text(l10n.dmFormerModerationAccountName), findsOneWidget);
           expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
           expect(find.text('Looks Official'), findsNothing);
-          expect(wordmarkFinder(), findsNothing);
+          expect(moderationMarkFinder(), findsNothing);
           expect(find.byType(VineCachedImage), findsNothing);
         });
       }

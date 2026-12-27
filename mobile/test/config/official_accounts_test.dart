@@ -180,7 +180,7 @@ void main() {
     });
 
     // Official branding follows recorded custody (#9963): a retired key keeps
-    // Divine's name and wordmark only while nobody can sign as it. Synthetic
+    // Divine's name and brand mark only while nobody can sign as it. Synthetic
     // full-length keys, one per custody state, so each branch is exercised
     // regardless of what the shipped register happens to hold.
     group('moderationPresentationOf', () {
