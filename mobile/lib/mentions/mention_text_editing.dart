@@ -25,10 +25,11 @@ bool _isCharacterBoundary(String text, int cursor) =>
 
 /// The mention being typed immediately before [cursor], without the `@`.
 ///
-/// Returns null when the caret is not inside a mention. A query is active from
-/// the nearest `@` before the caret up to the caret itself, and ends at the
-/// first space or newline — the same rule the comment composer has always
-/// used, so a token like `OG-AB` or `st.allison` stays one query.
+/// Returns null when the caret splits a character or is not inside a mention.
+/// A query is active from the nearest `@` before the caret up to the caret
+/// itself, and ends at the first space or newline — the same rule the comment
+/// composer has always used, so a token like `OG-AB` or `st.allison` stays one
+/// query.
 String? activeMentionQuery(String text, int cursor) {
   if (!_isCharacterBoundary(text, cursor)) return null;
 
@@ -44,7 +45,8 @@ String? activeMentionQuery(String text, int cursor) {
 
 /// Replaces the mention being typed before [cursor] with `@display `.
 ///
-/// Returns null when there is no `@` before the caret to replace.
+/// Returns null when the caret splits a character or has no `@` before it to
+/// replace.
 MentionInsertion? applyMentionSelection({
   required String text,
   required int cursor,
