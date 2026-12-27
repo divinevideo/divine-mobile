@@ -3330,7 +3330,7 @@
   },
   "authContinueWithNostr": "Continue with Nostr",
   "@authContinueWithNostr": {
-    "description": "Welcome button and sign-in heading for people using an existing Nostr identity"
+    "description": "Sign-in heading for people using an existing Nostr identity"
   },
   "authSocialSignInUnavailable": "This sign-in option isn't available on this device.",
   "@authSocialSignInUnavailable": {

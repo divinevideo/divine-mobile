@@ -170,6 +170,22 @@ void main() {
         ('Import Nostr key', 'Key Import'),
         ('Connect with a signer app', 'Nostr Connect'),
       ]) {
+        testWidgets('opens $destination from existing-account sign-in', (
+          tester,
+        ) async {
+          await tester.pumpWidget(createTestWidget());
+          await tester.pumpAndSettle();
+
+          expect(find.byType(DivineAuthTextField), findsNWidgets(2));
+          final button = find.widgetWithText(DivineButton, label);
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+
+          expect(find.text(destination), findsOneWidget);
+        });
+
         testWidgets('opens $destination directly from Nostr sign-in', (
           tester,
         ) async {
@@ -324,26 +340,6 @@ void main() {
 
         expect(
           find.widgetWithText(DivineButton, 'Contact support'),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('displays Import Nostr key button', (tester) async {
-        await tester.pumpWidget(createTestWidget());
-        await tester.pumpAndSettle();
-
-        expect(
-          find.widgetWithText(DivineButton, 'Import Nostr key'),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('displays Connect with a signer app button', (tester) async {
-        await tester.pumpWidget(createTestWidget());
-        await tester.pumpAndSettle();
-
-        expect(
-          find.widgetWithText(DivineButton, 'Connect with a signer app'),
           findsOneWidget,
         );
       });
