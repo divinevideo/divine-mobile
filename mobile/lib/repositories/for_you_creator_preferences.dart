@@ -4,6 +4,15 @@
 import 'package:models/models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// The platform refused to store a For You choice, for example because the disk
+/// is full. An expected failure, not a bug.
+class ForYouCreatorSaveException implements Exception {
+  const ForYouCreatorSaveException();
+
+  @override
+  String toString() => 'ForYouCreatorSaveException: the choice was not saved';
+}
+
 class ForYouCreatorPreferences {
   const ForYouCreatorPreferences(this._prefs, this._viewer);
 
@@ -20,8 +29,17 @@ class ForYouCreatorPreferences {
 
   bool contains(String creator) => _creators.contains(creator);
 
-  Future<bool> setReduced(String creator, {required bool reduced}) async {
-    if (_viewer.isEmpty || creator.isEmpty || creator == _viewer) return false;
+  /// Shows fewer videos of [creator] on new For You pages, or all of them again.
+  ///
+  /// Throws, and keeps the previous choice:
+  ///
+  /// * [ForYouCreatorSaveException] if the platform refuses the write.
+  /// * The platform's own error if the write fails.
+  /// * [ArgumentError] if there is no viewer or [creator] is the viewer.
+  Future<void> setReduced(String creator, {required bool reduced}) async {
+    if (_viewer.isEmpty || creator.isEmpty || creator == _viewer) {
+      throw ArgumentError('A viewer can only choose another account');
+    }
     final wasReduced = contains(creator);
     var saved = false;
     try {
@@ -29,7 +47,7 @@ class ForYouCreatorPreferences {
     } finally {
       if (!saved) await _putBack(creator, reduced: wasReduced);
     }
-    return saved;
+    if (!saved) throw const ForYouCreatorSaveException();
   }
 
   Future<bool> _write(String creator, {required bool reduced}) {

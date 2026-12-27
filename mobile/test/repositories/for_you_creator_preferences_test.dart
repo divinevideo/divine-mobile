@@ -69,11 +69,14 @@ void main() {
         await preferences.setReduced(creator, reduced: true);
         store.writeToDisk = () => false;
 
-        expect(
-          await preferences.setReduced(otherCreator, reduced: true),
-          isFalse,
+        await expectLater(
+          preferences.setReduced(otherCreator, reduced: true),
+          throwsA(isA<ForYouCreatorSaveException>()),
         );
-        expect(await preferences.setReduced(creator, reduced: false), isFalse);
+        await expectLater(
+          preferences.setReduced(creator, reduced: false),
+          throwsA(isA<ForYouCreatorSaveException>()),
+        );
 
         expect(preferences.contains(otherCreator), isFalse);
         expect(preferences.contains(creator), isTrue);
@@ -106,7 +109,10 @@ void main() {
         store
           ..writeToDisk = (() => false)
           ..slowRead = Completer<void>();
-        final refused = preferences.setReduced(creator, reduced: true);
+        final refused = expectLater(
+          preferences.setReduced(creator, reduced: true),
+          throwsA(isA<ForYouCreatorSaveException>()),
+        );
         await pumpEventQueue();
 
         store.writeToDisk = () => true;
@@ -115,6 +121,15 @@ void main() {
         await refused;
 
         expect(prefs.getBool('another_setting'), isTrue);
+      });
+
+      test("rejects the viewer's own videos", () async {
+        await expectLater(
+          preferences.setReduced(viewer, reduced: true),
+          throwsArgumentError,
+        );
+
+        expect(preferences.contains(viewer), isFalse);
       });
     });
   });

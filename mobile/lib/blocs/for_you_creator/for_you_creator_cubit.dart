@@ -23,16 +23,12 @@ class ForYouCreatorCubit extends Cubit<ForYouCreatorState>
     if (state.saving || isClosed) return;
     final previous = state.reduced;
     emit((reduced: previous, saving: true, failed: false));
-    var saved = false;
     try {
-      saved = await _preferences.setReduced(_creator, reduced: !previous);
+      await _preferences.setReduced(_creator, reduced: !previous);
+      emitIfOpen((reduced: !previous, saving: false, failed: false));
     } on Object catch (error, stackTrace) {
-      if (!isClosed) addError(error, stackTrace);
+      addError(error, stackTrace);
+      emitIfOpen((reduced: previous, saving: false, failed: true));
     }
-    emitIfOpen((
-      reduced: saved ? !previous : previous,
-      saving: false,
-      failed: !saved,
-    ));
   }
 }
