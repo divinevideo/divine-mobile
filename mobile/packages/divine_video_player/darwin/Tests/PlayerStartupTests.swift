@@ -62,6 +62,11 @@ enum PlayerStartupTests {
             ((instance.getPlayer() as? AVQueuePlayer)?.items().count ?? 0) > 1,
             "looping set before setClips should queue the clip's next laps"
         )
+        let lapEnd = try? await instance.getPlayer()?.currentItem?.asset.load(.duration).seconds
+        precondition(
+            abs((lapEnd ?? 0) - 1) < 0.01,
+            "a lap should end with the shorter track, got \(String(describing: lapEnd)) s"
+        )
         precondition(
             abs((instance.debugPlayerVolume ?? -1) - 0.25) < 0.001,
             "pre-setClips volume should be applied to the created player, got \(String(describing: instance.debugPlayerVolume))"
@@ -139,10 +144,12 @@ enum PlayerStartupTests {
             formatDescriptionOut: &formatDesc
         ) == noErr)
 
+        // Longer than the 1 s picture, so the lap has to be trimmed.
+        let audioSamples = 48_000
         var offset = 0
-        while offset < 44100 {
+        while offset < audioSamples {
             while !audioInput.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.001) }
-            let count = min(1024, 44100 - offset)
+            let count = min(1024, audioSamples - offset)
             let byteLen = count * 2
             var blockBuf: CMBlockBuffer?
             precondition(CMBlockBufferCreateWithMemoryBlock(
