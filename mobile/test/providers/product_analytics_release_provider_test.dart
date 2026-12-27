@@ -104,7 +104,8 @@ void main() {
         final authService = _MockAuthService();
         final queue = _MockProductEventQueue();
         final viewPublisher = _MockViewEventPublisher();
-        final authStates = StreamController<AuthState>();
+        // AuthService broadcasts to both identity and account policy listeners.
+        final authStates = StreamController<AuthState>.broadcast();
         Future<void> Function()? beforeTeardown;
         String? currentPubkey;
 

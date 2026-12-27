@@ -140,6 +140,9 @@ void main() {
         Stream<void>? warmupProgress,
         SharedPreferences? preferences,
         String? viewer,
+        int openingPercent = 0,
+        bool allowed = true,
+        void Function(bool)? recordOpening,
       }) => VideoFeedBloc(
         videosRepository: videosRepository,
         followRepository: followRepository,
@@ -151,9 +154,79 @@ void main() {
         isStarterClassic: isStarterClassic,
         classicSession: classicSession,
         classicsWarmupProgress: warmupProgress,
+        openingPercent: openingPercent,
+        allowOpening: () => allowed,
+        recordOpening: recordOpening,
         sharedPreferences: preferences,
         userPubkey: viewer,
       );
+
+      for (final allowed in [false, true]) {
+        test('automatic opening respects eligibility ($allowed)', () async {
+          final viewer = _id(10);
+          final preferences = await SharedPreferences.getInstance();
+          await ClassicsWarmup.enroll(preferences, viewer);
+          final assignments = <bool>[];
+          final bloc = buildBloc(
+            viewer: viewer,
+            preferences: preferences,
+            allowed: allowed,
+            openingPercent: 5,
+            recordOpening: assignments.add,
+          );
+          addTearDown(bloc.close);
+          bloc.add(const VideoFeedStarted());
+          await pumpEventQueue();
+          expect(
+            bloc.state.source.mode,
+            allowed ? FeedMode.forYou : FeedMode.classic,
+          );
+          expect(assignments, allowed ? [true] : isEmpty);
+          expect(ClassicsWarmup.startsInClassics(preferences, viewer), isTrue);
+        });
+      }
+
+      test('a saved Classics choice always wins', () async {
+        final viewer = _id(10);
+        final preferences = await SharedPreferences.getInstance();
+        await ClassicsWarmup.enroll(preferences, viewer);
+        await preferences.setString(
+          '${legacyHomeFeedModeKey}_$viewer',
+          FeedMode.classic.name,
+        );
+        final assignments = <bool>[];
+        final bloc = buildBloc(
+          viewer: viewer,
+          preferences: preferences,
+          openingPercent: 5,
+          recordOpening: assignments.add,
+        );
+        addTearDown(bloc.close);
+        bloc.add(const VideoFeedStarted());
+        await pumpEventQueue();
+        expect(bloc.state.source.mode, FeedMode.classic);
+        expect(assignments, isEmpty);
+      });
+
+      test('forced Classics never joins the opening experiment', () async {
+        final viewer = _id(10);
+        final preferences = await SharedPreferences.getInstance();
+        await ClassicsWarmup.enroll(preferences, viewer);
+        final assignments = <bool>[];
+        final bloc = buildBloc(
+          viewer: viewer,
+          preferences: preferences,
+          openingPercent: 5,
+          recordOpening: assignments.add,
+        );
+        addTearDown(bloc.close);
+        bloc.add(
+          const VideoFeedStarted(mode: FeedMode.classic, forceMode: true),
+        );
+        await pumpEventQueue();
+        expect(bloc.state.source.mode, FeedMode.classic);
+        expect(assignments, isEmpty);
+      });
 
       test(
         'filters watched tutorial revisions from the archive resume window',

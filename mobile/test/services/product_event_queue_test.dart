@@ -129,6 +129,26 @@ void main() {
       expect(row.ownerPubkey, isNull);
     });
 
+    test('withdrawal while claiming a batch stops delivery', () async {
+      when(
+        () => dao.getRetryable(
+          now: any(named: 'now'),
+          limit: any(named: 'limit'),
+          ownerPubkey: any(named: 'ownerPubkey'),
+        ),
+      ).thenAnswer((_) async => [_row('claimed')]);
+      when(() => dao.markPublishing('claimed')).thenAnswer((_) async {
+        queue
+          ..setSendingEnabled(false)
+          ..setSendingEnabled(true);
+        return true;
+      });
+      when(() => dao.deleteById('claimed')).thenAnswer((_) async => 1);
+      await queue.flush();
+      verifyNever(() => client.publishAnonymousBatch(any()));
+      verify(() => dao.deleteById('claimed')).called(1);
+    });
+
     test('does not read or send while delivery is disabled', () async {
       queue.setSendingEnabled(false);
 

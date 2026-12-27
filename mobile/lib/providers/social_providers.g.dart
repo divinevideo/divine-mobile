@@ -400,7 +400,7 @@ final class AnalyticsServiceProvider
   }
 }
 
-String _$analyticsServiceHash() => r'620c5b41bade8ba775e5bef6bdab953a5a87c8f9';
+String _$analyticsServiceHash() => r'ce097c0cfeaa693a1c480c8e9a6eded5eef5de61';
 
 /// Draft storage service for persisting vine drafts
 

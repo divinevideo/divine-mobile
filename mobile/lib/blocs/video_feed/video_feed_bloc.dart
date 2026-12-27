@@ -17,6 +17,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_feed/home_feed_cache.dart';
 import 'package:openvine/blocs/video_feed/home_feed_resume_manager.dart';
+import 'package:openvine/blocs/video_feed/opening_feed.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/for_you_creator_preferences.dart';
@@ -67,6 +68,10 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     ClassicFeedPageDecorator? decorateClassicPage,
     bool Function(VideoEvent)? isStarterClassic,
     Stream<void>? classicsWarmupProgress,
+    int openingPercent = 0,
+    bool Function()? allowOpening,
+    Stream<ClassicFeedFeedback> Function()? openingFeedback,
+    void Function(bool treatment)? recordOpening,
     ClassicFeedSession? Function()? createClassicSession,
     Stream<bool>? adaptiveClassicsEnabledStream,
     bool Function()? isAdaptiveClassicsAllowed,
@@ -109,6 +114,10 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
        _peopleListsRepository = peopleListsRepository,
        _profileRepository = profileRepository,
        _blocklistRepository = contentBlocklistRepository,
+       _openingPercent = openingPercent,
+       _allowOpening = allowOpening,
+       _openingFeedback = openingFeedback,
+       _recordOpening = recordOpening,
        _userPubkey = userPubkey,
        _sharedPreferences = sharedPreferences,
        _serveCachedHomeFeed = serveCachedHomeFeed,
@@ -133,6 +142,30 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
        ),
        super(const VideoFeedBlocState()) {
     on<VideoFeedStarted>(_onStarted);
+    on<_OpeningFeedback>((event, emit) {
+      if (!_openingActive ||
+          !_isVisible ||
+          state.source.type != VideoFeedSourceType.forYou ||
+          state.currentIndex >= 9 ||
+          event.revision != state.feedSessionRevision) {
+        return;
+      }
+      final index = state.currentIndex;
+      final id = event.interaction.videoId;
+      if (state.videos.elementAtOrNull(index)?.id != id &&
+          (index == 0 || state.videos.elementAtOrNull(index - 1)?.id != id)) {
+        return;
+      }
+      emit(
+        state.copyWith(
+          videos: _mixOpening(
+            state.videos,
+            first: index + 2,
+            feedback: event.interaction,
+          ),
+        ),
+      );
+    });
     on<_VideoFeedClassicsWarmupProgressed>(_onClassicsWarmupProgressed);
     _classicsWarmupSubscription = classicsWarmupProgress?.listen((_) {
       addIfOpen(const _VideoFeedClassicsWarmupProgressed());
@@ -460,6 +493,36 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   final ProfileRepository? _profileRepository;
   final _pendingCreatorProfilePubkeys = <String>{};
   final ContentBlocklistRepository? _blocklistRepository;
+  final int _openingPercent;
+  final bool Function()? _allowOpening;
+  final Stream<ClassicFeedFeedback> Function()? _openingFeedback;
+  final void Function(bool treatment)? _recordOpening;
+  StreamSubscription<ClassicFeedFeedback>? _openingSubscription;
+  bool _mixedOpening = false;
+
+  bool get _openingActive =>
+      _mixedOpening &&
+      (_allowOpening?.call() ?? false) &&
+      ClassicsWarmup.startsInClassics(_sharedPreferences, _userPubkey);
+
+  List<VideoEvent> _mixOpening(
+    List<VideoEvent> videos, {
+    int first = 0,
+    ClassicFeedInteraction? feedback,
+  }) {
+    final preferences = ForYouCreatorPreferences(
+      _sharedPreferences!,
+      _userPubkey!,
+    );
+    return openingFeed(
+      videos,
+      nowSeconds: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      reduced: preferences.contains,
+      first: first,
+      feedback: feedback,
+    );
+  }
+
   final String? _userPubkey;
   final SharedPreferences? _sharedPreferences;
   late final StreamSubscription<void>? _classicsWarmupSubscription;
@@ -806,6 +869,29 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       }
       break;
     }
+    // Only the automatic Classics warmup is eligible. A saved source or a
+    // forced route always wins, including an explicit choice of Classics.
+    _mixedOpening = false;
+    if (!event.forceMode &&
+        event.mode == FeedMode.forYou &&
+        source.type == VideoFeedSourceType.classic &&
+        _modePreferences._savedScopedValue == null &&
+        ClassicsWarmup.startsInClassics(_sharedPreferences, _userPubkey) &&
+        (_allowOpening?.call() ?? false)) {
+      final treatment = openingTreatment(_userPubkey, _openingPercent);
+      if (treatment != null) {
+        _recordOpening?.call(treatment);
+        if (treatment) {
+          source = const VideoFeedSource.forYou();
+          _mixedOpening = true;
+          _openingSubscription ??= _openingFeedback?.call().listen((feedback) {
+            if (feedback is ClassicFeedInteraction && _openingActive) {
+              addIfOpen(_OpeningFeedback(feedback, state.feedSessionRevision));
+            }
+          });
+        }
+      }
+    }
     _pendingRestoredPeopleList =
         !event.forceMode &&
             !mayPersist &&
@@ -1119,6 +1205,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       _unavailableIdsSubscription?.cancel(),
       ..._pendingRemovalCancellations,
       _adaptiveClassicsSubscription?.cancel(),
+      _openingSubscription?.cancel(),
       _classicsWarmupSubscription?.cancel(),
       _classicSessionSubscription?.cancel(),
       _classicSession?.dispose(),
@@ -1187,6 +1274,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     );
     _pendingRestoredPeopleList = null;
     _pendingRestoredCuratedList = null;
+    _mixedOpening = false;
     final selectionSequence = ++_sourceSelectionSequence;
     _activeSourceSelection = selectionSequence;
     try {
@@ -2490,6 +2578,12 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         );
       }
 
+      if (source.type == VideoFeedSourceType.forYou &&
+          _openingActive &&
+          !servedCache &&
+          !preserveCurrentVideo) {
+        validVideos = _mixOpening(validVideos);
+      }
       _lastRefreshedAt = DateTime.now();
 
       // Keep the active video + one lookahead from the served cache and

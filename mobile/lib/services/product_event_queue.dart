@@ -61,7 +61,12 @@ class ProductEventQueue {
   bool _isFlushing = false;
   bool _sendingEnabled;
 
-  void setSendingEnabled(bool enabled) => _sendingEnabled = enabled;
+  int _generation = 0;
+
+  void setSendingEnabled(bool enabled) {
+    if (!enabled) _generation++;
+    _sendingEnabled = enabled;
+  }
 
   Future<void> enqueue(
     ProductAnalyticsV2Event event, {
@@ -107,11 +112,14 @@ class ProductEventQueue {
   }
 
   Future<void> _flushUnlocked() async {
+    final generation = _generation;
     await _prune();
-    await _flushOwner(null);
+    if (!_sendingEnabled || generation != _generation) return;
+    await _flushOwner(null, generation);
+    if (!_sendingEnabled || generation != _generation) return;
     final currentOwner = _currentOwnerPubkey?.call();
     if (currentOwner != null && currentOwner.isNotEmpty) {
-      await _flushOwner(currentOwner);
+      await _flushOwner(currentOwner, generation);
     }
   }
 
@@ -120,13 +128,13 @@ class ProductEventQueue {
     maxRecords: _retryConfig.maxRecords,
   );
 
-  Future<void> _flushOwner(String? ownerPubkey) async {
+  Future<void> _flushOwner(String? ownerPubkey, int generation) async {
     final rows = await _dao.getRetryable(
       now: _now(),
       limit: _retryConfig.batchSize,
       ownerPubkey: ownerPubkey,
     );
-    if (rows.isEmpty) return;
+    if (rows.isEmpty || !_sendingEnabled || generation != _generation) return;
 
     final claimed = <PendingProductEvent>[];
     for (final row in rows) {
@@ -162,6 +170,16 @@ class ProductEventQueue {
       await _dao.deleteById(row.id);
     }
     if (publishable.isEmpty) return;
+    // Consent or account eligibility can change while the DAO claims rows.
+    // Discard this batch across a boundary, even if delivery reopened.
+    if (!_sendingEnabled ||
+        generation != _generation ||
+        (ownerPubkey != null && _currentOwnerPubkey?.call() != ownerPubkey)) {
+      for (final row in publishable) {
+        await _dao.deleteById(row.id);
+      }
+      return;
+    }
 
     final result = ownerPubkey == null
         ? await _ingestClient.publishAnonymousBatch(events)

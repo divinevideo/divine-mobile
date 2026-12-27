@@ -765,6 +765,44 @@ void main() {
       },
     );
 
+    test('production needs both stored opt-in and current clearance', () async {
+      SharedPreferences.setMockInitialValues({});
+      final queue = _MockProductEventQueue();
+      when(() => queue.enqueue(any(), ownerPubkey: any(named: 'ownerPubkey')))
+          .thenAnswer((_) async {});
+      when(queue.clear).thenAnswer((_) async {});
+      analyticsService.dispose();
+      analyticsService = AnalyticsService(
+        backgroundActivityManager: BackgroundActivityManager(),
+        productEventQueue: queue,
+        requireProductOptIn: true,
+        productAnalyticsEnabled: true,
+        currentUserPubkey: () => 'a' * 64,
+      );
+      Future<String?> expose() => analyticsService.recordExperimentExposure(
+        experimentKey: 'new_account_opening',
+        variantKey: 'mixed',
+        assignmentSource: ProductAnalyticsV2AssignmentSource.client,
+      );
+      analyticsService.setProductAccountAllowed(allowed: true);
+      expect(await expose(), isNull);
+      await analyticsService.initialize();
+      expect(await expose(), isNull);
+      analyticsService.setProductAccountAllowed(allowed: false);
+      await analyticsService.setAnalyticsEnabled(true);
+      expect(await expose(), isNull);
+      analyticsService.setProductAccountAllowed(allowed: true);
+      expect(await expose(), isNotNull);
+      analyticsService.setProductAccountAllowed(allowed: false);
+      expect(await expose(), isNull);
+      await analyticsService.setAnalyticsEnabled(false);
+      analyticsService.setProductAccountAllowed(allowed: true);
+      expect(await expose(), isNull);
+      verify(() => queue.enqueue(any(), ownerPubkey: any(named: 'ownerPubkey')))
+          .called(1);
+      verify(() => queue.setSendingEnabled(true)).called(1);
+    });
+
     test('queues a private experiment assignment', () async {
       final queue = _MockProductEventQueue();
       when(

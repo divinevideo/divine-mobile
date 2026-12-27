@@ -33,6 +33,7 @@ import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/permissions_providers.dart';
 import 'package:openvine/providers/personal_event_cache_clear_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/provider_identity_stream.dart';
 import 'package:openvine/providers/relay_providers.dart';
@@ -667,7 +668,16 @@ AnalyticsService analyticsService(Ref ref) {
     environment: const String.fromEnvironment('DEFAULT_ENV'),
     stagingOverride: const String.fromEnvironment('PRODUCT_ANALYTICS_RELEASE'),
   );
+  final productionBuild =
+      const String.fromEnvironment('DEFAULT_ENV').toUpperCase() == 'PRODUCTION';
+  final production = ref.watch(currentEnvironmentProvider).isProduction;
   final service = AnalyticsService(
+    requireProductOptIn: production,
+    productAnalyticsEnabled: production
+        ? (const bool.hasEnvironment('PRODUCT_ANALYTICS_ENABLED')
+              ? const bool.fromEnvironment('PRODUCT_ANALYTICS_ENABLED')
+              : productionBuild)
+        : null,
     backgroundActivityManager: ref.read(backgroundActivityManagerProvider),
     viewEventPublisher: viewPublisher,
     pendingViewEventsDao: db.pendingViewEventsDao,
@@ -678,6 +688,14 @@ AnalyticsService analyticsService(Ref ref) {
     currentUserPubkey: () => authService.currentPublicKeyHex,
     appVersion: () => appVersion,
   );
+
+  if (production) {
+    ref.listen<bool>(
+      confirmedNotProtectedMinorProvider,
+      (_, allowed) => service.setProductAccountAllowed(allowed: allowed),
+      fireImmediately: true,
+    );
+  }
 
   var lastPubkey = authService.currentPublicKeyHex;
   final unregisterBeforeTeardown = authService

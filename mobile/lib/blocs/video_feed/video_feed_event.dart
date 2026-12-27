@@ -362,3 +362,13 @@ final class _VideoFeedAdaptiveClassicsChanged extends VideoFeedEvent {
   @override
   List<Object?> get props => [enabled];
 }
+
+final class _OpeningFeedback extends VideoFeedEvent {
+  const _OpeningFeedback(this.interaction, this.revision);
+
+  final ClassicFeedInteraction interaction;
+  final int revision;
+
+  @override
+  List<Object?> get props => [interaction, revision];
+}

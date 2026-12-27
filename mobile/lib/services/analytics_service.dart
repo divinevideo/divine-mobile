@@ -46,6 +46,7 @@ class AnalyticsService implements BackgroundAwareService {
     String Function()? appVersion,
     DateTime Function()? now,
     bool? productAnalyticsEnabled,
+    bool requireProductOptIn = false,
     bool? consumptionAnalyticsEnabled,
     @visibleForTesting bool? disableNostrPublishing,
   }) : _backgroundActivityManager = backgroundActivityManager,
@@ -61,7 +62,8 @@ class AnalyticsService implements BackgroundAwareService {
        _platform = platform ?? _defaultPlatform,
        _appVersion = appVersion ?? _emptyString,
        _now = now ?? DateTime.now,
-       _productAnalyticsEnabled =
+       _requireProductOptIn = requireProductOptIn,
+       _productBuildEnabled =
            productAnalyticsEnabled ??
            (const bool.fromEnvironment('PRODUCT_ANALYTICS_ENABLED') ||
                const String.fromEnvironment(
@@ -113,7 +115,24 @@ class AnalyticsService implements BackgroundAwareService {
   final String Function() _platform;
   final String Function() _appVersion;
   final DateTime Function() _now;
-  final bool _productAnalyticsEnabled;
+  final bool _productBuildEnabled;
+  final bool _requireProductOptIn;
+  bool _explicitOptIn = false;
+  bool _productAccountAllowed = false;
+
+  bool get _productAnalyticsEnabled =>
+      _productBuildEnabled &&
+      (!_requireProductOptIn || (_explicitOptIn && _productAccountAllowed));
+
+  /// Production waits for an affirmative stored decision and a current
+  /// account clearance. Silence both recording and queued retries on loss.
+  void setProductAccountAllowed({required bool allowed}) {
+    if (_isDisposed || !_requireProductOptIn) return;
+    _productAccountAllowed = allowed;
+    final send = _productAnalyticsEnabled && initializedAnalyticsConsent;
+    _productEventQueue?.setSendingEnabled(send);
+    if (send) _recoverQueuedProductEvents();
+  }
 
   /// Separate release gate for engagement, depth and suggestion follows, off in every
   /// environment. Enable only after contract/server acceptance and the recorded
@@ -225,6 +244,7 @@ class AnalyticsService implements BackgroundAwareService {
       // Load analytics preference from storage
       final prefs = await SharedPreferences.getInstance();
       final storedConsent = storedAnalyticsConsent(prefs);
+      _explicitOptIn = prefs.get(_analyticsEnabledKey) == true;
       _isInitialized = true;
       // Stored opt-out takes the same withdrawal path a live toggle does, so
       // rows persisted before the preference loaded (or by a build that
@@ -307,6 +327,7 @@ class AnalyticsService implements BackgroundAwareService {
   /// which is the case a retry has to be able to fix.
   Future<bool> setAnalyticsEnabled(bool enabled) async {
     final persisted = await _persistAnalyticsPreference(enabled);
+    _explicitOptIn = persisted && enabled;
     await _applyAnalyticsConsent(persisted && enabled);
     return persisted;
   }
@@ -1210,6 +1231,7 @@ class AnalyticsService implements BackgroundAwareService {
       _isBackgroundRegistered = false;
     }
     _isDisposed = true;
+    if (_requireProductOptIn) _productEventQueue?.setSendingEnabled(false);
     _notifyPrivacyChange();
     unawaited(_privacyChanges.close());
     unawaited(_recommendationFeedback.close());

@@ -13,6 +13,7 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit
 import 'package:openvine/config/adaptive_classics.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/generated/product_analytics.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart'
     show ViewTrafficSource;
@@ -25,6 +26,7 @@ import 'package:openvine/providers/hashtag_subscription_repository_provider.dart
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
@@ -77,7 +79,7 @@ class VideoFeedPage extends ConsumerWidget {
   /// The feed mode to start with when no source is saved.
   ///
   /// Defaults to [FeedMode.forYou], which an account in the Classics warmup
-  /// replaces with Classics.
+  /// replaces with Classics unless assigned to the mixed opening.
   final FeedMode initialMode;
 
   /// Whether [initialMode] must win over the persisted account-scoped source.
@@ -163,6 +165,35 @@ class VideoFeedPage extends ConsumerWidget {
               );
               return VideoFeedBloc(
                 videosRepository: videosRepository,
+                openingPercent: initialIndex == 0
+                    ? const int.fromEnvironment(
+                        'MIXED_OPENING_PERCENT',
+                        defaultValue: 5,
+                      )
+                    : 0,
+                allowOpening: () =>
+                    ref.context.mounted &&
+                    viewerPubkey == authService.currentPublicKeyHex &&
+                    ref.read(confirmedNotProtectedMinorProvider) &&
+                    ref
+                        .read(analyticsServiceProvider)
+                        .initializedAnalyticsConsent,
+                openingFeedback: () => ref
+                    .read(analyticsServiceIdentityStreamProvider)
+                    .switchMap((service) => service.recommendationFeedback),
+                recordOpening: (treatment) => runDetached(
+                  ref
+                      .read(analyticsServiceProvider)
+                      .recordExperimentExposure(
+                        experimentKey: 'new_account_opening',
+                        variantKey: treatment ? 'mixed' : 'classics',
+                        assignmentSource:
+                            ProductAnalyticsV2AssignmentSource.client,
+                      ),
+                  'Record Home opening assignment',
+                  logName: 'VideoFeedPage',
+                  category: LogCategory.video,
+                ),
                 decorateClassicPage: starterFeed.prepare,
                 isStarterClassic: starterFeed.isStarterClassic,
                 classicsWarmupProgress: viewerPubkey == null
