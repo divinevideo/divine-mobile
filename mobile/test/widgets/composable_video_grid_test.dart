@@ -55,6 +55,7 @@ import 'package:openvine/widgets/owner_video_actions_tile.dart';
 import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
 // Override lives in riverpod's misc barrel; flutter_riverpod does not
 // re-export the type name even though it accepts List<Override>.
 import 'package:riverpod/misc.dart' show Override;
@@ -1807,6 +1808,57 @@ void main() {
 
         expect(find.byType(BrandedLoadingIndicator), findsNothing);
       });
+    });
+
+    group('fillViewport', () {
+      testWidgets(
+        'loads the next page when thumbnails shrink a full grid',
+        // Semantics would ask for the next frame and hide a missing request.
+        semanticsEnabled: false,
+        (tester) async {
+          tester.view
+            ..devicePixelRatio = 1
+            ..physicalSize = const Size(390, 844);
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          var requests = 0;
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: _gridOverrides(mockTracker),
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: ComposableVideoGrid(
+                    videos: [
+                      for (var i = 0; i < 6; i++)
+                        testVideos.first.copyWith(id: 'video-$i'),
+                    ],
+                    useMasonryLayout: true,
+                    onVideoTap: (_, _, _) {},
+                    hasMoreContent: true,
+                    fillViewport: true,
+                    onLoadMore: () async => requests++,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(requests, isZero);
+
+          // Without known dimensions a tile starts tall, then takes the shape
+          // of its picture.
+          for (final image in tester.widgetList<VineCachedImage>(
+            find.byType(VineCachedImage),
+          )) {
+            image.onImageDimensionsResolved!(480, 480);
+          }
+          await tester.pumpAndSettle();
+
+          expect(requests, equals(1));
+        },
+      );
     });
 
     group('owner action affordance', () {

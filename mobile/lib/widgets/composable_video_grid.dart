@@ -150,13 +150,7 @@ typedef _BuiltTile = ({BuildContext context, List<VideoEvent> videos});
 
 class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
     with ScrollPaginationMixin {
-  // VideoGridFilter can spend its first frame loading without a scroll
-  // position. Wait for the actual grid before checking its extent.
-  late final ScrollController _scrollController = ScrollController(
-    onAttach: (_) {
-      if (widget.fillViewport && canLoadMore()) continuePagination();
-    },
-  );
+  final ScrollController _scrollController = ScrollController();
   late final OwnerVideoActionsCubit _ownerVideoActionsCubit;
 
   /// The [VideoEvent.feedDedupKey] of the tile last asked for through
@@ -473,7 +467,26 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
       },
     );
 
-    return _wrapWithRefreshIndicator(context, scrollView);
+    return _wrapWithRefreshIndicator(
+      context,
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: _handleGridResized,
+        child: scrollView,
+      ),
+    );
+  }
+
+  /// Fills the viewport after a change in size that no widget update brings:
+  /// the first layout, a loaded thumbnail's real shape or a taller window.
+  bool _handleGridResized(ScrollMetricsNotification notification) {
+    if (widget.fillViewport &&
+        canLoadMore() &&
+        notification.metrics.extentAfter == 0) {
+      continuePagination();
+      // The check waits for the end of a frame, and this one is already over.
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+    return false;
   }
 
   BoxDecoration _panelDecoration(Color color) => BoxDecoration(
