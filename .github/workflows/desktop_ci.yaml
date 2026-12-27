@@ -14,13 +14,20 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/desktop_ci.yaml"
+  schedule:
+    # Full 3-OS verification on main daily, even when merges touch non-desktop paths.
+    - cron: "47 7 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Give pushes a per-commit group so a later non-desktop push to main never
+  # cancels an earlier desktop-scoped push's macOS/Windows build. Other events
+  # collapse by event and ref, so PRs still cancel superseded runs and pushes
+  # never cancel the daily scheduled full 3-OS run on refs/heads/main.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -44,6 +51,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HAS_DESKTOP_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:desktop') }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.sha }}
         run: bash mobile/scripts/ci/detect_desktop_ci_scope.sh
 
   build:
