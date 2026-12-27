@@ -11956,8 +11956,34 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu stili zaten kullanan metinler görünümünü korur.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Kaydedilmiş efekt stilleri';
+  String get videoEditorEffectStylesTitle => 'Efekt stilleri';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Hazır';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Ev Videosu';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Sessiz Film';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Hayal';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Yaz Akşamı';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Kulüp Gecesi';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neon Yağmur';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Perili Gece';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Çizgi Roman Aksiyonu';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>

@@ -11524,7 +11524,34 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 스타일을 이미 쓰고 있는 텍스트는 그대로 유지돼요.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => '저장된 효과 스타일';
+  String get videoEditorEffectStylesTitle => '효과 스타일';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => '바로 쓰는 스타일';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => '홈 비디오';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => '무성 영화';
+
+  @override
+  String get videoEditorEffectStyleDaydream => '백일몽';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => '여름 저녁';
+
+  @override
+  String get videoEditorEffectStyleClubNight => '클럽의 밤';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => '네온 비';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => '유령의 밤';
+
+  @override
+  String get videoEditorEffectStyleComicAction => '만화 액션';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => '이 영상의 효과 저장';

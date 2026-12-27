@@ -12304,8 +12304,34 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ శైలిని ఇప్పటికే వాడుతున్న వచనం తన లుక్‌ను అలాగే ఉంచుకుంటుంది.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'సేవ్ చేసిన ఎఫెక్ట్ శైలులు';
+  String get videoEditorEffectStylesTitle => 'ఎఫెక్ట్ శైలులు';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'సిద్ధంగా ఉన్నవి';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'హోమ్ వీడియో';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'మూకీ సినిమా';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'పగటి కల';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'వేసవి సాయంత్రం';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'క్లబ్ నైట్';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'నియాన్ వర్షం';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'దెయ్యాల రాత్రి';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'కామిక్ యాక్షన్';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>

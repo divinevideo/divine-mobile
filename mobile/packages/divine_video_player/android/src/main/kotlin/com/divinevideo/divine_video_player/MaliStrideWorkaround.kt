@@ -14,7 +14,6 @@ import androidx.media3.common.util.GlProgram
 import androidx.media3.common.util.GlUtil
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
 
@@ -205,8 +204,7 @@ internal object StrideCopyGlEffect : GlEffect {
     override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean = false
 
     @UnstableApi
-    private class Program(useHdr: Boolean) :
-        BaseGlShaderProgram(/* useHighPrecisionColorComponents= */ useHdr, /* texturePoolCapacity= */ 1) {
+    private class Program(useHdr: Boolean) : SingleTextureShaderProgram(useHdr) {
         // Built with the first frame, so building the stage needs no GL call.
         private var copy: GlProgram? = null
 

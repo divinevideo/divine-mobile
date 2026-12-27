@@ -12127,8 +12127,34 @@ class AppLocalizationsBg extends AppLocalizations {
       'Текстът, който вече използва този стил, запазва вида си.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Запазени стилове с ефекти';
+  String get videoEditorEffectStylesTitle => 'Стилове с ефекти';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Готови';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Домашно видео';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Ням филм';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Блян';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Лятна вечер';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Клубна нощ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Неонов дъжд';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Призрачна нощ';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Комиксов екшън';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
