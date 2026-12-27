@@ -114,12 +114,88 @@ class FrameScreenshotsValidationTest(unittest.TestCase):
         (self.locale_dir / "iPhone 16 Pro Max-09_share.png").write_bytes(
             b"fake"
         )
+        # Leftover excluded capture from a retired simulator must not register
+        # a phantom device requiring 01..08 captures.
+        (self.locale_dir / "iPhone 15 Pro Max-09_share.png").write_bytes(
+            b"fake"
+        )
 
         code, _, stderr, rendered = self.run_main_stubbed()
 
         self.assertEqual(code, 0, stderr)
         self.assertEqual(len(rendered), len(self.module.SLIDES))
         self.assertNotIn("iPhone 16 Pro Max-09_share_framed.png", rendered)
+        self.assertFalse(
+            any(name.startswith("iPhone 15 Pro Max-") for name in rendered)
+        )
+
+    def test_rejects_device_prefixed_endcard_png_and_embedded_number_suffixes(
+        self,
+    ) -> None:
+        self.create_required_captures()
+        (self.locale_dir / "iPhone 16 Pro Max-09_endcard.png").write_bytes(
+            b"fake"
+        )
+        (
+            self.locale_dir / "iPhone 16 Pro Max-10_step-01_classics.png"
+        ).write_bytes(b"fake")
+        (self.locale_dir / "09_endcard-01_classics.png").write_bytes(b"fake")
+        (self.locale_dir / "backup-10_extra.png").write_bytes(b"fake")
+
+        code, _, stderr, rendered = self.run_main_stubbed()
+
+        self.assertNotEqual(code, 0)
+        self.assertIn(
+            "Missing SLIDES entry for screenshot: 09_endcard.png", stderr
+        )
+        self.assertIn(
+            "Missing SLIDES entry for screenshot: 10_step-01_classics.png",
+            stderr,
+        )
+        self.assertIn(
+            "Missing SLIDES entry for screenshot: 09_endcard-01_classics.png",
+            stderr,
+        )
+        self.assertIn(
+            "Missing SLIDES entry for screenshot: 10_extra.png", stderr
+        )
+        # Unmapped captures must not register phantom devices with bogus
+        # missing 01..08 errors.
+        self.assertNotIn("backup-01_classics", stderr)
+        self.assertNotIn("missing 01_classics.png", stderr)
+        self.assertNotIn("missing 02_verification.png", stderr)
+        self.assertEqual(rendered, [])
+
+    def test_error_paths_and_missing_pillow_contract(self) -> None:
+        missing_root = self.root / "does-not-exist"
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            self.assertEqual(self.module.main(str(missing_root)), 1)
+        self.assertIn("screenshots directory does not exist", stderr.getvalue())
+
+        with tempfile.TemporaryDirectory() as empty_root:
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                self.assertEqual(self.module.main(empty_root), 1)
+            self.assertIn(
+                "no locale screenshot directories found", stderr.getvalue()
+            )
+
+        # Locale directory exists but has zero raw device captures
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            self.assertEqual(self.module.main(str(self.root)), 1)
+        self.assertIn("no raw device captures found", stderr.getvalue())
+
+        # Valid captures with Pillow unavailable fail cleanly with exit 1
+        self.create_required_captures()
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(self.module, "Image", None),
+            contextlib.redirect_stderr(stderr),
+        ):
+            self.assertEqual(self.module.main(str(self.root)), 1)
+        self.assertIn("ERROR: Pillow is required", stderr.getvalue())
 
     def test_ignores_existing_framed_outputs_on_rerun(self) -> None:
         self.create_required_captures()
@@ -205,10 +281,28 @@ class FrameScreenshotsValidationTest(unittest.TestCase):
         configured = {src for _, src in self.module.SLIDES if src is not None}
         excluded = set(getattr(self.module, "EXCLUDED_CAPTURES", ()))
         unmapped = sorted(captured - configured - excluded)
+        stale_slides = sorted(configured - captured)
         self.assertEqual(
             unmapped,
             [],
             f"DivineScreenshots.swift captures missing from SLIDES: {unmapped}",
+        )
+        self.assertEqual(
+            stale_slides,
+            [],
+            f"SLIDES entries not captured by DivineScreenshots.swift: {stale_slides}",
+        )
+
+        keywords = self.module.parse_strings(
+            str(FASTLANE_DIR / "screenshots" / "en-US" / "keyword.strings")
+        )
+        missing_headlines = [
+            name for name, _ in self.module.SLIDES if not keywords.get(name)
+        ]
+        self.assertEqual(
+            missing_headlines,
+            [],
+            f"en-US keyword.strings missing headlines for SLIDES: {missing_headlines}",
         )
 
 

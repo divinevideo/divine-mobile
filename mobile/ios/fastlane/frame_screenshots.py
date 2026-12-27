@@ -16,7 +16,9 @@ import sys
 
 try:
     from PIL import Image, ImageDraw, ImageFont
-except ModuleNotFoundError:
+except ModuleNotFoundError as exc:
+    if exc.name != "PIL":
+        raise
     Image = ImageDraw = ImageFont = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,7 +63,7 @@ SLIDES = [
 # rendering begins.
 EXCLUDED_CAPTURES = frozenset({"09_share"})
 
-DEVICE_CAPTURE_RE = re.compile(r"^(.+)-(\d\d_.+)\.png$")
+DEVICE_CAPTURE_RE = re.compile(r"^(.+?)-(\d\d_.+)\.png$")
 BARE_CAPTURE_RE = re.compile(r"^(\d\d_.+)\.png$")
 
 
@@ -77,10 +79,11 @@ def parse_strings(path):
     out = {}
     if not os.path.exists(path):
         return out
-    for line in open(path, encoding="utf-8"):
-        m = re.match(r'\s*"(.+?)"\s*=\s*"(.*)"\s*;\s*$', line)
-        if m:
-            out[m.group(1)] = m.group(2)
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            m = re.match(r'\s*"(.+?)"\s*=\s*"(.*)"\s*;\s*$', line)
+            if m:
+                out[m.group(1)] = m.group(2)
     return out
 
 
@@ -243,7 +246,8 @@ def validate_and_plan(root):
     if not os.path.isdir(root):
         return jobs, [f"screenshots directory does not exist: {root}"]
 
-    known_captures = {src for _, src in SLIDES if src is not None} | EXCLUDED_CAPTURES
+    configured_captures = {src for _, src in SLIDES if src is not None}
+    known_captures = configured_captures | EXCLUDED_CAPTURES
     locales = 0
     for locale in sorted(os.listdir(root)):
         ldir = os.path.join(root, locale)
@@ -257,19 +261,20 @@ def validate_and_plan(root):
         for fn in sorted(os.listdir(ldir)):
             if fn.endswith("_framed.png"):
                 continue
-            device_match = DEVICE_CAPTURE_RE.match(fn)
-            if device_match:
-                device, capture = device_match.group(1), device_match.group(2)
-                devices.add(device)
+            bare_match = BARE_CAPTURE_RE.match(fn)
+            if bare_match:
+                capture = bare_match.group(1)
                 if capture not in known_captures:
                     failures.append(
                         f"{locale}/{fn}: Missing SLIDES entry for screenshot: {capture}.png"
                     )
                 continue
-            bare_match = BARE_CAPTURE_RE.match(fn)
-            if bare_match:
-                capture = bare_match.group(1)
-                if capture not in known_captures:
+            device_match = DEVICE_CAPTURE_RE.match(fn)
+            if device_match:
+                device, capture = device_match.group(1), device_match.group(2)
+                if capture in configured_captures:
+                    devices.add(device)
+                elif capture not in EXCLUDED_CAPTURES:
                     failures.append(
                         f"{locale}/{fn}: Missing SLIDES entry for screenshot: {capture}.png"
                     )
@@ -308,13 +313,17 @@ def main(root):
             print(f"ERROR: {failure}", file=sys.stderr)
         return 1
 
-    for locale, device, name, src, shot, out, headline, subhead in jobs:
-        if src is None:
-            build_endcard(out, device, headline, subhead)
-            print(f"framed {locale}/{device}-{name} (endcard)")
-        else:
-            build_captured(shot, out, device, headline, subhead)
-            print(f"framed {locale}/{device}-{name}")
+    try:
+        for locale, device, name, src, shot, out, headline, subhead in jobs:
+            if src is None:
+                build_endcard(out, device, headline, subhead)
+                print(f"framed {locale}/{device}-{name} (endcard)")
+            else:
+                build_captured(shot, out, device, headline, subhead)
+                print(f"framed {locale}/{device}-{name}")
+    except RuntimeError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
     return 0
 
