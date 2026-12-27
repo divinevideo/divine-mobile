@@ -30,6 +30,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/router/app_router.dart'
     show profileOwnerRedirectTarget;
 import 'package:openvine/router/widgets/other_profile_screen_router.dart';
@@ -260,6 +261,7 @@ void main() {
     bool isVanished = false,
     UserProfile? sharedProfile,
     UserProfile? heldProfile,
+    MockSharedPreferences? preferences,
     Nip05VerificationStatus verificationStatus =
         Nip05VerificationStatus.verified,
   }) {
@@ -276,6 +278,7 @@ void main() {
       overrides: [
         ...getStandardTestOverrides(
           mockAuthService: authService,
+          mockSharedPreferences: preferences,
           mockProfileRepository: profileRepository,
           mockNostrService: nostrClient,
           nostrSession: const NostrSessionReadiness.identityKnown(
@@ -833,6 +836,39 @@ void main() {
       verifyNever(() => followRepository.follow(targetPubkey));
       verifyNever(() => followRepository.followWithResult(targetPubkey));
       verify(() => followRepository.unfollow(targetPubkey)).called(1);
+    });
+
+    testWidgets('shows a refused For You choice on the open More menu', (
+      tester,
+    ) async {
+      final preferences = createMockSharedPreferences();
+      when(
+        () => preferences.setStringList(
+          ForYouCreatorPreferences.storageKey(viewerPubkey),
+          any(),
+        ),
+      ).thenAnswer((_) async => false);
+      when(preferences.reload).thenAnswer((_) async {});
+      final container = createContainer(
+        StateProvider<bool>((ref) => false),
+        preferences: preferences,
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(buildSubject(container: container));
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.bySemanticsLabel(l10n.profileMoreTooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text(l10n.profileShowLessForYou));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // On the page under the menu it would be found too, but not be visible.
+      final message = find.text(l10n.commonSomethingWentWrong);
+      expect(message, findsOneWidget);
+      expect(ModalRoute.of(tester.element(message))!.isCurrent, isTrue);
     });
 
     testWidgets('reports pending sync for an unconfirmed profile unblock', (
