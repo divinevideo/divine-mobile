@@ -337,6 +337,78 @@ void main() {
       });
     });
 
+    for (final (name, error) in [
+      (
+        'a dropped connection',
+        const FunnelcakeException(
+          'Failed to fetch bulk video stats: Connection reset by peer',
+        ),
+      ),
+      (
+        'a rate limit',
+        const FunnelcakeApiException(message: 'slow down', statusCode: 429),
+      ),
+    ]) {
+      test('$name on the first bulk-stats request is retried once', () {
+        fakeAsync((async) {
+          when(
+            () => localStorage.getEventsByIds([_eventId]),
+          ).thenAnswer((_) async => [_cachedPublishEvent()]);
+          var attempts = 0;
+          when(() => funnelcake.getBulkVideoStats([_eventId])).thenAnswer((
+            _,
+          ) async {
+            attempts++;
+            if (attempts == 1) throw error;
+            return const BulkVideoStatsResponse(
+              stats: {
+                _eventId: BulkVideoStatsEntry(
+                  eventId: _eventId,
+                  reactions: 7,
+                  comments: 1,
+                  reposts: 1,
+                ),
+              },
+            );
+          });
+
+          VideoRouteLookupResult? hydrated;
+          unawaited(
+            buildRepo()
+                .lookupVideoForRouteId(_eventId)
+                .then((result) => (result as VideoRouteFound).hydration)
+                .then((result) => hydrated = result),
+          );
+          async.elapse(const Duration(seconds: 2));
+
+          expect(attempts, equals(2));
+          expect((hydrated! as VideoRouteFound).video.nostrLikeCount, 7);
+        });
+      });
+    }
+
+    test('a rejected request is not retried', () {
+      fakeAsync((async) {
+        when(
+          () => localStorage.getEventsByIds([_eventId]),
+        ).thenAnswer((_) async => [_cachedPublishEvent()]);
+        when(() => funnelcake.getBulkVideoStats([_eventId])).thenThrow(
+          const FunnelcakeApiException(message: 'bad request', statusCode: 400),
+        );
+
+        VideoRouteLookupResult? result;
+        unawaited(
+          buildRepo()
+              .lookupVideoForRouteId(_eventId)
+              .then((found) => result = found),
+        );
+        async.elapse(const Duration(seconds: 2));
+
+        expect((result! as VideoRouteFound).hydration, isNull);
+        verify(() => funnelcake.getBulkVideoStats([_eventId])).called(1);
+      });
+    });
+
     test(
       'transient 5xx API error retries and stops when client is disposed',
       () {
@@ -403,9 +475,11 @@ void main() {
           unawaited(
             midRetryFound.hydration!.then((result) => abortedRetry = result),
           );
+          clearInteractions(funnelcake);
           funnelcake.isDisposed = true;
           async.elapse(const Duration(seconds: 2));
           expect(abortedRetry, isA<VideoRouteFound>());
+          verifyNever(() => funnelcake.getBulkVideoStats([_eventId]));
 
           // Already-disposed client failure does not schedule a retry.
           VideoRouteLookupResult? disposedResult;

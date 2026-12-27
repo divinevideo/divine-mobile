@@ -1398,7 +1398,9 @@ class VideosRepository {
       final statusCode = error.statusCode;
       return statusCode == 429 || statusCode >= 500;
     }
-    return false;
+    // The client reports a dropped connection as a plain FunnelcakeException.
+    return error is FunnelcakeException &&
+        error is! FunnelcakeNotConfiguredException;
   }
 
   /// The stats the backend has for [eventIds], or null when it could not be
