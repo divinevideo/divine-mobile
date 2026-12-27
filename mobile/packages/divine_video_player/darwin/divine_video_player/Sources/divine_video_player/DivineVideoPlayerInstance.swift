@@ -1154,10 +1154,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
             let sourceAudioTrack = assetAudioTracks.first
             let needsCommonTrackEndCheck = trimToCommonTrackEnd && sourceAudioTrack != nil
-            let needsMinFrameDurationCheck = offsets.isEmpty
 
-            // Batch track metadata loads concurrently so remote and local MP4
-            // clips avoid a chain of sequential @MainActor awaits per track.
+            // Load these concurrently: a clip then waits for the slowest one,
+            // not for each in turn.
             async let videoShapeLoad = sourceVideoTrack.load(.naturalSize, .preferredTransform)
             async let lapStartLoad: CMTime = (trimToCommonTrackEnd && startMs == 0)
                 ? Self.lapStartPastEmptyEdits(video: sourceVideoTrack, audio: sourceAudioTrack)
@@ -1167,9 +1166,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 : nil
             async let audioRangeLoad: Result<CMTimeRange, Error>? = (needsCommonTrackEndCheck && sourceAudioTrack != nil)
                 ? Self.loadTrackTimeRange(sourceAudioTrack!)
-                : nil
-            async let minFrameDurationLoad: Result<CMTime, Error>? = needsMinFrameDurationCheck
-                ? Self.loadTrackMinFrameDuration(sourceVideoTrack)
                 : nil
             async let audioFormatLoad: AudioFormat? = sourceAudioTrack != nil
                 ? AudioFormat.of(sourceAudioTrack!)
@@ -1252,12 +1248,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     // valid-but-zero on assets without frame-timing metadata, and
                     // setVideoComposition rejects a zero/non-numeric frameDuration,
                     // so guard and fall back to 30fps.
-                    let minFrameDuration: CMTime
-                    if let preloaded = await minFrameDurationLoad {
-                        minFrameDuration = try preloaded.get()
-                    } else {
-                        minFrameDuration = try await sourceVideoTrack.load(.minFrameDuration)
-                    }
+                    let minFrameDuration = try await sourceVideoTrack.load(
+                        .minFrameDuration
+                    )
                     if minFrameDuration.isNumeric, minFrameDuration.seconds > 0 {
                         mutableVideoComposition.frameDuration = minFrameDuration
                     } else {
@@ -2259,14 +2252,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private static func loadTrackTimeRange(_ track: AVAssetTrack) async -> Result<CMTimeRange, Error> {
         do {
             return .success(try await track.load(.timeRange))
-        } catch {
-            return .failure(error)
-        }
-    }
-
-    private static func loadTrackMinFrameDuration(_ track: AVAssetTrack) async -> Result<CMTime, Error> {
-        do {
-            return .success(try await track.load(.minFrameDuration))
         } catch {
             return .failure(error)
         }
