@@ -2603,7 +2603,7 @@
   "supportTitle": "帮助中心",
   "supportContactSupport": "联系客服",
   "supportAppealEmailSubject": "账号申诉",
-  "supportAppealEmailBody": "请重新审核对我账号的处理决定。\n\n我的用户名（选填）\n\n事情经过",
+  "supportAppealEmailBody": "请重新审核对我账号的处理决定。\n\n我的用户名（可选）\n\n事情经过",
   "supportContactSupportSubtitle": "开始咨询或查看历史消息",
   "supportReportBug": "报告 Bug",
   "supportReportBugSubtitle": "应用的技术问题",

@@ -5839,7 +5839,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get supportAppealEmailBody =>
-      'Mohon tinjau kembali keputusan terkait akun saya.\n\nNama pengguna saya (opsional)\n\nApa yang terjadi';
+      'Mohon tinjau kembali keputusan terkait akun saya.\n\nUsername saya (opsional)\n\nApa yang terjadi';
 
   @override
   String get supportContactSupportSubtitle =>

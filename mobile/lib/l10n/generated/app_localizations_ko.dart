@@ -5605,7 +5605,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get supportAppealEmailBody =>
-      '제 계정에 대한 결정을 다시 검토해 주세요.\n\n사용자 이름(선택 사항)\n\n어떤 일이 있었는지';
+      '제 계정에 대한 결정을 다시 검토해 주세요.\n\n사용자명 (선택)\n\n어떤 일이 있었는지';
 
   @override
   String get supportContactSupportSubtitle => '대화를 시작하거나 이전 메시지를 확인해요';
