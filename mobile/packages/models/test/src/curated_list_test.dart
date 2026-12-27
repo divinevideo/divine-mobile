@@ -707,6 +707,46 @@ void main() {
       });
     });
 
+    group('inPlayOrder', () {
+      const stored = ['oldest', 'middle', 'newest'];
+
+      for (final order in [PlayOrder.chronological, PlayOrder.reverse]) {
+        test('puts the video added last first for ${order.value}', () {
+          final list = createSubject(playOrder: order, videoEventIds: stored);
+
+          expect(
+            list.inPlayOrder(list.videoEventIds),
+            equals(['newest', 'middle', 'oldest']),
+          );
+          expect(list.videoEventIds, equals(stored));
+        });
+      }
+
+      test('keeps an order arranged by hand', () {
+        final list = createSubject(playOrder: PlayOrder.manual);
+
+        expect(list.inPlayOrder(stored), equals(stored));
+      });
+
+      test('keeps every video when shuffled', () {
+        final list = createSubject(playOrder: PlayOrder.shuffle);
+
+        expect(list.inPlayOrder(stored), unorderedEquals(stored));
+      });
+
+      test('starts a series at its first episode in any play order', () {
+        for (final order in PlayOrder.values) {
+          final series = createSubject(playOrder: order).copyWith(
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          );
+
+          expect(series.inPlayOrder(stored), equals(stored));
+        }
+      });
+    });
+
     group('coverEpisode', () {
       final author = 'a' * 64;
       final first = '34236:$author:first';

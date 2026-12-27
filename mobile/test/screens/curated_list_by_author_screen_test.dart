@@ -629,9 +629,9 @@ void main() {
         );
         final warmed = list.copyWith(videoEventIds: [video.id]);
         final overrides = [
-          videoEventsByIdsProvider(
-            warmed.videoEventIds,
-          ).overrideWith((_) => Stream.value([video])),
+          videoEventsByIdsProvider.overrideWith(
+            (_, _) => Stream.value([video]),
+          ),
         ];
         await tester.pumpWidget(
           buildSubject(discoveredList: warmed, extraOverrides: overrides),

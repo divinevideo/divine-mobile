@@ -10,10 +10,15 @@ import 'package:text_sanitizer/text_sanitizer.dart';
 
 /// Ordering options for playlist playback.
 enum PlayOrder {
-  /// Order by date added (oldest first).
+  /// The default for a list nobody ordered by hand: newest added first.
+  ///
+  /// The name is the `playorder` value lists carry and says how the list is
+  /// stored (NIP-51 appends new items), not how it is shown. The app writes it
+  /// on every list and offers no choice, so it does not mean that someone
+  /// asked for the oldest first.
   chronological,
 
-  /// Reverse chronological order (newest first).
+  /// Newest added first, chosen explicitly.
   reverse,
 
   /// Custom manual order set by the user.
@@ -361,6 +366,23 @@ class CuratedList extends Equatable {
 
   static bool _isSeriesMarker(List<String> tag) =>
       tag.length >= 2 && tag[0] == 'series' && tag[1] == 'true';
+
+  /// [references], given as [videoEventIds] stores them, in the order the app
+  /// shows and plays them.
+  ///
+  /// New videos are stored at the end, so a list shows the end first unless
+  /// its order was arranged by hand ([PlayOrder.manual]) or it is a series,
+  /// which always runs from its first episode. [PlayOrder.shuffle] gives a new
+  /// order on each call.
+  List<String> inPlayOrder(List<String> references) {
+    if (isSeries) return List.of(references);
+    return switch (playOrder) {
+      PlayOrder.chronological ||
+      PlayOrder.reverse => references.reversed.toList(),
+      PlayOrder.manual => List.of(references),
+      PlayOrder.shuffle => List.of(references)..shuffle(),
+    };
+  }
 
   /// The episodes of a series in its creator's order: the list's kind-34236
   /// addresses by the list's own author.

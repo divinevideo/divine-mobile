@@ -50,7 +50,6 @@ Future<List<String>> curatedListVideos(Ref ref, String listId) async {
     return [];
   }
 
-  // Return video IDs in the order specified by the list's playOrder setting
   return service?.getOrderedVideoIds(listId) ?? [];
 }
 

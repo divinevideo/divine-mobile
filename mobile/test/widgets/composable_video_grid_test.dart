@@ -2148,6 +2148,111 @@ void main() {
       }
     });
 
+    group('revealedVideo', () {
+      late ValueNotifier<VideoEvent?> revealed;
+
+      List<VideoEvent> manyVideos() => [
+        for (var index = 0; index < 80; index++)
+          VideoEvent(
+            id: 'many-$index',
+            pubkey: _ownPubkey,
+            content: '',
+            title: 'Clip $index',
+            videoUrl: 'https://example.com/$index.mp4',
+            createdAt: 1767225600,
+            timestamp: DateTime.utc(2026),
+          ),
+      ];
+
+      setUp(() => revealed = ValueNotifier(null));
+      tearDown(() => revealed.dispose());
+
+      Future<ScrollPosition> pumpGrid(
+        WidgetTester tester,
+        List<VideoEvent> videos,
+      ) async {
+        setTestWindowSize(tester, 402, height: 874);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _gridOverrides(mockTracker),
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: ComposableVideoGrid(
+                  videos: videos,
+                  revealedVideo: revealed,
+                  onVideoTap: (videos, index, _) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        return tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position;
+      }
+
+      void expectInFullView(WidgetTester tester, String title) {
+        final tile = tester.getRect(find.text(title));
+        expect(tile.top, greaterThanOrEqualTo(0));
+        expect(tile.bottom, lessThanOrEqualTo(874));
+      }
+
+      testWidgets('scrolls down to a tile far below, then back up', (
+        tester,
+      ) async {
+        final videos = manyVideos();
+        final position = await pumpGrid(tester, videos);
+        expect(find.text('Clip 70', skipOffstage: false), findsNothing);
+
+        revealed.value = videos[70];
+        await tester.pumpAndSettle();
+        expectInFullView(tester, 'Clip 70');
+        final below = position.pixels;
+        expect(below, greaterThan(0));
+
+        revealed.value = videos[2];
+        await tester.pumpAndSettle();
+        expectInFullView(tester, 'Clip 2');
+        expect(position.pixels, lessThan(below));
+      });
+
+      testWidgets('leaves a tile already in full view where it is', (
+        tester,
+      ) async {
+        final videos = manyVideos();
+        final position = await pumpGrid(tester, videos);
+        position.jumpTo(600);
+        await tester.pump();
+        final visible = videos.indexWhere((video) {
+          final title = find.text(video.title!);
+          if (title.evaluate().isEmpty) return false;
+          final top = tester.getRect(title).top;
+          return top > 350 && top < 700;
+        });
+        expect(visible, greaterThan(0));
+
+        revealed.value = videos[visible];
+        await tester.pumpAndSettle();
+
+        expect(position.pixels, 600);
+      });
+
+      testWidgets('stays put for a video it does not hold', (tester) async {
+        final videos = manyVideos();
+        final position = await pumpGrid(tester, videos.sublist(0, 60));
+        position.jumpTo(600);
+        await tester.pump();
+
+        revealed.value = videos[70];
+        await tester.pumpAndSettle();
+
+        expect(position.pixels, 600);
+      });
+    });
+
     group('disposal', () {
       late _CubitObserver observer;
 

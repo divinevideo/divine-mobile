@@ -106,22 +106,6 @@ extension _CuratedListPlaylist on CuratedListService {
 
   List<String> _getOrderedVideoIds(String listId) {
     final list = getListById(listId);
-    if (list == null) return [];
-    // Series always play in creator order regardless of playOrder, while
-    // keeping raw list positions intact for shared/chip index lookups.
-    if (list.isSeries) return list.videoEventIds;
-
-    switch (list.playOrder) {
-      case PlayOrder.chronological:
-        return list.videoEventIds; // Already in chronological order
-      case PlayOrder.reverse:
-        return list.videoEventIds.reversed.toList();
-      case PlayOrder.manual:
-        return list.videoEventIds; // Manual order as stored
-      case PlayOrder.shuffle:
-        final shuffled = List<String>.from(list.videoEventIds);
-        shuffled.shuffle();
-        return shuffled;
-    }
+    return list?.inPlayOrder(list.videoEventIds) ?? [];
   }
 }

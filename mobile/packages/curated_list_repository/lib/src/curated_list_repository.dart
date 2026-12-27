@@ -359,20 +359,13 @@ class CuratedListRepository {
         .toList();
   }
 
-  /// Returns video IDs from the list with [listId], ordered according to the
-  /// list's [PlayOrder].
+  /// Returns video IDs from the list with [listId], in the order
+  /// [CuratedList.inPlayOrder] gives them.
   ///
   /// Returns an empty list if the list does not exist.
   List<String> getOrderedVideoIds(String listId) {
     final list = getListById(listId);
-    if (list == null) return [];
-
-    return switch (list.playOrder) {
-      PlayOrder.chronological => List.of(list.videoEventIds),
-      PlayOrder.reverse => list.videoEventIds.reversed.toList(),
-      PlayOrder.manual => List.of(list.videoEventIds),
-      PlayOrder.shuffle => (List.of(list.videoEventIds)..shuffle()),
-    };
+    return list?.inPlayOrder(list.videoEventIds) ?? [];
   }
 
   /// Returns a human-readable summary of which subscribed lists contain

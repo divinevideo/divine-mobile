@@ -654,11 +654,11 @@ void main() {
               discoveredList: discovered,
               overrideVideoEvents: false,
               extraOverrides: [
-                videoEventsByIdsProvider(discovered.videoEventIds)
-                    .overrideWith((ref) {
-                      selectedVideoReads++;
-                      return Stream.value(const []);
-                    }),
+                videoEventsByIdsProvider.overrideWith((ref, ids) {
+                  expect(ids, equals(discovered.videoEventIds));
+                  selectedVideoReads++;
+                  return Stream.value(const []);
+                }),
                 curatedListVideoEventsProvider(listId).overrideWith((ref) {
                   localVideoReads++;
                   return Stream.value(const []);
@@ -2604,9 +2604,13 @@ void main() {
         );
         await tester.pump();
 
-        // Every entry is read, not only the author's own videos.
+        // Every entry is read, not only the author's own videos, and the one
+        // added last comes first.
         expect(readVideoIds, isNotEmpty);
-        expect(readVideoIds, everyElement(equals(references)));
+        expect(
+          readVideoIds,
+          everyElement(equals(references.reversed.toList())),
+        );
         expect(episodeBadges(), findsNothing);
         expect(
           gridVideoIds(tester),
@@ -3095,6 +3099,80 @@ void main() {
 
         expect(find.text(l10n.listRemoveVideosButton(1)), findsOneWidget);
         expect(third, findsOneWidget);
+      });
+    });
+
+    group('returning from a video', () {
+      final videos = [
+        for (var index = 0; index < 60; index++) _videoEvent(id: 'clip-$index'),
+      ];
+
+      ScrollPosition gridPosition(WidgetTester tester) => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ComposableVideoGrid),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+
+      /// Scrolls the list down and opens the video at [index] from there.
+      Future<double> openFromScrolledList(
+        WidgetTester tester,
+        int index,
+      ) async {
+        _usePhoneWindow(tester);
+        await tester.pumpWidget(buildSubject(videoEvents: videos));
+        await tester.pump();
+        await tester.pump();
+        gridPosition(tester).jumpTo(1500);
+        await tester.pump();
+        final offset = gridPosition(tester).pixels;
+        expect(offset, greaterThan(1000));
+
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        grid.onVideoTap(grid.videos, index, () => null);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(ListVideoPlayerMode), findsOneWidget);
+        expect(find.byType(ComposableVideoGrid), findsNothing);
+        return offset;
+      }
+
+      ListVideoPlayerMode player(WidgetTester tester) =>
+          tester.widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode));
+
+      testWidgets('shows the list where it was scrolled', (tester) async {
+        final offset = await openFromScrolledList(tester, 12);
+
+        player(tester).onExit();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(gridPosition(tester).pixels, offset);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched when it was further down', (
+        tester,
+      ) async {
+        final offset = await openFromScrolledList(tester, 12);
+
+        player(tester).onVideoShown!(videos[50]);
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        player(tester).onExit();
+        await tester.pump();
+        await tester.pump();
+
+        expect(gridPosition(tester).pixels, greaterThan(offset));
+        await tester.pumpWidget(const SizedBox.shrink());
       });
     });
 

@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
@@ -73,6 +74,7 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
     this.topOuterRadius,
     this.backgroundColor,
     this.episodeNumberOf,
+    this.revealedVideo,
   });
 
   final List<VideoEvent> videos;
@@ -126,15 +128,27 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
   /// for a tile that is not one. Without it no tile shows a number.
   final int? Function(VideoEvent video)? episodeNumberOf;
 
+  /// Names a video whose tile the grid scrolls into view, by the shortest way
+  /// and without animating, each time it changes to one. A tile already in
+  /// full view stays where it is. For a grid kept behind a player, so it
+  /// follows the videos played there.
+  final ValueListenable<VideoEvent?>? revealedVideo;
+
   @override
   ConsumerState<ComposableVideoGrid> createState() =>
       _ComposableVideoGridState();
 }
 
+typedef _BuiltTile = ({BuildContext context, List<VideoEvent> videos});
+
 class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
     with ScrollPaginationMixin {
   final ScrollController _scrollController = ScrollController();
   late final OwnerVideoActionsCubit _ownerVideoActionsCubit;
+
+  /// The [VideoEvent.feedDedupKey] of the tile last asked for through
+  /// [ComposableVideoGrid.revealedVideo].
+  String? _revealKey;
 
   @override
   ScrollController get paginationScrollController => _scrollController;
@@ -159,10 +173,88 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
           ref.read(creatorDeleteEnforcementRepositoryProvider),
     );
     initPagination();
+    widget.revealedVideo?.addListener(_onRevealRequested);
+  }
+
+  @override
+  void didUpdateWidget(ComposableVideoGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revealedVideo == widget.revealedVideo) return;
+    oldWidget.revealedVideo?.removeListener(_onRevealRequested);
+    widget.revealedVideo?.addListener(_onRevealRequested);
+  }
+
+  void _onRevealRequested() {
+    final key = widget.revealedVideo?.value?.feedDedupKey;
+    if (key == null) return;
+    _revealKey = key;
+    _revealAfterFrame(key);
+  }
+
+  /// Scrolls the tile of [key] into view once the frame is laid out, unless a
+  /// newer request replaced it.
+  ///
+  /// The grid builds only the tiles near the viewport, so a tile further away
+  /// is approached a step per frame until it is built.
+  void _revealAfterFrame(String key) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted || _revealKey != key || !_scrollController.hasClients) {
+          return;
+        }
+        final position = _scrollController.position;
+        final tiles = _builtTiles();
+        if (tiles.isEmpty) return;
+        final index = tiles.values.first.videos.indexWhere(
+          (video) => video.feedDedupKey == key,
+        );
+        if (index < 0) return;
+
+        final target = tiles[index]?.context.findRenderObject();
+        if (target != null) {
+          for (final policy in const [
+            ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ]) {
+            position.ensureVisible(target, alignmentPolicy: policy);
+          }
+          return;
+        }
+
+        // No longer than what is built past the viewport, so no tile is
+        // stepped over.
+        final step = position.viewportDimension * _gridCacheExtentScreens;
+        final from = position.pixels;
+        position.jumpTo(
+          (index > tiles.keys.first ? from + step : from - step).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          ),
+        );
+        if (position.pixels != from) _revealAfterFrame(key);
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// The tiles the grid has built, by their index.
+  Map<int, _BuiltTile> _builtTiles() {
+    final tiles = <int, _BuiltTile>{};
+    void visit(Element element) {
+      final tile = element.widget;
+      if (tile is _VideoItem) {
+        tiles[tile.index] = (context: element, videos: tile.displayedVideos);
+      } else {
+        element.visitChildren(visit);
+      }
+    }
+
+    context.visitChildElements(visit);
+    return tiles;
   }
 
   @override
   void dispose() {
+    widget.revealedVideo?.removeListener(_onRevealRequested);
     disposePagination();
     _scrollController.dispose();
     runDetached(
