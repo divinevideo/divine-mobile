@@ -962,6 +962,86 @@ void main() {
     );
 
     test(
+      'for you retains the next cursor when offline refresh exhausts fallbacks',
+      () async {
+        final initial = List.generate(50, (i) => 'video-$i');
+        var offline = false;
+        when(() => mockFunnelcakeApiClient.isAvailable).thenReturn(true);
+        when(() => mockNostrClient.publicKey).thenReturn('');
+        when(
+          () => mockFunnelcakeApiClient.getRecommendations(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            seed: any(named: 'seed'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((invocation) async {
+          if (offline) throw const FunnelcakeException('offline');
+          if (invocation.namedArguments[#cursor] == 'next') {
+            return _recommendationsResponse(['extra'], hasMore: false);
+          }
+          return _recommendationsResponse(initial, nextCursor: 'next');
+        });
+        when(
+          () => mockFunnelcakeApiClient.getWatchingVideos(
+            limit: any(named: 'limit'),
+            before: any(named: 'before'),
+          ),
+        ).thenThrow(const FunnelcakeException('offline'));
+        when(
+          () => mockNostrClient.queryEvents(
+            any(),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) async => const []);
+
+        final repository = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: mockFunnelcakeApiClient,
+        );
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+            appReadyProvider.overrideWithValue(true),
+            videoEventServiceProvider.overrideWithValue(mockVideoEventService),
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              mockBlocklistRepository,
+            ),
+            videosRepositoryProvider.overrideWithValue(repository),
+            authServiceProvider.overrideWithValue(mockAuthService),
+            funnelcakeAvailableProvider.overrideWith(
+              _AlwaysAvailableFunnelcake.new,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await container.read(funnelcakeAvailableProvider.future);
+        final subscription = container.listen(forYouFeedProvider, (_, _) {});
+        addTearDown(subscription.close);
+
+        final state = await container.read(forYouFeedProvider.future);
+        final first = state.videos.map((video) => video.id).toList();
+        expect(first, unorderedEquals(initial));
+        final feed = container.read(forYouFeedProvider.notifier);
+        offline = true;
+        await feed.refresh();
+
+        final retained = container.read(forYouFeedProvider).requireValue;
+        expect(retained.videos.map((video) => video.id), first);
+        expect(retained.error, contains('offline'));
+        expect(retained.hasMoreContent, isTrue);
+
+        offline = false;
+        await feed.loadMore();
+        final loaded = container.read(forYouFeedProvider).requireValue;
+        expect(loaded.videos.map((video) => video.id), [...first, 'extra']);
+      },
+    );
+
+    test(
       'for you uses repository deep-fetch when the first page is all seen',
       () async {
         when(() => mockFunnelcakeApiClient.isAvailable).thenReturn(true);
