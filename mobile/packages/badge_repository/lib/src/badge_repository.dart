@@ -2866,12 +2866,13 @@ class BadgeRepository {
         Filter(
           kinds: [EventKind.profileBadges, EventKind.badgeSet],
           a: [coordinate.value],
+          // Apply the limit after merging relay answers. A collector budget
+          // would drop newer claims arriving from a slower relay.
           limit: limit,
         ),
       ],
       useCache: false,
       requireAllRelaysSettled: true,
-      maxCollectedEvents: limit,
     );
     // Only the full candidate window is intentional. A relay's smaller
     // limit must not turn a partial answer into a confirmed claimant count.

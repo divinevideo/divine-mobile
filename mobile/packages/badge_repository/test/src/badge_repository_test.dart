@@ -96,7 +96,6 @@ void main() {
           any(),
           useCache: false,
           requireAllRelaysSettled: true,
-          maxCollectedEvents: any(named: 'maxCollectedEvents'),
         ),
       ).thenAnswer(
         (_) async => const QueryResult(events: [], endedBy: QueryEnd.complete),
@@ -8033,7 +8032,6 @@ void main() {
               captureAny(),
               useCache: false,
               requireAllRelaysSettled: true,
-              maxCollectedEvents: any(named: 'maxCollectedEvents'),
             ),
           ).captured;
           final claimFilter = (capturedClaims.first as List<Filter>).single;
@@ -8042,6 +8040,7 @@ void main() {
             containsAll([EventKind.profileBadges, EventKind.badgeSet]),
           );
           expect(claimFilter.a, [coordinate.value]);
+          expect(claimFilter.limit, 1000);
           expect(
             callCounts['profileCurrentBatch:${_pubkey(3)},${_pubkey(4)}'],
             1,
@@ -8212,7 +8211,6 @@ void main() {
               any(),
               useCache: false,
               requireAllRelaysSettled: true,
-              maxCollectedEvents: any(named: 'maxCollectedEvents'),
             ),
           ).called(1);
           verifyNever(
@@ -8233,7 +8231,6 @@ void main() {
               any(),
               useCache: false,
               requireAllRelaysSettled: true,
-              maxCollectedEvents: any(named: 'maxCollectedEvents'),
             ),
           ).thenAnswer(
             (_) async => QueryResult(
@@ -8459,7 +8456,6 @@ void main() {
               any(),
               useCache: false,
               requireAllRelaysSettled: true,
-              maxCollectedEvents: any(named: 'maxCollectedEvents'),
             ),
           ).thenAnswer((_) async => result);
 
@@ -8490,7 +8486,6 @@ void main() {
               any(),
               useCache: false,
               requireAllRelaysSettled: true,
-              maxCollectedEvents: 1000,
             ),
           ).thenAnswer(
             (_) async => QueryResult(
@@ -9842,7 +9837,6 @@ Map<String, int> _stubQueries(
       any(),
       useCache: false,
       requireAllRelaysSettled: true,
-      maxCollectedEvents: any(named: 'maxCollectedEvents'),
     ),
   ).thenAnswer(
     (call) async => QueryResult(
