@@ -13,6 +13,7 @@
 #include <wrl/implements.h>
 
 #include <chrono>
+#include <condition_variable>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -168,21 +169,31 @@ class FakeCameraStream
   STDMETHODIMP RequestSample(IUnknown* token) override {
     UINT32 width = 0, height = 0;
     uint64_t first_sample = 0;
-    std::chrono::steady_clock::duration wait{};
+    uint64_t generation = 0;
     {
-      std::lock_guard<std::mutex> lk(mu_);
+      std::unique_lock<std::mutex> lk(mu_);
       if (shutdown_) return MF_E_SHUTDOWN;
       if (state_ != MF_STREAM_STATE_RUNNING) return MF_E_INVALIDREQUEST;
+      generation = generation_;
       width = width_;
       height = height_;
       first_sample = audio_sample_;
       audio_sample_ += kAudioSamplesPerPacket;
       const auto now = std::chrono::steady_clock::now();
-      if (next_frame_ > now) wait = next_frame_ - now;
+      const auto wake_time = next_frame_;
       next_frame_ = (next_frame_ > now ? next_frame_ : now) +
           (audio_ ? std::chrono::microseconds(10000) : kFrameInterval);
+      if (wake_time > now) {
+        state_cv_.wait_until(lk, wake_time, [this, generation] {
+          return shutdown_ || state_ != MF_STREAM_STATE_RUNNING ||
+                 generation_ != generation;
+        });
+      }
+      if (shutdown_) return MF_E_SHUTDOWN;
+      if (state_ != MF_STREAM_STATE_RUNNING || generation_ != generation) {
+        return MF_E_INVALIDREQUEST;
+      }
     }
-    if (wait.count() > 0) std::this_thread::sleep_for(wait);
 
     const DWORD size = audio_ ? kAudioSamplesPerPacket * 2 : width * height * 2;
     ComPtr<IMFMediaBuffer> buffer;
@@ -216,6 +227,9 @@ class FakeCameraStream
 
     std::lock_guard<std::mutex> lk(mu_);
     if (shutdown_) return MF_E_SHUTDOWN;
+    if (state_ != MF_STREAM_STATE_RUNNING || generation_ != generation) {
+      return MF_E_INVALIDREQUEST;
+    }
     if (++frames_ == 1) {
       DebugLog(audio_ ? "FakeCamera: first PCM microphone sample delivered" :
           "FakeCamera: first YUY2 sample delivered");
@@ -228,7 +242,13 @@ class FakeCameraStream
   STDMETHODIMP SetStreamState(MF_STREAM_STATE state) override {
     std::lock_guard<std::mutex> lk(mu_);
     if (shutdown_) return MF_E_SHUTDOWN;
+    if (state_ == state) return S_OK;
     state_ = state;
+    ++generation_;
+    if (state_ == MF_STREAM_STATE_RUNNING) {
+      next_frame_ = std::chrono::steady_clock::now();
+    }
+    state_cv_.notify_all();
     return S_OK;
   }
   STDMETHODIMP GetStreamState(MF_STREAM_STATE* state) override {
@@ -247,8 +267,10 @@ class FakeCameraStream
       RETURN_IF_FAILED(MFGetAttributeSize(type, MF_MT_FRAME_SIZE, &width_, &height_));
     }
     audio_sample_ = 0;
+    ++generation_;
     state_ = MF_STREAM_STATE_RUNNING;
     next_frame_ = std::chrono::steady_clock::now();
+    state_cv_.notify_all();
     DebugLog("FakeCamera: stream started " + std::to_string(width_) + "x" +
              std::to_string(height_));
     return queue_->QueueEventParamVar(MEStreamStarted, GUID_NULL, S_OK,
@@ -258,7 +280,9 @@ class FakeCameraStream
   HRESULT Stop(bool send_event) {
     std::lock_guard<std::mutex> lk(mu_);
     if (shutdown_) return MF_E_SHUTDOWN;
+    ++generation_;
     state_ = MF_STREAM_STATE_STOPPED;
+    state_cv_.notify_all();
     if (!send_event) return S_OK;
     return queue_->QueueEventParamVar(MEStreamStopped, GUID_NULL, S_OK,
                                       nullptr);
@@ -268,17 +292,21 @@ class FakeCameraStream
     std::lock_guard<std::mutex> lk(mu_);
     if (shutdown_) return;
     shutdown_ = true;
+    ++generation_;
     state_ = MF_STREAM_STATE_STOPPED;
+    state_cv_.notify_all();
     if (queue_) queue_->Shutdown();
     parent_.Reset();  // Breaks the source <-> stream reference cycle.
   }
 
  private:
   std::mutex mu_;
+  std::condition_variable state_cv_;
   ComPtr<IMFMediaEventQueue> queue_;
   ComPtr<IMFMediaSource> parent_;
   ComPtr<IMFStreamDescriptor> descriptor_;
   MF_STREAM_STATE state_ = MF_STREAM_STATE_STOPPED;
+  uint64_t generation_ = 0;
   bool audio_ = false;
   uint64_t audio_sample_ = 0;
   UINT32 width_ = 0;
@@ -404,11 +432,12 @@ class FakeCameraSource
       RETURN_IF_FAILED(handler->GetCurrentMediaType(&type));
       RETURN_IF_FAILED(presentation_->SelectStream(0));
       RETURN_IF_FAILED(queue_->QueueEventParamUnk(
-          started_once_ ? MEUpdatedStream : MENewStream, GUID_NULL, S_OK,
+          stream_selected_ ? MEUpdatedStream : MENewStream, GUID_NULL, S_OK,
           static_cast<IMFMediaStream*>(stream_.Get())));
       RETURN_IF_FAILED(stream_->Start(type.Get()));
-      started_once_ = true;
-    } else {
+      stream_selected_ = true;
+    } else if (stream_selected_) {
+      stream_selected_ = false;
       RETURN_IF_FAILED(stream_->Stop(false));
     }
 
@@ -419,6 +448,7 @@ class FakeCameraSource
   STDMETHODIMP Stop() override {
     std::lock_guard<std::mutex> lk(mu_);
     if (shutdown_) return MF_E_SHUTDOWN;
+    stream_selected_ = false;
     RETURN_IF_FAILED(stream_->Stop(true));
     const PROPVARIANT stop_time = SystemTimeVariant();
     return queue_->QueueEventParamVar(MESourceStopped, GUID_NULL, S_OK,
@@ -466,7 +496,7 @@ class FakeCameraSource
   ComPtr<IMFAttributes> stream_attrs_;
   ComPtr<FakeCameraStream> stream_;
   bool registered_ = false;
-  bool started_once_ = false;
+  bool stream_selected_ = false;
   bool shutdown_ = false;
 };
 
