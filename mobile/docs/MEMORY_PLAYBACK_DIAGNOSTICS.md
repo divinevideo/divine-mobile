@@ -76,10 +76,16 @@ render the process did not live to finish is reported on the next launch as an
 a memory kill during an export does leave a report.
 
 Such a report also says what the render was for (`purpose`), how many seconds of
-each clip it read (`segmentSeconds`, at most ten entries, `all` for a file read
-to its end), and how long the longest clip of the draft saved or loaded last was
-(`longest` in `lastDraft`). The length matters because the timeline thumbnails
-of a long clip are decoded beside the render.
+each clip it read (`segmentSeconds`, at most ten entries), and how long the
+longest clip on the timeline of the draft saved or loaded last was after
+trimming (`longest` in `lastDraft`, without the clips laid over the timeline).
+The length matters because the timeline thumbnails of a long clip are decoded
+beside the render.
+
+In `segmentSeconds`, `all` means that the clip has no end of its own: the render
+read it to the end of its file, unless the whole render was cut
+(`trimmed=true`). `none` means that the render was built from layers;
+`compositionClips` then counts the clips.
 
 ## Reproduce and diagnose
 

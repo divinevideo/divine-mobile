@@ -20,7 +20,7 @@ enum RenderPurpose {
   /// A clip cropped to another aspect ratio.
   cropClip,
 
-  /// A clip brought to the size and frame rate of the others before a join.
+  /// A clip cropped to the shape of the video before the clips are joined.
   normalizeClip,
 
   /// The preview of a transition between two clips.
@@ -47,7 +47,8 @@ enum RenderPurpose {
   /// A clip with its background keyed out.
   chromaKey,
 
-  /// The clips that lie over the timeline.
+  /// The last pass of a render with clips over the timeline, which draws them
+  /// onto it, or one of those clips brought to its speed before that.
   detachedClips,
 
   /// Several clips shown side by side.

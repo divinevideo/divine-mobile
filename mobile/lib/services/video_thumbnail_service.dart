@@ -637,7 +637,7 @@ class VideoThumbnailService {
   /// video. Pass `ceil(maxPixelsPerSecond / thumbnailWidth)` to ensure every
   /// visual slot has a distinct frame at maximum zoom.
   ///
-  /// The whole window is one native decode pass, with a single hardware
+  /// The whole window is one native request, with a single hardware
   /// decoder session so the extraction cannot starve a preview player that
   /// shares the device's decoder pool. Frames arrive in decode order — in
   /// time order within each pass — and [priorityTimestamps] only guarantees
@@ -808,8 +808,8 @@ class ThumbnailFileResult {
 }
 
 /// A single thumbnail extracted for a timeline strip, persisted to disk.
-/// One clip's strip extraction: a single native decode pass over
-/// [timestamps], resumable.
+/// One clip's strip extraction: a single native request for [timestamps],
+/// resumable.
 ///
 /// A plain `async*` generator cannot see its subscription being paused: it
 /// would park at the next `yield` while the native decoder ran the clip to

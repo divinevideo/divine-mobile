@@ -23,7 +23,8 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// [summary] is the marker the render left behind: what was rendering, for how
 /// long, the memory footprint it reached, and the shape of the render. It holds
-/// counts and sizes only, never a path or user content.
+/// names, counts, durations, sizes and the id of the last draft, never a path
+/// or user content.
 class InterruptedRenderException implements Exception {
   /// Creates an [InterruptedRenderException] carrying [summary].
   const InterruptedRenderException(this.summary);
@@ -723,8 +724,8 @@ Map<String, Object> describeVideoRender(
     }
   }
 
-  // A segment without an end reads its whole file, whose length only the
-  // native side knows.
+  // A segment without an end reads to the end of its file, whose length only
+  // the native side knows, unless the whole render is cut (`trimmed`).
   String seconds(VideoSegment segment) => switch (segment.endTime) {
     null => 'all',
     final end => _seconds(end - (segment.startTime ?? Duration.zero)),

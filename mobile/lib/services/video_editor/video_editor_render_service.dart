@@ -530,6 +530,9 @@ class VideoEditorRenderService {
   /// watchdog giving up on a seam (#9347) — was dropped, so the render ran on
   /// and encoded a file nobody was waiting for. [renderVideoToClip] registers
   /// the export's generation the same way.
+  ///
+  /// [purpose] names the feature in the report about a render the app did not
+  /// survive.
   static Future<String?> renderVideo({
     required List<DivineVideoClip> clips,
     bool usePersistentStorage = false,
