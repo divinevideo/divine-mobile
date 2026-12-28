@@ -373,11 +373,12 @@ class _QuickPlayback extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!context.isEditorQuickView) return const SizedBox.shrink();
-    final (isPlaying, isDragging, isPlayerReady, isFinishing) = context.select(
+    final (isPlaying, isDragging, canUsePlayer, isFinishing) = context.select(
       (VideoEditorMainBloc b) => (
         b.state.isPlaying,
         b.state.isLayerInteractionActive,
-        b.state.isPlayerReady,
+        // After a failed load Play loads the clips again.
+        b.state.isPlayerReady || b.state.hasPlayerLoadFailed,
         b.state.isFinishing,
       ),
     );
@@ -385,7 +386,7 @@ class _QuickPlayback extends StatelessWidget {
     final isStopMotion = context.select(
       (ClipEditorBloc b) => isStopMotionComposition(b.state.clips),
     );
-    if (isFinishing || (!isPlayerReady && !isStopMotion)) {
+    if (isFinishing || (!canUsePlayer && !isStopMotion)) {
       return const SizedBox.shrink();
     }
 

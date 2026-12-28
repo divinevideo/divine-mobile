@@ -334,6 +334,19 @@ void main() {
         }
       });
 
+      testWidgets('offers Play after the clips failed to load', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            state: const VideoEditorMainState(
+              isQuickEdit: true,
+              hasPlayerLoadFailed: true,
+            ),
+          ),
+        );
+
+        expect(find.byType(CenterPlaybackControl), findsOneWidget);
+      });
+
       testWidgets('takes Play off the video while a text is selected', (
         tester,
       ) async {

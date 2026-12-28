@@ -2380,6 +2380,7 @@ internal class DivineVideoPlayerInstance(
         renderedFrame = RenderedFrameState()
         pictureRestPtsUs = PICTURE_NOT_WAITING
         pictureAdvancing = false
+        frameEffectsChangedWhilePlaying = false
         result.success(null)
     }
 
