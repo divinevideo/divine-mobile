@@ -495,9 +495,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // A page change can take over activation once source and volume setup
   // finish. Until then, the initializer owns the first play request.
   final _sourceReadyIndices = <int>{};
-  // Pagination can replace the window update while the next player is still
-  // opening. Keep its initialization available to the new window.
-  final _pendingNextInits = <int, Future<bool>>{};
 
   // Indices currently streaming directly from the network in a live player.
   // Passed to [DiskPrefetcher.run] so the background prefetcher never
@@ -1268,7 +1265,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _controllers.clear();
     _drainRecycledPool();
     _sourceReadyIndices.clear();
-    _pendingNextInits.clear();
     _streamingNetworkIndices.clear();
     _controllerInitGenerations.clear();
     _selectedBunnyPaths.clear();
@@ -1899,15 +1895,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         nextTarget != null &&
         !_controllers.containsKey(nextTarget) &&
         !_restoreTerminalErrorAt(nextTarget)) {
-      final init = _initController(nextTarget);
-      _pendingNextInits[nextTarget] = init;
-      unawaited(
-        init.whenComplete(() {
-          if (identical(_pendingNextInits[nextTarget], init)) {
-            unawaited(_pendingNextInits.remove(nextTarget));
-          }
-        }),
-      );
+      unawaited(_initController(nextTarget).then((_) {}));
     }
 
     // Wait for the active video's first frame (or the grace period) before
@@ -1918,27 +1906,24 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (_playerWindowGeneration != generation || !mounted) return false;
     }
 
-    // Wait through coalescing too. If the prefetch times out, the neighbour
-    // takes over streaming and this window restarts disk prefetch only after
-    // its first frame or the grace period.
-    if (widget.prefetchCount > 0 && nextTarget != null) {
-      await _pendingNextInits[nextTarget];
-      if (_playerWindowGeneration != generation || !mounted) return false;
-      final nextController = _controllers[nextTarget];
-      if (nextController != null &&
-          !_loadedFromCache.contains(nextTarget) &&
-          !nextController.state.isFirstFrameRendered) {
-        await _waitForFirstFrameOrGracePeriod(nextController);
-      }
-      if (_playerWindowGeneration != generation || !mounted) return false;
-    }
-
     if (widget.keepPreviousAlive &&
         keepNeighbours &&
         index - 1 >= 0 &&
         !_controllers.containsKey(index - 1) &&
         !_restoreTerminalErrorAt(index - 1)) {
       unawaited(_initController(index - 1).then((_) {}));
+    }
+
+    // The controller owns its first-frame future across pagination. Bound
+    // the entire wait, including source setup, so processing retries cannot
+    // hold up disk prefetch. A cached neighbour needs no bandwidth priority.
+    if (widget.prefetchCount > 0 && nextTarget != null) {
+      final nextController = _controllers[nextTarget];
+      if (nextController != null &&
+          !_loadedFromCache.contains(nextTarget) &&
+          !nextController.state.isFirstFrameRendered) {
+        await _waitForFirstFrameOrGracePeriod(nextController);
+      }
     }
 
     return _playerWindowGeneration == generation && mounted;
@@ -2071,7 +2056,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _controllers.clear();
     _drainRecycledPool();
     _sourceReadyIndices.clear();
-    _pendingNextInits.clear();
     _streamingNetworkIndices.clear();
     _controllerInitGenerations.clear();
     _selectedBunnyPaths.clear();
@@ -2085,7 +2069,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   void _releaseOrRecycleAt(int index, {required bool allowRecycle}) {
     _promotePrefetchWait(index);
-    unawaited(_pendingNextInits.remove(index));
     _sourceReadyIndices.remove(index);
     _streamingNetworkIndices.remove(index);
     final hadError = _errors.contains(index);
