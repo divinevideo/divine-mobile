@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/profile/confirmed_profile_checkmark.dart';
 import 'package:openvine/widgets/profile/profile_confirmation_sheet.dart';
 import 'package:profile_repository/profile_repository.dart';
 
@@ -24,6 +25,21 @@ Widget _wrap(Widget child) => ProviderScope(
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
+
+  group(ConfirmedProfileCheckmark, () {
+    testWidgets('renders the Divine Green seal-check icon', (tester) async {
+      await tester.pumpWidget(
+        _wrap(const ConfirmedProfileCheckmark()),
+      );
+
+      final icon = tester.widget<DivineIcon>(find.byType(DivineIcon));
+      expect(icon.icon, DivineIconName.sealCheckFill);
+      expect(
+        icon.color,
+        tester.element(find.byType(DivineIcon)).vineColors.accentPositive,
+      );
+    });
+  });
 
   group(ProfileConfirmationSheetContent, () {
     testWidgets(
@@ -193,6 +209,47 @@ void main() {
       },
     );
 
+    for (final isOwnProfile in [true, false]) {
+      testWidgets('purchase action on own profile: $isOwnProfile', (
+        tester,
+      ) async {
+        var openedPurchase = false;
+        await tester.pumpWidget(
+          _wrap(
+            Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showProfileConfirmationSheet(
+                  context,
+                  claims: const [
+                    IdentityClaim(
+                      pubkey: _hex64,
+                      platform: 'github',
+                      identity: 'octocat',
+                      proof: 'gist123',
+                    ),
+                  ],
+                  isOwnProfile: isOwnProfile,
+                  onGetConfirmation: () => openedPurchase = true,
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        final purchase = find.text(l10n.verifyGetConfirmation);
+        if (isOwnProfile) {
+          expect(purchase, findsNothing);
+          return;
+        }
+        await tester.tap(purchase);
+        await tester.pumpAndSettle();
+        expect(openedPurchase, isTrue);
+        expect(find.byType(ProfileConfirmationSheetContent), findsNothing);
+      });
+    }
+
     testWidgets('showProfileConfirmationSheet opens and closes cleanly', (
       tester,
     ) async {
@@ -222,6 +279,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.profileConfirmedBadgeTitle), findsOneWidget);
+      expect(find.text(l10n.verifyGetConfirmation), findsNothing);
       expect(find.text('octocat'), findsOneWidget);
       expect(
         find.text(l10n.profileConfirmedAccountControlDisclaimer),

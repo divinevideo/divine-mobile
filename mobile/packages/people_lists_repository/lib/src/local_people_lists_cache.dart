@@ -326,6 +326,36 @@ class LocalPeopleListsCache {
     await box.deleteAll(keysToDelete);
   }
 
+  /// Sweeps owned lists and their tombstones together when an account is
+  /// forgotten. An old tombstone still protects a returning account from
+  /// relays that kept the deleted revision, so age alone never evicts it.
+  ///
+  /// Read the accounts after opening Hive, as a sign-in can finish during
+  /// that wait. A null snapshot means account storage is unavailable.
+  Future<int> sweepOwners(Set<String>? Function() readOwnersToKeep) async {
+    final box = await _box();
+    final keep = readOwnersToKeep()
+        ?.map((owner) => owner.toLowerCase())
+        .toSet();
+    if (keep == null) return 0;
+    final removed = <String>[];
+    for (final key in box.keys.whereType<String>()) {
+      // A list id can contain colons. Only the first two fields identify
+      // the namespace and owner. Followed copies belong to the viewer.
+      if (!key.startsWith(_CacheKeys.listPrefix) &&
+          !key.startsWith(_CacheKeys.deletedPrefix)) {
+        continue;
+      }
+      final start = key.indexOf(_CacheKeys.keySeparator) + 1;
+      final end = key.indexOf(_CacheKeys.keySeparator, start);
+      if (end <= start) continue;
+      final owner = key.substring(start, end).toLowerCase();
+      if (!keep.contains(owner)) removed.add(key);
+    }
+    if (removed.isNotEmpty) await box.deleteAll(removed);
+    return removed.length;
+  }
+
   /// Returns the stored copies of the public lists [viewerPubkey] follows,
   /// ordered by addressable id.
   ///

@@ -276,9 +276,7 @@ internal class DivineVideoPlayerInstance(
     /** The buffer size the output surface was set to for frame effects. */
     private var frameEffectSurfaceSize: Size? = null
 
-    /** Decodes the earlier frames frame effects need after a seek. Lazily
-     *  allocated so feed players (which never apply frame effects) do not
-     *  spawn an unused background thread. */
+    /** Allocate the seek executor only for players using frame effects. */
     private var frameEffectsFillExecutor: ExecutorService? = null
 
     private fun ensureFrameEffectsFillExecutor(): ExecutorService =

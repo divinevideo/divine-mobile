@@ -16253,6 +16253,14 @@ class AppLocalizationsJa extends AppLocalizations {
       'プランは解約するまで表示価格で自動更新されます。Google Play のサブスクリプション設定から、次回更新の24時間前までにいつでも解約できます。';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Divine Confirmationはサポータープランに含まれています。二重に請求されないよう、サポーターになったらApp Storeの設定で、別途契約したDivine Confirmationのサブスクリプションを解約してください。';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Divine Confirmationはサポータープランに含まれています。二重に請求されないよう、サポーターになったらGoogle Playの設定で、別途契約したDivine Confirmationのサブスクリプションを解約してください。';
+
+  @override
   String get supporterDismissError => 'エラーを閉じる';
 
   @override
@@ -16497,13 +16505,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'プロフィールに確認済みのチェックマークがつき、連携済みのアカウントを表示できます。各アカウントにログインして連携できます。';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'プランに含まれる機能';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark => 'プロフィールの確認済みチェックマーク';
+
+  @override
+  String get verifyConfirmationIncludedSignIn => 'ログインによるアカウント連携';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -16561,7 +16572,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Divine Confirmationに申し込む';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

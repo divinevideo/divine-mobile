@@ -213,6 +213,7 @@ class PagedQueryResult {
     required this.events,
     required this.isComplete,
     required this.pages,
+    this.missedReadableRelay = false,
     this.stoppedBy,
   });
 
@@ -222,6 +223,13 @@ class PagedQueryResult {
   /// `true` when the pager walked every page it needed — an empty settled
   /// page, or a page confirmed exhaustive — rather than stopping early.
   final bool isComplete;
+
+  /// Whether a readable network relay could not take the first page's REQ.
+  ///
+  /// The pager measures completeness for participating relays. A caller that
+  /// needs every readable relay's history must check this even on a complete
+  /// walk, since a relay that never participated may hold additional events.
+  final bool missedReadableRelay;
 
   /// How many pages the pager issued.
   final int pages;

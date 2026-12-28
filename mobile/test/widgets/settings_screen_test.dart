@@ -16,8 +16,6 @@ import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/locale/locale_cubit.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/semantic_ids.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/screens/feature_flag_screen.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/account_enforcement_status.dart';
@@ -1084,58 +1082,58 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('hides Bluesky Publishing tile when feature flag is off', (
+    testWidgets('shows Bluesky Publishing in Create & share by default', (
       tester,
     ) async {
-      await tester.pumpWidget(buildSubject());
+      stubAccountDestinationAuth();
+
+      await tester.pumpWidget(
+        buildSubject(child: const CreatingSettingsScreen()),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.text('Bluesky Publishing'), findsNothing);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await scrollUntilTappable(
+        tester,
+        find.text(l10n.settingsBlueskyPublishing),
+        200,
+        scrollable: scrollable,
+      );
+      expect(find.text(l10n.settingsBlueskyPublishing), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
+    testWidgets('hides Bluesky Publishing in Create & share when disabled', (
+      tester,
+    ) async {
+      // Build the entire integrations section before checking for absence.
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      stubAccountDestinationAuth();
+      await sharedPreferences.setBool('ff_blueskyPublishing', false);
+      await tester.pumpWidget(
+        buildSubject(child: const CreatingSettingsScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.settingsCreatorToolsSection), findsOneWidget);
+      expect(find.text(l10n.settingsBlueskyPublishing), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
     });
 
     testWidgets(
-      'keeps Bluesky Publishing off the hub when feature flag is on',
+      'keeps Bluesky Publishing off the hub by default',
       (tester) async {
-        stubReadOnlySupporterEntry();
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              sharedPreferencesProvider.overrideWithValue(sharedPreferences),
-              supporterRepositoryProvider.overrideWithValue(
-                supporterRepository,
-              ),
-              authServiceProvider.overrideWithValue(mockAuthService),
-              hasExpiredOAuthSessionProvider.overrideWithValue(
-                mockAuthService.hasExpiredOAuthSession,
-              ),
-              draftStorageServiceProvider.overrideWithValue(
-                mockDraftStorageService,
-              ),
-              currentAuthStateProvider.overrideWithValue(
-                AuthState.authenticated,
-              ),
-              userProfileReactiveProvider.overrideWith(
-                (ref, pubkey) => Stream.value(null),
-              ),
-              isFeatureEnabledProvider(
-                FeatureFlag.blueskyPublishing,
-              ).overrideWith((ref) => true),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: MultiBlocProvider(
-                providers: [
-                  BlocProvider<LocaleCubit>.value(value: mockLocaleCubit),
-                ],
-                child: const SettingsScreen(),
-              ),
-            ),
-          ),
-        );
+        await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
@@ -1149,7 +1147,7 @@ void main() {
               .first,
         );
         expect(find.text(l10n.settingsCreateShareTitle), findsOneWidget);
-        expect(find.text('Bluesky Publishing'), findsNothing);
+        expect(find.text(l10n.settingsBlueskyPublishing), findsNothing);
 
         await tester.pumpWidget(const SizedBox());
         await tester.pump();

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:equatable/equatable.dart';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
 import 'package:verifier_client/src/exceptions.dart';
@@ -12,6 +13,28 @@ import 'package:verifier_client/src/models/identity_claim.dart';
 import 'package:verifier_client/src/models/verification_result.dart';
 import 'package:verifier_client/src/models/verifier_platform.dart';
 import 'package:verifier_client/src/signin_confirmation.dart';
+
+/// Answer from `GET /auth/confirmation-access` for the signed-in account.
+@immutable
+class ConfirmationAccessStatus extends Equatable {
+  /// Creates a [ConfirmationAccessStatus].
+  const ConfirmationAccessStatus({
+    required this.hasAccess,
+    this.signinRequires,
+  });
+
+  /// `true` for `"yes"`, `false` for `"no"`, and `null` for `"unavailable"`
+  /// or older verifier deployments (404).
+  final bool? hasAccess;
+
+  /// Per-account sign-in requirement (`"confirmation"`) when the verifier
+  /// requires Divine Confirmation for this account (either because the global
+  /// gate is on or because this account is listed in `CONFIRMATION_REQUIRED`).
+  final SigninRequirement? signinRequires;
+
+  @override
+  List<Object?> get props => [hasAccess, signinRequires];
+}
 
 /// HTTP client for `https://verifier.divine.video`.
 ///
@@ -258,21 +281,24 @@ class VerifierClient {
   }
 
   /// Asks the verifier whether the signer of [nip98Event] holds Divine
-  /// Confirmation.
+  /// Confirmation and whether linking by signing in requires it for this
+  /// account.
   ///
   /// [nip98Event] must be a signed NIP-98 (kind 27235) event whose `u` tag is
   /// [confirmationAccessUrl] and whose `method` tag is `GET`. It travels as
   /// `Authorization: Nostr <base64 of its JSON>`.
   ///
-  /// Returns true for `200 {"access":"yes"}`, false for
-  /// `200 {"access":"no"}`, and null when the verifier says it could not tell
-  /// (`"unavailable"`) or is an older deployment without this endpoint (404).
+  /// Returns [ConfirmationAccessStatus.hasAccess] as true for
+  /// `200 {"access":"yes"}`, false for `200 {"access":"no"}`, and null when
+  /// the verifier says `"unavailable"` or is an older deployment (404).
+  /// Reads `signin_requires: "confirmation"` when present and ignores any
+  /// unknown value.
   ///
   /// Throws [VerifierApiException] when the verifier refuses the request or
   /// fails, or answers 200 with anything else, so the caller can log why.
   /// None of those is a "no". Throws [VerifierTimeoutException] and
   /// [VerifierNetworkException] as [verifyBatch] does.
-  Future<bool?> fetchConfirmationAccess({
+  Future<ConfirmationAccessStatus> fetchConfirmationAccessStatus({
     required Map<String, dynamic> nip98Event,
   }) async {
     final uri = _uriFor(_confirmationAccessPath);
@@ -281,7 +307,9 @@ class VerifierClient {
     final res = await _fetch(
       () => _httpClient.get(uri, headers: {'Authorization': authorization}),
     );
-    if (res.statusCode == 404) return null;
+    if (res.statusCode == 404) {
+      return const ConfirmationAccessStatus(hasAccess: null);
+    }
     if (res.statusCode != 200) {
       throw VerifierApiException(
         res.statusCode,
@@ -294,8 +322,9 @@ class VerifierClient {
     } on FormatException {
       json = null;
     }
-    final access = json is Map<String, dynamic> ? json['access'] : null;
-    return switch (access) {
+    final map = json is Map<String, dynamic> ? json : null;
+    final access = map?['access'];
+    final hasAccess = switch (access) {
       'yes' => true,
       'no' => false,
       'unavailable' => null,
@@ -304,6 +333,23 @@ class VerifierClient {
         'verifier answered the Confirmation access check without an answer',
       ),
     };
+    final signinRequires = switch (map?['signin_requires']) {
+      'confirmation' => SigninRequirement.confirmation,
+      _ => null,
+    };
+    return ConfirmationAccessStatus(
+      hasAccess: hasAccess,
+      signinRequires: signinRequires,
+    );
+  }
+
+  /// Convenience wrapper over [fetchConfirmationAccessStatus] returning only
+  /// [ConfirmationAccessStatus.hasAccess].
+  Future<bool?> fetchConfirmationAccess({
+    required Map<String, dynamic> nip98Event,
+  }) async {
+    final status = await fetchConfirmationAccessStatus(nip98Event: nip98Event);
+    return status.hasAccess;
   }
 
   /// Absolute URL of the Confirmation access endpoint, for the `u` tag of the

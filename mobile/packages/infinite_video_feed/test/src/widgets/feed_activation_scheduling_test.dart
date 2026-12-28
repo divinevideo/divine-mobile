@@ -1217,7 +1217,7 @@ void main() {
           );
 
           await players.advanceMs(200);
-          // Build a rapid-swipe streak >= 2, then swipe again within < 180ms
+          // Swipe again before the 220 ms settle delay expires
           // while the rapid-swipe settle timer is actively armed.
           key.currentState!.debugActivatePage(1);
           await players.advanceMs(100);

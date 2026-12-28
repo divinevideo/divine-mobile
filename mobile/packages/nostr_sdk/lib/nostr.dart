@@ -524,8 +524,9 @@ class Nostr {
   /// * A frame the pool cannot tie to any read, one that names no
   ///   subscription or does not decode, does not mark its relay capped.
   /// * Like [readEvents], the walk answers for the relays that take part in
-  ///   it: a relay that takes no page's REQ at all is never read, and no page
-  ///   names it, so nothing tells the walk it was missed.
+  ///   it: a relay that takes no page's REQ at all is never read. Check
+  ///   [PagedQueryResult.missedReadableRelay] for a readable relay that could
+  ///   not take the first page's REQ.
   ///
   /// [filter]'s own `limit` gives way to [pageSize], and its own `until`, if
   /// any, starts the walk.
@@ -552,6 +553,7 @@ class Nostr {
     final since = filter['since'] as int?;
     var previousRelays = const <QueryRelaySummary>[];
     var firstSentTo = const <String>[];
+    var missedReadableRelay = false;
     var pages = 0;
 
     PagedQueryResult walked({required bool isComplete, QueryEnd? stoppedBy}) =>
@@ -559,6 +561,7 @@ class Nostr {
           events: collected,
           isComplete: isComplete,
           pages: pages,
+          missedReadableRelay: missedReadableRelay,
           stoppedBy: stoppedBy,
         );
 
@@ -589,7 +592,10 @@ class Nostr {
       ]);
       // Unknown only when the deadline ended the page, which never settles.
       final sentTo = read.sentTo ?? const <String>[];
-      if (pages == 1) firstSentTo = sentTo;
+      if (pages == 1) {
+        firstSentTo = sentTo;
+        missedReadableRelay = page.unsentNetworkRelayCount > 0;
+      }
       switch (nextPagedReadStep(
         cursor: until,
         since: since,

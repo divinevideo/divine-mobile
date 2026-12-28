@@ -4509,6 +4509,8 @@
   "supporterTermsOfUse": "شروط الاستخدام",
   "supporterAutoRenewNoticeAppStore": "تتجدد الخطط تلقائيًا بالسعر المعروض إلى حين الإلغاء. يمكن الإلغاء في أي وقت من إعدادات الاشتراكات في App Store، قبل 24 ساعة على الأقل من التجديد التالي.",
   "supporterAutoRenewNoticeGooglePlay": "تتجدد الخطط تلقائيًا بالسعر المعروض إلى حين الإلغاء. يمكن الإلغاء في أي وقت من إعدادات الاشتراكات في Google Play، قبل 24 ساعة على الأقل من التجديد التالي.",
+  "supporterConfirmationUpgradeNoticeAppStore": "تشمل عضوية داعمي Divine ميزة Divine Confirmation. بعد الانضمام إلى الداعمين، يُرجى إلغاء الاشتراك المنفصل في Divine Confirmation من إعدادات App Store لتجنّب دفع رسوم الاشتراكين.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "تشمل عضوية داعمي Divine ميزة Divine Confirmation. بعد الانضمام إلى الداعمين، يُرجى إلغاء الاشتراك المنفصل في Divine Confirmation من إعدادات Google Play لتجنّب دفع رسوم الاشتراكين.",
   "supporterDismissError": "تجاهل الخطأ",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -6507,6 +6509,11 @@
   "verifyHowItWorksOtherSide": "وحسابك على تويتر يؤكد: «نعم، ذلك الملف في Divine يخصني».",
   "verifyHowItWorksBothSides": "نتحقق من الطرفين. إذا تطابقا فأنت موثّق. لا يمكن تزييف ذلك — يمكن نسخ اسمك وصورتك، لكن لا يمكن النشر من حسابك الحقيقي.",
   "verifyHowItWorksOwnership": "الروابط موجودة على هويتك في Nostr، فيمكنك إزالتها من هنا متى شئت.",
+  "verifyConfirmationHeroBody": "احصل على علامة تأكيد في ملفك الشخصي تعرض حساباتك المرتبطة، واربط حساباتك بتسجيل الدخول إليها.",
+  "verifyConfirmationIncludedTitle": "ما الذي يشمله الاشتراك؟",
+  "verifyConfirmationIncludedCheckmark": "علامة تأكيد في ملفك الشخصي",
+  "verifyConfirmationIncludedSignIn": "ربط الحسابات بتسجيل الدخول",
+  "verifyGetConfirmation": "الحصول على Divine Confirmation",
   "generalSettingsSectionIdentity": "الهوية",
   "libraryFilterAll": "الكل",
   "libraryFilterArchive": "الأرشيف",

@@ -306,6 +306,29 @@ class PrePushBehaviourTest(unittest.TestCase):
         result = self.run_hook(updates)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_shorebird_patch_branches_skip_main_merge_conflict_check(self):
+        self.make_conflict()
+        commit(self.repo, "shared.txt", "backport fix\n")
+        patch_ref = "refs/heads/shorebird-patch/android/1.0.49+1098"
+        updates = self.update("0" * 40, remote_ref=patch_ref)
+        result = self.run_hook(updates)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_manual_run_on_shorebird_patch_branch_skips_main_conflict_check(self):
+        self.make_conflict()
+        git(self.repo, "branch", "-m", "shorebird-patch/ios/1.0.45+1065")
+        result = self.run_hook("")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_conflicted_feature_branch_still_blocks_alongside_shorebird_patch(self):
+        self.make_conflict()
+        commit(self.repo, "shared.txt", "conflicting fix\n")
+        updates = self.update("0" * 40, remote_ref="refs/heads/shorebird-patch/android/1.0.49+1098")
+        updates += self.update("0" * 40, remote_ref="refs/heads/feature")
+        result = self.run_hook(updates)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("Resolve conflicts before pushing", result.stdout)
+
     def test_empty_stdin_keeps_strict_check(self):
         self.make_conflict()
         self.assertEqual(self.run_hook("").returncode, 1)

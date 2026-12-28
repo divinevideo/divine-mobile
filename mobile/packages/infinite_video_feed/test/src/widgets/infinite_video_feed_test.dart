@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:divine_video_player/src/linux/linux_video_player_backend.dart';
+import 'package:divine_video_player/src/web/web_video_player_backend.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart';
@@ -32,6 +33,45 @@ const _trimReason =
     'content rather than at the container duration. VideoClip.toMap omits the '
     'key when the flag is false, so a null here is a feed call site that '
     'stopped opting in.';
+
+// The HTML player applies the new clip's own volume when loading it.
+class _VolumeWebBackend extends Fake implements WebVideoPlayerBackend {
+  double volume = 1;
+  final playedVolumes = <double>[];
+
+  @override
+  Future<void> initialize({
+    required void Function(DivineVideoPlayerState state) onStateChanged,
+    required void Function(Object error) onError,
+  }) async {}
+
+  @override
+  Future<void> setClips(
+    List<VideoClip> clips, {
+    Duration? startPosition,
+  }) async {
+    volume = clips.first.volume;
+  }
+
+  @override
+  Future<void> setLooping({required bool looping}) async {}
+
+  @override
+  Future<void> setVolume(double volume) async {
+    this.volume = volume;
+  }
+
+  @override
+  Future<void> play() async {
+    playedVolumes.add(volume);
+  }
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
 
 class _MockMediaCacheManager extends Mock implements MediaCacheManager {}
 
@@ -344,6 +384,16 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(harness.countCallsForPlayer(0, 'play'), 2);
+      // A skipped, unrendered stream is discarded. Render this clip so
+      // the same player goes back through the pool on the reverse swipe.
+      await harness.sendEvent(0, const {
+        'sourceEpoch': 1,
+        'status': 'playing',
+        'isFirstFrameRendered': true,
+        'videoWidth': 720,
+        'videoHeight': 1280,
+      });
+      await tester.pump();
       final opening = Completer<void>();
       harness.setClipsDelays[0] = opening;
       key.currentState!.debugActivatePage(0);
@@ -355,6 +405,34 @@ void main() {
       opening.complete();
       await tester.pump();
       expect(harness.countCalls('play'), 3);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('a muted web feed stays muted when the clip sets its volume', (
+      tester,
+    ) async {
+      final originalFactory = DivineVideoPlayerController.webBackendFactory;
+      final originalOverride = DivineVideoPlayerController.debugForceWebBackend;
+      final backend = _VolumeWebBackend();
+      DivineVideoPlayerController.webBackendFactory = () => backend;
+      DivineVideoPlayerController.debugForceWebBackend = true;
+      addTearDown(() {
+        DivineVideoPlayerController.webBackendFactory = originalFactory;
+        DivineVideoPlayerController.debugForceWebBackend = originalOverride;
+      });
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            videos: [_makeVideo('web')],
+            cache: cache,
+            initialVolume: 0,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(backend.playedVolumes, [0.0]);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

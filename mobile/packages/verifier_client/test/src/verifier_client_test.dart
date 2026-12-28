@@ -987,6 +987,52 @@ void main() {
           throwsA(isA<VerifierNetworkException>()),
         );
       });
+
+      test(
+        'fetchConfirmationAccessStatus parses per-account signin_requires',
+        () async {
+          final requiredStatus = await clientAnswering(
+            200,
+            jsonEncode({'access': 'no', 'signin_requires': 'confirmation'}),
+          ).fetchConfirmationAccessStatus(nip98Event: nip98Event);
+          expect(
+            requiredStatus,
+            equals(
+              const ConfirmationAccessStatus(
+                hasAccess: false,
+                signinRequires: SigninRequirement.confirmation,
+              ),
+            ),
+          );
+
+          final openStatus = await clientAnswering(
+            200,
+            jsonEncode({'access': 'yes'}),
+          ).fetchConfirmationAccessStatus(nip98Event: nip98Event);
+          expect(
+            openStatus,
+            equals(const ConfirmationAccessStatus(hasAccess: true)),
+          );
+
+          final unknownReq = await clientAnswering(
+            200,
+            jsonEncode({'access': 'no', 'signin_requires': 'future_tier'}),
+          ).fetchConfirmationAccessStatus(nip98Event: nip98Event);
+          expect(
+            unknownReq,
+            equals(const ConfirmationAccessStatus(hasAccess: false)),
+          );
+
+          final legacy404 = await clientAnswering(
+            404,
+            '',
+          ).fetchConfirmationAccessStatus(nip98Event: nip98Event);
+          expect(
+            legacy404,
+            equals(const ConfirmationAccessStatus(hasAccess: null)),
+          );
+        },
+      );
     });
 
     group('confirmationAccessUrl', () {

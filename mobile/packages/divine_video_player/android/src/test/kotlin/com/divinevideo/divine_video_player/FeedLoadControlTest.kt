@@ -43,10 +43,11 @@ class FeedLoadControlTest {
     @Test
     fun `buffer durations satisfy the load-control ordering contract`() {
         assertTrue(FeedLoadControl.MIN_BUFFER_MS <= FeedLoadControl.MAX_BUFFER_MS)
-        assertTrue(FeedLoadControl.BUFFER_FOR_PLAYBACK_MS <= 500)
         assertTrue(
             FeedLoadControl.BUFFER_FOR_PLAYBACK_MS <= FeedLoadControl.MIN_BUFFER_MS,
         )
+        assertEquals(500, FeedLoadControl.BUFFER_FOR_PLAYBACK_MS)
+        assertEquals(2_000, FeedLoadControl.BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
         assertTrue(
             FeedLoadControl.BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS <=
                 FeedLoadControl.MIN_BUFFER_MS,

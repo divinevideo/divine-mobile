@@ -901,6 +901,8 @@ void main() {
                 eventChannelName,
                 codec.encodeSuccessEnvelope(<Object?, Object?>{
                   'status': 'playing',
+                  'volume': 0.75,
+                  'isLooping': true,
                   'videoWidth': 720,
                   'videoHeight': 1280,
                   'isFirstFrameRendered': true,
@@ -914,6 +916,8 @@ void main() {
           await controller.prepareForReuse();
 
           expect(playerCalls.last.method, equals('resetForReuse'));
+          expect(controller.state.isLooping, isTrue);
+          expect(controller.state.volume, 0.75);
           expect(controller.state.isFirstFrameRendered, isFalse);
           expect(controller.state.videoWidth, equals(0));
           expect(controller.state.videoHeight, equals(0));

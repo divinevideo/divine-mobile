@@ -17403,6 +17403,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీరు రద్దు చేసే వరకు ప్లాన్‌లు చూపిన ధరకు ఆటోమేటిక్‌గా పునరుద్ధరించబడతాయి. తదుపరి పునరుద్ధరణకు కనీసం 24 గంటల ముందు Google Play సబ్‌స్క్రిప్షన్ సెట్టింగ్‌లలో మీరు ఎప్పుడైనా రద్దు చేయవచ్చు.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'మద్దతుదారుల సభ్యత్వంలో Divine Confirmation ఉంటుంది. మీరు మద్దతుదారుగా చేరిన తర్వాత, రెండింటికీ చెల్లించాల్సి రాకుండా App Store సెట్టింగ్‌లలో మీ ప్రత్యేక Divine Confirmation సభ్యత్వాన్ని రద్దు చేయండి.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'మద్దతుదారుల సభ్యత్వంలో Divine Confirmation ఉంటుంది. మీరు మద్దతుదారుగా చేరిన తర్వాత, రెండింటికీ చెల్లించాల్సి రాకుండా Google Play సెట్టింగ్‌లలో మీ ప్రత్యేక Divine Confirmation సభ్యత్వాన్ని రద్దు చేయండి.';
+
+  @override
   String get supporterDismissError => 'దోషాన్ని తీసివేయండి';
 
   @override
@@ -17671,13 +17679,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'మీరు లింక్ చేసిన ఖాతాలను చూపించే ధృవీకరణ గుర్తును మీ ప్రొఫైల్‌లో పొందండి. మీ ఖాతాలకు సైన్ ఇన్ చేసి వాటిని లింక్ చేయండి.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'ఏమేమి ఉంటాయి';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'మీ ప్రొఫైల్‌లో ధృవీకరణ గుర్తు';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'సైన్ ఇన్ చేసి ఖాతాలను లింక్ చేయడం';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17735,7 +17748,7 @@ class AppLocalizationsTe extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Divine Confirmation పొందండి';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';
