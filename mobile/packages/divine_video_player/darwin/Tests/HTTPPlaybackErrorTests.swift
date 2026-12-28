@@ -402,7 +402,15 @@ private func checkTailProbe(supportsRanges: Bool, probeFailure: Int = 0) async t
         }
         defer { timeout.cancel() }
         var bytes = 0
-        for await count in samples { bytes += count }
+        var requests = 0
+        for await count in samples {
+            requests += 1
+            bytes += count
+        }
+        precondition(requests >= 2, "expected a tail probe alongside the sequential download")
+        if supportsRanges && probeFailure == 0 {
+            precondition(bytes > size, "the range response must supply the tail before the kept GET finishes")
+        }
         precondition(bytes >= size && bytes < size + 128 * 1024, "unexpected bytes for tail probe: \(bytes)")
     }
 }
