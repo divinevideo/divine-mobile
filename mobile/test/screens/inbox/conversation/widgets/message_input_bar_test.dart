@@ -793,8 +793,7 @@ void main() {
           );
         });
 
-        // A line break or a tab ends a word as a space does, so a held
-        // delete never reaches into the line above.
+        // A line break or a tab ends a word as a space does.
         for (final (separator, text, kept) in const [
           ('a space', 'see you soon', 'see you'),
           ('a line break', 'first\nsecond', 'first'),
@@ -817,6 +816,106 @@ void main() {
             expect(controller.text, equals(kept));
           });
         }
+
+        /// The text [marked] shows, with the cursor in place of its `|`.
+        TextEditingValue withCursor(String marked) => TextEditingValue(
+          text: marked.replaceFirst('|', ''),
+          selection: TextSelection.collapsed(offset: marked.indexOf('|')),
+        );
+
+        for (final (effect, before, after) in const [
+          (
+            'keeps the space in front when a word follows',
+            'one two |three',
+            'one |three',
+          ),
+          (
+            'keeps the space in front of a word cut in half',
+            'one two th|ree',
+            'one two |ree',
+          ),
+          (
+            'keeps the space in front when punctuation follows',
+            'Hi ok|!',
+            'Hi |!',
+          ),
+          (
+            'leaves one space when a space follows',
+            'one two| three',
+            'one| three',
+          ),
+          (
+            'keeps the rest of a line on its own line',
+            'one\ntwo| three',
+            'one\n| three',
+          ),
+          (
+            'removes a line along with its only word',
+            'one\ntwo|\nthree',
+            'one|\nthree',
+          ),
+          (
+            'removes only the line break at the start of a line',
+            'one two\n|three',
+            'one two|three',
+          ),
+          (
+            'removes only one line break on an empty last line',
+            'one two\n\n|',
+            'one two\n|',
+          ),
+          (
+            'removes only a pasted line separator at the start of a line',
+            'one two\u2028|three',
+            'one two|three',
+          ),
+          (
+            'removes a whole Windows line break at the start of a line',
+            'one two\r\n|three',
+            'one two|three',
+          ),
+          (
+            'removes a line along with its only word in pasted Windows text',
+            'one\r\ntwo|\r\nthree',
+            'one|\r\nthree',
+          ),
+          (
+            'removes the word before a cursor inside a Windows line break',
+            'one two\r|\nthree',
+            'one|\r\nthree',
+          ),
+          (
+            "removes only the indent before a line's first word",
+            'one two\n  |three',
+            'one two\n|three',
+          ),
+        ]) {
+          testWidgets('holding the delete key $effect', (tester) async {
+            final controller = await openWith(tester, withCursor(before));
+
+            await tester.longPress(deleteKey());
+            await tester.pump();
+
+            expect(controller.value, equals(withCursor(after)));
+          });
+        }
+
+        testWidgets('holding the delete key removes only the selected text', (
+          tester,
+        ) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'one two three',
+              selection: TextSelection(baseOffset: 4, extentOffset: 7),
+            ),
+          );
+
+          await tester.longPress(deleteKey());
+          await tester.pump();
+
+          expect(controller.value, equals(withCursor('one | three')));
+        });
 
         testWidgets(
           'backspace inside a surrogate pair removes the whole emoji',
@@ -872,10 +971,10 @@ void main() {
           );
           await tester.longPress(deleteKey());
           await tester.pump();
-          expect(controller.text, 'Hi!');
+          expect(controller.text, 'Hi !');
           expect(
             controller.selection,
-            const TextSelection.collapsed(offset: 2),
+            const TextSelection.collapsed(offset: 3),
           );
         });
 
@@ -915,6 +1014,66 @@ void main() {
             controller.selection,
             const TextSelection.collapsed(offset: 3),
           );
+        });
+
+        // On Android, a tap at the end of a line puts the cursor here.
+        testWidgets('backspace inside a Windows line break removes the letter '
+            'before it', (tester) async {
+          final controller = await openWith(
+            tester,
+            withCursor('one two\r|\nthree'),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.value, equals(withCursor('one tw|\r\nthree')));
+        });
+
+        testWidgets('a pick inside a Windows line break stays on its line', (
+          tester,
+        ) async {
+          final controller = await openWith(
+            tester,
+            withCursor('one two\r|\nthree'),
+          );
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(controller.value, equals(withCursor('one two😀|\r\nthree')));
+        });
+
+        testWidgets('a selection ending inside a Windows line break keeps the '
+            'line break', (tester) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'one two\r\nthree',
+              selection: TextSelection(baseOffset: 4, extentOffset: 8),
+            ),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.value, equals(withCursor('one |\r\nthree')));
+        });
+
+        testWidgets('a selection of half a Windows line break covers all of '
+            'it', (tester) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'one two\r\nthree',
+              selection: TextSelection(baseOffset: 7, extentOffset: 8),
+            ),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.value, equals(withCursor('one two|three')));
         });
 
         testWidgets('a pick replaces the selected text', (tester) async {
