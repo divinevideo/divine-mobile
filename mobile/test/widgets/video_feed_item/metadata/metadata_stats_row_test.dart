@@ -1,23 +1,30 @@
 // ABOUTME: Widget tests for the metadata sheet's stats row.
 // ABOUTME: Pins loops trailing the interaction stats rather than leading them.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
+import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_stats_row.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 class _MockVideoInteractionsBloc
     extends MockBloc<VideoInteractionsEvent, VideoInteractionsState>
     implements VideoInteractionsBloc {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
 
 const _vineEraCreatedAt = 1398124800; // 2014-04-22
 
@@ -266,5 +273,77 @@ void main() {
 
       expect(find.text(l10n.metadataVineStatsLabel), findsNothing);
     });
+
+    testWidgets(
+      'reflects updated server loops and likes when hydrated stats arrive '
+      'after mount',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          StatsVisibilityPreferences.showVideoLoopsKey: true,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final staleVideo = _video(rawTags: const {'views': '0'});
+        final videosRepo = _MockVideosRepository();
+        final loopsCubit = VideoLoopsCubit(
+          video: staleVideo,
+          videosRepository: videosRepo,
+        );
+        addTearDown(loopsCubit.close);
+
+        final interactionsController =
+            StreamController<VideoInteractionsState>.broadcast();
+        addTearDown(interactionsController.close);
+        whenListen(
+          bloc,
+          interactionsController.stream,
+          initialState: const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            likeCount: 0,
+            commentCount: 0,
+            repostCount: 0,
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: MultiBlocProvider(
+                  providers: [
+                    BlocProvider<VideoInteractionsBloc>.value(value: bloc),
+                    BlocProvider<VideoLoopsCubit>.value(value: loopsCubit),
+                  ],
+                  child: MetadataStatsRow(video: staleVideo),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('0'), findsNWidgets(4));
+
+        // Hydrated stats arrive after mount.
+        loopsCubit.syncVideo(
+          staleVideo.copyWith(rawTags: const {'views': '42'}, liveLoops: 42),
+        );
+        interactionsController.add(
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            likeCount: 9,
+            commentCount: 2,
+            repostCount: 1,
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('42'), findsOneWidget);
+        expect(find.text('9'), findsOneWidget);
+        expect(find.text('2'), findsOneWidget);
+        expect(find.text('1'), findsOneWidget);
+      },
+    );
   });
 }

@@ -2,6 +2,7 @@
 // ABOUTME: Lives in the repository layer so it survives BLoC recreation
 // ABOUTME: but is lost on app restart. Used for instant mode switching.
 
+import 'package:models/models.dart';
 import 'package:videos_repository/src/author_feed_result.dart';
 import 'package:videos_repository/src/home_feed_result.dart';
 
@@ -61,6 +62,57 @@ class InMemoryFeedCache {
   void remove(String key) {
     _store.remove(key);
     _authorStore.remove(key);
+  }
+
+  /// Transforms any cached video matching [videoId] across home-feed and
+  /// author-feed entries so refreshed stats merge into the cached row without
+  /// overwriting REST-only metadata such as moderation labels or warnings.
+  void updateVideo(
+    String videoId,
+    VideoEvent Function(VideoEvent existing) transform,
+  ) {
+    if (videoId.isEmpty) return;
+
+    for (final entry in _store.entries.toList()) {
+      final videos = entry.value.result.videos;
+      var changed = false;
+      final nextVideos = <VideoEvent>[
+        for (final video in videos)
+          if (video.id == videoId)
+            (() {
+              final next = transform(video);
+              if (!identical(next, video)) changed = true;
+              return next;
+            })()
+          else
+            video,
+      ];
+      if (changed) {
+        _store[entry.key] = _HomeFeedCacheEntry(
+          entry.value.result.withVideos(nextVideos),
+          expiresAt: entry.value.expiresAt,
+        );
+      }
+    }
+
+    for (final entry in _authorStore.entries.toList()) {
+      final result = entry.value;
+      var changed = false;
+      final nextVideos = <VideoEvent>[
+        for (final video in result.videos)
+          if (video.id == videoId)
+            (() {
+              final next = transform(video);
+              if (!identical(next, video)) changed = true;
+              return next;
+            })()
+          else
+            video,
+      ];
+      if (changed) {
+        _authorStore[entry.key] = result.copyWith(videos: nextVideos);
+      }
+    }
   }
 
   /// Clears all cached entries (home-feed and author-feed).

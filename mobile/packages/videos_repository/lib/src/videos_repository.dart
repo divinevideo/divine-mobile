@@ -162,13 +162,17 @@ const Duration _relaySearchTimeout = Duration(seconds: 15);
 /// — matching people search and list search.
 const Duration _apiSearchTimeout = Duration(seconds: 5);
 
-/// Timeout for the Funnelcake bulk-stats hydration phase inside
-/// [VideosRepository.fetchVideoWithStats].
+/// Bounds the initial wait for bulk-stats hydration inside
+/// [VideosRepository.fetchVideoWithStats] and route lookups.
 ///
-/// On timeout the method returns the video without hydrated stats rather than
-/// blocking the caller indefinitely. Three seconds is generous enough for
-/// healthy Funnelcake responses while still bounding degraded-service latency.
+/// On route lookups, exceeding this timeout returns the playable video with a
+/// live [VideoRouteFound.hydration] continuation instead of discarding the
+/// in-flight request, so slow responses (such as iOS background wake socket
+/// recovery) still populate live counts when they complete.
 const Duration _statsFetchTimeout = Duration(seconds: 3);
+
+/// Delay before retrying a route bulk-stats request after a transient error.
+const Duration _routeStatsRetryDelay = Duration(seconds: 2);
 
 /// Bounds Funnelcake's answer in [VideosRepository.fetchLatestVideoRevision].
 ///
@@ -473,6 +477,12 @@ class VideosRepository {
   int _latestClearGeneration = 0;
   // Bound variable hashtag keys to at most 1,000 videos (20 first pages).
   final _cachedHashtagKeys = <String>{};
+  // Session-scoped cache of the latest hydrated bulk stats by event ID so a
+  // route lookup served from localCache (which rebuilds the VideoEvent from its
+  // immutable signed Nostr Event in SQLite) does not show publish-time zeros.
+  static const int _maxHydratedStatsCacheEntries = 500;
+  final _hydratedStatsByVideoId =
+      <String, ({BulkVideoStatsEntry stats, DateTime fetchedAt})>{};
   final SeenVideoLookup? _seenVideoLookup;
 
   // Read on each filter pass so sign-in and account switches take effect.
@@ -590,6 +600,7 @@ class VideosRepository {
     } else {
       _cachedHashtagKeys.clear();
       _inMemoryFeedCache?.clear();
+      _hydratedStatsByVideoId.clear();
       _recentRelayObservations.clear();
       _knownVideoExpirations.clear();
       _knownApiModerationById.clear();
@@ -1010,12 +1021,10 @@ class VideosRepository {
   Future<List<VideoEvent>> _hydrateVideosWithBulkStats(
     List<VideoEvent> videos, {
     bool replaceInteractionCounts = false,
-    bool includeMissingLiveLoops = false,
   }) async {
     final hydrated = await _attachBulkStats(
       videos,
       replaceInteractionCounts: replaceInteractionCounts,
-      includeMissingLiveLoops: includeMissingLiveLoops,
     );
     if (identical(hydrated, videos)) return videos;
 
@@ -1070,7 +1079,7 @@ class VideosRepository {
   Future<List<VideoEvent>> _withVerdictsFiltered(
     List<VideoEvent> videos, {
     bool includeFeedShape = true,
-    bool includeMissingLiveLoops = false,
+    bool replaceInteractionCounts = false,
     Duration? statsTimeout,
     void Function(VideoEvent video)? onContentFiltered,
     void Function(VideoEvent video)? onUnanswered,
@@ -1090,7 +1099,7 @@ class VideosRepository {
     }
     final attached = _attachBulkStatsAnswering(
       candidates,
-      includeMissingLiveLoops: includeMissingLiveLoops,
+      replaceInteractionCounts: replaceInteractionCounts,
       includeMissingVerdicts: true,
     );
     final hydrated = statsTimeout == null
@@ -1197,12 +1206,10 @@ class VideosRepository {
   Future<List<VideoEvent>> _attachBulkStats(
     List<VideoEvent> videos, {
     bool replaceInteractionCounts = false,
-    bool includeMissingLiveLoops = false,
     bool includeMissingVerdicts = false,
   }) async => (await _attachBulkStatsAnswering(
     videos,
     replaceInteractionCounts: replaceInteractionCounts,
-    includeMissingLiveLoops: includeMissingLiveLoops,
     includeMissingVerdicts: includeMissingVerdicts,
   )).videos;
 
@@ -1213,7 +1220,6 @@ class VideosRepository {
   _attachBulkStatsAnswering(
     List<VideoEvent> videos, {
     bool replaceInteractionCounts = false,
-    bool includeMissingLiveLoops = false,
     bool includeMissingVerdicts = false,
   }) async {
     final ids = videos
@@ -1228,7 +1234,6 @@ class VideosRepository {
                   (video.isOriginalVine &&
                       (video.originalLoops == null ||
                           video.originalLoops == 0)) ||
-                  (includeMissingLiveLoops && video.liveLoops == null) ||
                   (includeMissingVerdicts && video.proofSummary == null) ||
                   video.rawTags['views'] == null ||
                   video.nostrLikeCount == null ||
@@ -1260,51 +1265,143 @@ class VideosRepository {
 
     if (statsById.isEmpty) return (videos: videos, unanswered: unanswered);
 
-    final fetchedAt = DateTime.now().toUtc();
+    final fetchedAt = _now().toUtc();
+    _recordHydratedBulkStats(statsById, fetchedAt);
     final hydrated = videos.map((video) {
       final stats = statsById[video.id];
       if (stats == null) return video;
 
-      final loopCount = _loopCountFromBulkStats(video, stats);
-      final mergedViews = mergeNullableEngagementMax(
-        int.tryParse(video.rawTags['views'] ?? ''),
-        stats.views,
+      final updated = _applyBulkStatsToVideo(
+        video,
+        stats,
+        fetchedAt: fetchedAt,
+        replaceInteractionCounts: replaceInteractionCounts,
       );
-      return video.copyWith(
-        // Only the archival embedded_loops may seed originalLoops; the
-        // live computed stats.loops would clobber the Vine-era count and
-        // double-count against the views tag in totalLoops.
-        originalLoops: stats.embeddedLoops ?? video.originalLoops,
-        liveLoops: mergeNullableEngagementMax(video.liveLoops, stats.loops),
-        originalLikes: video.originalLikes,
-        originalComments: video.originalComments,
-        originalReposts: video.originalReposts,
-        // Bulk stats are live Nostr engagement counts. Keep archival import
-        // tags in original* and fill only the live fields so display seeds
-        // can add the two sources without double-counting.
-        nostrLikeCount: replaceInteractionCounts
-            ? stats.reactions
-            : video.nostrLikeCount ?? stats.reactions,
-        nostrCommentCount: replaceInteractionCounts
-            ? stats.comments
-            : video.nostrCommentCount ?? stats.comments,
-        nostrRepostCount: replaceInteractionCounts
-            ? stats.reposts
-            : video.nostrRepostCount ?? stats.reposts,
-        rawTags:
-            mergedViews != null &&
-                mergedViews.toString() != video.rawTags['views']
-            ? {...video.rawTags, 'views': mergedViews.toString()}
-            : video.rawTags,
-        loopCountSnapshot: loopCount == null
-            ? null
-            : (count: loopCount, fetchedAt: fetchedAt),
-        // The only backend answer a relay-delivered video gets; an older
-        // check must not replace a row's newer one.
-        proofSummary: laterProofSummary(video.proofSummary, stats.proofSummary),
+      _inMemoryFeedCache?.updateVideo(
+        video.id,
+        (existing) => _applyBulkStatsToVideo(
+          existing,
+          stats,
+          fetchedAt: fetchedAt,
+          replaceInteractionCounts: true,
+        ),
       );
+      return updated;
     }).toList();
     return (videos: hydrated, unanswered: unanswered);
+  }
+
+  VideoEvent _applyBulkStatsToVideo(
+    VideoEvent video,
+    BulkVideoStatsEntry stats, {
+    required DateTime fetchedAt,
+    required bool replaceInteractionCounts,
+  }) {
+    final loopCount = _loopCountFromBulkStats(video, stats);
+    final mergedViews = mergeNullableEngagementMax(
+      int.tryParse(video.rawTags['views'] ?? ''),
+      stats.views,
+    );
+    return video.copyWith(
+      // Only the archival embedded_loops may seed originalLoops; the
+      // live computed stats.loops would clobber the Vine-era count and
+      // double-count against the views tag in totalLoops.
+      originalLoops: stats.embeddedLoops ?? video.originalLoops,
+      liveLoops: mergeNullableEngagementMax(video.liveLoops, stats.loops),
+      originalLikes: video.originalLikes,
+      originalComments: video.originalComments,
+      originalReposts: video.originalReposts,
+      // Bulk stats are live Nostr engagement counts. Keep archival import
+      // tags in original* and fill only the live fields so display seeds
+      // can add the two sources without double-counting.
+      nostrLikeCount: replaceInteractionCounts
+          ? stats.reactions
+          : video.nostrLikeCount ?? stats.reactions,
+      nostrCommentCount: replaceInteractionCounts
+          ? stats.comments
+          : video.nostrCommentCount ?? stats.comments,
+      nostrRepostCount: replaceInteractionCounts
+          ? stats.reposts
+          : video.nostrRepostCount ?? stats.reposts,
+      rawTags:
+          mergedViews != null &&
+              mergedViews.toString() != video.rawTags['views']
+          ? {...video.rawTags, 'views': mergedViews.toString()}
+          : video.rawTags,
+      loopCountSnapshot: loopCount == null
+          ? null
+          : (count: loopCount, fetchedAt: fetchedAt),
+      // The only backend answer a relay-delivered video gets; an older
+      // check must not replace a row's newer one.
+      proofSummary: laterProofSummary(video.proofSummary, stats.proofSummary),
+    );
+  }
+
+  void _recordHydratedBulkStats(
+    Map<String, BulkVideoStatsEntry> statsById,
+    DateTime fetchedAt,
+  ) {
+    for (final entry in statsById.entries) {
+      final id = entry.key;
+      if (id.isEmpty) continue;
+      final incoming = entry.value;
+      final existing = _hydratedStatsByVideoId.remove(id);
+      final mergedStats = existing == null
+          ? incoming
+          : BulkVideoStatsEntry(
+              eventId: incoming.eventId,
+              reactions: incoming.reactions,
+              comments: incoming.comments,
+              reposts: incoming.reposts,
+              loops: mergeNullableEngagementMax(
+                existing.stats.loops,
+                incoming.loops,
+              ),
+              views: mergeNullableEngagementMax(
+                existing.stats.views,
+                incoming.views,
+              ),
+              uniqueViewers:
+                  incoming.uniqueViewers ?? existing.stats.uniqueViewers,
+              embeddedLoops:
+                  incoming.embeddedLoops ?? existing.stats.embeddedLoops,
+              proofSummary: laterProofSummary(
+                existing.stats.proofSummary,
+                incoming.proofSummary,
+              ),
+            );
+      _hydratedStatsByVideoId[id] = (
+        stats: mergedStats,
+        fetchedAt: fetchedAt,
+      );
+      while (_hydratedStatsByVideoId.length > _maxHydratedStatsCacheEntries) {
+        _hydratedStatsByVideoId.remove(_hydratedStatsByVideoId.keys.first);
+      }
+    }
+  }
+
+  VideoEvent _applyCachedHydratedStats(VideoEvent video) {
+    final cached = _hydratedStatsByVideoId[video.id];
+    if (cached == null) return video;
+    return _applyBulkStatsToVideo(
+      video,
+      cached.stats,
+      fetchedAt: cached.fetchedAt,
+      replaceInteractionCounts: true,
+    );
+  }
+
+  static bool _isTransientBulkStatsError(Object error) {
+    if (error is TimeoutException || error is FunnelcakeTimeoutException) {
+      return true;
+    }
+    if (error is FunnelcakeApiException) {
+      final statusCode = error.statusCode;
+      return statusCode == 429 || statusCode >= 500;
+    }
+    // The client reports a dropped connection as a plain FunnelcakeException.
+    return error is FunnelcakeException &&
+        error is! FunnelcakeNotConfiguredException;
   }
 
   /// The stats the backend has for [eventIds], or null when it could not be
@@ -5277,6 +5374,7 @@ class VideosRepository {
     required bool includeFeedShape,
     bool cacheResults = false,
     bool hydrateBulkStats = true,
+    bool replaceInteractionCounts = false,
     bool permissive = false,
     bool acceptArchiveClaims = false,
     Duration? statsTimeout,
@@ -5344,6 +5442,7 @@ class VideosRepository {
     return _withVerdictsFiltered(
       videos,
       includeFeedShape: includeFeedShape,
+      replaceInteractionCounts: replaceInteractionCounts,
       statsTimeout: statsTimeout,
       onContentFiltered: reportFiltered,
     );
@@ -7608,6 +7707,7 @@ class VideosRepository {
     final videos = await _getVideosByIds(
       [eventId],
       includeFeedShape: false,
+      replaceInteractionCounts: true,
       statsTimeout: _statsFetchTimeout,
     );
     return videos.firstOrNull;
@@ -7725,6 +7825,10 @@ class VideosRepository {
   /// `d` tag, or event id — by [VideoRouteRef.matchesEvent], and an `naddr1`
   /// skips the any-kind `d`-tag relay lookup.
   ///
+  /// [onPlayable] is called at most once, with the first copy the viewer may
+  /// play, usually before its stats have loaded. The lookup can still end in
+  /// [VideoRouteHiddenByFilter] after that.
+  ///
   /// Throws [ProofVerdictUnavailableException] when the content preferences
   /// would show the video only with a proof verdict the backend could not be
   /// asked for.
@@ -7732,10 +7836,12 @@ class VideosRepository {
     String routeId, {
     List<String> fallbackRouteIds = const [],
     String? expectedAuthor,
+    void Function(VideoEvent video)? onPlayable,
   }) => _lookupRoute(
     routeId,
     fallbackRouteIds: fallbackRouteIds,
     expectedAuthor: expectedAuthor,
+    onPlayable: onPlayable,
   );
 
   Future<VideoRouteLookupResult> _lookupRoute(
@@ -7765,31 +7871,46 @@ class VideosRepository {
 
     // The content preferences judge each source's video with its proof
     // verdict attached, so a hidden copy lets the next source answer. One
-    // they accept without the verdict can start playing first.
-    Future<VideoEvent?> shown(VideoEvent video) async {
-      final playable = _shownBySettings(video, includeFeedShape: false);
-      if (playable != null) announce(playable);
-      final hydrated = await _withVerdictsFiltered(
-        [video],
-        includeFeedShape: false,
-        includeMissingLiveLoops: true,
-        statsTimeout: _statsFetchTimeout,
+    // they accept without the verdict can start playing first and finish
+    // bulk-stats hydration in the background without abandoning slow
+    // responses past [_statsFetchTimeout].
+    Future<VideoRouteFound?> shown(VideoEvent video) async {
+      final initialJudged = _judgedBySettings(video, includeFeedShape: false);
+      final playable = initialJudged.visible;
+      if (playable != null) {
+        announce(playable);
+      } else if (!initialJudged.shownIfVerified) {
+        onContentFiltered(video);
+        return null;
+      }
+
+      final client = _funnelcakeApiClient;
+      if (video.id.isEmpty || client == null || !client.isAvailable) {
+        if (playable != null) return VideoRouteFound(playable);
+        unanswered ??= video;
+        return null;
+      }
+
+      final result = await _hydrateRouteVideoProgressively(
+        client,
+        video,
+        playable: playable,
         onContentFiltered: onContentFiltered,
-        onUnanswered: (video) => unanswered ??= video,
+        onUnanswered: (item) => unanswered ??= item,
       );
-      if (hydrated.firstOrNull case final video?) announce(video);
-      return hydrated.firstOrNull;
+      if (result != null) announce(result.video);
+      return result;
     }
 
     for (final candidateRouteId in [routeId, ...fallbackRouteIds]) {
       if (!attempted.add(candidateRouteId)) continue;
       try {
-        final video = await _fetchVideoForSingleRouteId(
+        final found = await _fetchVideoForSingleRouteId(
           candidateRouteId,
           routeAuthor: routeAuthor,
           shown: shown,
         );
-        if (video != null) return VideoRouteFound(video);
+        if (found != null) return found;
       } on FunnelcakeException catch (e) {
         // Keep going: a fallback route is a different query shape (an
         // author-scoped addressable resolves against relays alone) and can
@@ -7807,6 +7928,13 @@ class VideosRepository {
       category: LogCategory.video,
     );
 
+    // A rejected copy that already plays comes down even when another source
+    // failed or left its verdict open: a retry would leave it on screen.
+    final hiddenAfterPlaying = filtered;
+    if (announced && hiddenAfterPlaying != null) {
+      return VideoRouteHiddenByFilter(hiddenAfterPlaying);
+    }
+
     final failure = apiFailure;
     if (failure != null) throw failure;
 
@@ -7819,9 +7947,9 @@ class VideosRepository {
     return const VideoRouteMissing();
   }
 
-  Future<VideoEvent?> _fetchVideoForSingleRouteId(
+  Future<VideoRouteFound?> _fetchVideoForSingleRouteId(
     String routeId, {
-    required Future<VideoEvent?> Function(VideoEvent video) shown,
+    required Future<VideoRouteFound?> Function(VideoEvent video) shown,
     String? routeAuthor,
   }) async {
     final candidate = VideoRouteRef.parse(routeId);
@@ -7856,13 +7984,16 @@ class VideosRepository {
 
     // A copy the viewer's settings hide counts as a miss, so the next copy
     // or source can answer with a video they show.
-    Future<VideoEvent?> resolved(String source, List<VideoEvent> found) async {
-      VideoEvent? video;
+    Future<VideoRouteFound?> resolved(
+      String source,
+      List<VideoEvent> found,
+    ) async {
+      VideoRouteFound? matched;
       for (final copy in found) {
-        video = await shown(copy);
-        if (video != null) break;
+        matched = await shown(copy);
+        if (matched != null) break;
       }
-      if (video == null) {
+      if (matched == null) {
         missed.add(found.isEmpty ? source : '$source=hidden');
         return null;
       }
@@ -7872,7 +8003,7 @@ class VideosRepository {
         name: 'VideosRepository',
         category: LogCategory.video,
       );
-      return video;
+      return matched;
     }
 
     final cached = await _fetchRouteVideoFromLocalCache(
@@ -8152,8 +8283,7 @@ class VideosRepository {
         // A first page that returned early serves only callers that return
         // early too.
         if (visible.videos.isNotEmpty &&
-            (readsFirstPageRestInBackground ||
-                _firstPagesReturnedEarly[cached] != true)) {
+            (readsFirstPageRestInBackground || !cached.returnedEarly)) {
           return visible;
         }
       }
@@ -8392,9 +8522,6 @@ class VideosRepository {
     _pendingRecommendationFirstPages[key] = request;
     return request;
   }
-
-  /// First pages that returned before half of them was unseen.
-  final _firstPagesReturnedEarly = Expando<bool>('firstPageReturnedEarly');
 
   /// The rest of a first page of For You, read in the background, and the
   /// request for the next page it answers. Only the latest read is kept.
@@ -8671,14 +8798,13 @@ class VideosRepository {
 
     // A batch read before a later one was filtered when it arrived. Someone
     // blocked or a video deleted while the walk waited is left out now.
-    final result = HomeFeedResult(
+    return HomeFeedResult(
       videos: _withoutSeenVideos(_withoutHiddenVideos(videos)),
       paginationCursor: nextCursor,
       hasMore: hasMore,
       recommendationPageCount: pageCount,
+      returnedEarly: returnedEarly,
     );
-    if (returnedEarly) _firstPagesReturnedEarly[result] = true;
-    return result;
   }
 
   /// Sizes the next recommendations page so that, at the share of candidates
@@ -8804,7 +8930,198 @@ class VideosRepository {
       return true;
     });
 
-    return _routeVideosNewestFirst(candidates);
+    return [
+      for (final video in _routeVideosNewestFirst(candidates))
+        _applyCachedHydratedStats(video),
+    ];
+  }
+
+  /// Hydrates a route-resolved [video] with live bulk stats without discarding
+  /// the in-flight request when [_statsFetchTimeout] fires.
+  ///
+  /// Always replaces cached interaction counts so stale publish-time zeros
+  /// (including `'views': '0'` and `0` counts) are overwritten with live
+  /// server totals. When [playable] is non-null and the request exceeds
+  /// [_statsFetchTimeout] or schedules a transient retry, returns
+  /// [VideoRouteFound] with a live [VideoRouteFound.hydration] continuation so
+  /// callers can render immediately and update once stats arrive. When
+  /// [playable] is null (the viewer's settings require a verified proof verdict
+  /// first), a timeout or failed request reports [onUnanswered] so the route
+  /// still throws [ProofVerdictUnavailableException].
+  Future<VideoRouteFound?> _hydrateRouteVideoProgressively(
+    FunnelcakeApiClient client,
+    VideoEvent video, {
+    required VideoEvent? playable,
+    required void Function(VideoEvent video) onContentFiltered,
+    required void Function(VideoEvent video) onUnanswered,
+  }) async {
+    final hydrationCompleter = Completer<VideoRouteLookupResult?>();
+    final race = Completer<VideoRouteFound?>();
+    Timer? timer;
+
+    VideoRouteLookupResult evaluate(
+      VideoEvent candidate, {
+      required bool answered,
+    }) {
+      final judged = _judgedBySettings(candidate, includeFeedShape: false);
+      if (judged.visible case final shown?) {
+        return VideoRouteFound(shown);
+      }
+      if (!answered && judged.shownIfVerified) {
+        return const VideoRouteMissing();
+      }
+      return VideoRouteHiddenByFilter(candidate);
+    }
+
+    void resolveInitial(
+      VideoEvent candidate, {
+      required bool answered,
+      required bool willRetry,
+    }) {
+      timer?.cancel();
+      if (race.isCompleted) return;
+      if (willRetry) {
+        if (playable != null) {
+          race.complete(
+            VideoRouteFound(playable, hydration: hydrationCompleter.future),
+          );
+        } else {
+          onUnanswered(video);
+          race.complete(null);
+        }
+        return;
+      }
+      final judged = _judgedBySettings(candidate, includeFeedShape: false);
+      if (judged.visible case final shown?) {
+        race.complete(VideoRouteFound(shown));
+      } else if (!answered && judged.shownIfVerified) {
+        onUnanswered(candidate);
+        race.complete(null);
+      } else {
+        onContentFiltered(candidate);
+        race.complete(null);
+      }
+    }
+
+    unawaited(
+      _hydrateRouteVideoWithRetry(
+        client,
+        video,
+        onInitialAttempt: resolveInitial,
+      ).then((finalAttempt) {
+        timer?.cancel();
+        final finalResult = evaluate(
+          finalAttempt.video,
+          answered: finalAttempt.answered,
+        );
+        if (!hydrationCompleter.isCompleted) {
+          hydrationCompleter.complete(
+            finalResult is VideoRouteMissing ? null : finalResult,
+          );
+        }
+        resolveInitial(
+          finalAttempt.video,
+          answered: finalAttempt.answered,
+          willRetry: false,
+        );
+      }),
+    );
+
+    timer = Timer(_statsFetchTimeout, () {
+      if (race.isCompleted) return;
+      if (playable != null) {
+        race.complete(
+          VideoRouteFound(playable, hydration: hydrationCompleter.future),
+        );
+      } else {
+        onUnanswered(video);
+        race.complete(null);
+      }
+    });
+
+    return race.future;
+  }
+
+  Future<({VideoEvent video, bool answered})> _hydrateRouteVideoWithRetry(
+    FunnelcakeApiClient client,
+    VideoEvent video, {
+    required void Function(
+      VideoEvent video, {
+      required bool answered,
+      required bool willRetry,
+    })
+    onInitialAttempt,
+  }) async {
+    final first = await _fetchRouteBulkStatsAttempt(client, video);
+    onInitialAttempt(
+      first.video,
+      answered: first.answered,
+      willRetry: first.shouldRetry,
+    );
+    if (!first.shouldRetry) {
+      return (video: first.video, answered: first.answered);
+    }
+
+    await Future<void>.delayed(_routeStatsRetryDelay);
+    if (client.isDisposed || !client.isAvailable) {
+      return (video: video, answered: false);
+    }
+    final retry = await _fetchRouteBulkStatsAttempt(client, video);
+    return (video: retry.video, answered: retry.answered);
+  }
+
+  Future<({VideoEvent video, bool answered, bool shouldRetry})>
+  _fetchRouteBulkStatsAttempt(
+    FunnelcakeApiClient client,
+    VideoEvent video,
+  ) async {
+    try {
+      final response = await client.getBulkVideoStats([video.id]);
+      final stats = response.stats[video.id];
+      if (stats == null) {
+        return (video: video, answered: true, shouldRetry: false);
+      }
+
+      final fetchedAt = _now().toUtc();
+      _recordHydratedBulkStats(response.stats, fetchedAt);
+      final updated = _applyBulkStatsToVideo(
+        video,
+        stats,
+        fetchedAt: fetchedAt,
+        replaceInteractionCounts: true,
+      );
+      _inMemoryFeedCache?.updateVideo(
+        video.id,
+        (existing) => _applyBulkStatsToVideo(
+          existing,
+          stats,
+          fetchedAt: fetchedAt,
+          replaceInteractionCounts: true,
+        ),
+      );
+      return (video: updated, answered: true, shouldRetry: false);
+    } on Object catch (e, stackTrace) {
+      if (client.isDisposed) {
+        Log.debug(
+          'Failed to hydrate route video with bulk stats: $e',
+          name: 'VideosRepository',
+          category: LogCategory.video,
+        );
+        return (video: video, answered: false, shouldRetry: false);
+      }
+      Log.error(
+        'Failed to hydrate route video with bulk stats',
+        name: 'VideosRepository',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return (
+        video: video,
+        answered: false,
+        shouldRetry: _isTransientBulkStatsError(e),
+      );
+    }
   }
 
   /// Logs a result [VideoRouteRef.matchesEvent] rejected, so a kind alias or

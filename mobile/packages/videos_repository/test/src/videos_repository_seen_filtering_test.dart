@@ -2131,6 +2131,34 @@ void main() {
       );
 
       test(
+        'still fetches it again for a caller that reads on after a stats '
+        'update rewrote the cached page',
+        () async {
+          responses[null] = [mostlySeenFirstPage, mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => restOfPage(5),
+            () async => restOfPage(5),
+          ];
+          final cache = InMemoryFeedCache();
+          final repo = buildRepository(cache: cache);
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          cache.updateVideo(
+            'fresh-first',
+            (video) => video.copyWith(nostrLikeCount: 3),
+          );
+          final readOn = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            readFirstPageRestInBackground: false,
+          );
+
+          expect(readOn.videos, hasLength(6));
+          expect(requestedLimits[null], equals([10, 10]));
+        },
+      );
+
+      test(
         'the next page leaves out authors blocked since the rest of the page '
         'was read',
         () async {

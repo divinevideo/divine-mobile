@@ -160,10 +160,7 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     final visibility = _visibilityOf(video);
     if (!visibility.allowsOverride) return;
     emitIfOpen(
-      state.copyWith(
-        status: VideoDetailStatus.ready,
-        overridden: visibility,
-      ),
+      state.copyWith(status: VideoDetailStatus.ready, overridden: visibility),
     );
   }
 
@@ -273,16 +270,25 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
         state.routeId,
         fallbackRouteIds: state.fallbackRouteIds,
         expectedAuthor: state.expectedAuthor,
+        onPlayable: (video) => _onPlayableVideo(generation, video),
       );
       if (!_isCurrent(generation)) return;
 
       switch (lookup) {
-        case VideoRouteFound(:final video):
-          cancelSearch();
+        case VideoRouteFound(:final video, :final hydration):
+          _cancelResources();
           emitIfOpen(
-            state.copyWith(status: VideoDetailStatus.ready, video: video),
+            state.copyWith(
+              status: VideoDetailStatus.ready,
+              video: video,
+              waitingForRelay: false,
+            ),
           );
+          if (hydration != null) {
+            _awaitHydration(generation, hydration);
+          }
         case VideoRouteHiddenByFilter(:final video):
+          if (state.filterOverridden) return;
           // A setting, an age verification or a label can change while the
           // lookup runs, so a hide that nothing explains gets one more lookup.
           if (recheckUnexplained && _visibilityOf(video).hiddenReason == null) {
@@ -327,6 +333,58 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
       }
       _showLoadFailure();
     }
+  }
+
+  /// Displays a playable video immediately (for example, a localCache hit)
+  /// without incrementing [VideoDetailState.generation] so the in-flight stats
+  /// hydration for this lookup can still emit updates when it completes.
+  void _onPlayableVideo(int generation, VideoEvent video) {
+    if (!_isCurrent(generation)) return;
+    if (_visibilityOf(video).hiddenReason != null) return;
+    _cancelResources();
+    emitIfOpen(
+      state.copyWith(
+        status: VideoDetailStatus.ready,
+        video: video,
+        waitingForRelay: false,
+      ),
+    );
+  }
+
+  /// Attaches to a background bulk-stats hydration continuation so late stats
+  /// responses (past the initial 3s wait or after a transient wake retry)
+  /// update the mounted video instead of staying stuck at stale counts.
+  void _awaitHydration(
+    int generation,
+    Future<VideoRouteLookupResult?> hydration,
+  ) {
+    runDetached(
+      () async {
+        final result = await hydration;
+        if (!_isCurrent(generation) || result == null) return;
+        switch (result) {
+          case VideoRouteFound(:final video):
+            emitIfOpen(
+              state.copyWith(status: VideoDetailStatus.ready, video: video),
+            );
+          case VideoRouteHiddenByFilter(:final video):
+            if (state.filterOverridden) return;
+            if (_visibilityOf(video).hiddenReason == null) return;
+            cancelSearch();
+            emitIfOpen(
+              state.copyWith(
+                status: VideoDetailStatus.hiddenBySettings,
+                video: video,
+              ),
+            );
+          case VideoRouteMissing():
+            break;
+        }
+      }(),
+      'hydrate video detail stats',
+      logName: 'VideoDetailCubit',
+      category: LogCategory.video,
+    );
   }
 
   bool _scheduleRetry() {

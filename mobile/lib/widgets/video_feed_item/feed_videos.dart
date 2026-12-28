@@ -32,6 +32,7 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/bunny_playback_provider.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/playback_telemetry_provider.dart';
 import 'package:openvine/router/app_router.dart';
@@ -73,6 +74,7 @@ import 'package:openvine/widgets/video_feed_item/verifying_aware_video_error_ove
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/video_feed_item/video_interactions_bloc_key.dart';
 import 'package:openvine/widgets/video_feed_item/video_interactions_restriction_listener.dart';
+import 'package:openvine/widgets/video_feed_item/video_interactions_server_counts_sync.dart';
 import 'package:openvine/widgets/video_feed_item/video_loading_placeholder.dart';
 import 'package:openvine/widgets/video_feed_item/video_sticker_tap_areas.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_transition_target.dart';
@@ -1942,236 +1944,249 @@ class __OverlayState extends ConsumerState<_Overlay> {
               repostsRepository: repostsRepository,
               video: video,
             ),
-            create: (_) =>
-                VideoInteractionsBloc(
-                    eventId: video.id,
-                    authorPubkey: video.pubkey,
-                    likesRepository: likesRepository,
-                    commentsRepository: commentsRepository,
-                    repostsRepository: repostsRepository,
-                    addressableId: addressableId,
-                    eventKind: video.eventKind,
-                    initialLikeCount: liveLikeCountSeed(video),
-                    archivedLikeCount: video.originalLikes,
-                    initialCommentCount: liveCommentCountSeed(video),
-                    initialRepostCount: liveRepostCountSeed(video),
-                    consumptionAnalytics: ref.read(
-                      consumptionAnalyticsTrackerProvider,
-                    ),
-                  )
-                  ..add(const VideoInteractionsSubscriptionRequested())
-                  ..add(const VideoInteractionsFetchRequested()),
-            child: VideoInteractionsRestrictionListener(
-              child: Builder(
-                builder: (context) {
-                  // The chrome layers are SIBLINGS above the gesture surface,
-                  // never descendants of it. As descendants, any press held
-                  // past the hold delay (`kFeedHoldToPeekDelay`) anywhere on
-                  // the action rail was claimed by the video's long-press: the
-                  // rail's own tap recognizer only accepts on pointer-up, so it
-                  // lost the arena, and Report/More/Share swallowed the tap and
-                  // faded out under the viewer's finger. Keeping them siblings
-                  // lets an opaque button win the hit test outright, so the
-                  // peek never sees that pointer.
-                  //
-                  // The player's label and hint live on the gesture surface
-                  // below, not on a wrapper here: a node with no tap action
-                  // cannot name the one a screen reader activates.
-                  // On the desktop stage the layers that follow the video
-                  // keep to its inset frame; elsewhere they fill the page.
-                  final stageStyle = widget.stageStyle;
-                  final stageInsets =
-                      stageStyle?.videoInsets ?? EdgeInsets.zero;
-                  // Tells the desktop stage, when there is one above, which
-                  // video shows, so the panel beside it follows.
-                  return DesktopStageItemReporter(
-                    video: video,
-                    isActive: widget.isActive,
-                    child: FeedTopCommentHost(
-                      enabled: reactionsEnabled && widget.isActive,
+            create: (_) {
+              final nostrService = ref.read(nostrServiceProvider);
+              return VideoInteractionsBloc(
+                  eventId: video.id,
+                  authorPubkey: video.pubkey,
+                  likesRepository: likesRepository,
+                  commentsRepository: commentsRepository,
+                  repostsRepository: repostsRepository,
+                  addressableId: addressableId,
+                  eventKind: video.eventKind,
+                  initialLikeCount: liveLikeCountSeed(video),
+                  archivedLikeCount: video.originalLikes,
+                  initialCommentCount: liveCommentCountSeed(video),
+                  initialRepostCount: liveRepostCountSeed(video),
+                  consumptionAnalytics: ref.read(
+                    consumptionAnalyticsTrackerProvider,
+                  ),
+                  isRelayReady: () =>
+                      nostrService.isInitialized &&
+                      nostrService.connectedRelayCount > 0,
+                  relayReadyStream: () => nostrService.relayStatusStream.map(
+                    (statuses) =>
+                        statuses.values.any((status) => status.isConnected),
+                  ),
+                )
+                ..add(const VideoInteractionsSubscriptionRequested())
+                ..add(const VideoInteractionsFetchRequested());
+            },
+            child: VideoInteractionsServerCountsSync(
+              video: video,
+              child: VideoInteractionsRestrictionListener(
+                child: Builder(
+                  builder: (context) {
+                    // The chrome layers are SIBLINGS above the gesture surface,
+                    // never descendants of it. As descendants, any press held
+                    // past the hold delay (`kFeedHoldToPeekDelay`) anywhere on
+                    // the action rail was claimed by the video's long-press: the
+                    // rail's own tap recognizer only accepts on pointer-up, so it
+                    // lost the arena, and Report/More/Share swallowed the tap and
+                    // faded out under the viewer's finger. Keeping them siblings
+                    // lets an opaque button win the hit test outright, so the
+                    // peek never sees that pointer.
+                    //
+                    // The player's label and hint live on the gesture surface
+                    // below, not on a wrapper here: a node with no tap action
+                    // cannot name the one a screen reader activates.
+                    // On the desktop stage the layers that follow the video
+                    // keep to its inset frame; elsewhere they fill the page.
+                    final stageStyle = widget.stageStyle;
+                    final stageInsets =
+                        stageStyle?.videoInsets ?? EdgeInsets.zero;
+                    // Tells the desktop stage, when there is one above, which
+                    // video shows, so the panel beside it follows.
+                    return DesktopStageItemReporter(
                       video: video,
-                      loopCompletions: widget.loopCompletions,
-                      child: Stack(
-                        children: [
-                          // The raw [Listener] owns immersive mode's release: it
-                          // counts the pointers over the item and exits once the
-                          // last lifts. `onLongPressEnd` alone would not do —
-                          // it does not fire for a pointer cancelled after the
-                          // press was accepted (`onLongPressCancel` does), and
-                          // neither callback can tell an incidental second finger
-                          // lifting from the hold finger lifting. A Listener also
-                          // sits outside the gesture arena, so it can't steal the
-                          // press.
-                          Positioned.fill(
-                            child: Listener(
-                              // Must match the translucent child below: with
-                              // `deferToChild` a press on empty video area never
-                              // adds this Listener to the hit-test path (the
-                              // translucent GestureDetector adds itself but
-                              // still reports a miss), so the pointer events
-                              // would never arrive.
-                              behavior: HitTestBehavior.translucent,
-                              // The raw pointer stream also owns the pinch that
-                              // toggles the persistent pin. A
-                              // ScaleGestureRecognizer would join the gesture
-                              // arena and compete with the PageView's vertical
-                              // drag, breaking feed swiping; measuring the raw
-                              // pointers never enters the arena.
-                              onPointerDown: _handleImmersivePointerDown,
-                              onPointerMove: _handleImmersivePointerMove,
-                              onPointerUp: (event) =>
-                                  _handleImmersivePointerEnd(event.pointer),
-                              onPointerCancel: (event) =>
-                                  _handleImmersivePointerEnd(event.pointer),
-                              child: _SpaceTogglesPlayback(
-                                playbackToggles: widget.playbackToggles,
-                                index: widget.index,
-                                // Space plays or pauses only while a tap on the
-                                // video would. Unlike a tap, it does so also
-                                // while the chrome is pinned: a keyboard user
-                                // has no tap to restore the chrome first.
-                                enabled: interactiveReady,
-                                onToggle: _togglePlayback,
-                                child: _PinAwareGestureSurface(
-                                  interactiveReady: interactiveReady,
-                                  requiresExplicitPlayback:
-                                      requiresExplicitPlayback,
-                                  isOwnVideo: isOwnVideo,
-                                  onTap: _handlePlayerTap,
-                                  onDoubleTapDown: (details) =>
-                                      _handleDoubleTapLike(
-                                        context,
-                                        details,
-                                        isOwnVideo: isOwnVideo,
-                                      ),
-                                  onLongPressStart: _enterImmersive,
-                                  onRestoreChrome: _handleRestoreTap,
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Above the gesture surface, which still sees every
-                          // pointer through them, and below the chrome, whose
-                          // buttons win where they cover a sticker.
-                          if (widget.controller != null &&
-                              video.stickerRegions.isNotEmpty)
+                      isActive: widget.isActive,
+                      child: FeedTopCommentHost(
+                        enabled: reactionsEnabled && widget.isActive,
+                        video: video,
+                        loopCompletions: widget.loopCompletions,
+                        child: Stack(
+                          children: [
+                            // The raw [Listener] owns immersive mode's release: it
+                            // counts the pointers over the item and exits once the
+                            // last lifts. `onLongPressEnd` alone would not do —
+                            // it does not fire for a pointer cancelled after the
+                            // press was accepted (`onLongPressCancel` does), and
+                            // neither callback can tell an incidental second finger
+                            // lifting from the hold finger lifting. A Listener also
+                            // sits outside the gesture arena, so it can't steal the
+                            // press.
                             Positioned.fill(
-                              child: Padding(
-                                padding: stageInsets,
-                                child: VideoStickerTapAreas(
-                                  video: video,
-                                  controller: widget.controller!,
-                                  shouldPortraitExpand:
-                                      widget.shouldPortraitExpand,
-                                  isActive:
-                                      widget.isActive && widget.isFeedActive,
-                                  isCurrent: widget.isActive,
-                                  isAddYoursSeries: widget.isAddYoursSeries,
-                                  onVoteStarted: widget.onSuppressAutoAdvance,
-                                ),
-                              ),
-                            ),
-                          // Kept while inactive too: inserting it on activation,
-                          // with the reactions inserted below the paused
-                          // overlay, would cost that overlay its state.
-                          if (widget.controller != null)
-                            PlaybackProgressReporter(
-                              videoId: video.id,
-                              controller: widget.controller!,
-                              active: widget.isActive,
-                            ),
-                          if (widget.controller != null)
-                            // The paused play indicator is chrome too — it
-                            // covers the frame the peek is meant to reveal,
-                            // and the pause a hold makes is undone on release,
-                            // so showing it would contradict the gesture.
-                            FeedImmersiveChrome(
-                              child: Padding(
-                                padding: stageInsets,
-                                child: _HoldAwarePausedVideoOverlay(
-                                  controller: widget.controller!,
-                                  // Only a pause the user can undo gets the
-                                  // affordance. A comments/share sheet, a
-                                  // pushed route or a backgrounded app pauses
-                                  // the player too, but resumes it on its own —
-                                  // showing a play button behind the sheet just
-                                  // reads as broken.
-                                  isVisible:
-                                      widget.isActive && widget.isFeedActive,
-                                  pausedForHold: _pausedForHold,
-                                  allowAutoAdvanceWithReducedMotion:
-                                      widget.replaceInPlaceOnAdvance,
-                                ),
-                              ),
-                            ),
-                          if (reactionsEnabled && widget.isActive)
-                            // Below the action chrome, so the rail and creator
-                            // info stay tappable above the reaction.
-                            Positioned.fill(
-                              child: FeedImmersiveChrome(
-                                // On the stage the scrim darkens the whole
-                                // stage and the comment stays over the video.
-                                child: stageStyle == null
-                                    ? FeedReactionsOverlay(video: video)
-                                    : FeedStageReactions(
-                                        style: stageStyle,
-                                        video: video,
-                                      ),
-                              ),
-                            ),
-                          FeedImmersiveChrome(
-                            // Where the feed shows whole videos, the action
-                            // column and caption sit at the video's edges.
-                            // Inside the chrome, so this Stack slot keeps the
-                            // widget type it always had.
-                            child: _FeedActionsBounds(
-                              video: video,
-                              stageStyle: stageStyle,
-                              shouldPortraitExpand: widget.shouldPortraitExpand,
-                              builder: (context, videoInsets) =>
-                                  _FeedItemActions(
-                                    video: video,
-                                    index: widget.index,
-                                    contextTitle: widget.contextTitle,
+                              child: Listener(
+                                // Must match the translucent child below: with
+                                // `deferToChild` a press on empty video area never
+                                // adds this Listener to the hit-test path (the
+                                // translucent GestureDetector adds itself but
+                                // still reports a miss), so the pointer events
+                                // would never arrive.
+                                behavior: HitTestBehavior.translucent,
+                                // The raw pointer stream also owns the pinch that
+                                // toggles the persistent pin. A
+                                // ScaleGestureRecognizer would join the gesture
+                                // arena and compete with the PageView's vertical
+                                // drag, breaking feed swiping; measuring the raw
+                                // pointers never enters the arena.
+                                onPointerDown: _handleImmersivePointerDown,
+                                onPointerMove: _handleImmersivePointerMove,
+                                onPointerUp: (event) =>
+                                    _handleImmersivePointerEnd(event.pointer),
+                                onPointerCancel: (event) =>
+                                    _handleImmersivePointerEnd(event.pointer),
+                                child: _SpaceTogglesPlayback(
+                                  playbackToggles: widget.playbackToggles,
+                                  index: widget.index,
+                                  // Space plays or pauses only while a tap on the
+                                  // video would. Unlike a tap, it does so also
+                                  // while the chrome is pinned: a keyboard user
+                                  // has no tap to restore the chrome first.
+                                  enabled: interactiveReady,
+                                  onToggle: _togglePlayback,
+                                  child: _PinAwareGestureSurface(
+                                    interactiveReady: interactiveReady,
+                                    requiresExplicitPlayback:
+                                        requiresExplicitPlayback,
                                     isOwnVideo: isOwnVideo,
-                                    showTopScrim: widget.showTopScrim,
-                                    videoInsets: videoInsets,
-                                    onSuppressAutoAdvance:
-                                        widget.onSuppressAutoAdvance,
-                                    // Captions fade with the rest of the
-                                    // chrome, by design: the hold reveals the
-                                    // frame the UI covers, and the caption is
-                                    // an overlay over that same frame, so
-                                    // keeping it up would re-cover exactly
-                                    // what the peek exposes. It is gone while
-                                    // the viewer holds, returns the instant
-                                    // they release, and stays gone while a
-                                    // pinch keeps the chrome pinned hidden.
-                                    subtitleLayer:
-                                        video.hasSubtitles &&
-                                            widget.controller != null
-                                        ? HiddenWhileTopCommentShown(
-                                            child: _SubtitleLayer(
-                                              video: video,
-                                              controller: widget.controller!,
-                                            ),
-                                          )
-                                        : null,
-                                    pagePositionListenable:
-                                        pagePositionListenable,
+                                    onTap: _handlePlayerTap,
+                                    onDoubleTapDown: (details) =>
+                                        _handleDoubleTapLike(
+                                          context,
+                                          details,
+                                          isOwnVideo: isOwnVideo,
+                                        ),
+                                    onLongPressStart: _enterImmersive,
+                                    onRestoreChrome: _handleRestoreTap,
                                   ),
+                                ),
+                              ),
                             ),
-                          ),
-                          Positioned.fill(
-                            child: DoubleTapHeartOverlay(
-                              trigger: _heartTrigger,
+                            // Above the gesture surface, which still sees every
+                            // pointer through them, and below the chrome, whose
+                            // buttons win where they cover a sticker.
+                            if (widget.controller != null &&
+                                video.stickerRegions.isNotEmpty)
+                              Positioned.fill(
+                                child: Padding(
+                                  padding: stageInsets,
+                                  child: VideoStickerTapAreas(
+                                    video: video,
+                                    controller: widget.controller!,
+                                    shouldPortraitExpand:
+                                        widget.shouldPortraitExpand,
+                                    isActive:
+                                        widget.isActive && widget.isFeedActive,
+                                    isCurrent: widget.isActive,
+                                    isAddYoursSeries: widget.isAddYoursSeries,
+                                    onVoteStarted: widget.onSuppressAutoAdvance,
+                                  ),
+                                ),
+                              ),
+                            // Kept while inactive too: inserting it on activation,
+                            // with the reactions inserted below the paused
+                            // overlay, would cost that overlay its state.
+                            if (widget.controller != null)
+                              PlaybackProgressReporter(
+                                videoId: video.id,
+                                controller: widget.controller!,
+                                active: widget.isActive,
+                              ),
+                            if (widget.controller != null)
+                              // The paused play indicator is chrome too — it
+                              // covers the frame the peek is meant to reveal,
+                              // and the pause a hold makes is undone on release,
+                              // so showing it would contradict the gesture.
+                              FeedImmersiveChrome(
+                                child: Padding(
+                                  padding: stageInsets,
+                                  child: _HoldAwarePausedVideoOverlay(
+                                    controller: widget.controller!,
+                                    // Only a pause the user can undo gets the
+                                    // affordance. A comments/share sheet, a
+                                    // pushed route or a backgrounded app pauses
+                                    // the player too, but resumes it on its own —
+                                    // showing a play button behind the sheet just
+                                    // reads as broken.
+                                    isVisible:
+                                        widget.isActive && widget.isFeedActive,
+                                    pausedForHold: _pausedForHold,
+                                    allowAutoAdvanceWithReducedMotion:
+                                        widget.replaceInPlaceOnAdvance,
+                                  ),
+                                ),
+                              ),
+                            if (reactionsEnabled && widget.isActive)
+                              // Below the action chrome, so the rail and creator
+                              // info stay tappable above the reaction.
+                              Positioned.fill(
+                                child: FeedImmersiveChrome(
+                                  // On the stage the scrim darkens the whole
+                                  // stage and the comment stays over the video.
+                                  child: stageStyle == null
+                                      ? FeedReactionsOverlay(video: video)
+                                      : FeedStageReactions(
+                                          style: stageStyle,
+                                          video: video,
+                                        ),
+                                ),
+                              ),
+                            FeedImmersiveChrome(
+                              // Where the feed shows whole videos, the action
+                              // column and caption sit at the video's edges.
+                              // Inside the chrome, so this Stack slot keeps the
+                              // widget type it always had.
+                              child: _FeedActionsBounds(
+                                video: video,
+                                stageStyle: stageStyle,
+                                shouldPortraitExpand:
+                                    widget.shouldPortraitExpand,
+                                builder: (context, videoInsets) =>
+                                    _FeedItemActions(
+                                      video: video,
+                                      index: widget.index,
+                                      contextTitle: widget.contextTitle,
+                                      isOwnVideo: isOwnVideo,
+                                      showTopScrim: widget.showTopScrim,
+                                      videoInsets: videoInsets,
+                                      onSuppressAutoAdvance:
+                                          widget.onSuppressAutoAdvance,
+                                      // Captions fade with the rest of the
+                                      // chrome, by design: the hold reveals the
+                                      // frame the UI covers, and the caption is
+                                      // an overlay over that same frame, so
+                                      // keeping it up would re-cover exactly
+                                      // what the peek exposes. It is gone while
+                                      // the viewer holds, returns the instant
+                                      // they release, and stays gone while a
+                                      // pinch keeps the chrome pinned hidden.
+                                      subtitleLayer:
+                                          video.hasSubtitles &&
+                                              widget.controller != null
+                                          ? HiddenWhileTopCommentShown(
+                                              child: _SubtitleLayer(
+                                                video: video,
+                                                controller: widget.controller!,
+                                              ),
+                                            )
+                                          : null,
+                                      pagePositionListenable:
+                                          pagePositionListenable,
+                                    ),
+                              ),
                             ),
-                          ),
-                        ],
+                            Positioned.fill(
+                              child: DoubleTapHeartOverlay(
+                                trigger: _heartTrigger,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
           ),

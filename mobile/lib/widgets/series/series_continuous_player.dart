@@ -18,6 +18,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/series_playback_providers.dart';
@@ -40,6 +41,7 @@ import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/video_feed_item/video_interactions_bloc_key.dart';
 import 'package:openvine/widgets/video_feed_item/video_interactions_restriction_listener.dart';
+import 'package:openvine/widgets/video_feed_item/video_interactions_server_counts_sync.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Plays [episodes] as one video from [startIndex], with the playing
@@ -616,73 +618,84 @@ class _EpisodeOverlay extends ConsumerWidget {
         repostsRepository: repostsRepository,
         video: episode,
       ),
-      create: (_) =>
-          VideoInteractionsBloc(
-              eventId: episode.id,
-              authorPubkey: episode.pubkey,
-              likesRepository: likesRepository,
-              commentsRepository: commentsRepository,
-              repostsRepository: repostsRepository,
-              addressableId: episode.addressableId,
-              eventKind: episode.eventKind,
-              initialLikeCount: liveLikeCountSeed(episode),
-              archivedLikeCount: episode.originalLikes,
-              initialCommentCount: liveCommentCountSeed(episode),
-              initialRepostCount: liveRepostCountSeed(episode),
-              consumptionAnalytics: ref.read(
-                consumptionAnalyticsTrackerProvider,
-              ),
-            )
-            ..add(const VideoInteractionsSubscriptionRequested())
-            ..add(const VideoInteractionsFetchRequested()),
-      child: VideoInteractionsRestrictionListener(
-        child: Builder(
-          builder: (context) => Stack(
-            children: [
-              Positioned.fill(
-                child: PlayerGestureSurface(
-                  interactiveReady: controller != null,
-                  requiresExplicitPlayback:
-                      controller?.requiresExplicitPlayback ?? false,
-                  isOwnVideo: isOwnVideo,
-                  onTap: onTap,
-                  onDoubleTapDown: (details) => onDoubleTapDown(
-                    context,
-                    details,
+      create: (_) {
+        final nostrService = ref.read(nostrServiceProvider);
+        return VideoInteractionsBloc(
+            eventId: episode.id,
+            authorPubkey: episode.pubkey,
+            likesRepository: likesRepository,
+            commentsRepository: commentsRepository,
+            repostsRepository: repostsRepository,
+            addressableId: episode.addressableId,
+            eventKind: episode.eventKind,
+            initialLikeCount: liveLikeCountSeed(episode),
+            archivedLikeCount: episode.originalLikes,
+            initialCommentCount: liveCommentCountSeed(episode),
+            initialRepostCount: liveRepostCountSeed(episode),
+            consumptionAnalytics: ref.read(
+              consumptionAnalyticsTrackerProvider,
+            ),
+            isRelayReady: () =>
+                nostrService.isInitialized &&
+                nostrService.connectedRelayCount > 0,
+            relayReadyStream: () => nostrService.relayStatusStream.map(
+              (statuses) => statuses.values.any((status) => status.isConnected),
+            ),
+          )
+          ..add(const VideoInteractionsSubscriptionRequested())
+          ..add(const VideoInteractionsFetchRequested());
+      },
+      child: VideoInteractionsServerCountsSync(
+        video: episode,
+        child: VideoInteractionsRestrictionListener(
+          child: Builder(
+            builder: (context) => Stack(
+              children: [
+                Positioned.fill(
+                  child: PlayerGestureSurface(
+                    interactiveReady: controller != null,
+                    requiresExplicitPlayback:
+                        controller?.requiresExplicitPlayback ?? false,
                     isOwnVideo: isOwnVideo,
+                    onTap: onTap,
+                    onDoubleTapDown: (details) => onDoubleTapDown(
+                      context,
+                      details,
+                      isOwnVideo: isOwnVideo,
+                    ),
+                    onLongPressStart: () {},
                   ),
-                  onLongPressStart: () {},
                 ),
-              ),
-              if (controller != null)
-                PausedVideoOverlay(
-                  controller: controller,
-                  isVisible: isVisible,
+                if (controller != null)
+                  PausedVideoOverlay(
+                    controller: controller,
+                    isVisible: isVisible,
+                  ),
+                VideoOverlayActions(
+                  video: episode,
+                  subtitleLayer: controller != null && episode.hasSubtitles
+                      ? _EpisodeSubtitles(
+                          episode: episode,
+                          clipIndex: episodeIndex,
+                          controller: controller,
+                        )
+                      : null,
+                  isVisible: true,
+                  isActive: true,
+                  hasBottomNavigation: false,
+                  contextTitle: listName,
+                  isFullscreen: true,
+                  showTopGradient: true,
+                  topOffset: isOwnVideo ? 64 : 8,
+                  effectiveBadgeLabels: ref.watch(
+                    effectiveVideoBadgeLabelsProvider(episode),
+                  ),
                 ),
-              VideoOverlayActions(
-                video: episode,
-                subtitleLayer: controller != null && episode.hasSubtitles
-                    ? _EpisodeSubtitles(
-                        episode: episode,
-                        clipIndex: episodeIndex,
-                        controller: controller,
-                      )
-                    : null,
-                isVisible: true,
-                isActive: true,
-                hasBottomNavigation: false,
-                contextTitle: listName,
-                isFullscreen: true,
-                showTopGradient: true,
-                topOffset: isOwnVideo ? 64 : 8,
-                effectiveBadgeLabels: ref.watch(
-                  effectiveVideoBadgeLabelsProvider(episode),
+                Positioned.fill(
+                  child: DoubleTapHeartOverlay(trigger: heartTrigger),
                 ),
-              ),
-              Positioned.fill(
-                child: DoubleTapHeartOverlay(trigger: heartTrigger),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
