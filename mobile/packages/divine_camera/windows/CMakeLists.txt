@@ -3,8 +3,8 @@ project(divine_camera LANGUAGES CXX)
 set(PLUGIN_NAME "divine_camera_plugin")
 add_library(${PLUGIN_NAME} SHARED
   divine_camera_plugin.cpp capture/camera_desktop_plugin.cpp capture/camera.cpp
-  capture/camera_texture.cpp capture/device_enumerator.cpp capture/image_stream_ffi.cpp
-  capture/photo_handler.cpp capture/record_handler.cpp)
+  capture/camera_texture.cpp capture/device_enumerator.cpp capture/horizontal_mirror_mft.cpp
+  capture/image_stream_ffi.cpp capture/photo_handler.cpp capture/record_handler.cpp)
 apply_standard_settings(${PLUGIN_NAME})
 target_compile_features(${PLUGIN_NAME} PRIVATE cxx_std_17)
 set_target_properties(${PLUGIN_NAME} PROPERTIES CXX_VISIBILITY_PRESET hidden)

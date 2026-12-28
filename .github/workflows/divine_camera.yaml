@@ -161,6 +161,17 @@ jobs:
             Write-Output "DIVINE_CAPTURE_ENV_SERVICE_READY $serviceName $($service.Status)"
             if ($service.Status -ne 'Running') { throw 'Audio runtime is unavailable.' }
           }
+          foreach ($regPath in @(
+            'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone',
+            'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone\NonPackaged'
+          )) {
+            if (-not (Test-Path -LiteralPath $regPath)) {
+              New-Item -Path $regPath -Force | Out-Null
+            }
+            Set-ItemProperty -LiteralPath $regPath -Name Value -Value 'Allow' -Type String
+            $applied = (Get-ItemProperty -LiteralPath $regPath -Name Value).Value
+            Write-Output "DIVINE_CAPTURE_ENV_MICROPHONE_READY $regPath $applied"
+          }
       - name: Verify actual Flutter capture and source release
         run: |
           $workspace = Join-Path $env:RUNNER_TEMP 'divine-capture-consumer'
@@ -170,10 +181,6 @@ jobs:
             python tool/native_capture_harness.py --platform windows --case $captureCase --workspace $workspace
             if ($LASTEXITCODE -ne 0) { $failedCases += $captureCase }
           }
-          python tool/native_capture_harness.py --platform windows --case mirrored-video --test-effect-flags --workspace $workspace
-          if ($LASTEXITCODE -ne 0) { $failedCases += 'mirrored-video-flags' }
-          python tool/native_capture_harness.py --platform windows --case mirrored-video --test-direct-effect --workspace $workspace
-          if ($LASTEXITCODE -ne 0) { $failedCases += 'mirrored-video-direct' }
           if ($failedCases.Count -gt 0) { throw "Capture cases failed: $($failedCases -join ', ')" }
       - name: Characterize video processor activation independently
         if: ${{ !cancelled() && steps.native_contracts.outcome == 'success' }}

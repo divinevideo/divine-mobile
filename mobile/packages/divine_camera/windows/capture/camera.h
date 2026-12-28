@@ -11,6 +11,7 @@
 #include <mfapi.h>
 #include <mfcaptureengine.h>
 #include <mfidl.h>
+#include <mftransform.h>
 #include <wrl/client.h>
 
 #include <atomic>
@@ -157,8 +158,7 @@ class Camera : public std::enable_shared_from_this<Camera> {
   ComPtr<IMFMediaSource>        capture_video_source_;
   ComPtr<IMFMediaSource>        capture_audio_source_;
   ComPtr<IMFCapturePreviewSink> preview_sink_;
-  ComPtr<IMFActivate> output_mirror_activation_;
-  ComPtr<IMFVideoProcessorControl> output_mirror_effect_;
+  ComPtr<IMFTransform> output_mirror_transform_;
   bool output_mirror_pending_ = false;  // Platform queue only.
   std::atomic<bool> preview_output_mirrored_{false};
   ComPtr<ID3D11Device>          dx11_device_;

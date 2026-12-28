@@ -26,6 +26,13 @@ add_test(NAME windows_pixel_conversion COMMAND windows_pixel_utils_test)
 set_tests_properties(capture_output_and_writer_release PROPERTIES TIMEOUT 30)
 
 if(WIN32)
+  add_executable(horizontal_mirror_mft_test
+    horizontal_mirror_mft_test.cc ../capture/horizontal_mirror_mft.cpp)
+  target_compile_features(horizontal_mirror_mft_test PRIVATE cxx_std_17)
+  target_include_directories(horizontal_mirror_mft_test PRIVATE ../capture ../../native/include)
+  target_link_libraries(horizontal_mirror_mft_test PRIVATE mfplat mfuuid ole32)
+  add_test(NAME horizontal_mirror_mft_contract COMMAND horizontal_mirror_mft_test)
+  set_tests_properties(horizontal_mirror_mft_contract PROPERTIES TIMEOUT 20)
   add_executable(video_processor_activation_test video_processor_activation_test.cc)
   target_compile_features(video_processor_activation_test PRIVATE cxx_std_17)
   target_link_libraries(video_processor_activation_test PRIVATE mfplat mfuuid ole32)

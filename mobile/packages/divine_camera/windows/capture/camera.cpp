@@ -13,6 +13,7 @@
 #include <sstream>
 
 #include "fake_camera_source.h"
+#include "horizontal_mirror_mft.h"
 #include "logging.h"
 #include "photo_handler.h"
 #include "pixel_utils.h"
@@ -678,44 +679,15 @@ HRESULT Camera::ConfigureOutputMirroring() {
   hr = TraceMirrorStatus("preview_index", source->GetStreamIndexFromFriendlyName(
       static_cast<UINT32>(MF_CAPTURE_ENGINE_PREFERRED_SOURCE_STREAM_FOR_VIDEO_PREVIEW), &preview_stream));
   if (FAILED(hr)) return hr;
-  hr = TraceMirrorStatus("factory", MFCreateTransformActivate(&output_mirror_activation_));
-  if (FAILED(hr)) return hr;
-  hr = TraceMirrorStatus("class", output_mirror_activation_->SetGUID(MFT_TRANSFORM_CLSID_Attribute,
-                                          CLSID_VideoProcessorMFT));
-  if (FAILED(hr)) return hr;
-  hr = TraceMirrorStatus("category", output_mirror_activation_->SetGUID(
-      MF_TRANSFORM_CATEGORY_Attribute, MFT_CATEGORY_VIDEO_PROCESSOR));
-  if (FAILED(hr)) return hr;
-#ifdef DIVINE_CAMERA_TEST_CAPTURE
-  char effect_flags[2];
-  if (GetEnvironmentVariableA("DIVINE_CAPTURE_TEST_EFFECT_FLAGS", effect_flags, sizeof(effect_flags))) {
-    hr = TraceMirrorStatus("flags", output_mirror_activation_->SetUINT32(
-        MF_TRANSFORM_FLAGS_Attribute, MFT_ENUM_FLAG_SYNCMFT));
-    if (FAILED(hr)) return hr;
-    DebugLog("capture-stage effect_flags_applied");
-  }
-#endif
-  hr = TraceMirrorStatus("control", output_mirror_activation_->ActivateObject(IID_PPV_ARGS(&output_mirror_effect_)));
-  if (FAILED(hr)) return hr;
-  hr = TraceMirrorStatus("mode", output_mirror_effect_->SetMirror(MIRROR_HORIZONTAL));
+  hr = TraceMirrorStatus("factory", CreateHorizontalMirrorMft(&output_mirror_transform_));
   if (FAILED(hr)) return hr;
   preview_output_mirrored_.store(record_stream == preview_stream);
   output_mirror_pending_ = true;
-#ifdef DIVINE_CAMERA_TEST_CAPTURE
-  char direct_effect[2];
-  if (GetEnvironmentVariableA("DIVINE_CAPTURE_TEST_DIRECT_EFFECT", direct_effect, sizeof(direct_effect))) {
-    // IMFCaptureSource accepts either IMFActivate or IMFTransform. Compare
-    // the same configured instance, changing only that interface boundary.
-    ComPtr<IMFTransform> transform;
-    hr = TraceMirrorStatus("direct_query", output_mirror_effect_.As(&transform));
-    if (SUCCEEDED(hr)) {
-      hr = TraceMirrorStatus("add", source->AddEffect(record_stream, transform.Get()));
-      if (SUCCEEDED(hr)) DebugLog("capture-stage effect_direct_applied");
-    }
-  } else
-#endif
-  hr = TraceMirrorStatus("add", source->AddEffect(record_stream, output_mirror_activation_.Get()));
-  if (FAILED(hr)) output_mirror_pending_ = false;
+  hr = TraceMirrorStatus("add", source->AddEffect(record_stream, output_mirror_transform_.Get()));
+  if (FAILED(hr)) {
+    output_mirror_pending_ = false;
+    output_mirror_transform_.Reset();
+  }
   return hr;
 }
 
@@ -1730,9 +1702,7 @@ void Camera::DisposeInternal() {
   record_handler_.reset();
 
   preview_sink_.Reset();
-  output_mirror_effect_.Reset();
-  if (output_mirror_activation_) output_mirror_activation_->ShutdownObject();
-  output_mirror_activation_.Reset();
+  output_mirror_transform_.Reset();
   base_preview_media_type_.Reset();
   base_capture_media_type_.Reset();
   dxgi_device_manager_.Reset();
