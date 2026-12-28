@@ -1653,8 +1653,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   Future<void> _onIndexChanged(int index) async {
     if (widget.videos.isEmpty) return;
-    final currentGeneration = await _updatePlayerWindow(index);
-    if (!currentGeneration || !mounted) return;
+    final generation = await _updatePlayerWindow(index);
+    // A second jump can retire a ready window before this await resumes.
+    if (!mounted || generation != _playerWindowGeneration) return;
     unawaited(_runPrefetch(index));
   }
 
@@ -1847,7 +1848,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
   }
 
-  Future<bool> _updatePlayerWindow(int index) async {
+  /// Returns the window allowed to prefetch, or null to skip disk work.
+  Future<int?> _updatePlayerWindow(int index) async {
     final generation = ++_playerWindowGeneration;
 
     // Full drain: a codec-heavy surface is open over this inactive feed, so it
@@ -1859,7 +1861,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       _drainRecycledPool();
       _controllers.keys.toList().forEach(_disposeAt);
       _needsReinitOnActivate = true;
-      return false;
+      return null;
     }
     _needsReinitOnActivate = false;
 
@@ -1921,7 +1923,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
 
     if (activeInit != null) await activeInit;
-    if (_playerWindowGeneration != generation || !mounted) return false;
+    if (_playerWindowGeneration != generation || !mounted) return null;
 
     // If the active controller already existed (preloaded neighbour) but its
     // `setSource` is still awaiting network readiness, give it exclusive link
@@ -1935,7 +1937,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         !_sourceReadyIndices.contains(index) &&
         !currentController.state.isFirstFrameRendered) {
       await _waitForFirstFrameOrGracePeriod(currentController);
-      if (_playerWindowGeneration != generation || !mounted) return false;
+      if (_playerWindowGeneration != generation || !mounted) return null;
     }
 
     // During rapid swipe bursts, wait briefly for the viewer to settle before
@@ -1943,7 +1945,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // disk prefetch. Bypassed when preloadGracePeriod is zero (tests).
     if (_rapidSwipe && widget.preloadGracePeriod > Duration.zero) {
       await _waitForRapidSwipeSettle();
-      if (_playerWindowGeneration != generation || !mounted) return false;
+      if (_playerWindowGeneration != generation || !mounted) return null;
     }
 
     if (widget.keepNextAlive &&
@@ -1959,7 +1961,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     if (currentController != null &&
         !currentController.state.isFirstFrameRendered) {
       await _waitForFirstFrameOrGracePeriod(currentController);
-      if (_playerWindowGeneration != generation || !mounted) return false;
+      if (_playerWindowGeneration != generation || !mounted) return null;
     }
 
     if (widget.keepPreviousAlive &&
@@ -1974,7 +1976,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // After a burst that abandoned network playback, keep the link for
     // the current and next players until a normal swipe resumes prefetch.
     if (_rapidSwipe && _lastAbandonedNetworkIndex != null) {
-      return false;
+      return null;
     }
 
     // The controller owns its first-frame future across pagination. Bound
@@ -1989,7 +1991,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       }
     }
 
-    return _playerWindowGeneration == generation && mounted;
+    return generation;
   }
 
   void _cancelPreloadGraceTimers() {

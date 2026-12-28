@@ -1134,6 +1134,47 @@ void main() {
         },
       );
     }
+    testWidgets('a second same-turn jump retires the first prefetch', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedLink(bandwidthBytesPerSec: 375000);
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: InfiniteVideoFeed(
+            key: key,
+            videos: _makeVideos(6),
+            initialIndex: 1,
+            cache: _SimMediaCache(
+              link: link,
+              videoSizeBytes: 1500000,
+              preCachedKeys: {'vid_0', 'vid_1'},
+            ),
+            prefetchCount: 4,
+          ),
+        ),
+      );
+      await players.advanceMs(400);
+      expect(link.sourcesByVideo['vid_2'], {'player'});
+      key.currentState!
+        ..debugActivatePage(0)
+        ..debugActivatePage(3);
+      await players.advanceMs(150);
+      expect(link.sourcesByVideo['vid_3'], {'player'});
+      expect(link.sourcesByVideo['vid_2'], {'player'});
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
     testWidgets('reversing before the first frame keeps both sources open', (
       tester,
     ) async {
