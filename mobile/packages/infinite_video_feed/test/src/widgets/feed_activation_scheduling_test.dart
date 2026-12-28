@@ -894,7 +894,8 @@ void main() {
 
     for (final releaseNeighbours in [false, true]) {
       testWidgets(
-        'drains the pool when inactive with releaseNeighboursWhenInactive=$releaseNeighbours',
+        'drains the pool when inactive with '
+        'releaseNeighboursWhenInactive=$releaseNeighbours',
         (tester) async {
           DivineVideoPlayerController.resetIdCounterForTesting();
           final link = _SharedLink(bandwidthBytesPerSec: 625000);
