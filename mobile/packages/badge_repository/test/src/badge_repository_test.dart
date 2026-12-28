@@ -9150,11 +9150,7 @@ void main() {
               createdAt: 5000 - i,
             ),
         ];
-        _stubPagedReads(
-          nostrClient,
-          (_) async =>
-              PagedQueryResult(events: awards, isComplete: true, pages: 2),
-        );
+        _stubQueries(nostrClient, {'awardsFor:${coordinate.value}': awards});
 
         await repository.revokeAward(
           coordinate: coordinate,
@@ -9173,6 +9169,14 @@ void main() {
             )
             .toList(growable: false);
         expect(deletionFilters, hasLength(3));
+        for (final filter in deletionFilters) {
+          expect(filter.authors, [coordinate.pubkey]);
+          expect(filter.e!.length, lessThanOrEqualTo(100));
+        }
+        expect(
+          deletionFilters.expand((filter) => filter.e!),
+          unorderedEquals(awards.map((award) => award.id)),
+        );
         final published = verify(
           () => nostrClient.publishEventAwaitOk(captureAny()),
         ).captured.cast<Event>();
@@ -9208,11 +9212,7 @@ void main() {
               recipients: [_pubkey(3)],
             ),
           ];
-          _stubPagedReads(
-            nostrClient,
-            (_) async =>
-                PagedQueryResult(events: awards, isComplete: true, pages: 2),
-          );
+          _stubQueries(nostrClient, {'awardsFor:${coordinate.value}': awards});
 
           await repository.revokeAward(
             coordinate: coordinate,
