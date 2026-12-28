@@ -94,6 +94,8 @@ bool getDefault(FeatureFlag flag) {
 }
 ```
 
+Setting `FF_BLUESKY_PUBLISHING=false` hides Bluesky Publishing by default. A saved `ff_blueskyPublishing` preference takes precedence, including when a build sets the flag to false.
+
 ## State Management
 
 The system uses Riverpod for reactive state management:
