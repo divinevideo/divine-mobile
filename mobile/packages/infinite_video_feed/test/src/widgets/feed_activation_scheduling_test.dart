@@ -570,6 +570,42 @@ List<VideoEvent> _makeVideos(int count) => List.generate(
 
 void main() {
   group('InfiniteVideoFeed activation scheduling and controller pooling', () {
+    testWidgets('appending pages waits for the existing neighbour load', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedLink(bandwidthBytesPerSec: 625000);
+      final videos = _makeVideos(4);
+      final cache = _SimMediaCache(
+        link: link,
+        videoSizeBytes: 1500000,
+        preCachedKeys: {'vid_0'},
+      );
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      Widget feed(List<VideoEvent> list) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: InfiniteVideoFeed(videos: list, cache: cache, prefetchCount: 4),
+      );
+
+      await tester.pumpWidget(feed(videos.sublist(0, 2)));
+      await players.advanceMs(250);
+      expect(link.sourcesByVideo['vid_1'], {'player'});
+      expect(players._players[1]!.firstFrameSent, isFalse);
+      await tester.pumpWidget(feed(videos));
+      await players.advanceMs(50);
+      expect(link.sourcesByVideo['vid_2'], isNull);
+      await players.advanceMs(500);
+      expect(players._players[1]!.firstFrameSent, isTrue);
+      expect(link.sourcesByVideo['vid_2'], {'prefetch'});
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('replaces a player whose reset fails during checkout', (
       tester,
     ) async {

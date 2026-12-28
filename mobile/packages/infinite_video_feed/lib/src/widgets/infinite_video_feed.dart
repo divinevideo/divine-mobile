@@ -495,6 +495,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // A page change can take over activation once source and volume setup
   // finish. Until then, the initializer owns the first play request.
   final _sourceReadyIndices = <int>{};
+  // Pagination can replace the window update while the next player is still
+  // opening. Keep its initialization available to the new window.
+  final _pendingNextInits = <int, Future<bool>>{};
 
   // Indices currently streaming directly from the network in a live player.
   // Passed to [DiskPrefetcher.run] so the background prefetcher never
@@ -1263,6 +1266,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _controllers.clear();
     _drainRecycledPool();
     _sourceReadyIndices.clear();
+    _pendingNextInits.clear();
     _streamingNetworkIndices.clear();
     _controllerInitGenerations.clear();
     _selectedBunnyPaths.clear();
@@ -1889,18 +1893,20 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
 
     final nextTarget = index + 1 <= lastIndex ? index + 1 : wrapTarget;
-    Future<bool>? pendingNextInit;
-    var nextCoalescingWithPrefetch = false;
     if (widget.keepNextAlive &&
         keepNeighbours &&
         nextTarget != null &&
         !_controllers.containsKey(nextTarget) &&
         !_restoreTerminalErrorAt(nextTarget)) {
-      final nextVideo = widget.videos[nextTarget];
-      nextCoalescingWithPrefetch =
-          _prefetcher.activeOperationFor(nextVideo.id) != null;
-      pendingNextInit = _initController(nextTarget);
-      unawaited(pendingNextInit.then((_) {}));
+      final init = _initController(nextTarget);
+      _pendingNextInits[nextTarget] = init;
+      unawaited(
+        init.whenComplete(() {
+          if (identical(_pendingNextInits[nextTarget], init)) {
+            unawaited(_pendingNextInits.remove(nextTarget));
+          }
+        }),
+      );
     }
 
     // Wait for the active video's first frame (or the grace period) before
@@ -1917,11 +1923,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // frame (bounded by preloadGracePeriod) before DiskPrefetcher starts
     // downloading `index + 2`. That prevents `index + 1` from fighting
     // `index + 2` for bandwidth so `index + 1` is ready before the next swipe.
-    if (pendingNextInit != null &&
-        widget.prefetchCount > 0 &&
-        !nextCoalescingWithPrefetch &&
-        nextTarget != null) {
-      await pendingNextInit;
+    if (widget.prefetchCount > 0 &&
+        nextTarget != null &&
+        !_prefetchCoalescePromotions.containsKey(nextTarget)) {
+      await _pendingNextInits[nextTarget];
       if (_playerWindowGeneration != generation || !mounted) return false;
       final nextController = _controllers[nextTarget];
       if (nextController != null &&
@@ -2070,6 +2075,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _controllers.clear();
     _drainRecycledPool();
     _sourceReadyIndices.clear();
+    _pendingNextInits.clear();
     _streamingNetworkIndices.clear();
     _controllerInitGenerations.clear();
     _selectedBunnyPaths.clear();
@@ -2083,6 +2089,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   void _releaseOrRecycleAt(int index, {required bool allowRecycle}) {
     _promotePrefetchWait(index);
+    unawaited(_pendingNextInits.remove(index));
     _sourceReadyIndices.remove(index);
     _streamingNetworkIndices.remove(index);
     final hadError = _errors.contains(index);
