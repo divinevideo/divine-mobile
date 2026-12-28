@@ -1241,6 +1241,44 @@ void main() {
       await _advanceSimulation(tester, link, harness, 50);
     });
 
+    testWidgets(
+      'a cached jump cannot race the next player with stale prefetch',
+      (
+        tester,
+      ) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final link = _SharedNetworkLink(bytesPerMs: 500);
+        final cache = _SimulatedMediaCache(
+          link: link,
+          fileBytes: 1500 * 1024,
+          rttMs: 60,
+          preCachedIds: {'vid_0', 'vid_1', 'vid_3'},
+        );
+        final harness = _BenchmarkHarness(tester, link: link)..install();
+        addTearDown(harness.dispose);
+        final key = GlobalKey<InfiniteVideoFeedState>();
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: InfiniteVideoFeed(
+              key: key,
+              videos: _makeVideos(6),
+              cache: cache,
+            ),
+          ),
+        );
+        await _advanceSimulation(tester, link, harness, 3150);
+        final beforeJump = link.prefetchBytesDownloaded;
+        expect(beforeJump, inExclusiveRange(0, cache.fileBytes));
+        key.currentState!.debugActivatePage(3);
+        await _advanceSimulation(tester, link, harness, 500);
+        expect(link.playerBytesDownloaded, greaterThan(0));
+        expect(link.duplicateDownloadCount, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _advanceSimulation(tester, link, harness, 50);
+      },
+    );
+
     testWidgets('abandoned unrendered network load is disposed immediately '
         'on swipe', (tester) async {
       DivineVideoPlayerController.resetIdCounterForTesting();

@@ -1860,14 +1860,16 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     // Never let an active background disk prefetch compete with an uncached
     // active video that has not yet rendered its first frame.
-    if (_prefetcher.activeIndex != null) {
+    // A cached jump can also overtake the running loop. Stop it before it
+    // advances to a video already opening in the new player window.
+    final activeDownload = _prefetcher.activeIndex;
+    if (activeDownload != null) {
       final existingCurrent = _controllers[index];
       final currentFrameReady =
           existingCurrent != null && existingCurrent.state.isFirstFrameRendered;
-      if (!currentFrameReady && !_isDiskCached(index)) {
+      if ((!currentFrameReady && !_isDiskCached(index)) ||
+          activeDownload <= index) {
         _prefetcher.cancelCycle();
-      } else {
-        _prefetcher.cancelIfDownloadingIndex(index);
       }
     }
 
