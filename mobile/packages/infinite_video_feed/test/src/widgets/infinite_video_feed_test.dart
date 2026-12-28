@@ -10215,6 +10215,69 @@ void main() {
       },
     );
 
+    group('hung load watchdog', () {
+      for (final (trigger, pauses) in [
+        ('a swipe onto it', false),
+        ('the feed resumes on it', true),
+      ]) {
+        testWidgets('reports a load that hangs after $trigger', (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final hangingLoad = Completer<void>();
+          final harness = _NativePlayerHarness(tester)
+            ..callDelays['player_1:setClips'] = hangingLoad;
+          await harness.install();
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          final videos = [for (var i = 0; i < 3; i++) _makeVideo('v$i')];
+
+          Future<void> pumpFeed({bool isActive = true}) => tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                key: key,
+                videos: videos,
+                cache: cache,
+                isActive: isActive,
+                prefetchCount: 0,
+                // The watchdog measures real time, so its first check trips it.
+                slowLoadThreshold: Duration.zero,
+              ),
+            ),
+          );
+
+          Future<void> elapse(Duration duration) async {
+            const step = Duration(milliseconds: 20);
+            for (var t = Duration.zero; t < duration; t += step) {
+              await tester.pump(step);
+            }
+          }
+
+          try {
+            await pumpFeed();
+            await elapse(const Duration(seconds: 4));
+            await harness.sendEvent(1, const {'status': 'buffering'});
+            key.currentState!.jumpToPage(1);
+            if (pauses) {
+              // Pausing within the first second leaves only the resume to
+              // notice the hung load.
+              await elapse(const Duration(milliseconds: 100));
+              await pumpFeed(isActive: false);
+              await elapse(const Duration(seconds: 2));
+              expect(key.currentState!.errorTypeAt(1), isNull);
+              await pumpFeed();
+            }
+            await elapse(const Duration(milliseconds: 1500));
+
+            expect(harness.countCallsForPlayer(1, 'setClips'), greaterThan(0));
+            expect(key.currentState!.errorTypeAt(1), isNotNull);
+          } finally {
+            hangingLoad.complete();
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(seconds: 5));
+            await harness.dispose();
+          }
+        });
+      }
+    });
+
     group('looping configuration order', () {
       testWidgets(
         'configures looping before setClips on network playback so native '

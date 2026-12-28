@@ -1466,6 +1466,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           _canAutoPlayGateAllows(_currentIndex)) {
         _awaitingExplicitResume = false;
       }
+      _watchOpeningSource(_currentIndex, controller);
       return;
     }
     unawaited(
@@ -1475,6 +1476,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         explicitPlay: explicitPlay,
       ),
     );
+  }
+
+  /// Watches a source the viewer is waiting for. Playback starts once it is
+  /// ready, so a load that hangs would otherwise never reach a retry.
+  void _watchOpeningSource(int index, DivineVideoPlayerController controller) {
+    if (_canAutoPlayAt(index)) _watchdog.start(index, controller);
   }
 
   /// Whether [InfiniteVideoFeed.canAutoPlay] allows the video at [index]
@@ -3365,6 +3372,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         unawaited(_activateCurrentController(incomingController, index));
       } else if (incomingController.isInitialized) {
         _firstFrameTimerFor(index)?.markControllerInitialized();
+        _watchOpeningSource(index, incomingController);
       }
     }
 
