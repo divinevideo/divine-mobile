@@ -51,10 +51,7 @@ class ChatMentionRepository implements LocalNotificationSource {
   final ConcordRepository Function(String channel)? createRoom;
   final Future<void> Function(String channel, ConcordRepository repository)?
   startRoom;
-  static const stateKey = 'mention-state';
-
-  static bool hasEnrollments(String value) =>
-      _decodeState(value)?.rooms.isNotEmpty ?? false;
+  static const _stateKey = 'mention-state';
   final _rooms = <String, int>{};
   final _seen = <String, String>{};
   final _messages = <String, List<ChatMessage>>{};
@@ -91,7 +88,7 @@ class ChatMentionRepository implements LocalNotificationSource {
   }
 
   Future<void> _initialize() async {
-    final raw = await store.get(stateKey);
+    final raw = await store.get(_stateKey);
     if (_closed) return;
     final state = raw == null ? null : _decodeState(raw);
     if (raw != null && state == null) {
@@ -231,6 +228,9 @@ class ChatMentionRepository implements LocalNotificationSource {
     }
     reevaluate();
   }
+
+  /// Only enrolled rooms need a timeline for the mention feed.
+  bool isEnrolled(String channel) => !_closed && _rooms.containsKey(channel);
 
   /// Replaces [channel]'s buffered messages with [messages] and rebuilds rows.
   void updateRoom(String channel, List<ChatMessage> messages) {
@@ -386,7 +386,7 @@ class ChatMentionRepository implements LocalNotificationSource {
 
   Future<void> _persist() {
     final value = jsonEncode({'rooms': _rooms, 'seen': _seen});
-    final write = _writes.then((_) => store.put(stateKey, value));
+    final write = _writes.then((_) => store.put(_stateKey, value));
     _writes = write.catchError((Object _) {});
     return write;
   }

@@ -256,6 +256,7 @@ void main() {
             FeatureFlag.concordChat: true,
           }),
           isDmRestrictedProvider.overrideWithValue(false),
+          chatMentionRepositoryProvider.overrideWithValue(null),
           roomActivityRepositoryProvider.overrideWithValue(activity),
           fetchUserProfileProvider(_peer).overrideWith((ref) async => null),
           profileIdentityResolvingProvider(_peer).overrideWithValue(false),
