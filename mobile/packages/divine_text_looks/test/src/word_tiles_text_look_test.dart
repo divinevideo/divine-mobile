@@ -117,6 +117,24 @@ void main() {
         expect(light(await on(const Color(0xFF3A1A6A))), greaterThan(300));
       });
 
+      testWidgets('gives a tile its size before the whole word is typed', (
+        tester,
+      ) async {
+        // The test font makes every letter as wide as the next, but draws an
+        // Arabic word whole, so the letter before it shares a wider tile.
+        const text = 'aسلام';
+        final all = await renderLook(tester, look, text: text);
+        final first = await renderLook(
+          tester,
+          look,
+          text: text,
+          visibleLength: 1,
+        );
+
+        expect(first.drawn.left, closeTo(all.drawn.left, 2));
+        expect(first.drawn.width, closeTo(all.drawn.width / 2, 6));
+      });
+
       test('writes a text it cannot take apart on one board', () {
         final content = LetterContent('');
 

@@ -174,7 +174,9 @@ class WordTilesTextLook extends CustomTextLayerEffect {
   ) {
     final letters = content.shownLetters;
     if (letters.isEmpty) return;
-    final tiles = tilesFor(letters, fontSize);
+    // The letters still to come keep their room, so a tile does not change its
+    // size while the text types itself out.
+    final tiles = tilesFor(content.letters, fontSize);
     final total = content.letters.length;
     ({double above, double opacity}) at(TextLayerEffectLetter letter) =>
         tileAt(frame, letter.index, total);
