@@ -216,6 +216,9 @@ class VideoPublishService {
     required DivineVideoDraft draft,
     SeriesPublishControl? seriesControl,
   }) async {
+    if (draft.isLocalOnly) {
+      return const PublishError(PublishErrorKind.localOnly);
+    }
     if (draft.publishStatus == PublishStatus.published) {
       return _roomNotification.recover(draft);
     }
@@ -225,14 +228,15 @@ class VideoPublishService {
         isEpisode: _seriesEpisode.includes(draft),
       );
       if (rejection != null) return rejection;
-      if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
+      final owner = authService.currentPublicKeyHex;
+      if (await draftService.isDraftOwnedByAnotherAccount(draft.id) ||
+          _publishOwnerChanged(owner)) {
         return const PublishError(PublishErrorKind.accountChanged);
       }
       // Out before the rest had a render, so every later result adds it.
       PublishSuccess? resumedEpisode;
       try {
         _backgroundUploadId = null;
-        final owner = authService.currentPublicKeyHex;
         Future<PublishResult> publishPart(DivineVideoDraft part) async {
           _backgroundUploadId = null; // Each part uploads a file of its own.
           // A cut can outlive the account that started it.
@@ -344,6 +348,14 @@ class VideoPublishService {
     }
   }
 
+  // The storage service keeps the account it was created for. Its ownership
+  // query can still succeed after the active account has changed.
+  bool _publishOwnerChanged(String? owner) {
+    final storageOwner = draftService.ownerPubkey;
+    return authService.currentPublicKeyHex != owner ||
+        (owner != null && storageOwner != null && storageOwner != owner);
+  }
+
   Future<PublishResult> _publishVideo({
     required DivineVideoDraft originalDraft,
     required PublishTimeline timeline,
@@ -359,7 +371,9 @@ class VideoPublishService {
     // account's draft reachable from this session. Publishing it would sign the
     // video with the wrong identity, and the `publishing` save below would
     // reassign the draft's owner on the way — so bail out before either.
-    if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
+    final pubkey = authService.currentPublicKeyHex;
+    if (await draftService.isDraftOwnedByAnotherAccount(draft.id) ||
+        _publishOwnerChanged(pubkey)) {
       Log.warning(
         '🚫 Refusing to publish draft ${draft.id}: it belongs to another '
         'account',
@@ -447,7 +461,11 @@ class VideoPublishService {
         _backgroundUploadId = null;
         return const PublishError(PublishErrorKind.notSignedIn);
       }
-      final pubkey = authService.currentPublicKeyHex!;
+      // Saving the publishing draft can outlive the session that started it.
+      if (pubkey == null || authService.currentPublicKeyHex != pubkey) {
+        _backgroundUploadId = null;
+        return const PublishError(.accountChanged);
+      }
       final seriesCoordinate = _seriesEpisode.coordinateFor(draft, pubkey);
       final collaboratorPubkeys = canonicalCollaboratorPubkeys(
         identifiers: draft.collaboratorPubkeys,
@@ -1050,8 +1068,8 @@ class VideoPublishService {
   /// Handles a reusable upload found by video path.
   ///
   /// Depending on the upload's current status, either returns it directly
-  /// (readyToPublish), kicks it off and polls (uploading/retrying), or
-  /// retries it (failed with resumable session).
+  /// (readyToPublish), waits for it (processing), or runs it again
+  /// (uploading/retrying, or failed with resumable session).
   Future<PendingUpload?> _handleReusableUpload(
     PendingUpload upload,
     DivineVideoDraft draft,
@@ -1061,24 +1079,49 @@ class VideoPublishService {
         return upload;
       case UploadStatus.uploading:
       case UploadStatus.retrying:
-        uploadManager.resumeInterruptedUpload(upload.id);
-        final ok = await _pollUploadProgress(draft.id, upload.id);
-        return ok ? uploadManager.getUpload(upload.id) : null;
+        return _awaitReusedUpload(
+          draft.id,
+          upload.id,
+          uploadManager.resumeInterruptedUpload(upload.id),
+        );
       case UploadStatus.processing:
         final ok = await _pollUploadProgress(draft.id, upload.id);
         return ok ? uploadManager.getUpload(upload.id) : null;
       case UploadStatus.failed:
         // findReusableUpload guarantees a resumable session exists.
-        // Don't await — let the retry run in the background so
-        // _pollUploadProgress can report progress to the UI.
-        unawaited(uploadManager.retryUpload(upload.id));
-        final ok = await _pollUploadProgress(draft.id, upload.id);
-        return ok ? uploadManager.getUpload(upload.id) : null;
+        return _awaitReusedUpload(
+          draft.id,
+          upload.id,
+          uploadManager.retryUpload(upload.id),
+        );
       case UploadStatus.pending:
       case UploadStatus.paused:
       case UploadStatus.published:
         return null;
     }
+  }
+
+  /// Reports the progress of [run], which uploads [uploadId] again, until it
+  /// ends. Returns the finished upload, or null if it failed.
+  ///
+  /// Throws the error of [run] when the failure could not be saved. On a full
+  /// phone the saved status then stays at `uploading` for good.
+  Future<PendingUpload?> _awaitReusedUpload(
+    String draftId,
+    String uploadId,
+    Future<void> run,
+  ) async {
+    var isRunning = true;
+    // Ignored only until it is awaited below: the poll can end first.
+    final ended = run.whenComplete(() => isRunning = false)..ignore();
+    final ok = await _pollUploadProgress(
+      draftId,
+      uploadId,
+      isRunning: () => isRunning,
+    );
+    if (ok) return uploadManager.getUpload(uploadId);
+    if (!isRunning) await ended;
+    return null;
   }
 
   /// Handles an active background upload.
@@ -1116,7 +1159,14 @@ class VideoPublishService {
 
   /// Polls upload progress until complete or failed.
   /// Returns true if upload succeeded, false if failed.
-  Future<bool> _pollUploadProgress(String draftId, String uploadId) async {
+  ///
+  /// Also returns false once [isRunning] says that the upload ended without a
+  /// saved result.
+  Future<bool> _pollUploadProgress(
+    String draftId,
+    String uploadId, {
+    bool Function()? isRunning,
+  }) async {
     final upload = uploadManager.getUpload(uploadId);
     if (upload == null) return false;
 
@@ -1127,7 +1177,9 @@ class VideoPublishService {
       case .published:
         return true;
       case .failed:
-        return false;
+        // While the upload runs, this may be a failure that is still being
+        // saved, and on a full phone that does not succeed.
+        if (isRunning?.call() != true) return false;
       // Terminal, not a poll state. `paused` is a tombstone enum value that no
       // shipped code path writes (#6935). Polling it would loop here forever:
       // this method recurses with no timeout or iteration cap, and none of its
@@ -1135,12 +1187,16 @@ class VideoPublishService {
       case .paused:
         return false;
       case .uploading:
-      case .processing:
       case .pending:
       case .retrying:
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+        if (isRunning?.call() == false) return false;
+      case .processing:
+        // The upload has ended and the server still prepares the video, so
+        // [isRunning] says nothing here.
+        break;
     }
-    return _pollUploadProgress(draftId, uploadId);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    return _pollUploadProgress(draftId, uploadId, isRunning: isRunning);
   }
 
   /// Starts a new upload and polls for progress until completion.
@@ -1161,7 +1217,7 @@ class VideoPublishService {
 
     final materialized = await _draftMaterializer.materialize(
       draft: draft,
-      pendingUploads: uploadManager.pendingUploads,
+      unfinishedUploads: uploadManager.unfinishedUploadsOfAllOwners,
     );
 
     final pendingUpload = await uploadManager.startUpload(

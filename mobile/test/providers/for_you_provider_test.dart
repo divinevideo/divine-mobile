@@ -64,6 +64,54 @@ void main() {
       );
     });
 
+    group('creator preferences', () {
+      test('starts counting again with the videos a page adds', () async {
+        final harness = await _FeedHarness.start(
+          initialPreferences: {
+            'for_you_show_less:$_accountA': [_accountB],
+          },
+          recommend: (_, cursor) async => HomeFeedResult(
+            videos: [
+              _video('first', author: _accountB),
+              if (cursor != null) ...[
+                _video('second', author: _accountB),
+                _video('third', author: _accountB),
+                _video('other'),
+              ],
+            ],
+            hasMore: cursor == null,
+            paginationCursor: cursor == null ? 'p2' : null,
+          ),
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), ['first']);
+        await harness.feed.loadMore();
+        expect(await harness.feedIds(), ['first', 'second', 'other']);
+      });
+
+      test(
+        'applies only to the viewer who chose fewer recommendations',
+        () async {
+          final harness = await _FeedHarness.start(
+            initialPreferences: {
+              'for_you_show_less:$_accountA': [_accountB],
+            },
+            recommend: (_, _) async => HomeFeedResult(
+              videos: [
+                _video('first', author: _accountB),
+                _video('second', author: _accountB),
+              ],
+            ),
+          );
+          addTearDown(harness.dispose);
+          expect(await harness.feedIds(), ['first']);
+          await harness.signOut();
+          await harness.signIn(_accountB);
+          expect(await harness.feedIds(), ['first', 'second']);
+        },
+      );
+    });
+
     group('account changes', () {
       test(
         'rebuilds for the new account after a sign-out and sign-in in one '
@@ -160,6 +208,139 @@ void main() {
         },
       );
     });
+
+    group('refresh during pagination', () {
+      test('simultaneous scrolls request a page only once', () async {
+        final requests = <String?>[];
+        final started = Completer<void>();
+        final page = Completer<HomeFeedResult>();
+        final finishDuplicate = Completer<void>();
+        final harness = await _FeedHarness.start(
+          recommend: (viewer, cursor) async {
+            requests.add(cursor);
+            if (cursor == null) return _page(viewer, next: 'next');
+            if (!started.isCompleted) {
+              started.complete();
+              return page.future;
+            }
+            await finishDuplicate.future;
+            throw Exception('offline');
+          },
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), [_id(_accountA, 1)]);
+
+        final scrolling = harness.feed.loadMore();
+        final duplicate = harness.feed.loadMore();
+        await started.future;
+        page.complete(_page(_accountA, number: 2));
+        await scrolling;
+        finishDuplicate.complete();
+        await duplicate;
+
+        expect(await harness.feedIds(), [_id(_accountA, 1), _id(_accountA, 2)]);
+        expect(requests, [null, 'next']);
+      });
+
+      test('simultaneous refresh supersedes a queued scroll', () async {
+        final requests = <String?>[];
+        final harness = await _FeedHarness.start(
+          recommend: (viewer, cursor) async {
+            requests.add(cursor);
+            if (requests.length == 1) return _page(viewer, next: 'next');
+            return _page(viewer, number: cursor == null ? 3 : 2);
+          },
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), [_id(_accountA, 1)]);
+
+        await Future.wait([harness.feed.loadMore(), harness.feed.refresh()]);
+
+        expect(requests, [null, null]);
+        expect(await harness.feedIds(), [_id(_accountA, 3)]);
+      });
+
+      test('simultaneous refreshes ignore the older failure', () async {
+        final started = Completer<void>();
+        final stale = Completer<HomeFeedResult>();
+        var requests = 0;
+        final harness = await _FeedHarness.start(
+          recommend: (viewer, cursor) async {
+            requests++;
+            if (requests == 1) return _page(viewer, next: 'next');
+            if (requests == 2) {
+              started.complete();
+              return stale.future;
+            }
+            return _page(viewer, number: 3);
+          },
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), [_id(_accountA, 1)]);
+
+        final first = harness.feed.refresh();
+        await started.future;
+        await harness.feed.refresh();
+        expect(await harness.feedIds(), [_id(_accountA, 3)]);
+        stale.completeError(Exception('offline'));
+        await first;
+
+        expect(await harness.feedIds(), [_id(_accountA, 3)]);
+        expect(
+          harness.container.read(forYouFeedProvider).requireValue.error,
+          isNull,
+        );
+      });
+
+      test('can retry a superseded page when refresh fails', () async {
+        final requests = <String?>[];
+        final pageStarted = Completer<void>();
+        final pendingPage = Completer<HomeFeedResult>();
+        final refreshStarted = Completer<void>();
+        final refresh = Completer<HomeFeedResult>();
+        final harness = await _FeedHarness.start(
+          recommend: (viewer, cursor) async {
+            requests.add(cursor);
+            if (requests.length == 1) return _page(viewer, next: 'next');
+            if (cursor == null) {
+              refreshStarted.complete();
+              return refresh.future;
+            }
+            if (!pageStarted.isCompleted) {
+              pageStarted.complete();
+              return pendingPage.future;
+            }
+            return _page(viewer, number: 2);
+          },
+        );
+        addTearDown(harness.dispose);
+        expect(await harness.feedIds(), [_id(_accountA, 1)]);
+
+        final loading = harness.feed.loadMore();
+        await pageStarted.future;
+        final refreshing = harness.feed.refresh();
+        await refreshStarted.future;
+        await harness.feed.loadMore();
+        expect(requests, [null, 'next', null]);
+        refresh.completeError(Exception('offline'));
+        await refreshing;
+        pendingPage.complete(_page(_accountA, number: 3));
+        await loading;
+
+        final retained = harness.container
+            .read(forYouFeedProvider)
+            .requireValue;
+        expect(retained.error, contains('offline'));
+        expect(retained.videos.single.id, _id(_accountA, 1));
+        expect(retained.hasMoreContent, isTrue);
+        expect(retained.isRefreshing, isFalse);
+        expect(retained.isLoadingMore, isFalse);
+
+        await harness.feed.loadMore();
+        expect(requests, [null, 'next', null, 'next']);
+        expect(await harness.feedIds(), [_id(_accountA, 1), _id(_accountA, 2)]);
+      });
+    });
   });
 }
 
@@ -182,8 +363,9 @@ class _FeedHarness {
   static Future<_FeedHarness> start({
     required Future<HomeFeedResult> Function(String viewer, String? cursor)
     recommend,
+    Map<String, Object> initialPreferences = const {},
   }) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(initialPreferences);
     final prefs = await SharedPreferences.getInstance();
     final harness = _FeedHarness._(recommend);
 
@@ -293,17 +475,17 @@ HomeFeedResult _page(String viewer, {int number = 1, String? next}) {
   );
 }
 
-VideoEvent _video(String id) {
+VideoEvent _video(String id, {String? author}) {
   const createdAt = 1742169600;
   return VideoEvent(
     id: id,
-    pubkey: 'author-$id',
+    pubkey: author ?? 'author-$id',
     createdAt: createdAt,
     content: 'video $id',
     timestamp: DateTime.fromMillisecondsSinceEpoch(createdAt * 1000),
     videoUrl: 'https://example.com/$id.mp4',
     thumbnailUrl: 'https://example.com/$id.jpg',
-    rawTags: const {'d': 'seed', 'x': '1', 'y': '2', 'z': '3'},
+    rawTags: {'d': author == null ? 'seed' : id, 'x': '1', 'y': '2', 'z': '3'},
     originalLoops: AppConstants.paginationBatchSize,
   );
 }

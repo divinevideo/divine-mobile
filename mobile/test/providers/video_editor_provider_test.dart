@@ -695,6 +695,36 @@ void main() {
       });
     });
 
+    group('local audience', () {
+      test('clears delivery time and keeps local status through autosave and edits', () {
+        final notifier = container.read(videoEditorProvider.notifier);
+        final scheduled = DateTime.utc(2030);
+        notifier.setScheduledAt(scheduled);
+        expect(notifier.getActiveDraft().scheduledAt, scheduled);
+
+        notifier
+          ..setLocalOnly(value: true)
+          ..setScheduledAt(scheduled)
+          ..updateMetadata(title: 'Local');
+        final saved = notifier.getActiveDraft(isAutosave: true);
+        expect(saved.isLocalOnly, isTrue);
+        expect(saved.scheduledAt, isNull);
+        expect(notifier.getActiveDraft(forPublish: true).isLocalOnly, isTrue);
+        expect(container.read(videoEditorProvider).isValidToPost, isFalse);
+
+        notifier.setLocalOnly(value: false);
+        expect(notifier.getActiveDraft().publishStatus, PublishStatus.draft);
+        expect(notifier.getActiveDraft().scheduledAt, isNull);
+      });
+
+      test('a post in progress cannot be relabelled as local', () {
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setPosting(value: true)
+          ..setLocalOnly(value: true);
+        expect(notifier.getActiveDraft().isLocalOnly, isFalse);
+      });
+    });
+
     group('setSeriesSelection', () {
       final series = ExistingVideoSeries(
         '30005:${testPubkeyFromSeed(1)}:series-dtag',
@@ -4321,6 +4351,27 @@ void main() {
               seriesSelection: series,
             );
 
+        test(
+          'restores a device-only draft until its creator changes audience',
+          () async {
+            when(
+              () => mockDraftStorage.getDraftById('draft-series'),
+            ).thenAnswer(
+              (_) async =>
+                  draftWith(null)
+                      .copyWith(publishStatus: PublishStatus.localOnly),
+            );
+
+            final notifier = container.read(videoEditorProvider.notifier);
+            expect(await notifier.restoreDraft('draft-series'), isTrue);
+            expect(container.read(videoEditorProvider).localOnly, isTrue);
+            expect(notifier.getActiveDraft().canPost, isFalse);
+
+            notifier.setLocalOnly(value: false);
+            expect(notifier.getActiveDraft().canPost, isTrue);
+          },
+        );
+
         test('restores the series the draft was saved with', () async {
           const series = NewVideoSeries(
             name: 'Meet the neighbors',
@@ -6204,6 +6255,23 @@ void main() {
       );
     });
 
+    test('saving a named recording as local updates its existing row and leaves the camera slot alone', () async {
+      when(() => mockDraftStorage.saveDraft(any())).thenAnswer((_) async {});
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..setDraftId('draft-existing')
+        ..setLocalOnly(value: true);
+      expect(
+        await notifier.saveDraftForLater(() async => true),
+        DraftSaveOutcome.saved,
+      );
+      final saved =
+          verify(() => mockDraftStorage.saveDraft(captureAny())).captured.single
+              as DivineVideoDraft;
+      expect(saved.id, 'draft-existing');
+      expect(saved.isLocalOnly, isTrue);
+      verifyNever(mockDraftStorage.deleteAutosavedDraft);
+    });
+
     test(
       'saveDraftForLater saves a new draft after the gallery copy',
       () async {
@@ -6442,6 +6510,52 @@ void main() {
         ),
       );
     });
+
+    test(
+      'an earlier autosave cannot overwrite an explicit local save',
+      () async {
+        final started = Completer<void>();
+        final finish = Completer<void>();
+        final saved = <PublishStatus>[];
+        when(
+          () => mockDraftStorage.saveDraft(
+            any(),
+            deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+            ownedFilesMemo: any(named: 'ownedFilesMemo'),
+          ),
+        ).thenAnswer((call) async {
+          final draft = call.positionalArguments.first as DivineVideoDraft;
+          if (!started.isCompleted) {
+            started.complete();
+            await finish.future;
+          }
+          saved.add(draft.publishStatus);
+        });
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setDraftId('draft-existing');
+        container
+            .read(clipManagerProvider.notifier)
+            .addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/path/to/video.mp4'),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 9 / 16,
+              duration: const Duration(seconds: 6),
+            );
+        notifier.updateMetadata(title: 'Before');
+        final autosave = notifier.flushPendingAutosave();
+        await started.future;
+        notifier.setLocalOnly(value: true);
+        final save = notifier.saveDraftForLater(() async => true);
+        await pumpEventQueue();
+        expect(saved, isEmpty);
+        finish.complete();
+        expect(await autosave, isTrue);
+        expect(await save, DraftSaveOutcome.saved);
+        expect(saved, [PublishStatus.draft, PublishStatus.localOnly]);
+        verifyNever(mockDraftStorage.deleteAutosavedDraft);
+      },
+    );
 
     test('persists pending autosave and prevents timer re-fire', () {
       stubSuccessfulAutosave();

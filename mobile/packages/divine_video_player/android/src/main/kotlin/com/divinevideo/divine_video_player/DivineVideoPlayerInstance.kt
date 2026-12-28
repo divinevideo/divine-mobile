@@ -199,8 +199,9 @@ internal class DivineVideoPlayerInstance(
     /**
      * The clips last handed over.
      *
-     * Dart sends `setLooping` as its own call *after* `setClips`, so whether
-     * this player loops is not yet known while the clips are applied.
+     * Dart sends `setLooping` as its own call, and most callers send it
+     * *after* `setClips`, so whether this player loops may not yet be known
+     * while the clips are applied.
      */
     private var lastClipsRaw: List<Map<String, Any?>> = emptyList()
 

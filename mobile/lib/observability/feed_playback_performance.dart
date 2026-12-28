@@ -41,6 +41,9 @@ class FeedPlaybackPerformance {
       },
       metrics: {
         'active_ms': sample.active.inMilliseconds,
+        if (sample.end == FeedPlaybackSessionEnd.swipe &&
+            sample.watched != null)
+          'fast_skip': sample.watched!.inMilliseconds < 1500 ? 1 : 0,
         if (sample.timeToFirstFrame case final duration?)
           'ttff_ms': duration.inMilliseconds,
         if (sample.controllerInitializedAt case final duration?)

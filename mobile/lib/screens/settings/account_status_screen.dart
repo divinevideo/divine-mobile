@@ -375,6 +375,8 @@ class _StatusBody extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           SupportContactAction(
+            emailSubject: l10n.supportAppealEmailSubject,
+            emailBody: l10n.supportAppealEmailBody,
             openSupportMessages: openSupportMessages,
             composeEmail: composeEmail,
             builder: (context, isOpening, openSupport) => DivineButton(
@@ -444,6 +446,8 @@ class _AgeReviewClosurePaths extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         SupportContactAction(
+          emailSubject: l10n.supportAppealEmailSubject,
+          emailBody: l10n.supportAppealEmailBody,
           openSupportMessages: openSupportMessages,
           composeEmail: composeEmail,
           builder: (context, isOpening, openSupport) => DivineButton(

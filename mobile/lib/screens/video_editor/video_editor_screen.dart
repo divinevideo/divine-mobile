@@ -1698,7 +1698,9 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     final dateStampLayout = _dateStampLayoutOf(context);
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => VideoEditorMainBloc()),
+        BlocProvider(
+          create: (_) => VideoEditorMainBloc(startWithQuickTools: true),
+        ),
         BlocProvider.value(value: _stickerBloc),
         BlocProvider(create: (_) => VideoEditorFilterBloc()),
         BlocProvider(create: (_) => VideoEditorTuneBloc()),

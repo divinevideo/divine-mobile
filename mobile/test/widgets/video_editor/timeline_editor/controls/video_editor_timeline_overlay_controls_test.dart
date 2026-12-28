@@ -135,6 +135,7 @@ void main() {
     final l10n = lookupAppLocalizations(const Locale('en'));
 
     setUpAll(() {
+      registerFallbackValue(VoiceEffect.none);
       registerFallbackValue(const TimelineOverlayItemSelected(null));
       registerFallbackValue(const ClipEditorEditingStopped());
       registerFallbackValue(const VideoEditorSeekRequested(Duration.zero));
@@ -2875,7 +2876,7 @@ void main() {
           when(
             () => service.renderAudition(
               source: (kind: AudioSourceKind.file, path: take),
-              effect: robot,
+              effect: any(named: 'effect'),
               noiseReduction: false,
               start: any(named: 'start'),
               length: any(named: 'length'),
@@ -2953,16 +2954,18 @@ void main() {
               const VideoEditorExternalPauseRequested(isPaused: true),
             ),
           ).called(1);
-          // The preset chip comes before the slider of the same name.
-          await tester.tap(
-            find
-                .descendant(
-                  of: find.byType(VideoEditorVoiceEffectSheet),
-                  matching: find.text(l10n.videoEditorVoiceEffectRobot),
-                )
-                .first,
-          );
-          await tester.pumpAndSettle();
+          // Robot is the third effect after the sound as it was recorded.
+          for (var swipes = 0; swipes < 3; swipes++) {
+            await tester.drag(
+              find.descendant(
+                of: find.byType(VideoEditorVoiceEffectSheet),
+                matching: find.byType(PageView),
+              ),
+              const Offset(-300, 0),
+            );
+            await tester.pumpAndSettle();
+          }
+          expect(find.text(l10n.videoEditorVoiceEffectRobot), findsOneWidget);
           await tester.tap(
             find.descendant(
               of: find.byType(VideoEditorVoiceEffectSheet),
@@ -3103,28 +3106,19 @@ void main() {
             find.bySemanticsLabel(l10n.videoEditorVoiceEffectSemanticLabel),
           );
           await tester.pumpAndSettle();
-          final chip = find.descendant(
-            of: find.byType(VideoEditorVoiceEffectSheet),
-            matching: find.text(l10n.videoEditorVoiceEffectSlowedReverb),
-          );
-          await scrollUntilTappable(
-            tester,
-            chip,
-            200,
-            scrollable: find.descendant(
-              of: find.descendant(
-                of: find.byType(VideoEditorVoiceEffectSheet),
-                matching: find.byWidgetPredicate(
-                  (w) =>
-                      w is SingleChildScrollView &&
-                      w.scrollDirection == Axis.horizontal,
-                ),
-              ),
-              matching: find.byType(Scrollable),
+          // Back from the first effect is the last one.
+          await tester.drag(
+            find.descendant(
+              of: find.byType(VideoEditorVoiceEffectSheet),
+              matching: find.byType(PageView),
             ),
+            const Offset(300, 0),
           );
-          await tester.tap(chip);
           await tester.pumpAndSettle();
+          expect(
+            find.text(l10n.videoEditorVoiceEffectSlowedReverb),
+            findsOneWidget,
+          );
           await tester.tap(
             find.descendant(
               of: find.byType(VideoEditorVoiceEffectSheet),

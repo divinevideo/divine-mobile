@@ -10,6 +10,136 @@ class AppLocalizationsAm extends AppLocalizations {
   AppLocalizationsAm([String locale = 'am']) : super(locale);
 
   @override
+  String get homeNewCreator => 'አዲስ ፈጣሪ';
+
+  @override
+  String get crosspostingUnavailable =>
+      'Crossposting is unavailable right now.';
+
+  @override
+  String crosspostYouTubeChannel(String channel) {
+    return 'Choose who can see this video on $channel';
+  }
+
+  @override
+  String get crosspostPrivate => 'Private';
+
+  @override
+  String get crosspostUnlisted => 'Unlisted';
+
+  @override
+  String get crosspostPublic => 'Public';
+
+  @override
+  String get crosspostAudienceMismatch =>
+      'This upload may use an earlier audience. Check visibility in YouTube before sharing.';
+
+  @override
+  String get crosspostReviewAgain =>
+      'Your account or sharing options changed. Open Crosspost again to review them.';
+
+  @override
+  String get crosspostUnknownResult =>
+      'Check your account before trying again. This video may already be posted.';
+
+  @override
+  String get crosspostProviderBilling =>
+      'Posting is paused until Divine resolves a billing issue.';
+
+  @override
+  String get tiktokReview => 'Review TikTok post';
+
+  @override
+  String get tiktokPreviewError =>
+      'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.';
+
+  @override
+  String get tiktokCaption => 'Caption';
+
+  @override
+  String get tiktokVisibility => 'Who can view this video?';
+
+  @override
+  String get tiktokEveryone => 'Everyone';
+
+  @override
+  String get tiktokFriends => 'Friends';
+
+  @override
+  String get tiktokFollowers => 'Followers';
+
+  @override
+  String get tiktokOnlyMe => 'Only me';
+
+  @override
+  String get tiktokComments => 'Allow comments';
+
+  @override
+  String get tiktokDuet => 'Allow Duet';
+
+  @override
+  String get tiktokStitch => 'Allow Stitch';
+
+  @override
+  String get tiktokCommercial => 'Disclose commercial content';
+
+  @override
+  String get tiktokDisclosure =>
+      'Choose whether you’re promoting your own brand, another brand, or both.';
+
+  @override
+  String get tiktokOwnBrand => 'Your brand';
+
+  @override
+  String get tiktokOtherBrand => 'Branded content';
+
+  @override
+  String get tiktokPromotion =>
+      'Your video will be labeled “Promotional content”.';
+
+  @override
+  String get tiktokPartnership =>
+      'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.';
+
+  @override
+  String get tiktokBrandedVisibility =>
+      'Branded content can only be shared with Everyone or Friends.';
+
+  @override
+  String get tiktokProcessing =>
+      'Posting started. TikTok may take a few minutes to process your video and show it on your profile.';
+
+  @override
+  String get tiktokMusic => 'Music Usage Confirmation';
+
+  @override
+  String get tiktokPolicy => 'Branded Content Policy';
+
+  @override
+  String get tiktokAgree =>
+      'By posting, I agree to TikTok’s Music Usage Confirmation.';
+
+  @override
+  String get tiktokAgreeBranded =>
+      'By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.';
+
+  @override
+  String get tiktokSave => 'Save caption on this device';
+
+  @override
+  String get tiktokDiscard => 'Discard saved caption';
+
+  @override
+  String get tiktokSaved =>
+      'Caption saved. Review your settings again before posting.';
+
+  @override
+  String get tiktokPost => 'Post to TikTok';
+
+  @override
+  String get tiktokPostOthers => 'Post to all selected accounts';
+
+  @override
   String dmNotificationSwitchAccountPrompt(String account) {
     return 'ይህን መልዕክት ለመክፈት ወደ $account ይቀየር?';
   }
@@ -564,6 +694,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get profileShareFailed => 'መገለጫን ማጋራት አልተሳካም። እባክህ እንደገና ሞክር።';
+
+  @override
+  String get profileShowLessForYou => 'በ«ለእርስዎ» ውስጥ ከዚህ መለያ ያነሱ ቪዲዮዎችን ያሳዩ';
+
+  @override
+  String get profileRestoreForYou => 'ይህን መለያ በ«ለእርስዎ» ውስጥ እንደበፊቱ ያሳዩ';
 
   @override
   String get profileCopyPublicKey => 'የህዝብ ቁልፍ ቅዳ (npub)';
@@ -4062,6 +4198,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authContinueWithApple => 'በApple ይቀጥሉ';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
+  String get authContinueWithGoogleOrApple => 'በGoogle ወይም በApple ይቀጥሉ';
+
+  @override
   String get authContinueWithGoogle => 'በGoogle ይቀጥሉ';
 
   @override
@@ -4113,22 +4255,18 @@ class AppLocalizationsAm extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'ምንም ምትኬ ሳይኖር Divine ተጠቀም';
+  String get authContinueWithEmail => 'በኢሜይል ይቀጥሉ';
 
   @override
-  String get authSkipConfirmTitle => 'አንድ የመጨረሻ ነገር...';
-
-  @override
-  String get authSkipConfirmKeyCreated =>
-      'ገብተሃል! የእርስዎን Divine መለያ የሚያስተናግድ አስተማማኝ ቁልፍ እንፈጥራለን።';
-
-  @override
-  String get authSkipConfirmKeyOnly =>
-      'ያለ ኢሜል፣ ይህ መለያ የእርስዎ መሆኑን የሚያውቅ ብቸኛው መንገድ የእርስዎ ቁልፍ ነው።';
+  String get authSkipConfirmTitle => 'ያለ መጠባበቂያ ቅጂ';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'በመተግበሪያው ውስጥ ቁልፍዎን መድረስ ይችላሉ ፣ ግን ቴክኒካል ካልሆኑ አሁን ኢሜይል እና የይለፍ ቃል ማከል እንመክራለን። ይህ መሳሪያ ከጠፋብዎት ወይም ዳግም ካስጀመሩት ወደ መለያዎ መግባት እና ወደነበረበት መመለስ ቀላል ያደርገዋል።';
+      'ይህን መሣሪያ ካጡ ወይም የመተግበሪያውን ወይም የአሳሹን ውሂብ ካጸዱ ወደ መለያዎ ዳግም መግባት ላይችሉ ይችላሉ።';
+
+  @override
+  String get authRecoveryReminder =>
+      'ይህን መሣሪያ መጠቀም እስከቻሉ ድረስ በቅንብሮች ውስጥ ኢሜይል እና የይለፍ ቃል ማከል ይችላሉ።';
 
   @override
   String get authAddEmailPassword => 'ኢሜይል እና የይለፍ ቃል ያክሉ';
@@ -5649,6 +5787,13 @@ class AppLocalizationsAm extends AppLocalizations {
   String get supportContactSupport => 'ድጋፍን ያነጋግሩ';
 
   @override
+  String get supportAppealEmailSubject => 'የመለያ ይግባኝ';
+
+  @override
+  String get supportAppealEmailBody =>
+      'እባክዎ በመለያዬ ላይ የተሰጠውን ውሳኔ እንደገና ይመልከቱ።\n\nየተጠቃሚ ስሜ (አማራጭ)\n\nየተፈጠረው ነገር';
+
+  @override
   String get supportContactSupportSubtitle => 'ውይይት ይጀምሩ ወይም ያለፉ መልዕክቶችን ይመልከቱ';
 
   @override
@@ -5975,6 +6120,36 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'ሌሎች ይህን ተከታታይ እንዲያዩ ይፍቀዱ';
+
+  @override
+  String get seriesSaveVideoAction => 'እንደ አንድ ቪዲዮ አስቀምጥ';
+
+  @override
+  String get seriesSaveVideoBody => 'ሁሉም ክፍሎችዎ በተከታታይ፣ በአንድ ቪዲዮ ውስጥ።';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'አሁን የሚገኙ ክፍሎች፦ $available ከ$total። ሌሎቹ በቪዲዮው ውስጥ አይካተቱም።';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'ክፍሎችን በማውረድ ላይ፦ $done ከ$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'ክፍሎችዎን በማገናኘት ላይ';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'እስኪጨርስ ድረስ Divineን ክፍት ያድርጉት።';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'ሁሉንም ክፍሎች ማውረድ አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'ተከታታይዎን እንደ አንድ ቪዲዮ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
   String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
@@ -7751,6 +7926,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get libraryNoDraftsYetSubtitle => 'እንደ ረቂቅ ያስቀመጥካቸው ቪዲዮዎች እዚህ ይታያሉ';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'እስካሁን የተቀመጡ ክሊፖች የሉም';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => 'ከሌሎች ሰዎች የሚያስቀምጧቸው ክሊፖች እዚህ ይታያሉ።';
 
   @override
   String get libraryNoClipsYetTitle => 'እስካሁን ምንም ክሊፖች የሉም';
@@ -11633,7 +11814,34 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን ስታይል አስቀድሞ የሚጠቀም ጽሑፍ መልኩን ይይዛል።';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => 'የተቀመጡ የተፅዕኖ ስታይሎች';
+  String get videoEditorEffectStylesTitle => 'የተፅዕኖ ስታይሎች';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'የተዘጋጁ';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'የቤት ቪዲዮ';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'ድምፅ አልባ ፊልም';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'የቀን ህልም';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'የበጋ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'የክለብ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'የኒዮን ዝናብ';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'አስፈሪ ምሽት';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'የኮሚክ አክሽን';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'የዚህን ቪዲዮ ተፅዕኖዎች ያስቀምጡ';
@@ -12994,7 +13202,38 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'የድምፅ ከፍታ';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'የጀርባ ጫጫታን ይቀንሱ';
+  String get videoEditorVoiceEffectOriginalDescription => 'ልክ እንደተቀረጸው';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'ከፍ ያለ እና ቀጭን';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'ዝቅ ያለ እና ኃይለኛ';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'ወጥ እና ብረታማ';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => 'ደጋግሞ ይመለሳል';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription => 'በትልቅ አዳራሽ እንዳለ ያስተጋባል';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription => 'ቀጭን፣ እንደ አሮጌ ስልክ';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'ከፍተኛ እና ሻካራ';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'የታፈነ እና የሚወዛወዝ';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'ዝግ ያለ፣ ወፍራም እና ህልም መሳይ';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'ያነሰ ጫጫታ';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>
@@ -13315,6 +13554,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'ከመጠን';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'ማጉላት';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'ድግግሞሽ';
 
   @override
@@ -13448,6 +13690,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorDrawToolCalligraphySemanticLabel => 'የካሊግራፊ መሳሪያ';
+
+  @override
+  String get videoEditorTimelineLabel => 'የጊዜ መስመር';
 
   @override
   String get videoEditorShowTimelineSemanticLabel => 'የጊዜ መስመር አሳይ';
@@ -14416,6 +14661,19 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ታዳሚዎች';
+
+  @override
+  String get videoAudienceEveryone => 'ሁሉም';
+
+  @override
+  String get videoAudienceOnlyMe => 'እኔ ብቻ';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'በዚህ መሣሪያ ላይ ብቻ በረቂቆች ውስጥ ይቀመጣል። ለመለጠፍ ሁሉም የሚለውን ይምረጡ።';
+
+  @override
   String get videoMetadataTitleLabel => 'ርዕስ';
 
   @override
@@ -14814,6 +15072,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get badgeDetailMadeBy => 'የሠራው';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'የድምቀቶች ተከታታይ ቪዲዮዎችን ይመልከቱ';
+
+  @override
   String get badgeDetailRecipientsTitle => 'የተሰጠው ለ';
 
   @override
@@ -14901,6 +15162,16 @@ class AppLocalizationsAm extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'ወደፊት ባጁን የሚቀበሉትን አግድ';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'ሲመለሱ ይህ መሣሪያ ባጁን አዲስ የተቀበሉትን ይፈትሻል። እገዳዎች በመሣሪያዎች መካከል ይመሳሰላሉ። በደህንነት ውስጥ ቢያጠፉትም ነባር እገዳዎች ይቆያሉ።';
+
+  @override
+  String get badgeAutoBlockEnabled => 'ለዚህ ባጅ ራስሰር እገዳ በርቷል።';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'የባጅ ጠያቂዎች ታግደዋል';
@@ -16543,6 +16814,32 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get connectedAccountsTitle => 'Connected accounts';
+
+  @override
+  String get connectedShareDetail =>
+      'Share your videos for free. No subscription or verified profile link required.';
+
+  @override
+  String get connectedVerifyDetail =>
+      'Show which profiles you own with Divine Confirmation or a free proof post where supported.';
+
+  @override
+  String get connectedLoginTitle => 'Manage Divine sign-in';
+
+  @override
+  String get connectedLoginDetail =>
+      'Review sign-in and recovery options in your browser.';
+
+  @override
+  String get connectedSignInUnavailable =>
+      'Sign-in is unavailable here. Try again in a supported browser.';
+
+  @override
+  String get connectedProfessionalOnly =>
+      'Use an Instagram creator or business account.';
+
+  @override
   String get verifyTitle => 'የተረጋገጡ መለያዎች';
 
   @override
@@ -16762,6 +17059,23 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'npub ህን በመለያህ ላይ ለጥፍ፣ ከዚያ የዚያን ልጥፍ አገናኝ ለጥፍ።';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'የአንተ npub';
@@ -18210,6 +18524,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get listRetrySync => 'አሁን አመሳስል';
+
+  @override
+  String get listRelayBlocked =>
+      'ሪሌው ይህን ለውጥ አልተቀበለም። ማስተካከያዎችዎ በዚህ መሣሪያ ላይ ተቀምጠዋል።';
 
   @override
   String get listConflictNotice =>
@@ -19872,4 +20190,29 @@ class AppLocalizationsAm extends AppLocalizations {
   ) {
     return '$first፣ $second እና ሌሎች $count ይከተሏቸዋል';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'የተረጋገጠ መገለጫ';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => 'ይህ መገለጫ እንዴት እንደተረጋገጠ ይመልከቱ';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'ይህ መገለጫ ከታች ያሉትን መለያዎች መቆጣጠሩን አረጋግጧል።';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine ማረጋገጫ የተገናኙ መለያዎችን መቆጣጠር እንጂ ሕጋዊ ማንነትን አያረጋግጥም።';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'የ$identityን የ$platform መገለጫ ይክፈቱ';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'የተገናኙ መለያዎች';
 }

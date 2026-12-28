@@ -471,6 +471,19 @@ class DraftStorageService {
     final documentsPath = await getDocumentsPath();
     final drafts = <DivineVideoDraft>[];
     final corruptedDraftIds = <String>[];
+    final localOnlyHiddenOriginals = <String>{};
+    if (statuses.contains(PublishStatus.draft) &&
+        !statuses.contains(PublishStatus.localOnly)) {
+      final summaries = await _draftsDao.getDraftSummaries(
+        ownerPubkey: ownerPubkey,
+      );
+      for (final row in summaries) {
+        if (row.publishStatus == PublishStatus.localOnly.name) {
+          final hidden = _originalHiddenBy(row);
+          if (hidden != null) localOnlyHiddenOriginals.add(hidden);
+        }
+      }
+    }
 
     for (final status in statuses) {
       final rows = await _draftsDao.getDraftsByStatus(
@@ -479,6 +492,10 @@ class DraftStorageService {
       );
 
       for (final row in rows) {
+        if (status == PublishStatus.draft &&
+            localOnlyHiddenOriginals.contains(row.id)) {
+          continue;
+        }
         final clipRows = await _clipsDao.getClipsByDraftId(row.id);
 
         if (clipRows.isEmpty) {
@@ -918,7 +935,8 @@ class DraftStorageService {
   String? _originalHiddenBy(DraftSummaryRow row) {
     final parked =
         _isSeriesCopy(row) &&
-        row.publishStatus == PublishStatus.draft.name &&
+        (row.publishStatus == PublishStatus.draft.name ||
+            row.publishStatus == PublishStatus.localOnly.name) &&
         row.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
     if (!parked && !_isActiveSeriesCopy(row)) return null;
     final original = row.sourceDraftId;

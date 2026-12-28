@@ -1,6 +1,7 @@
 // ABOUTME: State for SafetySettingsCubit — toggle prefs + reactive blocklist
 // ABOUTME: and labeler lists for the safety settings moderation hub.
 
+import 'package:badge_repository/badge_repository.dart';
 import 'package:equatable/equatable.dart';
 
 /// Load lifecycle of the safety settings screen.
@@ -30,6 +31,7 @@ class SafetySettingsState extends Equatable {
     this.showVerifiedOnly = false,
     this.blurDmVideoPreviews = false,
     this.customLabelers = const <String>{},
+    this.badgeRules = const <BadgeCoordinate>{},
     this.blockedUsers = const <String>{},
   });
 
@@ -69,6 +71,9 @@ class SafetySettingsState extends Equatable {
   /// (from `ContentBlocklistRepository.runtimeBlockedUsers`).
   final Set<String> blockedUsers;
 
+  /// Badges this device checks for new claimants.
+  final Set<BadgeCoordinate> badgeRules;
+
   SafetySettingsState copyWith({
     SafetySettingsStatus? status,
     bool? isAgeVerified,
@@ -81,6 +86,7 @@ class SafetySettingsState extends Equatable {
     bool? showVerifiedOnly,
     bool? blurDmVideoPreviews,
     Set<String>? customLabelers,
+    Set<BadgeCoordinate>? badgeRules,
     Set<String>? blockedUsers,
   }) {
     return SafetySettingsState(
@@ -99,6 +105,7 @@ class SafetySettingsState extends Equatable {
       showVerifiedOnly: showVerifiedOnly ?? this.showVerifiedOnly,
       blurDmVideoPreviews: blurDmVideoPreviews ?? this.blurDmVideoPreviews,
       customLabelers: customLabelers ?? this.customLabelers,
+      badgeRules: badgeRules ?? this.badgeRules,
       blockedUsers: blockedUsers ?? this.blockedUsers,
     );
   }
@@ -116,6 +123,7 @@ class SafetySettingsState extends Equatable {
     showVerifiedOnly,
     blurDmVideoPreviews,
     customLabelers,
+    badgeRules,
     blockedUsers,
   ];
 }

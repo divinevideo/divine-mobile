@@ -109,6 +109,11 @@ class AccountPreferenceStore {
   static String notificationMigrationStorageKey(String pubkey) =>
       'account_notification_preferences_migrated_$pubkey';
 
+  // Private metadata in the same encrypted snapshot as the choices. A second
+  // phone can see an early edit before the first phone finishes importing.
+  static const _importComplete = 'notificationImport/complete';
+  static const _addedPrefix = 'notificationImport/added/';
+
   static String migrationStorageKey(String pubkey) =>
       'account_preferences_migrated_$pubkey';
 
@@ -144,6 +149,13 @@ class AccountPreferenceStore {
   int _generation = 0;
 
   bool get isBound => _bound;
+
+  /// Whether the bound account's synced preferences were read from its relays
+  /// since it was bound. Until then [read] serves what this device last knew.
+  bool get hasReadAccount => _repository?.hasReadAccount ?? false;
+
+  /// How often the bound account's relays have answered since it was bound.
+  int get accountReads => _repository?.accountReads ?? 0;
 
   /// Readiness of the same account state that [read] serves. A readable
   /// device projection cannot certify missing or damaged bound-account state.
@@ -218,7 +230,7 @@ class AccountPreferenceStore {
       throw StateError('Account preferences are changing accounts');
     }
     if (repository != null) {
-      await repository.setValues(values);
+      await repository.setValues(_withImportProvenance(repository, values));
       if (_closed || generation != _generation) {
         throw StateError('Account changed during preference write');
       }
@@ -486,14 +498,74 @@ class AccountPreferenceStore {
     final generation = _generation;
     final marker = notificationMigrationStorageKey(repository.pubkey);
     if (_preferences.getBool(marker) == true) return;
+    final choices = {
+      for (final entry in values.entries)
+        if (AccountPreferenceRegistry.accepts(entry.key, entry.value))
+          entry.key: entry.value,
+    };
+    await repository.seed(_withImportProvenance(repository, choices));
+    if (_closed || generation != _generation) return;
+    await _writeOwnedProjection(repository, marker, true);
+    await _project(generation);
+  }
+
+  /// An early edit or local migration can reach another device before the
+  /// older push choices. Only an independent synced choice or a completed
+  /// import establishes that those older choices are no longer needed.
+  bool get needsPublishedNotificationImport {
+    final repository = _repository;
+    if (repository == null || !repository.hasReadAccount) return false;
+    if (repository.value(_importComplete) == true) return false;
+    return !repository.keysAtFirstRead.any(
+      (key) =>
+          key.startsWith('notifications/') &&
+          repository.value('$_addedPrefix$key') != true,
+    );
+  }
+
+  /// Save provenance atomically with the new fields. Keep it outside the
+  /// notification namespace so the markers cannot count as choices.
+  Map<String, Object?> _withImportProvenance(
+    AccountStateRepository repository,
+    Map<String, Object?> choices,
+  ) {
+    if (repository.hasReadAccount && !needsPublishedNotificationImport) {
+      return choices;
+    }
+    return {
+      ...choices,
+      for (final key in choices.keys)
+        if (key.startsWith('notifications/') && !repository.contains(key))
+          '$_addedPrefix$key': true,
+    };
+  }
+
+  /// Adds the choices found in those settings, [values], to the account unless
+  /// it holds newer ones, and stops asking for them.
+  Future<void> importPublishedNotifications(
+    Map<String, Object?> values,
+  ) async {
+    final repository = _repository;
+    if (repository == null || _closed) return;
+    final generation = _generation;
     await repository.seed({
+      _importComplete: true,
       for (final entry in values.entries)
         if (AccountPreferenceRegistry.accepts(entry.key, entry.value))
           entry.key: entry.value,
     });
     if (_closed || generation != _generation) return;
-    await _writeOwnedProjection(repository, marker, true);
-    await _project(generation);
+    _notifyChanges();
+    // The repository keeps them pending until a synchronization succeeds.
+    unawaited(
+      repository.synchronize().catchError((Object error) {
+        Log.warning(
+          'Imported push settings are not synced yet: ${error.runtimeType}',
+          name: 'AccountPreferenceStore',
+          category: LogCategory.system,
+        );
+      }),
+    );
   }
 
   /// Stop exposing outgoing-account data immediately during teardown.

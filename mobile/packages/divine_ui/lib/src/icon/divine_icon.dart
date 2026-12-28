@@ -47,6 +47,9 @@ enum DivineIconName {
   /// the cursor, on a panel that stands in for the keyboard.
   backspace('backspace'),
   bellSimple('bell_simple'),
+
+  /// Bluesky's butterfly mark: a verified Bluesky account.
+  blueskyLogo('bluesky_logo'),
   bookmarkPlus('bookmark_plus'),
   bookmarkSimple('bookmark_simple'),
   bracketsAngle('brackets_angle'),
@@ -116,6 +119,9 @@ enum DivineIconName {
   currencyDollar('currency_dollar'),
   diamond('diamond'),
   diamondFill('diamond_fill'),
+
+  /// Discord's mark: a verified Discord account.
+  discordLogo('discord_logo'),
   divineMark('divine_mark'),
 
   /// Six dots in two columns: the handle that drags a row into place.
@@ -167,6 +173,9 @@ enum DivineIconName {
   gearSix('gear_six'),
   ghost('Ghost'),
   gif('gif'),
+
+  /// GitHub's mark: a verified GitHub account.
+  githubLogo('github_logo'),
   globe('Globe'),
 
   /// Google's four-colour G: the Sign in with Google button. Render it
@@ -219,6 +228,12 @@ enum DivineIconName {
   listPlus('list_plus'),
   lockSimple('lock_simple'),
   logo('logo'),
+
+  /// Mastodon's mark: a verified Mastodon account.
+  mastodonLogo('mastodon_logo'),
+
+  /// A round medal with a notched ribbon for creator-awarded badges.
+  medal('medal'),
   menu('menu'),
   microphone('microphone'),
 
@@ -326,6 +341,9 @@ enum DivineIconName {
   sticker('sticker'),
   sun('sun'),
   sunDim('sun_dim'),
+
+  /// Telegram's paper plane mark: a verified Telegram account.
+  telegramLogo('telegram_logo'),
   television('television'),
   textAa('text_aa'),
 
@@ -415,7 +433,6 @@ class DivineIcon extends StatelessWidget {
     required this.icon,
     this.size = 24,
     this.color,
-    this.fit = BoxFit.contain,
     super.key,
   });
 
@@ -427,14 +444,6 @@ class DivineIcon extends StatelessWidget {
 
   /// The color to apply to the icon. If null, uses the icon's original colors.
   final Color? color;
-
-  /// How the artwork is inscribed into the [size] box. Defaults to
-  /// [BoxFit.contain], which letterboxes a non-square asset.
-  ///
-  /// [BoxFit.cover] instead fills the box and crops the overflow, which is
-  /// what a wide asset like the wordmark needs when it stands in for a square
-  /// avatar.
-  final BoxFit fit;
 
   /// Upper bound on how far [size] grows with the system text scale.
   ///
@@ -468,7 +477,6 @@ class DivineIcon extends StatelessWidget {
       AssetBytesLoader(icon.vectorAssetPath, packageName: 'divine_ui'),
       width: dimension,
       height: dimension,
-      fit: fit,
       colorFilter: color != null
           ? ColorFilter.mode(color!, BlendMode.srcIn)
           : null,

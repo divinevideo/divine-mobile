@@ -48,6 +48,28 @@ void main() {
     );
 
     group('renders', () {
+      testWidgets('its slider next to a short name when it is alone', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget([
+            row(),
+            VideoEditorSliderRow(
+              label: 'Alone',
+              value: 0.4,
+              valueLabel: (_) => '',
+              isAlone: true,
+              onChanged: changes.add,
+            ),
+          ]),
+        );
+
+        expect(
+          tester.getTopLeft(slider('Alone')).dx,
+          lessThan(tester.getTopLeft(slider('Strength')).dx),
+        );
+      });
+
       testWidgets('the name, the slider and the value on one line', (
         tester,
       ) async {

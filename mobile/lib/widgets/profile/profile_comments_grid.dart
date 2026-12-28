@@ -12,6 +12,7 @@ import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/mixins/scroll_pagination_mixin.dart';
 import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/router/routes/video_routes.dart';
+import 'package:openvine/screens/comments/comment_synthetic_video_event.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
@@ -21,6 +22,7 @@ import 'package:openvine/widgets/profile/profile_tab_error_state.dart';
 import 'package:openvine/widgets/profile/profile_tab_loading_more_sliver.dart';
 import 'package:openvine/widgets/profile/profile_tab_loading_state.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
+import 'package:openvine/widgets/video_grid_preview.dart';
 
 /// Grid widget displaying a user's comments (video replies + text).
 ///
@@ -231,24 +233,28 @@ class _VideoReplyTile extends StatelessWidget {
         ).push<void>(context),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(4),
-          child: DecoratedBox(
-            decoration: BoxDecoration(color: context.vineColors.card),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ProfileTabThumbnail(
-                  thumbnailUrl: comment.thumbnailUrl,
-                  blurhash: comment.videoBlurhash,
-                ),
-                // Play icon overlay
-                Center(
-                  child: DivineIcon(
-                    icon: DivineIconName.playCircle,
-                    color: context.vineColors.primaryText,
-                    size: 32,
+          child: ColoredBox(
+            color: context.vineColors.card,
+            child: VideoGridPreview(
+              video: comment.toSyntheticVideoEvent(),
+              captureThumbnail: false,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ProfileTabThumbnail(
+                    thumbnailUrl: comment.thumbnailUrl,
+                    blurhash: comment.videoBlurhash,
                   ),
-                ),
-              ],
+                  // Play icon overlay
+                  Center(
+                    child: DivineIcon(
+                      icon: DivineIconName.playCircle,
+                      color: context.vineColors.primaryText,
+                      size: 32,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

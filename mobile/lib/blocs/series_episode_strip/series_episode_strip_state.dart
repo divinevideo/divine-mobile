@@ -50,6 +50,7 @@ class SeriesEpisodeStripState extends Equatable {
   const SeriesEpisodeStripState({
     this.slots = const [],
     this.seenWhenOpened = const {},
+    this.watchedInSession = const {},
     this.startNudgeEpisode,
     this.startNudgeDecided = false,
     this.landingEpisode,
@@ -62,6 +63,13 @@ class SeriesEpisodeStripState extends Equatable {
   /// it first reached the strip: null for one never watched. Fixed per
   /// episode, so watching one now does not change what counts as new.
   final Map<String, DateTime?> seenWhenOpened;
+
+  /// Video ids of episodes that have played during this viewing of the strip.
+  ///
+  /// The strip updates when the player advances, before the outgoing episode's
+  /// metrics tracker flushes to watch history; keeping them here marks the
+  /// previous episode watched immediately instead of one advance later.
+  final Set<String> watchedInSession;
 
   /// The episode the viewer landed on, while the strip offers to start the
   /// series from the first one instead; null when it does not.
@@ -87,6 +95,7 @@ class SeriesEpisodeStripState extends Equatable {
   List<Object?> get props => [
     slots,
     seenWhenOpened,
+    watchedInSession,
     startNudgeEpisode,
     startNudgeDecided,
     landingEpisode,

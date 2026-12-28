@@ -6,6 +6,12 @@ import 'package:verifier_client/verifier_client.dart';
 
 void main() {
   group(platformProfileUrl, () {
+    test('Instagram opens the profile without a leading at sign', () {
+      expect(
+        platformProfileUrl('instagram', '@example'),
+        Uri.parse('https://www.instagram.com/example'),
+      );
+    });
     test('builds a GitHub profile URL', () {
       expect(
         platformProfileUrl('github', 'octocat'),

@@ -5,13 +5,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 typedef FeedPeopleInterstitialState = ({bool armed, bool boundaryPassed});
 
 class FeedPeopleInterstitialCubit extends Cubit<FeedPeopleInterstitialState> {
-  FeedPeopleInterstitialCubit({required int initialVideoIndex})
-    : super((
-        armed: false,
-        boundaryPassed: initialVideoIndex >= insertBeforeIndex,
-      ));
+  FeedPeopleInterstitialCubit({
+    required int initialVideoIndex,
+    this.boundary = insertBeforeIndex,
+  }) : super((
+         armed: false,
+         boundaryPassed: initialVideoIndex >= boundary,
+       ));
 
   static const insertBeforeIndex = 10;
+  final int boundary;
 
   void availabilityChanged(bool available, {bool cardVisible = false}) {
     if (isClosed) return;
@@ -36,7 +39,7 @@ class FeedPeopleInterstitialCubit extends Cubit<FeedPeopleInterstitialState> {
   }
 
   void videoChanged(int index) {
-    if (!isClosed && index >= insertBeforeIndex) {
+    if (!isClosed && index >= boundary) {
       emit((armed: state.armed, boundaryPassed: true));
     }
   }
@@ -45,7 +48,7 @@ class FeedPeopleInterstitialCubit extends Cubit<FeedPeopleInterstitialState> {
     if (isClosed) return;
     emit((
       armed: false,
-      boundaryPassed: initialVideoIndex >= insertBeforeIndex,
+      boundaryPassed: initialVideoIndex >= boundary,
     ));
   }
 }

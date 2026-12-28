@@ -108,7 +108,7 @@ class DraftDmSender {
       if (refusal != null) return refusal;
       final draft = await _loadDraft(draftId);
       if (!_ownsSession()) return DraftDmSendOutcome.accountChanged;
-      if (draft == null) return DraftDmSendOutcome.failed;
+      if (draft == null || draft.isLocalOnly) return DraftDmSendOutcome.failed;
       await _signDraft(draft);
       if (!_ownsSession()) return DraftDmSendOutcome.accountChanged;
 

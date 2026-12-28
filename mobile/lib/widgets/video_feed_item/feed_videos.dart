@@ -170,6 +170,7 @@ class FeedVideos extends ConsumerStatefulWidget {
     this.isLoadingMore = false,
     this.prefetchOnMount = false,
     this.onActiveVideoChanged,
+    this.onPlaybackSwipe,
     this.trafficSource = ViewTrafficSource.unknown,
     this.trafficSourceForVideo,
     this.messageVideoKey,
@@ -241,6 +242,8 @@ class FeedVideos extends ConsumerStatefulWidget {
 
   /// Called when the active (visible) video changes.
   final void Function(VideoEvent video, int index)? onActiveVideoChanged;
+  final void Function(String videoId, int index, Duration watched)?
+  onPlaybackSwipe;
 
   final ViewTrafficSource trafficSource;
 
@@ -967,6 +970,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           // in the platform player (#5544, #6421).
           maxPlaybackDuration: widget.maxPlaybackDuration,
           onVideoLoopCompleted: _handleVideoLoopCompleted,
+          onPlaybackSwipe: widget.onPlaybackSwipe,
           shouldPortraitExpand: fillsViewport,
           letterboxAlignment: letterboxAlignment,
           canAutoPlay: _canAutoPlayVideo,

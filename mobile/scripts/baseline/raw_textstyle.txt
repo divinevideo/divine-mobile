@@ -9,7 +9,7 @@
 #   UPDATE_BASELINE=1 bash scripts/check_raw_textstyle_ceiling.sh
 lib/app_update/view/update_dialog.dart	2
 lib/router/widgets/sound_detail_loader.dart	2
-lib/screens/auth/create_account_screen.dart	6
+lib/screens/auth/create_account_screen.dart	3
 lib/screens/auth/email_verification_screen.dart	10
 lib/screens/auth/login_options_screen.dart	4
 lib/screens/auth/nostr_connect_screen.dart	11

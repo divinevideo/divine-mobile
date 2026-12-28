@@ -16,15 +16,14 @@ import 'package:openvine/services/openvine_media_cache.dart';
 import 'package:openvine/services/storage_management_service.dart';
 import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
-import 'package:upload_repository/upload_repository.dart' show UploadStatus;
 
 /// Provides the [StorageManagementService], wired to the app's download caches
 /// and the current account's clip library. Rebuilds when the account changes
 /// so the library audit stays scoped to the signed-in user.
 ///
-/// The DAOs are handed over unscoped on purpose: the orphan sweep has to see
-/// every row, or a signed-out account's recordings would look unreferenced
-/// and be offered for deletion.
+/// The DAOs and the unfinished uploads are handed over unscoped on purpose: the
+/// orphan sweep has to see every row, or a signed-out account's recordings and
+/// uploads would look unreferenced and be offered for deletion.
 final storageManagementServiceProvider = Provider<StorageManagementService>(
   (ref) {
     final uploadManager = ref.watch(uploadManagerProvider);
@@ -41,12 +40,12 @@ final storageManagementServiceProvider = Provider<StorageManagementService>(
         await ref.read(mediaCacheBudgetServiceProvider).refresh();
       },
       playerCacheLimitBytes: ref.watch(playerCacheBudgetBytesProvider),
-      protectedPaths: () => {
-        for (final upload in uploadManager.pendingUploads)
-          if (upload.status != UploadStatus.published) ...[
-            upload.localVideoPath,
-            ?upload.thumbnailPath,
-          ],
+      protectedPaths: () async => {
+        for (final upload
+            in await uploadManager.unfinishedUploadsOfAllOwners()) ...[
+          upload.localVideoPath,
+          ?upload.thumbnailPath,
+        ],
       },
     );
   },

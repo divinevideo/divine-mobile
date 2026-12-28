@@ -19,14 +19,87 @@ Widget _wrap(Widget child) => MaterialApp(
 
 void main() {
   group(VerifiedAccountChip, () {
-    testWidgets('renders platform and identity text', (tester) async {
+    testWidgets(
+      'renders the platform logo and handle alone for recognized platforms',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            VerifiedAccountChip(
+              claim: const IdentityClaim(
+                pubkey: _hex64,
+                platform: 'github',
+                identity: 'octocat',
+                proof: 'abc',
+              ),
+              launcher: (_) async => true,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('octocat'), findsOneWidget);
+        expect(find.textContaining('github/'), findsNothing);
+
+        final icon = tester.widget<DivineIcon>(find.byType(DivineIcon));
+        expect(icon.icon, equals(DivineIconName.githubLogo));
+
+        final semantics = tester.getSemantics(find.byType(VerifiedAccountChip));
+        expect(semantics.label, equals('Verified GitHub account: octocat'));
+        expect(
+          semantics.getSemanticsData().hasAction(SemanticsAction.tap),
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets('maps each supported platform to its own logo icon', (
+      tester,
+    ) async {
+      const expected = <String, DivineIconName>{
+        'github': DivineIconName.githubLogo,
+        'twitter': DivineIconName.xLogo,
+        'bluesky': DivineIconName.blueskyLogo,
+        'mastodon': DivineIconName.mastodonLogo,
+        'telegram': DivineIconName.telegramLogo,
+        'discord': DivineIconName.discordLogo,
+        'youtube': DivineIconName.youtubeLogo,
+        'tiktok': DivineIconName.tiktokLogo,
+        'instagram': DivineIconName.instagramLogoFill,
+      };
+
+      for (final entry in expected.entries) {
+        await tester.pumpWidget(
+          _wrap(
+            VerifiedAccountChip(
+              claim: IdentityClaim(
+                pubkey: _hex64,
+                platform: entry.key,
+                identity: entry.key == 'mastodon'
+                    ? 'fosstodon.org/@alice'
+                    : 'alice',
+                proof: 'abc',
+              ),
+              launcher: (_) async => true,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final icon = tester.widget<DivineIcon>(find.byType(DivineIcon));
+        expect(icon.icon, equals(entry.value), reason: entry.key);
+      }
+    });
+
+    testWidgets('falls back to platform/identity for unrecognized platforms', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _wrap(
           VerifiedAccountChip(
             claim: const IdentityClaim(
               pubkey: _hex64,
-              platform: 'github',
-              identity: 'octocat',
+              platform: 'customnet',
+              identity: 'alice',
               proof: 'abc',
             ),
             launcher: (_) async => true,
@@ -34,8 +107,40 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.textContaining('github'), findsOneWidget);
-      expect(find.textContaining('octocat'), findsOneWidget);
+
+      expect(find.text('customnet/alice'), findsOneWidget);
+      expect(
+        tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+        DivineIconName.globe,
+      );
+      expect(find.byType(InkWell), findsNothing);
+    });
+
+    testWidgets('does not render a Confirmed checkmark on the chip', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          VerifiedAccountChip(
+            claim: const IdentityClaim(
+              pubkey: _hex64,
+              platform: 'twitter',
+              identity: 'alice',
+              proof: 'abc',
+            ),
+            launcher: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final icons = tester
+          .widgetList<DivineIcon>(find.byType(DivineIcon))
+          .map((w) => w.icon)
+          .toList();
+      expect(icons, equals([DivineIconName.xLogo]));
+      expect(icons, isNot(contains(DivineIconName.sealCheckFill)));
+      expect(icons, isNot(contains(DivineIconName.checkCircle)));
     });
 
     testWidgets('taps launch a github URL for github claims', (tester) async {
@@ -118,37 +223,82 @@ void main() {
       );
     });
 
-    testWidgets('discord claims are visible but not interactive', (
-      tester,
-    ) async {
-      var launches = 0;
-      await tester.pumpWidget(
-        _wrap(
-          VerifiedAccountChip(
-            claim: const IdentityClaim(
-              pubkey: _hex64,
-              platform: 'discord',
-              identity: 'alice',
-              proof: 'abc',
+    testWidgets(
+      'discord claims show the Discord logo and handle without interactivity',
+      (tester) async {
+        var launches = 0;
+        await tester.pumpWidget(
+          _wrap(
+            VerifiedAccountChip(
+              claim: const IdentityClaim(
+                pubkey: _hex64,
+                platform: 'discord',
+                identity: 'alice',
+                proof: 'abc',
+              ),
+              launcher: (_) async {
+                launches++;
+                return true;
+              },
             ),
-            launcher: (_) async {
-              launches++;
-              return true;
-            },
           ),
-        ),
-      );
+        );
 
-      expect(find.textContaining('discord'), findsOneWidget);
-      expect(find.byType(InkWell), findsNothing);
-      expect(find.byType(DivineIcon), findsNothing);
+        expect(find.text('alice'), findsOneWidget);
+        expect(find.byType(InkWell), findsNothing);
+        final icon = tester.widget<DivineIcon>(find.byType(DivineIcon));
+        expect(icon.icon, equals(DivineIconName.discordLogo));
 
-      final semantics = tester.getSemantics(find.byType(VerifiedAccountChip));
-      expect(
-        semantics.getSemanticsData().hasAction(SemanticsAction.tap),
-        isFalse,
-      );
-      expect(launches, isZero);
-    });
+        final semantics = tester.getSemantics(find.byType(VerifiedAccountChip));
+        expect(semantics.label, equals('Verified Discord account: alice'));
+        expect(
+          semantics.getSemanticsData().hasAction(SemanticsAction.tap),
+          isFalse,
+        );
+        expect(launches, isZero);
+      },
+    );
+
+    testWidgets(
+      'shows error snackbar when launcher returns false or throws',
+      (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        await tester.pumpWidget(
+          _wrap(
+            VerifiedAccountChip(
+              claim: const IdentityClaim(
+                pubkey: _hex64,
+                platform: 'github',
+                identity: 'octocat',
+                proof: 'abc',
+              ),
+              launcher: (_) async => false,
+            ),
+          ),
+        );
+        await tester.tap(find.byType(InkWell));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
+
+        await tester.pumpWidget(
+          _wrap(
+            VerifiedAccountChip(
+              claim: const IdentityClaim(
+                pubkey: _hex64,
+                platform: 'github',
+                identity: 'octocat',
+                proof: 'abc',
+              ),
+              launcher: (_) async => throw Exception('launch failed'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(InkWell));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
+      },
+    );
   });
 }

@@ -629,6 +629,7 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
     context.read<ProfileCardPagesCubit>().menuOpened(
       isFollowing: profile.isFollowing,
       isBlocked: profile.isBlocked,
+      forYouCreator: offersForYouChoice ? widget.pubkey : null,
     );
   }
 

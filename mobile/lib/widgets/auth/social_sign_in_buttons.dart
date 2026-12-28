@@ -15,6 +15,7 @@ import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/social_sign_in_providers.dart';
 import 'package:openvine/screens/auth/social_mailbox_code_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/auth/auth_terms_notice.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// The order of the sign-in buttons on [platform]: Apple first on iOS, as
@@ -35,13 +36,15 @@ class SocialSignInScope extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final repository = ref.watch(socialSignInRepositoryProvider);
+    final hosted = ref.watch(hostedSignInRepositoryProvider);
     final authService = ref.watch(authServiceProvider);
     final analyticsTracker = ref.watch(authAnalyticsTrackerProvider);
     return BlocProvider(
-      key: ValueKey((repository, authService, analyticsTracker)),
+      key: ValueKey((repository, hosted, authService, analyticsTracker)),
       create: (_) {
         final cubit = SocialSignInCubit(
           repository: repository,
+          hostedRepository: hosted,
           authService: authService,
           displayOrder: socialProviderOrderFor(defaultTargetPlatform),
           analyticsTracker: analyticsTracker,
@@ -106,28 +109,56 @@ class SocialSignInFailureListener extends StatelessWidget {
 /// One full-width button per provider this device offers, followed by the
 /// same gap the welcome screen leaves between its buttons. Renders nothing
 /// when no provider is offered.
-class SocialSignInButtons extends StatelessWidget {
-  const SocialSignInButtons({this.enabled = true, super.key});
+class SocialSignInButtons extends ConsumerWidget {
+  const SocialSignInButtons({
+    this.enabled = true,
+    this.showTerms = false,
+    super.key,
+  });
+
+  /// The welcome screen already shows the notice above all its actions.
+  final bool showTerms;
 
   /// False while another sign-in on the screen is running, such as signing
   /// back in to a saved account.
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hosted = context.read<SocialSignInCubit>().offersHostedSignIn;
+    final hasTikTok =
+        hosted && (ref.watch(hostedTikTokAvailableProvider).value ?? false);
+    final showHosted = hosted && (kIsWeb || hasTikTok);
     return BlocBuilder<SocialSignInCubit, SocialSignInState>(
       builder: (context, state) {
-        if (state.availableProviders.isEmpty) return const SizedBox.shrink();
+        final cubit = context.read<SocialSignInCubit>();
+        if (!showHosted && state.availableProviders.isEmpty) {
+          return const SizedBox.shrink();
+        }
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(
             spacing: 12,
             children: [
+              if (showTerms) const AuthTermsNotice(),
               for (final provider in state.availableProviders)
                 _ProviderButton(
                   provider: provider,
                   isLoading: state.isBusy && state.activeProvider == provider,
                   enabled: enabled && !state.isBusy,
+                ),
+              if (showHosted)
+                DivineButton(
+                  expanded: true,
+                  type: .outline,
+                  label: hasTikTok
+                      ? context.l10n.authHostedOptions
+                      : context.l10n.authContinueWithGoogleOrApple,
+                  semanticIdentifier: SemanticIds.authHostedSignInButton,
+                  isLoading: state.isBusy && state.activeProvider == null,
+                  onPressed: enabled && !state.isBusy
+                      ? cubit.signInHosted
+                      : null,
                 ),
             ],
           ),

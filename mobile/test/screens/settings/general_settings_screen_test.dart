@@ -1,5 +1,5 @@
 // ABOUTME: Widget tests for General Settings integrations section visibility.
-// ABOUTME: Pins the Integrations header to at least one visible integration tile.
+// ABOUTME: Covers independent sharing, verification and login settings.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -102,7 +102,7 @@ void main() {
     AppLocalizations l10n() => lookupAppLocalizations(const Locale('en'));
 
     testWidgets(
-      'hides the Integrations header when no integration tile is visible',
+      'keeps verification when sharing is unavailable',
       (tester) async {
         final labels = l10n();
 
@@ -110,8 +110,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          _sectionHeader(labels.generalSettingsSectionIntegrations),
-          findsNothing,
+          _sectionHeader(labels.connectedAccountsTitle),
+          findsOneWidget,
         );
         expect(
           find.text(labels.settingsBlueskyPublishing),
@@ -127,7 +127,7 @@ void main() {
     );
 
     testWidgets(
-      'shows the Integrations header when crossposting is available',
+      'shows Connected accounts when crossposting is available',
       (tester) async {
         final labels = l10n();
 
@@ -144,15 +144,17 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          _sectionHeader(labels.generalSettingsSectionIntegrations),
+          _sectionHeader(labels.connectedAccountsTitle),
           findsOneWidget,
         );
         expect(find.text(labels.settingsCrosspostingTitle), findsOneWidget);
+        expect(find.text(labels.connectedShareDetail), findsOneWidget);
+        expect(find.text(labels.verifyTitle), findsOneWidget);
       },
     );
 
     testWidgets(
-      'shows the Integrations header when Bluesky publishing is enabled',
+      'shows Connected accounts when Bluesky publishing is enabled',
       (tester) async {
         final labels = l10n();
 
@@ -169,7 +171,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          _sectionHeader(labels.generalSettingsSectionIntegrations),
+          _sectionHeader(labels.connectedAccountsTitle),
           findsOneWidget,
         );
         expect(
@@ -201,6 +203,7 @@ void main() {
       await tester.pumpWidget(wrap(const GeneralSettingsScreen()));
       await tester.pumpAndSettle();
 
+      expect(find.text(labels.connectedLoginTitle), findsOneWidget);
       expect(find.text(labels.accountSettingsChangeEmail), findsOneWidget);
       expect(find.text(labels.accountSettingsChangePassword), findsOneWidget);
     });
@@ -217,9 +220,10 @@ void main() {
       await tester.pumpWidget(wrap(const GeneralSettingsScreen()));
       await tester.pumpAndSettle();
 
+      expect(find.text(labels.connectedLoginTitle), findsNothing);
       expect(find.text(labels.accountSettingsChangeEmail), findsNothing);
       expect(find.text(labels.accountSettingsChangePassword), findsNothing);
-      // The rest of the Identity section still renders, so the assertion above
+      // The verified accounts option still renders, so the assertion above
       // is about the row and not about the section being off-screen.
       expect(find.text(labels.verifyTitle), findsOneWidget);
     });

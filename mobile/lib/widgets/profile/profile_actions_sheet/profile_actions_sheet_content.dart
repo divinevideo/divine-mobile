@@ -303,61 +303,60 @@ class _ActionPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        16 + MediaQuery.viewPaddingOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DivineSticker(sticker: sticker),
-          const SizedBox(height: 32),
-          Text(
-            title,
-            style: VineTheme.headlineSmallFont(
-              color: context.vineColors.primaryText,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: VineTheme.bodyLargeFont(
-              color: context.vineColors.onSurfaceVariant,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          if (statusMessage case final message?) ...[
-            const SizedBox(height: 8),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                message,
-                style: VineTheme.bodyMediumFont(
-                  color: context.vineColors.primaryText,
+    // The fixed sheet supplies the safe area. Keep dismissal outside the
+    // scroll view even when large text pushes the primary action down.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DivineSticker(sticker: sticker),
+                const SizedBox(height: 32),
+                Text(
+                  title,
+                  style: VineTheme.headlineSmallFont(
+                    color: context.vineColors.primaryText,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                textAlign: TextAlign.center,
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  subtitle,
+                  style: VineTheme.bodyLargeFont(
+                    color: context.vineColors.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                if (statusMessage case final message?) ...[
+                  const SizedBox(height: 8),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      message,
+                      style: VineTheme.bodyMediumFont(
+                        color: context.vineColors.primaryText,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 32),
+                DivineButton(
+                  label: primaryLabel,
+                  onPressed: onPrimaryTap,
+                  expanded: true,
+                  maxLines: 2,
+                ),
+              ],
             ),
-          ],
-          const SizedBox(height: 32),
-          DivineButton(
-            label: primaryLabel,
-            onPressed: onPrimaryTap,
-            expanded: true,
           ),
-          const SizedBox(height: 16),
-          DivineButton(
-            label: context.l10n.profileMaybeLaterLabel,
-            onPressed: onSecondaryTap,
-            type: DivineButtonType.secondary,
-            expanded: true,
-          ),
-        ],
-      ),
+        ),
+        _MaybeLaterButton(onPressed: onSecondaryTap),
+      ],
     );
   }
 }
@@ -399,19 +398,28 @@ class _SupporterPrompt extends ConsumerWidget {
           ),
           SafeArea(
             top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: DivineButton(
-                label: context.l10n.profileMaybeLaterLabel,
-                onPressed: onMaybeLater,
-                type: DivineButtonType.secondary,
-                expanded: true,
-                maxLines: 2,
-              ),
-            ),
+            child: _MaybeLaterButton(onPressed: onMaybeLater),
           ),
         ],
       ),
     );
   }
+}
+
+class _MaybeLaterButton extends StatelessWidget {
+  const _MaybeLaterButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: DivineButton(
+      label: context.l10n.profileMaybeLaterLabel,
+      onPressed: onPressed,
+      type: DivineButtonType.secondary,
+      expanded: true,
+      maxLines: 2,
+    ),
+  );
 }

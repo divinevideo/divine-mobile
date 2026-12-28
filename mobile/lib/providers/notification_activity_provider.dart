@@ -7,9 +7,13 @@ import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/service_providers.dart';
+import 'package:openvine/services/ios_background_task_service.dart';
 import 'package:openvine/services/nip98_http_client.dart';
 import 'package:openvine/services/notification_activity_sender.dart';
 import 'package:openvine/services/notification_activity_session_coordinator.dart';
+
+final notificationActivityBackgroundTaskProvider =
+    Provider<BackgroundTaskGuard>((ref) => const IosBackgroundTaskService());
 
 final notificationActivitySendProvider = Provider<NotificationActivitySend>((
   ref,
@@ -47,6 +51,7 @@ final notificationActivitySyncProvider = Provider<void>((ref) {
           update,
           () => ref.mounted && isCurrent(),
         ),
+    backgroundTaskGuard: ref.watch(notificationActivityBackgroundTaskProvider),
   );
 
   void synchronizeAccount() {
@@ -64,8 +69,8 @@ final notificationActivitySyncProvider = Provider<void>((ref) {
   void visibility(AppLifecycleState? state) {
     switch (state) {
       case AppLifecycleState.resumed:
-        coordinator.setForeground(true);
         coordinator.setHeartbeatPaused(paused: false);
+        coordinator.setForeground(true);
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:

@@ -9775,9 +9775,9 @@ class DmRepository {
               // Without this the queue-recovery row drops its tags and the
               // sender loses the shared-video reference locally. This
               // intentionally also persists the rumor's leading recipient
-              // `p` tag — matching the receive path (L1121), not the
-              // happy-path 1:1 send which stores only its own rumorTags;
-              // harmless since only the `q` tag is read back.
+              // `p` tag, matching the receive path, not the happy-path 1:1
+              // send which stores only its own rumorTags. The `p` tags are
+              // read back as the message's room ([_deletionWrapRecipients]).
               tagsJson: rumor.tags.isEmpty ? null : jsonEncode(rumor.tags),
               subject: dmSubjectOfTags(rumor.tags),
               ownerPubkey: owner,
@@ -12616,10 +12616,7 @@ class DmRepository {
       return;
     }
 
-    final recipients = await _deletionWrapRecipients(
-      row.conversationId,
-      rumorId: rumorId,
-    );
+    final recipients = await _deletionWrapRecipients(row);
     if (recipients.isEmpty) {
       throw ArgumentError.value(
         rumorId,
@@ -12728,26 +12725,27 @@ class DmRepository {
     await _refreshConversationPreview(conversationId);
   }
 
-  /// Every other participant of [conversationId] — the gift-wrap recipients
-  /// for a deletion. In a note to yourself, or for a withheld 1:1 message
+  /// Everyone else [message] was sent to: the gift-wrap recipients for its
+  /// deletion. In a note to yourself, or for a withheld 1:1 message
   /// whose recipient wrap was never published (#8353), that is the sender so
   /// the deletion reaches only the sender's other devices and never leaks a
   /// kind 5 to a peer who never received the message.
   ///
-  /// Resolved from the conversation's participant set rather than the
-  /// message's own author, which for an own message is this user.
-  Future<List<String>> _deletionWrapRecipients(
-    String conversationId, {
-    required String rumorId,
-  }) async {
-    final outgoing = await _outgoingDmsDao?.getById(rumorId);
+  /// That is the conversation's participants, plus the rest of the room the
+  /// message's `p` tags name when that room contains them all: a one-to-one
+  /// an old startup pass folded a group into has lost the other members
+  /// (#8427). Tags that leave a participant out are not the room, and a
+  /// one-to-one send must never `p`-tag a third person, who would be sent the
+  /// deletion of a message they never received.
+  Future<List<String>> _deletionWrapRecipients(DirectMessageRow message) async {
+    final outgoing = await _outgoingDmsDao?.getById(message.id);
     if (outgoing != null &&
         outgoing.ownerPubkey == _ownerPubkey &&
         outgoing.recipientWrapStatus == OutgoingWrapStatus.withheld) {
       return [_userPubkey];
     }
     final conversation = await _conversationsDao.getConversation(
-      conversationId,
+      message.conversationId,
       ownerPubkey: _ownerPubkey,
     );
     if (conversation == null) return const [];
@@ -12758,8 +12756,23 @@ class DmRepository {
       final others = participants
           .where((p) => !_isSelf(p))
           .toList(growable: false);
-      if (others.isEmpty && participants.isNotEmpty) return [_userPubkey];
-      return others;
+      if (others.isEmpty) {
+        return participants.isEmpty ? const [] : [_userPubkey];
+      }
+      final known = {for (final p in others) p.toLowerCase()};
+      final room = {
+        for (final p in reconstructParticipants(
+          message.tagsJson,
+          message.senderPubkey,
+        ))
+          p.toLowerCase(),
+      };
+      if (!known.every(room.contains)) return others;
+      return [
+        ...others,
+        for (final p in room.difference(known))
+          if (!_isSelf(p) && NostrHexUtils.isValidPubkey(p)) p,
+      ];
     } on Object {
       return const [];
     }
@@ -13052,10 +13065,7 @@ class DmRepository {
       ownerPubkey: owner,
     );
     if (row == null) return DmMessageDeletionOutcome.unavailable;
-    final recipients = await _deletionWrapRecipients(
-      row.conversationId,
-      rumorId: rumorId,
-    );
+    final recipients = await _deletionWrapRecipients(row);
     if (recipients.isEmpty) return DmMessageDeletionOutcome.unavailable;
 
     final storedRumor = row.deletionRumorJson;

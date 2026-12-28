@@ -12,6 +12,7 @@ import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_cap
 import 'package:openvine/widgets/video_metadata/video_metadata_flashing_notice.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_recovery_notice.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_render_failure_banner.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_episode_strip.dart';
 
@@ -103,6 +104,9 @@ class _CaptureStackView extends ConsumerWidget {
             ),
             // The flashing lights warning the flash check added
             const VideoMetadataFlashingNotice(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+            ),
+            const VideoMetadataRecoveryNotice(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
             ),
             VideoMetadataFormFields(

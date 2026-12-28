@@ -51,6 +51,7 @@ class IdentityClaim extends Equatable {
     'discord',
     'youtube',
     'tiktok',
+    'instagram',
   };
 
   /// Proof value written into the `i` tag of an OAuth-linked claim.

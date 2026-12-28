@@ -138,6 +138,7 @@ void main() {
           Duration? Function(VideoEvent)? communityWarningValidity,
           FeedUnavailabilityGate? unavailabilityGate,
           VideoEventService? videoEventService,
+          ValueChanged<VideoEvent>? onVideoShown,
         }) {
           final volume = _MockVideoVolumeCubit();
           when(() => volume.state).thenReturn(const VideoVolumeState());
@@ -164,6 +165,7 @@ void main() {
                 followListUpdates: followListUpdates,
                 continuousPlaybackEnabled: continuousPlaybackEnabled,
                 communityWarningValidity: communityWarningValidity,
+                onVideoShown: onVideoShown,
               ),
             ),
           );
@@ -173,6 +175,80 @@ void main() {
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
         }
+
+        group('onVideoShown', () {
+          final nextEpisode = createTestVideoEvent(
+            id: 'part-2-event',
+            pubkey: author,
+            rawTags: const {'d': 'part-2'},
+            dimensions: '720x1280',
+          );
+
+          testWidgets('reports each video swiped to, not the one opened', (
+            tester,
+          ) async {
+            _answerNativePlayers(tester);
+            final shown = <VideoEvent>[];
+            await tester.pumpWidget(
+              buildSubject(
+                videos: [episode, nextEpisode],
+                onVideoShown: shown.add,
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+            expect(shown, isEmpty);
+
+            await tester.fling(
+              find.byType(InfiniteVideoFeed),
+              const Offset(0, -400),
+              2000,
+            );
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+
+            expect(shown, [nextEpisode]);
+
+            // Back to the video opened: it is the last one watched now.
+            await tester.fling(
+              find.byType(InfiniteVideoFeed),
+              const Offset(0, 400),
+              2000,
+            );
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+
+            expect(shown, [nextEpisode, episode]);
+            await unmount(tester);
+          });
+
+          testWidgets('reports the episode a series moves on to', (
+            tester,
+          ) async {
+            _answerNativePlayers(tester);
+            final shown = <VideoEvent>[];
+            await tester.pumpWidget(
+              buildSubject(
+                series: series,
+                videos: [episode, nextEpisode],
+                onVideoShown: shown.add,
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+            final onEpisodeShown = tester
+                .widget<SeriesContinuousPlayer>(
+                  find.byType(SeriesContinuousPlayer),
+                )
+                .onEpisodeShown!;
+
+            onEpisodeShown(episode);
+            expect(shown, isEmpty);
+            onEpisodeShown(nextEpisode);
+            expect(shown, [nextEpisode]);
+            await unmount(tester);
+          });
+        });
 
         group('of a series', () {
           FeedUnavailabilityGate gateWithMarks(Stream<String> marks) {

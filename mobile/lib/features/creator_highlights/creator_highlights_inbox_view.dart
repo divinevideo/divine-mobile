@@ -16,7 +16,6 @@ import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/router/routes/video_routes.dart';
-import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -192,10 +191,12 @@ class _HighlightsInboxBodyState extends State<_HighlightsInboxBody>
                   onWatch: () {
                     final video = state.card?.topVideo;
                     if (video != null) {
+                      // Compact highlights omit the tags needed for playback.
+                      // Let the detail screen resolve the full video.
                       _open(
                         VideoDetailRouteData(
                           id: video.id,
-                          $extra: VideoDetailRouteExtra(initialVideo: video),
+                          author: video.pubkey,
                         ),
                       );
                     }

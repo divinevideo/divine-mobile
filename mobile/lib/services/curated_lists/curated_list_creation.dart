@@ -249,8 +249,8 @@ extension _CuratedListCreation on CuratedListService {
     const equality = DeepCollectionEquality();
     return event.kind == 30005 &&
         event.createdAt == createdAt &&
-        // The content signList writes for a public list.
-        event.content == (series.description ?? '') &&
+        // The content signList writes for a public list (empty per NIP-51).
+        event.content.isEmpty &&
         (equality.equals(event.tags, tags) ||
             equality.equals(event.tags, [...tags, Nip89ClientTag.tag])) &&
         event.isValid &&
@@ -324,6 +324,7 @@ extension _CuratedListCreation on CuratedListService {
         return null;
       }
 
+      final targetId = ownerPubkey == null ? listId : newList.authorScopedId;
       if (_authService.isAuthenticated) {
         if (duringInitialization) {
           await _publishListToNostr(
@@ -332,8 +333,8 @@ extension _CuratedListCreation on CuratedListService {
             duringInitialization: true,
           );
         } else {
-          await _serializeListOperation(listId, () async {
-            final current = getListById(listId);
+          await _serializeListOperation(targetId, () async {
+            final current = getListById(targetId);
             if (current == null || current.nostrEventId != null) return;
             await _publishListToNostr(current, confirmed: true);
           });
@@ -346,7 +347,7 @@ extension _CuratedListCreation on CuratedListService {
         category: LogCategory.system,
       );
 
-      return isCurrentSession ? getListById(listId) ?? newList : null;
+      return isCurrentSession ? getListById(targetId) ?? newList : null;
     } catch (e) {
       Log.error(
         'Failed to create curated list: $e',

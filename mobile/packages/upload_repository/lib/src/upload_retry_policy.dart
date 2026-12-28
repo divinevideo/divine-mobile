@@ -247,10 +247,14 @@ class UploadRetryPolicy {
     await performUpload(resetUpload);
   }
 
-  void resumeInterruptedUpload(
+  /// Runs an upload left at `uploading` or `retrying` again, and completes when
+  /// it ends.
+  ///
+  /// Throws when the upload cannot be saved, as on a full phone.
+  Future<void> resumeInterruptedUpload(
     String uploadId, {
     required Future<void> Function(PendingUpload) performUpload,
-  }) {
+  }) async {
     if (_discardedUploadIds.contains(uploadId)) return;
     final upload = _store.getUpload(uploadId);
     if (upload == null) return;
@@ -266,8 +270,8 @@ class UploadRetryPolicy {
     );
 
     final resumed = upload.copyWith(status: UploadStatus.uploading);
-    unawaited(_store.update(resumed));
-    unawaited(performUpload(resumed));
+    await _store.update(resumed);
+    await performUpload(resumed);
   }
 
   /// Re-run a failed upload, resetting the manual-retry budget when the last

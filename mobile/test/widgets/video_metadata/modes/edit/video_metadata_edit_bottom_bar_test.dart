@@ -133,7 +133,7 @@ void main() {
       expect(adopted, updatedVideo);
     });
 
-    testWidgets('uses DivineButton styling for subtitle editing', (
+    testWidgets('uses DivineButton for lists and subtitle editing', (
       tester,
     ) async {
       final mockGoRouter = MockGoRouter();
@@ -141,7 +141,10 @@ void main() {
       await tester.pumpWidget(buildSubject(mockGoRouter));
 
       expect(find.byType(OutlinedButton), findsNothing);
-      expect(find.byType(DivineButton), findsNWidgets(3));
+      expect(
+        find.widgetWithText(DivineButton, l10n.shareSheetAddToList),
+        findsOneWidget,
+      );
       expect(
         find.byWidgetPredicate(
           (widget) =>

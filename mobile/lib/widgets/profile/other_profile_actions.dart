@@ -40,6 +40,14 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
   /// about someone the viewer no longer wants to see.
   void showBlockedReceipt(SnackBar receipt);
 
+  /// Whether a More menu offers a For You choice about this person.
+  ///
+  /// Not for a deleted account, nor for someone who blocked or muted the
+  /// viewer, whose videos the viewer's feeds leave out anyway.
+  bool get offersForYouChoice =>
+      ref.read(canTargetUserProvider(actionsPubkey)) &&
+      !ref.read(profileVanishedProvider(actionsPubkey));
+
   /// Opens the ⋮ menu and carries out the action picked in it.
   Future<void> showMoreActions() async {
     final fallbackName = context.l10n.profileUserFallback;
@@ -54,10 +62,12 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
     final isOwnProfile =
         actionsPubkey == ref.read(authServiceProvider).currentPublicKeyHex;
     final showAddToList = !isOwnProfile;
+    final offersForYou = offersForYouChoice;
 
     final result = await VineBottomSheet.show<MoreSheetResult>(
       context: context,
       scrollable: false,
+      contentWrapper: (_, sheet) => _MenuMessenger(sheet: sheet),
       body: StatefulBuilder(
         builder: (context, setState) {
           return MoreSheetContent(
@@ -67,6 +77,7 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
             isBlocked: isBlocked,
             showAddToList: showAddToList,
             showReport: !isOwnProfile,
+            showForYouPreference: !isOwnProfile && offersForYou,
             showAwardBadge: !isOwnProfile,
           );
         },
@@ -233,6 +244,37 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
         confirmed
             ? l10n.profileUnblockedUser(displayName)
             : l10n.relaySettingsSavedLocallyPublishPending,
+      ),
+    );
+  }
+}
+
+/// Shows messages raised in the ⋮ menu over the menu.
+///
+/// The page's own messenger would draw them underneath. The [Scaffold] that
+/// shows them takes no taps and, being positioned, does not stretch [sheet] to
+/// the height of the screen.
+class _MenuMessenger extends StatelessWidget {
+  const _MenuMessenger({required this.sheet});
+
+  final Widget sheet;
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaffoldMessenger(
+      child: Stack(
+        children: [
+          sheet,
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: Scaffold(
+                backgroundColor: VineTheme.transparent,
+                resizeToAvoidBottomInset: false,
+                body: SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

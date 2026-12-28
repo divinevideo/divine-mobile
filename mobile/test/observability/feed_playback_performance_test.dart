@@ -53,6 +53,23 @@ void main() {
       return observer;
     }
 
+    for (final ms in [1499, 1500]) {
+      test('classifies a played swipe after $ms milliseconds', () {
+        observe();
+        sessions.add(
+          FeedPlaybackSessionMetric(
+            index: 1,
+            outcome: FeedPlaybackSessionOutcome.played,
+            end: FeedPlaybackSessionEnd.swipe,
+            loadedFromCache: false,
+            active: Duration(milliseconds: ms + 500),
+            watched: Duration(milliseconds: ms),
+          ),
+        );
+        expect(monitor.traces.single.metrics['fast_skip'], ms < 1500 ? 1 : 0);
+      });
+    }
+
     test('exports a played activation with its stalls and watch time', () {
       observe();
       sessions.add(
@@ -80,6 +97,7 @@ void main() {
       });
       expect(trace.metrics, {
         'active_ms': 9000,
+        'fast_skip': 0,
         'ttff_ms': 1234,
         'source_ready_ms': 800,
         'watched_ms': 7000,

@@ -231,7 +231,7 @@ void main() {
       expect(title.style?.color, VineTheme.lightColors.primaryText);
 
       final subtitle = tester.widget<Text>(
-        find.text(l10n.settingsCrosspostingSubtitle),
+        find.text(l10n.connectedShareDetail),
       );
       expect(subtitle.style?.color, VineTheme.lightColors.onSurfaceVariant);
 

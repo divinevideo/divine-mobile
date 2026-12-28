@@ -3,7 +3,42 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
+import 'package:openvine/services/ios_background_task_service.dart';
 import 'package:openvine/services/notification_activity_session_coordinator.dart';
+
+class _FakeBackgroundTaskHandle implements BackgroundTaskHandle {
+  _FakeBackgroundTaskHandle(this.id, this._onEnd);
+
+  final int id;
+  final void Function(int id) _onEnd;
+  int endCount = 0;
+
+  @override
+  Future<void> end() async {
+    endCount++;
+    _onEnd(id);
+  }
+}
+
+class _FakeBackgroundTaskGuard implements BackgroundTaskGuard {
+  final List<String> begunNames = [];
+  final List<int> endedIds = [];
+  final Set<int> activeIds = {};
+  int _nextId = 1;
+  Future<void> Function(int id)? beforeBeginReturns;
+
+  @override
+  Future<BackgroundTaskHandle?> begin(String name) async {
+    begunNames.add(name);
+    final id = _nextId++;
+    await beforeBeginReturns?.call(id);
+    activeIds.add(id);
+    return _FakeBackgroundTaskHandle(id, (endedId) {
+      activeIds.remove(endedId);
+      endedIds.add(endedId);
+    });
+  }
+}
 
 void main() {
   group(NotificationActivitySessionCoordinator, () {
@@ -525,5 +560,278 @@ void main() {
         });
       },
     );
+
+    group('background task lifecycle', () {
+      test(
+        'acquires background task only for background sends and releases on success',
+        () {
+          fakeAsync((async) {
+            final guard = _FakeBackgroundTaskGuard();
+            final backgroundSend = Completer<void>();
+            final sent = <NotificationActivityUpdate>[];
+            final coordinator = NotificationActivitySessionCoordinator(
+              send: (_, update, _) async {
+                sent.add(update);
+                if (update.state == NotificationActivityState.background) {
+                  expect(guard.activeIds, hasLength(1));
+                  await backgroundSend.future;
+                }
+              },
+              backgroundTaskGuard: guard,
+            );
+            addTearDown(coordinator.dispose);
+
+            coordinator.setAccount(owner: owner, ready: true);
+            coordinator.setForeground(true);
+            async.flushMicrotasks();
+            expect(guard.begunNames, isEmpty);
+
+            coordinator.setForeground(false);
+            async.flushMicrotasks();
+            expect(guard.begunNames, ['notification_activity_background']);
+            expect(guard.activeIds, {1});
+
+            backgroundSend.complete();
+            async.flushMicrotasks();
+            expect(guard.activeIds, isEmpty);
+            expect(guard.endedIds, [1]);
+            expect(sent.map((u) => u.state), [
+              NotificationActivityState.foreground,
+              NotificationActivityState.background,
+            ]);
+          });
+        },
+      );
+
+      test(
+        'releases background task on send error before retry backoff and reacquires on retry',
+        () {
+          fakeAsync((async) {
+            final guard = _FakeBackgroundTaskGuard();
+            var backgroundAttempts = 0;
+            final coordinator = NotificationActivitySessionCoordinator(
+              send: (_, update, _) async {
+                if (update.state == NotificationActivityState.background) {
+                  backgroundAttempts++;
+                  expect(guard.activeIds, hasLength(1));
+                  if (backgroundAttempts == 1) {
+                    throw const FunnelcakeApiException(
+                      message: 'Service unavailable',
+                      statusCode: 503,
+                    );
+                  }
+                }
+              },
+              backgroundTaskGuard: guard,
+            );
+            addTearDown(coordinator.dispose);
+
+            coordinator.setAccount(owner: owner, ready: true);
+            coordinator.setForeground(true);
+            async.flushMicrotasks();
+            coordinator.setForeground(false);
+            async.flushMicrotasks();
+
+            expect(backgroundAttempts, 1);
+            expect(guard.activeIds, isEmpty);
+            expect(guard.endedIds, [1]);
+
+            async.elapse(const Duration(seconds: 5));
+            expect(backgroundAttempts, 2);
+            expect(guard.activeIds, isEmpty);
+            expect(guard.endedIds, [1, 2]);
+          });
+        },
+      );
+
+      test(
+        'releases background task and retires attempt on background send timeout',
+        () {
+          fakeAsync((async) {
+            final guard = _FakeBackgroundTaskGuard();
+            final stalled = Completer<void>();
+            late bool Function() timedOutCurrent;
+            final coordinator = NotificationActivitySessionCoordinator(
+              send: (_, update, isCurrent) async {
+                if (update.state == NotificationActivityState.background) {
+                  timedOutCurrent = isCurrent;
+                  await stalled.future;
+                }
+              },
+              backgroundTaskGuard: guard,
+              backgroundSendTimeout: const Duration(seconds: 4),
+            );
+            addTearDown(coordinator.dispose);
+
+            coordinator.setAccount(owner: owner, ready: true);
+            coordinator.setForeground(true);
+            async.flushMicrotasks();
+            coordinator.setForeground(false);
+            async.flushMicrotasks();
+
+            expect(guard.activeIds, {1});
+            expect(timedOutCurrent(), isTrue);
+
+            async.elapse(const Duration(seconds: 4));
+            expect(timedOutCurrent(), isFalse);
+            expect(guard.activeIds, isEmpty);
+            expect(guard.endedIds, [1]);
+          });
+        },
+      );
+
+      test(
+        'rapid background->foreground transition releases task and prevents late background failure from overwriting newer foreground visit',
+        () {
+          fakeAsync((async) {
+            final guard = _FakeBackgroundTaskGuard();
+            final sent = <NotificationActivityUpdate>[];
+            final backgroundSend = Completer<void>();
+            late bool Function() backgroundIsCurrent;
+            final coordinator = NotificationActivitySessionCoordinator(
+              send: (_, update, isCurrent) async {
+                sent.add(update);
+                if (update.state == NotificationActivityState.background) {
+                  backgroundIsCurrent = isCurrent;
+                  await backgroundSend.future;
+                }
+              },
+              backgroundTaskGuard: guard,
+            );
+            addTearDown(coordinator.dispose);
+
+            coordinator.setAccount(owner: owner, ready: true);
+            coordinator.setForeground(true);
+            async.flushMicrotasks();
+
+            coordinator.setForeground(false);
+            async.flushMicrotasks();
+            expect(guard.activeIds, {1});
+            expect(sent.last.state, NotificationActivityState.background);
+
+            // User immediately returns to the app while background POST is in flight.
+            coordinator.setForeground(true);
+            async.flushMicrotasks();
+            expect(backgroundIsCurrent(), isFalse);
+            expect(guard.activeIds, isEmpty);
+            expect(guard.endedIds, [1]);
+
+            // Late background failure arrives after foreground transition.
+            backgroundSend.completeError(const FunnelcakeTimeoutException());
+            async.flushMicrotasks();
+
+            expect(guard.activeIds, isEmpty);
+            expect(guard.endedIds, [1]);
+            expect(sent.map((u) => (u.state, u.visit, u.sequence)), [
+              (NotificationActivityState.foreground, 1, 1),
+              (NotificationActivityState.background, 1, 2),
+              (NotificationActivityState.foreground, 2, 3),
+            ]);
+
+            // No stray background retry overwrites visit 2.
+            async.elapse(const Duration(seconds: 30));
+            expect(sent, hasLength(3));
+          });
+        },
+      );
+
+      test(
+        'acquires background task immediately if a foreground send is already in flight',
+        () {
+          fakeAsync((async) {
+            final guard = _FakeBackgroundTaskGuard();
+            final firstForeground = Completer<void>();
+            final sent = <NotificationActivityUpdate>[];
+            final coordinator = NotificationActivitySessionCoordinator(
+              send: (_, update, _) async {
+                sent.add(update);
+                if (sent.length == 1) await firstForeground.future;
+              },
+              backgroundTaskGuard: guard,
+            );
+            addTearDown(coordinator.dispose);
+
+            coordinator.setAccount(owner: owner, ready: true);
+            coordinator.setForeground(true);
+            async.flushMicrotasks();
+            expect(guard.begunNames, isEmpty);
+
+            // App enters background while initial foreground request is still in flight.
+            coordinator.setForeground(false);
+            async.flushMicrotasks();
+            expect(guard.begunNames, ['notification_activity_background']);
+            expect(guard.activeIds, {1});
+
+            firstForeground.complete();
+            async.flushMicrotasks();
+            expect(guard.begunNames, hasLength(1));
+            expect(guard.activeIds, isEmpty);
+            expect(guard.endedIds, [1]);
+            expect(sent.map((u) => u.state), [
+              NotificationActivityState.foreground,
+              NotificationActivityState.background,
+            ]);
+          });
+        },
+      );
+
+      test(
+        'dispose during in-flight background task acquisition ends handle once resolved',
+        () {
+          fakeAsync((async) {
+            final guard = _FakeBackgroundTaskGuard();
+            final beginCompleter = Completer<void>();
+            guard.beforeBeginReturns = (_) => beginCompleter.future;
+            final sent = <NotificationActivityUpdate>[];
+            final coordinator = NotificationActivitySessionCoordinator(
+              send: (_, update, _) async => sent.add(update),
+              backgroundTaskGuard: guard,
+            );
+
+            coordinator.setAccount(owner: owner, ready: true);
+            coordinator.setForeground(true);
+            async.flushMicrotasks();
+            coordinator.setForeground(false);
+            async.flushMicrotasks();
+
+            coordinator.dispose();
+            beginCompleter.complete();
+            async.flushMicrotasks();
+
+            expect(guard.activeIds, isEmpty);
+            expect(guard.endedIds, [1]);
+            expect(sent, hasLength(1));
+          });
+        },
+      );
+
+      test(
+        'leaving foreground clears paused heartbeat state so direct resume works',
+        () {
+          fakeAsync((async) {
+            final sent = <NotificationActivityUpdate>[];
+            final coordinator = NotificationActivitySessionCoordinator(
+              send: (_, update, _) async => sent.add(update),
+            );
+            addTearDown(coordinator.dispose);
+
+            coordinator.setAccount(owner: owner, ready: true);
+            coordinator.setForeground(true);
+            async.flushMicrotasks();
+            coordinator.setHeartbeatPaused(paused: true);
+            coordinator.setForeground(false);
+            async.flushMicrotasks();
+            coordinator.setForeground(true);
+            async.flushMicrotasks();
+
+            expect(sent.map((u) => (u.state, u.visit)), [
+              (NotificationActivityState.foreground, 1),
+              (NotificationActivityState.background, 1),
+              (NotificationActivityState.foreground, 2),
+            ]);
+          });
+        },
+      );
+    });
   });
 }

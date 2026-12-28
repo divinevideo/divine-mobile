@@ -32,7 +32,10 @@ class CuratedListPublisher {
     required CuratedListRecoveryJournal recoveryJournal,
     required bool Function() isCurrentSession,
     required CuratedListPublicationAuthorization isPublicationAuthorized,
+    bool Function(CuratedList target, String eventId)?
+    isAcceptedPublicationAuthorized,
     void Function(CuratedList target, Event event)? onPublicationAccepted,
+    void Function(CuratedList target, Event event)? onPublicationSuperseded,
     void Function(String eventId)? onRevisionReplaced,
     Future<bool> Function(Event event)? persistSignedDefault,
   }) : _client = client,
@@ -43,7 +46,9 @@ class CuratedListPublisher {
        _recovery = recoveryJournal,
        _isCurrentSession = isCurrentSession,
        _isPublicationAuthorized = isPublicationAuthorized,
+       _isAcceptedPublicationAuthorized = isAcceptedPublicationAuthorized,
        _onPublicationAccepted = onPublicationAccepted,
+       _onPublicationSuperseded = onPublicationSuperseded,
        _onRevisionReplaced = onRevisionReplaced,
        _persistSignedDefault = persistSignedDefault;
 
@@ -56,10 +61,18 @@ class CuratedListPublisher {
   final CuratedListRecoveryJournal _recovery;
   final bool Function() _isCurrentSession;
   final CuratedListPublicationAuthorization _isPublicationAuthorized;
+  final bool Function(CuratedList target, String eventId)?
+  _isAcceptedPublicationAuthorized;
   final void Function(CuratedList target, Event event)? _onPublicationAccepted;
+  final void Function(CuratedList target, Event event)?
+  _onPublicationSuperseded;
   final void Function(String eventId)? _onRevisionReplaced;
 
   final Future<bool> Function(Event event)? _persistSignedDefault;
+
+  bool _isCommittedPublicationAuthorized(CuratedList target, String eventId) =>
+      _isAcceptedPublicationAuthorized?.call(target, eventId) ??
+      _isPublicationAuthorized(target);
 
   bool _owns(String owner) =>
       _isCurrentSession() && _gateway.currentAuthenticatedPubkey() == owner;
@@ -75,6 +88,7 @@ class CuratedListPublisher {
     bool confirmed = false,
     bool saveBeforeSend = true,
     void Function()? onPublicationUnconfirmed,
+    void Function({required bool blocked})? onPublicationRejected,
   }) async {
     var attemptedConfirmedSend = false;
     var relayAccepted = false;
@@ -186,7 +200,41 @@ class CuratedListPublisher {
             name: 'CuratedListPublisher',
             category: LogCategory.system,
           );
-          if (outcome.noResponseFrom.isNotEmpty || outcome.rejectedBy.isEmpty) {
+          final allRelaysRefused =
+              outcome.noResponseFrom.isEmpty &&
+              outcome.unreachableTargets.isEmpty &&
+              outcome.rejectedBy.isNotEmpty;
+          final blocked =
+              allRelaysRefused &&
+              outcome.rejectedBy.values.every((reason) {
+                final normalized = reason.trim().toLowerCase();
+                // Only the structured NIP-01 prefix identifies moderation.
+                // Arbitrary relay text still fails this send but can be retried.
+                return normalized.startsWith('blocked:');
+              });
+          if (allRelaysRefused) {
+            onPublicationRejected?.call(blocked: blocked);
+          }
+          if (blocked) {
+            // Retain the owner's edit, but stop automatic replay even across
+            // restarts. The conditional write protects a newer local revision.
+            final draft = sending.localEditDraft;
+            if (saveBeforeSend && draft != null && _owns(owner)) {
+              await _persistList(
+                sending,
+                sending.copyWith(
+                  pendingRepublish: false,
+                  hasRelayConflict: true,
+                  localEditDraft: CuratedListEditDraft(
+                    baseline: draft.baseline,
+                    desired: draft.desired,
+                    relayBlocked: true,
+                  ),
+                ),
+              );
+            }
+          } else if (outcome.noResponseFrom.isNotEmpty ||
+              outcome.rejectedBy.isEmpty) {
             reportUnconfirmed();
           }
           if (outcome.rejectedBy.values.any(
@@ -238,7 +286,11 @@ class CuratedListPublisher {
         }
       }
       // Only minimal captured evidence can outlive the cache's account lease.
-      if (!_owns(owner) || !_isPublicationAuthorized(target)) return false;
+      if (!_owns(owner)) return false;
+      if (!_isCommittedPublicationAuthorized(target, event.id)) {
+        if (relayAccepted) _onPublicationSuperseded?.call(target, event);
+        return false;
+      }
       current = _findList(target.authorScopedId);
       if (current == null || current.pubkey != owner) return false;
       if (current != sending) {
@@ -252,7 +304,11 @@ class CuratedListPublisher {
           CuratedListVisibility.fromList(current) !=
           CuratedListVisibility.fromList(target);
       if (commitsPermissions) {
-        if (!_owns(owner) || !_isPublicationAuthorized(target)) return false;
+        if (!_owns(owner)) return false;
+        if (!_isCommittedPublicationAuthorized(target, event.id)) {
+          _onPublicationSuperseded?.call(target, event);
+          return false;
+        }
         final journal = target
             .stageVisibilityFrom(
               current,
@@ -267,10 +323,14 @@ class CuratedListPublisher {
             );
         // Even refused recovery storage projects the retained ACK into this
         // session. Only an explicit Sync may settle it; cleanup must drain it.
-        if (!await _persistList(current, journal) ||
-            !savedAcceptance ||
-            !_owns(owner) ||
-            !_isPublicationAuthorized(target)) {
+        if (!await _persistList(current, journal) || !_owns(owner)) {
+          return false;
+        }
+        if (!_isCommittedPublicationAuthorized(target, event.id)) {
+          if (relayAccepted) _onPublicationSuperseded?.call(target, event);
+          return false;
+        }
+        if (!savedAcceptance) {
           return false;
         }
         current = _findList(target.authorScopedId);
@@ -299,10 +359,15 @@ class CuratedListPublisher {
         clearPendingVisibility: true,
         pendingPlaintextEventIds: plaintextIds.toList(growable: false),
       );
-      if (!_isPublicationAuthorized(target) ||
-          !await _persistList(current, committed) ||
-          !_owns(owner) ||
-          !_isPublicationAuthorized(target)) {
+      if (!_isCommittedPublicationAuthorized(target, event.id)) {
+        if (relayAccepted) _onPublicationSuperseded?.call(target, event);
+        return false;
+      }
+      if (!await _persistList(current, committed) || !_owns(owner)) {
+        return false;
+      }
+      if (!_isCommittedPublicationAuthorized(target, event.id)) {
+        if (relayAccepted) _onPublicationSuperseded?.call(target, event);
         return false;
       }
       if (!await _recovery.visibilityCommitted(
@@ -311,7 +376,7 @@ class CuratedListPublisher {
             committed,
           ) ||
           !_owns(owner) ||
-          !_isPublicationAuthorized(target)) {
+          !_isCommittedPublicationAuthorized(target, event.id)) {
         return false;
       }
       // Failure of advisory redaction does not undo an accepted replacement.

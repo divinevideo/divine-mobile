@@ -50,6 +50,7 @@ String verifyPlatformLabel(String platform) {
     'discord' => 'Discord',
     'youtube' => 'YouTube',
     'tiktok' => 'TikTok',
+    'instagram' => 'Instagram',
     _ => platform,
   };
 }

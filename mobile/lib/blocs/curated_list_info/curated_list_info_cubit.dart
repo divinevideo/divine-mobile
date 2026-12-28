@@ -65,6 +65,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
            wasPublic: existingList?.isPublic,
            needsSync: existingList?.needsSync ?? false,
            hasRelayConflict: existingList?.hasRelayConflict ?? false,
+           relayBlocked: existingList?.localEditDraft?.relayBlocked ?? false,
            permissionRecoveryPending:
                existingList?.hasPendingPermissionRecovery ?? false,
            permissionDraftPending:
@@ -212,6 +213,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       wasPublic: list.isPublic,
       needsSync: list.needsSync,
       hasRelayConflict: list.hasRelayConflict,
+      relayBlocked: list.localEditDraft?.relayBlocked ?? false,
       permissionRecoveryPending: list.hasPendingPermissionRecovery,
       permissionDraftPending: list.hasPendingPermissionDraft,
       recoveryReadOnly: recoveryReadOnly,
@@ -600,6 +602,8 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
             visibilityEdited: updated.succeeded ? false : null,
             collaboratorsEdited: updated.succeeded ? false : null,
             needsSync: pending?.needsSync ?? false,
+            relayBlocked: pending?.localEditDraft?.relayBlocked ?? false,
+            hasRelayConflict: pending?.hasRelayConflict ?? false,
             permissionRecoveryPending:
                 pending?.hasPendingPermissionRecovery ?? false,
             permissionDraftPending: pending?.hasPendingPermissionDraft ?? false,
@@ -651,8 +655,13 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       emitIfOpen(state.copyWith(status: CuratedListInfoStatus.failure));
       return;
     }
+    final pending = !published.succeeded && _listId != null
+        ? _resolveService()?.getListById(_listId)
+        : null;
     emitIfOpen(
       state.copyWith(
+        relayBlocked: pending?.localEditDraft?.relayBlocked ?? false,
+        hasRelayConflict: pending?.hasRelayConflict,
         visibilityEdited: published.succeeded ? false : null,
         collaboratorsEdited: published.succeeded ? false : null,
         status: published.succeeded

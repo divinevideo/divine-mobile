@@ -111,9 +111,9 @@ void main() {
           return built;
         }
 
-        // Swap the scope onto a second container, as ContainerSwapHost does on
-        // an account switch, so this container's refreshes wait on a
-        // Timer.zero that a plain pump() never fires.
+        // Swap the scope onto a second container, as ContainerSwapHost did
+        // before #12311, so this container's refreshes wait on a Timer.zero
+        // that a plain pump() never fires.
         final bootContainer = buildGuarded(ProviderContainer.new);
         await tester.pumpWidget(
           UncontrolledProviderScope(

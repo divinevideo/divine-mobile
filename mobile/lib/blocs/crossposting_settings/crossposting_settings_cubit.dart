@@ -126,6 +126,7 @@ class CrosspostingSettingsCubit extends Cubit<CrosspostingSettingsState>
 
   Future<void> connect(CrosspostingPlatform platform) {
     if (!_tryAcquireOperation()) return Future<void>.value();
+    if (_entryFor(platform)?.enabled == false) return Future<void>.value();
     return _connect(platform);
   }
 
@@ -285,6 +286,7 @@ class CrosspostingSettingsCubit extends Cubit<CrosspostingSettingsState>
               if (entry.platform == platform)
                 CrosspostingPlatformSettings(
                   platform: entry.platform,
+                  enabled: entry.enabled,
                   supportsAutomatic: entry.supportsAutomatic,
                   mode: CrosspostingMode.disabled,
                 )
@@ -313,7 +315,7 @@ class CrosspostingSettingsCubit extends Cubit<CrosspostingSettingsState>
     CrosspostingPlatform platform,
     CrosspostingMode mode,
   ) async {
-    if (_entryFor(platform) == null) return;
+    if (_entryFor(platform)?.enabled != true) return;
 
     final previousEntries = state.entries;
     _beginAction(

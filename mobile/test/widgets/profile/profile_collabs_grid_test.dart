@@ -159,6 +159,28 @@ void main() {
         );
       });
 
+      testWidgets('covers warned thumbnails and keeps the next preview', (
+        tester,
+      ) async {
+        final videos = _createTestVideos();
+        when(() => mockBloc.state).thenReturn(
+          ProfileCollabVideosState(
+            status: ProfileCollabVideosStatus.success,
+            videos: [
+              videos.first.copyWith(warnLabels: ['violence']),
+              videos.last,
+            ],
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+        expect(
+          tester
+              .widget<ProfileTabThumbnail>(find.byType(ProfileTabThumbnail))
+              .thumbnailUrl,
+          videos.last.thumbnailUrl,
+        );
+      });
+
       testWidgets('grid of collab videos when videos exist', (tester) async {
         final videos = _createTestVideos(count: 3);
         when(() => mockBloc.state).thenReturn(

@@ -595,13 +595,7 @@ class _VideoGridTile extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            VideoTileThumbnailBoundary(
-              key: ValueKey(videoEvent.id),
-              child: ProfileTabThumbnail(
-                thumbnailUrl: videoEvent.thumbnailUrl,
-                blurhash: videoEvent.blurhash,
-              ),
-            ),
+            ProfileVideoThumbnail(video: videoEvent),
             if (isPinned) const _PinnedBadge(),
           ],
         ),
