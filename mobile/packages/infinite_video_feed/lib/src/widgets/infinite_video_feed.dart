@@ -462,10 +462,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// neighbour network preloads and disk prefetching.
   static const _rapidSwipeSettleDelay = Duration(milliseconds: 220);
 
-  /// Maximum idle recycled controllers retained for immediate reuse inside the
-  /// 3-player feed budget.
-  static const _maxRecycledControllers = 1;
-
   /// How far a trackpad swipe reported as wheel events has to scroll before it
   /// moves a video, so a small, accidental trackpad movement does not.
   ///
@@ -496,11 +492,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // Live controller window — read by build(). Stays on the State because
   // build() needs synchronous access to it.
   final _controllers = <int, DivineVideoPlayerController>{};
-
-  // Bounded pool of healthy, initialized controllers evicted from out-of-window
-  // slots and immediately reused for incoming slots without recreating native
-  // players, decoders, textures, or platform channels.
-  final _recycledControllers = <DivineVideoPlayerController>[];
 
   // Indices whose initial `setSource` / `setSourceWithFallbacks` has completed.
   // Distinguishes an initialized controller still awaiting network source
@@ -1248,7 +1239,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       unawaited(controller.dispose());
     }
     _controllers.clear();
-    _drainRecycledControllers();
     _sourceReadyIndices.clear();
     _appliedVolumeByController.clear();
     _controllerInitGenerations.clear();
@@ -1423,7 +1413,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         .where((index) => index != _currentIndex)
         .toList()
         .forEach(_disposeAt);
-    _drainRecycledControllers();
     _rebuild();
   }
 
@@ -1680,25 +1669,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         TargetPlatform.macOS,
       }.contains(defaultTargetPlatform);
 
-  void _drainRecycledControllers() {
-    for (final controller in _recycledControllers) {
-      _appliedVolumeByController.remove(controller);
-      unawaited(controller.dispose());
-    }
-    _recycledControllers.clear();
-  }
-
-  /// Ensures total live controllers (active window + idle pool) never exceed 3.
-  void _enforceRecycledPoolBudget() {
-    while (_recycledControllers.length > _maxRecycledControllers ||
-        (_controllers.length + _recycledControllers.length > 3 &&
-            _recycledControllers.isNotEmpty)) {
-      final oldest = _recycledControllers.removeAt(0);
-      _appliedVolumeByController.remove(oldest);
-      unawaited(oldest.dispose());
-    }
-  }
-
   Map<String, String> _sourceHeaders(int index, String source) {
     if (isBunnyPlaybackSource(source)) {
       _telemetryLoads.remove(index);
@@ -1817,7 +1787,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // current list once the feed becomes active again.
     if (widget.releaseCurrentWhenInactive && !_ownerWantsPlayback) {
       _controllers.keys.toList().forEach(_disposeAt);
-      _drainRecycledControllers();
       _needsReinitOnActivate = true;
       return false;
     }
@@ -1861,13 +1830,19 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final canRecycleImmediately =
         needsControllerForCurrent || needsControllerForNext;
 
-    // Evict controllers outside the live window, recycling healthy initialized
-    // ones when an incoming slot in this window update needs one.
+    // Evict controllers outside the live window, handing off at most one
+    // healthy initialized controller directly to an incoming slot in this
+    // window update so no extra idle player is ever retained.
     final outOfWindow = _controllers.keys
         .where((i) => (i < start || i > end) && i != wrapTarget)
         .toList();
+    DivineVideoPlayerController? recycled;
     for (final evicted in outOfWindow) {
-      _disposeAt(evicted, allowRecycle: canRecycleImmediately);
+      final candidate = _disposeAt(
+        evicted,
+        allowRecycle: canRecycleImmediately && recycled == null,
+      );
+      recycled ??= candidate;
     }
 
     // Never let an active background disk prefetch compete with an uncached
@@ -1885,7 +1860,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     // Initialize the current index first for instant playback.
     if (needsControllerForCurrent) {
-      await _initController(index);
+      final currentRecycled = recycled;
+      recycled = null;
+      await _initController(index, recycled: currentRecycled);
     }
 
     if (_playerWindowGeneration != generation || !mounted) return false;
@@ -1899,16 +1876,14 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (!_isInRapidSwipeBurst || nextTargetCachedInBurst) {
         // Never duplicate a disk prefetch that is still downloading nextTarget.
         _prefetcher.cancelIfDownloadingIndex(nextTarget);
-        nextInitFuture = _initController(nextTarget);
+        final nextRecycled = recycled;
+        recycled = null;
+        nextInitFuture = _initController(nextTarget, recycled: nextRecycled);
         unawaited(nextInitFuture.then((_) {}));
       } else {
         _scheduleRapidSwipeSettle();
       }
     }
-
-    // Release any spare recycled controller if no target claimed it so we
-    // never hold extra decoders idle outside the active window.
-    _enforceRecycledPoolBudget();
 
     // Give the current video a bandwidth head-start before loading the
     // previous neighbour and resuming disk prefetch. The next neighbour is
@@ -2104,7 +2079,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       unawaited(controller.dispose());
     }
     _controllers.clear();
-    _drainRecycledControllers();
     _appliedVolumeByController.clear();
     _controllerInitGenerations.clear();
     _selectedBunnyPaths.clear();
@@ -2114,7 +2088,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // Disposal is driven by live controller-window churn. Widget tests can
   // cover the call sites, but the native-controller disposal path itself is
   // not observable in package tests without platform players.
-  void _disposeAt(int index, {bool allowRecycle = false}) {
+  DivineVideoPlayerController? _disposeAt(
+    int index, {
+    bool allowRecycle = false,
+  }) {
     final wasSourceReady = _sourceReadyIndices.remove(index);
     final controller = _controllers.remove(index);
     final canRecycle =
@@ -2127,8 +2104,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         wasSourceReady &&
         !_errors.contains(index) &&
         !_failoverInFlight.contains(index) &&
-        !_processingRetryInFlight.contains(index) &&
-        _recycledControllers.length < _maxRecycledControllers;
+        !_processingRetryInFlight.contains(index);
 
     _log(
       canRecycle
@@ -2153,20 +2129,26 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _sources.remove(index);
     _controllerInitGenerations.remove(index);
     _selectedBunnyPaths.remove(index);
+    DivineVideoPlayerController? recycled;
     if (canRecycle) {
       unawaited(controller.prepareForReuse().catchError((Object _) {}));
-      _recycledControllers.add(controller);
+      recycled = controller;
     } else if (controller != null) {
       _appliedVolumeByController.remove(controller);
       unawaited(controller.dispose());
     }
     _rebuildPage(index);
+    return recycled;
   }
   // coverage:ignore-end
 
   // ─── Controller init / retry ────────────────────────────────────────────
 
-  Future<bool> _initController(int index, {bool skipCache = false}) async {
+  Future<bool> _initController(
+    int index, {
+    bool skipCache = false,
+    DivineVideoPlayerController? recycled,
+  }) async {
     if (index < 0 || index >= widget.videos.length) return false;
 
     if (_restoreTerminalErrorAt(index)) return false;
@@ -2195,9 +2177,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // driver class to look at first. The producer also brings the
     // surface-recreate callback back, so playback survives OEM compositor
     // events. No effect on iOS/macOS.
-    final recycled = _recycledControllers.isNotEmpty
-        ? _recycledControllers.removeLast()
-        : null;
     final isRecycled = recycled != null;
     final controller =
         recycled ??

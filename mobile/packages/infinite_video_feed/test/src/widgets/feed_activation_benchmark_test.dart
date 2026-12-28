@@ -541,6 +541,7 @@ class _BenchmarkHarness {
   final Map<int, _SimStreamHandler> _streamHandlers = {};
   final Set<int> _registeredChannels = {};
   final List<_ScheduledCall> _scheduledCalls = [];
+  final Map<int, double> appliedVolumes = {};
   int totalPlayersCreated = 0;
   int totalPlayersDisposed = 0;
   int peakLivePlayers = 0;
@@ -620,6 +621,9 @@ class _BenchmarkHarness {
             final completer = Completer<void>();
             p.setClips(uri, completer);
             await completer.future;
+          case 'setVolume':
+            appliedVolumes[id] = ((call.arguments as Map)['volume'] as num)
+                .toDouble();
           case 'play':
             p.play();
           case 'pause':
@@ -770,7 +774,6 @@ class _BenchmarkResult {
 void main() {
   Future<_BenchmarkResult> runScenario(
     WidgetTester tester, {
-    required String name,
     required int videoCount,
     required Set<String> preCachedIds,
     required List<int> dwellScheduleMs,
@@ -856,7 +859,7 @@ void main() {
           ? (link.totalBytesDownloaded / (1024 * 1024)) / watchedMin
           : 0.0;
 
-      final result = _BenchmarkResult(
+      return _BenchmarkResult(
         subsequentCount: subsequent.length,
         hitCount: hitTtffs.length,
         hitP50Ms: _percentile(hitTtffs, 50),
@@ -876,27 +879,6 @@ void main() {
         mbPerWatchedMin: mbPerWatchedMin,
         watchedMs: totalWatchedMs,
       );
-
-      debugPrint(
-        'BENCH[$name] '
-        'subsequent=${result.subsequentCount} '
-        'hits=${result.hitCount} '
-        '(p50=${result.hitP50Ms}ms p95=${result.hitP95Ms}ms) '
-        'misses=${result.missCount} '
-        '(p50=${result.missP50Ms}ms p95=${result.missP95Ms}ms) '
-        'all_p95=${result.allP95Ms}ms '
-        'abandoned=${result.abandonedCount} '
-        'stalls=${result.stallCount} (${result.stallMs}ms) '
-        'peakPlayers=${result.peakLivePlayers} '
-        'created=${result.totalPlayersCreated} '
-        'disposed=${result.totalPlayersDisposed} '
-        'dupDownloads=${result.duplicateDownloads} '
-        'totalMB='
-        '${(result.totalBytesDownloaded / (1024 * 1024)).toStringAsFixed(2)} '
-        'MB/watchedMin=${result.mbPerWatchedMin.toStringAsFixed(2)} '
-        'watchedMs=${result.watchedMs}',
-      );
-      return result;
     } finally {
       harness.dispose();
     }
@@ -907,7 +889,6 @@ void main() {
         'downloads', (tester) async {
       final result = await runScenario(
         tester,
-        name: 'normal_4mbps',
         videoCount: 20,
         preCachedIds: {'vid_2', 'vid_5', 'vid_8', 'vid_11', 'vid_14', 'vid_17'},
         dwellScheduleMs: const [
@@ -945,7 +926,6 @@ void main() {
         'bandwidth', (tester) async {
       final result = await runScenario(
         tester,
-        name: 'rapid_4mbps',
         videoCount: 24,
         preCachedIds: {'vid_3', 'vid_9', 'vid_15', 'vid_21'},
         dwellScheduleMs: const [
@@ -985,7 +965,6 @@ void main() {
         'constrained links', (tester) async {
       final result = await runScenario(
         tester,
-        name: 'fast_skip_2.5mbps',
         videoCount: 16,
         preCachedIds: const {},
         linkBytesPerMs: 312.5,
@@ -1018,7 +997,6 @@ void main() {
         'cache-miss activation latency', (tester) async {
       final result = await runScenario(
         tester,
-        name: 'mixed_cellular_3mbps',
         videoCount: 30,
         preCachedIds: {
           'vid_2',
@@ -1074,7 +1052,6 @@ void main() {
     ) async {
       final result = await runScenario(
         tester,
-        name: 'congested_1.8mbps',
         videoCount: 10,
         preCachedIds: {'vid_3', 'vid_7'},
         linkBytesPerMs: 225, // 1.8 Mbps (< 2.0 Mbps clip bitrate)
@@ -1101,7 +1078,6 @@ void main() {
     ) async {
       final result = await runScenario(
         tester,
-        name: 'normal_4mbps_500ms_buf',
         videoCount: 20,
         preCachedIds: {'vid_2', 'vid_5', 'vid_8', 'vid_11', 'vid_14', 'vid_17'},
         networkStartupBytes: 180 * 1024,
@@ -1138,7 +1114,6 @@ void main() {
     ) async {
       final result = await runScenario(
         tester,
-        name: 'rapid_4mbps_500ms_buf',
         videoCount: 24,
         preCachedIds: {'vid_3', 'vid_9', 'vid_15', 'vid_21'},
         networkStartupBytes: 180 * 1024,
@@ -1179,7 +1154,6 @@ void main() {
     ) async {
       final result = await runScenario(
         tester,
-        name: 'mixed_cellular_3mbps_500ms_buf',
         videoCount: 30,
         preCachedIds: {
           'vid_2',
@@ -1410,6 +1384,57 @@ void main() {
         expect(vid1Player.ready, isTrue);
         expect(vid1Player.playing, isTrue);
         expect(vid1Player.firstFrameSent, isTrue);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _advanceSimulation(tester, link, harness, 50);
+        harness.dispose();
+      }
+    });
+
+    testWidgets('recycled controller receives updated feed volume on reuse', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedNetworkLink(bytesPerMs: 500);
+      final cache = _SimulatedMediaCache(
+        link: link,
+        fileBytes: 1500 * 1024,
+        rttMs: 60,
+        preCachedIds: {'vid_0', 'vid_1', 'vid_2', 'vid_3'},
+      );
+      final harness = _BenchmarkHarness(tester, link: link)..install();
+      final feedKey = GlobalKey<InfiniteVideoFeedState>();
+
+      try {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: const MediaQueryData(size: Size(400, 800)),
+              child: InfiniteVideoFeed(
+                key: feedKey,
+                videos: _makeVideos(4),
+                cache: cache,
+              ),
+            ),
+          ),
+        );
+
+        await _advanceSimulation(tester, link, harness, 500);
+        feedKey.currentState!.debugActivatePage(1);
+        await _advanceSimulation(tester, link, harness, 500);
+
+        // Change feed volume while player 0 stays alive in keepPreviousAlive.
+        feedKey.currentState!.setVolume(0.25);
+        await _advanceSimulation(tester, link, harness, 100);
+
+        // Swipe to index 2: player 0 is evicted and recycled for index 3,
+        // which must apply the updated 0.25 volume to the recycled player.
+        feedKey.currentState!.debugActivatePage(2);
+        await _advanceSimulation(tester, link, harness, 500);
+
+        expect(harness.totalPlayersCreated, equals(3));
+        expect(harness.appliedVolumes[0], equals(0.25));
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await _advanceSimulation(tester, link, harness, 50);
