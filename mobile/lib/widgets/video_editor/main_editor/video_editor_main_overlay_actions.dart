@@ -2,6 +2,7 @@
 // ABOUTME: Hides when the music sub-editor is open.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,9 +20,10 @@ import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
-import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/video_editor_audio_chip.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap_hint.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
@@ -30,6 +32,7 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_edi
 import 'package:openvine/widgets/video_editor/video_editor_tips_button.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar_chip.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Overlay actions for the video editor.
@@ -53,8 +56,9 @@ class VideoEditorMainOverlayActions extends StatelessWidget {
         child: const Stack(
           fit: .expand,
           children: [
+            _QuickShade(),
+            _QuickPlayback(),
             Align(alignment: .topCenter, child: _TopActions()),
-            Align(alignment: .bottomCenter, child: _BottomActions()),
           ],
         ),
       ),
@@ -118,6 +122,8 @@ class _TopActions extends ConsumerWidget {
       }
     }
 
+    // A running loop repair holds the timeline open, so it cannot be closed.
+
     // The editor route never pops itself (see `VideoEditorScreen.build`), so
     // Android's system back lands here and leaves the way the close button
     // does, unless an open sub-editor takes the press (`VideoEditorCanvas`)
@@ -133,6 +139,7 @@ class _TopActions extends ConsumerWidget {
       },
       child: VideoEditorToolbar(
         closeIcon: .caretLeft,
+        isCloseOnGlass: true,
         doneIcon: .arrowRight,
         closeSemanticLabel: context.l10n.videoEditorCloseEditorSemanticLabel,
         doneSemanticLabel:
@@ -156,6 +163,7 @@ class _TopActions extends ConsumerWidget {
         secondaryTrailing: VideoEditorTipsButton(
           tipsContext: CameraTipsContext.fromSubEditor(openSubEditor),
           enabled: !isFinishing,
+          isOnGlass: true,
         ),
         onClose: close,
         onDone: hasLoopSuggestion || isFinishing
@@ -308,60 +316,114 @@ class _TopActions extends ConsumerWidget {
   }
 }
 
+/// Darkens the top of the video in the start view where it lies under the
+/// status bar, as on a short phone, and keeps the status bar light over it.
+class _QuickShade extends StatelessWidget {
+  const _QuickShade();
+
+  /// How far the shade reaches below the status bar.
+  static const _extent = 64.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final aspectRatio = context.select(
+      (ClipEditorBloc b) => b.state.clips.firstOrNull?.targetAspectRatio.value,
+    );
+    if (!context.isEditorQuickView ||
+        !VideoEditorCanvasInset.isUnderStatusBar(context, aspectRatio)) {
+      return const SizedBox.shrink();
+    }
+    return Align(
+      alignment: .topCenter,
+      child: IgnorePointer(
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: VideoEditorConstants.uiOverlayStyleFor(context.vineColors)
+              .copyWith(
+                statusBarIconBrightness: .light,
+                statusBarBrightness: .dark,
+              ),
+          child: SizedBox(
+            width: .infinity,
+            height: MediaQuery.viewPaddingOf(context).top + _extent,
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: .topCenter,
+                  end: .bottomCenter,
+                  colors: [VineTheme.innerShadowPressed, VineTheme.transparent],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows that the video is paused in the start view, where a tap on it plays
+/// and pauses it. It makes way only while a text or sticker is dragged.
+///
+/// Touches pass through to the canvas, which tells a tap on a text or sticker
+/// from one on the video. A screen reader, which the canvas hides itself
+/// from, gets a button here.
+class _QuickPlayback extends StatelessWidget {
+  const _QuickPlayback();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.isEditorQuickView) return const SizedBox.shrink();
+    final (isPlaying, isDragging, canUsePlayer, isFinishing) = context.select(
+      (VideoEditorMainBloc b) => (
+        b.state.isPlaying,
+        b.state.isLayerInteractionActive,
+        // After a failed load Play loads the clips again.
+        b.state.isPlayerReady || b.state.hasPlayerLoadFailed,
+        b.state.isFinishing,
+      ),
+    );
+    // A frames-only stop-motion composition plays without a native player.
+    final isStopMotion = context.select(
+      (ClipEditorBloc b) => isStopMotionComposition(b.state.clips),
+    );
+    if (isFinishing || (!canUsePlayer && !isStopMotion)) {
+      return const SizedBox.shrink();
+    }
+
+    return Center(
+      child: Semantics(
+        button: true,
+        label: isPlaying
+            ? context.l10n.videoEditorPauseSemanticLabel
+            : context.l10n.videoEditorPlaySemanticLabel,
+        onTap: () => context.read<VideoEditorMainBloc>().add(
+          const VideoEditorPlaybackToggleRequested(),
+        ),
+        child: IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: isPlaying || isDragging ? 0 : 1,
+            duration: const Duration(milliseconds: 150),
+            child: const CenterPlaybackControl(state: .play),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _QuickAudioAction extends StatelessWidget {
   const _QuickAudioAction();
 
   @override
   Widget build(BuildContext context) {
-    final quick = context.select(
-      (VideoEditorMainBloc b) => b.state.isQuickEdit,
-    );
-    if (!quick) return const SizedBox.shrink();
+    if (!context.isEditorQuickView) return const SizedBox.shrink();
     final sound = context.select(
       (TimelineOverlayBloc b) => b.state.audioTracks.lastOrNull,
     );
     return VideoEditorAudioChipButton(
       selectedSound: sound,
       onTap: VideoEditorScope.of(context).onOpenMusicLibrary,
-    );
-  }
-}
-
-class _BottomActions extends StatelessWidget {
-  const _BottomActions();
-
-  @override
-  Widget build(BuildContext context) {
-    if (context.select((VideoEditorMainBloc b) => b.state.isQuickEdit)) {
-      return const SizedBox.shrink();
-    }
-    final isTimelineHiddenByUser = context.select(
-      (VideoEditorMainBloc b) => b.state.isTimelineHiddenByUser,
-    );
-    // Beside the timeline (wide windows) hiding it leaves the preview no
-    // bigger, so the toggle only stays to bring back a timeline hidden
-    // before a rotation.
-    if (context.adaptiveLayout.isWideLandscape && !isTimelineHiddenByUser) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const .only(bottom: 8),
-      child: DivineIconButton(
-        icon: isTimelineHiddenByUser ? .caretUp : .caretDown,
-        // One caret turning: down to up clockwise, and back.
-        iconSwapTransition: DivineIconSwap.turnTransition(
-          turns: isTimelineHiddenByUser ? 0.5 : -0.5,
-        ),
-        onPressed: () => context.read<VideoEditorMainBloc>().add(
-          const VideoEditorTimelineVisibilityToggled(),
-        ),
-        size: .small,
-        type: .ghostSecondary,
-        semanticLabel: isTimelineHiddenByUser
-            ? context.l10n.videoEditorShowTimelineSemanticLabel
-            : context.l10n.videoEditorHideTimelineSemanticLabel,
-      ),
+      isOnGlass: true,
     );
   }
 }

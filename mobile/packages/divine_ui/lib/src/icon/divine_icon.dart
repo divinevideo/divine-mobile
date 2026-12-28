@@ -50,6 +50,9 @@ enum DivineIconName {
 
   /// Bluesky's butterfly mark: a verified Bluesky account.
   blueskyLogo('bluesky_logo'),
+
+  /// A filled bookmark: the playhead sits on this marker, and a tap removes it.
+  bookmarkFill('bookmark_fill'),
   bookmarkPlus('bookmark_plus'),
   bookmarkSimple('bookmark_simple'),
   bracketsAngle('brackets_angle'),
@@ -366,6 +369,9 @@ enum DivineIconName {
 
   /// TikTok's musical note: the platform.
   tiktokLogo('tiktok_logo'),
+
+  /// A playhead over a clip: the editor's timeline.
+  timeline('timeline'),
   timer('timer'),
   timer3('timer_3'),
   timer5('timer_5'),
@@ -391,6 +397,10 @@ enum DivineIconName {
 
   /// A video with a half-drawn progress bar: an unfinished draft.
   videoDraft('video_draft'),
+
+  /// An upright video between the corners of the screen: from the editor's
+  /// timeline back to the large video.
+  videoFullscreen('video_fullscreen'),
   warning('warning'),
   warningCircle('warning_circle'),
   waveform('waveform'),

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:models/models.dart' as model;
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -29,10 +30,14 @@ import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_listener.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_glass.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_glass_icon_button.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_overlay_actions.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
 import '../../../helpers/go_router.dart';
 import '../../../helpers/video_editor/loop_repair.dart';
@@ -40,6 +45,15 @@ import '../../../helpers/video_editor/loop_repair.dart';
 class _MockVideoEditorMainBloc
     extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
     implements VideoEditorMainBloc {}
+
+final _clip = DivineVideoClip(
+  id: 'clip',
+  video: EditorVideo.file('/clip.mp4'),
+  duration: const Duration(seconds: 5),
+  recordedAt: DateTime(2026),
+  targetAspectRatio: model.AspectRatio.vertical,
+  originalAspectRatio: 9 / 16,
+);
 
 class _MockDivineVideoDraft extends Mock implements DivineVideoDraft {}
 
@@ -117,7 +131,9 @@ void main() {
       );
       mockGoRouter = MockGoRouter();
 
-      when(() => mockBloc.state).thenReturn(const VideoEditorMainState());
+      when(
+        () => mockBloc.state,
+      ).thenReturn(const VideoEditorMainState(isQuickEdit: true));
       when(
         () => mockBloc.stream,
       ).thenAnswer((_) => const Stream<VideoEditorMainState>.empty());
@@ -134,6 +150,7 @@ void main() {
       LoopSuggestionCubit? loopCubit,
       ProImageEditorState? editor,
       VideoEditorMainBloc? mainBloc,
+      TimelineOverlayBloc? overlayBloc,
       ValueNotifier<bool>? actionsVisible,
       VoidCallback? onOpenMusicLibrary,
       bool largeScreenLayout = false,
@@ -192,7 +209,10 @@ void main() {
                       value: mainBloc ?? mockBloc,
                     ),
                     BlocProvider<ClipEditorBloc>.value(value: clipEditorBloc),
-                    BlocProvider(create: (_) => TimelineOverlayBloc()),
+                    if (overlayBloc == null)
+                      BlocProvider(create: (_) => TimelineOverlayBloc())
+                    else
+                      BlocProvider.value(value: overlayBloc),
                     BlocProvider(create: (_) => TextWrapHintCubit()),
                     if (loopCubit == null)
                       BlocProvider(
@@ -231,22 +251,159 @@ void main() {
           await tester.pumpWidget(
             buildWidget(mainBloc: main, onOpenMusicLibrary: () => picked++),
           );
-          expect(
-            find.bySemanticsLabel(l10n.videoEditorHideTimelineSemanticLabel),
-            findsNothing,
-          );
           await tester.tap(find.text(l10n.videoEditorAudioAddAudio));
           await tester.pump();
           expect(picked, 1);
           main.add(const VideoEditorTimelineOpened());
           await tester.pumpAndSettle();
           expect(find.text(l10n.videoEditorAudioAddAudio), findsNothing);
-          expect(
-            find.bySemanticsLabel(l10n.videoEditorHideTimelineSemanticLabel),
-            findsOneWidget,
-          );
         },
       );
+
+      testWidgets('lays back, audio and help on the glass of the dock', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await tester.pumpWidget(
+          buildWidget(
+            state: const VideoEditorMainState(
+              isQuickEdit: true,
+              isPlayerReady: true,
+            ),
+          ),
+        );
+
+        expect(
+          find.descendant(
+            of: find.byType(VideoEditorGlass),
+            matching: find.text(l10n.videoEditorAudioAddAudio),
+          ),
+          findsOneWidget,
+        );
+        for (final label in [
+          l10n.videoEditorCloseEditorSemanticLabel,
+          l10n.cameraTipsOpenLabel,
+        ]) {
+          expect(
+            find.ancestor(
+              of: find.bySemanticsLabel(label),
+              matching: find.byType(VideoEditorGlassIconButton),
+            ),
+            findsOneWidget,
+          );
+        }
+        semantics.dispose();
+      });
+
+      testWidgets('shows Play over a paused video in the start view only', (
+        tester,
+      ) async {
+        double opacity() => tester
+            .widget<AnimatedOpacity>(
+              find
+                  .ancestor(
+                    of: find.byType(CenterPlaybackControl),
+                    matching: find.byType(AnimatedOpacity),
+                  )
+                  .first,
+            )
+            .opacity;
+        const paused = VideoEditorMainState(
+          isQuickEdit: true,
+          isPlayerReady: true,
+        );
+        await tester.pumpWidget(buildWidget(state: paused));
+        expect(opacity(), 1);
+
+        for (final state in [
+          paused.copyWith(isPlaying: true),
+          paused.copyWith(isLayerInteractionActive: true),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(buildWidget(state: state));
+          expect(opacity(), 0);
+        }
+
+        for (final state in [
+          paused.copyWith(isPlayerReady: false),
+          paused.copyWith(isQuickEdit: false),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(buildWidget(state: state));
+          expect(find.byType(CenterPlaybackControl), findsNothing);
+        }
+      });
+
+      testWidgets('offers Play after the clips failed to load', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            state: const VideoEditorMainState(
+              isQuickEdit: true,
+              hasPlayerLoadFailed: true,
+            ),
+          ),
+        );
+
+        expect(find.byType(CenterPlaybackControl), findsOneWidget);
+      });
+
+      testWidgets('takes Play off the video while a text is selected', (
+        tester,
+      ) async {
+        final overlay = TimelineOverlayBloc();
+        addTearDown(overlay.close);
+        final layer = TextLayer(text: 'Hi');
+        overlay.add(
+          TimelineOverlayItemsUpdate(
+            layers: [layer],
+            filters: const [],
+            audioTracks: const [],
+            totalVideoDuration: const Duration(seconds: 3),
+          ),
+        );
+        await tester.pumpWidget(
+          buildWidget(
+            state: const VideoEditorMainState(
+              isQuickEdit: true,
+              isPlayerReady: true,
+            ),
+            overlayBloc: overlay,
+          ),
+        );
+        expect(find.byType(CenterPlaybackControl), findsOneWidget);
+
+        overlay.add(TimelineOverlayItemSelected(layer.id));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(CenterPlaybackControl), findsNothing);
+      });
+
+      testWidgets('lets touches on Play through to the canvas and offers a '
+          'screen reader the button', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await tester.pumpWidget(
+          buildWidget(
+            state: const VideoEditorMainState(
+              isQuickEdit: true,
+              isPlayerReady: true,
+            ),
+          ),
+        );
+        expect(
+          find.byType(CenterPlaybackControl).hitTestable(),
+          findsNothing,
+        );
+
+        tester.semantics.tap(
+          find.semantics.byLabel(l10n.videoEditorPlaySemanticLabel),
+        );
+
+        verify(
+          () => mockBloc.add(const VideoEditorPlaybackToggleRequested()),
+        ).called(1);
+        semantics.dispose();
+      });
 
       testWidgets('blocks continuing while a loop repair is running', (
         tester,
@@ -291,7 +448,7 @@ void main() {
         expect(find.bySemanticsLabel(closeLabel), findsOneWidget);
         expect(
           find.byWidgetPredicate(
-            (w) => w is DivineIcon && w.icon == DivineIconName.caretLeft,
+            (w) => w is DivineIconButton && w.icon == DivineIconName.caretLeft,
           ),
           findsOneWidget,
         );
@@ -321,63 +478,11 @@ void main() {
         );
         expect(
           find.byWidgetPredicate(
-            (w) => w is DivineIcon && w.icon == DivineIconName.question,
+            (w) => w is DivineIconButton && w.icon == DivineIconName.question,
           ),
           findsOneWidget,
         );
       });
-    });
-
-    group('timeline toggle beside the timeline', () {
-      void useWideWindow(WidgetTester tester) {
-        tester.view.physicalSize = const Size(1194, 834);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-      }
-
-      testWidgets('is hidden, as hiding the timeline frees no room', (
-        tester,
-      ) async {
-        useWideWindow(tester);
-        await tester.pumpWidget(buildWidget(largeScreenLayout: true));
-
-        expect(
-          find.bySemanticsLabel(l10n.videoEditorHideTimelineSemanticLabel),
-          findsNothing,
-        );
-      });
-
-      testWidgets('stays to bring back a timeline hidden before a rotation', (
-        tester,
-      ) async {
-        useWideWindow(tester);
-        await tester.pumpWidget(
-          buildWidget(
-            largeScreenLayout: true,
-            state: const VideoEditorMainState(isTimelineHiddenByUser: true),
-          ),
-        );
-
-        expect(
-          find.bySemanticsLabel(l10n.videoEditorShowTimelineSemanticLabel),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets(
-        'is shown below the timeline outside wide landscape windows',
-        (
-          tester,
-        ) async {
-          await tester.pumpWidget(buildWidget(largeScreenLayout: true));
-
-          expect(
-            find.bySemanticsLabel(l10n.videoEditorHideTimelineSemanticLabel),
-            findsOneWidget,
-          );
-        },
-      );
     });
 
     group('music sub-editor hiding', () {
@@ -515,7 +620,7 @@ void main() {
         tester,
       ) async {
         final editor = _MockEditor();
-        final bloc = VideoEditorMainBloc();
+        final bloc = VideoEditorMainBloc(startWithQuickTools: true);
         addTearDown(bloc.close);
         final font = Completer<bool>();
         debugLoadStickerEmojiFont = () => font.future;
@@ -720,6 +825,18 @@ void main() {
         verify(() => mockGoRouter.pop<Object?>(any())).called(1);
       });
 
+      testWidgets('leaves the editor from the timeline too', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(state: const VideoEditorMainState()),
+        );
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        verify(() => mockGoRouter.pop<Object?>(any())).called(1);
+        verifyNever(() => mockBloc.add(const VideoEditorTimelineClosed()));
+      });
+
       testWidgets('an edited autosaved draft asks before leaving', (
         tester,
       ) async {
@@ -751,42 +868,41 @@ void main() {
         verifyNever(() => mockGoRouter.pop<Object?>(any()));
       });
 
-      testWidgets('closes the marker bar instead of the editor', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          buildWidget(state: const VideoEditorMainState(isMarkerMode: true)),
-        );
+      testWidgets('closes an open clip instead of the editor', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        clipEditorBloc
+          ..add(ClipEditorInitialized([_clip]))
+          ..add(const ClipEditorEditingToggled());
+        await tester.runAsync(pumpEventQueue);
+        expect(clipEditorBloc.state.isEditing, isTrue);
 
         await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
+        await tester.runAsync(pumpEventQueue);
 
-        verify(
-          () =>
-              mockBloc.add(const VideoEditorMarkerModeChanged(isActive: false)),
-        ).called(1);
+        expect(clipEditorBloc.state.isEditing, isFalse);
         verifyNever(() => mockGoRouter.pop<Object?>(any()));
       });
 
-      testWidgets('leaves an open bar alone while a sub-editor takes back', (
+      testWidgets('leaves an open clip alone while a sub-editor takes back', (
         tester,
       ) async {
         await tester.pumpWidget(
           buildWidget(
             state: const VideoEditorMainState(
               openSubEditor: SubEditorType.music,
-              isMarkerMode: true,
             ),
           ),
         );
+        clipEditorBloc
+          ..add(ClipEditorInitialized([_clip]))
+          ..add(const ClipEditorEditingToggled());
+        await tester.runAsync(pumpEventQueue);
+        expect(clipEditorBloc.state.isEditing, isTrue);
 
         await tester.binding.handlePopRoute();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.runAsync(pumpEventQueue);
 
-        verifyNever(
-          () =>
-              mockBloc.add(const VideoEditorMarkerModeChanged(isActive: false)),
-        );
+        expect(clipEditorBloc.state.isEditing, isTrue);
         verifyNever(() => mockGoRouter.pop<Object?>(any()));
       });
     });

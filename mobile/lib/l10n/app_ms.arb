@@ -5222,6 +5222,7 @@
   "videoEditorEffectCategoryIntro": "Intro",
   "videoEditorEffectCategoryOutro": "Outro",
   "videoEditorEffectCategoryFavorites": "Kegemaran",
+  "videoEditorEffectCategoryOnVideo": "Dalam video ini",
   "videoEditorEffectCategoryRecent": "Terkini",
   "videoEditorEffectAddToFavorites": "Tambah {effect} ke kegemaran",
   "videoEditorEffectRemoveFromFavorites": "Buang {effect} daripada kegemaran",
@@ -6348,8 +6349,7 @@
   "videoEditorDrawToolRainbowSemanticLabel": "Alat pelangi",
   "videoEditorDrawToolCalligraphySemanticLabel": "Alat kaligrafi",
   "videoEditorTimelineLabel": "Garis masa",
-  "videoEditorShowTimelineSemanticLabel": "Tunjuk garis masa",
-  "videoEditorHideTimelineSemanticLabel": "Sembunyikan garis masa",
+  "videoEditorVideoLabel": "Video",
   "videoEditorFeedPreviewContent": "Elakkan meletakkan kandungan di belakang kawasan ini.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
   "videoEditorAnimatedStickerDownloadFailed": "Kami tidak dapat memuat turun animasi untuk {names}.",
@@ -7189,7 +7189,7 @@
   "videoEditorRemoveTimelineMarkerSemanticLabel": "Alih keluar penanda garis masa",
   "videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": "Alih keluar penanda pada kepala main",
   "@videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": {
-    "description": "Semantic label for the marker-mode bottom-bar delete button, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
+    "description": "Semantic label for the marker button in the timeline dock while the playhead sits on a marker, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
   },
   "videoEditorDeleteTimelineMarkerTitle": "Padam penanda?",
   "videoEditorDeleteTimelineMarkerSubtitle": "Ini mengalih keluar penanda daripada garis masa. Suntingan anda kekal utuh.",

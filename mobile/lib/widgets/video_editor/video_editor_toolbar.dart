@@ -4,6 +4,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_glass_icon_button.dart';
 
 /// Reusable top bar for video editor sub-editors.
 ///
@@ -22,6 +23,7 @@ class VideoEditorToolbar extends StatelessWidget {
     this.closeIcon = DivineIconName.x,
     this.doneIcon = DivineIconName.check,
     this.closeType = DivineIconButtonType.ghostSecondary,
+    this.isCloseOnGlass = false,
     this.center,
     this.secondaryTrailing,
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -44,6 +46,10 @@ class VideoEditorToolbar extends StatelessWidget {
 
   /// Visual style of the close button. Defaults to [DivineIconButtonType.ghostSecondary].
   final DivineIconButtonType closeType;
+
+  /// Whether the close button lies on the main editor's glass, in place of
+  /// [closeType].
+  final bool isCloseOnGlass;
 
   /// Accessibility label for the close button.
   final String closeSemanticLabel;
@@ -72,13 +78,19 @@ class VideoEditorToolbar extends StatelessWidget {
           children: [
             Hero(
               tag: VideoEditorConstants.heroToolbarLeadingId,
-              child: DivineIconButton(
-                icon: closeIcon,
-                semanticLabel: closeSemanticLabel,
-                size: .small,
-                type: closeType,
-                onPressed: onClose,
-              ),
+              child: isCloseOnGlass
+                  ? VideoEditorGlassIconButton(
+                      icon: closeIcon,
+                      semanticLabel: closeSemanticLabel,
+                      onPressed: onClose,
+                    )
+                  : DivineIconButton(
+                      icon: closeIcon,
+                      semanticLabel: closeSemanticLabel,
+                      size: .small,
+                      type: closeType,
+                      onPressed: onClose,
+                    ),
             ),
             ?center,
             if (secondaryTrailing != null)

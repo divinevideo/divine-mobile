@@ -11191,6 +11191,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'پسندیدہ';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'اس ویڈیو میں';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'حالیہ';
 
   @override
@@ -14117,10 +14120,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTimelineLabel => 'ٹائم لائن';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'ٹائم لائن دکھائیں';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'ٹائم لائن چھپائیں';
+  String get videoEditorVideoLabel => 'ویڈیو';
 
   @override
   String get videoEditorFeedPreviewContent =>

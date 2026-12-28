@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/picker_search/video_editor_picker_search_cubit.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
@@ -79,6 +81,9 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
       (VideoEditorEffectsCubit c) => c.state.showsSettings,
     );
     final shortcuts = context.select((EffectShortcutsCubit c) => c.state);
+    final appliedTypes = context.select(
+      (VideoEditorEffectsCubit c) => c.state.appliedTypes,
+    );
     // Above the transition, so a search outlasts a pick's settings.
     return BlocProvider(
       create: (_) => VideoEditorPickerSearchCubit<EditorEffectType>(),
@@ -87,13 +92,18 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
         settings: const VideoEditorEffectSettingsPanel(),
         picker: VideoEditorCategoryPicker<Object, EditorEffectType>(
           sections: {
+            if (appliedTypes.isNotEmpty)
+              EffectShortcutSection.onVideo: appliedTypes,
             if (shortcuts.recent.isNotEmpty)
               EffectShortcutSection.recent: shortcuts.recent,
             if (shortcuts.favorites.isNotEmpty)
               EffectShortcutSection.favorites: shortcuts.favorites,
             ..._sections,
           },
-          sectionsWithoutTab: const {EffectShortcutSection.recent},
+          sectionsWithoutTab: const {
+            EffectShortcutSection.onVideo,
+            EffectShortcutSection.recent,
+          },
           singleRowSections: const {EffectShortcutSection.recent},
           categoryLabel: _sectionLabel,
           initialCategory: selectedType?.category,
@@ -103,6 +113,10 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
             isSelected: isSelected,
             thumbnailPath: thumbnailPath,
           ),
+          sectionTileBuilders: {
+            EffectShortcutSection.onVideo: (context, type) =>
+                _AppliedEffectItem(type: type, thumbnailPath: thumbnailPath),
+          },
           search: VideoEditorCategoryPickerSearch(
             entries: _searchEntries(context),
             hintText: context.l10n.videoEditorEffectSearchHint,
@@ -129,6 +143,11 @@ List<LocalSearchEntry<EditorEffectType>> _searchEntries(
 
 /// The sections of the effects picker before its categories.
 enum EffectShortcutSection {
+  /// The effects on the video, which a tap switches off and on again. Shown,
+  /// like [recent] without a tab of its own, while there is one and the editor
+  /// adds a new effect.
+  onVideo,
+
   /// One row of the effects used last, the latest first. Shown once there is
   /// one, under the tab of the section after it: the [favorites], or the
   /// first category while there are none.
@@ -151,11 +170,114 @@ class _EffectItem extends StatelessWidget {
     required this.thumbnailPath,
   });
 
+  final EditorEffectType type;
+  final bool isSelected;
+  final String? thumbnailPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final isFavorite = context.select(
+      (EffectShortcutsCubit cubit) => cubit.state.isFavorite(type),
+    );
+    return FavoritePickerTile(
+      label: videoEffectLabel(context, type),
+      isSelected: isSelected,
+      isFavorite: isFavorite,
+      onTap: () => context.read<VideoEditorEffectsCubit>().selectType(type),
+      toggle: () => context.read<EffectShortcutsCubit>().toggleFavorite(type),
+      preview: _EffectTilePreview(type: type, thumbnailPath: thumbnailPath),
+    );
+  }
+}
+
+/// An effect on the video: checked while it is on, dimmed once it is switched
+/// off.
+class _AppliedEffectItem extends StatelessWidget {
+  const _AppliedEffectItem({required this.type, required this.thumbnailPath});
+
+  final EditorEffectType type;
+  final String? thumbnailPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final isOn = context.select(
+      (VideoEditorEffectsCubit cubit) =>
+          !cubit.state.switchedOff.contains(type),
+    );
+    return Stack(
+      fit: .expand,
+      children: [
+        VideoEditorCategoryPickerTile(
+          label: videoEffectLabel(context, type),
+          isSelected: isOn,
+          onTap: () =>
+              context.read<VideoEditorEffectsCubit>().toggleApplied(type),
+          preview: AnimatedOpacity(
+            opacity: isOn ? 1 : 0.35,
+            duration: const Duration(milliseconds: 150).autoReduceMotion(
+              context,
+            ),
+            child: _EffectTilePreview(
+              type: type,
+              thumbnailPath: thumbnailPath,
+            ),
+          ),
+        ),
+        if (isOn) const _CheckBadge(),
+      ],
+    );
+  }
+}
+
+/// The check on the preview of an effect that is on, where the favourites have
+/// their star.
+class _CheckBadge extends StatelessWidget {
+  const _CheckBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    // The tile tells screen readers that it is selected.
+    return const IgnorePointer(
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: .topCenter,
+          child: SizedBox.square(
+            dimension: VideoEditorCategoryPickerTile.previewSize,
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Padding(
+                padding: .all(5),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: VineTheme.vineGreen,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Padding(
+                    padding: .all(2),
+                    child: DivineIcon(
+                      icon: .check,
+                      size: 12,
+                      color: VineTheme.onPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The frame of the video at [thumbnailPath] with the effect [type] on it.
+class _EffectTilePreview extends StatelessWidget {
+  const _EffectTilePreview({required this.type, required this.thumbnailPath});
+
   /// A playhead that never moves, so each tile shows a still.
   static final ValueListenable<Duration> _still = ValueNotifier(Duration.zero);
 
   final EditorEffectType type;
-  final bool isSelected;
   final String? thumbnailPath;
 
   @override
@@ -171,51 +293,38 @@ class _EffectItem extends StatelessWidget {
       (VideoEditorEffectsCubit cubit) =>
           cubit.state.emojiImages[EffectEmojiSetting.defaultEmoji],
     );
-    final isFavorite = context.select(
-      (EffectShortcutsCubit cubit) => cubit.state.isFavorite(type),
-    );
-    final label = videoEffectLabel(context, type);
-    return FavoritePickerTile(
-      label: label,
-      isSelected: isSelected,
-      isFavorite: isFavorite,
-      onTap: () => context.read<VideoEditorEffectsCubit>().selectType(type),
-      toggle: () => context.read<EffectShortcutsCubit>().toggleFavorite(type),
-      preview: path == null || path.isEmpty
-          ? const SizedBox.expand()
-          : type == EditorEffectType.echo
-          ? _EchoThumbnail(path: path)
-          : type == EditorEffectType.stutter
-          ? StutterTile(path: path)
-          : type == EditorEffectType.handheldSway
-          ? HandheldSwayTile(path: path)
-          : type == EditorEffectType.slowZoom
-          ? SlowZoomTile(path: path)
-          : type == EditorEffectType.rainbowCycle
-          ? RainbowCycleTile(path: path)
-          : type.isIntroOutro
-          ? IntroOutroTile(path: path, type: type)
-          : type == EditorEffectType.emojiRain && emojiPicture == null
-          ? _Thumbnail(path: path)
-          : switch (shaderTileOf(type, dateStamp: dateStamp)) {
-              final tile? => _ShaderThumbnail(
-                path: path,
-                tile: tile,
-                texture: shaderTileTextureOf(type),
-                picture: type == EditorEffectType.emojiRain
-                    ? emojiPicture
-                    : null,
-              ),
-              null => VideoEffectPreview(
-                effects: [
-                  if (type.builtIn case final builtIn?)
-                    VideoEffect(type: builtIn),
-                ],
-                position: _still,
-                child: _Thumbnail(path: path),
-              ),
-            },
-    );
+    return path == null || path.isEmpty
+        ? const SizedBox.expand()
+        : type == EditorEffectType.echo
+        ? _EchoThumbnail(path: path)
+        : type == EditorEffectType.stutter
+        ? StutterTile(path: path)
+        : type == EditorEffectType.handheldSway
+        ? HandheldSwayTile(path: path)
+        : type == EditorEffectType.slowZoom
+        ? SlowZoomTile(path: path)
+        : type == EditorEffectType.rainbowCycle
+        ? RainbowCycleTile(path: path)
+        : type.isIntroOutro
+        ? IntroOutroTile(path: path, type: type)
+        : type == EditorEffectType.emojiRain && emojiPicture == null
+        ? _Thumbnail(path: path)
+        : switch (shaderTileOf(type, dateStamp: dateStamp)) {
+            final tile? => _ShaderThumbnail(
+              path: path,
+              tile: tile,
+              texture: shaderTileTextureOf(type),
+              picture: type == EditorEffectType.emojiRain ? emojiPicture : null,
+            ),
+            null => VideoEffectPreview(
+              effects: [
+                if (type.builtIn case final builtIn?)
+                  VideoEffect(type: builtIn),
+              ],
+              position: _still,
+              child: _Thumbnail(path: path),
+            ),
+          };
   }
 }
 
@@ -2589,6 +2698,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
 /// The localized name of the picker section [section]: an
 /// [EffectShortcutSection] or an [EditorEffectCategory].
 String _sectionLabel(BuildContext context, Object section) => switch (section) {
+  EffectShortcutSection.onVideo =>
+    context.l10n.videoEditorEffectCategoryOnVideo,
   EffectShortcutSection.recent => context.l10n.videoEditorEffectCategoryRecent,
   EffectShortcutSection.favorites =>
     context.l10n.videoEditorEffectCategoryFavorites,

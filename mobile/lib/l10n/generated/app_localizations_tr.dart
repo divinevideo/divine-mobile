@@ -11108,6 +11108,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favoriler';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'Bu videoda';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Son kullanılanlar';
 
   @override
@@ -14027,10 +14030,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Zaman çizelgesi';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Zaman çizelgesini göster';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Zaman çizelgesini gizle';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

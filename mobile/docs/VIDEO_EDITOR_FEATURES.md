@@ -35,6 +35,11 @@ Together is not offered to accounts that cannot use direct messages. A question-
 
 The editor also opens from the drafts tab and from the in-app clip library (with one or more clips selected). Editing an already-published video opens the post details screen and its cover editor, not the timeline.
 
+The editor has two views, and opens in the one it was left in:
+
+- **The video,** at full width, with a dock at the foot for the library, text, effects, stickers and the timeline. A tap on the video plays and pauses it. A text, sticker or other layer dragged into the trash at the foot is deleted.
+- **The timeline,** where the dock offers Add (the sheet with every tool), Split, Marker and the tool last picked under Add, and Video leads back. In a 60s Series, Cut here takes the place of Split and of the last tool; a stop-motion video has neither Split nor Marker. On a wide landscape screen the timeline sits beside the video and is always open.
+
 Reusing what is already there:
 
 - **Remix** (in a video's info sheet) and **Add to clips** (in the share sheet) save a published video as a clip; **Add to clips** is also offered on a video file received in a direct message. Remix then opens the clip library, not the editor. For a published video both are offered unless the creator declined for that video ("Allow others to use this video"). A creator can also decline for the whole account ("Let people remix my videos"); that is only checked on the tap, which then refuses. Creators need no consent for their own videos, but the check that a video was shot with the Divine camera applies to those too. Android and iOS only; the other native platforms take in verified archived Vines alone, and the web offers only Remix, which points to the app. The rules are in [`CLIP_LIBRARY.md`](CLIP_LIBRARY.md#how-clips-get-in).
@@ -130,7 +135,7 @@ Timeline:
 - Pinch to zoom, from 1 to 600 pixels per second (2400 for stop motion).
 - Dragging the playhead past either end wraps around to the other, so the loop restart can be scrubbed across.
 - Clip and overlay actions appear as labelled tiles in a bar at the bottom of the timeline.
-- Markers at the playhead; they move with clip edits. Not offered in a stop-motion video.
+- Markers: the dock's button sets one at the playhead, or removes the one the playhead is on. They move with clip edits. Not offered in a stop-motion video.
 - Undo and redo.
 - Overlay items snap to clip edges, markers, the playhead and the start and end of other overlay items, with haptic feedback. Clip trims snap to the playhead.
 - The preview plays past 6.3 s with its effects, while the export stops there. An effect whose window crosses that point, such as an outro, ends where the export stops.

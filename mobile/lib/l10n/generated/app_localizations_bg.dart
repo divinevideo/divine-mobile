@@ -11278,6 +11278,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Любими';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'В това видео';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Скорошни';
 
   @override
@@ -14226,12 +14229,7 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Времева линия';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel =>
-      'Показване на времевата линия';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel =>
-      'Скриване на времевата линия';
+  String get videoEditorVideoLabel => 'Видео';
 
   @override
   String get videoEditorFeedPreviewContent =>

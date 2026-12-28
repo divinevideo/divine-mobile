@@ -11419,6 +11419,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favorite';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'În acest videoclip';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Recente';
 
   @override
@@ -14372,10 +14375,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Cronologie';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Afișează cronologia';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Ascunde cronologia';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

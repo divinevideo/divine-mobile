@@ -49,6 +49,7 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
     this.initialCategory,
     this.sectionsWithoutTab = const {},
     this.singleRowSections = const {},
+    this.sectionTileBuilders = const {},
     this.search,
     super.key,
   });
@@ -90,6 +91,11 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
 
   /// Sections that show only as many of their first items as fit in one row.
   final Set<C> singleRowSections;
+
+  /// The tiles of the sections whose items do something else there than get
+  /// picked, in place of [tileBuilder]'s.
+  final Map<C, Widget Function(BuildContext context, T item)>
+  sectionTileBuilders;
 
   /// The picker's local search, or null for a picker that cannot be
   /// searched.
@@ -545,6 +551,10 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
                           itemCount: _layout.itemCountOf(index),
                           itemBuilder: (context, itemIndex) {
                             final item = picker.sections[category]![itemIndex];
+                            if (picker.sectionTileBuilders[category]
+                                case final builder?) {
+                              return builder(context, item);
+                            }
                             final isSelected = picker.isSelected(item);
                             return Listener(
                               onPointerDown: (_) => _touchedSection = category,

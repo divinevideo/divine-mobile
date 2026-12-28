@@ -226,24 +226,14 @@ class VideoEditorReorderingChanged extends VideoEditorMainEvent {
   List<Object?> get props => [isReordering];
 }
 
-/// Leaves quick editing for the full timeline for this editor session.
+/// Leaves the start view for the full timeline.
 class VideoEditorTimelineOpened extends VideoEditorMainEvent {
   const VideoEditorTimelineOpened();
 }
 
-/// Triggered when the timeline visibility should be toggled.
-class VideoEditorTimelineVisibilityToggled extends VideoEditorMainEvent {
-  const VideoEditorTimelineVisibilityToggled();
-}
-
-/// Enters or exits marker-placement mode.
-class VideoEditorMarkerModeChanged extends VideoEditorMainEvent {
-  const VideoEditorMarkerModeChanged({required this.isActive});
-
-  final bool isActive;
-
-  @override
-  List<Object?> get props => [isActive];
+/// Closes the timeline, ends its modes and returns to the start view.
+class VideoEditorTimelineClosed extends VideoEditorMainEvent {
+  const VideoEditorTimelineClosed();
 }
 
 /// Enters or exits the mode that places a layer's custom slide point.

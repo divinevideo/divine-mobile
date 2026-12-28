@@ -11189,6 +11189,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Kegemaran';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'Dalam video ini';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Terkini';
 
   @override
@@ -14120,10 +14123,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Garis masa';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Tunjuk garis masa';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Sembunyikan garis masa';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

@@ -11239,6 +11239,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favorieten';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'In deze video';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Recent';
 
   @override
@@ -14172,10 +14175,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Tijdlijn';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Tijdlijn tonen';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Tijdlijn verbergen';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

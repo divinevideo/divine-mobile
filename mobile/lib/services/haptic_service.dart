@@ -1,6 +1,7 @@
 // ABOUTME: Centralized haptic feedback service.
 // ABOUTME: Single place to change haptic feedback types across the app.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// Centralized service for triggering haptic feedback.
@@ -14,6 +15,9 @@ import 'package:flutter/services.dart';
 /// core method it delegates to.
 abstract class HapticService {
   // -- Core methods (control intensity) --
+
+  /// The lightest haptic feedback, for steps that follow each other quickly.
+  static Future<void> selectionTick() => HapticFeedback.selectionClick();
 
   /// Light haptic feedback for standard interactions.
   static Future<void> lightImpact() => HapticFeedback.lightImpact();
@@ -29,7 +33,9 @@ abstract class HapticService {
   static Future<void> recordingFeedback() => lightImpact();
 
   /// Haptic feedback when a layer snaps to a helper line.
-  static Future<void> snapFeedback() => lightImpact();
+  ///
+  /// A drag can cross several lines in a row, so each is only a tick.
+  static Future<void> snapFeedback() => selectionTick();
 
   /// Haptic feedback when a press-and-hold or a pinch enters immersive viewing.
   ///
@@ -40,6 +46,11 @@ abstract class HapticService {
   /// Haptic feedback when entering a destructive zone.
   ///
   /// Triggered when dragging a layer or clip over a delete/remove area
-  /// to warn the user about the pending destructive action.
-  static Future<void> destructiveZoneFeedback() => heavyImpact();
+  /// to warn the user about the pending destructive action. Android plays a
+  /// long press: its heavy impact is a context click, which some phones play
+  /// weaker than a light impact.
+  static Future<void> destructiveZoneFeedback() =>
+      defaultTargetPlatform == TargetPlatform.android
+      ? HapticFeedback.vibrate()
+      : heavyImpact();
 }

@@ -7,6 +7,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/video_editor/video_audio_editor_timing_screen.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_selection_bottom_sheet.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_glass.dart';
 
 /// Audio chip widget for selecting and displaying audio in video recording/editing.
 ///
@@ -113,15 +114,75 @@ class VideoEditorAudioChipButton extends StatelessWidget {
   const VideoEditorAudioChipButton({
     required this.selectedSound,
     required this.onTap,
+    this.isOnGlass = false,
     super.key,
   });
 
   final AudioEvent? selectedSound;
   final VoidCallback onTap;
 
+  /// Whether the chip lies on the main editor's glass.
+  final bool isOnGlass;
+
   @override
   Widget build(BuildContext context) {
     final hasSelectedSound = selectedSound != null;
+    final chip = _AudioChipSurface(
+      isOnGlass: isOnGlass,
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: .min,
+        mainAxisAlignment: .center,
+        children: [
+          const _AudioBars(),
+          Flexible(
+            child: Padding(
+              padding: const .symmetric(horizontal: 8),
+              child: hasSelectedSound
+                  ? Text.rich(
+                      TextSpan(
+                        style: VineTheme.labelLargeFont(
+                          color: VineTheme.whiteText,
+                        ),
+                        children: [
+                          TextSpan(
+                            text:
+                                selectedSound?.title ??
+                                context.l10n.videoEditorAudioUntitled,
+                          ),
+                          if (selectedSound?.sourceForDisplay
+                              case final source?) ...[
+                            const TextSpan(text: ' ∙ '),
+                            TextSpan(
+                              text: source,
+                              style: VineTheme.bodyMediumFont(
+                                color: VineTheme.whiteText,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      textAlign: .center,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                    )
+                  : Text(
+                      context.l10n.videoEditorAudioAddAudio,
+                      maxLines: 1,
+                      overflow: .ellipsis,
+                      textAlign: .center,
+                      style:
+                          (isOnGlass
+                          ? VineTheme.labelLargeFont
+                          : VineTheme.titleMediumFont)(
+                            color: VineTheme.whiteText,
+                          ),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
 
     return Hero(
       tag: VideoEditorConstants.heroAudioChipId,
@@ -135,71 +196,54 @@ class VideoEditorAudioChipButton extends StatelessWidget {
             // a button before. The label stays with the text inside, which is
             // what already carries the sound's title.
             button: true,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: .circular(16),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 40),
-                padding: const .fromLTRB(16, 8, 8, 8),
-                decoration: ShapeDecoration(
-                  color: VineTheme.scrim15,
-                  shape: RoundedRectangleBorder(borderRadius: .circular(16)),
-                ),
-                child: Row(
-                  mainAxisSize: .min,
-                  mainAxisAlignment: .center,
-                  children: [
-                    const _AudioBars(),
-                    Flexible(
-                      child: Padding(
-                        padding: const .symmetric(horizontal: 8),
-                        child: hasSelectedSound
-                            ? Text.rich(
-                                TextSpan(
-                                  style: VineTheme.labelLargeFont(
-                                    color: VineTheme.whiteText,
-                                  ),
-                                  children: [
-                                    TextSpan(
-                                      text:
-                                          selectedSound?.title ??
-                                          context.l10n.videoEditorAudioUntitled,
-                                    ),
-                                    if (selectedSound?.sourceForDisplay
-                                        case final source?) ...[
-                                      const TextSpan(text: ' ∙ '),
-                                      TextSpan(
-                                        text: source,
-                                        style: VineTheme.bodyMediumFont(
-                                          color: VineTheme.whiteText,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                textAlign: .center,
-                                maxLines: 1,
-                                overflow: .ellipsis,
-                              )
-                            : Text(
-                                context.l10n.videoEditorAudioAddAudio,
-                                maxLines: 1,
-                                overflow: .ellipsis,
-                                textAlign: .center,
-                                style: VineTheme.titleMediumFont(
-                                  color: VineTheme.whiteText,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            child: chip,
           ),
         ),
       ),
     );
+  }
+}
+
+/// What the chip lies on, which takes the tap.
+class _AudioChipSurface extends StatelessWidget {
+  const _AudioChipSurface({
+    required this.isOnGlass,
+    required this.onTap,
+    required this.child,
+  });
+
+  static const _radius = 16.0;
+
+  final bool isOnGlass;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      padding: const .fromLTRB(16, 8, 8, 8),
+      decoration: isOnGlass
+          ? null
+          : ShapeDecoration(
+              color: VineTheme.scrim15,
+              shape: RoundedRectangleBorder(borderRadius: .circular(_radius)),
+            ),
+      child: child,
+    );
+    return isOnGlass
+        ? VideoEditorGlass(
+            child: InkWell(
+              onTap: onTap,
+              customBorder: const StadiumBorder(),
+              child: content,
+            ),
+          )
+        : InkWell(
+            onTap: onTap,
+            borderRadius: .circular(_radius),
+            child: content,
+          );
   }
 }
 

@@ -11,6 +11,7 @@ import 'package:models/models.dart' as model;
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
+import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
@@ -18,6 +19,7 @@ import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.d
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/video_editor_tool.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_actions_sheet.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_loop_repair_listener.dart';
@@ -25,6 +27,9 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
 import '../../../../helpers/video_editor/loop_repair.dart';
+
+class _LastTool extends MockCubit<VideoEditorTool>
+    implements LastEditorToolCubit {}
 
 class _Editor extends Mock implements ProImageEditorState {
   @override
@@ -47,6 +52,7 @@ void main() {
       LoopRepairInput(clips: const [], revision: 'fallback'),
     );
     registerFallbackValue(const VideoEditorAuditionEnded());
+    registerFallbackValue(VideoEditorTool.audio);
     registerFallbackValue(const LoopRepairResult(status: .noMatch));
   });
   group('LoopRepairResultListener interactions', () {
@@ -100,6 +106,8 @@ void main() {
             initialState: const VideoEditorMainState(isPlayerReady: true),
           );
           final overlays = TimelineOverlayBloc();
+          final lastTool = _LastTool();
+          when(() => lastTool.toolPicked(any())).thenAnswer((_) async {});
           final editor = _Editor();
           final stateManager = StateManager(
             onStateHistoryChange: () {},
@@ -211,6 +219,7 @@ void main() {
                       BlocProvider.value(value: cubit),
                       BlocProvider<VideoEditorDrawBloc>.value(value: draw),
                       BlocProvider<VideoEditorTuneBloc>.value(value: tune),
+                      BlocProvider<LastEditorToolCubit>.value(value: lastTool),
                       // The actions sheet hands the filter bloc on to its route.
                       BlocProvider<VideoEditorFilterBloc>(
                         create: (_) => VideoEditorFilterBloc(),

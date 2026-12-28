@@ -72,15 +72,15 @@ class TimelineOverlayBloc
 
   /// A playhead within this distance of a marker counts as "on" that marker.
   ///
-  /// Shared with the marker-mode controls so the UI's add/delete affordance
-  /// matches the dedup/removal behaviour here.
+  /// Shared with the dock's marker button, so what it offers matches the
+  /// dedup/removal behaviour here.
   static const markerMatchTolerance = Duration(milliseconds: 50);
 
   /// Index of the marker within [markerMatchTolerance] of [position], or `-1`
   /// when the playhead is not on any marker.
   ///
   /// The single source of truth for "is the playhead on a marker" — used by
-  /// add dedup and removal here and by the marker-mode add/delete gating.
+  /// add dedup and removal here and by the dock's marker button.
   static int markerIndexAt(List<Duration> markers, Duration position) {
     return markers.indexWhere(
       (marker) => (marker - position).abs() <= markerMatchTolerance,

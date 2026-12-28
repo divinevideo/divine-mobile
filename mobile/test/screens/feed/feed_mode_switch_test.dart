@@ -171,6 +171,17 @@ void main() {
         expect(tester.getSize(headerRow).height, kMinInteractiveDimension);
       });
 
+      testWidgets('shows the label where the live feed has it in preview '
+          'mode', (tester) async {
+        await pumpDefault(tester);
+        final live = tester.getRect(find.text(l10n.feedModeForYou));
+
+        await tester.pumpWidget(createTestWidget(isPreviewMode: true));
+        await tester.pump();
+
+        expect(tester.getRect(find.text(l10n.feedModeForYou)), live);
+      });
+
       testWidgets('does not reserve a tap target in preview mode', (
         tester,
       ) async {

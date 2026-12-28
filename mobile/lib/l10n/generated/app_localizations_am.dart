@@ -10945,6 +10945,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'ተወዳጆች';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'በዚህ ቪዲዮ ላይ';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'የቅርብ ጊዜ';
 
   @override
@@ -13807,10 +13810,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTimelineLabel => 'የጊዜ መስመር';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'የጊዜ መስመር አሳይ';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'የጊዜ መስመርን ደብቅ';
+  String get videoEditorVideoLabel => 'ቪዲዮ';
 
   @override
   String get videoEditorFeedPreviewContent =>

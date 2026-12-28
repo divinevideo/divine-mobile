@@ -605,6 +605,51 @@ void main() {
       });
     });
 
+    group('the effects on the video', () {
+      const vhs = EditorEffectType.builtIn(VideoEffectType.vhs);
+      final title = find.text(l10n.videoEditorEffectCategoryOnVideo);
+
+      Finder checks() => find.byWidgetPredicate(
+        (widget) => widget is DivineIcon && widget.icon == .check,
+      );
+
+      testWidgets('are not listed while there is none', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+
+        expect(title, findsNothing);
+      });
+
+      testWidgets('lead the list, and a tap switches one off and on again', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        cubit
+          ..syncApplied([
+            for (final id in ['a', 'b'])
+              EditorVideoEffect.of(id: id, type: vhs, intensity: 1),
+          ])
+          ..startEditing();
+        await tester.pumpWidget(buildWidget());
+
+        expect(title, findsOneWidget);
+        // Two of a kind are one tile, before the one in its category.
+        expect(checks(), findsOneWidget);
+        final onVideo = tile(l10n.videoEditorEffectVhs).first;
+
+        await tester.tap(onVideo);
+        await tester.pumpAndSettle();
+        expect(cubit.state.switchedOff, {vhs});
+        expect(cubit.state.selectedType, isNull);
+        expect(checks(), findsNothing);
+
+        await tester.tap(onVideo);
+        await tester.pumpAndSettle();
+        expect(cubit.state.switchedOff, isEmpty);
+        expect(checks(), findsOneWidget);
+      });
+    });
+
     group('favorites and recent effects', () {
       const vhs = EditorEffectType.builtIn(VideoEffectType.vhs);
 

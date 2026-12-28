@@ -10684,6 +10684,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'お気に入り';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'この動画で使用中';
+
+  @override
   String get videoEditorEffectCategoryRecent => '最近使ったもの';
 
   @override
@@ -13493,10 +13496,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTimelineLabel => 'タイムライン';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'タイムラインを表示';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'タイムラインを非表示';
+  String get videoEditorVideoLabel => '動画';
 
   @override
   String get videoEditorFeedPreviewContent => 'これらのエリアの後ろにコンテンツを配置しないでください。';
