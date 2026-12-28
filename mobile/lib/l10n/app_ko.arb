@@ -4069,6 +4069,8 @@
   "supporterTermsOfUse": "이용약관",
   "supporterAutoRenewNoticeAppStore": "플랜은 해지할 때까지 표시된 가격으로 자동 갱신돼요. 다음 갱신 최소 24시간 전까지 App Store 구독 설정에서 언제든지 해지할 수 있어요.",
   "supporterAutoRenewNoticeGooglePlay": "플랜은 해지할 때까지 표시된 가격으로 자동 갱신돼요. 다음 갱신 최소 24시간 전까지 Google Play 구독 설정에서 언제든지 해지할 수 있어요.",
+  "supporterConfirmationUpgradeNoticeAppStore": "서포터 멤버십에는 Divine Confirmation이 포함돼요. 서포터가 된 후에는 이중 결제를 피하려면 App Store 설정에서 별도로 가입한 Divine Confirmation 구독을 취소하세요.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "서포터 멤버십에는 Divine Confirmation이 포함돼요. 서포터가 된 후에는 이중 결제를 피하려면 Google Play 설정에서 별도로 가입한 Divine Confirmation 구독을 취소하세요.",
   "supporterDismissError": "오류 닫기",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -6067,6 +6069,11 @@
   "verifyHowItWorksOtherSide": "네 트위터 계정이 확인해줘: “맞아, 그 Divine 프로필은 내 거야.”",
   "verifyHowItWorksBothSides": "우리가 양쪽을 다 확인해. 맞으면 인증 완료. 위조는 못 해 — 이름과 사진은 베낄 수 있어도 네 진짜 계정에서 글을 올릴 수는 없거든.",
   "verifyHowItWorksOwnership": "연결은 네 Nostr 신원에 저장되니까 여기서 언제든 지울 수 있어.",
+  "verifyConfirmationHeroBody": "프로필에서 연결된 계정을 보여 주는 확인 체크 표시를 받을 수 있어요. 각 계정에 로그인해서 연결할 수 있어요.",
+  "verifyConfirmationIncludedTitle": "포함된 기능",
+  "verifyConfirmationIncludedCheckmark": "프로필 확인 체크 표시",
+  "verifyConfirmationIncludedSignIn": "로그인으로 계정 연결",
+  "verifyGetConfirmation": "Divine Confirmation 이용하기",
   "generalSettingsSectionIdentity": "신원",
   "libraryFilterAll": "전체",
   "libraryFilterArchive": "보관함",

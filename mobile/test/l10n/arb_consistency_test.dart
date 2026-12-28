@@ -735,9 +735,6 @@ const _knownUntranslatedDebt = <String>{
   'verifyErrorConfirmationUnavailable',
   'verifyErrorConfirmationPending',
   'verifyConfirmationTitle',
-  'verifyConfirmationHeroBody',
-  'verifyConfirmationIncludedTitle',
-  'verifyConfirmationIncludedSignIn',
   'verifyConfirmationStoreOnly',
   'verifyConfirmationCardTitle',
   'connectedAccountsTitle',
@@ -748,7 +745,6 @@ const _knownUntranslatedDebt = <String>{
   'connectedSignInUnavailable',
   'connectedProfessionalOnly',
   'verifyConfirmationCardBody',
-  'verifyGetConfirmation',
   'verifyProofAlwaysAvailable',
   'verifyConfirmationSheetTitle',
   'verifyConfirmationSheetSubtitle',
@@ -1100,11 +1096,6 @@ const _knownUntranslatedDebt = <String>{
   'videoDetailBlockedAuthorTitle',
   'videoDetailBlockedAuthorBody',
   'videoDetailBlockedAuthorViewProfile',
-  // Divine Confirmation profile checkmark, sheet, and Supporter upgrade notice
-  // (#8278, #9298); translations in the next pass.
-  'verifyConfirmationIncludedCheckmark',
-  'supporterConfirmationUpgradeNoticeAppStore',
-  'supporterConfirmationUpgradeNoticeGooglePlay',
 };
 
 const _profileBadgeSheetKeys = <String>{

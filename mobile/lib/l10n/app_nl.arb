@@ -4516,6 +4516,8 @@
   "supporterTermsOfUse": "Gebruiksvoorwaarden",
   "supporterAutoRenewNoticeAppStore": "Abonnementen worden automatisch verlengd tegen de getoonde prijs totdat je opzegt. Je kunt altijd opzeggen via je abonnementsinstellingen in de App Store, minstens 24 uur voor de volgende verlenging.",
   "supporterAutoRenewNoticeGooglePlay": "Abonnementen worden automatisch verlengd tegen de getoonde prijs totdat je opzegt. Je kunt altijd opzeggen via je abonnementsinstellingen in Google Play, minstens 24 uur voor de volgende verlenging.",
+  "supporterConfirmationUpgradeNoticeAppStore": "Bij je Supporter-abonnement zit Divine Confirmation inbegrepen. Zeg na je overstap naar Supporter je aparte abonnement op Divine Confirmation op in de instellingen van App Store, zodat je niet voor beide betaalt.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Bij je Supporter-abonnement zit Divine Confirmation inbegrepen. Zeg na je overstap naar Supporter je aparte abonnement op Divine Confirmation op in de instellingen van Google Play, zodat je niet voor beide betaalt.",
   "supporterDismissError": "Fout negeren",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -6507,6 +6509,11 @@
   "verifyHowItWorksOtherSide": "Je Twitter-account bevestigt: “Ja, dat Divine-profiel is van mij.”",
   "verifyHowItWorksBothSides": "We checken beide kanten. Komt het overeen, dan ben je geverifieerd. Namaken kan niet: je naam en foto zijn te kopiëren, posten vanaf je echte account niet.",
   "verifyHowItWorksOwnership": "De koppelingen staan op je eigen Nostr-identiteit, dus je haalt ze hier weg wanneer je wilt.",
+  "verifyConfirmationHeroBody": "Krijg een bevestigingsvinkje op je profiel dat je gekoppelde accounts laat zien. Koppel accounts door erop in te loggen.",
+  "verifyConfirmationIncludedTitle": "Wat je krijgt",
+  "verifyConfirmationIncludedCheckmark": "Bevestigingsvinkje op je profiel",
+  "verifyConfirmationIncludedSignIn": "Accounts koppelen door in te loggen",
+  "verifyGetConfirmation": "Neem Divine Confirmation",
   "generalSettingsSectionIdentity": "Identiteit",
   "libraryFilterAll": "Alles",
   "libraryFilterArchive": "Archief",

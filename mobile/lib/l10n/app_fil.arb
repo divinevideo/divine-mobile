@@ -3811,6 +3811,8 @@
   "supporterTermsOfUse": "Terms of Use",
   "supporterAutoRenewNoticeAppStore": "Awtomatikong nire-renew ang mga plan sa ipinakitang presyo hangga't hindi mo kina-cancel. Puwede kang mag-cancel anumang oras sa subscription settings ng App Store, hindi bababa sa 24 oras bago ang susunod na renewal.",
   "supporterAutoRenewNoticeGooglePlay": "Awtomatikong nire-renew ang mga plan sa ipinakitang presyo hangga't hindi mo kina-cancel. Puwede kang mag-cancel anumang oras sa subscription settings ng Google Play, hindi bababa sa 24 oras bago ang susunod na renewal.",
+  "supporterConfirmationUpgradeNoticeAppStore": "Kasama ang Divine Confirmation sa Supporter plan. Kapag Supporter ka na, i-cancel ang hiwalay mong subscription sa Divine Confirmation sa settings ng App Store para hindi ka masingil sa pareho.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Kasama ang Divine Confirmation sa Supporter plan. Kapag Supporter ka na, i-cancel ang hiwalay mong subscription sa Divine Confirmation sa settings ng Google Play para hindi ka masingil sa pareho.",
   "supporterDismissError": "I-dismiss ang error",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -5575,6 +5577,11 @@
   "verifyHowItWorksOtherSide": "Kinukumpirma ng Twitter account mo: “Oo, akin ang Divine profile na 'yan.”",
   "verifyHowItWorksBothSides": "Chine-check namin ang dalawang panig. Kung tugma, verified ka na. Walang makakapeke — makokopya ang pangalan at litrato mo, pero hindi sila makakapag-post mula sa totoong account mo.",
   "verifyHowItWorksOwnership": "Nasa sarili mong Nostr identity ang mga link, kaya matatanggal mo sila dito anumang oras.",
+  "verifyConfirmationHeroBody": "Kumuha ng checkmark sa profile mo na nagpapakita ng mga naka-link na account. Mag-sign in sa mga account mo para i-link ang mga ito.",
+  "verifyConfirmationIncludedTitle": "Ano ang kasama",
+  "verifyConfirmationIncludedCheckmark": "Checkmark ng kumpirmasyon sa profile mo",
+  "verifyConfirmationIncludedSignIn": "Mag-link ng mga account sa pag-sign in",
+  "verifyGetConfirmation": "Kumuha ng Divine Confirmation",
   "generalSettingsSectionIdentity": "Pagkakakilanlan",
   "libraryFilterAll": "Lahat",
   "libraryFilterArchive": "Archive",

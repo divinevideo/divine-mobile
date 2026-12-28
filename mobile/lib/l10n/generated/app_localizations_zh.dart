@@ -16028,11 +16028,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get supporterConfirmationUpgradeNoticeAppStore =>
-      'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your App Store settings so you aren\'t billed for both.';
+      '支持者订阅已包含 Divine Confirmation。成为支持者后，请在 App Store 设置中取消单独的 Divine Confirmation 订阅，以免重复付费。';
 
   @override
   String get supporterConfirmationUpgradeNoticeGooglePlay =>
-      'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your Google Play settings so you aren\'t billed for both.';
+      '支持者订阅已包含 Divine Confirmation。成为支持者后，请在 Google Play 设置中取消单独的 Divine Confirmation 订阅，以免重复付费。';
 
   @override
   String get supporterDismissError => '忽略错误';
@@ -16276,18 +16276,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get verifyConfirmationTitle => 'Divine Confirmation';
 
   @override
-  String get verifyConfirmationHeroBody =>
-      'Get a Confirmed checkmark on your profile that shows your linked accounts, and link accounts by signing in.';
+  String get verifyConfirmationHeroBody => '在你的主页上获得确认标记，展示已关联的账号。登录各个账号即可关联。';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => '包含的功能';
 
   @override
-  String get verifyConfirmationIncludedCheckmark =>
-      'Confirmed checkmark on your profile';
+  String get verifyConfirmationIncludedCheckmark => '主页上的确认标记';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedSignIn => '登录并关联账号';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -16345,7 +16343,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => '获取 Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

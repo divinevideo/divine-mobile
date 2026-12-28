@@ -4509,6 +4509,8 @@
   "supporterTermsOfUse": "利用規約",
   "supporterAutoRenewNoticeAppStore": "プランは解約するまで表示価格で自動更新されます。App Store のサブスクリプション設定から、次回更新の24時間前までにいつでも解約できます。",
   "supporterAutoRenewNoticeGooglePlay": "プランは解約するまで表示価格で自動更新されます。Google Play のサブスクリプション設定から、次回更新の24時間前までにいつでも解約できます。",
+  "supporterConfirmationUpgradeNoticeAppStore": "Divine Confirmationはサポータープランに含まれています。二重に請求されないよう、サポーターになったらApp Storeの設定で、別途契約したDivine Confirmationのサブスクリプションを解約してください。",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Divine Confirmationはサポータープランに含まれています。二重に請求されないよう、サポーターになったらGoogle Playの設定で、別途契約したDivine Confirmationのサブスクリプションを解約してください。",
   "supporterDismissError": "エラーを閉じる",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -6507,6 +6509,11 @@
   "verifyHowItWorksOtherSide": "きみの Twitter アカウントが「はい、その Divine プロフィールは私のものです」と認める。",
   "verifyHowItWorksBothSides": "両方をこちらで照合するよ。一致すれば認証完了。偽装はできない — 名前や写真は真似できても、きみの本物のアカウントから投稿はできないからね。",
   "verifyHowItWorksOwnership": "リンクはきみ自身の Nostr アイデンティティ上にあるから、ここからいつでも外せるよ。",
+  "verifyConfirmationHeroBody": "プロフィールに確認済みのチェックマークがつき、連携済みのアカウントを表示できます。各アカウントにログインして連携できます。",
+  "verifyConfirmationIncludedTitle": "プランに含まれる機能",
+  "verifyConfirmationIncludedCheckmark": "プロフィールの確認済みチェックマーク",
+  "verifyConfirmationIncludedSignIn": "ログインによるアカウント連携",
+  "verifyGetConfirmation": "Divine Confirmationに申し込む",
   "generalSettingsSectionIdentity": "アイデンティティ",
   "libraryFilterAll": "すべて",
   "libraryFilterArchive": "アーカイブ",

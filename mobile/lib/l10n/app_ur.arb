@@ -7594,6 +7594,8 @@
   "supporterTermsOfUse": "استعمال کی شرائط",
   "supporterAutoRenewNoticeAppStore": "پلان منسوخ کیے جانے تک دکھائی گئی قیمت پر خودکار طور پر تجدید ہوتے رہتے ہیں۔ آپ اگلی تجدید سے کم از کم 24 گھنٹے پہلے کسی بھی وقت App Store کی سبسکرپشن سیٹنگز میں منسوخ کر سکتے ہیں۔",
   "supporterAutoRenewNoticeGooglePlay": "پلان منسوخ کیے جانے تک دکھائی گئی قیمت پر خودکار طور پر تجدید ہوتے رہتے ہیں۔ آپ اگلی تجدید سے کم از کم 24 گھنٹے پہلے کسی بھی وقت Google Play کی سبسکرپشن سیٹنگز میں منسوخ کر سکتے ہیں۔",
+  "supporterConfirmationUpgradeNoticeAppStore": "Divine سپورٹر کی رکنیت میں Divine Confirmation شامل ہے۔ سپورٹر بننے کے بعد App Store کی ترتیبات میں اپنی الگ Divine Confirmation سبسکرپشن منسوخ کریں تاکہ آپ کو دونوں کی ادائیگی نہ کرنی پڑے۔",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Divine سپورٹر کی رکنیت میں Divine Confirmation شامل ہے۔ سپورٹر بننے کے بعد Google Play کی ترتیبات میں اپنی الگ Divine Confirmation سبسکرپشن منسوخ کریں تاکہ آپ کو دونوں کی ادائیگی نہ کرنی پڑے۔",
   "supporterDismissError": "خرابی ہٹائیں",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -7761,6 +7763,11 @@
   "verifyHowItWorksOtherSide": "آپ کا ٹوئٹر اکاؤنٹ تصدیق کرتا ہے: ”ہاں، وہ Divine پروفائل میرا ہے۔“",
   "verifyHowItWorksBothSides": "ہم دونوں طرف جانچتے ہیں۔ مطابقت ہو تو آپ تصدیق شدہ ہیں۔ اسے جعلی نہیں بنایا جا سکتا — نام اور تصویر نقل ہو سکتی ہے، آپ کے اصلی اکاؤنٹ سے پوسٹ کرنا نہیں۔",
   "verifyHowItWorksOwnership": "یہ جوڑ آپ کی اپنی Nostr شناخت پر رہتے ہیں، اس لیے آپ انہیں یہاں سے جب چاہیں ہٹا سکتے ہیں۔",
+  "verifyConfirmationHeroBody": "اپنے پروفائل پر تصدیق کا نشان حاصل کریں جو آپ کے منسلک اکاؤنٹس دکھاتا ہے۔ اپنے اکاؤنٹس میں سائن ان کرکے انہیں منسلک کریں۔",
+  "verifyConfirmationIncludedTitle": "کیا شامل ہے؟",
+  "verifyConfirmationIncludedCheckmark": "آپ کے پروفائل پر تصدیق کا نشان",
+  "verifyConfirmationIncludedSignIn": "سائن ان کرکے اکاؤنٹس منسلک کرنا",
+  "verifyGetConfirmation": "Divine Confirmation حاصل کریں",
   "generalSettingsSectionIdentity": "شناخت",
   "libraryFilterAll": "سب",
   "libraryFilterArchive": "آرکائیو",

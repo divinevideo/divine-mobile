@@ -17203,11 +17203,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get supporterConfirmationUpgradeNoticeAppStore =>
-      'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your App Store settings so you aren\'t billed for both.';
+      'A assinatura de apoiador inclui o Divine Confirmation. Depois de assinar o plano de apoiador, cancele a assinatura separada do Divine Confirmation nas configurações da App Store para não pagar pelas duas.';
 
   @override
   String get supporterConfirmationUpgradeNoticeGooglePlay =>
-      'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your Google Play settings so you aren\'t billed for both.';
+      'A assinatura de apoiador inclui o Divine Confirmation. Depois de assinar o plano de apoiador, cancele a assinatura separada do Divine Confirmation nas configurações da Google Play para não pagar pelas duas.';
 
   @override
   String get supporterDismissError => 'Dispensar erro';
@@ -17472,17 +17472,18 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Get a Confirmed checkmark on your profile that shows your linked accounts, and link accounts by signing in.';
+      'Ganhe um selo de confirmação no seu perfil que mostra suas contas vinculadas. Vincule as contas fazendo login em cada uma.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'O que está incluído';
 
   @override
   String get verifyConfirmationIncludedCheckmark =>
-      'Confirmed checkmark on your profile';
+      'Selo de confirmação no seu perfil';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedSignIn =>
+      'Vincular contas fazendo login';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17540,7 +17541,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Assine o Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

@@ -17022,11 +17022,11 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get supporterConfirmationUpgradeNoticeAppStore =>
-      'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your App Store settings so you aren\'t billed for both.';
+      'Divine سپورٹر کی رکنیت میں Divine Confirmation شامل ہے۔ سپورٹر بننے کے بعد App Store کی ترتیبات میں اپنی الگ Divine Confirmation سبسکرپشن منسوخ کریں تاکہ آپ کو دونوں کی ادائیگی نہ کرنی پڑے۔';
 
   @override
   String get supporterConfirmationUpgradeNoticeGooglePlay =>
-      'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your Google Play settings so you aren\'t billed for both.';
+      'Divine سپورٹر کی رکنیت میں Divine Confirmation شامل ہے۔ سپورٹر بننے کے بعد Google Play کی ترتیبات میں اپنی الگ Divine Confirmation سبسکرپشن منسوخ کریں تاکہ آپ کو دونوں کی ادائیگی نہ کرنی پڑے۔';
 
   @override
   String get supporterDismissError => 'خرابی ہٹائیں';
@@ -17291,17 +17291,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Get a Confirmed checkmark on your profile that shows your linked accounts, and link accounts by signing in.';
+      'اپنے پروفائل پر تصدیق کا نشان حاصل کریں جو آپ کے منسلک اکاؤنٹس دکھاتا ہے۔ اپنے اکاؤنٹس میں سائن ان کرکے انہیں منسلک کریں۔';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'کیا شامل ہے؟';
 
   @override
   String get verifyConfirmationIncludedCheckmark =>
-      'Confirmed checkmark on your profile';
+      'آپ کے پروفائل پر تصدیق کا نشان';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedSignIn =>
+      'سائن ان کرکے اکاؤنٹس منسلک کرنا';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17359,7 +17360,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Divine Confirmation حاصل کریں';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

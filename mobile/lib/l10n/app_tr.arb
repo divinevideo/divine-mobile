@@ -4516,6 +4516,8 @@
   "supporterTermsOfUse": "Kullanım Koşulları",
   "supporterAutoRenewNoticeAppStore": "Planlar, iptal edene kadar gösterilen fiyattan otomatik olarak yenilenir. İstediğin zaman App Store abonelik ayarlarından, bir sonraki yenilemeden en az 24 saat önce iptal edebilirsin.",
   "supporterAutoRenewNoticeGooglePlay": "Planlar, iptal edene kadar gösterilen fiyattan otomatik olarak yenilenir. İstediğin zaman Google Play abonelik ayarlarından, bir sonraki yenilemeden en az 24 saat önce iptal edebilirsin.",
+  "supporterConfirmationUpgradeNoticeAppStore": "Destekçi aboneliğine Divine Confirmation dahildir. Destekçi olduktan sonra iki abonelik için de ücret ödememek için ayrı Divine Confirmation aboneliğini App Store ayarlarından iptal et.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Destekçi aboneliğine Divine Confirmation dahildir. Destekçi olduktan sonra iki abonelik için de ücret ödememek için ayrı Divine Confirmation aboneliğini Google Play ayarlarından iptal et.",
   "supporterDismissError": "Hatayı kapat",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -6507,6 +6509,11 @@
   "verifyHowItWorksOtherSide": "Twitter hesabın onaylıyor: “Evet, o Divine profili bana ait.”",
   "verifyHowItWorksBothSides": "İki tarafı da kontrol ediyoruz. Uyuşuyorsa doğrulanmış olursun. Taklit edilemez — adını ve fotoğrafını kopyalayabilirler, gerçek hesabından paylaşamazlar.",
   "verifyHowItWorksOwnership": "Bağlantılar kendi Nostr kimliğinde duruyor, yani buradan istediğin zaman kaldırabilirsin.",
+  "verifyConfirmationHeroBody": "Profilinde bağlı hesaplarını gösteren bir onay işareti al. Hesaplarına giriş yaparak onları bağla.",
+  "verifyConfirmationIncludedTitle": "Neler dahil?",
+  "verifyConfirmationIncludedCheckmark": "Profilinde onay işareti",
+  "verifyConfirmationIncludedSignIn": "Giriş yaparak hesap bağlama",
+  "verifyGetConfirmation": "Divine Confirmation al",
   "generalSettingsSectionIdentity": "Kimlik",
   "libraryFilterAll": "Tümü",
   "libraryFilterArchive": "Arşiv",

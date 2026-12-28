@@ -4516,6 +4516,8 @@
   "supporterTermsOfUse": "Conditions d'utilisation",
   "supporterAutoRenewNoticeAppStore": "Les formules se renouvellent automatiquement au prix indiqué jusqu'à ce que tu les résilies. Tu peux résilier à tout moment dans les réglages d'abonnement de l'App Store, au moins 24 heures avant le prochain renouvellement.",
   "supporterAutoRenewNoticeGooglePlay": "Les formules se renouvellent automatiquement au prix indiqué jusqu'à ce que tu les résilies. Tu peux résilier à tout moment dans les réglages d'abonnement de Google Play, au moins 24 heures avant le prochain renouvellement.",
+  "supporterConfirmationUpgradeNoticeAppStore": "Divine Confirmation est inclus dans l’abonnement Supporter. Une fois ton abonnement Supporter actif, résilie ton abonnement séparé à Divine Confirmation dans les réglages de App Store pour éviter de payer les deux.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Divine Confirmation est inclus dans l’abonnement Supporter. Une fois ton abonnement Supporter actif, résilie ton abonnement séparé à Divine Confirmation dans les réglages de Google Play pour éviter de payer les deux.",
   "supporterDismissError": "Masquer l'erreur",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -6507,6 +6509,11 @@
   "verifyHowItWorksOtherSide": "Ton compte Twitter confirme : « Oui, ce profil Divine est le mien. »",
   "verifyHowItWorksBothSides": "On vérifie les deux côtés. Si ça correspond, tu es vérifié. Impossible à falsifier : on peut copier ton nom et ta photo, pas publier depuis ton vrai compte.",
   "verifyHowItWorksOwnership": "Les liens vivent sur ta propre identité Nostr, tu peux donc les retirer ici quand tu veux.",
+  "verifyConfirmationHeroBody": "Obtiens une coche de confirmation sur ton profil qui affiche tes comptes liés. Lie tes comptes en te connectant à chacun d’eux.",
+  "verifyConfirmationIncludedTitle": "Ce qui est inclus",
+  "verifyConfirmationIncludedCheckmark": "Coche de confirmation sur ton profil",
+  "verifyConfirmationIncludedSignIn": "Lier des comptes en se connectant",
+  "verifyGetConfirmation": "Obtenir Divine Confirmation",
   "generalSettingsSectionIdentity": "Identité",
   "libraryFilterAll": "Tout",
   "libraryFilterArchive": "Archives",

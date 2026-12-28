@@ -4516,6 +4516,8 @@
   "supporterTermsOfUse": "Nutzungsbedingungen",
   "supporterAutoRenewNoticeAppStore": "Pläne verlängern sich automatisch zum angezeigten Preis, bis du kündigst. Du kannst jederzeit in deinen App-Store-Abo-Einstellungen kündigen, spätestens 24 Stunden vor der nächsten Verlängerung.",
   "supporterAutoRenewNoticeGooglePlay": "Pläne verlängern sich automatisch zum angezeigten Preis, bis du kündigst. Du kannst jederzeit in deinen Google-Play-Abo-Einstellungen kündigen, spätestens 24 Stunden vor der nächsten Verlängerung.",
+  "supporterConfirmationUpgradeNoticeAppStore": "Divine Confirmation ist im Supporter-Abo enthalten. Sobald du das Supporter-Abo hast, kündige dein separates Abo für Divine Confirmation in den Einstellungen von App Store, damit du nicht für beide zahlst.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Divine Confirmation ist im Supporter-Abo enthalten. Sobald du das Supporter-Abo hast, kündige dein separates Abo für Divine Confirmation in den Einstellungen von Google Play, damit du nicht für beide zahlst.",
   "supporterDismissError": "Fehler ausblenden",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -6507,6 +6509,11 @@
   "verifyHowItWorksOtherSide": "Dein Twitter-Konto bestätigt: „Ja, dieses Divine-Profil gehört mir.“",
   "verifyHowItWorksBothSides": "Wir prüfen beide Seiten. Passt es zusammen, bist du verifiziert. Fälschen geht nicht — Name und Foto kann jemand kopieren, von deinem echten Konto posten nicht.",
   "verifyHowItWorksOwnership": "Die Verknüpfungen liegen in deiner eigenen Nostr-Identität, du kannst sie hier jederzeit wieder entfernen.",
+  "verifyConfirmationHeroBody": "Hol dir ein Bestätigungshäkchen für dein Profil, das deine verknüpften Konten zeigt. Verknüpfe Konten, indem du dich bei ihnen anmeldest.",
+  "verifyConfirmationIncludedTitle": "Das ist enthalten",
+  "verifyConfirmationIncludedCheckmark": "Bestätigungshäkchen in deinem Profil",
+  "verifyConfirmationIncludedSignIn": "Konten durch Anmelden verknüpfen",
+  "verifyGetConfirmation": "Divine Confirmation holen",
   "generalSettingsSectionIdentity": "Identität",
   "libraryFilterAll": "Alle",
   "libraryFilterArchive": "Archiv",
