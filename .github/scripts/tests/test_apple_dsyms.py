@@ -382,6 +382,11 @@ class AppleDsymsTest(unittest.TestCase):
                     sleep=lambda _: None,
                 )
 
+            # Force a legitimate refresh of a cache owned by this command.
+            self.assertEqual(extracted, fetch_dsyms(
+                "1104", cache_root=cache_root, no_cache=True, ledger=ledger, run=fake_gh.run,
+            ))
+
             # Tampered tarball bytes fail sha256 verification.
             fake_gh.releases[record["release_tag"]][record["asset_name"]] = b"corrupted"
             with self.assertRaisesRegex(DsymError, "sha256 mismatch"):
@@ -463,6 +468,34 @@ class AppleDsymsTest(unittest.TestCase):
                     sleep=lambda _: None,
                 )
             self.assertTrue((user_dir / "notes.txt").is_file())
+
+            # A generic manifest is not proof this command owns the directory.
+            (user_dir / ".manifest.json").write_text("{}", encoding="utf-8")
+            with self.assertRaisesRegex(DsymError, "refusing to overwrite"):
+                fetch_dsyms("1106", out_dir=user_dir, ledger=good_ledger, run=fake_gh.run)
+            self.assertEqual("important", (user_dir / "notes.txt").read_text())
+
+    def test_recovery_checks_artifact_before_downloading(self) -> None:
+        requests = []
+
+        def fake_open(request, **kwargs):
+            requests.append(request.full_url)
+            return io.BytesIO(json.dumps({"build": {"artefacts": [{
+                "name": "ios-dSYMs.tar.gz", "url": "https://unrelated.invalid/example",
+            }]}}).encode())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(DsymError, "artifact origin"):
+                apple_dsyms._download_from_codemagic(
+                    build_id="build-1", platform="ios", dest_dir=Path(tmp) / "symbols",
+                    token="fixture", urlopen=fake_open,
+                )
+        self.assertEqual(["https://api.codemagic.io/builds/build-1"], requests)
+
+    def test_recovery_requires_the_requested_version(self) -> None:
+        ledger = MemoryLedger({"releases/ios/1.0.50+1101.json": {"release_version": "1.0.50+1101"}})
+        with self.assertRaisesRegex(DsymError, "is 1.0.50"):
+            fetch_dsyms("2.0.0+1101", ledger=ledger, env={})
 
     def test_fetch_historical_build_reports_codemagic_id_and_backfill_command(self) -> None:
         ledger = MemoryLedger(

@@ -42,6 +42,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from release_train.ledger import GhLedgerStore, LedgerError
+from release_train.providers import ArtifactRedirect, ProviderError, validate_artifact_url
 
 DEFAULT_REPOSITORY = "divinevideo/divine-release-provenance"
 SUPPORTED_PLATFORMS = ("ios", "macos")
@@ -801,7 +802,7 @@ def _lookup_historical_build(
     return info
 
 
-def _ensure_safe_target_dir(dest_dir: Path) -> None:
+def _ensure_safe_target_dir(dest_dir: Path, record: dict | None = None) -> None:
     """Refuse to overwrite an arbitrary non-empty directory that isn't a dSYM cache."""
     if not dest_dir.exists():
         return
@@ -810,10 +811,23 @@ def _ensure_safe_target_dir(dest_dir: Path) -> None:
     entries = list(dest_dir.iterdir())
     if not entries:
         return
-    if (dest_dir / ".manifest.json").is_file():
-        return
-    if all(entry.is_dir() and entry.name.endswith(".dSYM") for entry in entries):
-        return
+    # Only replace the cache we created for this exact index. Never remove
+    # unrelated files, even when the directory also contains a manifest.
+    marker = dest_dir / ".manifest.json"
+    if record and marker.is_file() and not marker.is_symlink():
+        try:
+            cached = json.loads(marker.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cached = None
+        bundles = record.get("dsym_bundles")
+        if cached == record and isinstance(bundles, list) and all(
+            entry == marker or (
+                entry.name in bundles and entry.name.endswith(".dSYM")
+                and entry.is_dir() and not entry.is_symlink()
+            )
+            for entry in entries
+        ):
+            return
     raise DsymError(
         f"refusing to overwrite non-empty directory that does not look like a dSYM cache: {dest_dir}"
     )
@@ -825,9 +839,21 @@ def _download_from_codemagic(
     platform: str,
     dest_dir: Path,
     token: str,
-    urlopen: Callable[..., object] = urllib.request.urlopen,
+    urlopen: Callable[..., object] | None = None,
 ) -> Path | None:
     """Attempt to recover dSYMs for a historical build via Codemagic API."""
+    if urlopen is None:
+        urlopen = urllib.request.build_opener(ArtifactRedirect).open
+
+    def artifact_request(url: str) -> urllib.request.Request:
+        try:
+            validate_artifact_url(url, authenticated=True)
+        except ProviderError as error:
+            raise DsymError("Unexpected artifact origin") from error
+        request = urllib.request.Request(url)
+        request.add_unredirected_header("x-auth-token", token)
+        return request
+
     req = urllib.request.Request(
         f"https://api.codemagic.io/builds/{build_id}",
         headers={"x-auth-token": token, "Accept": "application/json"},
@@ -835,7 +861,7 @@ def _download_from_codemagic(
     try:
         with urlopen(req, timeout=30) as response:
             payload = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+    except (ProviderError, urllib.error.URLError, TimeoutError, ValueError, OSError):
         return None
 
     build = payload.get("build") if isinstance(payload, dict) else None
@@ -863,13 +889,11 @@ def _download_from_codemagic(
 
         if tarball_artefact is not None:
             tar_file = tmp_path / "dsyms.tar.gz"
-            dl_req = urllib.request.Request(
-                tarball_artefact["url"], headers={"x-auth-token": token}
-            )
+            dl_req = artifact_request(tarball_artefact["url"])
             try:
                 with urlopen(dl_req, timeout=120) as resp, tar_file.open("wb") as out:
                     shutil.copyfileobj(resp, out)
-            except (urllib.error.URLError, TimeoutError, OSError):
+            except (ProviderError, urllib.error.URLError, TimeoutError, OSError):
                 return None
             _safe_extract_tarball(tar_file, extract_dir)
         else:
@@ -899,11 +923,11 @@ def _download_from_codemagic(
                 if not target.is_relative_to(resolved_extract):
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
-                dl_req = urllib.request.Request(url, headers={"x-auth-token": token})
+                dl_req = artifact_request(url)
                 try:
                     with urlopen(dl_req, timeout=120) as resp, target.open("wb") as out:
                         shutil.copyfileobj(resp, out)
-                except (urllib.error.URLError, TimeoutError, OSError):
+                except (ProviderError, urllib.error.URLError, TimeoutError, OSError):
                     return None
 
         validate_dsyms_dir(extract_dir, platform)
@@ -927,7 +951,7 @@ def fetch_dsyms(
     ledger=None,
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
     sleep: Callable[[float], None] = time.sleep,
-    urlopen: Callable[..., object] = urllib.request.urlopen,
+    urlopen: Callable[..., object] | None = None,
 ) -> Path:
     """Fetch and verify dSYMs for a TestFlight build, returning the extracted directory."""
     _validate_platform(platform)
@@ -953,6 +977,11 @@ def fetch_dsyms(
         cm_build_id = historical.get("codemagic_build_id", "")
         cm_token = (env.get("CODEMAGIC_API_TOKEN") or "").strip()
         rel_ver = historical.get("release_version") or expected_version or f"build-{build_number}"
+        if historical.get("release_version"):
+            if not _VERSION_RE.fullmatch(rel_ver) or parse_build_spec(rel_ver)[1] != build_number:
+                raise DsymError("Invalid historical release version")
+            if expected_version and rel_ver != expected_version:
+                raise DsymError(f"build {build_number} is {rel_ver}, not {expected_version}")
         target_dir = out_dir or (cache_root / platform / rel_ver)
 
         if cm_build_id and cm_token:
@@ -1005,6 +1034,7 @@ def fetch_dsyms(
         or record.get("build_number") != build_number
         or not isinstance(release_version, str)
         or not _VERSION_RE.fullmatch(release_version)
+        or parse_build_spec(release_version)[1] != build_number
         or not isinstance(release_tag, str)
         or not _SAFE_TOKEN_RE.fullmatch(release_tag)
         or not isinstance(asset_name, str)
@@ -1026,7 +1056,7 @@ def fetch_dsyms(
             cached = json.loads(sentinel.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             cached = {}
-        if cached.get("asset_sha256") == expected_sha256:
+        if isinstance(cached, dict) and cached.get("asset_sha256") == expected_sha256:
             try:
                 validate_dsyms_dir(dest_dir, platform)
                 return dest_dir
@@ -1077,7 +1107,7 @@ def fetch_dsyms(
             json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
 
-        _ensure_safe_target_dir(dest_dir)
+        _ensure_safe_target_dir(dest_dir, record if out_dir is None else None)
         if dest_dir.exists():
             shutil.rmtree(dest_dir)
         shutil.move(str(stage_dir), str(dest_dir))
