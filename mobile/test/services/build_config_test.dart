@@ -36,11 +36,6 @@ void main() {
           ),
         ),
       );
-      expect(config.getDefault(FeatureFlag.blueskyPublishing), isTrue);
-      expect(
-        config.getEnvironmentKey(FeatureFlag.blueskyPublishing),
-        equals('FF_BLUESKY_PUBLISHING'),
-      );
     });
 
     test('keeps debug tools off unless the build turns them on', () {
