@@ -2069,8 +2069,7 @@ void main() {
       );
 
       blocTest<MyProfileBloc, MyProfileState>(
-        'marks isConfirmed true when repository reports confirmed with claims '
-        'and false when claims are empty',
+        'sets isConfirmed true when repository reports confirmed with claims',
         seed: () => MyProfileLoaded(
           profile: createTestProfile(),
           isFresh: true,

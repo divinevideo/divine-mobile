@@ -353,50 +353,66 @@ void main() {
     });
 
     test(
-      'skips the verifier when a fresh snapshot covers every current claim and '
-      'Confirmation status is already warm in memory',
-      () async {
-        when(() => client.verifyBatch(any())).thenAnswer(
-          (_) async => const [
-            VerificationResult(
-              platform: 'github',
-              identity: 'octocat',
-              verified: true,
-              confirmed: true,
-              checkedAt: 1,
-              cached: false,
-            ),
-          ],
-        );
-        // First call warms in-memory Confirmation status even with a fresh
-        // 24h snapshot.
-        final first = await repo.resolveClaims(
-          pubkey: _pubkey,
-          freshTags: [
-            ['i', 'github:octocat', 'a'],
-          ],
-          cached: const CachedVerifiedClaims(
-            claims: [octocatClaim],
-            isFresh: true,
-          ),
-        );
-        expect(first, equals([octocatClaim]));
-        expect(repo.profileConfirmed(_pubkey), isTrue);
-        verify(() => client.verifyBatch(any())).called(1);
+      'refreshes Confirmation at its TTL even with a fresh proof snapshot',
+      () {
+        fakeAsync((async) {
+          var confirmed = true;
+          when(() => client.verifyBatch(any())).thenAnswer(
+            (_) async => [
+              VerificationResult(
+                platform: 'github',
+                identity: 'octocat',
+                verified: true,
+                confirmed: confirmed,
+                checkedAt: 1,
+                cached: true,
+              ),
+            ],
+          );
 
-        // Second call within TTL skips the verifier entirely.
-        final second = await repo.resolveClaims(
-          pubkey: _pubkey,
-          freshTags: [
-            ['i', 'github:octocat', 'a'],
-          ],
-          cached: const CachedVerifiedClaims(
-            claims: [octocatClaim],
-            isFresh: true,
-          ),
-        );
-        expect(second, equals([octocatClaim]));
-        verifyNever(() => client.verifyBatch(any()));
+          void loadProfile() {
+            unawaited(
+              repo.resolveClaims(
+                pubkey: _pubkey,
+                freshTags: const [
+                  ['i', 'github:octocat', 'a'],
+                ],
+                cached: const CachedVerifiedClaims(
+                  claims: [octocatClaim],
+                  isFresh: true,
+                ),
+              ),
+            );
+            async.flushMicrotasks();
+          }
+
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isTrue);
+          verify(() => client.verifyBatch(any())).called(1);
+
+          confirmed = false;
+          async.elapse(const Duration(seconds: 299));
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isTrue);
+          verifyNever(() => client.verifyBatch(any()));
+
+          async.elapse(const Duration(seconds: 1));
+          expect(repo.profileConfirmed(_pubkey), isNull);
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isFalse);
+          verify(() => client.verifyBatch(any())).called(1);
+
+          confirmed = true;
+          async.elapse(const Duration(seconds: 59));
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isFalse);
+          verifyNever(() => client.verifyBatch(any()));
+
+          async.elapse(const Duration(seconds: 1));
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isTrue);
+          verify(() => client.verifyBatch(any())).called(1);
+        });
       },
     );
 
@@ -5346,7 +5362,7 @@ void main() {
           async.flushMicrotasks();
           verify(() => client.verifyBatch(any())).called(1);
 
-          // Empty claims on a non-cached resolve also resets profileConfirmed.
+          // Empty claims on a non-cached resolve also reset profileConfirmed.
           unawaited(
             repo.resolveClaims(
               pubkey: _pubkey,

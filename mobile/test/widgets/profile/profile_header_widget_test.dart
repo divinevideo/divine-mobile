@@ -6017,12 +6017,13 @@ void main() {
                 profile: testProfile,
                 isFresh: true,
                 verifiedClaims: sampleClaims,
+                isConfirmed: true,
               ),
               supporterClient: mockPublicSupporterClient(
                 isPublicSupporter: false,
               ),
               supporterRepository: repository,
-              // Explicit server/override hasNot wins over stale local cache.
+              // A signed denial wins over both the verifier and local cache.
               ownConfirmationAccess: ConfirmationAccess.hasNot,
               disableAnimations: true,
             ),
