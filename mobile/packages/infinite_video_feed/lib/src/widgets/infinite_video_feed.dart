@@ -492,8 +492,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // increasing the peak number of live players. Drained on backgrounding,
   // codec-heavy surface takeover, feed replacement, and dispose.
   static const _maxRecycledControllers = 1;
-  final List<DivineVideoPlayerController> _recycledControllers = [];
-  final Map<DivineVideoPlayerController, Future<void>> _pendingReuseResets = {};
+  final _recycledControllers = <DivineVideoPlayerController, Future<void>>{};
 
   // Indices whose controller has finished `setSource` for its current video.
   // Prevents `_onPageChanged` from issuing premature duplicate `play()` /
@@ -1761,12 +1760,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       defaultTargetPlatform != TargetPlatform.linux;
 
   void _drainRecycledPool() {
-    for (final controller in _recycledControllers) {
-      unawaited(_pendingReuseResets.remove(controller));
+    for (final controller in _recycledControllers.keys) {
       unawaited(controller.dispose());
     }
     _recycledControllers.clear();
-    _pendingReuseResets.clear();
   }
 
   void _cancelRapidSwipeSettleTimers() {
@@ -2112,22 +2109,15 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           _recycledControllers.length < _maxRecycledControllers;
       if (canPool) {
         _log('Recycling player from index $index into pool');
-        _recycledControllers.add(controller);
-        final resetFuture = controller.prepareForReuse().catchError((Object _) {
-          // If reset fails, evict from pool and dispose so a broken controller
-          // is never handed to another slot.
-          if (_recycledControllers.remove(controller)) {
-            unawaited(controller.dispose());
-          }
-        });
-        _pendingReuseResets[controller] = resetFuture;
-        unawaited(
-          resetFuture.whenComplete(() {
-            if (identical(_pendingReuseResets[controller], resetFuture)) {
-              unawaited(_pendingReuseResets.remove(controller));
-            }
-          }),
-        );
+        _recycledControllers[controller] = controller
+            .prepareForReuse()
+            .catchError((Object error) {
+              // Checkout can take the player out of the pool before the native
+              // reset replies. Retire it in either case.
+              _log('Player reset failed at index $index: $error');
+              unawaited(_recycledControllers.remove(controller));
+              unawaited(controller.dispose());
+            });
       } else {
         _log('Disposing player at index $index');
         unawaited(controller.dispose());
@@ -2159,16 +2149,19 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // swipe. Falls back to allocating a fresh controller when the pool is
     // empty.
     DivineVideoPlayerController? recycled;
+    Future<void>? pendingReset;
     while (_recycledControllers.isNotEmpty) {
-      final candidate = _recycledControllers.removeLast();
+      final candidate = _recycledControllers.keys.last;
+      final reset = _recycledControllers.remove(candidate);
       if (candidate.isInitialized && !candidate.isDisposed) {
         recycled = candidate;
+        pendingReset = reset;
         break;
       }
       // coverage:ignore-start
       // Defensive cleanup if a pooled controller was disposed externally
       // while parked in the pool.
-      unawaited(_pendingReuseResets.remove(candidate));
+      unawaited(reset);
       unawaited(candidate.dispose());
       // coverage:ignore-end
     }
@@ -2220,7 +2213,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (identical(_controllers[index], controller)) {
         _controllers.remove(index);
       }
-      if (!_recycledControllers.contains(controller) &&
+      if (!_recycledControllers.containsKey(controller) &&
           !_controllers.values.contains(controller)) {
         unawaited(controller.dispose());
       }
@@ -2312,10 +2305,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         '${reusedFromPool ? ' (pooled)' : ''}',
       );
       if (reusedFromPool) {
-        final pendingReset = _pendingReuseResets.remove(controller);
-        if (pendingReset != null) {
-          await pendingReset;
-          if (!guardInitOwnership('resetForReuse')) return false;
+        await pendingReset;
+        if (!guardInitOwnership('resetForReuse')) return false;
+        if (controller.isDisposed) {
+          return await _initController(index, skipCache: skipCache);
         }
       } else {
         await controller.initialize();

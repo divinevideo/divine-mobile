@@ -277,6 +277,9 @@ class _SimNativePlayers {
   int resetForReuseCount = 0;
   int peakLivePlayers = 0;
   int duplicatePlayCount = 0;
+  bool failNextReset = false;
+  final failedResetPlayers = <int>{};
+  final loadedAfterFailedReset = <int>{};
 
   void install({int maxPlayers = 40}) {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -335,6 +338,11 @@ class _SimNativePlayers {
               return null;
             case 'stop':
             case 'resetForReuse':
+              if (call.method == 'resetForReuse' && failNextReset) {
+                failNextReset = false;
+                failedResetPlayers.add(id);
+                throw PlatformException(code: 'RESET_FAILED');
+              }
               if (call.method == 'resetForReuse') resetForReuseCount++;
               p
                 ..playing = false
@@ -362,6 +370,9 @@ class _SimNativePlayers {
               _emitState(p);
               return null;
             case 'setClips':
+              if (failedResetPlayers.contains(id)) {
+                loadedAfterFailedReset.add(id);
+              }
               final args = (call.arguments! as Map).cast<Object?, Object?>();
               final clips = (args['clips']! as List)
                   .cast<Map<Object?, Object?>>();
@@ -550,6 +561,58 @@ List<VideoEvent> _makeVideos(int count) => List.generate(
 
 void main() {
   group('InfiniteVideoFeed activation scheduling and controller pooling', () {
+    testWidgets('replaces a player whose reset fails during checkout', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final videos = _makeVideos(5);
+      final link = _SharedLink(bandwidthBytesPerSec: 625000);
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: InfiniteVideoFeed(
+            key: key,
+            videos: videos,
+            cache: _SimMediaCache(
+              link: link,
+              videoSizeBytes: 1500000,
+              preCachedKeys: videos.map((video) => video.id).toSet(),
+            ),
+          ),
+        ),
+      );
+      Future<void> settle() async {
+        for (var step = 0; step < 12; step++) {
+          players.tick(25);
+          await tester.pump(const Duration(milliseconds: 25));
+        }
+      }
+
+      await settle();
+      key.currentState!.debugActivatePage(1);
+      await settle();
+      players.failNextReset = true;
+      key.currentState!.debugActivatePage(2);
+      await settle();
+
+      expect(players.failedResetPlayers, hasLength(1));
+      expect(players.loadedAfterFailedReset, isEmpty);
+      expect(players.disposeCount, 1);
+      expect(
+        players._players.values.where((p) => p.firstFrameSent && !p.disposed),
+        hasLength(3),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets(
       'recycles warm controllers across swipes without exceeding live window '
       'and drains the pool on disposal',
