@@ -887,11 +887,13 @@ definitions:
           "$DSYM_DIR"
     - &archive_ios_dsyms
       name: Archive iOS dSYMs to private provenance
+      ignore_failure: true
       script: |
         set -euo pipefail
         python3 scripts/apple_dsyms.py archive --platform ios
     - &archive_macos_dsyms
       name: Archive macOS dSYMs to private provenance
+      ignore_failure: true
       script: |
         set -euo pipefail
         python3 scripts/apple_dsyms.py archive --platform macos
@@ -1268,8 +1270,8 @@ workflows:
       - *write_shorebird_people_list_defines
       - *build_ios
       - *emit_shorebird_provenance
-      - *archive_ios_dsyms
       - *upload_dsyms_to_crashlytics
+      - *archive_ios_dsyms
       - *publish_github_release
     artifacts:
       - build/ios/ipa/*.ipa

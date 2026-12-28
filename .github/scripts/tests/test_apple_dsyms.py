@@ -34,12 +34,14 @@ from apple_dsyms import (
     parse_frame_tokens,
     parse_log_metadata,
     release_tag_for,
+    resolve_dwarf_binary,
     symbol_index_path,
     symbolicate_frames,
     symbolicate_log,
     validate_dsyms_dir,
 )
 from release_train.ledger import LedgerError
+from release_train.providers import ProviderError
 
 SHA_COMMIT = "a" * 40
 
@@ -617,6 +619,223 @@ class AppleDsymsTest(unittest.TestCase):
                 which=lambda name: "/usr/bin/atos" if name == "atos" else None,
             )
             self.assertEqual("App_fn_0x8aecd4 (in App)", direct[("App", "0x8aecd4")])
+
+    def test_parse_frame_tokens_and_resolve_dwarf_reject_path_traversal(self) -> None:
+        for bad in ("/usr/bin/true+0x10", "../App+0x10", "a/b+0x10", r"a\b+0x10", "-flag+0x10", ".+0x10", "..+0x10"):
+            with self.subTest(token=bad), self.assertRaises(DsymError):
+                parse_frame_tokens([bad])
+        for bad_default in ("/usr/bin/true", "../App", "-flag", ".."):
+            with self.subTest(default_binary=bad_default), self.assertRaises(DsymError):
+                parse_frame_tokens(["0x10"], default_binary=bad_default)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = _make_ios_archive(Path(tmp))
+            outside = Path(tmp) / "outside_bin"
+            outside.write_bytes(b"macho")
+            self.assertIsNone(resolve_dwarf_binary(archive / "dSYMs", str(outside)))
+            self.assertIsNone(resolve_dwarf_binary(archive / "dSYMs", "../outside_bin"))
+            self.assertIsNone(resolve_dwarf_binary(archive / "dSYMs", "-flag"))
+            self.assertIsNotNone(resolve_dwarf_binary(archive / "dSYMs", "App"))
+
+    def test_codemagic_recovery_rejects_bad_build_id_and_untrusted_redirects(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "out"
+            for bad_id in ("../other", "abc?foo=1", "abc#frag", "abc/def", ""):
+                with self.subTest(build_id=bad_id), self.assertRaises(DsymError):
+                    apple_dsyms._download_from_codemagic(
+                        build_id=bad_id,
+                        platform="ios",
+                        dest_dir=dest,
+                        token="secret",
+                    )
+
+            # Untrusted redirect during artifact download must raise DsymError, not return None.
+            class _Resp:
+                def __init__(self, data: bytes):
+                    self._buf = io.BytesIO(data)
+
+                def read(self, n: int = -1) -> bytes:
+                    return self._buf.read(n)
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+            def fake_urlopen(req, timeout=30):
+                url = req.full_url if hasattr(req, "full_url") else str(req)
+                if url.startswith("https://api.codemagic.io/builds/"):
+                    payload = {
+                        "build": {
+                            "artefacts": [
+                                {
+                                    "name": "ios-1.0.50-b1101-dSYMs.tar.gz",
+                                    "url": "https://api.codemagic.io/artifacts/1/dsyms.tar.gz",
+                                }
+                            ]
+                        }
+                    }
+                    return _Resp(json.dumps(payload).encode("utf-8"))
+                raise ProviderError("Unexpected signed artifact origin")
+
+            with self.assertRaises(DsymError):
+                apple_dsyms._download_from_codemagic(
+                    build_id="6b31591a2ec2fb6a1d461ad7",
+                    platform="ios",
+                    dest_dir=dest,
+                    token="secret",
+                    urlopen=fake_urlopen,
+                )
+
+    def test_codemagic_recovery_exploded_artifacts_and_corrupt_tarball(self) -> None:
+        class _Resp:
+            def __init__(self, data: bytes):
+                self._buf = io.BytesIO(data)
+
+            def read(self, n: int = -1) -> bytes:
+                return self._buf.read(n)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        plist_bytes = plistlib.dumps({"CFBundleIdentifier": "io.flutter.app"})
+        runner_plist = plistlib.dumps({"CFBundleIdentifier": "co.openvine.app"})
+
+        def fake_urlopen(req, timeout=30):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if url.startswith("https://api.codemagic.io/builds/"):
+                payload = {
+                    "build": {
+                        "artefacts": [
+                            {"name": 123, "url": "https://api.codemagic.io/artifacts/0/bad"},
+                            {"name": "Runner.xcarchive/dSYMs/.dSYM/Contents/Info.plist", "url": "https://api.codemagic.io/artifacts/1/bad"},
+                            {"name": "Runner.xcarchive/dSYMs/App.framework.dSYM/", "url": "https://api.codemagic.io/artifacts/2/dir"},
+                            {"name": r"Runner.xcarchive\dSYMs\App.framework.dSYM/Contents/Info.plist", "url": "https://api.codemagic.io/artifacts/3/bs"},
+                            {"name": "Runner.xcarchive/dSYMs/App.framework.dSYM/Contents/Info.plist", "url": "https://api.codemagic.io/artifacts/4/app_plist"},
+                            {"name": "Runner.xcarchive/dSYMs/App.framework.dSYM/Contents/Resources/DWARF/App", "url": "https://api.codemagic.io/artifacts/5/app_dwarf"},
+                            {"name": "Runner.xcarchive/dSYMs/Runner.app.dSYM/Contents/Info.plist", "url": "https://api.codemagic.io/artifacts/6/runner_plist"},
+                            {"name": "Runner.xcarchive/dSYMs/Runner.app.dSYM/Contents/Resources/DWARF/Runner", "url": "https://api.codemagic.io/artifacts/7/runner_dwarf"},
+                        ]
+                    }
+                }
+                return _Resp(json.dumps(payload).encode("utf-8"))
+            if url.endswith("app_plist"):
+                return _Resp(plist_bytes)
+            if url.endswith("runner_plist"):
+                return _Resp(runner_plist)
+            return _Resp(b"fake-macho")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "recovered"
+            out = apple_dsyms._download_from_codemagic(
+                build_id="6b31591a2ec2fb6a1d461ad7",
+                platform="ios",
+                dest_dir=dest,
+                token="secret",
+                urlopen=fake_urlopen,
+            )
+            self.assertEqual(dest, out)
+            self.assertTrue((dest / "App.framework.dSYM/Contents/Resources/DWARF/App").is_file())
+            self.assertTrue((dest / "Runner.app.dSYM/Contents/Resources/DWARF/Runner").is_file())
+
+            # Corrupt tarball must raise DsymError (not unhandled TarError/EOFError/zlib.error).
+            bad_tar = Path(tmp) / "corrupt.tar.gz"
+            bad_tar.write_bytes(b"not a valid gzip tarball")
+            with self.assertRaises(DsymError):
+                apple_dsyms._safe_extract_tarball(bad_tar, Path(tmp) / "extract_bad")
+
+            # Symlink member and bare .dSYM top-level entry must be rejected.
+            sym_tar = Path(tmp) / "sym.tar.gz"
+            with tarfile.open(sym_tar, "w:gz") as tar:
+                info = tarfile.TarInfo("App.framework.dSYM/link")
+                info.type = tarfile.SYMTYPE
+                info.linkname = "/etc/passwd"
+                tar.addfile(info)
+            with self.assertRaises(DsymError):
+                apple_dsyms._safe_extract_tarball(sym_tar, Path(tmp) / "extract_sym")
+
+            bare_tar = Path(tmp) / "bare.tar.gz"
+            with tarfile.open(bare_tar, "w:gz") as tar:
+                info = tarfile.TarInfo(".dSYM/Contents/Info.plist")
+                info.size = 1
+                tar.addfile(info, io.BytesIO(b"x"))
+            with self.assertRaises(DsymError):
+                apple_dsyms._safe_extract_tarball(bare_tar, Path(tmp) / "extract_bare")
+
+    def test_fetch_rejects_option_injection_dangling_symlink_and_refreshes_managed_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            archive = _make_ios_archive(tmp_path)
+            fake_gh = FakeGhReleases()
+            ledger = MemoryLedger()
+            record = archive_dsyms(
+                platform="ios",
+                release_version="1.0.50+1102",
+                dsyms_dir=archive / "dSYMs",
+                output_dir=tmp_path / "pkg",
+                source_commit=SHA_COMMIT,
+                xcode_build="18C52",
+                codemagic_build_id="cm123",
+                workflow_id="ios-build",
+                ledger=ledger,
+                run=fake_gh.run,
+                sleep=lambda _: None,
+                which=lambda _: None,
+            )
+
+            # Mismatched release_tag, flag-like asset_name, and bool build_number=True are rejected.
+            for mutated in (
+                {**record, "release_tag": "--clobber"},
+                {**record, "release_tag": "ios-dsyms-9999"},
+                {**record, "asset_name": "--pattern-flag.tar.gz"},
+                {**record, "build_number": True, "release_version": "1.0.50+1", "release_tag": "ios-dsyms-1"},
+            ):
+                bad_ledger = MemoryLedger({symbol_index_path("ios", 1 if mutated["build_number"] is True else 1102): mutated})
+                with self.assertRaises(DsymError):
+                    fetch_dsyms(
+                        "1" if mutated["build_number"] is True else "1102",
+                        platform="ios",
+                        cache_root=tmp_path / "cache_bad",
+                        ledger=bad_ledger,
+                        run=fake_gh.run,
+                        sleep=lambda _: None,
+                    )
+
+            # Dangling symlink at out_dir must fail before invoking gh release download.
+            dangling = tmp_path / "dangling_out"
+            dangling.symlink_to(tmp_path / "does_not_exist")
+            calls_before = len(fake_gh.commands)
+            with self.assertRaises(DsymError):
+                fetch_dsyms(
+                    "1102",
+                    platform="ios",
+                    out_dir=dangling,
+                    ledger=ledger,
+                    run=fake_gh.run,
+                    sleep=lambda _: None,
+                )
+            self.assertEqual(calls_before, len(fake_gh.commands))
+
+            # Managed cache with corrupt manifest or no manifest refreshes cleanly with no_cache=True.
+            cache_root = tmp_path / "cache"
+            managed = cache_root / "ios" / "1.0.50+1102"
+            (managed / "App.framework.dSYM").mkdir(parents=True)
+            (managed / ".manifest.json").write_text("{corrupt", encoding="utf-8")
+            refreshed = fetch_dsyms(
+                "1102",
+                platform="ios",
+                cache_root=cache_root,
+                no_cache=True,
+                ledger=ledger,
+                run=fake_gh.run,
+                sleep=lambda _: None,
+            )
+            self.assertEqual(managed, refreshed)
+            self.assertTrue((managed / "Runner.app.dSYM/Contents/Resources/DWARF/Runner").is_file())
 
 
 if __name__ == "__main__":

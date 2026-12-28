@@ -2222,14 +2222,15 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
                     step_names.index("Archive iOS dSYMs to private provenance"),
                 )
                 self.assertLess(
-                    step_names.index("Archive iOS dSYMs to private provenance"),
                     step_names.index("Upload dSYMs to Firebase Crashlytics"),
+                    step_names.index("Archive iOS dSYMs to private provenance"),
                 )
                 archive_step = next(
                     step
                     for step in wf["scripts"]
                     if step["name"] == "Archive iOS dSYMs to private provenance"
                 )
+                self.assertTrue(archive_step.get("ignore_failure"))
                 self.assertIn(
                     "python3 scripts/apple_dsyms.py archive --platform ios",
                     archive_step["script"],
@@ -2254,6 +2255,7 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
                     for step in wf["scripts"]
                     if step["name"] == "Archive macOS dSYMs to private provenance"
                 )
+                self.assertTrue(archive_step.get("ignore_failure"))
                 self.assertIn(
                     "python3 scripts/apple_dsyms.py archive --platform macos",
                     archive_step["script"],

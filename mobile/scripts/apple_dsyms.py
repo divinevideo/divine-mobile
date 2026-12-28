@@ -32,6 +32,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import zlib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
@@ -42,7 +43,12 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from release_train.ledger import GhLedgerStore, LedgerError
-from release_train.providers import ArtifactRedirect, ProviderError, validate_artifact_url
+from release_train.providers import (
+    ArtifactRedirect,
+    NoRedirect,
+    ProviderError,
+    validate_artifact_url,
+)
 
 DEFAULT_REPOSITORY = "divinevideo/divine-release-provenance"
 SUPPORTED_PLATFORMS = ("ios", "macos")
@@ -52,9 +58,11 @@ _UPLOAD_MAX_ATTEMPTS = 3
 
 _VERSION_RE = re.compile(r"^([0-9]+\.[0-9]+\.[0-9]+)\+([1-9][0-9]*)$")
 _BUILD_NUMBER_RE = re.compile(r"^[1-9][0-9]*$")
+_BUILD_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 _SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 _SHA64_RE = re.compile(r"^[0-9a-f]{64}$")
-_SAFE_TOKEN_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_SAFE_TOKEN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_SAFE_BINARY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _UUID_LINE_RE = re.compile(r"^UUID:\s+([0-9A-Fa-f-]+)\s+\(([^)]+)\)\s+(.+)$")
 _FRAME_RE = re.compile(r"\b([A-Za-z0-9_.-]+)\+(0x[0-9a-fA-F]+)\b")
 _OFFSET_RE = re.compile(r"^0x[0-9a-fA-F]+$")
@@ -374,37 +382,40 @@ def create_deterministic_tarball(dsyms_dir: Path, output_path: Path) -> tuple[st
 def _safe_extract_tarball(tarball_path: Path, dest_dir: Path) -> None:
     dest_dir.mkdir(parents=True, exist_ok=True)
     resolved_dest = dest_dir.resolve()
-    with tarfile.open(tarball_path, mode="r:gz") as tar:
-        members = tar.getmembers()
-        if not members:
-            raise DsymError(f"dSYM tarball is empty: {tarball_path}")
-        for member in members:
-            name = member.name
-            if not name or name.startswith("/") or "\\" in name:
-                raise DsymError(f"unsafe tar entry path: {name!r}")
-            parts = Path(name).parts
-            if any(part in ("", ".", "..") for part in parts):
-                raise DsymError(f"unsafe tar entry path component: {name!r}")
-            if not parts[0].endswith(".dSYM"):
-                raise DsymError(f"unexpected top-level tar entry outside *.dSYM: {name!r}")
-            if not (member.isdir() or member.isfile()):
-                raise DsymError(f"refusing non-file/non-dir tar entry: {name!r}")
-            target = (resolved_dest / name).resolve()
-            if not target.is_relative_to(resolved_dest):
-                raise DsymError(f"tar entry escapes destination directory: {name!r}")
-            if member.isdir():
-                target.mkdir(parents=True, exist_ok=True)
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                extracted = tar.extractfile(member)
-                if extracted is None:
-                    raise DsymError(f"could not read tar entry: {name!r}")
-                with extracted, target.open("wb") as out_handle:
-                    shutil.copyfileobj(extracted, out_handle)
-                if member.mode & 0o111:
-                    target.chmod(0o755)
+    try:
+        with tarfile.open(tarball_path, mode="r:gz") as tar:
+            members = tar.getmembers()
+            if not members:
+                raise DsymError(f"dSYM tarball is empty: {tarball_path}")
+            for member in members:
+                name = member.name
+                if not name or name.startswith("/") or "\\" in name:
+                    raise DsymError(f"unsafe tar entry path: {name!r}")
+                parts = Path(name).parts
+                if any(part in ("", ".", "..") for part in parts):
+                    raise DsymError(f"unsafe tar entry path component: {name!r}")
+                if not (len(parts[0]) > len(".dSYM") and parts[0].endswith(".dSYM")):
+                    raise DsymError(f"unexpected top-level tar entry outside *.dSYM: {name!r}")
+                if not (member.isdir() or member.isfile()):
+                    raise DsymError(f"refusing non-file/non-dir tar entry: {name!r}")
+                target = (resolved_dest / name).resolve()
+                if not target.is_relative_to(resolved_dest):
+                    raise DsymError(f"tar entry escapes destination directory: {name!r}")
+                if member.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
                 else:
-                    target.chmod(0o644)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    extracted = tar.extractfile(member)
+                    if extracted is None:
+                        raise DsymError(f"could not read tar entry: {name!r}")
+                    with extracted, target.open("wb") as out_handle:
+                        shutil.copyfileobj(extracted, out_handle)
+                    if member.mode & 0o111:
+                        target.chmod(0o755)
+                    else:
+                        target.chmod(0o644)
+    except (tarfile.TarError, EOFError, zlib.error) as error:
+        raise DsymError(f"corrupt dSYM tarball {tarball_path}: {error}") from error
 
 
 def _records_compatible(existing: dict, expected: dict) -> bool:
@@ -444,6 +455,11 @@ def _fetch_release_metadata(
 
 
 def _verify_existing_asset(asset: dict, local_path: Path, expected_sha256: str, expected_size: int) -> None:
+    state = asset.get("state")
+    if state is not None and state != "uploaded":
+        raise DsymError(
+            f"release asset {local_path.name} is not uploaded (state={state!r}); refusing to reuse"
+        )
     remote_size = asset.get("size")
     if remote_size is not None and remote_size != expected_size:
         raise DsymError(
@@ -802,17 +818,22 @@ def _lookup_historical_build(
     return info
 
 
-def _ensure_safe_target_dir(dest_dir: Path, record: dict | None = None) -> None:
-    """Refuse to overwrite an arbitrary non-empty directory that isn't a dSYM cache."""
+def _ensure_safe_target_dir(
+    dest_dir: Path,
+    record: dict | None = None,
+    *,
+    is_managed_cache: bool = False,
+) -> None:
+    """Refuse to overwrite a symlink or an arbitrary non-empty directory."""
+    if dest_dir.is_symlink():
+        raise DsymError(f"destination path is a symlink: {dest_dir}")
     if not dest_dir.exists():
         return
-    if not dest_dir.is_dir() or dest_dir.is_symlink():
+    if not dest_dir.is_dir():
         raise DsymError(f"destination path is not a directory: {dest_dir}")
     entries = list(dest_dir.iterdir())
     if not entries:
         return
-    # Only replace the cache we created for this exact index. Never remove
-    # unrelated files, even when the directory also contains a manifest.
     marker = dest_dir / ".manifest.json"
     if record and marker.is_file() and not marker.is_symlink():
         try:
@@ -822,12 +843,29 @@ def _ensure_safe_target_dir(dest_dir: Path, record: dict | None = None) -> None:
         bundles = record.get("dsym_bundles")
         if cached == record and isinstance(bundles, list) and all(
             entry == marker or (
-                entry.name in bundles and entry.name.endswith(".dSYM")
-                and entry.is_dir() and not entry.is_symlink()
+                entry.name in bundles
+                and len(entry.name) > len(".dSYM")
+                and entry.name.endswith(".dSYM")
+                and entry.is_dir()
+                and not entry.is_symlink()
             )
             for entry in entries
         ):
             return
+    # A managed cache directory may contain a corrupt manifest or bundles
+    # recovered from Codemagic (no manifest yet). Allow refreshing it only if
+    # every entry is strictly a non-symlink *.dSYM directory or .manifest.json.
+    if is_managed_cache and all(
+        (entry == marker and entry.is_file() and not entry.is_symlink())
+        or (
+            len(entry.name) > len(".dSYM")
+            and entry.name.endswith(".dSYM")
+            and entry.is_dir()
+            and not entry.is_symlink()
+        )
+        for entry in entries
+    ):
+        return
     raise DsymError(
         f"refusing to overwrite non-empty directory that does not look like a dSYM cache: {dest_dir}"
     )
@@ -839,11 +877,20 @@ def _download_from_codemagic(
     platform: str,
     dest_dir: Path,
     token: str,
+    is_managed_cache: bool = False,
     urlopen: Callable[..., object] | None = None,
 ) -> Path | None:
     """Attempt to recover dSYMs for a historical build via Codemagic API."""
+    if not isinstance(build_id, str) or not _BUILD_ID_RE.fullmatch(build_id):
+        raise DsymError(f"invalid Codemagic build id: {build_id!r}")
+    _ensure_safe_target_dir(dest_dir, is_managed_cache=is_managed_cache)
+
     if urlopen is None:
-        urlopen = urllib.request.build_opener(ArtifactRedirect).open
+        metadata_open = urllib.request.build_opener(NoRedirect).open
+        artifact_open = urllib.request.build_opener(ArtifactRedirect).open
+    else:
+        metadata_open = urlopen
+        artifact_open = urlopen
 
     def artifact_request(url: str) -> urllib.request.Request:
         try:
@@ -859,9 +906,11 @@ def _download_from_codemagic(
         headers={"x-auth-token": token, "Accept": "application/json"},
     )
     try:
-        with urlopen(req, timeout=30) as response:
+        with metadata_open(req, timeout=30) as response:
             payload = json.loads(response.read().decode("utf-8"))
-    except (ProviderError, urllib.error.URLError, TimeoutError, ValueError, OSError):
+    except ProviderError as error:
+        raise DsymError("Unexpected Codemagic API response") from error
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
         return None
 
     build = payload.get("build") if isinstance(payload, dict) else None
@@ -891,9 +940,11 @@ def _download_from_codemagic(
             tar_file = tmp_path / "dsyms.tar.gz"
             dl_req = artifact_request(tarball_artefact["url"])
             try:
-                with urlopen(dl_req, timeout=120) as resp, tar_file.open("wb") as out:
+                with artifact_open(dl_req, timeout=120) as resp, tar_file.open("wb") as out:
                     shutil.copyfileobj(resp, out)
-            except (ProviderError, urllib.error.URLError, TimeoutError, OSError):
+            except ProviderError as error:
+                raise DsymError("Unexpected artifact origin") from error
+            except (urllib.error.URLError, TimeoutError, OSError):
                 return None
             _safe_extract_tarball(tar_file, extract_dir)
         else:
@@ -903,14 +954,20 @@ def _download_from_codemagic(
                 if not isinstance(item, dict):
                     continue
                 url = item.get("url")
-                rel_name = item.get("name") or ""
-                if not isinstance(url, str) or ".dSYM/" not in rel_name:
+                rel_name = item.get("name")
+                if not isinstance(url, str) or not isinstance(rel_name, str):
+                    continue
+                if "\\" in rel_name or ".dSYM/" not in rel_name or rel_name.endswith("/"):
                     continue
                 idx = rel_name.find(".dSYM/")
                 prefix_start = rel_name.rfind("/", 0, idx)
                 rel_subpath = rel_name[prefix_start + 1 :]
                 parts = Path(rel_subpath).parts
-                if not parts or not parts[0].endswith(".dSYM") or any(p in ("", ".", "..") for p in parts):
+                if (
+                    len(parts) < 2
+                    or not (len(parts[0]) > len(".dSYM") and parts[0].endswith(".dSYM"))
+                    or any(p in ("", ".", "..") for p in parts)
+                ):
                     continue
                 dsym_items.append((rel_subpath, url))
 
@@ -925,13 +982,15 @@ def _download_from_codemagic(
                 target.parent.mkdir(parents=True, exist_ok=True)
                 dl_req = artifact_request(url)
                 try:
-                    with urlopen(dl_req, timeout=120) as resp, target.open("wb") as out:
+                    with artifact_open(dl_req, timeout=120) as resp, target.open("wb") as out:
                         shutil.copyfileobj(resp, out)
-                except (ProviderError, urllib.error.URLError, TimeoutError, OSError):
+                except ProviderError as error:
+                    raise DsymError("Unexpected artifact origin") from error
+                except (urllib.error.URLError, TimeoutError, OSError):
                     return None
 
         validate_dsyms_dir(extract_dir, platform)
-        _ensure_safe_target_dir(dest_dir)
+        _ensure_safe_target_dir(dest_dir, is_managed_cache=is_managed_cache)
         dest_dir.parent.mkdir(parents=True, exist_ok=True)
         if dest_dir.exists():
             shutil.rmtree(dest_dir)
@@ -990,6 +1049,7 @@ def fetch_dsyms(
                 platform=platform,
                 dest_dir=target_dir,
                 token=cm_token,
+                is_managed_cache=(out_dir is None),
                 urlopen=urlopen,
             )
             if recovered is not None:
@@ -1029,14 +1089,16 @@ def fetch_dsyms(
     release_tag = record.get("release_tag")
     asset_name = record.get("asset_name")
     expected_sha256 = record.get("asset_sha256")
+    expected_tag = release_tag_for(platform, build_number)
     if (
         record.get("platform") != platform
+        or type(record.get("build_number")) is not int
         or record.get("build_number") != build_number
         or not isinstance(release_version, str)
         or not _VERSION_RE.fullmatch(release_version)
         or parse_build_spec(release_version)[1] != build_number
         or not isinstance(release_tag, str)
-        or not _SAFE_TOKEN_RE.fullmatch(release_tag)
+        or release_tag != expected_tag
         or not isinstance(asset_name, str)
         or not _SAFE_TOKEN_RE.fullmatch(asset_name)
         or not isinstance(expected_sha256, str)
@@ -1050,8 +1112,9 @@ def fetch_dsyms(
         )
 
     dest_dir = out_dir or (cache_root / platform / release_version)
+    is_managed_cache = out_dir is None
     sentinel = dest_dir / ".manifest.json"
-    if not no_cache and sentinel.is_file():
+    if not no_cache and not dest_dir.is_symlink() and sentinel.is_file() and not sentinel.is_symlink():
         try:
             cached = json.loads(sentinel.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -1063,6 +1126,7 @@ def fetch_dsyms(
             except DsymError:
                 pass
 
+    _ensure_safe_target_dir(dest_dir, record if is_managed_cache else None, is_managed_cache=is_managed_cache)
     dest_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="divine-dsym-fetch-", dir=str(dest_dir.parent)) as tmp:
         tmp_path = Path(tmp)
@@ -1107,7 +1171,9 @@ def fetch_dsyms(
             json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
 
-        _ensure_safe_target_dir(dest_dir, record if out_dir is None else None)
+        _ensure_safe_target_dir(
+            dest_dir, record if is_managed_cache else None, is_managed_cache=is_managed_cache
+        )
         if dest_dir.exists():
             shutil.rmtree(dest_dir)
         shutil.move(str(stage_dir), str(dest_dir))
@@ -1117,13 +1183,19 @@ def fetch_dsyms(
 
 def resolve_dwarf_binary(dsyms_dir: Path, binary_name: str) -> Path | None:
     """Resolve a stack binary name (e.g. 'App', 'Runner', 'Divine') to its DWARF file."""
+    if not isinstance(binary_name, str) or not _SAFE_BINARY_RE.fullmatch(binary_name):
+        return None
+    resolved_root = dsyms_dir.resolve()
     candidates = [
         dsyms_dir / f"{binary_name}.framework.dSYM" / "Contents" / "Resources" / "DWARF" / binary_name,
         dsyms_dir / f"{binary_name}.app.dSYM" / "Contents" / "Resources" / "DWARF" / binary_name,
         dsyms_dir / f"{binary_name}.dSYM" / "Contents" / "Resources" / "DWARF" / binary_name,
     ]
     for candidate in candidates:
-        if candidate.is_file():
+        if candidate.is_symlink() or not candidate.is_file():
+            continue
+        resolved_candidate = candidate.resolve()
+        if resolved_candidate.is_relative_to(resolved_root):
             return candidate
     return None
 
@@ -1250,6 +1322,8 @@ def symbolicate_log(
 
 def parse_frame_tokens(tokens: Sequence[str], default_binary: str = "App") -> list[tuple[str, str]]:
     """Parse CLI tokens like 'App+0x8aecd4' or bare '0x8aecd4' into (binary, offset)."""
+    if not isinstance(default_binary, str) or not _SAFE_BINARY_RE.fullmatch(default_binary):
+        raise DsymError(f"invalid binary name {default_binary!r}")
     frames: list[tuple[str, str]] = []
     for token in tokens:
         cleaned = token.strip()
@@ -1257,7 +1331,7 @@ def parse_frame_tokens(tokens: Sequence[str], default_binary: str = "App") -> li
             continue
         if "+" in cleaned:
             binary, offset = cleaned.split("+", 1)
-            if not binary or not _OFFSET_RE.fullmatch(offset):
+            if not _SAFE_BINARY_RE.fullmatch(binary) or not _OFFSET_RE.fullmatch(offset):
                 raise DsymError(f"invalid frame token {token!r}; expected Binary+0xHEX or 0xHEX")
             frames.append((binary, offset))
         elif _OFFSET_RE.fullmatch(cleaned):
