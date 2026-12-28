@@ -443,7 +443,7 @@ class PendingUploadStore {
         continue;
       }
       if (upload.status == UploadStatus.failed &&
-          upload.resumableSession == null) {
+          (!upload.canRetry || upload.resumableSession == null)) {
         continue;
       }
       return upload;
