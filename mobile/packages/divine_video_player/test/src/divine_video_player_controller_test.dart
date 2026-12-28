@@ -859,6 +859,24 @@ void main() {
         expect(playerCalls.last.method, equals('stop'));
       });
 
+      test('overlapping reuse requests share a single native reset', () async {
+        final first = controller.prepareForReuse();
+        final second = controller.prepareForReuse();
+        final opening = controller.setSource(const VideoClip.file('/next.mp4'));
+        expect(playerCalls.where((call) => call.method == 'setClips'), isEmpty);
+        await Future.wait([first, second, opening]);
+        expect(
+          playerCalls.where((call) => call.method == 'resetForReuse'),
+          hasLength(1),
+        );
+        expect(playerCalls.last.arguments, containsPair('sourceEpoch', 1));
+        await controller.prepareForReuse();
+        expect(
+          playerCalls.where((call) => call.method == 'resetForReuse'),
+          hasLength(2),
+        );
+      });
+
       test(
         'reuse retires the old frame wait before a new clip renders',
         () async {

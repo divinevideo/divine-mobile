@@ -418,7 +418,7 @@ class DivineVideoPlayerController {
   // `setClips` so stale EventChannel updates from an outgoing video cannot
   // flip `isFirstFrameRendered` or layout dimensions on a recycled slot.
   int _sourceEpoch = 0;
-  bool _reusingResetInFlight = false;
+  Future<void>? _pendingReuseReset;
 
   /// Whether this player requires explicit foreground eligibility and does
   /// not auto-resume after the host loses focus, hides, or sleeps.
@@ -610,7 +610,11 @@ class DivineVideoPlayerController {
       throw ArgumentError.value(clips, 'clips', 'must not be empty');
     }
     _playbackRevision++;
-    _reusingResetInFlight = false;
+    final reset = _pendingReuseReset;
+    if (reset != null) {
+      await reset;
+      _ensureInitialized();
+    }
     if (_linuxBackend is! DesktopVideoFrameReadiness &&
         _firstFrameCompleter.isCompleted) {
       _firstFrameCompleter = Completer<bool>();
@@ -729,9 +733,11 @@ class DivineVideoPlayerController {
   /// monotonic source epoch so a recycled slot never flashes a stale first
   /// frame or stale dimensions. Falls back to [stop] on older native binaries
   /// that do not implement `resetForReuse`.
-  Future<void> prepareForReuse() async {
+  Future<void> prepareForReuse() => _pendingReuseReset ??= _resetForReuse()
+      .whenComplete(() => _pendingReuseReset = null);
+
+  Future<void> _resetForReuse() async {
     _ensureInitialized();
-    _reusingResetInFlight = true;
     _sourceEpoch++;
     _playbackRevision++;
     _state = DivineVideoPlayerState(
@@ -747,20 +753,16 @@ class DivineVideoPlayerController {
     if (!_stateController.isClosed) {
       _stateController.add(_state);
     }
-    try {
-      if (_isWebBackend) {
-        await _webBackend!.stop();
-      } else if (_isLinuxBackend) {
-        await _linuxBackend!.stop();
-      } else {
-        try {
-          await _methodChannel.invokeMethod<void>('resetForReuse');
-        } on MissingPluginException {
-          await _methodChannel.invokeMethod<void>('stop');
-        }
+    if (_isWebBackend) {
+      await _webBackend!.stop();
+    } else if (_isLinuxBackend) {
+      await _linuxBackend!.stop();
+    } else {
+      try {
+        await _methodChannel.invokeMethod<void>('resetForReuse');
+      } on MissingPluginException {
+        await _methodChannel.invokeMethod<void>('stop');
       }
-    } finally {
-      _reusingResetInFlight = false;
     }
   }
 
@@ -1128,7 +1130,7 @@ class DivineVideoPlayerController {
       }
       return;
     }
-    if (_reusingResetInFlight) return;
+    if (_pendingReuseReset != null) return;
     final eventEpoch = map['sourceEpoch'];
     if (eventEpoch is int && eventEpoch < _sourceEpoch) return;
     final update = DivineVideoPlayerState.fromMap(map);
