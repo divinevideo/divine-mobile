@@ -12975,6 +12975,24 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Inne alfabety';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Impreza i muzyka';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Dłonie i twarze';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro i technika';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Sport i podróże';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Znaki';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Codzienność i uroda';
+
+  @override
   String get videoEditorNoStickersFound => 'Nie znaleziono naklejek';
 
   @override

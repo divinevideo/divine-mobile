@@ -12478,6 +12478,24 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'ሌሎች የአጻጻፍ ሥርዓቶች';
 
   @override
+  String get videoEditorStickerCategoryParty => 'ፓርቲ እና ሙዚቃ';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'እጆች እና ፊቶች';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'ሬትሮ እና ቴክኖሎጂ';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'ስፖርት እና ጉዞ';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'የመንገድ ምልክቶች';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'ዕለታዊ እና ውበት';
+
+  @override
   String get videoEditorNoStickersFound => 'ምንም ተለጣፊዎች አልተገኙም።';
 
   @override

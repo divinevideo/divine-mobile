@@ -12792,6 +12792,24 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Andere schriften';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Feest en muziek';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Handen en gezichten';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro en tech';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Sport en reizen';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Borden';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Dagelijks en beauty';
+
+  @override
   String get videoEditorNoStickersFound => 'Geen stickers gevonden';
 
   @override

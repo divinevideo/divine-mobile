@@ -44,7 +44,6 @@ lib/widgets/save_original_progress_sheet.dart	5
 lib/widgets/unfollow_confirmation_sheet.dart	2
 lib/widgets/user_profile_tile.dart	1
 lib/widgets/video_editor/audio_editor/audio_selection_bottom_sheet.dart	1
-lib/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart	1
 lib/widgets/video_feed_item/inline_comment_composer_bar.dart	1
 lib/widgets/video_feed_item/reel_dm_reply_bar.dart	1
 lib/widgets/video_feed_item/video_feed_item.dart	1

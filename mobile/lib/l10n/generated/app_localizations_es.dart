@@ -12857,6 +12857,24 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Otros alfabetos';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Fiesta y música';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Manos y caras';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro y tecnología';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Deporte y viajes';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Señales';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Día a día y belleza';
+
+  @override
   String get videoEditorNoStickersFound => 'No se encontraron stickers';
 
   @override

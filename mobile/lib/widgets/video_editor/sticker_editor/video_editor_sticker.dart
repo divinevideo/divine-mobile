@@ -51,10 +51,9 @@ Widget videoEditorStickerWidgetLoader(
 /// name them, so they stay bundled and are drawn as vectors.
 bool isLegacySvgStickerAsset(String assetPath) => assetPath.endsWith('.svg');
 
-/// The sticker picker grid's `maxCrossAxisExtent`, in logical pixels.
-///
-/// A cell can come out wider by up to the grid's 16 px spacing.
-const stickerPickerCellExtent = 120.0;
+/// The sticker picker grid's `maxCrossAxisExtent`, in logical pixels: four
+/// stickers in a row on a phone.
+const stickerPickerCellExtent = 96.0;
 
 /// The image the sticker picker draws the raster sticker [assetPath] with.
 ///

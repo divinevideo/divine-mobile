@@ -12738,6 +12738,24 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'دیگر رسم الخط';
 
   @override
+  String get videoEditorStickerCategoryParty => 'پارٹی اور موسیقی';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'ہاتھ اور چہرے';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'ریٹرو اور ٹیک';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'کھیل اور سفر';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'سائن بورڈز';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'روزمرہ اور خوبصورتی';
+
+  @override
   String get videoEditorNoStickersFound => 'کوئی اسٹیکر نہیں ملا';
 
   @override
