@@ -17,6 +17,7 @@ import 'package:openvine/features/chat/chat_mention_providers.dart';
 import 'package:openvine/features/chat/chat_mention_repository.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/concord_store.dart';
+import 'package:openvine/features/chat/room_catalog_provider.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -177,6 +178,79 @@ void main() {
       await pumpEventQueue();
       return repository;
     }
+
+    group('Home badge', () {
+      test(
+        'only valid saved enrollments on the configured relay count',
+        () async {
+          const relay = 'wss://rooms.example';
+          const enrolled = '{"rooms":{"general":1},"seen":{}}';
+          Future<void> save(String scope, String value) =>
+              database.concordStoreDao.put(
+                account: _me,
+                scope: scope,
+                key: ChatMentionRepository.stateKey,
+                value: value,
+              );
+          final scope = '$relay/${'a' * 64}/mentions';
+          await save('$relay/mentions', enrolled);
+          await save('wss://other.example/${'b' * 64}/mentions', enrolled);
+          final states = DriftConcordStore.watchEnrollment(
+            database: database,
+            account: _me,
+            relay: relay,
+            invited: true,
+            key: ChatMentionRepository.stateKey,
+            enrolled: ChatMentionRepository.hasEnrollments,
+          );
+          for (final value in ['bad', '{"rooms":{},"seen":{}}', enrolled]) {
+            await save(scope, value);
+            expect(await states.first, value == enrolled);
+          }
+        },
+      );
+
+      test('does not open Rooms until this account enrolls', () async {
+        await database.concordStoreDao.put(
+          account: _friend,
+          scope: '$concordRelayUrl/mentions',
+          key: 'mention-state',
+          value: '{"rooms":{"general":1},"seen":{}}',
+        );
+        final c = container();
+        final badge = c.listen(backgroundChatMentionsProvider, (_, _) {});
+        await pumpEventQueue();
+        expect(c.exists(concordRoomCatalogProvider), isFalse);
+        expect(badge.read(), isNull);
+        final source = await openedRoom(c);
+        await pumpEventQueue();
+        expect(badge.read(), same(source));
+      });
+
+      test(
+        'restores previously enrolled rooms without opening Messages',
+        () async {
+          await database.concordStoreDao.put(
+            account: _me,
+            scope: '$concordRelayUrl/mentions',
+            key: 'mention-state',
+            value: '{"rooms":{"general":1},"seen":{}}',
+          );
+          final c = container();
+          final badge = c.listen(backgroundChatMentionsProvider, (_, _) {});
+          await pumpEventQueue();
+          expect(badge.read(), isNotNull);
+          verify(
+            () => room.startChannel(
+              channelId: any(named: 'channelId'),
+              epoch: any(named: 'epoch'),
+              streamSeedHex: any(named: 'streamSeedHex'),
+              streamPubkey: any(named: 'streamPubkey'),
+            ),
+          ).called(1);
+        },
+      );
+    });
 
     group('gates', () {
       test('is null while the chat flag is off', () {

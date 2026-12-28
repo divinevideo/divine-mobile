@@ -8,6 +8,13 @@ import 'package:concord_protocol/concord_protocol.dart';
 import 'package:cryptography/cryptography.dart' as crypto;
 import 'package:pointycastle/export.dart' as pc;
 
+/// Schedules a self-contained verification job. The app supplies a bounded
+/// native worker. Other callers can use the current isolate.
+typedef ConcordWork = Future<T> Function<T>(Future<T> Function() job);
+
+/// Runs the job on the caller's isolate.
+Future<T> inlineConcordWork<T>(Future<T> Function() job) => job();
+
 Uint8List _hmac(Uint8List key, Uint8List msg) {
   final h = pc.HMac(pc.SHA256Digest(), 64)..init(pc.KeyParameter(key));
   return h.process(msg);

@@ -1,6 +1,7 @@
 // ABOUTME: Keeps room mention observation scoped to the active eligible account.
 import 'package:concord_repository/concord_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:models/models.dart';
 import 'package:openvine/features/chat/chat_foreground_provider.dart';
 import 'package:openvine/features/chat/chat_mention_repository.dart';
@@ -20,7 +21,7 @@ final chatMentionRoomBuilderProvider = Provider<ConcordRepositoryBuilder>(
   (_) => buildConcordRepository,
 );
 
-final chatMentionRepositoryProvider = Provider<ChatMentionRepository?>((ref) {
+String? _eligibleOwner(Ref ref) {
   if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.concordChat))) {
     return null;
   }
@@ -34,6 +35,38 @@ final chatMentionRepositoryProvider = Provider<ChatMentionRepository?>((ref) {
       signer == null) {
     return null;
   }
+  return owner;
+}
+
+// Stop watching the storage table after the first enrollment. From then on
+// the repository owns the room list and receives new enrollments directly.
+final StreamProviderFamily<bool, String> _enrolledProvider = StreamProvider
+    .autoDispose
+    .family<bool, String>(
+      (ref, owner) => DriftConcordStore.watchEnrollment(
+        database: ref.watch(databaseProvider),
+        account: owner,
+        relay: concordRelayUrl,
+        invited: concordInviteUrl.isNotEmpty,
+        key: ChatMentionRepository.stateKey,
+        enrolled: ChatMentionRepository.hasEnrollments,
+      ).where((enrolled) => enrolled).take(1),
+    );
+
+/// Home observes existing subscriptions. Only opening a room can opt in.
+final backgroundChatMentionsProvider = Provider<ChatMentionRepository?>((ref) {
+  final owner = _eligibleOwner(ref);
+  if (owner == null ||
+      ref.watch(_enrolledProvider(owner)).asData?.value != true) {
+    return null;
+  }
+  return ref.watch(chatMentionRepositoryProvider);
+});
+
+final chatMentionRepositoryProvider = Provider<ChatMentionRepository?>((ref) {
+  final owner = _eligibleOwner(ref);
+  if (owner == null) return null;
+  final signer = ref.watch(authServiceProvider).currentIdentity;
   final catalog = currentConcordCatalog(ref);
   if (catalog == null || !catalog.ready) return null;
   final dao = ref.watch(databaseProvider).concordStoreDao;
