@@ -440,6 +440,15 @@ class _SimNativePlayers {
     }
   }
 
+  Future<void> advanceMs(int totalMs) async {
+    const step = 25;
+    for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
+      link.tick(step);
+      tick(step);
+      await tester.pump(const Duration(milliseconds: step));
+    }
+  }
+
   void tick(int deltaMs) {
     for (final p in _players.values) {
       if (p.disposed) continue;
@@ -589,19 +598,12 @@ void main() {
           ),
         ),
       );
-      Future<void> settle() async {
-        for (var step = 0; step < 12; step++) {
-          players.tick(25);
-          await tester.pump(const Duration(milliseconds: 25));
-        }
-      }
-
-      await settle();
+      await players.advanceMs(300);
       key.currentState!.debugActivatePage(1);
-      await settle();
+      await players.advanceMs(300);
       players.failNextReset = true;
       key.currentState!.debugActivatePage(2);
-      await settle();
+      await players.advanceMs(300);
 
       expect(players.failedResetPlayers, hasLength(1));
       expect(players.loadedAfterFailedReset, isEmpty);
@@ -637,15 +639,6 @@ void main() {
         addTearDown(sub.cancel);
         final key = GlobalKey<InfiniteVideoFeedState>();
 
-        Future<void> advanceMs(int totalMs) async {
-          const step = 25;
-          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
-            link.tick(step);
-            players.tick(step);
-            await tester.pump(const Duration(milliseconds: step));
-          }
-        }
-
         try {
           await tester.pumpWidget(
             Directionality(
@@ -662,10 +655,10 @@ void main() {
             ),
           );
 
-          await advanceMs(800);
+          await players.advanceMs(800);
           for (var i = 1; i < videos.length; i++) {
             key.currentState!.debugActivatePage(i);
-            await advanceMs(800);
+            await players.advanceMs(800);
           }
 
           await tester.pumpWidget(const SizedBox.shrink());
@@ -673,9 +666,9 @@ void main() {
 
           // Bounded pool reuses the evicted controller instead of creating
           // one native player per video.
-          expect(players.createCount, lessThanOrEqualTo(4));
+          expect(players.createCount, equals(3));
           expect(players.resetForReuseCount, greaterThanOrEqualTo(4));
-          expect(players.peakLivePlayers, lessThanOrEqualTo(4));
+          expect(players.peakLivePlayers, equals(3));
           expect(players.duplicatePlayCount, equals(0));
           expect(players.disposeCount, equals(players.createCount));
 
@@ -719,15 +712,6 @@ void main() {
         addTearDown(sub.cancel);
         final key = GlobalKey<InfiniteVideoFeedState>();
 
-        Future<void> advanceMs(int totalMs) async {
-          const step = 25;
-          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
-            link.tick(step);
-            players.tick(step);
-            await tester.pump(const Duration(milliseconds: step));
-          }
-        }
-
         try {
           await tester.pumpWidget(
             Directionality(
@@ -744,10 +728,10 @@ void main() {
             ),
           );
 
-          await advanceMs(3500);
+          await players.advanceMs(3500);
           for (var i = 1; i < videos.length; i++) {
             key.currentState!.debugActivatePage(i);
-            await advanceMs(3500);
+            await players.advanceMs(3500);
           }
 
           final subsequent = sessions.where((s) => s.index > 0).toList();
@@ -795,15 +779,6 @@ void main() {
         addTearDown(sub.cancel);
         final key = GlobalKey<InfiniteVideoFeedState>();
 
-        Future<void> advanceMs(int totalMs) async {
-          const step = 25;
-          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
-            link.tick(step);
-            players.tick(step);
-            await tester.pump(const Duration(milliseconds: step));
-          }
-        }
-
         try {
           await tester.pumpWidget(
             Directionality(
@@ -822,10 +797,10 @@ void main() {
 
           // Flick rapidly through 4 videos, then pause on the 5th.
           final dwells = [400, 350, 350, 350, 2500, 350, 350, 350, 350, 2500];
-          await advanceMs(dwells[0]);
+          await players.advanceMs(dwells[0]);
           for (var i = 1; i < videos.length; i++) {
             key.currentState!.debugActivatePage(i);
-            await advanceMs(dwells[i]);
+            await players.advanceMs(dwells[i]);
           }
 
           await tester.pumpWidget(const SizedBox.shrink());
@@ -872,15 +847,6 @@ void main() {
         )..install();
         final key = GlobalKey<InfiniteVideoFeedState>();
 
-        Future<void> advanceMs(int totalMs) async {
-          const step = 25;
-          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
-            link.tick(step);
-            players.tick(step);
-            await tester.pump(const Duration(milliseconds: step));
-          }
-        }
-
         Widget buildFeed({required bool isActive}) => Directionality(
           textDirection: TextDirection.ltr,
           child: MediaQuery(
@@ -897,17 +863,26 @@ void main() {
 
         try {
           await tester.pumpWidget(buildFeed(isActive: true));
-          await advanceMs(400);
+          await players.advanceMs(400);
           key.currentState!.debugActivatePage(1);
-          await advanceMs(400);
+          await players.advanceMs(400);
           key.currentState!.debugActivatePage(2);
-          await advanceMs(400);
+          await players.advanceMs(400);
+          // At the end there is no next slot to take the evicted player.
+          key.currentState!.debugActivatePage(3);
+          await players.advanceMs(400);
+          key.currentState!.debugActivatePage(4);
+          await players.advanceMs(400);
+          key.currentState!.debugActivatePage(5);
+          await players.advanceMs(400);
+          expect(key.currentState!.debugRecycledControllerCount, 1);
 
           await tester.pumpWidget(buildFeed(isActive: false));
           await tester.pump(const Duration(milliseconds: 50));
 
           expect(key.currentState!.debugRecycledControllerCount, equals(0));
-          expect(key.currentState!.debugLiveControllerIndices, equals({2}));
+          expect(key.currentState!.debugLiveControllerIndices, equals({5}));
+          expect(players.disposeCount, players.createCount - 1);
 
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump(const Duration(milliseconds: 50));
@@ -938,15 +913,6 @@ void main() {
         )..install();
         final key = GlobalKey<InfiniteVideoFeedState>();
 
-        Future<void> advanceMs(int totalMs) async {
-          const step = 25;
-          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
-            link.tick(step);
-            players.tick(step);
-            await tester.pump(const Duration(milliseconds: step));
-          }
-        }
-
         try {
           await tester.pumpWidget(
             Directionality(
@@ -963,19 +929,22 @@ void main() {
             ),
           );
 
-          await advanceMs(200);
+          await players.advanceMs(200);
           // Build a rapid-swipe streak >= 2, then swipe again within < 180ms
           // while the rapid-swipe settle timer is actively armed.
           key.currentState!.debugActivatePage(1);
-          await advanceMs(100);
+          await players.advanceMs(100);
           key.currentState!.debugActivatePage(2);
-          await advanceMs(50);
+          await players.advanceMs(50);
+          expect(key.currentState!.debugLiveControllerIndices, {1, 2});
           key.currentState!.debugActivatePage(3);
-          await advanceMs(50);
+          await players.advanceMs(50);
           key.currentState!.debugActivatePage(4);
-          await advanceMs(300);
+          await players.advanceMs(150);
+          expect(key.currentState!.debugLiveControllerIndices, {3, 4});
+          await players.advanceMs(150);
 
-          expect(key.currentState!.currentIndex, equals(4));
+          expect(key.currentState!.debugLiveControllerIndices, {3, 4, 5});
 
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump(const Duration(milliseconds: 50));
@@ -1002,15 +971,6 @@ void main() {
         )..install();
         final key = GlobalKey<InfiniteVideoFeedState>();
 
-        Future<void> advanceMs(int totalMs) async {
-          const step = 25;
-          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
-            link.tick(step);
-            players.tick(step);
-            await tester.pump(const Duration(milliseconds: step));
-          }
-        }
-
         Widget buildFeed({
           required List<VideoEvent> list,
           bool isActive = true,
@@ -1033,16 +993,21 @@ void main() {
           await tester.pumpWidget(buildFeed(list: videos));
           // Dwell long enough for index 0 and 1 to finish preparing and for
           // DiskPrefetcher to be actively downloading index 2 (>384 KB).
-          await advanceMs(2600);
+          await players.advanceMs(2600);
           // Swipe to 1 (normal dwell -> streak == 0): index 2 enters prefetch
           // coalescing wait because DiskPrefetcher is mid-download of vid_2.
           key.currentState!.debugActivatePage(1);
-          await advanceMs(100);
+          await players.advanceMs(100);
+          expect(link.sourcesByVideo['vid_2'], {'prefetch'});
           // Swipe onto 2 while index 2 is waiting to coalesce -> hits
           // _promotePrefetchWait(2) immediately.
           key.currentState!.debugActivatePage(2);
-          await advanceMs(2800);
+          await players.advanceMs(100);
+          expect(link.sourcesByVideo['vid_2'], {'prefetch', 'player'});
+          expect(link._transfers.any((t) => t.kind == 'prefetch'), isFalse);
+          await players.advanceMs(2700);
 
+          expect(link._transfers.any((t) => t.videoKey == 'vid_4'), isTrue);
           // Now index 2 is playing, index 3 is preloaded, and DiskPrefetcher
           // is downloading index 4. Replace tail starting at index 4 so
           // didUpdateWidget cancels the stale active prefetch at >=
@@ -1057,9 +1022,10 @@ void main() {
             ),
           ];
           await tester.pumpWidget(buildFeed(list: replacedTail));
+          expect(link._transfers.any((t) => t.videoKey == 'vid_4'), isFalse);
           // Advance ~1.2s so index 4 ('tail_vid_0') is actively mid-download
           // in DiskPrefetcher (~750 KB of 1.5 MB) when we swipe to index 3.
-          await advanceMs(1200);
+          await players.advanceMs(1200);
 
           // Swipe to index 3 and deactivate the feed cleanly.
           key.currentState!.debugActivatePage(3);
@@ -1095,15 +1061,6 @@ void main() {
         )..install();
         final key = GlobalKey<InfiniteVideoFeedState>();
 
-        Future<void> advanceMs(int totalMs) async {
-          const step = 25;
-          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
-            link.tick(step);
-            players.tick(step);
-            await tester.pump(const Duration(milliseconds: step));
-          }
-        }
-
         Widget buildFeed({required bool isActive}) => Directionality(
           textDirection: TextDirection.ltr,
           child: MediaQuery(
@@ -1122,16 +1079,20 @@ void main() {
         try {
           await tester.pumpWidget(buildFeed(isActive: true));
           // Wait until index 2 is mid-download in DiskPrefetcher (>384 KB).
-          await advanceMs(2600);
+          await players.advanceMs(2600);
           // Swipe to index 1 so index 2 registers in
           // _prefetchCoalescePromotions.
           key.currentState!.debugActivatePage(1);
           await tester.pump();
+          expect(link.sourcesByVideo['vid_2'], {'prefetch'});
           // Deactivate while index 2 is still awaiting coalesce completion.
           await tester.pumpWidget(buildFeed(isActive: false));
           await tester.pump(const Duration(milliseconds: 50));
 
           expect(key.currentState!.debugRecycledControllerCount, equals(0));
+          expect(key.currentState!.debugLiveControllerIndices, {1});
+          expect(link.sourcesByVideo['vid_2'], {'prefetch'});
+          expect(link._transfers.any((t) => t.videoKey == 'vid_2'), isFalse);
 
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump(const Duration(milliseconds: 50));
