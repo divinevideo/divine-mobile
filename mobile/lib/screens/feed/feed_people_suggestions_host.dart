@@ -58,7 +58,7 @@ class FeedPeopleSuggestionsHost extends ConsumerWidget {
     final repository = ref.watch(findPeopleRepositoryProvider);
     final follows = ref.watch(followRepositoryProvider);
     return _PeopleSession(
-      key: ValueKey((repository, follows, boundary)),
+      key: ValueKey((repository, follows)),
       configuration: this,
       createCubit: () {
         final cubit = FindPeopleCubit(
@@ -108,12 +108,20 @@ class _PeopleSessionState extends State<_PeopleSession> {
       _cardVisible.value = false;
       _policy.reset(
         initialVideoIndex: widget.configuration.currentVideoIndex(),
+        boundary: widget.configuration.boundary,
       );
       if (_people.state.policyUnavailable) {
         _policy.clearForPolicy();
       } else {
         _policy.availabilityChanged(_people.state.suggestions.isNotEmpty);
       }
+    } else if (oldWidget.configuration.boundary !=
+            widget.configuration.boundary &&
+        !_cardVisible.value) {
+      _policy.boundaryChanged(
+        widget.configuration.boundary,
+        currentVideoIndex: widget.configuration.currentVideoIndex(),
+      );
     }
   }
 

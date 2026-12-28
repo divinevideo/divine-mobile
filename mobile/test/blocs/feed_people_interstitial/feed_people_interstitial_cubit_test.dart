@@ -55,5 +55,29 @@ void main() {
         await cubit.close();
       },
     );
+
+    test(
+      'boundaryChanged updates the slot without disarming before the viewer',
+      () async {
+        final cubit = FeedPeopleInterstitialCubit(initialVideoIndex: 0);
+        cubit.availabilityChanged(true);
+        expect(cubit.state.armed, isTrue);
+
+        cubit.boundaryChanged(5, currentVideoIndex: 0);
+        expect(cubit.boundary, 5);
+        expect(cubit.state.armed, isTrue);
+        expect(cubit.state.boundaryPassed, isFalse);
+
+        cubit.boundaryChanged(3, currentVideoIndex: 4);
+        expect(cubit.boundary, 3);
+        expect(cubit.state.armed, isFalse);
+        expect(cubit.state.boundaryPassed, isTrue);
+
+        cubit.reset(initialVideoIndex: 0, boundary: 10);
+        expect(cubit.boundary, 10);
+        expect(cubit.state.boundaryPassed, isFalse);
+        await cubit.close();
+      },
+    );
   });
 }

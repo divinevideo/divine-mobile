@@ -7,14 +7,16 @@ typedef FeedPeopleInterstitialState = ({bool armed, bool boundaryPassed});
 class FeedPeopleInterstitialCubit extends Cubit<FeedPeopleInterstitialState> {
   FeedPeopleInterstitialCubit({
     required int initialVideoIndex,
-    this.boundary = insertBeforeIndex,
-  }) : super((
+    int boundary = insertBeforeIndex,
+  }) : _boundary = boundary,
+       super((
          armed: false,
          boundaryPassed: initialVideoIndex >= boundary,
        ));
 
   static const insertBeforeIndex = 10;
-  final int boundary;
+  int _boundary;
+  int get boundary => _boundary;
 
   void availabilityChanged(bool available, {bool cardVisible = false}) {
     if (isClosed) return;
@@ -39,16 +41,25 @@ class FeedPeopleInterstitialCubit extends Cubit<FeedPeopleInterstitialState> {
   }
 
   void videoChanged(int index) {
-    if (!isClosed && index >= boundary) {
+    if (!isClosed && index >= _boundary) {
       emit((armed: state.armed, boundaryPassed: true));
     }
   }
 
-  void reset({required int initialVideoIndex}) {
+  void boundaryChanged(int boundary, {required int currentVideoIndex}) {
+    if (isClosed || _boundary == boundary) return;
+    _boundary = boundary;
+    if (currentVideoIndex >= _boundary) {
+      emit((armed: false, boundaryPassed: true));
+    }
+  }
+
+  void reset({required int initialVideoIndex, int? boundary}) {
     if (isClosed) return;
+    if (boundary != null) _boundary = boundary;
     emit((
       armed: false,
-      boundaryPassed: initialVideoIndex >= boundary,
+      boundaryPassed: initialVideoIndex >= _boundary,
     ));
   }
 }

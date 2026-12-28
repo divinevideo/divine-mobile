@@ -413,5 +413,111 @@ void main() {
       expect(find.text('Videos only'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'changing boundary keeps the child subtree mounted and avoids reloading',
+      (tester) async {
+        VisibilityDetectorController.instance.updateInterval = Duration.zero;
+        var requests = 0;
+        final repository = FindPeopleRepository(
+          apiClient: FunnelcakeApiClient(
+            baseUrl: 'https://example.test',
+            httpClient: MockClient((_) async {
+              requests++;
+              return http.Response(
+                jsonEncode({
+                  'policy_version': 2,
+                  'suggestions': [
+                    {
+                      'pubkey': _creatorPubkey,
+                      'profile': {'display_name': 'Classic creator'},
+                      'reason': 'classic',
+                      'is_classic': true,
+                    },
+                  ],
+                }),
+                200,
+              );
+            }),
+          ),
+          accountPubkey: _ownerPubkey,
+          currentPubkey: () => _ownerPubkey,
+          isExcluded: (_) => false,
+          readDismissed: () => [],
+          writeDismissed: (_) async {},
+        );
+        final follows = _FollowRepository();
+        FeedPeopleSlot? slot;
+        var childMounts = 0;
+
+        Widget buildHost(int boundary) => ProviderScope(
+          overrides: [
+            findPeopleRepositoryProvider.overrideWithValue(repository),
+            followRepositoryProvider.overrideWithValue(follows),
+            isFeatureEnabledProvider(FeatureFlag.findPeople)
+                .overrideWithValue(true),
+            isFeatureEnabledProvider(FeatureFlag.feedPeopleSuggestions)
+                .overrideWithValue(true),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: FeedPeopleSuggestionsHost(
+                boundary: boundary,
+                sessionKey: 0,
+                currentVideoIndex: () => 0,
+                isFeedActive: true,
+                onContinue: () {},
+                builder: (_, value) {
+                  slot = value;
+                  return _MountCounter(onInit: () => childMounts++);
+                },
+              ),
+            ),
+          ),
+        );
+
+        try {
+          await tester.pumpWidget(buildHost(10));
+          await tester.pumpAndSettle();
+          expect(slot!.index, 10);
+          expect(childMounts, 1);
+          expect(requests, 1);
+
+          await tester.pumpWidget(buildHost(5));
+          await tester.pumpAndSettle();
+          expect(slot!.index, 5);
+          expect(childMounts, 1);
+          expect(requests, 1);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await repository.dispose();
+          VisibilityDetectorController.instance.updateInterval = const Duration(
+            milliseconds: 500,
+          );
+        }
+      },
+    );
   });
+}
+
+class _MountCounter extends StatefulWidget {
+  const _MountCounter({required this.onInit});
+  final VoidCallback onInit;
+
+  @override
+  State<_MountCounter> createState() => _MountCounterState();
+}
+
+class _MountCounterState extends State<_MountCounter> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
