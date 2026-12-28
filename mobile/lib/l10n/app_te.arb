@@ -5998,6 +5998,7 @@
   "videoEditorEffectCategoryIntro": "ఇంట్రో",
   "videoEditorEffectCategoryOutro": "అవుట్రో",
   "videoEditorEffectCategoryFavorites": "ఇష్టమైనవి",
+  "videoEditorEffectCategoryOnVideo": "ఈ వీడియోలో",
   "videoEditorEffectCategoryRecent": "ఇటీవలివి",
   "videoEditorEffectAddToFavorites": "{effect}ను ఇష్టమైనవాటికి జోడించండి",
   "videoEditorEffectRemoveFromFavorites": "{effect}ను ఇష్టమైనవాటి నుండి తీసివేయండి",
@@ -7127,9 +7128,7 @@
   "videoEditorDrawToolRainbowSemanticLabel": "ఇంద్రధనుస్సు సాధనం",
   "videoEditorDrawToolCalligraphySemanticLabel": "కాలిగ్రఫీ సాధనం",
   "videoEditorTimelineLabel": "కాలక్రమం",
-  "videoEditorShowTimelineSemanticLabel": "కాలక్రమాన్ని చూపు",
-  "videoEditorHideTimelineSemanticLabel": "కాలక్రమాన్ని దాచండి",
-  "videoEditorCloseTimelineSemanticLabel": "కాలక్రమాన్ని మూసివేయండి",
+  "videoEditorVideoLabel": "వీడియో",
   "videoEditorFeedPreviewContent": "ఈ ప్రాంతాల వెనుక కంటెంట్‌ను ఉంచడం మానుకోండి.",
   "videoEditorStickersDivineOriginals": "Divine ఒరిజినల్‌లు",
   "videoEditorAnimatedStickerDownloadFailed": "{names} యానిమేషన్‌ను డౌన్‌లోడ్ చేయలేకపోయాం.",
@@ -8099,7 +8098,7 @@
   "videoEditorRemoveTimelineMarkerSemanticLabel": "టైమ్‌లైన్ మార్కర్‌ను తీసివేయండి",
   "videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": "ప్లేహెడ్ వద్ద మార్కర్‌ను తీసివేయండి",
   "@videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": {
-    "description": "Semantic label for the marker-mode bottom-bar delete button, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
+    "description": "Semantic label for the marker button in the timeline dock while the playhead sits on a marker, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
   },
   "videoEditorDeleteTimelineMarkerTitle": "మార్కర్‌ను తొలగించాలా?",
   "videoEditorDeleteTimelineMarkerSubtitle": "ఇది టైమ్‌లైన్ నుండి మార్కర్‌ను తీసివేస్తుంది. మీ సవరణ చెక్కుచెదరకుండా ఉంటుంది.",

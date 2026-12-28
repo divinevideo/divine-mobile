@@ -88,10 +88,12 @@ import 'package:openvine/widgets/video_editor/main_editor/interactive_card_safe_
 import 'package:openvine/widgets/video_editor/main_editor/playhead_interpolator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/stop_motion_playback_clock.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_mask_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_cut_area_overlay.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_feed_preview_overlay.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_layer_remove_pull.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_setup_loading_indicator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap_hint.dart';
@@ -727,7 +729,7 @@ class _CanvasBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: .only(top: MediaQuery.viewPaddingOf(context).top),
+      padding: .only(top: VideoEditorCanvasInset.of(context)),
       child: _CanvasFitter(
         builder: (bodySize, renderSize) =>
             _VideoEditor(renderSize: renderSize, bodySize: bodySize),
@@ -4492,6 +4494,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
           key: scope.editorKey,
           configs: ProImageEditorConfigs(
             heroTag: _heroTag,
+            layerInteraction: LayerInteractionConfigs(
+              widgets: LayerInteractionWidgets(
+                layerBuilder: (_, layer, child) =>
+                    VideoEditorLayerRemovePull(layer: layer, child: child),
+              ),
+            ),
             theme: Theme.of(context),
             stateHistory: StateHistoryConfigs(
               initStateHistory: _initStateHistory,
@@ -4639,6 +4647,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               ),
             ),
             helperLines: HelperLineConfigs(
+              // Lets a layer go again. Without it a slow drag past another
+              // layer snaps back to the same line over and over.
+              enableSmartAlignment: true,
+              canSnapAt: (position) => !scope.isOverRemoveArea(position),
               style: HelperLineStyle(
                 // 1.25 is the pro_image_editor default; we divide by fittedBoxScale
                 // to compensate for the FittedBox transformation.
@@ -4826,8 +4838,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   name: 'VideoEditorCanvas',
                   category: LogCategory.video,
                 );
-                bloc.add(const VideoEditorLayerInteractionStarted());
                 _selectedLayer = scope.editor?.selectedLayer;
+                // A drag on the video itself moves nothing.
+                if (!_isLayerBeingTransformed) return;
+                bloc.add(const VideoEditorLayerInteractionStarted());
               },
               onScaleUpdate: (details) {
                 if (!_isLayerBeingTransformed) return;

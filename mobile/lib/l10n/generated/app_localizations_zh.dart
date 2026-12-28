@@ -10567,6 +10567,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => '收藏';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => '此视频中';
+
+  @override
   String get videoEditorEffectCategoryRecent => '最近使用';
 
   @override
@@ -13324,13 +13327,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTimelineLabel => '时间线';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => '显示时间线';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => '隐藏时间线';
-
-  @override
-  String get videoEditorCloseTimelineSemanticLabel => '关闭时间线';
+  String get videoEditorVideoLabel => '视频';
 
   @override
   String get videoEditorFeedPreviewContent => '避免把内容放在这些区域后面。';

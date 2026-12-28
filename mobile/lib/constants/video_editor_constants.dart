@@ -937,7 +937,9 @@ class VideoEditorConstants {
   /// are inset behind a [SafeArea], so the status bar sits on the screen's own
   /// background rather than on content — light icons there would be invisible
   /// once that background goes light. The Android system navigation bar sits
-  /// under the screen's chrome for the same reason.
+  /// under the screen's chrome for the same reason. The editor's start view is
+  /// the exception on a short phone: its video lies under the status bar, whose
+  /// icons it keeps light.
   static SystemUiOverlayStyle uiOverlayStyleFor(VineThemeColors colors) {
     final isLight = colors.isLight;
     return SystemUiOverlayStyle(

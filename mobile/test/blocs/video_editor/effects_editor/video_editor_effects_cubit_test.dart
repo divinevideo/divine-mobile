@@ -343,6 +343,68 @@ void main() {
       );
     });
 
+    group('toggleApplied', () {
+      VideoEditorEffectsCubit editing() => buildCubit()
+        ..syncApplied([vhs, echo])
+        ..startEditing();
+
+      test('takes an effect off the preview and puts it back', () async {
+        final cubit = editing();
+        expect(cubit.state.appliedTypes, [vhs.type, echo.type]);
+
+        cubit
+          ..toggleApplied(vhs.type)
+          ..toggleApplied(echo.type);
+        expect(cubit.state.previewEffects, isEmpty);
+        expect(cubit.state.previewCustomEffects, isEmpty);
+        // The sheet still lists them, to switch them on again.
+        expect(cubit.state.appliedTypes, [vhs.type, echo.type]);
+
+        cubit
+          ..toggleApplied(vhs.type)
+          ..toggleApplied(echo.type);
+        expect(
+          [for (final e in cubit.state.previewEffects) e.effect],
+          [vhs.effect],
+        );
+        expect(cubit.state.previewCustomEffects, [echo.custom]);
+        await cubit.close();
+      });
+
+      test('removes a switched-off effect once confirmed', () async {
+        final cubit = editing()..toggleApplied(vhs.type);
+
+        expect(cubit.confirm().effects, [echo]);
+        expect(cubit.state.applied, [echo]);
+        expect(cubit.state.switchedOff, isEmpty);
+        await cubit.close();
+      });
+
+      test('keeps the effects when the editor is cancelled', () async {
+        final cubit = editing()
+          ..toggleApplied(vhs.type)
+          ..cancel();
+
+        expect(cubit.state.applied, [vhs, echo]);
+        expect(
+          [for (final e in cubit.state.previewEffects) e.effect],
+          [vhs.effect],
+        );
+        await cubit.close();
+      });
+
+      test('leaves the others alone while one effect is changed', () async {
+        final cubit = buildCubit()
+          ..syncApplied([vhs, echo])
+          ..startEditing(effectId: 'vhs');
+        expect(cubit.state.appliedTypes, isEmpty);
+
+        cubit.toggleApplied(echo.type);
+        expect(cubit.state.switchedOff, isEmpty);
+        await cubit.close();
+      });
+    });
+
     group('setPickingFromPicture', () {
       final splash = EditorVideoEffect.of(
         id: 'splash',

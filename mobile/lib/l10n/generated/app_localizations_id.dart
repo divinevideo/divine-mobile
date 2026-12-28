@@ -11098,6 +11098,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favorit';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'Di video ini';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Terbaru';
 
   @override
@@ -14003,13 +14006,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Timeline';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Tampilkan timeline';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Sembunyikan timeline';
-
-  @override
-  String get videoEditorCloseTimelineSemanticLabel => 'Tutup timeline';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

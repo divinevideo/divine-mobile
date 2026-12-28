@@ -11426,6 +11426,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Ulubione';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'W tym filmie';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Ostatnie';
 
   @override
@@ -14345,13 +14348,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Oś czasu';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Pokaż oś czasu';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Ukryj oś czasu';
-
-  @override
-  String get videoEditorCloseTimelineSemanticLabel => 'Zamknij oś czasu';
+  String get videoEditorVideoLabel => 'Wideo';
 
   @override
   String get videoEditorFeedPreviewContent =>

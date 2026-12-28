@@ -11138,6 +11138,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Yêu thích';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'Trong video này';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Gần đây';
 
   @override
@@ -14040,13 +14043,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Timeline';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Hiện timeline';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Ẩn timeline';
-
-  @override
-  String get videoEditorCloseTimelineSemanticLabel => 'Đóng timeline';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

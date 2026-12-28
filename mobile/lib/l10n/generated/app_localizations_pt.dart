@@ -11298,6 +11298,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favoritos';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'Neste vídeo';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Recentes';
 
   @override
@@ -14220,13 +14223,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Linha do tempo';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Mostrar linha do tempo';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Ocultar linha do tempo';
-
-  @override
-  String get videoEditorCloseTimelineSemanticLabel => 'Fechar linha do tempo';
+  String get videoEditorVideoLabel => 'Vídeo';
 
   @override
   String get videoEditorFeedPreviewContent =>

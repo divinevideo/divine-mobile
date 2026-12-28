@@ -5222,6 +5222,7 @@
   "videoEditorEffectCategoryIntro": "Mở đầu",
   "videoEditorEffectCategoryOutro": "Kết thúc",
   "videoEditorEffectCategoryFavorites": "Yêu thích",
+  "videoEditorEffectCategoryOnVideo": "Trong video này",
   "videoEditorEffectCategoryRecent": "Gần đây",
   "videoEditorEffectAddToFavorites": "Thêm {effect} vào yêu thích",
   "videoEditorEffectRemoveFromFavorites": "Xóa {effect} khỏi yêu thích",
@@ -6342,9 +6343,7 @@
   "videoEditorDrawToolRainbowSemanticLabel": "Công cụ cầu vồng",
   "videoEditorDrawToolCalligraphySemanticLabel": "Công cụ thư pháp",
   "videoEditorTimelineLabel": "Timeline",
-  "videoEditorShowTimelineSemanticLabel": "Hiện timeline",
-  "videoEditorHideTimelineSemanticLabel": "Ẩn timeline",
-  "videoEditorCloseTimelineSemanticLabel": "Đóng timeline",
+  "videoEditorVideoLabel": "Video",
   "videoEditorFeedPreviewContent": "Tránh đặt nội dung sau những khu vực này.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
   "videoEditorAnimatedStickerDownloadFailed": "Không tải được ảnh động cho {names}.",
@@ -7184,7 +7183,7 @@
   "videoEditorRemoveTimelineMarkerSemanticLabel": "Xóa đánh dấu timeline",
   "videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": "Xóa đánh dấu tại đầu phát",
   "@videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": {
-    "description": "Semantic label for the marker-mode bottom-bar delete button, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
+    "description": "Semantic label for the marker button in the timeline dock while the playhead sits on a marker, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
   },
   "videoEditorDeleteTimelineMarkerTitle": "Xóa đánh dấu?",
   "videoEditorDeleteTimelineMarkerSubtitle": "Thao tác này xóa đánh dấu khỏi timeline. Chỉnh sửa của bạn vẫn nguyên vẹn.",

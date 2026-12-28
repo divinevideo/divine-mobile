@@ -236,21 +236,6 @@ class VideoEditorTimelineClosed extends VideoEditorMainEvent {
   const VideoEditorTimelineClosed();
 }
 
-/// Triggered when the timeline visibility should be toggled.
-class VideoEditorTimelineVisibilityToggled extends VideoEditorMainEvent {
-  const VideoEditorTimelineVisibilityToggled();
-}
-
-/// Enters or exits marker-placement mode.
-class VideoEditorMarkerModeChanged extends VideoEditorMainEvent {
-  const VideoEditorMarkerModeChanged({required this.isActive});
-
-  final bool isActive;
-
-  @override
-  List<Object?> get props => [isActive];
-}
-
 /// Enters or exits the mode that places a layer's custom slide point.
 ///
 /// While active the editor gives the canvas the whole screen: the timeline and

@@ -211,6 +211,13 @@ internal class DivineVideoPlayerInstance(
     private var frameEffectsState: FrameEffectsState? = null
 
     /**
+     * Whether the frame effects changed while the video played. The next frame
+     * then shows the change, but a pause can come before it and keep the frame
+     * drawn with the effects from before; see [handlePause].
+     */
+    private var frameEffectsChangedWhilePlaying = false
+
+    /**
      * The display size of the clip playing, which the frame-effect stage
      * needs as its output size. Kept apart from [videoWidth] / [videoHeight],
      * which a stop or seek resets to 0 for a moment.
@@ -1907,6 +1914,8 @@ internal class DivineVideoPlayerInstance(
                 // effects and publish what they need decoded. Installing
                 // prepares the player, which draws one anyway.
                 if (existing != null) redrawPausedFrame(index, positionMs)
+            } else {
+                frameEffectsChangedWhilePlaying = true
             }
         }
         result.success(null)
@@ -2302,8 +2311,16 @@ internal class DivineVideoPlayerInstance(
     }
 
     private fun handlePause(result: MethodChannel.Result) {
-        ensurePlayer().pause()
+        val exoPlayer = ensurePlayer()
+        exoPlayer.pause()
         audioOverlayManager.pauseAll()
+        if (frameEffectsChangedWhilePlaying) {
+            frameEffectsChangedWhilePlaying = false
+            val index = exoPlayer.currentMediaItemIndex
+            val positionMs = exoPlayer.currentPosition
+            onFrameEffectsSeek(index, positionMs)
+            redrawPausedFrame(index, positionMs)
+        }
         result.success(null)
     }
 

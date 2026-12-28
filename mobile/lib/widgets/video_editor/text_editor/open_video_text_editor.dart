@@ -17,8 +17,6 @@ import 'package:uuid/uuid.dart';
 ///
 /// The text flies between its layer and the text editor. A new text has its
 /// layer id from the start, so it flies to its place on the video as well.
-/// [topInset] is how far the preview starts below the top of the screen: the
-/// text editor's controls start there too, so they stay on the video.
 ///
 /// The text editor is pushed on the navigator above [context], the app's
 /// navigator, on top of the editor's page. A navigation back to a page below
@@ -31,7 +29,6 @@ Future<TextLayer?> openVideoTextEditor(
   required VideoEditorMainBloc mainBloc,
   required VideoEditorTextBloc textBloc,
   TextLayer? layer,
-  double topInset = 0,
 }) async {
   final layerId = layer?.id ?? const Uuid().v4();
   mainBloc.add(const VideoEditorMainOpenSubEditor(.text));
@@ -48,7 +45,6 @@ Future<TextLayer?> openVideoTextEditor(
         child: VideoTextEditorScreen(
           layer: layer,
           layerId: layerId,
-          topInset: topInset,
         ),
       ),
       transitionsBuilder: (_, animation, _, child) {

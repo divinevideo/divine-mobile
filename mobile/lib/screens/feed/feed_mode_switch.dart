@@ -59,8 +59,15 @@ class FeedModeSwitch extends StatelessWidget {
               // fullscreen app bar and the profile screen's nav-button row.
               padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 12, 16),
               child: isPreviewMode
-                  ? _FeedModeContent(
-                      label: _labelForMode(FeedMode.forYou, context.l10n),
+                  // As tall as the live row, which the settings button sets,
+                  // so the label sits where viewers see it.
+                  ? ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: kMinInteractiveDimension,
+                      ),
+                      child: _FeedModeContent(
+                        label: _labelForMode(FeedMode.forYou, context.l10n),
+                      ),
                     )
                   : const FeedModePicker(trailing: FeedSettingsMenu()),
             ),

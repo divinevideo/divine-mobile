@@ -115,14 +115,12 @@ void main() {
         context,
         mainBloc: context.read<VideoEditorMainBloc>(),
         textBloc: context.read<VideoEditorTextBloc>(),
-        topInset: 24,
       );
       await tester.pumpAndSettle();
       final screen = tester.widget<VideoTextEditorScreen>(
         find.byType(VideoTextEditorScreen),
       );
       expect(screen.layerId, isNotEmpty);
-      expect(screen.topInset, equals(24));
 
       await tester.enterText(find.byType(TextField), 'Hello');
       tester.state<TextEditorState>(find.byType(TextEditor)).done();

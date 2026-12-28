@@ -11455,6 +11455,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'ఇష్టమైనవి';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'ఈ వీడియోలో';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'ఇటీవలివి';
 
   @override
@@ -14403,13 +14406,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTimelineLabel => 'కాలక్రమం';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'కాలక్రమాన్ని చూపు';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'కాలక్రమాన్ని దాచండి';
-
-  @override
-  String get videoEditorCloseTimelineSemanticLabel => 'కాలక్రమాన్ని మూసివేయండి';
+  String get videoEditorVideoLabel => 'వీడియో';
 
   @override
   String get videoEditorFeedPreviewContent =>

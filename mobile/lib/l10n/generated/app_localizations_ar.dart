@@ -11220,6 +11220,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'المفضلة';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'في هذا الفيديو';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'المستخدمة مؤخرًا';
 
   @override
@@ -14109,13 +14112,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTimelineLabel => 'الجدول الزمني';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'إظهار الجدول الزمني';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'إخفاء الجدول الزمني';
-
-  @override
-  String get videoEditorCloseTimelineSemanticLabel => 'إغلاق الجدول الزمني';
+  String get videoEditorVideoLabel => 'فيديو';
 
   @override
   String get videoEditorFeedPreviewContent =>

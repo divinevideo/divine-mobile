@@ -43,12 +43,20 @@ import 'package:pro_image_editor/pro_image_editor.dart'
 /// [VideoEditorMainBloc] and clip data and duration from
 /// [ClipEditorBloc].
 class VideoEditorTimelineScaffold extends StatefulWidget {
-  const VideoEditorTimelineScaffold({this.fillHeight = false, super.key});
+  const VideoEditorTimelineScaffold({
+    this.fillHeight = false,
+    this.playheadPosition,
+    super.key,
+  });
 
   /// Whether the tracks take all the height the timeline is given, as beside
   /// the preview of a wide window, rather than their fixed
   /// [TimelineConstants.height].
   final bool fillHeight;
+
+  /// Told where the playhead is, for controls outside the timeline. It belongs
+  /// to the caller.
+  final ValueNotifier<Duration>? playheadPosition;
 
   @override
   State<VideoEditorTimelineScaffold> createState() =>
@@ -56,9 +64,6 @@ class VideoEditorTimelineScaffold extends StatefulWidget {
 }
 
 class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
-  /// Duration for the user-triggered timeline hide/show animation.
-  static const _timelineToggleDuration = Duration(milliseconds: 220);
-
   late final TimelineLoopScrollController _scrollController;
   late final ScrollController _verticalScrollController;
 
@@ -88,7 +93,8 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
   /// Playhead time derived from scroll offset — always matches the visual
   /// playhead regardless of zoom level.
-  final _playheadPosition = ValueNotifier<Duration>(Duration.zero);
+  late final ValueNotifier<Duration> _playheadPosition =
+      widget.playheadPosition ?? ValueNotifier(Duration.zero);
   final _volumePreviewNotifier = ValueNotifier<double?>(null);
 
   /// Built once: the timeline rebuilds on every zoom step and on every clip
@@ -163,7 +169,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
       ..dispose();
     _verticalScrollController.dispose();
     _overlayStripsScrollController.dispose();
-    _playheadPosition.dispose();
+    if (widget.playheadPosition == null) _playheadPosition.dispose();
     _volumePreviewNotifier.dispose();
     super.dispose();
   }
@@ -187,14 +193,12 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
   /// without changing the selected item the bar selects.
   TimelineControlsBar _controlsBarFor({
     required bool isEditing,
-    required bool isMarkerMode,
     required bool showEditingTools,
     required bool isCanvasToolOpen,
   }) {
     final bar = _controlsBar;
     if (bar != null &&
         bar.isEditing == isEditing &&
-        bar.isMarkerMode == isMarkerMode &&
         bar.showEditingTools == showEditingTools &&
         _controlsBarCanvasToolOpen == isCanvasToolOpen) {
       return bar;
@@ -202,7 +206,6 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     _controlsBarCanvasToolOpen = isCanvasToolOpen;
     return _controlsBar = TimelineControlsBar(
       isEditing: isEditing,
-      isMarkerMode: isMarkerMode,
       showEditingTools: showEditingTools,
       playheadPosition: _playheadPosition,
     );
@@ -274,12 +277,6 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
       (TimelineOverlayBloc b) => b.state.selectedItemId != null,
     );
 
-    final isTimelineHiddenByUser = context.select(
-      (VideoEditorMainBloc b) => b.state.isTimelineHiddenByUser,
-    );
-    final isMarkerMode = context.select(
-      (VideoEditorMainBloc b) => b.state.isMarkerMode,
-    );
     final hasLoopSuggestion = context.select(
       (LoopSuggestionCubit cubit) =>
           cubit.state.status == LoopSuggestionStatus.searching,
@@ -291,14 +288,9 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     final maxOutputDuration = context.select(
       (ClipEditorBloc b) => b.state.maxOutputDuration,
     );
-    // Anything added during a loop suggestion would be saved with the
-    // previewed trim.
+    // Below the preview the dock at the foot of the screen has the tools.
     final showEditingTools =
-        !isCanvasToolOpen &&
-        !isTimelineHiddenByUser &&
-        !hasSelectedOverlay &&
-        !hasLoopSuggestion;
-    final fillsHeight = widget.fillHeight && !isTimelineHiddenByUser;
+        widget.fillHeight && TimelineControlsBar.offersEditingTools(context);
     // The tracks have fixed heights the text has to fit in. Below the preview
     // they keep their fixed height, also while the timeline is being hidden,
     // so their layout stays put while the height animates; beside the
@@ -307,8 +299,8 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
       maxScaleFactor: fixedRowTextScaleLimit,
       child: OverflowBox(
         alignment: .topCenter,
-        minHeight: fillsHeight ? null : TimelineConstants.height,
-        maxHeight: fillsHeight ? null : TimelineConstants.height,
+        minHeight: widget.fillHeight ? null : TimelineConstants.height,
+        maxHeight: widget.fillHeight ? null : TimelineConstants.height,
         // The playhead sits in the middle of the timeline, which beside the
         // preview of a wide window is narrower than the screen.
         child: LayoutBuilder(
@@ -439,7 +431,6 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
             context.read<TimelineOverlayBloc>().add(
               const TimelineOverlayItemSelected(null),
             );
-            _exitMarkerMode(context);
           },
         ),
         BlocListener<VideoEditorMainBloc, VideoEditorMainState>(
@@ -451,54 +442,6 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
             }
             _volumePreviewNotifier.value = null;
           },
-        ),
-        BlocListener<VideoEditorMainBloc, VideoEditorMainState>(
-          listenWhen: (prev, curr) =>
-              prev.isTimelineHiddenByUser != curr.isTimelineHiddenByUser,
-          listener: (context, state) {
-            final clipBloc = context.read<ClipEditorBloc>();
-            if (clipBloc.state.isEditing) {
-              clipBloc.add(const ClipEditorEditingToggled());
-            }
-
-            final bloc = context.read<TimelineOverlayBloc>();
-            bloc.add(const TimelineOverlayItemSelected(null));
-            _exitMarkerMode(context);
-          },
-        ),
-        // Marker mode owns the bottom controls bar exclusively, so entering it
-        // clears any clip edit / overlay selection / volume mode. Reordering
-        // needs no clearing here even though it doesn't hide the Edit button:
-        // it's an active single-pointer drag holding the touch that would
-        // otherwise tap the button, so entry can't race an ongoing reorder.
-        BlocListener<VideoEditorMainBloc, VideoEditorMainState>(
-          listenWhen: (prev, curr) => !prev.isMarkerMode && curr.isMarkerMode,
-          listener: (context, state) {
-            final clipBloc = context.read<ClipEditorBloc>();
-            if (clipBloc.state.isEditing) {
-              clipBloc.add(const ClipEditorEditingToggled());
-            }
-            context.read<TimelineOverlayBloc>().add(
-              const TimelineOverlayItemSelected(null),
-            );
-            final mainBloc = context.read<VideoEditorMainBloc>();
-            if (mainBloc.state.isVolumeEditMode) {
-              mainBloc.add(const VideoEditorVolumeEditModeToggled());
-            }
-          },
-        ),
-        // Selecting an overlay item leaves marker mode.
-        BlocListener<TimelineOverlayBloc, TimelineOverlayState>(
-          listenWhen: (prev, curr) =>
-              prev.selectedItemId == null && curr.selectedItemId != null,
-          listener: (context, state) => _exitMarkerMode(context),
-        ),
-        // Starting clip editing or multi-select leaves marker mode.
-        BlocListener<ClipEditorBloc, ClipEditorState>(
-          listenWhen: (prev, curr) =>
-              (!prev.isEditing && curr.isEditing) ||
-              (!prev.isMultiSelectMode && curr.isMultiSelectMode),
-          listener: (context, state) => _exitMarkerMode(context),
         ),
       ],
       child: GestureDetector(
@@ -527,23 +470,16 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
                     ),
                   ),
 
-                  if (fillsHeight)
+                  if (widget.fillHeight)
                     Expanded(child: tracks)
                   else
-                    AnimatedContainer(
-                      duration: _timelineToggleDuration,
-                      height: isTimelineHiddenByUser
-                          ? MediaQuery.viewPaddingOf(context).bottom
-                          : TimelineConstants.height,
-                      child: tracks,
-                    ),
+                    SizedBox(height: TimelineConstants.height, child: tracks),
                 ],
               ),
             ),
 
             _controlsBarFor(
               isEditing: isEditing,
-              isMarkerMode: isMarkerMode,
               showEditingTools: showEditingTools,
               isCanvasToolOpen: isCanvasToolOpen,
             ),
@@ -648,15 +584,6 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
       context.read<TimelineOverlayBloc>().add(
         const TimelineOverlayItemSelected(null),
       );
-      _exitMarkerMode(context);
-    }
-  }
-
-  /// Leaves marker-placement mode if it is active.
-  void _exitMarkerMode(BuildContext context) {
-    final bloc = context.read<VideoEditorMainBloc>();
-    if (bloc.state.isMarkerMode) {
-      bloc.add(const VideoEditorMarkerModeChanged(isActive: false));
     }
   }
 

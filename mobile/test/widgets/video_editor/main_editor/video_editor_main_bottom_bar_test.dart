@@ -1,14 +1,28 @@
 // ABOUTME: Widget tests for VideoEditorMainBottomBar.
 // ABOUTME: Verifies the dock's tools, their callbacks and that they fit phones.
 
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
+import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/video_editor_tool.dart';
+import 'package:openvine/repositories/editor_view_repository.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+
+class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
+    implements ClipEditorBloc {}
+
+class _MockLastEditorToolCubit extends MockCubit<VideoEditorTool>
+    implements LastEditorToolCubit {}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -43,6 +57,17 @@ void main() {
 
         expect(mainBloc.state.isQuickEdit, isFalse);
       });
+
+      testWidgets('Video leads back to the start view', (tester) async {
+        mainBloc.add(const VideoEditorTimelineOpened());
+        await tester.runAsync(pumpEventQueue);
+        await tester.pumpWidget(_buildWidget(mainBloc, isTimeline: true));
+
+        await tester.tap(find.text(l10n.videoEditorVideoLabel));
+        await tester.runAsync(pumpEventQueue);
+
+        expect(mainBloc.state.isQuickEdit, isTrue);
+      });
     });
 
     group('renders', () {
@@ -76,6 +101,64 @@ void main() {
         }
         expect(tester.takeException(), isNull);
       });
+
+      for (final (name, maxOutputDuration, tools) in [
+        (
+          'a single video',
+          VideoEditorConstants.maxDuration,
+          VideoEditorTool.values,
+        ),
+        (
+          'a series',
+          VideoEditorConstants.seriesMaxDuration,
+          [EditorViewRepository.defaultTool],
+        ),
+      ]) {
+        testWidgets('keeps the timeline tools of $name legible on a small '
+            'phone in every language', (tester) async {
+          tester.view.physicalSize = const Size(360, 640);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+
+          final tiny = <String>{};
+          for (final locale in AppLocalizations.supportedLocales) {
+            for (final tool in tools) {
+              await tester.pumpWidget(
+                KeyedSubtree(
+                  key: UniqueKey(),
+                  child: _buildWidget(
+                    mainBloc,
+                    locale: locale,
+                    isTimeline: true,
+                    lastTool: tool,
+                    maxOutputDuration: maxOutputDuration,
+                  ),
+                ),
+              );
+              await tester.pump();
+
+              expect(tester.takeException(), isNull);
+              // Telugu's "Align loop" is by far the longest name, two words of
+              // it on one line.
+              final isLongest =
+                  locale.languageCode == 'te' && tool == .alignLoop;
+              final least = isLongest ? 0.5 : 0.55;
+              for (final label in find.byType(Text).evaluate()) {
+                final text = find.byWidget(label.widget);
+                final scale =
+                    tester.getRect(text).width / tester.getSize(text).width;
+                if (scale <= least) {
+                  tiny.add(
+                    '$locale "${(label.widget as Text).data}" '
+                    '${scale.toStringAsFixed(2)}',
+                  );
+                }
+              }
+            }
+          }
+          expect(tiny, isEmpty);
+        });
+      }
     });
   });
 }
@@ -85,6 +168,9 @@ Widget _buildWidget(
   List<String>? opened,
   Locale locale = const Locale('en'),
   double textScale = 1,
+  bool isTimeline = false,
+  VideoEditorTool lastTool = EditorViewRepository.defaultTool,
+  Duration maxOutputDuration = VideoEditorConstants.maxDuration,
 }) {
   return MaterialApp(
     locale: locale,
@@ -113,12 +199,34 @@ Widget _buildWidget(
       playTimeNotifier: ValueNotifier(Duration.zero),
       playheadAdvancingNotifier: ValueNotifier<bool>(false),
       fromLibrary: false,
-      child: BlocProvider<VideoEditorMainBloc>.value(
-        value: mainBloc,
-        child: const Scaffold(
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
+          BlocProvider<ClipEditorBloc>(
+            create: (_) {
+              final clipBloc = _MockClipEditorBloc();
+              when(() => clipBloc.state).thenReturn(
+                ClipEditorState(maxOutputDuration: maxOutputDuration),
+              );
+              return clipBloc;
+            },
+          ),
+          BlocProvider(create: (_) => TimelineOverlayBloc()),
+          BlocProvider<LastEditorToolCubit>(
+            create: (_) {
+              final lastToolCubit = _MockLastEditorToolCubit();
+              when(() => lastToolCubit.state).thenReturn(lastTool);
+              return lastToolCubit;
+            },
+          ),
+        ],
+        child: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,
-            child: VideoEditorMainBottomBar(),
+            child: VideoEditorMainBottomBar(
+              isTimeline: isTimeline,
+              playheadPosition: ValueNotifier(Duration.zero),
+            ),
           ),
         ),
       ),

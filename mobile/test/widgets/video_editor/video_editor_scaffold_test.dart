@@ -8,8 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' hide AspectRatio;
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:models/models.dart' hide AspectRatio;
 import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
@@ -17,6 +17,7 @@ import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cu
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
+import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -29,6 +30,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/editor_view_repository.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/repositories/filter_favorites_repository.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
@@ -39,15 +41,18 @@ import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_cens
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_bottom_bar.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_listener.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_overlay_actions.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_remove_area.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/mask_editor/video_editor_mask_editor_view.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_clip_strip.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline.dart';
 import 'package:openvine/widgets/video_editor/video_editor_scaffold.dart';
-import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_image_editor/pro_image_editor.dart'
+    hide VideoEditorRemoveArea;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show ChromaKey, EditorVideo;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -185,6 +190,11 @@ void main() {
                   repository: FilterFavoritesRepository(prefs),
                 ),
               ),
+              BlocProvider(
+                create: (_) => LastEditorToolCubit(
+                  repository: EditorViewRepository(prefs),
+                ),
+              ),
               BlocProvider<LayerTrackingCubit>(
                 create: (_) => LayerTrackingCubit(),
               ),
@@ -233,71 +243,45 @@ void main() {
       );
 
       expect(find.byType(BrandedLoadingScaffold), findsOneWidget);
-      expect(find.text(l10n.videoActionEdit), findsOneWidget);
+      expect(find.text(l10n.videoEditorAddTitle), findsOneWidget);
       // The Edit button overlays the timeline instead of taking a bar slot.
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
       expect(scaffold.bottomNavigationBar, isNull);
       expect(scaffold.floatingActionButton, isNull);
       expect(
-        find.bySemanticsLabel(l10n.videoActionEdit),
+        find.bySemanticsLabel(l10n.videoEditorAddTitle),
         findsOneWidget,
       );
     });
 
-    testWidgets('editing-tools glyph follows the palette on light', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        buildWidget(
-          isLoading: true,
-          clipBlocOverride: clipBlocWithClip(),
-          theme: VineTheme.lightTheme,
-        ),
-      );
-      // Not pumpAndSettle: the loading scaffold animates forever. A fresh
-      // tree resolves its theme on the first frame anyway.
-      await tester.pump();
-
-      final icon = tester.widget<DivineIcon>(
-        find.descendant(
-          of: find.bySemanticsLabel(l10n.videoActionEdit),
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is DivineIcon &&
-                widget.icon == DivineIconName.slidersHorizontal,
+    for (final (name, theme, ink) in [
+      ('light', VineTheme.lightTheme, VineTheme.lightColors.onSurface),
+      ('dark', VineTheme.theme, VineTheme.whiteText),
+    ]) {
+      testWidgets('the editing-tools glyph follows the palette in $name', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            isLoading: true,
+            clipBlocOverride: clipBlocWithClip(),
+            theme: theme,
           ),
-        ),
-      );
+        );
+        // Not pumpAndSettle: the loading scaffold animates forever. A fresh
+        // tree resolves its theme on the first frame anyway.
+        await tester.pump();
 
-      expect(icon.color, VineTheme.lightColors.onSurfaceVariant);
-      expect(icon.color, isNot(VineTheme.primary));
-    });
-
-    testWidgets('editing-tools glyph follows the palette on dark', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        buildWidget(
-          isLoading: true,
-          clipBlocOverride: clipBlocWithClip(),
-          theme: VineTheme.theme,
-        ),
-      );
-      await tester.pump();
-
-      final icon = tester.widget<DivineIcon>(
-        find.descendant(
-          of: find.bySemanticsLabel(l10n.videoActionEdit),
-          matching: find.byWidgetPredicate(
+        final icon = tester.widget<DivineIcon>(
+          find.byWidgetPredicate(
             (widget) =>
-                widget is DivineIcon &&
-                widget.icon == DivineIconName.slidersHorizontal,
+                widget is DivineIcon && widget.icon == DivineIconName.plus,
           ),
-        ),
-      );
+        );
 
-      expect(icon.color, VineTheme.darkColors.onSurfaceVariant);
-    });
+        expect(icon.color, ink);
+      });
+    }
 
     testWidgets('hides editing tools while a sub-editor is open', (
       tester,
@@ -310,13 +294,13 @@ void main() {
       await tester.pump();
 
       expect(
-        find.bySemanticsLabel(l10n.videoActionEdit),
+        find.bySemanticsLabel(l10n.videoEditorAddTitle),
         findsNothing,
       );
     });
 
     testWidgets(
-      'keeps the canvas size when a selection hides the Edit button',
+      'keeps the canvas size when a selection sends the dock away',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetDevicePixelRatio);
@@ -339,15 +323,16 @@ void main() {
         final timelineContext = tester.element(
           find.byType(VideoEditorTimelineScaffold),
         );
-        expect(find.text(l10n.videoActionEdit), findsOneWidget);
-        // The button lifts itself above the inset like the context bars do.
+        expect(find.text(l10n.videoEditorAddTitle), findsOneWidget);
+        // The bars of a selection lift themselves above the inset.
         expect(MediaQuery.paddingOf(timelineContext).bottom, 34);
 
         overlayBloc.add(const TimelineOverlayItemSelected('overlay-1'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump();
 
-        expect(find.text(l10n.videoActionEdit), findsNothing);
+        expect(find.text(l10n.videoEditorAddTitle), findsNothing);
         expect(tester.getRect(find.byType(BrandedLoadingScaffold)), canvas);
       },
     );
@@ -456,7 +441,7 @@ void main() {
         await tester.pump();
       }
 
-      testWidgets('shows only the dock until Timeline opens the tracks', (
+      testWidgets('opens the tracks above the dock, which swaps its tools', (
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
@@ -467,10 +452,19 @@ void main() {
         expect(strip.hitTestable(), findsNothing);
         expect(undo(), findsNothing);
 
+        final resting = tester.getRect(dock);
         await tester.tap(find.text(l10n.videoEditorTimelineLabel));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getRect(dock), resting);
         await settle(tester);
 
-        expect(dock, findsNothing);
+        expect(tester.getRect(dock), resting);
+        expect(find.text(l10n.videoEditorLibraryLabel), findsNothing);
+        expect(
+          find.text(l10n.videoEditorSplitLabel).hitTestable(),
+          findsOneWidget,
+        );
         expect(strip.hitTestable(), findsOneWidget);
         expect(undo(), findsOneWidget);
         // The strip kept its thumbnails while it was folded away.
@@ -497,78 +491,60 @@ void main() {
         expect(strip.hitTestable(), findsNothing);
       });
 
+      testWidgets('returns from the timeline with Video', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpEditor(tester);
+        // The button at the top leaves the editor in either view.
+        final closeEditor = find.bySemanticsLabel(
+          l10n.videoEditorCloseEditorSemanticLabel,
+        );
+        expect(closeEditor, findsOneWidget);
+        quickBloc.add(const VideoEditorTimelineOpened());
+        await settle(tester);
+        expect(strip.hitTestable(), findsOneWidget);
+        expect(closeEditor, findsOneWidget);
+
+        await tester.tap(find.text(l10n.videoEditorVideoLabel));
+        await settle(tester);
+
+        expect(dock.hitTestable(), findsOneWidget);
+        expect(strip.hitTestable(), findsNothing);
+        expect(closeEditor, findsOneWidget);
+        semantics.dispose();
+      });
+
       testWidgets(
-        'returns from the timeline with its X, ending every open mode '
-        'on the way',
-        (tester) async {
-          final semantics = tester.ensureSemantics();
+        'sends the dock out over the bottom while a text is selected',
+        (
+          tester,
+        ) async {
           await pumpEditor(tester);
-          expect(
-            find.bySemanticsLabel(l10n.videoEditorCloseEditorSemanticLabel),
-            findsOneWidget,
-          );
-          final layer = TextLayer(text: 'Hi');
-          quickOverlayBloc
-            ..add(
-              TimelineOverlayItemsUpdate(
-                layers: [layer],
-                filters: const [],
-                audioTracks: const [],
-                totalVideoDuration: const Duration(seconds: 6),
-              ),
-            )
-            ..add(TimelineOverlayItemSelected(layer.id));
-          quickBloc
-            ..add(const VideoEditorTimelineOpened())
-            ..add(const VideoEditorMarkerModeChanged(isActive: true));
+          final resting = tester.getRect(dock);
+
+          quickOverlayBloc.add(const TimelineOverlayItemSelected('overlay-1'));
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
+          final leaving = tester.getRect(dock);
+          expect(leaving.top, greaterThan(resting.top));
+          expect(leaving.left, resting.left);
+          expect(dock.hitTestable(), findsNothing);
+
           await settle(tester);
           expect(dock, findsNothing);
 
-          await tester.tap(
-            find.bySemanticsLabel(l10n.videoEditorCloseTimelineSemanticLabel),
-          );
-          await settle(tester);
+          quickOverlayBloc.add(const TimelineOverlayItemSelected(null));
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.getRect(dock).top, greaterThan(resting.top));
 
-          expect(dock.hitTestable(), findsOneWidget);
-          expect(strip.hitTestable(), findsNothing);
-          expect(quickOverlayBloc.state.selectedItemId, isNull);
-          expect(
-            find.bySemanticsLabel(l10n.videoEditorCloseEditorSemanticLabel),
-            findsOneWidget,
-          );
-          semantics.dispose();
+          await settle(tester);
+          expect(tester.getRect(dock), resting);
         },
       );
 
-      testWidgets('sends the dock out over the bottom of the screen and back', (
-        tester,
-      ) async {
-        await pumpEditor(tester);
-        final resting = tester.getRect(dock);
-
-        quickBloc.add(const VideoEditorTimelineOpened());
-        await tester.pump();
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
-        final leaving = tester.getRect(dock);
-        expect(leaving.top, greaterThan(resting.top));
-        expect(leaving.left, resting.left);
-        expect(dock.hitTestable(), findsNothing);
-
-        await settle(tester);
-        expect(dock, findsNothing);
-
-        quickBloc.add(const VideoEditorTimelineClosed());
-        await tester.pump();
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(tester.getRect(dock).top, greaterThan(resting.top));
-
-        await settle(tester);
-        expect(tester.getRect(dock), resting);
-      });
-
-      testWidgets("Android's back closes the open tool, then the timeline", (
+      testWidgets("Android's back closes the open tool, not the timeline", (
         tester,
       ) async {
         await pumpEditor(tester);
@@ -590,29 +566,62 @@ void main() {
         await settle(tester);
         expect(quickOverlayBloc.state.selectedItemId, isNull);
         expect(quickBloc.state.isQuickEdit, isFalse);
-
-        await tester.binding.handlePopRoute();
-        await settle(tester);
-        expect(dock.hitTestable(), findsOneWidget);
       });
 
-      testWidgets('floats the dock on a video as wide as the phone', (
+      for (final aspectRatio in model.AspectRatio.values) {
+        testWidgets('gives a ${aspectRatio.name} video the whole screen to '
+            'center on, with the dock at the foot of it', (tester) async {
+          await pumpEditor(tester, targetAspectRatio: aspectRatio);
+
+          expect(preview(tester), const Rect.fromLTWH(0, 0, 402, 874));
+          expect(
+            VideoEditorCanvasInset.of(
+              tester.element(find.byType(BrandedLoadingScaffold)),
+            ),
+            isZero,
+          );
+          // Its margin reaches into the space of the home indicator.
+          expect(
+            tester.getRect(dock).bottom,
+            inExclusiveRange(874 - homeIndicator, 874),
+          );
+        });
+      }
+
+      testWidgets('keeps its top buttons at the top of the screen', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await pumpEditor(tester, targetAspectRatio: .square);
+        Rect close() => tester.getRect(
+          find.bySemanticsLabel(l10n.videoEditorCloseEditorSemanticLabel),
+        );
+        final overSquare = close();
+        expect(overSquare.top, inInclusiveRange(statusBar, statusBar + 24));
+
+        await tester.pumpWidget(const SizedBox());
+        await pumpEditor(tester);
+        expect(close(), overSquare);
+        semantics.dispose();
+      });
+
+      testWidgets('swaps the dock for the trash while a text is dragged', (
         tester,
       ) async {
         await pumpEditor(tester);
+        final trash = find.byType(VideoEditorRemoveArea);
+        final resting = tester.getRect(dock);
+        expect(trash, findsNothing);
 
-        // The canvas keeps clear of the status bar itself.
-        final video = preview(tester).height - statusBar;
-        expect(video, moreOrLessEquals(402 * 16 / 9));
-        expect(
-          tester.getRect(dock).bottom,
-          moreOrLessEquals(preview(tester).bottom),
-        );
-        // What the phone is taller than the video goes above and below it.
-        expect(
-          preview(tester).top,
-          moreOrLessEquals(874 - homeIndicator - preview(tester).bottom),
-        );
+        quickBloc.add(const VideoEditorLayerInteractionStarted());
+        await settle(tester);
+        expect(dock, findsNothing);
+        expect(tester.getRect(trash).center, resting.center);
+
+        quickBloc.add(const VideoEditorLayerInteractionEnded());
+        await settle(tester);
+        expect(trash, findsNothing);
+        expect(dock.hitTestable(), findsOneWidget);
       });
 
       testWidgets('keeps the video in place while a text is written', (
@@ -620,23 +629,16 @@ void main() {
       ) async {
         await pumpEditor(tester);
         final resting = preview(tester);
-        expect(resting.top, greaterThan(0));
+        expect(resting, const Rect.fromLTWH(0, 0, 402, 874));
 
         quickBloc.add(const VideoEditorMainOpenSubEditor(SubEditorType.text));
         await tester.pump();
+        expect(quickBloc.state.openSubEditor, SubEditorType.text);
         await tester.pump(const Duration(milliseconds: 100));
         expect(preview(tester), equals(resting));
 
         await settle(tester);
         expect(preview(tester), equals(resting));
-      });
-
-      testWidgets('keeps the whole space for a video that leaves room for the '
-          'dock', (tester) async {
-        await pumpEditor(tester, targetAspectRatio: .square);
-
-        expect(preview(tester).top, equals(0));
-        expect(preview(tester).bottom, equals(874 - homeIndicator));
       });
 
       testWidgets('has the timeline beside the preview from the start', (
@@ -967,7 +969,10 @@ void main() {
           tester.getRect(preview).bottom,
           moreOrLessEquals(844 - panelHeight),
         );
-        expect(find.text(l10n.videoActionEdit).hitTestable(), findsNothing);
+        expect(
+          find.text(l10n.videoEditorAddTitle).hitTestable(),
+          findsNothing,
+        );
 
         mainBloc.add(const VideoEditorMainSubEditorClosed());
         await settleSwitch(tester);
@@ -1227,7 +1232,7 @@ void main() {
 
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(
-        find.bySemanticsLabel(l10n.videoActionEdit),
+        find.bySemanticsLabel(l10n.videoEditorAddTitle),
         findsNothing,
       );
     });
@@ -1243,7 +1248,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.bySemanticsLabel(l10n.videoActionEdit),
+        find.bySemanticsLabel(l10n.videoEditorAddTitle),
         findsNothing,
       );
     });
@@ -1259,7 +1264,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.bySemanticsLabel(l10n.videoActionEdit),
+        find.bySemanticsLabel(l10n.videoEditorAddTitle),
         findsNothing,
       );
     });
@@ -1311,11 +1316,11 @@ void main() {
         await tester.pumpWidget(
           buildWidget(isLoading: true, clipBlocOverride: clipBloc),
         );
-        expect(find.semantics.byLabel(l10n.videoActionEdit), findsOne);
+        expect(find.semantics.byLabel(l10n.videoEditorAddTitle), findsOne);
 
         await tester.pump();
 
-        expect(find.semantics.byLabel(l10n.videoActionEdit), findsNothing);
+        expect(find.semantics.byLabel(l10n.videoEditorAddTitle), findsNothing);
       },
     );
 
@@ -1327,7 +1332,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text(l10n.videoActionEdit).hitTestable(), findsOne);
+      expect(find.text(l10n.videoEditorAddTitle).hitTestable(), findsOne);
     });
 
     testWidgets('keeps taps off the editing tools while clips import', (
@@ -1351,8 +1356,8 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text(l10n.videoActionEdit), findsOne);
-      expect(find.text(l10n.videoActionEdit).hitTestable(), findsNothing);
+      expect(find.text(l10n.videoEditorAddTitle), findsOne);
+      expect(find.text(l10n.videoEditorAddTitle).hitTestable(), findsNothing);
     });
 
     testWidgets(

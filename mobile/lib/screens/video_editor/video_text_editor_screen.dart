@@ -23,7 +23,6 @@ class VideoTextEditorScreen extends StatefulWidget {
     super.key,
     this.layer,
     this.layerId,
-    this.topInset = 0,
   });
 
   /// The text to change, or `null` to write a new one.
@@ -31,9 +30,6 @@ class VideoTextEditorScreen extends StatefulWidget {
 
   /// The id the text has on the video, which it flies from and to.
   final String? layerId;
-
-  /// How far below the status bar the controls start.
-  final double topInset;
 
   @override
   State<VideoTextEditorScreen> createState() => _VideoTextEditorScreenState();
@@ -97,52 +93,42 @@ class _VideoTextEditorScreenState extends State<VideoTextEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final inset = EdgeInsets.only(top: widget.topInset);
-
-    return MediaQuery(
-      data: mediaQuery.copyWith(
-        padding: mediaQuery.padding + inset,
-        viewPadding: mediaQuery.viewPadding + inset,
-      ),
-      child: Stack(
-        children: [
-          const Positioned.fill(
-            child: ColoredBox(color: VideoEditorConstants.textEditorBackground),
-          ),
-          Positioned.fill(
-            child: VideoTextEditorScope(
-              editorKey: _textEditorKey,
-              child: LayoutBuilder(
-                builder: (context, constraints) => Column(
-                  children: [
-                    Expanded(
-                      child: _TextEditor(
-                        editorKey: _textEditorKey,
-                        layer: widget.layer,
-                        layerId: widget.layerId,
-                        topInset: widget.topInset,
-                      ),
+    return Stack(
+      children: [
+        const Positioned.fill(
+          child: ColoredBox(color: VideoEditorConstants.textEditorBackground),
+        ),
+        Positioned.fill(
+          child: VideoTextEditorScope(
+            editorKey: _textEditorKey,
+            child: LayoutBuilder(
+              builder: (context, constraints) => Column(
+                children: [
+                  Expanded(
+                    child: _TextEditor(
+                      editorKey: _textEditorKey,
+                      layer: widget.layer,
+                      layerId: widget.layerId,
                     ),
-                    _DismissibleBottomSheet(
-                      onDismissed: () {
+                  ),
+                  _DismissibleBottomSheet(
+                    onDismissed: () {
+                      if (mounted) context.pop();
+                    },
+                    child: _BottomPanel(
+                      editorKey: _textEditorKey,
+                      screenHeight: constraints.maxHeight,
+                      onKeyboardClosedWithoutPanel: () {
                         if (mounted) context.pop();
                       },
-                      child: _BottomPanel(
-                        editorKey: _textEditorKey,
-                        screenHeight: constraints.maxHeight,
-                        onKeyboardClosedWithoutPanel: () {
-                          if (mounted) context.pop();
-                        },
-                      ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -248,7 +234,6 @@ class _BottomPanel extends StatelessWidget {
 class _TextEditor extends StatelessWidget {
   const _TextEditor({
     required this.editorKey,
-    required this.topInset,
     this.layer,
     this.layerId,
   });
@@ -262,7 +247,6 @@ class _TextEditor extends StatelessWidget {
   );
 
   final GlobalKey<TextEditorState> editorKey;
-  final double topInset;
   final TextLayer? layer;
   final String? layerId;
 
@@ -317,12 +301,12 @@ class _TextEditor extends StatelessWidget {
         configs: ProImageEditorConfigs(
           i18n: const I18n(textEditor: I18nTextEditor(inputHintText: '')),
           textEditor: TextEditorConfigs(
-            style: TextEditorStyle(
+            style: const TextEditorStyle(
               background: Colors.transparent,
               inputCursorColor: VineTheme.whiteText,
               // Around the field rather than in it: the field flies as a whole,
               // and space of its own would put the text beside its place.
-              textFieldMargin: _textMargin + .only(top: topInset),
+              textFieldMargin: _textMargin,
               // Preview the text's own shadow while typing.
               inputShadows: null,
             ),

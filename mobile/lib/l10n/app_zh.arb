@@ -5222,6 +5222,7 @@
   "videoEditorEffectCategoryIntro": "开场",
   "videoEditorEffectCategoryOutro": "结尾",
   "videoEditorEffectCategoryFavorites": "收藏",
+  "videoEditorEffectCategoryOnVideo": "此视频中",
   "videoEditorEffectCategoryRecent": "最近使用",
   "videoEditorEffectAddToFavorites": "将{effect}加入收藏",
   "videoEditorEffectRemoveFromFavorites": "将{effect}移出收藏",
@@ -6342,9 +6343,7 @@
   "videoEditorDrawToolRainbowSemanticLabel": "彩虹工具",
   "videoEditorDrawToolCalligraphySemanticLabel": "书法工具",
   "videoEditorTimelineLabel": "时间线",
-  "videoEditorShowTimelineSemanticLabel": "显示时间线",
-  "videoEditorHideTimelineSemanticLabel": "隐藏时间线",
-  "videoEditorCloseTimelineSemanticLabel": "关闭时间线",
+  "videoEditorVideoLabel": "视频",
   "videoEditorFeedPreviewContent": "避免把内容放在这些区域后面。",
   "videoEditorStickersDivineOriginals": "Divine 原创",
   "videoEditorAnimatedStickerDownloadFailed": "无法下载{names}的动画。",
@@ -7184,7 +7183,7 @@
   "videoEditorRemoveTimelineMarkerSemanticLabel": "移除时间线标记",
   "videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": "移除播放头处的标记",
   "@videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": {
-    "description": "Semantic label for the marker-mode bottom-bar delete button, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
+    "description": "Semantic label for the marker button in the timeline dock while the playhead sits on a marker, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
   },
   "videoEditorDeleteTimelineMarkerTitle": "删除标记？",
   "videoEditorDeleteTimelineMarkerSubtitle": "这会从时间线移除该标记，你的编辑不受影响。",

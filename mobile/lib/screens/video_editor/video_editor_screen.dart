@@ -19,6 +19,7 @@ import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cu
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
+import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -67,6 +68,7 @@ import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/editor_view_repository_provider.dart';
 import 'package:openvine/providers/effect_shortcuts_provider.dart';
 import 'package:openvine/providers/filter_favorites_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -299,15 +301,6 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     _clip?.originalAspectRatio ?? 9 / 16,
     targetAspectRatio: _clip?.targetAspectRatio.value,
   );
-
-  /// How far the preview starts below the status bar, as it does in the start
-  /// view, where it is centered on the screen.
-  double get _previewTopInset {
-    final box = _editor?.context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return 0;
-    final top = box.localToGlobal(Offset.zero).dy;
-    return max(0, top - MediaQuery.viewPaddingOf(context).top);
-  }
 
   /// The part of the editor canvas the export keeps, in the canvas's pixels.
   Size get _keptFrameSize {
@@ -1306,7 +1299,6 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       mainBloc: mainBloc,
       textBloc: textBloc,
       layer: layer,
-      topInset: _previewTopInset,
     );
 
     if (result == null || layer != null) return result;
@@ -1709,7 +1701,10 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     return MultiBlocProvider(
       providers: [
         BlocProvider(
-          create: (_) => VideoEditorMainBloc(startWithQuickTools: true),
+          create: (_) => VideoEditorMainBloc(
+            startWithQuickTools: true,
+            viewRepository: ref.read(editorViewRepositoryProvider),
+          ),
         ),
         BlocProvider.value(value: _stickerBloc),
         BlocProvider(create: (_) => VideoEditorFilterBloc()),
@@ -1730,6 +1725,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(
           create: (_) => FilterFavoritesCubit(
             repository: ref.read(filterFavoritesRepositoryProvider),
+          ),
+        ),
+        BlocProvider(
+          create: (_) => LastEditorToolCubit(
+            repository: ref.read(editorViewRepositoryProvider),
           ),
         ),
         BlocProvider(create: (_) => VideoEditorAudioVisualizerCubit()),

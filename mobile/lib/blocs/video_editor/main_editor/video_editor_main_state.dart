@@ -37,8 +37,6 @@ class VideoEditorMainState extends Equatable {
     this.isVolumeEditMode = false,
     this.isReordering = false,
     this.isQuickEdit = false,
-    this.isTimelineHiddenByUser = false,
-    this.isMarkerMode = false,
     this.isPlacingSlidePoint = false,
     this.isEditingMask = false,
     this.isEditingClipMotion = false,
@@ -118,15 +116,6 @@ class VideoEditorMainState extends Equatable {
 
   /// Show only the video and the common actions until the timeline is opened.
   final bool isQuickEdit;
-
-  /// Whether timeline visibility was manually toggled off by the user.
-  final bool isTimelineHiddenByUser;
-
-  /// Whether the timeline is in marker-placement mode.
-  ///
-  /// While active, the bottom controls bar shows add/delete-marker actions so
-  /// the user can drop markers repeatedly while playback runs.
-  final bool isMarkerMode;
 
   /// Whether a layer's custom slide point is being placed on the canvas.
   ///
@@ -246,8 +235,6 @@ class VideoEditorMainState extends Equatable {
     bool? isShortLoop,
     bool? isReordering,
     bool? isQuickEdit,
-    bool? isTimelineHiddenByUser,
-    bool? isMarkerMode,
     bool? isPlacingSlidePoint,
     bool? isEditingMask,
     bool? isEditingClipMotion,
@@ -290,9 +277,6 @@ class VideoEditorMainState extends Equatable {
       isVolumeEditMode: isVolumeEditMode ?? this.isVolumeEditMode,
       isReordering: isReordering ?? this.isReordering,
       isQuickEdit: isQuickEdit ?? this.isQuickEdit,
-      isTimelineHiddenByUser:
-          isTimelineHiddenByUser ?? this.isTimelineHiddenByUser,
-      isMarkerMode: isMarkerMode ?? this.isMarkerMode,
       isPlacingSlidePoint: isPlacingSlidePoint ?? this.isPlacingSlidePoint,
       isEditingMask: isEditingMask ?? this.isEditingMask,
       isEditingClipMotion: isEditingClipMotion ?? this.isEditingClipMotion,
@@ -336,8 +320,6 @@ class VideoEditorMainState extends Equatable {
     isVolumeEditMode,
     isReordering,
     isQuickEdit,
-    isTimelineHiddenByUser,
-    isMarkerMode,
     isPlacingSlidePoint,
     isEditingMask,
     isEditingClipMotion,

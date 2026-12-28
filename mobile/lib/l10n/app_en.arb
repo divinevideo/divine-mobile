@@ -9261,6 +9261,10 @@
   "@videoEditorEffectCategoryFavorites": {
     "description": "Name of the first tab of the video effects picker and of the video filter picker: the effects or filters the creator starred. In the effects picker it sits under a row of the effects they used last."
   },
+  "videoEditorEffectCategoryOnVideo": "On this video",
+  "@videoEditorEffectCategoryOnVideo": {
+    "description": "Title over the effects that are already on the video, at the top of the video effects picker. A tap on one of them switches it off or on again."
+  },
   "videoEditorEffectCategoryRecent": "Recent",
   "@videoEditorEffectCategoryRecent": {
     "description": "Title over the row of effects the creator used last, at the top of the video effects picker under the Favorites tab."
@@ -12366,11 +12370,9 @@
   "@videoEditorTimelineLabel": {
     "description": "Quick editor button that opens the full timeline with all editing tools."
   },
-  "videoEditorShowTimelineSemanticLabel": "Show timeline",
-  "videoEditorHideTimelineSemanticLabel": "Hide timeline",
-  "videoEditorCloseTimelineSemanticLabel": "Close timeline",
-  "@videoEditorCloseTimelineSemanticLabel": {
-    "description": "Screen reader label of the X button that closes the timeline and returns to the editor's start view, which shows only the video and the main tools. Edits are kept."
+  "videoEditorVideoLabel": "Video",
+  "@videoEditorVideoLabel": {
+    "description": "Short label of the button in the dock over the video editor's timeline that leads back to the large video. Its counterpart there is videoEditorTimelineLabel. One short word."
   },
   "videoEditorFeedPreviewContent": "Avoid placing content behind these areas.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
@@ -14434,7 +14436,7 @@
   "videoEditorRemoveTimelineMarkerSemanticLabel": "Remove timeline marker",
   "videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": "Remove marker at playhead",
   "@videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": {
-    "description": "Semantic label for the marker-mode bottom-bar delete button, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
+    "description": "Semantic label for the marker button in the timeline dock while the playhead sits on a marker, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
   },
   "videoEditorDeleteTimelineMarkerTitle": "Delete marker?",
   "videoEditorDeleteTimelineMarkerSubtitle": "This removes the marker from the timeline. Your edit stays intact.",
