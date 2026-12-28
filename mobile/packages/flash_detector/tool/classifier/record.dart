@@ -178,7 +178,7 @@ class _Recorder implements FlashClassifier {
   final windows = <List<Uint8List>>[];
 
   @override
-  double score(List<Uint8List> frames) {
+  double score(List<Uint8List> frames, {double above = 0}) {
     windows.add(List.of(frames));
     return scoreOf(windows.length - 1);
   }
