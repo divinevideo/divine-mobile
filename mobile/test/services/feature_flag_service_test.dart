@@ -73,12 +73,12 @@ void main() {
       });
 
       test('should load saved flags from preferences', () async {
-        when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+        when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
 
         await service.initialize();
 
-        expect(service.isEnabled(FeatureFlag.blueskyPublishing), isTrue);
-        expect(service.isEnabled(FeatureFlag.accountSwitching), isFalse);
+        expect(service.isEnabled(FeatureFlag.accountSwitching), isTrue);
+        expect(service.isEnabled(FeatureFlag.integratedApps), isFalse);
       });
 
       test('should use build defaults when no saved preference', () async {
@@ -93,12 +93,12 @@ void main() {
       });
 
       test('should prefer user settings over build defaults', () async {
-        // Build default is false, user set to true
-        when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+        // Build default is true, user set to false
+        when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(false);
 
         await service.initialize();
 
-        expect(service.isEnabled(FeatureFlag.blueskyPublishing), isTrue);
+        expect(service.isEnabled(FeatureFlag.blueskyPublishing), isFalse);
       });
 
       test(
@@ -161,14 +161,14 @@ void main() {
         () async {
           when(
             () => mockPrefs.getBool('ff_blueskyPublishing'),
-          ).thenReturn(true);
+          ).thenReturn(false);
           when(
             () => mockPrefs.containsKey('ff_blueskyPublishing'),
           ).thenReturn(true);
 
           await service.initialize();
 
-          expect(service.isEnabled(FeatureFlag.blueskyPublishing), isTrue);
+          expect(service.isEnabled(FeatureFlag.blueskyPublishing), isFalse);
           expect(
             service.hasUserOverride(FeatureFlag.blueskyPublishing),
             isTrue,
@@ -227,7 +227,7 @@ void main() {
           () => mockPrefs.remove('ff_blueskyPublishing'),
         ).thenAnswer((_) async => true);
 
-        await service.setFlag(FeatureFlag.blueskyPublishing, true);
+        await service.setFlag(FeatureFlag.blueskyPublishing, false);
         await service.resetFlag(FeatureFlag.blueskyPublishing);
 
         verify(() => mockPrefs.remove('ff_blueskyPublishing')).called(1);
@@ -298,7 +298,7 @@ void main() {
           contentWarnings.flag.displayName,
           equals('Community Content Warnings'),
         );
-        expect(bluesky.isEnabled, isFalse);
+        expect(bluesky.isEnabled, isTrue);
         expect(contentWarnings.isEnabled, isFalse);
       });
 
@@ -315,9 +315,9 @@ void main() {
         final metadata = service.getFlagMetadata(FeatureFlag.blueskyPublishing);
 
         expect(metadata.flag, equals(FeatureFlag.blueskyPublishing));
-        expect(metadata.isEnabled, isFalse);
+        expect(metadata.isEnabled, isTrue);
         expect(metadata.hasUserOverride, isFalse);
-        expect(metadata.buildDefault, isFalse);
+        expect(metadata.buildDefault, isTrue);
       });
     });
 
@@ -335,11 +335,11 @@ void main() {
       test('should update state when flags change', () async {
         final initialState = service.currentState;
 
-        await service.setFlag(FeatureFlag.blueskyPublishing, true);
+        await service.setFlag(FeatureFlag.blueskyPublishing, false);
 
         final newState = service.currentState;
         expect(newState, isNot(equals(initialState)));
-        expect(newState.isEnabled(FeatureFlag.blueskyPublishing), isTrue);
+        expect(newState.isEnabled(FeatureFlag.blueskyPublishing), isFalse);
       });
     });
 
@@ -355,12 +355,14 @@ void main() {
       });
 
       test('notifies listeners when a flag is set', () async {
-        await service.setFlag(FeatureFlag.blueskyPublishing, true);
+        await service.setFlag(FeatureFlag.blueskyPublishing, false);
 
         expect(notifications, equals(1));
       });
 
       test('notifies listeners when a flag is reset', () async {
+        await service.setFlag(FeatureFlag.blueskyPublishing, false);
+        notifications = 0;
         await service.resetFlag(FeatureFlag.blueskyPublishing);
 
         expect(notifications, equals(1));
