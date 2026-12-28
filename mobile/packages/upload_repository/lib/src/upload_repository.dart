@@ -310,6 +310,14 @@ class UploadRepository {
   bool _isPurgedOwnerUpload(PendingUpload upload) =>
       _purgedUploadOwners.contains(upload.nostrPubkey);
 
+  void _throwIfOwnerPurged(PendingUpload upload) {
+    if (_isPurgedOwnerUpload(upload)) {
+      throw StateError(
+        'Upload was purged during account cleanup: ${upload.id}',
+      );
+    }
+  }
+
   /// Finds a reusable upload for the given video file path.
   ///
   /// Returns the most recent upload matching [filePath] that is in a
@@ -532,6 +540,8 @@ class UploadRepository {
       name: 'UploadManager',
       category: LogCategory.video,
     );
+    // Cleanup may have finished while lazy initialization opened storage.
+    _throwIfOwnerPurged(upload);
     await _store.save(upload);
     Log.info(
       '✅ Upload saved to storage',
@@ -551,11 +561,7 @@ class UploadRepository {
     try {
       await _performUpload(upload, onProgress: onProgress);
 
-      if (_isPurgedOwnerUpload(upload)) {
-        throw StateError(
-          'Upload was purged during account cleanup: ${upload.id}',
-        );
-      }
+      _throwIfOwnerPurged(upload);
 
       // Fetch the updated upload with videoId and cdnUrl populated
       final completedUpload = getUpload(upload.id);
