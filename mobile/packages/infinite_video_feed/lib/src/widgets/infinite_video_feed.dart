@@ -1481,7 +1481,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// Watches a source the viewer is waiting for. Playback starts once it is
   /// ready, so a load that hangs would otherwise never reach a retry.
   void _watchOpeningSource(int index, DivineVideoPlayerController controller) {
-    if (_canAutoPlayAt(index)) _watchdog.start(index, controller);
+    if (!_errors.contains(index) && _canAutoPlayAt(index)) {
+      _watchdog.start(index, controller);
+    }
   }
 
   /// Whether [InfiniteVideoFeed.canAutoPlay] allows the video at [index]
@@ -2547,6 +2549,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         guardInitOwnership('error handling');
         return false;
       }
+      _watchdog.stop(index);
       _streamingNetworkIndices.remove(index);
       _sourceReadyIndices.remove(index);
       _loadingSourceFailures.remove(index);
@@ -2716,6 +2719,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     if (_hasTerminalError(index)) return;
     if (!_sources.hasSources(index)) {
       _log('No sources to retry for index $index');
+      // Retire the opening attempt before stop can complete setClips.
+      // Its late reply must not start playback or clear the retryable error.
+      _controllerInitGenerations.remove(index);
       _onVideoStalled(index);
       return;
     }

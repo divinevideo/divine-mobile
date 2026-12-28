@@ -10225,7 +10225,7 @@ void main() {
           final hangingLoad = Completer<void>();
           final harness = _NativePlayerHarness(tester)
             ..callDelays['player_1:setClips'] = hangingLoad;
-          await harness.install();
+          await harness.install(playerIds: const [0, 1, 2, 3]);
           final key = GlobalKey<InfiniteVideoFeedState>();
           final videos = [for (var i = 0; i < 3; i++) _makeVideo('v$i')];
 
@@ -10268,8 +10268,20 @@ void main() {
 
             expect(harness.countCallsForPlayer(1, 'setClips'), greaterThan(0));
             expect(key.currentState!.errorTypeAt(1), isNotNull);
+
+            // Apple can complete setClips with CANCELLED after the watchdog
+            // stops the player. The old load must not erase the retry.
+            hangingLoad.completeError(PlatformException(code: 'CANCELLED'));
+            await tester.pump();
+            expect(key.currentState!.errorTypeAt(1), isNotNull);
+            expect(harness.countCallsForPlayer(1, 'play'), 0);
+            final opens = harness.countCalls('setClips');
+            await elapse(const Duration(seconds: 2));
+            expect(harness.countCalls('setClips'), opens + 1);
+            expect(key.currentState!.errorTypeAt(1), isNull);
+            expect(harness.countCallsForPlayer(1, 'play'), 0);
           } finally {
-            hangingLoad.complete();
+            if (!hangingLoad.isCompleted) hangingLoad.complete();
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pump(const Duration(seconds: 5));
             await harness.dispose();
