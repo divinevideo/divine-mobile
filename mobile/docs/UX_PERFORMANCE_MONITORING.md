@@ -249,13 +249,31 @@ Not every hang gets every line:
 A freeze without any of these lines may be a slow load instead: look for
 `PERF: conversation — visible: 12ms, data: 4100ms` in the same log.
 
-**iOS stacks are offsets to look up.** `App+0x…` is Dart code and `Runner+0x…`
-Swift; plugins appear under their framework's name. Take the dSYMs from the
-Codemagic artifacts of the build named in the log's `[BUILD]` line, then:
+**iOS and macOS stacks are offsets to look up.** `App+0x…` is Dart code and
+`Runner+0x…` (or `Divine+0x…` on macOS) is Swift; plugins appear under their
+framework's name. Every iOS and macOS TestFlight build archives its verified
+`dSYMs` bundle permanently to the private `divinevideo/divine-release-provenance`
+repository (indexed at `symbols/<platform>/<build_number>.json`), so any
+org member with `gh` auth can symbolicate an exported log or individual offsets
+in one command:
 
 ```bash
-atos -arch arm64 -o App.framework.dSYM/Contents/Resources/DWARF/App -offset 0x1a2b3c
+# Symbolicate every AppHang stack in an exported log (auto-fetches dSYMs):
+python3 mobile/scripts/apple_dsyms.py symbolicate --log openvine_logs.txt
+
+# Or symbolicate individual offsets for a specific build number:
+python3 mobile/scripts/apple_dsyms.py symbolicate --build 1102 App+0x8aecd4 0x8aec50
+
+# Or download and verify the dSYMs directory for manual atos usage:
+DSYM_DIR=$(python3 mobile/scripts/apple_dsyms.py fetch 1102)
+atos -arch arm64 -o "$DSYM_DIR/App.framework.dSYM/Contents/Resources/DWARF/App" -offset 0x1a2b3c
 ```
+
+For older TestFlight builds cut before permanent dSYM archival was added,
+`fetch` reports the recorded Codemagic build ID from provenance (and can pull
+unexpired artifacts automatically when `CODEMAGIC_API_TOKEN` is set). Archive
+an older build's dSYMs permanently with
+`python3 mobile/scripts/apple_dsyms.py backfill --platform ios --release-version <version+build> --dsyms-dir <path>`.
 
 Code installed by a Shorebird patch is not in those dSYMs. iPhones hide the
 names of most system functions, so `UIKitCore+0x…` often has none. Look it up

@@ -885,6 +885,16 @@ definitions:
           -gsp ios/Runner/GoogleService-Info.plist \
           -p ios \
           "$DSYM_DIR"
+    - &archive_ios_dsyms
+      name: Archive iOS dSYMs to private provenance
+      script: |
+        set -euo pipefail
+        python3 scripts/apple_dsyms.py archive --platform ios
+    - &archive_macos_dsyms
+      name: Archive macOS dSYMs to private provenance
+      script: |
+        set -euo pipefail
+        python3 scripts/apple_dsyms.py archive --platform macos
     - &build_ios_simulator
       name: Build iOS Simulator app
       script: |
@@ -1258,12 +1268,14 @@ workflows:
       - *write_shorebird_people_list_defines
       - *build_ios
       - *emit_shorebird_provenance
+      - *archive_ios_dsyms
       - *upload_dsyms_to_crashlytics
       - *publish_github_release
     artifacts:
       - build/ios/ipa/*.ipa
       - build/shorebird/ios_release.env
       - build/shorebird/ios_provenance.json
+      - build/ios/dsyms/*
       - build/ios/archive/Runner.xcarchive/dSYMs/**
       - /tmp/xcodebuild_logs/*.log
       - flutter_drive.log
@@ -1719,8 +1731,10 @@ workflows:
       - *package_macos_mas_pkg
       - name: Record macOS release provenance
         script: DEFAULT_ENV="${{ inputs.DEFAULT_ENV }}" python3 scripts/record_macos_provenance.py
+      - *archive_macos_dsyms
     artifacts:
       - build/macos/pkg/*.pkg
+      - build/macos/dsyms/*
       - build/macos/archive/Runner.xcarchive/dSYMs/**
       - build/shorebird/macos_release.env
       - build/shorebird/macos_provenance.json
