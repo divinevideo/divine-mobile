@@ -399,12 +399,21 @@ void main() {
           streamSeedHex: stream.seedHex,
           streamPubkey: stream.pubkey,
         );
+        var opens = 0;
+        final transport = SealedChatTransport(
+          relay: relay,
+          signer: sign,
+          runWork: <T>(Future<T> Function() job) {
+            opens++;
+            return job();
+          },
+        );
         final receivingStore = InMemoryConcordStore('b' * 64);
         final receiver = ConcordRepository(
           relay: relay,
           store: receivingStore,
           cipher: NoLegacyCipher(),
-          sealedTransport: SealedChatTransport(relay: relay, signer: sign),
+          sealedTransport: transport,
         );
         addTearDown(receiver.close);
         await receiver.startChannel(
@@ -415,16 +424,46 @@ void main() {
           now: () => now,
         );
         final changed = receiver.changes.first;
-        relay.events.add(wrap);
+        relay.events
+          ..add(wrap)
+          ..add(wrap);
         await changed;
+        await receiver.waitForHistory();
         expect(receiver.timeline(now: now).messages.single.body, 'incoming');
         await receiver.ingestSealedWrap(wrap);
+        expect(opens, 1);
+        await receiver.ingestSealedWrap({...wrap, 'sig': '0' * 128});
+        expect(opens, 2);
         expect(receiver.timeline(now: now).messages, hasLength(1));
         expect(
           jsonEncode(await savedSealedRecords(receivingStore)),
           isNot(contains('incoming')),
         );
+        final later = await sender.sendSealedMessage(
+          channelId: '03' * 32,
+          author: schnorr.getPublicKey('01' * 32),
+          body: 'later',
+          createdAt: 11,
+          expiresAt: 20,
+          ms: 0,
+          streamSeedHex: stream.seedHex,
+          streamPubkey: stream.pubkey,
+        );
+        await receiver.ingestSealedWrap(later);
+        expect(opens, 3);
         now = 15;
+        await receiver.startChannel(
+          channelId: '03' * 32,
+          epoch: 0,
+          streamSeedHex: stream.seedHex,
+          streamPubkey: stream.pubkey,
+          now: () => now,
+        );
+        expect(opens, 4);
+        await receiver.ingestSealedWrap(later);
+        expect(opens, 4);
+        expect(receiver.timeline(now: now).messages.single.body, 'later');
+        now = 20;
         await receiver.purgeExpired(now: now);
         expect(receiver.timeline(now: now).messages, isEmpty);
         expect(

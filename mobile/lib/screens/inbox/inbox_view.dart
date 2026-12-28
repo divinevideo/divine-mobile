@@ -232,8 +232,11 @@ class _InboxViewState extends ConsumerState<InboxView>
                     messages: _messagesActivated
                         ? KeyedSubtree(
                             key: ValueKey('messages-$currentPubkey'),
-                            child: const MessagesHomePage(
-                              direct: _MessagesContent(),
+                            child: MessagesHomePage(
+                              visible:
+                                  isInboxBranchVisible &&
+                                  _selectedTab == InboxTab.messages,
+                              direct: const _MessagesContent(),
                             ),
                           )
                         : const SizedBox.shrink(),

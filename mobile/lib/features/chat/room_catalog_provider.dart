@@ -17,7 +17,7 @@ import 'package:openvine/providers/provider_detached_future.dart';
 const concordInviteUrl = String.fromEnvironment('CONCORD_INVITE_URL');
 
 class ConcordRoomCatalog {
-  ConcordRoomCatalog.poc() : session = null;
+  const ConcordRoomCatalog.poc() : session = null;
   ConcordRoomCatalog.real(this.session);
   final ConcordCommunitySession? session;
   bool get isReal => session != null;
@@ -69,7 +69,7 @@ class ConcordRoomCatalog {
 final StreamProvider<ConcordRoomCatalog> concordRoomCatalogProvider =
     StreamProvider.autoDispose<ConcordRoomCatalog>((ref) async* {
       if (concordInviteUrl.isEmpty) {
-        yield ConcordRoomCatalog.poc();
+        yield const ConcordRoomCatalog.poc();
         return;
       }
       ref.watch(currentAuthStateProvider);
@@ -94,6 +94,7 @@ final StreamProvider<ConcordRoomCatalog> concordRoomCatalogProvider =
       }
       final relay = WebSocketRelayGateway(concordRelayUrl);
       final session = ConcordCommunitySession(
+        runWork: runConcordWork,
         relay: relay,
         linkSigner: coordinate.author,
         fragment: ConcordInviteFragment.decode(uri.fragment),
@@ -137,10 +138,10 @@ ConcordRoomCatalog? resolveConcordCatalog(
   AsyncValue<ConcordRoomCatalog> state,
 ) =>
     state.asData?.value ??
-    (concordInviteUrl.isEmpty ? ConcordRoomCatalog.poc() : null);
+    (concordInviteUrl.isEmpty ? const ConcordRoomCatalog.poc() : null);
 
 ConcordRoomCatalog? currentConcordCatalog(Ref ref) =>
-    resolveConcordCatalog(ref.watch(concordRoomCatalogProvider));
+    ref.watch(concordRoomCatalogProvider.select(resolveConcordCatalog));
 
 /// Keeps the catalog observation alive while missing control history catches up.
 Stream<ConcordRoomCatalog> watchConcordCatalog(

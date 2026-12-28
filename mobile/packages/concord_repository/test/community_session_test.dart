@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:bip340/bip340.dart' as schnorr;
 import 'package:concord_protocol/concord_protocol.dart';
@@ -460,6 +461,35 @@ void main() {
     nowMs: () => 0,
   );
   group('ConcordCommunitySession.start', () {
+    test('verifies saved controls once when the relay replays them', () async {
+      final store = InMemoryConcordStore('11' * 32);
+      final counts = <int>[];
+      for (var i = 0; i < 2; i++) {
+        var jobs = 0;
+        final relay = _Relay(events());
+        final s = ConcordCommunitySession(
+          relay: relay,
+          store: store,
+          linkSigner: event['pubkey'] as String,
+          fragment: fragment,
+          account: expected['member'] as String,
+          nowMs: () => 0,
+          runWork: <T>(Future<T> Function() job) {
+            jobs++;
+            return Isolate.run(job);
+          },
+        );
+        await s.start();
+        expect(s.ready, isTrue);
+        expect(s.control!.publicChannels, hasLength(2));
+        counts.add(jobs);
+        await s.close();
+        await relay.close();
+      }
+      expect(counts.first, greaterThan(1));
+      expect(counts.last, counts.first);
+    });
+
     test(
       'real session exposes only verified public control rooms '
       'and stream epochs',

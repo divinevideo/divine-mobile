@@ -106,6 +106,7 @@ class ChatPage extends ConsumerWidget {
       return RouteErrorScreen(message: context.l10n.routeInvalidConversationId);
     }
     final effectiveChannel = catalog.channelId(channel);
+    if (shared != null) ref.watch(chatMentionRepositoryProvider);
     final database = shared == null ? ref.watch(databaseProvider) : null;
     return BlocProvider(
       key: ValueKey((pubkey, signer, communityId, channelId, shared)),

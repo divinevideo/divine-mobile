@@ -195,7 +195,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
-          chatMentionRepositoryProvider.overrideWithValue(mentions),
+          backgroundChatMentionsProvider.overrideWithValue(mentions),
           if (writeBarrier != null)
             accountStateWriteBarrierProvider.overrideWithValue(writeBarrier),
           sharedPreferencesProvider.overrideWithValue(preferences),
