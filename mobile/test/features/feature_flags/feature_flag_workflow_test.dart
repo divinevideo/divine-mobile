@@ -149,6 +149,11 @@ void main() {
                     disabled: Text('Standard Camera'),
                     child: Text('Enhanced Camera'),
                   ),
+                  const FeatureFlagWidget(
+                    flag: FeatureFlag.integratedApps,
+                    disabled: Text('Apps disabled'),
+                    child: Text('Apps enabled'),
+                  ),
                   Builder(
                     builder: (context) => ElevatedButton(
                       onPressed: () => Navigator.push(
@@ -178,6 +183,8 @@ void main() {
       // Verify independent flag states
       expect(find.text('Enhanced Camera'), findsOneWidget);
       expect(find.text('Standard Camera'), findsNothing);
+      expect(find.text('Apps disabled'), findsOneWidget);
+      expect(find.text('Apps enabled'), findsNothing);
 
       // Navigate to settings to verify switch states
       await tester.tap(find.text('Open Settings'));
@@ -350,7 +357,7 @@ void main() {
 
       // Verify UI reflects reset state (build defaults)
       await tester.pumpAndSettle();
-      // Since build defaults are false, should show standard camera
+      // Account switching defaults to off.
       expect(find.text('Standard Camera'), findsOneWidget);
       expect(find.text('Enhanced Camera'), findsNothing);
     });
@@ -386,8 +393,7 @@ void main() {
       await service.initialize();
       await tester.pumpAndSettle();
 
-      // The row's own switch is the override indicator — a flag forced on
-      // reads on, and every flag left at its default reads off.
+      // The row's switch reflects the effective value, including overrides.
       final overriddenRow = find.ancestor(
         of: find.text(FeatureFlag.accountSwitching.displayName),
         matching: find.byType(DivineListItem),
