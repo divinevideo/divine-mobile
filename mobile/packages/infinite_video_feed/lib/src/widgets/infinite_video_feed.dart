@@ -1087,9 +1087,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // the changed tail first lets _onIndexChanged re-init any stale controller
     // that falls inside the live window; out-of-window ones it disposes itself.
     if (commonPrefix > _currentIndex) {
-      final activePrefetchIdx = _prefetcher.activeIndex;
-      if (activePrefetchIdx != null && activePrefetchIdx >= commonPrefix) {
-        _prefetcher.cancelActive();
+      if (commonPrefix < oldWidget.videos.length) {
+        // The old cycle still holds the previous list until the new window
+        // finishes preparing. Cancelling only its current download would
+        // let it advance into the removed tail.
+        _prefetcher.cancelCycle();
       }
       _clearChangedTailPlaybackState(oldWidget, widget, commonPrefix);
       _controllers.keys
@@ -1412,10 +1414,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   void _fullyReleaseWhileInactive() {
     if (_controllers.isEmpty && _needsReinitOnActivate) return;
     _log('Releasing all players while inactive (codec-heavy surface open)');
-    // Stop the whole prefetch cycle, not just the active download
-    // (_teardownAllControllers only cancels the active op), so a backgrounded
-    // feed downloads nothing while the codec-heavy surface is open.
-    _prefetcher.cancelCycle();
     _teardownAllControllers();
     _needsReinitOnActivate = true;
     _rebuild();
@@ -2038,7 +2036,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _cancelPreloadGraceTimers();
     _cancelRapidSwipeSettleTimers();
     _completeAllPrefetchPromotions();
-    _prefetcher.cancelActive();
+    _prefetcher.cancelCycle();
     _playerWindowGeneration++;
 
     _watchdog.disposeAll();

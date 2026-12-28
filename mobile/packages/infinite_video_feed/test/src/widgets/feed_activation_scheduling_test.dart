@@ -570,6 +570,35 @@ List<VideoEvent> _makeVideos(int count) => List.generate(
 
 void main() {
   group('InfiniteVideoFeed activation scheduling and controller pooling', () {
+    testWidgets('replacing the next video stops the old prefetch cycle', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedLink(bandwidthBytesPerSec: 625000);
+      final videos = _makeVideos(5);
+      final cache = _SimMediaCache(link: link, videoSizeBytes: 1500000);
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      Widget feed(List<VideoEvent> list) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: InfiniteVideoFeed(videos: list, cache: cache, prefetchCount: 4),
+      );
+
+      await tester.pumpWidget(feed(videos));
+      await players.advanceMs(1500);
+      expect(link._transfers.any((t) => t.videoKey == 'vid_2'), isTrue);
+      await tester.pumpWidget(feed([videos.first, videos.last]));
+      await players.advanceMs(100);
+      expect(link.sourcesByVideo['vid_3'], isNull);
+      expect(link._transfers.any((t) => t.videoKey == 'vid_2'), isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('appending pages waits for the existing neighbour load', (
       tester,
     ) async {
