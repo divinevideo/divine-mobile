@@ -5244,6 +5244,36 @@ void main() {
     });
 
     test(
+      'retains an explicit sign-in requirement when access is unavailable',
+      () async {
+        when(() => client.confirmationAccessUrl).thenReturn(accessUrl);
+        when(
+          () => client.fetchConfirmationAccessStatus(
+            nip98Event: any(named: 'nip98Event'),
+          ),
+        ).thenAnswer(
+          (_) async => const ConfirmationAccessStatus(
+            hasAccess: null,
+            signinRequires: SigninRequirement.confirmation,
+          ),
+        );
+        final repo = buildRepo();
+        expect(await repo.confirmationAccess(), ConfirmationAccess.unknown);
+        expect(repo.signInRequiresConfirmation, isTrue);
+
+        stubVerifier(
+          () async => throw const VerifierNetworkException('offline'),
+        );
+        expect(await repo.confirmationAccess(), ConfirmationAccess.unknown);
+        expect(repo.signInRequiresConfirmation, isTrue);
+
+        stubVerifier(() async => false);
+        expect(await repo.confirmationAccess(), ConfirmationAccess.hasNot);
+        expect(repo.signInRequiresConfirmation, isFalse);
+      },
+    );
+
+    test(
       'tracks per-account signInRequiresConfirmation and invalidates '
       'cached profileConfirmed when confirmation access is refreshed',
       () async {

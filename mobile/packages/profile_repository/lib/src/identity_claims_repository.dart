@@ -940,7 +940,9 @@ class IdentityClaimsRepository {
               identical(latest, _latestConfirmationAccess)) {
             _rememberConfirmationAccess(
               answer.access,
-              signinRequiresConfirmation: answer.signinRequiresConfirmation,
+              signinRequiresConfirmation:
+                  newer.signinRequiresConfirmation ||
+                  answer.signinRequiresConfirmation,
               pubkey: answer.pubkey,
             );
           }
@@ -960,9 +962,7 @@ class IdentityClaimsRepository {
       }
       _rememberConfirmationAccess(
         answer.access,
-        signinRequiresConfirmation: answer.asked
-            ? answer.signinRequiresConfirmation
-            : _signInRequiresConfirmation,
+        signinRequiresConfirmation: answer.signinRequiresConfirmation,
         pubkey: answer.pubkey,
       );
       return answer;
@@ -979,7 +979,9 @@ class IdentityClaimsRepository {
     _lastConfirmationAccess = access == ConfirmationAccess.unknown
         ? null
         : access;
-    if (access != ConfirmationAccess.unknown) {
+    // The verifier can know the sign-in policy even when the entitlement
+    // lookup fails. Only a definite answer can clear a remembered requirement.
+    if (access != ConfirmationAccess.unknown || signinRequiresConfirmation) {
       _signInRequiresConfirmation = signinRequiresConfirmation;
     }
     _lastConfirmationAccessAt = clock.now();
