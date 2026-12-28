@@ -145,7 +145,19 @@ along the same trade-off rather than past it, like a higher limit.
 ## Cost
 
 The classifier is plain Dart arithmetic, about 47 million multiply-adds per
-network and second judged. In a release build, one judged second takes
-0.87 s on a moto g(9) play (Snapdragon 662) and 2.3 s on a Galaxy A10; a
-6.3 s slideshow whose 11 judged seconds are all dismissed takes 10.6 s on the
-moto g(9) play, 9.2 s of it in the classifier.
+network and second judged, four at a time in `Float32x4`s. The detector asks
+only whether a second scores above the limit, so the second network is left out
+once the first one scores too low for the average to get there: in 71 % of the
+seconds the app asks about in the recorded videos.
+
+In a release build on an Apple M5 Pro one judged second takes 12 ms on average,
+against 146 ms before both of these changes, with the same verdict on all
+1,231 recorded videos. The rest of the check, the thresholds and shrinking each
+frame, takes about 0.1 s for a 6 s video there.
+
+On a Galaxy S26 with battery saver on, one judged second takes 10 ms instead of
+127 ms. The whole check of a 6 s video takes 0.09 to 0.29 s, against 0.22 to
+1.9 s before.
+
+The last measurements on slow phones are from before them: 0.87 s a judged
+second on a moto g(9) play (Snapdragon 662) and 2.3 s on a Galaxy A10.
