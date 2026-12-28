@@ -47,7 +47,9 @@ class FeedPeopleSuggestionsHost extends ConsumerWidget {
   final int Function() currentVideoIndex;
   final bool isFeedActive;
   final int boundary;
-  final VoidCallback onContinue;
+
+  /// Resume at the card's actual slot, which stays fixed while it is visible.
+  final ValueChanged<int> onContinue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -167,7 +169,8 @@ class _PeopleSessionState extends State<_PeopleSession> {
                         people: _people,
                         cardVisible: _cardVisible,
                         isFeedActive: widget.configuration.isFeedActive,
-                        onContinue: widget.configuration.onContinue,
+                        onContinue: () =>
+                            widget.configuration.onContinue(_policy.boundary),
                       )
                     : null,
                 onVisibilityChanged: (visible) => _cardVisible.value = visible,

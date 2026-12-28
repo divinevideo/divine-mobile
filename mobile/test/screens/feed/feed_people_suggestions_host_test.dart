@@ -71,7 +71,7 @@ void main() {
                     sessionKey: 0,
                     currentVideoIndex: () => 0,
                     isFeedActive: false,
-                    onContinue: () {
+                    onContinue: (_) {
                       continued = true;
                     },
                     builder: (context, value) {
@@ -177,7 +177,7 @@ void main() {
                     sessionKey: 0,
                     currentVideoIndex: () => 0,
                     isFeedActive: true,
-                    onContinue: () {},
+                    onContinue: (_) {},
                     builder: (context, value) {
                       slot = value;
                       return value.builder?.call(context) ??
@@ -265,7 +265,7 @@ void main() {
                     sessionKey: 0,
                     currentVideoIndex: () => liveIndex,
                     isFeedActive: true,
-                    onContinue: () {},
+                    onContinue: (_) {},
                     builder: (context, value) {
                       slot = value;
                       return value.builder?.call(context) ??
@@ -355,7 +355,7 @@ void main() {
                     sessionKey: 0,
                     currentVideoIndex: () => 0,
                     isFeedActive: true,
-                    onContinue: () {},
+                    onContinue: (_) {},
                     builder: (context, value) =>
                         value.builder?.call(context) ??
                         const Text('Videos only'),
@@ -401,7 +401,7 @@ void main() {
               sessionKey: 0,
               currentVideoIndex: () => 0,
               isFeedActive: true,
-              onContinue: () {},
+              onContinue: (_) {},
               builder: (_, slot) {
                 expect(slot.index, isNull);
                 return const Text('Videos only');
@@ -449,9 +449,13 @@ void main() {
         final follows = _FollowRepository();
         FeedPeopleSlot? slot;
         var childMounts = 0;
+        int? continuedAt;
 
         Widget buildHost(int boundary) => ProviderScope(
           overrides: [
+            findPeopleActionRecorderProvider.overrideWithValue(
+              (_) => (action, suggestion, position) {},
+            ),
             findPeopleRepositoryProvider.overrideWithValue(repository),
             followRepositoryProvider.overrideWithValue(follows),
             isFeatureEnabledProvider(FeatureFlag.findPeople)
@@ -468,10 +472,15 @@ void main() {
                 sessionKey: 0,
                 currentVideoIndex: () => 0,
                 isFeedActive: true,
-                onContinue: () {},
-                builder: (_, value) {
+                onContinue: (index) => continuedAt = index,
+                builder: (context, value) {
                   slot = value;
-                  return _MountCounter(onInit: () => childMounts++);
+                  return Stack(
+                    children: [
+                      _MountCounter(onInit: () => childMounts++),
+                      if (value.builder case final card?) card(context),
+                    ],
+                  );
                 },
               ),
             ),
@@ -488,6 +497,17 @@ void main() {
           await tester.pumpWidget(buildHost(5));
           await tester.pumpAndSettle();
           expect(slot!.index, 5);
+          expect(childMounts, 1);
+          expect(requests, 1);
+
+          // The next response must not move a visible card or retarget its
+          // button to a video five places later.
+          slot!.onVisibilityChanged!(true);
+          await tester.pumpWidget(buildHost(10));
+          await tester.pumpAndSettle();
+          expect(slot!.index, 5);
+          await tester.tap(find.text('Keep watching'));
+          expect(continuedAt, 5);
           expect(childMounts, 1);
           expect(requests, 1);
         } finally {
