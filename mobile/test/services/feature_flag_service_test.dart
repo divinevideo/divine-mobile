@@ -355,12 +355,14 @@ void main() {
       });
 
       test('notifies listeners when a flag is set', () async {
-        await service.setFlag(FeatureFlag.blueskyPublishing, true);
+        await service.setFlag(FeatureFlag.blueskyPublishing, false);
 
         expect(notifications, equals(1));
       });
 
       test('notifies listeners when a flag is reset', () async {
+        await service.setFlag(FeatureFlag.blueskyPublishing, false);
+        notifications = 0;
         await service.resetFlag(FeatureFlag.blueskyPublishing);
 
         expect(notifications, equals(1));
