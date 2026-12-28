@@ -287,22 +287,20 @@ class _VideoMetadataEditBottomBarState
           spacing: 10,
           children: [
             if (widget.showListAction)
-              Semantics(
-                identifier: 'add_to_list_button',
-                child: DivineButton(
-                  onPressed: _isBusy
-                      ? null
-                      : () => runDetached(
-                          _addToList(),
-                          'open list picker',
-                          logName: 'VideoMetadataEditBottomBar',
-                          category: LogCategory.ui,
-                        ),
-                  type: .secondary,
-                  expanded: true,
-                  leadingIcon: .listPlus,
-                  label: context.l10n.shareSheetAddToList,
-                ),
+              DivineButton(
+                onPressed: _isBusy
+                    ? null
+                    : () => runDetached(
+                        _addToList(),
+                        'open list picker',
+                        logName: 'VideoMetadataEditBottomBar',
+                        category: LogCategory.ui,
+                      ),
+                type: .secondary,
+                expanded: true,
+                leadingIcon: .listPlus,
+                label: context.l10n.shareSheetAddToList,
+                semanticIdentifier: SemanticIds.editVideoAddToListButton,
               ),
             _EditSubtitlesButton(onTap: _editSubtitles, isBusy: _isBusy),
             Row(

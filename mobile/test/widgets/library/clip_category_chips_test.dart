@@ -219,6 +219,23 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('offers the manage shortcut on the named chip only', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildWidget(categories: [travel], onManageCategory: (_) {}),
+      );
+
+      final labels = find.semantics
+          .byAction(SemanticsAction.longPress)
+          .evaluate()
+          .map((node) => node.getSemanticsData().label);
+
+      expect(labels, ['Travel']);
+      handle.dispose();
+    });
+
     testWidgets('built-in filters carry no manage action', (tester) async {
       await tester.pumpWidget(
         buildWidget(categories: [travel], onManageCategory: (_) {}),

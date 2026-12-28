@@ -391,7 +391,6 @@ class _PublishProblem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final manageRelays = context.l10n.badgeEditorManageRelays;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
@@ -407,8 +406,7 @@ class _PublishProblem extends StatelessWidget {
         ),
         if (offerRelays)
           DivineButton(
-            label: manageRelays,
-            semanticLabel: manageRelays,
+            label: context.l10n.badgeEditorManageRelays,
             type: DivineButtonType.secondary,
             size: DivineButtonSize.small,
             // Pushed, so the form is still filled in on the way back.

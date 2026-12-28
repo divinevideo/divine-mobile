@@ -98,8 +98,6 @@ class _RequiredUpdateScreenState extends State<RequiredUpdateScreen> {
                   const SizedBox(height: 32),
                   DivineButton(
                     label: l10n.updateAction,
-                    // Announces it as a button, not only as text.
-                    semanticLabel: l10n.updateAction,
                     expanded: true,
                     maxLines: 2,
                     onPressed: () => context.read<AppUpdateBloc>().add(
@@ -110,7 +108,6 @@ class _RequiredUpdateScreenState extends State<RequiredUpdateScreen> {
                   SupportContactAction(
                     builder: (context, isOpening, openSupport) => DivineButton(
                       label: l10n.authContactSupport,
-                      semanticLabel: l10n.authContactSupport,
                       type: DivineButtonType.link,
                       expanded: true,
                       maxLines: 2,

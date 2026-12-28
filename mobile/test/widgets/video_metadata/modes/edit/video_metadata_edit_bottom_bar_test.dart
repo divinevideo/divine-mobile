@@ -165,6 +165,7 @@ void main() {
       await tester.pumpWidget(buildSubject(MockGoRouter()));
 
       for (final (identifier, label) in [
+        (SemanticIds.editVideoAddToListButton, l10n.shareSheetAddToList),
         (SemanticIds.editVideoSubtitlesButton, l10n.videoEditEditSubtitles),
         (SemanticIds.editVideoDeleteButton, l10n.shareMenuDeleteVideo),
         (SemanticIds.editVideoUpdateButton, l10n.shareMenuUpdate),

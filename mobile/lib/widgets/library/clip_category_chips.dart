@@ -141,7 +141,12 @@ class _FilterChip extends StatelessWidget {
 
     if (onLongPress == null) return chip;
     // The button keeps taps; only the long press is claimed out here, which
-    // is the rename/delete shortcut for a user category.
-    return GestureDetector(onLongPress: onLongPress, child: chip);
+    // is the rename/delete shortcut for a user category. The chip already
+    // offers it to screen readers, so the detector adds no node of its own.
+    return GestureDetector(
+      onLongPress: onLongPress,
+      excludeFromSemantics: true,
+      child: chip,
+    );
   }
 }
