@@ -585,6 +585,7 @@ void main() {
               ),
             ],
           ),
+          purpose: .export,
         );
 
         await renderStarted;
@@ -625,6 +626,7 @@ void main() {
             ),
           ],
         ),
+        purpose: .export,
       );
       await firstRenderStarted;
 
@@ -645,6 +647,7 @@ void main() {
             ),
           ],
         ),
+        purpose: .export,
       );
       await secondRenderStarted;
 

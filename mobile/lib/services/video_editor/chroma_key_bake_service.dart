@@ -142,6 +142,7 @@ abstract class ChromaKeyBakeService {
           inputVideo: inputVideo,
           chromaKey: chromaKey,
         ),
+        purpose: .chromaKey,
       );
 
       return (video: EditorVideo.file(outputPath), source: inputPath);

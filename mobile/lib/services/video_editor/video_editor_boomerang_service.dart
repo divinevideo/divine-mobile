@@ -105,6 +105,7 @@ class VideoEditorBoomerangService {
             ),
           ],
         ),
+        purpose: .boomerang,
       );
     } catch (e) {
       if (outputFile.existsSync()) {

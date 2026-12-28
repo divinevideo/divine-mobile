@@ -45,7 +45,7 @@ class SeriesPartCutter {
     required AttachCreatorIdentity attachCreatorIdentity,
     ({String? Function() currentPubkey, C2paCreatorBindingFactory factory})?
     signing,
-    RenderSeriesPart render = VideoEditorRenderService.cancelAndRender,
+    RenderSeriesPart render = _renderPart,
     ProveSeriesPart prove = VideoEditorRenderService.reproofRenderedClip,
     Future<Directory> Function() outputDirectory =
         getApplicationDocumentsDirectory,
@@ -61,6 +61,13 @@ class SeriesPartCutter {
   final RenderSeriesPart _render;
   final ProveSeriesPart _prove;
   final Future<Directory> Function() _outputDirectory;
+
+  static Future<void> _renderPart(String outputPath, VideoRenderData task) =>
+      VideoEditorRenderService.cancelAndRender(
+        outputPath,
+        task,
+        purpose: .cutSeriesPart,
+      );
 
   /// Cuts [window] out of the render of [series] into a file of its own, as
   /// the video of the part whose draft is [partId].

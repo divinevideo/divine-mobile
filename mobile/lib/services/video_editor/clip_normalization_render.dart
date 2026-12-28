@@ -219,8 +219,11 @@ abstract final class ClipNormalizationRender {
 
     await VideoEditorRenderService.renderWithEncoderFallback(
       baseTask: task,
-      encode: (attemptTask) =>
-          VideoEditorRenderService.cancelAndRender(outputPath, attemptTask),
+      encode: (attemptTask) => VideoEditorRenderService.cancelAndRender(
+        outputPath,
+        attemptTask,
+        purpose: .normalizeClip,
+      ),
       ownerTaskId: ownerTaskId,
     );
 

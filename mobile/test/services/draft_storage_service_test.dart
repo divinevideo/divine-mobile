@@ -741,6 +741,28 @@ void main() {
           allOf(startsWith('draft_weighed: data '), contains('clips 1')),
         );
       });
+
+      test('names the longest clip as the timeline shows it', () async {
+        final draft = weighedDraft();
+        final clip = draft.clips.single;
+        await reportingService.saveDraft(
+          draft.copyWith(
+            clips: [
+              clip,
+              clip.copyWith(
+                id: 'clip_long',
+                duration: const Duration(seconds: 60),
+                trimStart: const Duration(milliseconds: 1500),
+              ),
+            ],
+          ),
+        );
+
+        expect(
+          await lastDraftInNextMarker(),
+          contains('clips 2, longest 58.5 s, '),
+        );
+      });
     });
 
     group('getValidatedDraftById', () {

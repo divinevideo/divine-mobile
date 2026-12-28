@@ -446,7 +446,11 @@ class WatermarkDownloadService {
         ],
       );
 
-      await VideoEditorRenderService.renderNativeVideoToFile(outputPath, task);
+      await VideoEditorRenderService.renderNativeVideoToFile(
+        outputPath,
+        task,
+        purpose: .watermark,
+      );
 
       Log.debug(
         'Watermarked video rendered to: $outputPath',

@@ -279,6 +279,7 @@ class TransitionSeamRenderService {
             clips: [tailClip, headClip],
             aspectRatio: clipA.targetAspectRatio,
             taskId: taskId,
+            purpose: .transitionPreview,
           ),
           taskId: taskId,
           cancelTask: VideoEditorRenderService.cancelTask,

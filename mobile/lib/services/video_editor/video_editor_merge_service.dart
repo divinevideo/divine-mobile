@@ -118,6 +118,7 @@ class VideoEditorMergeService {
       usePersistentStorage: true,
       taskId: renderId,
       maxOutputDuration: null,
+      purpose: .mergeClips,
     );
 
     if (outputPath == null) return null;

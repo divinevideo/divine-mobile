@@ -268,8 +268,11 @@ class SeriesVideoSaveService {
     try {
       await VideoEditorRenderService.renderWithEncoderFallback(
         baseTask: task,
-        encode: (attempt) =>
-            VideoEditorRenderService.cancelAndRender(outputPath, attempt),
+        encode: (attempt) => VideoEditorRenderService.cancelAndRender(
+          outputPath,
+          attempt,
+          purpose: .joinSeries,
+        ),
       );
     } on RenderCanceledException {
       throw const SeriesVideoCancelledException();
