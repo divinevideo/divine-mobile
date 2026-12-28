@@ -2559,7 +2559,10 @@ class BadgeRepository {
       );
     }
 
-    final awards = await _readAllAwardsForCoordinate(coordinate);
+    final awards = await _readAllAwardsForCoordinate(
+      coordinate,
+      excludeRelayDeleted: true,
+    );
     final revoked = [
       for (final award in awards)
         if (award.recipientPubkeys.contains(recipientPubkey)) award,
@@ -2803,8 +2806,9 @@ class BadgeRepository {
   }
 
   Future<List<Nip58BadgeAward>> _readAllAwardsForCoordinate(
-    BadgeCoordinate coordinate,
-  ) async {
+    BadgeCoordinate coordinate, {
+    bool excludeRelayDeleted = false,
+  }) async {
     final filter = Filter(
       authors: [coordinate.pubkey],
       kinds: [EventKind.badgeAward],
@@ -2817,36 +2821,48 @@ class BadgeRepository {
       );
     }
 
+    final relayAwards = _parseAwardsForCoordinate(coordinate, result.events);
+    final relayAwardIds = {for (final award in relayAwards) award.event.id};
+
     // Relays can take over a minute to serve an award they accepted, while
     // `readAllEvents` bypasses the local cache. Keep recent locally saved
     // awards inside the grace window so an immediate revoke, retry, or badge
     // delete still sees them, without reviving awards already deleted on this
     // or another device.
-    final relayEventIds = {for (final event in result.events) event.id};
-    final recentSaved = (await _readSavedEvents(filter))
+    final recentSavedEvents = (await _readSavedEvents(filter))
         .where(
           (event) =>
-              event.pubkey == coordinate.pubkey &&
-              !relayEventIds.contains(event.id) &&
-              _mayNotBeServedYet(event),
+              !relayAwardIds.contains(event.id) && _mayNotBeServedYet(event),
         )
         .toList(growable: false);
-    if (recentSaved.isEmpty) {
-      return _parseAwardsForCoordinate(coordinate, result.events);
-    }
-
-    final deletedSavedIds = await _readDeletedAwardIds(
-      issuerPubkey: coordinate.pubkey,
-      awardIds: [for (final event in recentSaved) event.id],
+    final recentSavedAwards = _parseAwardsForCoordinate(
+      coordinate,
+      recentSavedEvents,
     );
-    final activeRecentSaved = [
-      for (final event in recentSaved)
-        if (!deletedSavedIds.contains(event.id)) event,
+
+    final awardIdsToCheck = [
+      if (excludeRelayDeleted)
+        for (final award in relayAwards) award.event.id,
+      for (final award in recentSavedAwards) award.event.id,
     ];
-    return _parseAwardsForCoordinate(coordinate, [
-      ...result.events,
-      ...activeRecentSaved,
-    ]);
+    if (awardIdsToCheck.isEmpty) return relayAwards;
+
+    final deletedIds = await _readDeletedAwardIds(
+      issuerPubkey: coordinate.pubkey,
+      awardIds: awardIdsToCheck,
+    );
+    final awards =
+        [
+          for (final award in relayAwards)
+            if (!excludeRelayDeleted || !deletedIds.contains(award.event.id))
+              award,
+          for (final award in recentSavedAwards)
+            if (!deletedIds.contains(award.event.id)) award,
+        ]..sort(
+          (left, right) =>
+              right.event.createdAt.compareTo(left.event.createdAt),
+        );
+    return awards;
   }
 
   Future<Set<String>> _readDeletedAwardIds({
@@ -2867,10 +2883,20 @@ class BadgeRepository {
           'Badge revocations could not be fully loaded',
         );
       }
-      final savedDeletions = await _readSavedEvents(deletionFilter);
+      final List<Event> savedDeletions;
+      try {
+        savedDeletions = await _nostrClient.readCachedEvents(deletionFilter);
+      } on Exception {
+        throw const BadgeReadIncompleteException(
+          'Saved badge revocations could not be loaded',
+        );
+      }
       // NIP-09 honors a deletion only from the original author.
       for (final deletion in [...relayDeletions.events, ...savedDeletions]) {
-        if (deletion.pubkey != issuerPubkey) continue;
+        if (deletion.kind != EventKind.eventDeletion ||
+            deletion.pubkey != issuerPubkey) {
+          continue;
+        }
         for (final tag in deletion.tags) {
           if (tag.length >= 2 && tag[0] == 'e') deletedIds.add(tag[1]);
         }

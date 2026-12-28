@@ -9159,12 +9159,18 @@ void main() {
           recipientPubkey: _pubkey(2),
         );
 
-        final capturedFilter =
-            verify(
-                  () => nostrClient.readAllEvents(captureAny()),
-                ).captured.single
-                as Filter;
-        expect(capturedFilter.limit, isNull);
+        final capturedFilters = verify(
+          () => nostrClient.readAllEvents(captureAny()),
+        ).captured.cast<Filter>();
+        expect(capturedFilters.first.kinds, [EventKind.badgeAward]);
+        expect(capturedFilters.first.limit, isNull);
+        final deletionFilters = capturedFilters
+            .where(
+              (filter) =>
+                  filter.kinds?.contains(EventKind.eventDeletion) == true,
+            )
+            .toList(growable: false);
+        expect(deletionFilters, hasLength(3));
         final published = verify(
           () => nostrClient.publishEventAwaitOk(captureAny()),
         ).captured.cast<Event>();
@@ -9599,6 +9605,168 @@ void main() {
         );
         verifyNever(() => nostrClient.publishEventAwaitOk(any()));
       });
+
+      test(
+        'does not re-award a revoked recipient when a lagging relay still '
+        'serves the deleted shared award alongside its kind:5 deletion',
+        () async {
+          _stubPagedReads(nostrClient, (invocation) async {
+            final filter = invocation.positionalArguments.single as Filter;
+            if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
+              return PagedQueryResult(
+                events: [
+                  _event(
+                    id: _eventId(3822),
+                    pubkey: _pubkey(1),
+                    kind: EventKind.eventDeletion,
+                    tags: [
+                      ['e', _eventId(3820)],
+                      ['k', '${EventKind.badgeAward}'],
+                    ],
+                  ),
+                ],
+                isComplete: true,
+                pages: 1,
+              );
+            }
+            return PagedQueryResult(
+              events: [
+                _awardEvent(
+                  id: _eventId(3820),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: coordinate.value,
+                  recipients: [_pubkey(2), _pubkey(3)],
+                ),
+                _awardEvent(
+                  id: _eventId(3821),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: coordinate.value,
+                  recipients: [_pubkey(3)],
+                  createdAt: 1010,
+                ),
+              ],
+              isComplete: true,
+              pages: 1,
+            );
+          });
+
+          await repository.revokeAward(
+            coordinate: coordinate,
+            recipientPubkey: _pubkey(3),
+          );
+
+          final published = verify(
+            () => nostrClient.publishEventAwaitOk(captureAny()),
+          ).captured.cast<Event>();
+          expect(published.single.kind, EventKind.eventDeletion);
+          expect(published.single.tags, [
+            ['e', _eventId(3821)],
+            ['k', '${EventKind.badgeAward}'],
+          ]);
+        },
+      );
+
+      test(
+        'does not re-award a revoked recipient when a lagging relay still '
+        'serves the deleted shared award and local cache holds its deletion',
+        () async {
+          nostrClient.saved = [
+            _event(
+              id: _eventId(3825),
+              pubkey: _pubkey(1),
+              kind: EventKind.eventDeletion,
+              tags: [
+                ['e', _eventId(3823)],
+                ['k', '${EventKind.badgeAward}'],
+              ],
+            ),
+          ];
+          _stubPagedReads(nostrClient, (invocation) async {
+            final filter = invocation.positionalArguments.single as Filter;
+            if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
+              return const PagedQueryResult(
+                events: [],
+                isComplete: true,
+                pages: 1,
+              );
+            }
+            return PagedQueryResult(
+              events: [
+                _awardEvent(
+                  id: _eventId(3823),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: coordinate.value,
+                  recipients: [_pubkey(2), _pubkey(3)],
+                ),
+                _awardEvent(
+                  id: _eventId(3824),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: coordinate.value,
+                  recipients: [_pubkey(3)],
+                  createdAt: 1010,
+                ),
+              ],
+              isComplete: true,
+              pages: 1,
+            );
+          });
+
+          await repository.revokeAward(
+            coordinate: coordinate,
+            recipientPubkey: _pubkey(3),
+          );
+
+          final published = verify(
+            () => nostrClient.publishEventAwaitOk(captureAny()),
+          ).captured.cast<Event>();
+          expect(published.single.kind, EventKind.eventDeletion);
+          expect(published.single.tags, [
+            ['e', _eventId(3824)],
+            ['k', '${EventKind.badgeAward}'],
+          ]);
+        },
+      );
+
+      test(
+        'throws BadgeReadIncompleteException when local deletion cache read '
+        'fails during revokeAward',
+        () async {
+          nostrClient
+            ..savedError = Exception('db busy')
+            ..savedErrorKind = EventKind.eventDeletion;
+          _stubPagedReads(nostrClient, (invocation) async {
+            final filter = invocation.positionalArguments.single as Filter;
+            if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
+              return const PagedQueryResult(
+                events: [],
+                isComplete: true,
+                pages: 1,
+              );
+            }
+            return PagedQueryResult(
+              events: [
+                _awardEvent(
+                  id: _eventId(3826),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: coordinate.value,
+                  recipients: [_pubkey(2)],
+                ),
+              ],
+              isComplete: true,
+              pages: 1,
+            );
+          });
+
+          await expectLater(
+            repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+        },
+      );
     });
 
     group('deleteBadge', () {
