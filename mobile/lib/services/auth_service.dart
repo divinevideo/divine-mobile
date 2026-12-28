@@ -2620,16 +2620,15 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       name: 'AuthService',
       category: LogCategory.auth,
     );
-    _setAuthState(AuthState.authenticating);
     clearError();
 
     if (!isValid) {
       _lastError = 'Failed to import $label: $invalidFormat';
       Log.warning(_lastError!, name: 'AuthService', category: LogCategory.auth);
-      _setAuthState(AuthState.unauthenticated);
       return AuthResult.failure(_lastError!);
     }
 
+    _setAuthState(AuthState.authenticating);
     try {
       final expectedKeys = expectedKeyFactory();
       late String expectedOwner;

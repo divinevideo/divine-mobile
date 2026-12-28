@@ -126,6 +126,25 @@ void main() {
         expect(crashReporter.reported, isEmpty);
       });
 
+      test(
+        'leaves a signed-in account alone when the nsec is invalid',
+        () async {
+          final authService = createAuthService();
+          addTearDown(authService.dispose);
+          await ignoringDiscoveryErrors(
+            () => authService.importFromHex(generatePrivateKey()),
+          );
+          final signedInPubkey = authService.currentPublicKeyHex;
+          expect(signedInPubkey, isNotNull);
+
+          final result = await authService.importFromNsec('nsec1typo');
+
+          expect(result.success, isFalse);
+          expect(authService.isAuthenticated, isTrue);
+          expect(authService.currentPublicKeyHex, equals(signedInPubkey));
+        },
+      );
+
       test('reports a storage failure without the imported key', () async {
         final privateKeyHex = generatePrivateKey();
         final nsec = Nip19.encodePrivateKey(privateKeyHex);
