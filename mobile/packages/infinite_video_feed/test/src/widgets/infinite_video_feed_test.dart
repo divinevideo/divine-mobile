@@ -312,6 +312,52 @@ void main() {
   });
 
   group('source activation', () {
+    testWidgets('a delayed resume cannot play a recycled slot on return', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            keepNextAlive: false,
+            keepPreviousAlive: false,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(harness.countCalls('play'), 1);
+      final resume = Completer<void>();
+      harness.callDelays['player_0:setVolume'] = resume;
+      key.currentState!.resumeCurrentPlayback();
+      await tester.pump();
+      harness.callDelays.clear();
+      key.currentState!.debugActivatePage(1);
+      await tester.pump();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'play'), 2);
+      final opening = Completer<void>();
+      harness.setClipsDelays[0] = opening;
+      key.currentState!.debugActivatePage(0);
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'setClips'), 3);
+      resume.complete();
+      await tester.pump();
+      expect(harness.countCalls('play'), 2);
+      opening.complete();
+      await tester.pump();
+      expect(harness.countCalls('play'), 3);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('a reused texture stays hidden until the new frame arrives', (
       tester,
     ) async {

@@ -1549,7 +1549,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // Unlike ownsInit()/ownsRetry(), `mounted` is intentionally omitted:
     // dispose() clears [_controllers] before super.dispose(), so the identity
     // check already fails after unmount.
+    // A round trip through the pool can return the same controller to
+    // the same index while a previous activation is awaiting volume.
+    final generation = _controllerInitGenerations[index];
     bool stillOwnsController() =>
+        _controllerInitGenerations[index] == generation &&
         _isActive &&
         index == _currentIndex &&
         identical(_controllers[index], controller);
