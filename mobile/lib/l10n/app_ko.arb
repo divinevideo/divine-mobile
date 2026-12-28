@@ -7062,5 +7062,11 @@
   "desktopCreatorOpenProfile": "프로필 열기",
   "desktopCreatorFollowedByOne": "{name}님이 팔로우해요",
   "desktopCreatorFollowedByTwo": "{first}님과 {second}님이 팔로우해요",
-  "desktopCreatorFollowedByMore": "{first}님, {second}님 외 {count}명이 팔로우해요"
+  "desktopCreatorFollowedByMore": "{first}님, {second}님 외 {count}명이 팔로우해요",
+  "profileConfirmedBadgeTitle": "확인된 프로필",
+  "profileConfirmedBadgeSemanticHint": "이 프로필이 어떻게 확인되었는지 봐요",
+  "profileConfirmedSheetSubtitle": "이 프로필은 아래 계정의 소유 권한을 확인했어요.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation은 연결된 계정의 제어 권한을 확인하는 것이며 법적 신원을 확인하지 않아요.",
+  "profileConfirmedAccountOpenSemanticLabel": "{identity}의 {platform} 프로필 열기",
+  "profileLinkedAccountsHeading": "연결된 계정"
 }

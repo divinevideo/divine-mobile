@@ -20935,4 +20935,30 @@ class AppLocalizationsIt extends AppLocalizations {
   ) {
     return 'Seguito da $first, $second e altri $count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Profilo confermato';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Scopri come è confermato questo profilo';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Questo profilo ha confermato il controllo degli account qui sotto.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation conferma il controllo degli account collegati, non l\'identità legale.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Apri il profilo $platform di $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Account collegati';
 }

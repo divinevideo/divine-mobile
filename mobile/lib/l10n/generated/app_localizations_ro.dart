@@ -21039,4 +21039,30 @@ class AppLocalizationsRo extends AppLocalizations {
   ) {
     return 'Urmărit de $first, $second și încă $count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Profil confirmat';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Vezi cum este confirmat acest profil';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Acest profil a confirmat controlul asupra conturilor de mai jos.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation confirmă controlul asupra conturilor legate, nu identitatea legală.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Deschide profilul $platform pentru $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Conturi legate';
 }

@@ -1,6 +1,8 @@
 // ABOUTME: Settings screen for the Divine supporter subscription, and the
 // ABOUTME: content and cubit scope the profile's supporter sheet reuses.
 
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/supporter/supporter_cubit.dart';
 import 'package:openvine/blocs/supporter/supporter_state.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/confirmation/confirmation_access_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/supporter_failure_l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -62,7 +65,12 @@ class SupporterCubitScope extends ConsumerWidget {
         trackEvent: (event) =>
             analytics.logEvent(name: event, parameters: const {}),
       ),
-      child: child,
+      child: BlocListener<SupporterCubit, SupporterState>(
+        listenWhen: (previous, current) =>
+            previous.isSupporter != current.isSupporter,
+        listener: (_, _) => unawaited(refreshOwnConfirmationAccess(ref)),
+        child: child,
+      ),
     );
   }
 }

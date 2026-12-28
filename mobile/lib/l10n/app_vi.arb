@@ -8738,5 +8738,11 @@
   "desktopCreatorOpenProfile": "Mở hồ sơ",
   "desktopCreatorFollowedByOne": "{name} đang theo dõi",
   "desktopCreatorFollowedByTwo": "{first} và {second} đang theo dõi",
-  "desktopCreatorFollowedByMore": "{first}, {second} và {count} người khác đang theo dõi"
+  "desktopCreatorFollowedByMore": "{first}, {second} và {count} người khác đang theo dõi",
+  "profileConfirmedBadgeTitle": "Hồ sơ đã xác nhận",
+  "profileConfirmedBadgeSemanticHint": "Xem cách hồ sơ này được xác nhận",
+  "profileConfirmedSheetSubtitle": "Hồ sơ này đã xác nhận quyền kiểm soát các tài khoản bên dưới.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation xác nhận quyền kiểm soát các tài khoản đã liên kết, không phải danh tính pháp lý.",
+  "profileConfirmedAccountOpenSemanticLabel": "Mở hồ sơ {platform} của {identity}",
+  "profileLinkedAccountsHeading": "Tài khoản đã liên kết"
 }

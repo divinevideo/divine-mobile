@@ -7552,5 +7552,11 @@
   "desktopCreatorOpenProfile": "መገለጫ ይክፈቱ",
   "desktopCreatorFollowedByOne": "{name} ይከተላቸዋል",
   "desktopCreatorFollowedByTwo": "{first} እና {second} ይከተሏቸዋል",
-  "desktopCreatorFollowedByMore": "{first}፣ {second} እና ሌሎች {count} ይከተሏቸዋል"
+  "desktopCreatorFollowedByMore": "{first}፣ {second} እና ሌሎች {count} ይከተሏቸዋል",
+  "profileConfirmedBadgeTitle": "የተረጋገጠ መገለጫ",
+  "profileConfirmedBadgeSemanticHint": "ይህ መገለጫ እንዴት እንደተረጋገጠ ይመልከቱ",
+  "profileConfirmedSheetSubtitle": "ይህ መገለጫ ከታች ያሉትን መለያዎች መቆጣጠሩን አረጋግጧል።",
+  "profileConfirmedAccountControlDisclaimer": "Divine ማረጋገጫ የተገናኙ መለያዎችን መቆጣጠር እንጂ ሕጋዊ ማንነትን አያረጋግጥም።",
+  "profileConfirmedAccountOpenSemanticLabel": "የ{identity}ን የ{platform} መገለጫ ይክፈቱ",
+  "profileLinkedAccountsHeading": "የተገናኙ መለያዎች"
 }

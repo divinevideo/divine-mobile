@@ -16,6 +16,8 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_scope.dart';
+import 'package:openvine/blocs/verify/confirmation_requirement.dart';
+import 'package:openvine/features/confirmation/confirmation_access_providers.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_rpc_capability.dart';
@@ -501,6 +503,7 @@ List<Override> getStandardTestOverrides({
   FollowRepository? mockFollowRepository,
   UserRankingSignalsLoader? rankingSignalsLoader,
   SupporterApiClient? supporterApiClient,
+  ConfirmationAccessReader? confirmationAccessReader,
 }) {
   final mockPrefs = mockSharedPreferences ?? createMockSharedPreferences();
   final mockAuth = mockAuthService ?? createMockAuthService();
@@ -586,6 +589,14 @@ List<Override> getStandardTestOverrides({
     // calls watchMyFollowingCached(), which would otherwise reach CacheSync,
     // and every test starts with no CacheSync store.
     followRepositoryProvider.overrideWithValue(mockFollow),
+
+    // Profile headers check own confirmation access passively when verified
+    // claims are present; default to unknown so unrelated tests never reach
+    // databaseProvider or the live verifier.
+    confirmationAccessReaderProvider.overrideWithValue(
+      confirmationAccessReader ??
+          ({bool refresh = false}) async => ConfirmationAccess.unknown,
+    ),
 
     // Always override the NIP-62 vanish lookup. It reads the Drift database,
     // which widget tests do not wire, and the inbox surfaces watch it on every
@@ -682,6 +693,7 @@ Widget testProviderScope({
 final List<Object> _replaceableStandardOverrides = [
   analyticsServiceProvider,
   bunnyPlaybackSelectorProvider,
+  confirmationAccessReaderProvider,
   userRankingSignalsLoaderProvider,
   ownFollowListRankingSignalsLoaderProvider,
   profileFeedRetryTriggersProvider,

@@ -6570,5 +6570,11 @@
   "desktopCreatorOpenProfile": "Buksan ang profile",
   "desktopCreatorFollowedByOne": "Sinusundan ni {name}",
   "desktopCreatorFollowedByTwo": "Sinusundan nina {first} at {second}",
-  "desktopCreatorFollowedByMore": "Sinusundan nina {first}, {second} at {count} pa"
+  "desktopCreatorFollowedByMore": "Sinusundan nina {first}, {second} at {count} pa",
+  "profileConfirmedBadgeTitle": "Kumpirmadong profile",
+  "profileConfirmedBadgeSemanticHint": "Tingnan kung paano nakumpirma ang profile na ito",
+  "profileConfirmedSheetSubtitle": "Nakumpirma ng profile na ito ang kontrol sa mga account sa ibaba.",
+  "profileConfirmedAccountControlDisclaimer": "Kinukumpirma ng Divine Confirmation ang kontrol sa mga naka-link na account, hindi ang legal na pagkakakilanlan.",
+  "profileConfirmedAccountOpenSemanticLabel": "Buksan ang {platform} profile para sa {identity}",
+  "profileLinkedAccountsHeading": "Mga naka-link na account"
 }

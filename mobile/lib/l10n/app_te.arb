@@ -10339,5 +10339,11 @@
   "desktopCreatorOpenProfile": "ప్రొఫైల్ తెరవండి",
   "desktopCreatorFollowedByOne": "{name} ఫాలో అవుతున్నారు",
   "desktopCreatorFollowedByTwo": "{first}, {second} ఫాలో అవుతున్నారు",
-  "desktopCreatorFollowedByMore": "{first}, {second}, మరో {count} మంది ఫాలో అవుతున్నారు"
+  "desktopCreatorFollowedByMore": "{first}, {second}, మరో {count} మంది ఫాలో అవుతున్నారు",
+  "profileConfirmedBadgeTitle": "ధృవీకరించబడిన ప్రొఫైల్",
+  "profileConfirmedBadgeSemanticHint": "ఈ ప్రొఫైల్ ఎలా ధృవీకరించబడిందో చూడండి",
+  "profileConfirmedSheetSubtitle": "ఈ ప్రొఫైల్ దిగువ ఉన్న ఖాతాలపై నియంత్రణను నిర్ధారించింది.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation లింక్ చేసిన ఖాతాల నియంత్రణను మాత్రమే నిర్ధారిస్తుంది, చట్టపరమైన గుర్తింపును కాదు.",
+  "profileConfirmedAccountOpenSemanticLabel": "{identity} కోసం {platform} ప్రొఫైల్ తెరవండి",
+  "profileLinkedAccountsHeading": "లింక్ చేసిన ఖాతాలు"
 }

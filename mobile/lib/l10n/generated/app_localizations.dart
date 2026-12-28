@@ -34565,6 +34565,45 @@ abstract class AppLocalizations {
     String second,
     String count,
   );
+
+  /// Tooltip, accessible label, and sheet title for the clickable Confirmed checkmark on a confirmed profile header.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed profile'**
+  String get profileConfirmedBadgeTitle;
+
+  /// Screen reader hint on the clickable Confirmed checkmark explaining that activating it shows how the profile is confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'See how this profile is confirmed'**
+  String get profileConfirmedBadgeSemanticHint;
+
+  /// Introductory line in the confirmation detail sheet explaining what the listed external accounts show.
+  ///
+  /// In en, this message translates to:
+  /// **'This profile confirmed control of the accounts below.'**
+  String get profileConfirmedSheetSubtitle;
+
+  /// Disclaimer in the confirmation detail sheet clarifying that Divine Confirmation confirms control of linked accounts, not legal identity.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine Confirmation confirms control of linked accounts, not legal identity.'**
+  String get profileConfirmedAccountControlDisclaimer;
+
+  /// Screen reader label for a tappable external account row inside the confirmation detail sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {platform} profile for {identity}'**
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  );
+
+  /// Heading displayed above verified external account chips on a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked accounts'**
+  String get profileLinkedAccountsHeading;
 }
 
 class _AppLocalizationsDelegate

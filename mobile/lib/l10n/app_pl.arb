@@ -7502,5 +7502,11 @@
   "desktopCreatorOpenProfile": "Otwórz profil",
   "desktopCreatorFollowedByOne": "Obserwuje: {name}",
   "desktopCreatorFollowedByTwo": "Obserwują: {first} i {second}",
-  "desktopCreatorFollowedByMore": "Obserwują: {first}, {second} i jeszcze {count}"
+  "desktopCreatorFollowedByMore": "Obserwują: {first}, {second} i jeszcze {count}",
+  "profileConfirmedBadgeTitle": "Potwierdzony profil",
+  "profileConfirmedBadgeSemanticHint": "Zobacz, jak ten profil został potwierdzony",
+  "profileConfirmedSheetSubtitle": "Ten profil potwierdził kontrolę nad poniższymi kontami.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation potwierdza kontrolę nad połączonymi kontami, a nie tożsamość prawną.",
+  "profileConfirmedAccountOpenSemanticLabel": "Otwórz profil {platform} dla {identity}",
+  "profileLinkedAccountsHeading": "Połączone konta"
 }

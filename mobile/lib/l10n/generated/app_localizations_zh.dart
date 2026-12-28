@@ -19445,4 +19445,28 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '$first、$second 和另外 $count 人已关注';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => '已确认主页';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => '查看此主页的确认方式';
+
+  @override
+  String get profileConfirmedSheetSubtitle => '此主页已确认对以下账号的控制权。';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation 仅确认对已关联账号的控制权，而非法律身份。';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '打开 $identity 的 $platform 主页';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => '已关联账号';
 }

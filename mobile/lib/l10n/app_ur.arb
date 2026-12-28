@@ -8738,5 +8738,11 @@
   "desktopCreatorOpenProfile": "پروفائل کھولیں",
   "desktopCreatorFollowedByOne": "{name} فالو کرتے ہیں",
   "desktopCreatorFollowedByTwo": "{first} اور {second} فالو کرتے ہیں",
-  "desktopCreatorFollowedByMore": "{first}، {second} اور {count} مزید فالو کرتے ہیں"
+  "desktopCreatorFollowedByMore": "{first}، {second} اور {count} مزید فالو کرتے ہیں",
+  "profileConfirmedBadgeTitle": "تصدیق شدہ پروفائل",
+  "profileConfirmedBadgeSemanticHint": "دیکھیں کہ اس پروفائل کی تصدیق کیسے ہوئی",
+  "profileConfirmedSheetSubtitle": "اس پروفائل نے نیچے دیے گئے اکاؤنٹس کے کنٹرول کی تصدیق کی ہے۔",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation منسلک اکاؤنٹس کے کنٹرول کی تصدیق کرتا ہے، قانونی شناخت کی نہیں۔",
+  "profileConfirmedAccountOpenSemanticLabel": "{identity} کے لیے {platform} پروفائل کھولیں",
+  "profileLinkedAccountsHeading": "منسلک اکاؤنٹس"
 }

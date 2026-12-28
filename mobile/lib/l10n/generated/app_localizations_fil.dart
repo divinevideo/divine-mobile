@@ -20823,4 +20823,30 @@ class AppLocalizationsFil extends AppLocalizations {
   ) {
     return 'Sinusundan nina $first, $second at $count pa';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Kumpirmadong profile';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Tingnan kung paano nakumpirma ang profile na ito';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Nakumpirma ng profile na ito ang kontrol sa mga account sa ibaba.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Kinukumpirma ng Divine Confirmation ang kontrol sa mga naka-link na account, hindi ang legal na pagkakakilanlan.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Buksan ang $platform profile para sa $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Mga naka-link na account';
 }

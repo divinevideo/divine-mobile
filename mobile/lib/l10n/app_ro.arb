@@ -7502,5 +7502,11 @@
   "desktopCreatorOpenProfile": "Deschide profilul",
   "desktopCreatorFollowedByOne": "Urmărit de {name}",
   "desktopCreatorFollowedByTwo": "Urmărit de {first} și {second}",
-  "desktopCreatorFollowedByMore": "Urmărit de {first}, {second} și încă {count}"
+  "desktopCreatorFollowedByMore": "Urmărit de {first}, {second} și încă {count}",
+  "profileConfirmedBadgeTitle": "Profil confirmat",
+  "profileConfirmedBadgeSemanticHint": "Vezi cum este confirmat acest profil",
+  "profileConfirmedSheetSubtitle": "Acest profil a confirmat controlul asupra conturilor de mai jos.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation confirmă controlul asupra conturilor legate, nu identitatea legală.",
+  "profileConfirmedAccountOpenSemanticLabel": "Deschide profilul {platform} pentru {identity}",
+  "profileLinkedAccountsHeading": "Conturi legate"
 }

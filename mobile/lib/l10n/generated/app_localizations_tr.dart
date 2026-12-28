@@ -20552,4 +20552,30 @@ class AppLocalizationsTr extends AppLocalizations {
   ) {
     return '$first, $second ve $count kişi daha takip ediyor';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Onaylanmış profil';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Bu profilin nasıl onaylandığını gör';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Bu profil aşağıdaki hesapların kontrolünü onayladı.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation, yasal kimliği değil bağlı hesapların kontrolünü onaylar.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity için $platform profilini aç';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Bağlı hesaplar';
 }

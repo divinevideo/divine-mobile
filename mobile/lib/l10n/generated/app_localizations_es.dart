@@ -20907,4 +20907,30 @@ class AppLocalizationsEs extends AppLocalizations {
   ) {
     return 'Seguido por $first, $second y $count más';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Perfil confirmado';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Mirá cómo está confirmado este perfil';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Este perfil confirmó el control de las cuentas de abajo.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'La confirmación de Divine confirma el control de cuentas vinculadas, no la identidad legal.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Abrir el perfil de $platform de $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Cuentas vinculadas';
 }

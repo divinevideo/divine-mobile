@@ -20764,4 +20764,30 @@ class AppLocalizationsNl extends AppLocalizations {
   ) {
     return 'Gevolgd door $first, $second en nog $count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Bevestigd profiel';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Bekijk hoe dit profiel is bevestigd';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Dit profiel heeft de controle over de onderstaande accounts bevestigd.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation bevestigt controle over gekoppelde accounts, niet de wettelijke identiteit.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Open $platform-profiel voor $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Gekoppelde accounts';
 }

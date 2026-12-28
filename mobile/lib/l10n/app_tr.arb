@@ -7502,5 +7502,11 @@
   "desktopCreatorOpenProfile": "Profili aç",
   "desktopCreatorFollowedByOne": "{name} takip ediyor",
   "desktopCreatorFollowedByTwo": "{first} ve {second} takip ediyor",
-  "desktopCreatorFollowedByMore": "{first}, {second} ve {count} kişi daha takip ediyor"
+  "desktopCreatorFollowedByMore": "{first}, {second} ve {count} kişi daha takip ediyor",
+  "profileConfirmedBadgeTitle": "Onaylanmış profil",
+  "profileConfirmedBadgeSemanticHint": "Bu profilin nasıl onaylandığını gör",
+  "profileConfirmedSheetSubtitle": "Bu profil aşağıdaki hesapların kontrolünü onayladı.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation, yasal kimliği değil bağlı hesapların kontrolünü onaylar.",
+  "profileConfirmedAccountOpenSemanticLabel": "{identity} için {platform} profilini aç",
+  "profileLinkedAccountsHeading": "Bağlı hesaplar"
 }

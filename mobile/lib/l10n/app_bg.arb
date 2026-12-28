@@ -7616,5 +7616,11 @@
   "desktopCreatorOpenProfile": "Отвори профила",
   "desktopCreatorFollowedByOne": "Следван от {name}",
   "desktopCreatorFollowedByTwo": "Следван от {first} и {second}",
-  "desktopCreatorFollowedByMore": "Следван от {first}, {second} и още {count}"
+  "desktopCreatorFollowedByMore": "Следван от {first}, {second} и още {count}",
+  "profileConfirmedBadgeTitle": "Потвърден профил",
+  "profileConfirmedBadgeSemanticHint": "Виж как е потвърден този профил",
+  "profileConfirmedSheetSubtitle": "Този профил потвърди контрол върху профилите по-долу.",
+  "profileConfirmedAccountControlDisclaimer": "Потвърждението на Divine потвърждава контрол върху свързаните профили, а не правна самоличност.",
+  "profileConfirmedAccountOpenSemanticLabel": "Отвори {platform} профила на {identity}",
+  "profileLinkedAccountsHeading": "Свързани профили"
 }

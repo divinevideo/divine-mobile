@@ -21075,4 +21075,30 @@ class AppLocalizationsPl extends AppLocalizations {
   ) {
     return 'Obserwują: $first, $second i jeszcze $count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Potwierdzony profil';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Zobacz, jak ten profil został potwierdzony';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Ten profil potwierdził kontrolę nad poniższymi kontami.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation potwierdza kontrolę nad połączonymi kontami, a nie tożsamość prawną.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Otwórz profil $platform dla $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Połączone konta';
 }

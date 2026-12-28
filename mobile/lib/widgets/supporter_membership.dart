@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/supporter/supporter_cubit.dart';
 import 'package:openvine/blocs/supporter/supporter_state.dart';
+import 'package:openvine/features/confirmation/confirmation_access_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -86,7 +87,12 @@ class SupporterMembershipScope extends ConsumerWidget {
         if (canRefresh) unawaited(repository.refreshIfStale());
         return cubit;
       },
-      child: child,
+      child: BlocListener<SupporterCubit, SupporterState>(
+        listenWhen: (previous, current) =>
+            previous.isSupporter != current.isSupporter,
+        listener: (_, _) => unawaited(refreshOwnConfirmationAccess(ref)),
+        child: child,
+      ),
     );
   }
 }

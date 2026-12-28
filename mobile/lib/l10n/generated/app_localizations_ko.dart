@@ -19735,4 +19735,28 @@ class AppLocalizationsKo extends AppLocalizations {
   ) {
     return '$first님, $second님 외 $count명이 팔로우해요';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => '확인된 프로필';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => '이 프로필이 어떻게 확인되었는지 봐요';
+
+  @override
+  String get profileConfirmedSheetSubtitle => '이 프로필은 아래 계정의 소유 권한을 확인했어요.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation은 연결된 계정의 제어 권한을 확인하는 것이며 법적 신원을 확인하지 않아요.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity의 $platform 프로필 열기';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => '연결된 계정';
 }

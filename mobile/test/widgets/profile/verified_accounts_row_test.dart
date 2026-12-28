@@ -1,4 +1,4 @@
-// ABOUTME: Widget tests for VerifiedAccountsRow — empty + multi-chip rendering.
+// ABOUTME: Widget tests for VerifiedAccountsRow — empty, heading, and multi-chip rendering.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,14 +17,23 @@ Widget _wrap(Widget child) => MaterialApp(
 );
 
 void main() {
+  final l10n = lookupAppLocalizations(const Locale('en'));
+
   group(VerifiedAccountsRow, () {
-    testWidgets('renders no chips when claims is empty', (tester) async {
-      await tester.pumpWidget(_wrap(const VerifiedAccountsRow(claims: [])));
+    testWidgets('renders no chips or heading when claims is empty', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(const VerifiedAccountsRow(claims: [], showHeading: true)),
+      );
       await tester.pump();
       expect(find.byType(VerifiedAccountChip), findsNothing);
+      expect(find.text(l10n.profileLinkedAccountsHeading), findsNothing);
     });
 
-    testWidgets('renders one chip per claim', (tester) async {
+    testWidgets('renders one chip per claim without heading by default', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _wrap(
           const VerifiedAccountsRow(
@@ -38,7 +47,7 @@ void main() {
               IdentityClaim(
                 pubkey: _hex64,
                 platform: 'twitter',
-                identity: 'elon',
+                identity: 'example',
                 proof: 'def',
               ),
             ],
@@ -47,6 +56,31 @@ void main() {
       );
       await tester.pump();
       expect(find.byType(VerifiedAccountChip), findsNWidgets(2));
+      expect(find.text(l10n.profileLinkedAccountsHeading), findsNothing);
+    });
+
+    testWidgets('renders Linked accounts heading when showHeading is true', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          const VerifiedAccountsRow(
+            claims: [
+              IdentityClaim(
+                pubkey: _hex64,
+                platform: 'github',
+                identity: 'octocat',
+                proof: 'abc',
+              ),
+            ],
+            showHeading: true,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text(l10n.profileLinkedAccountsHeading), findsOneWidget);
+      expect(find.byType(VerifiedAccountChip), findsOneWidget);
     });
 
     testWidgets('does not add inset or centering unless requested', (
@@ -92,12 +126,14 @@ void main() {
               ],
               padding: EdgeInsets.symmetric(horizontal: 16),
               center: true,
+              showHeading: true,
             ),
           ),
         ),
       );
       await tester.pump();
 
+      expect(find.text(l10n.profileLinkedAccountsHeading), findsOneWidget);
       final scroll = tester.widget<SingleChildScrollView>(
         find.byType(SingleChildScrollView),
       );

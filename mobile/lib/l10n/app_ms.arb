@@ -8738,5 +8738,11 @@
   "desktopCreatorOpenProfile": "Buka profil",
   "desktopCreatorFollowedByOne": "Diikuti oleh {name}",
   "desktopCreatorFollowedByTwo": "Diikuti oleh {first} dan {second}",
-  "desktopCreatorFollowedByMore": "Diikuti oleh {first}, {second} dan {count} lagi"
+  "desktopCreatorFollowedByMore": "Diikuti oleh {first}, {second} dan {count} lagi",
+  "profileConfirmedBadgeTitle": "Profil disahkan",
+  "profileConfirmedBadgeSemanticHint": "Lihat cara profil ini disahkan",
+  "profileConfirmedSheetSubtitle": "Profil ini telah mengesahkan kawalan ke atas akaun di bawah.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation mengesahkan kawalan ke atas akaun yang dipautkan, bukan identiti sah.",
+  "profileConfirmedAccountOpenSemanticLabel": "Buka profil {platform} untuk {identity}",
+  "profileLinkedAccountsHeading": "Akaun dipautkan"
 }

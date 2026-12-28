@@ -20664,4 +20664,30 @@ class AppLocalizationsUr extends AppLocalizations {
   ) {
     return '$first، $second اور $count مزید فالو کرتے ہیں';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'تصدیق شدہ پروفائل';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'دیکھیں کہ اس پروفائل کی تصدیق کیسے ہوئی';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'اس پروفائل نے نیچے دیے گئے اکاؤنٹس کے کنٹرول کی تصدیق کی ہے۔';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation منسلک اکاؤنٹس کے کنٹرول کی تصدیق کرتا ہے، قانونی شناخت کی نہیں۔';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity کے لیے $platform پروفائل کھولیں';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'منسلک اکاؤنٹس';
 }

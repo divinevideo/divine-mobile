@@ -7502,5 +7502,11 @@
   "desktopCreatorOpenProfile": "Öppna profilen",
   "desktopCreatorFollowedByOne": "Följs av {name}",
   "desktopCreatorFollowedByTwo": "Följs av {first} och {second}",
-  "desktopCreatorFollowedByMore": "Följs av {first}, {second} och {count} till"
+  "desktopCreatorFollowedByMore": "Följs av {first}, {second} och {count} till",
+  "profileConfirmedBadgeTitle": "Bekräftad profil",
+  "profileConfirmedBadgeSemanticHint": "Se hur den här profilen är bekräftad",
+  "profileConfirmedSheetSubtitle": "Den här profilen har bekräftat kontroll över kontona nedan.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation bekräftar kontroll över länkade konton, inte juridisk identitet.",
+  "profileConfirmedAccountOpenSemanticLabel": "Öppna {platform}-profilen för {identity}",
+  "profileLinkedAccountsHeading": "Länkade konton"
 }
