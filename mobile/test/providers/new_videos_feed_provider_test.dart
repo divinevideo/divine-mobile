@@ -22,6 +22,7 @@ import 'package:openvine/repositories/feed_repository_impl.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -44,6 +45,13 @@ class _ActiveEnvironment extends CurrentEnvironmentNotifier {
   }
 }
 
+/// A repository whose viewer hides nothing.
+_MockVideosRepository _repositoryHidingNothing() {
+  final repository = _MockVideosRepository();
+  stubVideoVisibility(repository);
+  return repository;
+}
+
 void main() {
   group(NewVideosFeed, () {
     late _MockVideosRepository videosRepository;
@@ -51,14 +59,10 @@ void main() {
     late _MockContentBlocklistRepository blocklistRepository;
 
     setUp(() {
-      videosRepository = _MockVideosRepository();
+      videosRepository = _repositoryHidingNothing();
       videoEventService = _MockVideoEventService();
       blocklistRepository = _MockContentBlocklistRepository();
 
-      when(() => videoEventService.filterVideoList(any())).thenAnswer(
-        (invocation) =>
-            List<VideoEvent>.from(invocation.positionalArguments.first as List),
-      );
       when(
         () => blocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);
@@ -68,10 +72,11 @@ void main() {
       bool overrideAppReady = true,
       Override? repositoryOverride,
       Override? environmentOverride,
+      NostrClient? nostrClient,
     }) {
       final container = ProviderContainer(
         overrides: [
-          ...getStandardTestOverrides(),
+          ...getStandardTestOverrides(mockNostrService: nostrClient),
           if (overrideAppReady) appReadyProvider.overrideWithValue(true),
           ?environmentOverride,
           repositoryOverride ??
@@ -355,7 +360,7 @@ void main() {
 
       test('re-filters existing videos when appReady is false', () async {
         var hideSecondVideo = false;
-        when(() => videoEventService.filterVideoList(any())).thenAnswer((
+        when(() => videosRepository.applyContentPreferences(any())).thenAnswer((
           invocation,
         ) {
           final videos = List<VideoEvent>.from(
@@ -692,6 +697,84 @@ void main() {
         },
       );
 
+      test(
+        'stops a duplicate-only cursor cycle at the first revisit',
+        () async {
+          final requests = <String?>[];
+          final first = _videos(1);
+          when(
+            () => videosRepository.getNewVideos(
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+            ),
+          ).thenAnswer((call) async {
+            final cursor = call.namedArguments[#cursor] as String?;
+            requests.add(cursor);
+            return HomeFeedResult(
+              videos: first,
+              hasMore: true,
+              paginationCursor: cursor == 'second' ? 'third' : 'second',
+            );
+          });
+          final container = createContainer();
+          final feed = newVideosFeedProvider(PublicationFeed.latest);
+          await container.read(feed.future);
+          await container.read(feed.notifier).loadMore();
+
+          expect(requests, [null, 'second', 'third']);
+          final state = container.read(feed).requireValue;
+          expect(state.videos, first);
+          expect(state.hasMoreContent, isFalse);
+          expect(state.isLoadingMore, isFalse);
+        },
+      );
+
+      test('ends after a run of pages with nothing new to show', () async {
+        var continuations = 0;
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((invocation) async {
+          if (invocation.namedArguments[#cursor] == null) {
+            return HomeFeedResult(
+              videos: _videos(1),
+              hasMore: true,
+              paginationCursor: 'p:0',
+            );
+          }
+          // Every later page is emptied by the filters, yet claims more.
+          continuations++;
+          return HomeFeedResult(
+            videos: const [],
+            hasMore: true,
+            paginationCursor: 'p:$continuations',
+          );
+        });
+        final container = createContainer();
+        await container.read(
+          newVideosFeedProvider(PublicationFeed.latest).future,
+        );
+
+        await container
+            .read(newVideosFeedProvider(PublicationFeed.latest).notifier)
+            .loadMore();
+
+        expect(continuations, equals(maxSeenOnlyFeedPages));
+        expect(
+          container
+              .read(newVideosFeedProvider(PublicationFeed.latest))
+              .requireValue
+              .hasMoreContent,
+          isFalse,
+        );
+      });
+
       test('stops when the repository reports the source ran dry', () async {
         stubPages(
           first: HomeFeedResult(videos: _videos(2), hasMore: true),
@@ -716,6 +799,110 @@ void main() {
               .hasMoreContent,
           isFalse,
         );
+      });
+
+      for (final fails in [false, true]) {
+        test(
+          'keeps page-1 enrichment that arrives before page 2 '
+          '${fails ? 'fails' : 'loads'}',
+          () async {
+            final first = _videos(1).single;
+            final nextPage = Completer<HomeFeedResult>();
+            when(
+              () => videosRepository.getNewVideos(
+                limit: any(named: 'limit'),
+                until: any(named: 'until'),
+                cursor: any(named: 'cursor'),
+                skipCache: any(named: 'skipCache'),
+              ),
+            ).thenAnswer((call) async {
+              if (call.namedArguments[#cursor] != null) return nextPage.future;
+              return HomeFeedResult(
+                videos: [first],
+                hasMore: true,
+                paginationCursor: 'next-page',
+              );
+            });
+            final relayEvents = Completer<List<Event>>();
+            final nostrClient = _MockNostrClient();
+            when(
+              () => nostrClient.queryEvents(any()),
+            ).thenAnswer((_) => relayEvents.future);
+            final container = createContainer(nostrClient: nostrClient);
+            final provider = newVideosFeedProvider(PublicationFeed.latest);
+            await container.read(provider.future);
+
+            final loading = container.read(provider.notifier).loadMore();
+            await pumpEventQueue();
+            relayEvents.complete([
+              Event(
+                first.pubkey,
+                EventKind.videoVertical,
+                [
+                  ['d', 'first'],
+                  ['url', first.videoUrl!],
+                  ['title', 'Relay title'],
+                ],
+                '',
+                createdAt: first.createdAt,
+              )..id = first.id,
+            ]);
+            await pumpEventQueue();
+            expect(
+              container.read(provider).requireValue.videos.single.title,
+              equals('Relay title'),
+            );
+
+            if (fails) {
+              nextPage.completeError(Exception('offline'));
+            } else {
+              nextPage.complete(
+                HomeFeedResult(videos: _videos(1, idPrefix: 'next')),
+              );
+            }
+            await loading;
+
+            final state = container.read(provider).requireValue;
+            expect(state.error, fails ? isNotNull : isNull);
+            expect(state.videos, hasLength(fails ? 1 : 2));
+            expect(state.videos.first.title, equals('Relay title'));
+          },
+        );
+      }
+
+      test('drops a page that lands while a reload is pending', () async {
+        stubPages(
+          first: HomeFeedResult(videos: _videos(1), hasMore: true),
+        );
+        final oldPage = Completer<HomeFeedResult>();
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until', that: isNotNull),
+          ),
+        ).thenAnswer((_) => oldPage.future);
+        final replacement = _repositoryHidingNothing();
+        when(
+          () => replacement.getNewVideos(limit: any(named: 'limit')),
+        ).thenAnswer((_) => Completer<HomeFeedResult>().future);
+        final repositories = [videosRepository, replacement];
+        final container = createContainer(
+          repositoryOverride: videosRepositoryProvider.overrideWith(
+            (_) => repositories.removeAt(0),
+          ),
+        );
+        final provider = newVideosFeedProvider(PublicationFeed.latest);
+        await container.read(provider.future);
+        final loading = container.read(provider.notifier).loadMore();
+        await pumpEventQueue();
+
+        container.invalidate(videosRepositoryProvider);
+        oldPage.complete(HomeFeedResult(videos: _videos(1, idPrefix: 'old')));
+        await loading;
+
+        final state = container.read(provider);
+        expect(state.isLoading, isTrue);
+        expect(state.value?.videos.map((v) => v.id), ['new-0']);
       });
     });
 
@@ -862,7 +1049,7 @@ void main() {
             oldPageStarted.complete();
             return oldPage.future;
           });
-          final localRepository = _MockVideosRepository();
+          final localRepository = _repositoryHidingNothing();
           final localFirst = Completer<HomeFeedResult>();
           when(
             () =>
@@ -1078,7 +1265,9 @@ void main() {
           final realRepo = VideosRepository(
             nostrClient: nostrClient,
             inMemoryFeedCache: InMemoryFeedCache(),
-            blockFilter: (pubkey) => pubkey == 'b' * 64,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isAuthorBlocked: (pubkey) => pubkey == 'b' * 64,
+            ),
           );
           final container = createContainer(
             repositoryOverride: videosRepositoryProvider.overrideWithValue(
@@ -1132,7 +1321,9 @@ void main() {
           final realRepo = VideosRepository(
             nostrClient: nostrClient,
             inMemoryFeedCache: InMemoryFeedCache(),
-            contentFilter: (v) => v.id == hidden.id,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isSourceHidden: (v) => v.id == hidden.id,
+            ),
           );
           final container = createContainer(
             repositoryOverride: videosRepositoryProvider.overrideWithValue(
@@ -1262,7 +1453,12 @@ void main() {
           final realRepo = VideosRepository(
             nostrClient: nostrClient,
             funnelcakeApiClient: apiClient,
-            contentFilter: (v) => v.moderationLabels.contains('graphic'),
+            visibilityPolicy: VideoVisibilityPolicy(
+              resolveLabels: (v) => (
+                hide: v.moderationLabels.contains('graphic'),
+                warnLabels: const [],
+              ),
+            ),
             inMemoryFeedCache: InMemoryFeedCache(),
           );
           final container = createContainer(
@@ -1465,7 +1661,14 @@ void main() {
         () async {
           final v0 = _videos(2, idPrefix: 'enrich')[0];
           final v1 = _videos(2, idPrefix: 'enrich')[1];
-          final v0Warned = v0.copyWith(warnLabels: const ['nsfw']);
+          final v0Warned = v0.copyWith(moderationLabels: const ['nsfw']);
+          stubVideoVisibility(
+            videosRepository,
+            visibilityPolicy: VideoVisibilityPolicy(
+              resolveLabels: (video) =>
+                  (hide: false, warnLabels: video.moderationLabels),
+            ),
+          );
           final page2Extra = _videos(1, idPrefix: 'page2').single;
 
           final nostrClient = _MockNostrClient();
@@ -1630,8 +1833,12 @@ void main() {
             nostrClient: nostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
             inMemoryFeedCache: InMemoryFeedCache(),
-            warningLabelsResolver: (v) =>
-                v.moderationLabels.contains('nsfw') ? const ['nsfw'] : const [],
+            visibilityPolicy: VideoVisibilityPolicy(
+              resolveLabels: (v) => (
+                hide: false,
+                warnLabels: [if (v.moderationLabels.contains('nsfw')) 'nsfw'],
+              ),
+            ),
           );
 
           final container = ProviderContainer(

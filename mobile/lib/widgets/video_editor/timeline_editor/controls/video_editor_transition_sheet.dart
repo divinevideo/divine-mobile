@@ -15,11 +15,13 @@ import 'package:openvine/extensions/animation_curve_easing.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/divine_clip_transition.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/animation_picker_components.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/transition_preview_geometry.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/transition_shader_preview.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show
         AnimationCurve,
@@ -27,6 +29,14 @@ import 'package:pro_video_editor/pro_video_editor.dart'
         ClipTransitionDirection,
         ClipTransitionType;
 import 'package:unified_logger/unified_logger.dart';
+
+/// What the picker offers: one of the plugin's transitions, one of Divine's
+/// [custom] ones, whose type is [ClipTransitionType.custom], or a hard cut,
+/// without either.
+typedef _TransitionOption = ({
+  ClipTransitionType? type,
+  DivineClipTransition? custom,
+});
 
 /// Inclusive bounds (and snap step) for the duration slider, in milliseconds.
 /// Steps in 0.01s (10ms) for fine control. The applied transition is
@@ -317,18 +327,22 @@ class TransitionPickerView extends StatefulWidget {
 class _TransitionPickerViewState extends State<TransitionPickerView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  ClipTransitionType? _type;
+  _TransitionOption _option = _options.first;
   Duration _duration = const Duration(milliseconds: 500);
   AnimationCurve _curve = AnimationCurve.linear;
   ClipTransitionDirection _direction = ClipTransitionDirection.left;
 
-  /// Without [ClipTransitionType.custom], which stands for a transition the app
-  /// registers itself: Divine has none, and one would need a tile of its own.
-  static final _options = <ClipTransitionType?>[
-    null,
+  /// A hard cut, the plugin's transitions, and one tile for each of Divine's
+  /// in place of [ClipTransitionType.custom], which stands for them all.
+  static final _options = <_TransitionOption>[
+    (type: null, custom: null),
     for (final type in ClipTransitionType.values)
-      if (type != ClipTransitionType.custom) type,
+      if (type != ClipTransitionType.custom) (type: type, custom: null),
+    for (final custom in DivineClipTransition.values)
+      (type: ClipTransitionType.custom, custom: custom),
   ];
+
+  ClipTransitionType? get _type => _option.type;
 
   /// Dip transitions fade out then in (no simultaneous blend), so they may run
   /// up to twice the shorter clip; overlaps blend both at once and cap at half.
@@ -342,7 +356,13 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
   void initState() {
     super.initState();
     final initial = widget.initial;
-    _type = initial?.type;
+    final option = (
+      type: initial?.type,
+      custom: DivineClipTransition.of(initial),
+    );
+    // A transition this version does not know has no tile, so it reads as the
+    // hard cut.
+    if (_options.contains(option)) _option = option;
     _duration = Duration(
       milliseconds: (initial?.duration ?? _duration).inMilliseconds.clamp(
         _minDurationMs,
@@ -379,8 +399,16 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
   }
 
   ClipTransition? _buildTransition() {
-    final type = _type;
+    final (:type, :custom) = _option;
     if (type == null) return null;
+    if (custom != null) {
+      return ClipTransition.custom(
+        id: custom.id,
+        duration: _duration,
+        curve: _curve,
+        direction: _direction,
+      );
+    }
     return ClipTransition(
       type: type,
       duration: _duration,
@@ -415,11 +443,11 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
               itemCount: _options.length,
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
-                final type = _options[index];
+                final option = _options[index];
                 return _TransitionTile(
-                  type: type,
-                  label: _typeLabel(l10n, type),
-                  selected: type == _type,
+                  option: option,
+                  label: _optionLabel(l10n, option),
+                  selected: option == _option,
                   controller: _controller,
                   curve: _curve,
                   direction: _direction,
@@ -427,7 +455,7 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
                   fromThumbnailPath: fromPath,
                   toThumbnailPath: toPath,
                   onTap: () => setState(() {
-                    _type = type;
+                    _option = option;
                     // The ceiling depends on the type (overlap vs dip); re-clamp
                     // so a dip's longer pick doesn't survive a switch to an
                     // overlap.
@@ -549,7 +577,7 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
 /// a label, highlighted when [selected].
 class _TransitionTile extends StatelessWidget {
   const _TransitionTile({
-    required this.type,
+    required this.option,
     required this.label,
     required this.selected,
     required this.controller,
@@ -561,7 +589,7 @@ class _TransitionTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final ClipTransitionType? type;
+  final _TransitionOption option;
   final String label;
   final bool selected;
   final AnimationController controller;
@@ -622,7 +650,7 @@ class _TransitionTile extends StatelessWidget {
                       child: AnimatedBuilder(
                         animation: controller,
                         builder: (context, _) => _TransitionEffect(
-                          type: type,
+                          option: option,
                           direction: direction,
                           progress: curve.ease(
                             _holdProgress(controller.value, durationMs),
@@ -653,21 +681,21 @@ class _TransitionTile extends StatelessWidget {
   }
 }
 
-/// Renders [from] transitioning into [to] at [progress] (0..1) for [type].
+/// Renders [from] transitioning into [to] at [progress] (0..1) for [option].
 class _TransitionEffect extends StatelessWidget {
   const _TransitionEffect({
-    required this.type,
+    required this.option,
     required this.direction,
     required this.progress,
     required this.from,
     required this.to,
   });
 
-  final ClipTransitionType? type;
+  final _TransitionOption option;
   final ClipTransitionDirection direction;
   final double progress;
-  final Widget from;
-  final Widget to;
+  final _PreviewFrame from;
+  final _PreviewFrame to;
 
   @override
   Widget build(BuildContext context) {
@@ -678,9 +706,16 @@ class _TransitionEffect extends StatelessWidget {
     return SizedBox(
       width: _previewWidth,
       height: _previewHeight,
-      child: switch (type) {
+      child: switch (option.type) {
         // Hard cut: snap from the first to the second frame at the midpoint.
-        null || ClipTransitionType.custom => clamped < 0.5 ? from : to,
+        null => clamped < 0.5 ? from : to,
+        ClipTransitionType.custom => TransitionShaderPreview(
+          transition: option.custom!,
+          progress: clamped,
+          from: (path: from.path, fallback: from.fallback),
+          to: (path: to.path, fallback: to.fallback),
+          placeholder: clamped < 0.5 ? from : to,
+        ),
         ClipTransitionType.dissolve => Stack(
           fit: .expand,
           children: [
@@ -849,7 +884,7 @@ class _TransitionEffect extends StatelessWidget {
           ],
         ),
         ClipTransitionType.flip || ClipTransitionType.cube => _TurnedPreview(
-          type: type!,
+          type: option.type!,
           direction: direction,
           progress: progress,
           from: from,
@@ -1392,9 +1427,14 @@ DivineIconName _directionIcon(
 String _durationLabel(Duration duration) =>
     '${(duration.inMilliseconds / 1000).toStringAsFixed(2)}s';
 
-String _typeLabel(AppLocalizations l10n, ClipTransitionType? type) =>
-    switch (type) {
-      null || ClipTransitionType.custom => l10n.videoEditorTransitionNone,
+String _optionLabel(AppLocalizations l10n, _TransitionOption option) =>
+    switch (option.type) {
+      null => l10n.videoEditorTransitionNone,
+      ClipTransitionType.custom => switch (option.custom!) {
+        DivineClipTransition.ink => l10n.videoEditorTransitionInk,
+        DivineClipTransition.glass => l10n.videoEditorTransitionGlass,
+        DivineClipTransition.wave => l10n.videoEditorTransitionWave,
+      },
       ClipTransitionType.dissolve => l10n.videoEditorTransitionDissolve,
       ClipTransitionType.fadeToBlack => l10n.videoEditorTransitionFadeToBlack,
       ClipTransitionType.fadeToWhite => l10n.videoEditorTransitionFadeToWhite,

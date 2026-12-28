@@ -62,6 +62,35 @@ void main() {
       expect(find.text(l10n.inboxFilterBlocked), findsOneWidget);
     });
 
+    testWidgets('announces each chip as a button that says whether it is '
+        'selected', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildSubject(selected: InboxFilter.unread, onChanged: (_) {}),
+      );
+
+      expect(
+        tester.getSemantics(find.text(l10n.inboxFilterUnread)),
+        isSemantics(
+          label: l10n.inboxFilterUnread,
+          isButton: true,
+          isSelected: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text(l10n.inboxFilterAll)),
+        isSemantics(
+          label: l10n.inboxFilterAll,
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: false,
+          hasTapAction: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('tapping Unread reports it', (tester) async {
       InboxFilter? reported;
       await tester.pumpWidget(

@@ -29,6 +29,7 @@ import 'package:openvine/widgets/classic_vines_tab.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
@@ -95,6 +96,7 @@ VideoEvent _classicVideo(String idDigit) => VideoEvent(
   createdAt: 1400000000,
   content: '',
   timestamp: DateTime.utc(2014, 5, 13),
+  videoUrl: 'https://media.divine.video/$idDigit.mp4',
 );
 
 void main() {
@@ -113,9 +115,6 @@ void main() {
     when(
       () => videoEventService.addVideoUpdateListener(any()),
     ).thenReturn(() {});
-    when(() => videoEventService.filterVideoList(any())).thenAnswer(
-      (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
-    );
     when(() => videoEventService.discoveryVideos).thenReturn([]);
     when(() => videoEventService.isSubscribed(any())).thenReturn(false);
     // This mock exposes ChangeNotifier listener state to isolate routing.
@@ -309,6 +308,7 @@ void main() {
       final initialVideo = _classicVideo('a');
       final refreshedVideo = _classicVideo('b');
       final videosRepository = _MockVideosRepository();
+      stubVideoVisibility(videosRepository);
       when(() => videosRepository.getClassicVideos(limit: 50)).thenAnswer(
         (_) async => HomeFeedResult(videos: [initialVideo], hasMore: false),
       );
@@ -377,6 +377,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(thumbnailFor(refreshedVideo), findsOneWidget);
+      verify(() => videosRepository.applyContentPreferences(any()));
       verifyNoMoreInteractions(videosRepository);
     });
 

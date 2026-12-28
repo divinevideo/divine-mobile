@@ -33,6 +33,7 @@ class _UnwritableConversations extends ConversationsDao {
     String? dmProtocol,
     bool forceUpdateLastMessage = false,
     bool isNewMessage = false,
+    bool ignoreOwnMessages = false,
   }) async {
     upserts++;
     throw StateError('database or disk is full');

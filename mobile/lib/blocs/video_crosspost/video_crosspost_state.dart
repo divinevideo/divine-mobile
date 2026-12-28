@@ -8,7 +8,7 @@ import 'package:openvine/services/crossposting_api_client.dart';
 // (VideoCrosspostState.connections), so UI reaches it through the bloc
 // layer rather than importing the service directly.
 export 'package:openvine/services/crossposting_api_client.dart'
-    show CrosspostingConnection;
+    show CrosspostingConnection, YouTubeAudience, YouTubeConfirmation;
 
 enum VideoCrosspostStatus {
   initial,
@@ -28,6 +28,7 @@ enum VideoCrosspostSubmitError {
   notConnected,
   unauthorized,
   signingUnavailable,
+  reviewAgain,
   network,
 }
 
@@ -37,6 +38,7 @@ class VideoCrosspostState extends Equatable {
     this.connections = const [],
     this.selectedPlatforms = const {},
     this.jobs = const [],
+    this.youtube,
     this.submitError,
     this.pollTimedOut = false,
   });
@@ -45,6 +47,17 @@ class VideoCrosspostState extends Equatable {
   final List<CrosspostingConnection> connections;
   final Set<String> selectedPlatforms;
   final List<CrosspostJob> jobs;
+  final YouTubeConfirmation? youtube;
+
+  CrosspostingConnection? get youtubeChannel => selectedConnections
+      .where(
+        (connection) => connection.platform == CrosspostingPlatform.youtube,
+      )
+      .singleOrNull;
+
+  bool get canSubmit =>
+      selectedPlatforms.isNotEmpty &&
+      (!selectedPlatforms.contains('youtube') || youtube != null);
 
   /// Meaningful only while [status] is [VideoCrosspostStatus.submitFailed].
   final VideoCrosspostSubmitError? submitError;
@@ -72,6 +85,7 @@ class VideoCrosspostState extends Equatable {
     List<CrosspostingConnection>? connections,
     Set<String>? selectedPlatforms,
     List<CrosspostJob>? jobs,
+    YouTubeConfirmation? youtube,
     VideoCrosspostSubmitError? submitError,
     bool? pollTimedOut,
   }) {
@@ -80,6 +94,11 @@ class VideoCrosspostState extends Equatable {
       connections: connections ?? this.connections,
       selectedPlatforms: selectedPlatforms ?? this.selectedPlatforms,
       jobs: jobs ?? this.jobs,
+      youtube:
+          connections != null ||
+              !(selectedPlatforms ?? this.selectedPlatforms).contains('youtube')
+          ? null
+          : youtube ?? this.youtube,
       submitError: submitError ?? this.submitError,
       pollTimedOut: pollTimedOut ?? this.pollTimedOut,
     );
@@ -90,6 +109,7 @@ class VideoCrosspostState extends Equatable {
     status,
     connections,
     selectedPlatforms,
+    youtube,
     jobs,
     submitError,
     pollTimedOut,

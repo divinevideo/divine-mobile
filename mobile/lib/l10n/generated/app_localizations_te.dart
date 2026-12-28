@@ -10,6 +10,136 @@ class AppLocalizationsTe extends AppLocalizations {
   AppLocalizationsTe([String locale = 'te']) : super(locale);
 
   @override
+  String get homeNewCreator => 'కొత్త సృష్టికర్త';
+
+  @override
+  String get crosspostingUnavailable =>
+      'Crossposting is unavailable right now.';
+
+  @override
+  String crosspostYouTubeChannel(String channel) {
+    return 'Choose who can see this video on $channel';
+  }
+
+  @override
+  String get crosspostPrivate => 'Private';
+
+  @override
+  String get crosspostUnlisted => 'Unlisted';
+
+  @override
+  String get crosspostPublic => 'Public';
+
+  @override
+  String get crosspostAudienceMismatch =>
+      'This upload may use an earlier audience. Check visibility in YouTube before sharing.';
+
+  @override
+  String get crosspostReviewAgain =>
+      'Your account or sharing options changed. Open Crosspost again to review them.';
+
+  @override
+  String get crosspostUnknownResult =>
+      'Check your account before trying again. This video may already be posted.';
+
+  @override
+  String get crosspostProviderBilling =>
+      'Posting is paused until Divine resolves a billing issue.';
+
+  @override
+  String get tiktokReview => 'Review TikTok post';
+
+  @override
+  String get tiktokPreviewError =>
+      'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.';
+
+  @override
+  String get tiktokCaption => 'Caption';
+
+  @override
+  String get tiktokVisibility => 'Who can view this video?';
+
+  @override
+  String get tiktokEveryone => 'Everyone';
+
+  @override
+  String get tiktokFriends => 'Friends';
+
+  @override
+  String get tiktokFollowers => 'Followers';
+
+  @override
+  String get tiktokOnlyMe => 'Only me';
+
+  @override
+  String get tiktokComments => 'Allow comments';
+
+  @override
+  String get tiktokDuet => 'Allow Duet';
+
+  @override
+  String get tiktokStitch => 'Allow Stitch';
+
+  @override
+  String get tiktokCommercial => 'Disclose commercial content';
+
+  @override
+  String get tiktokDisclosure =>
+      'Choose whether you’re promoting your own brand, another brand, or both.';
+
+  @override
+  String get tiktokOwnBrand => 'Your brand';
+
+  @override
+  String get tiktokOtherBrand => 'Branded content';
+
+  @override
+  String get tiktokPromotion =>
+      'Your video will be labeled “Promotional content”.';
+
+  @override
+  String get tiktokPartnership =>
+      'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.';
+
+  @override
+  String get tiktokBrandedVisibility =>
+      'Branded content can only be shared with Everyone or Friends.';
+
+  @override
+  String get tiktokProcessing =>
+      'Posting started. TikTok may take a few minutes to process your video and show it on your profile.';
+
+  @override
+  String get tiktokMusic => 'Music Usage Confirmation';
+
+  @override
+  String get tiktokPolicy => 'Branded Content Policy';
+
+  @override
+  String get tiktokAgree =>
+      'By posting, I agree to TikTok’s Music Usage Confirmation.';
+
+  @override
+  String get tiktokAgreeBranded =>
+      'By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.';
+
+  @override
+  String get tiktokSave => 'Save caption on this device';
+
+  @override
+  String get tiktokDiscard => 'Discard saved caption';
+
+  @override
+  String get tiktokSaved =>
+      'Caption saved. Review your settings again before posting.';
+
+  @override
+  String get tiktokPost => 'Post to TikTok';
+
+  @override
+  String get tiktokPostOthers => 'Post to all selected accounts';
+
+  @override
   String dmNotificationSwitchAccountPrompt(String account) {
     return 'ఈ సందేశాన్ని తెరవడానికి $account ఖాతాకు మారాలా?';
   }
@@ -578,6 +708,14 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get profileShareFailed =>
       'ప్రొఫైల్‌ను భాగస్వామ్యం చేయడంలో విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get profileShowLessForYou =>
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను తగ్గించండి';
+
+  @override
+  String get profileRestoreForYou =>
+      'మీ కోసం విభాగంలో ఈ ఖాతా వీడియోలను మునుపటిలా చూపించండి';
 
   @override
   String get profileCopyPublicKey => 'పబ్లిక్ కీని కాపీ చేయండి (npub)';
@@ -2827,7 +2965,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'ఏ రుజువులు అందుబాటులో ఉన్నాయో చెక్ మార్కులు చూపుతాయి. చెక్ మార్కు మాత్రమే ఉందంటే ఆ రుజువు ధృవీకరించబడిందని అర్థం కాదు.';
+      'టిక్ గుర్తు అంటే రుజువులోని ఆ భాగం తనిఖీలో ఉత్తీర్ణమైందని అర్థం.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2847,11 +2985,21 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'ఒక తనిఖీ లేకపోవడం వల్ల వీడియో నకిలీ అయిపోదు. ఆ రుజువు లేదని అర్థం.';
+      'టిక్ గుర్తు లేకపోతే ఆ భాగాన్ని మేము నిర్ధారించలేకపోయాం. అంతమాత్రాన వీడియో నకిలీ అని కాదు.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'ఇక్కడ మరింత తెలుసుకోండి $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: ఉత్తీర్ణమైంది';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: నిర్ధారించబడలేదు';
   }
 
   @override
@@ -4319,6 +4467,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get authContinueWithApple => 'Appleతో కొనసాగండి';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
+  String get authContinueWithGoogleOrApple => 'Google లేదా Appleతో కొనసాగండి';
+
+  @override
   String get authContinueWithGoogle => 'Googleతో కొనసాగండి';
 
   @override
@@ -4372,22 +4526,31 @@ class AppLocalizationsTe extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'బ్యాకప్ లేకుండా Divineని ఉపయోగించండి';
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
 
   @override
-  String get authSkipConfirmTitle => 'చివరి విషయం...';
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
 
   @override
-  String get authSkipConfirmKeyCreated =>
-      'మీరు ఉన్నారు! మేము మీ Divine ఖాతాను శక్తివంతం చేసే సురక్షిత కీని సృష్టిస్తాము.';
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
 
   @override
-  String get authSkipConfirmKeyOnly =>
-      'ఇమెయిల్ లేకుండా, ఈ ఖాతా మీదే అని Divine తెలుసుకునే ఏకైక మార్గం మీ కీ.';
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
+  String get authContinueWithEmail => 'ఇమెయిల్‌తో కొనసాగండి';
+
+  @override
+  String get authSkipConfirmTitle => 'ఖాతాకు బ్యాకప్ లేదు';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'మీరు యాప్‌లో మీ కీని యాక్సెస్ చేయవచ్చు, కానీ, మీరు సాంకేతికంగా లేకుంటే ఇప్పుడే ఇమెయిల్ మరియు పాస్‌వర్డ్‌ని జోడించమని మేము సిఫార్సు చేస్తున్నాము. మీరు ఈ పరికరాన్ని పోగొట్టుకున్నా లేదా రీసెట్ చేసినా మీ ఖాతాను సైన్ ఇన్ చేయడం మరియు పునరుద్ధరించడం సులభతరం చేస్తుంది.';
+      'ఈ పరికరాన్ని పోగొట్టుకున్నా, యాప్ లేదా బ్రౌజర్ డేటాను తొలగించినా మీ ఖాతాను మళ్లీ యాక్సెస్ చేయలేకపోవచ్చు.';
+
+  @override
+  String get authRecoveryReminder =>
+      'ఈ పరికరాన్ని ఉపయోగించగలిగినప్పుడే సెట్టింగ్‌లలో ఇమెయిల్, పాస్‌వర్డ్ జోడించవచ్చు.';
 
   @override
   String get authAddEmailPassword => 'ఇమెయిల్ & పాస్‌వర్డ్‌ని జోడించండి';
@@ -5462,7 +5625,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'వీడియోను ఇక్కడ సేవ్ చేయడానికి సౌండ్ ఉపయోగించండి నొక్కండి.';
+      'వీడియోలోని సౌండ్‌ను తెరిచి, దాన్ని ఇక్కడ ఉంచడానికి సేవ్ చేయండి నొక్కండి.';
 
   @override
   String get soundsAddSound => 'సౌండ్ జోడించండి';
@@ -5980,6 +6143,13 @@ class AppLocalizationsTe extends AppLocalizations {
   String get supportContactSupport => 'మద్దతును సంప్రదించండి';
 
   @override
+  String get supportAppealEmailSubject => 'ఖాతాపై అప్పీల్';
+
+  @override
+  String get supportAppealEmailBody =>
+      'దయచేసి నా ఖాతాకు సంబంధించిన నిర్ణయాన్ని మళ్లీ సమీక్షించండి.\n\nనా వినియోగదారు పేరు (ఐచ్ఛికం)\n\nఏం జరిగింది';
+
+  @override
   String get supportContactSupportSubtitle =>
       'సంభాషణను ప్రారంభించండి లేదా గత సందేశాలను వీక్షించండి';
 
@@ -6333,6 +6503,37 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'ఇతరులు ఈ సిరీస్‌ను చూడనివ్వండి';
+
+  @override
+  String get seriesSaveVideoAction => 'ఒకే వీడియోగా సేవ్ చేయండి';
+
+  @override
+  String get seriesSaveVideoBody => 'మీ ఎపిసోడ్‌లన్నీ వరుసగా, ఒకే వీడియోలో.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'ప్రస్తుతం $totalలో $available ఎపిసోడ్‌లు మాత్రమే అందుబాటులో ఉన్నాయి. మిగతావి వీడియోలో ఉండవు.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'ఎపిసోడ్‌లు డౌన్‌లోడ్ అవుతున్నాయి: $totalలో $done';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'మీ ఎపిసోడ్‌లను కలుపుతున్నాం';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'పూర్తయ్యే వరకు Divineను తెరిచి ఉంచండి.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'అన్ని ఎపిసోడ్‌లను డౌన్‌లోడ్ చేయలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'మీ సిరీస్‌ను ఒకే వీడియోగా సేవ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get seriesDeleteAction => 'సిరీస్‌ను తొలగించండి';
@@ -8172,6 +8373,13 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'మీరు డ్రాఫ్ట్‌గా సేవ్ చేసిన వీడియోలు ఇక్కడ కనిపిస్తాయి';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'ఇంకా సేవ్ చేసిన క్లిప్‌లు లేవు';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'మీరు సేవ్ చేసిన ఇతరుల క్లిప్‌లు ఇక్కడ కనిపిస్తాయి.';
 
   @override
   String get libraryNoClipsYetTitle => 'ఇంకా క్లిప్‌లు లేవు';
@@ -10823,6 +11031,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'టైమ్ మిర్రర్';
 
   @override
+  String get videoEditorEffectLenticular => 'లెంటిక్యులర్ కార్డ్';
+
+  @override
   String get videoEditorEffectLongExposure => 'లాంగ్ ఎక్స్‌పోజర్';
 
   @override
@@ -10962,6 +11173,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'వెళ్తున్న కారు';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'ఫోటోల వర్షం';
+
+  @override
+  String get videoEditorEffectScratchArt => 'స్క్రాచ్ ఆర్ట్';
+
+  @override
+  String get videoEditorEffectVinyl => 'వినైల్ రికార్డ్';
+
+  @override
+  String get videoEditorEffectSandstorm => 'ఇసుక తుఫాను';
 
   @override
   String get videoEditorEffectSnow => 'మంచు';
@@ -11267,6 +11490,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'ఇష్టమైనవి';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'ఈ వీడియోలో';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'ఇటీవలివి';
 
   @override
@@ -11332,6 +11558,24 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectShapeZipperTeeth => 'పళ్ల పరిమాణం';
+
+  @override
+  String get videoEditorEffectShapeFogDensity => 'ఆవిరి సాంద్రత';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'తుడుపుల సంఖ్య';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'మంచు రేకుల పరిమాణం';
+
+  @override
+  String get videoEditorEffectShapeCoinSize => 'నాణెం పరిమాణం';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'బెలూన్ల పరిమాణం';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'మేఘాల పరిమాణం';
 
   @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
@@ -11419,6 +11663,63 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'బర్న్ అవుట్';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'ఆవిరి పట్టిన అద్దం';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'అద్దానికి ఆవిరి పట్టడం';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'మంచు వైపర్';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'మంచుతో కప్పబడింది';
+
+  @override
+  String get videoEditorEffectDayNight => 'పగలు రాత్రి';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'నాలుగు రుతువులు';
+
+  @override
+  String get videoEditorEffectCube => 'క్యూబ్';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'మండే కదలిక';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'ఎమోజీ మొజాయిక్';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'ఇసుక చిత్రం';
+
+  @override
+  String get videoEditorEffectSnowCover => 'మంచు దుప్పటి';
+
+  @override
+  String get videoEditorEffectSparkler => 'కాకరపువ్వొత్తి';
+
+  @override
+  String get videoEditorEffectGhosts => 'దెయ్యాలు';
+
+  @override
+  String get videoEditorEffectScratchOff => 'గీకి చూడటం';
+
+  @override
+  String get videoEditorEffectScratchCard => 'స్క్రాచ్ కార్డ్';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'ఎగిరిపోయే బెలూన్లు';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'బెలూన్ల గోడ';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'మేఘాలు విడిపోవడం';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'మేఘాలు మూసుకోవడం';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';
@@ -11797,6 +12098,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectSettingShape => 'ఆకారం';
 
   @override
+  String get videoEditorEffectSettingLoop => 'అనంతం';
+
+  @override
   String get videoEditorEffectSettingEmoji => 'ఎమోజీ';
 
   @override
@@ -12142,8 +12446,34 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ శైలిని ఇప్పటికే వాడుతున్న వచనం తన లుక్‌ను అలాగే ఉంచుకుంటుంది.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'సేవ్ చేసిన ఎఫెక్ట్ శైలులు';
+  String get videoEditorEffectStylesTitle => 'ఎఫెక్ట్ శైలులు';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'సిద్ధంగా ఉన్నవి';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'హోమ్ వీడియో';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'మూకీ సినిమా';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'పగటి కల';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'వేసవి సాయంత్రం';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'క్లబ్ నైట్';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'నియాన్ వర్షం';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'దెయ్యాల రాత్రి';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'కామిక్ యాక్షన్';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -12565,6 +12895,30 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'దాచినది';
 
   @override
+  String get videoEditorTextLookClouds => 'మేఘాలు';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'అక్షర పలకలు';
+
+  @override
+  String get videoEditorTextLookSparkler => 'కాకరపువ్వొత్తి';
+
+  @override
+  String get videoEditorTextLookContourLines => 'కాంటూర్ గీతలు';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'స్లాట్ మెషీన్';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'పాప్‌కార్న్';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'సుడిగాలి';
+
+  @override
+  String get videoEditorTextLookParachutes => 'పారాచూట్లు';
+
+  @override
   String get videoEditorTextLookStrength => 'ఎఫెక్ట్ తీవ్రత';
 
   @override
@@ -12693,6 +13047,24 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorFontCategoryOtherScripts => 'ఇతర లిపులు';
+
+  @override
+  String get videoEditorStickerCategoryParty => 'పార్టీ & సంగీతం';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'చేతులు & ముఖాలు';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'రెట్రో & టెక్';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'క్రీడలు & ప్రయాణం';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'సూచిక బోర్డులు';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'రోజువారీ & అందం';
 
   @override
   String get videoEditorNoStickersFound => 'స్టిక్కర్‌లు ఏవీ కనుగొనబడలేదు';
@@ -13572,8 +13944,44 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'పిచ్';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction =>
-      'నేపథ్య శబ్దాన్ని తగ్గించండి';
+  String get videoEditorVoiceEffectOriginalDescription => 'రికార్డ్ చేసినట్లే';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription =>
+      'ఎత్తైన, కీచుమనే గొంతు';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription =>
+      'లోతైన, శక్తివంతమైన గొంతు';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'ఒకే స్థాయిలో, లోహంలా';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'మళ్లీ మళ్లీ తిరిగి వస్తుంది';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'పెద్ద హాల్‌లో లాగా మారుమోగుతుంది';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'పాత ఫోన్‌లో లాగా సన్నగా';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'బిగ్గరగా, గరగరగా';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'మూసుకుపోయినట్లు, ఊగుతున్నట్లు';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'నెమ్మదిగా, లోతుగా, కలలా';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'తక్కువ శబ్దం';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>
@@ -13709,6 +14117,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'క్యూబ్';
+
+  @override
+  String get videoEditorTransitionInk => 'సిరా';
+
+  @override
+  String get videoEditorTransitionGlass => 'పగిలిన గాజు';
+
+  @override
+  String get videoEditorTransitionWave => 'నీటి అల';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'పరివర్తనను సవరించండి';
@@ -13896,6 +14313,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'స్కేల్ నుండి';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'జూమ్';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'లూప్';
 
   @override
@@ -14036,10 +14456,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'కాలిగ్రఫీ సాధనం';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'కాలక్రమాన్ని చూపు';
+  String get videoEditorTimelineLabel => 'కాలక్రమం';
 
   @override
-  String get videoEditorHideTimelineSemanticLabel => 'కాలక్రమాన్ని దాచండి';
+  String get videoEditorVideoLabel => 'వీడియో';
 
   @override
   String get videoEditorFeedPreviewContent =>
@@ -15040,6 +15460,19 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ప్రేక్షకులు';
+
+  @override
+  String get videoAudienceEveryone => 'అందరూ';
+
+  @override
+  String get videoAudienceOnlyMe => 'నేను మాత్రమే';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'ఈ పరికరంలో మాత్రమే డ్రాఫ్ట్‌లలో సేవ్ అవుతుంది. పోస్ట్ చేయడానికి అందరూ ఎంచుకోండి.';
+
+  @override
   String get videoMetadataTitleLabel => 'శీర్షిక';
 
   @override
@@ -15454,6 +15887,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get badgeDetailMadeBy => 'ద్వారా తయారు చేయబడింది';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'ముఖ్యమైన క్షణాల సిరీస్ చూడండి';
+
+  @override
   String get badgeDetailRecipientsTitle => 'వీరికి ప్రదానం చేయబడింది';
 
   @override
@@ -15546,6 +15982,18 @@ class AppLocalizationsTe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle =>
+      'ఇకపై బ్యాడ్జ్‌ను క్లెయిమ్ చేసేవారిని బ్లాక్ చేయండి';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'మీరు తిరిగి వచ్చినప్పుడు ఈ పరికరం కొత్తగా బ్యాడ్జ్‌ను క్లెయిమ్ చేసిన వారిని తనిఖీ చేస్తుంది. బ్లాక్‌లు పరికరాల మధ్య సమకాలీకరించబడతాయి. భద్రతలో దీన్ని ఆపినా ప్రస్తుత బ్లాక్‌లు కొనసాగుతాయి.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'ఈ బ్యాడ్జ్‌కు ఆటోమేటిక్ బ్లాకింగ్ ఆన్ అయింది.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17089,6 +17537,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీరు రద్దు చేసే వరకు ప్లాన్‌లు చూపిన ధరకు ఆటోమేటిక్‌గా పునరుద్ధరించబడతాయి. తదుపరి పునరుద్ధరణకు కనీసం 24 గంటల ముందు Google Play సబ్‌స్క్రిప్షన్ సెట్టింగ్‌లలో మీరు ఎప్పుడైనా రద్దు చేయవచ్చు.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'మద్దతుదారుల సభ్యత్వంలో Divine Confirmation ఉంటుంది. మీరు మద్దతుదారుగా చేరిన తర్వాత, రెండింటికీ చెల్లించాల్సి రాకుండా App Store సెట్టింగ్‌లలో మీ ప్రత్యేక Divine Confirmation సభ్యత్వాన్ని రద్దు చేయండి.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'మద్దతుదారుల సభ్యత్వంలో Divine Confirmation ఉంటుంది. మీరు మద్దతుదారుగా చేరిన తర్వాత, రెండింటికీ చెల్లించాల్సి రాకుండా Google Play సెట్టింగ్‌లలో మీ ప్రత్యేక Divine Confirmation సభ్యత్వాన్ని రద్దు చేయండి.';
+
+  @override
   String get supporterDismissError => 'దోషాన్ని తీసివేయండి';
 
   @override
@@ -17281,6 +17737,32 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get connectedAccountsTitle => 'Connected accounts';
+
+  @override
+  String get connectedShareDetail =>
+      'Share your videos for free. No subscription or verified profile link required.';
+
+  @override
+  String get connectedVerifyDetail =>
+      'Show which profiles you own with Divine Confirmation or a free proof post where supported.';
+
+  @override
+  String get connectedLoginTitle => 'Manage Divine sign-in';
+
+  @override
+  String get connectedLoginDetail =>
+      'Review sign-in and recovery options in your browser.';
+
+  @override
+  String get connectedSignInUnavailable =>
+      'Sign-in is unavailable here. Try again in a supported browser.';
+
+  @override
+  String get connectedProfessionalOnly =>
+      'Use an Instagram creator or business account.';
+
+  @override
   String get verifyTitle => 'ధృవీకరించబడిన ఖాతాలు';
 
   @override
@@ -17331,13 +17813,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'మీరు లింక్ చేసిన ఖాతాలను చూపించే ధృవీకరణ గుర్తును మీ ప్రొఫైల్‌లో పొందండి. మీ ఖాతాలకు సైన్ ఇన్ చేసి వాటిని లింక్ చేయండి.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'ఏమేమి ఉంటాయి';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'మీ ప్రొఫైల్‌లో ధృవీకరణ గుర్తు';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'సైన్ ఇన్ చేసి ఖాతాలను లింక్ చేయడం';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17380,6 +17867,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
 
   @override
+  String get verifyConfirmationUnfinishedPurchase =>
+      'Already paid for Divine Confirmation? Tap Restore purchases to finish setting it up.';
+
+  @override
   String get verifyConfirmationStoreOnly =>
       'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
 
@@ -17391,7 +17882,7 @@ class AppLocalizationsTe extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Divine Confirmation పొందండి';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';
@@ -17498,6 +17989,23 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'మీ ఖాతాలో మీ npubని పోస్ట్ చేసి, ఆ పోస్ట్‌కి లింక్‌ను అతికించండి.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'మీ npub';
@@ -18061,7 +18569,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'దీనిలో కెమెరాకు తిరిగి క్యాప్చర్ చైన్ లేదు మరియు మీరు కెమెరా-ధృవీకరించబడిన వీడియోలను మాత్రమే చూపించడానికి సెట్ చేసారు.';
+      'ఇది కెమెరా నుండి వచ్చిందని మేము ధృవీకరించలేదు, మరియు మీరు కెమెరా-ధృవీకరించబడిన వీడియోలను మాత్రమే చూపించడానికి సెట్ చేసారు.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'దీన్ని ఏమైనప్పటికీ చూపించు';
@@ -18075,7 +18583,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'కెమెరాకు తిరిగి క్యాప్చర్ చైన్ లేకుండా వీడియోలను దాచండి. Vine ఆర్కైవ్ వీడియోలు ఎల్లప్పుడూ చూపబడతాయి.';
+      'కెమెరా రుజువును మేము ధృవీకరించని వీడియోలను దాచండి. Vine ఆర్కైవ్ వీడియోలు ఎల్లప్పుడూ చూపబడతాయి.';
 
   @override
   String get accountStatusTitle => 'ఖాతా స్థితి';
@@ -18998,6 +19506,10 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get listRetrySync => 'ఇప్పుడే సింక్ చేయండి';
+
+  @override
+  String get listRelayBlocked =>
+      'రిలే ఈ మార్పును తిరస్కరించింది. మీరు చేసిన సవరణలు ఈ పరికరంలో సేవ్ అయ్యాయి.';
 
   @override
   String get listConflictNotice =>
@@ -20711,4 +21223,30 @@ class AppLocalizationsTe extends AppLocalizations {
   ) {
     return '$first, $second, మరో $count మంది ఫాలో అవుతున్నారు';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'ధృవీకరించబడిన ప్రొఫైల్';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'ఈ ప్రొఫైల్ ఎలా ధృవీకరించబడిందో చూడండి';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'ఈ ప్రొఫైల్ దిగువ ఉన్న ఖాతాలపై నియంత్రణను నిర్ధారించింది.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation లింక్ చేసిన ఖాతాల నియంత్రణను మాత్రమే నిర్ధారిస్తుంది, చట్టపరమైన గుర్తింపును కాదు.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity కోసం $platform ప్రొఫైల్ తెరవండి';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'లింక్ చేసిన ఖాతాలు';
 }

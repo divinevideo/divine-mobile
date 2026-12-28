@@ -256,6 +256,70 @@ void main() {
         expect(inView(tester, '25'), isTrue);
       });
 
+      testWidgets('marks the previous episode watched as soon as the player '
+          'moves to the next one', (tester) async {
+        final stripSeries = _series(4);
+        final stripVideos = [
+          for (var number = 1; number <= 4; number++) _episode(number),
+        ];
+        await tester.pumpWidget(
+          buildSubject(
+            series: stripSeries,
+            videos: stripVideos,
+          ),
+        );
+        expect(
+          thumb(tester, '1').status,
+          equals(DivineEpisodeThumbStatus.current),
+        );
+        expect(
+          thumb(tester, '2').status,
+          equals(DivineEpisodeThumbStatus.unwatched),
+        );
+
+        // Move to episode 2 without updating lastSeen first, matching the
+        // build order when the outgoing page has not flushed yet.
+        await tester.pumpWidget(
+          buildSubject(
+            series: stripSeries,
+            videos: stripVideos,
+            currentIndex: 1,
+          ),
+        );
+        expect(
+          thumb(tester, '1').status,
+          equals(DivineEpisodeThumbStatus.watched),
+        );
+        expect(
+          thumb(tester, '2').status,
+          equals(DivineEpisodeThumbStatus.current),
+        );
+        expect(
+          thumb(tester, '3').status,
+          equals(DivineEpisodeThumbStatus.unwatched),
+        );
+
+        await tester.pumpWidget(
+          buildSubject(
+            series: stripSeries,
+            videos: stripVideos,
+            currentIndex: 2,
+          ),
+        );
+        expect(
+          thumb(tester, '1').status,
+          equals(DivineEpisodeThumbStatus.watched),
+        );
+        expect(
+          thumb(tester, '2').status,
+          equals(DivineEpisodeThumbStatus.watched),
+        );
+        expect(
+          thumb(tester, '3').status,
+          equals(DivineEpisodeThumbStatus.current),
+        );
+      });
+
       testWidgets('jumps there at once under reduced motion', (tester) async {
         tester.platformDispatcher.accessibilityFeaturesTestValue =
             const FakeAccessibilityFeatures(disableAnimations: true);

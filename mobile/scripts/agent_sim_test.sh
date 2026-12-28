@@ -222,6 +222,9 @@ finish() {
 # second later, KILL. Cleaning up takes longer, so it gets a group of its own.
 cleanup() {
   trap - EXIT; trap '' HUP INT TERM
+  # A signal can land in an `IFS= read`, and that empty IFS would still apply
+  # here: end_tree's pids would be one word, which kill refuses.
+  local IFS=$' \t\n'
   set -m
   finish &
   wait $!

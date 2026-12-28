@@ -18,6 +18,7 @@ Uri? platformProfileUrl(String platform, String identity) {
       'profile',
       _withoutLeadingAt(normalizedIdentity),
     ]),
+    'instagram' => _handleUri('www.instagram.com', normalizedIdentity),
     'tiktok' => _handleUri(
       'www.tiktok.com',
       normalizedIdentity,

@@ -91,6 +91,47 @@ class SubscriptionRenewalNotice extends StatelessWidget {
   }
 }
 
+/// Reminds someone who already holds a standalone Divine Confirmation
+/// subscription to cancel it in store settings after becoming a Supporter so
+/// they aren't billed for both.
+class SupporterConfirmationUpgradeNotice extends StatelessWidget {
+  /// Creates a [SupporterConfirmationUpgradeNotice].
+  const SupporterConfirmationUpgradeNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.vineColors;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.groupedCard,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          const DivineIcon(
+            icon: DivineIconName.sealCheckFill,
+            color: VineTheme.vineGreen,
+            size: 20,
+          ),
+          Expanded(
+            child: Text(
+              // App Review rejects in-app text naming another store (2.3.10).
+              _sellsThroughAppStore
+                  ? l10n.supporterConfirmationUpgradeNoticeAppStore
+                  : l10n.supporterConfirmationUpgradeNoticeGooglePlay,
+              style: VineTheme.bodySmallFont(color: colors.secondaryText),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Opens the Terms of Use that govern a purchase on this platform.
 class SubscriptionTermsOfUseLink extends StatelessWidget {
   /// Creates a [SubscriptionTermsOfUseLink].

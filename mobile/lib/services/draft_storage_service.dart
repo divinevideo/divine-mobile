@@ -471,6 +471,19 @@ class DraftStorageService {
     final documentsPath = await getDocumentsPath();
     final drafts = <DivineVideoDraft>[];
     final corruptedDraftIds = <String>[];
+    final localOnlyHiddenOriginals = <String>{};
+    if (statuses.contains(PublishStatus.draft) &&
+        !statuses.contains(PublishStatus.localOnly)) {
+      final summaries = await _draftsDao.getDraftSummaries(
+        ownerPubkey: ownerPubkey,
+      );
+      for (final row in summaries) {
+        if (row.publishStatus == PublishStatus.localOnly.name) {
+          final hidden = _originalHiddenBy(row);
+          if (hidden != null) localOnlyHiddenOriginals.add(hidden);
+        }
+      }
+    }
 
     for (final status in statuses) {
       final rows = await _draftsDao.getDraftsByStatus(
@@ -479,6 +492,10 @@ class DraftStorageService {
       );
 
       for (final row in rows) {
+        if (status == PublishStatus.draft &&
+            localOnlyHiddenOriginals.contains(row.id)) {
+          continue;
+        }
         final clipRows = await _clipsDao.getClipsByDraftId(row.id);
 
         if (clipRows.isEmpty) {
@@ -682,7 +699,8 @@ class DraftStorageService {
   }
 
   /// How heavy the stored [draft] is: the size of its stored [data], its
-  /// clips, how much its editor history holds, and what the shown step holds.
+  /// clips and the length of the longest, how much its editor history holds,
+  /// and what the shown step holds.
   /// A draft that grows too heavy takes seconds to load and save, and can run
   /// the editor out of memory.
   static String _describeStoredDraft(String data, DivineVideoDraft draft) {
@@ -690,8 +708,14 @@ class DraftStorageService {
       history: draft.editorStateHistory,
       clips: draft.clips,
     ).toString();
+    final longest = draft.clips.fold(
+      Duration.zero,
+      (longest, clip) =>
+          clip.trimmedDuration > longest ? clip.trimmedDuration : longest,
+    );
     return 'data ${(data.length / 1024).toStringAsFixed(0)} KB, '
         'clips ${draft.clips.length}, '
+        'longest ${(longest.inMilliseconds / 1000).toStringAsFixed(1)} s, '
         '${EditorStateHistoryStats.of(draft.editorStateHistory)}'
         '${contents.isEmpty ? '' : '; $contents'}';
   }
@@ -745,10 +769,13 @@ class DraftStorageService {
 
   Future<DivineVideoDraft?> _seriesForPost(DivineVideoDraft draft) async {
     final render = draft.finalRenderedClip;
-    if (render != null && !draft.hasStaleFinalRender) {
-      if (render.hasResolvableVideoFile) return draft;
+    if (render != null) {
+      if (!draft.hasStaleFinalRender && render.hasResolvableVideoFile) {
+        return draft;
+      }
       // Reconcile saved cuts, pending membership or final cleanup first.
       // Keep the original timeline for the publisher's exact window check.
+      // None of them needs the render, so one an update replaced still counts.
       final plan = draft.remainingSeriesPlan;
       if (plan.firstIndex > 0 && plan.windows.isEmpty) {
         return draft;
@@ -759,7 +786,6 @@ class DraftStorageService {
         );
         if (part != null &&
             part.sourceDraftId == draft.id &&
-            !part.hasStaleFinalRender &&
             (part.finalRenderedClip?.hasResolvableVideoFile ?? false)) {
           return draft;
         }
@@ -889,9 +915,10 @@ class DraftStorageService {
     );
   }
 
-  // The publish copy owns the checkpoint until parking transfers it back
-  // to the source, or success consumes both rows. A parked copy that owns an
-  // unresolved attempt remains listable in place of its original source.
+  // A series' publish copy is hidden while it publishes and after it failed,
+  // and so is the original it was made from. Parking keeps the copy, which
+  // holds the progress a retry needs, so it is then listed in place of its
+  // original.
   Set<String> _pendingSeriesDraftIds(List<DraftSummaryRow> rows) => {
     for (final row in rows) ...[
       if (_isActiveSeriesCopy(row)) row.id,
@@ -915,7 +942,8 @@ class DraftStorageService {
   String? _originalHiddenBy(DraftSummaryRow row) {
     final parked =
         _isSeriesCopy(row) &&
-        row.publishStatus == PublishStatus.draft.name &&
+        (row.publishStatus == PublishStatus.draft.name ||
+            row.publishStatus == PublishStatus.localOnly.name) &&
         row.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
     if (!parked && !_isActiveSeriesCopy(row)) return null;
     final original = row.sourceDraftId;

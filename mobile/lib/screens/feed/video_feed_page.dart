@@ -160,7 +160,6 @@ class VideoFeedPage extends ConsumerWidget {
                     : videosRepository,
                 preferences: sharedPreferences,
                 viewerPubkey: viewerPubkey,
-                isUnavailable: unavailabilityGate.isVideoBroken,
               );
               return VideoFeedBloc(
                 videosRepository: videosRepository,
@@ -294,9 +293,6 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   late int _currentIndex;
 
   final _feedVideosKey = GlobalKey<FeedVideosState>();
-
-  // Automatic refreshes can unmount the player while the new page loads.
-  final _playbackBudget = FeedPlaybackBudget();
   int? _pendingTuningAutoAdvanceIndex;
 
   /// Feed-scoped Auto playback state. Owned by this state so tests can drive
@@ -529,10 +525,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     }) => DesktopStage(
       key: ValueKey(viewer),
       suspended: suspended,
-      topBar: DesktopStageTopBar(
-        onInteraction: _playbackBudget.recordInteraction,
-      ),
-      onInteraction: _playbackBudget.recordInteraction,
+      topBar: const DesktopStageTopBar(),
       onPreviousVideo: canPage
           ? () => _feedVideosKey.currentState?.showPreviousVideo()
           : null,
@@ -610,7 +603,6 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                 listenWhen: (previous, current) =>
                     previous.source != current.source,
                 listener: (_, state) {
-                  _playbackBudget.reset();
                   _isPeopleCardVisible = false;
                   if (state.source.type == VideoFeedSourceType.following &&
                       ref.read(
@@ -766,27 +758,32 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                 // the feed. It wraps the refresh indicator, so a scroll in the
                 // panel never pulls the feed to refresh, and the mode switch,
                 // so the feed's top bar stays over the feed.
+                final peopleBoundary =
+                    state.source.type == VideoFeedSourceType.forYou &&
+                        state.videos.firstOrNull?.homePlacement?.cold == true
+                    ? 5
+                    : FeedPeopleInterstitialCubit.insertBeforeIndex;
                 Widget feedVideos({
                   required bool staged,
                 }) => FeedTuningSwipeGate(
                   enabled: feedTuningEnabled && !_isPeopleCardVisible,
                   onTuned: _onTuned,
                   child: FeedPeopleSuggestionsHost(
+                    boundary: peopleBoundary,
                     sessionKey: (
                       state.source,
                       state.feedSessionRevision,
                     ),
                     currentVideoIndex: () => _currentIndex,
                     isFeedActive: _isNewFeedActive,
-                    onContinue: () => unawaited(
+                    onContinue: (index) => unawaited(
                       _feedVideosKey.currentState?.advanceFromUserAction(
-                            FeedPeopleInterstitialCubit.insertBeforeIndex,
+                            index,
                           ) ??
                           Future<void>.value(),
                     ),
                     builder: (context, peopleSlot) => FeedVideos(
                       key: _feedVideosKey,
-                      playbackBudget: _playbackBudget,
                       interstitialIndex: peopleSlot.index,
                       interstitialBuilder: peopleSlot.builder,
                       onInterstitialChanged: (visible) {
@@ -823,6 +820,41 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                       // are indistinguishable in view_traffic_sources.
                       sourceDetail: state.source.type.analyticsTag,
                       feedSessionRevision: state.feedSessionRevision,
+                      onPlaybackSwipe: (id, index, watched) {
+                        if (state.source.type == VideoFeedSourceType.forYou &&
+                            state.videos
+                                    .elementAtOrNull(index)
+                                    ?.homePlacement
+                                    ?.cold ==
+                                true) {
+                          final bloc = context.read<VideoFeedBloc>();
+                          final video = state.videos[index];
+                          unawaited(
+                            ref
+                                .read(likesRepositoryProvider)
+                                .isLikedResolvingCoordinate(
+                                  eventId: id,
+                                  addressableId: video.addressableId,
+                                )
+                                .onError((_, _) => false)
+                                .then((liked) {
+                                  if (mounted &&
+                                      !bloc.isClosed &&
+                                      bloc.state.feedSessionRevision ==
+                                          state.feedSessionRevision) {
+                                    bloc.add(
+                                      VideoFeedSwipeMeasured(
+                                        id,
+                                        index,
+                                        watched,
+                                        liked: liked,
+                                      ),
+                                    );
+                                  }
+                                }),
+                          );
+                        }
+                      },
                       onActiveVideoChanged: (_, index) {
                         peopleSlot.onVideoChanged?.call(index);
                         final isTuningAutoAdvance =
@@ -864,9 +896,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     child: Stack(
                       children: [
                         feedVideos(staged: false),
-                        FeedModeSwitch(
-                          onInteraction: _playbackBudget.recordInteraction,
-                        ),
+                        const FeedModeSwitch(),
                       ],
                     ),
                   ),
@@ -944,7 +974,6 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   /// closes without matching and [Stream.firstWhere] returns the bloc's
   /// last known state via `orElse`.
   Future<VideoFeedStatus> _refreshFeed(BuildContext context) async {
-    _playbackBudget.reset();
     final bloc = context.read<VideoFeedBloc>();
     _currentIndex = 0;
     _pagePosition.value = 0;
@@ -1038,6 +1067,11 @@ ClassicFeedSession _homeClassicSession(
   bool isAdaptiveAllowed() =>
       ref.context.mounted && ref.read(adaptiveClassicsEnabledProvider);
   return ClassicFeedSession(
+    highlights: createOnboardingHighlights(
+      videosRepository: () => ref.read(videosRepositoryProvider),
+      preferences: ref.read(sharedPreferencesProvider),
+      viewerPubkey: viewerPubkey,
+    ),
     decoratePage: decoratePage,
     isProtectedPrefix: isProtectedPrefix,
     loadPage: (request) {
@@ -1068,12 +1102,9 @@ ClassicFeedSession _homeClassicSession(
         .doOnData((current) => analytics = current)
         .switchMap((current) => current.privacyChanges),
     isUnavailable: isUnavailable,
-    filter: (videos) {
-      final repository = ref.read(videosRepositoryProvider);
-      return repository
-          .applyContentPreferences(videos)
-          .where((video) => !repository.isVideoKnownDeleted(video))
-          .toList();
-    },
+    // [isUnavailable] keeps a video found gone after the viewer reached it.
+    filter: (videos) => ref
+        .read(videosRepositoryProvider)
+        .applyContentPreferences(videos, includeUnavailable: true),
   )..setActive(active: false);
 }

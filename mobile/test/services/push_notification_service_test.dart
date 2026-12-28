@@ -13,6 +13,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:nostr_sdk/signer/signer_failure.dart';
@@ -1732,7 +1733,7 @@ void main() {
           bool timedOut = false,
         }) =>
             when(
-              () => mockNostrClient.queryEventsDetailed(
+              () => mockNostrClient.readEvents(
                 any(),
                 // Only the relay the preferences are published to.
                 tempRelays: [testEnvironment.relayUrl],
@@ -1750,10 +1751,9 @@ void main() {
                 for (final event in events)
                   if (until == null || event.createdAt <= until) event,
               ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-              return (
+              return QueryResult(
                 events: page.take(filter.limit!).toList(),
-                timedOut: timedOut,
-                noRelays: false,
+                endedBy: timedOut ? QueryEnd.deadline : QueryEnd.complete,
               );
             });
 
@@ -2730,6 +2730,229 @@ void main() {
             expect(stampedCreatedAts[2], stampedCreatedAts[1] + 1);
             service2.dispose();
           },
+        );
+      });
+    });
+
+    group('fetchPublishedPreferences', () {
+      const choices = '{"kinds":[1,3,16,34236],"campaignsEnabled":true}';
+      const synced =
+          '{"kinds":[1,3,7,16,34236],"campaignsEnabled":false,'
+          '"deliveryMode":"instant"}';
+      final november = DateTime.utc(2026, 11).millisecondsSinceEpoch ~/ 1000;
+      final december20 =
+          DateTime.utc(2026, 12, 20).millisecondsSinceEpoch ~/ 1000;
+      late List<String> decrypted;
+
+      /// The relay holds one record per entry, by `created_at`. A record's
+      /// content is its plaintext.
+      void relayHolds(
+        Map<int, String> records, {
+        bool timedOut = false,
+        bool authRestricted = false,
+      }) {
+        when(
+          () => mockNostrClient.readEvents(
+            any(),
+            // Only the relay the preferences are published to.
+            tempRelays: [testEnvironment.relayUrl],
+            relayTypes: const [RelayType.temp],
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((invocation) async {
+          final events = <String, Event>{};
+          for (final filter
+              in invocation.positionalArguments.first as List<Filter>) {
+            final until = filter.until;
+            final page = [
+              for (final MapEntry(key: createdAt, value: content)
+                  in records.entries)
+                if (until == null || createdAt <= until)
+                  Event(
+                    testPubkey,
+                    PushNotificationService.pushPreferencesKind,
+                    [
+                      ['p', configuredPushServicePubkey],
+                    ],
+                    content,
+                    createdAt: createdAt,
+                  ),
+            ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+            events.addAll({
+              for (final event in page.take(filter.limit!)) event.id: event,
+            });
+          }
+          return QueryResult(
+            events: events.values.toList(),
+            endedBy: timedOut ? QueryEnd.deadline : QueryEnd.complete,
+            authRestrictedRelays: [
+              if (authRestricted) testEnvironment.relayUrl,
+            ],
+          );
+        });
+        decrypted = [];
+        when(
+          () => mockNostrSigner.nip44Decrypt(
+            configuredPushServicePubkey,
+            any(),
+          ),
+        ).thenAnswer((invocation) async {
+          final content = invocation.positionalArguments.last as String;
+          decrypted.add(content);
+          return content;
+        });
+      }
+
+      test('returns the choices of the newest record', () async {
+        relayHolds({november: '{"kinds":[7]}', november + 1: choices});
+
+        final read = await buildService().fetchPublishedPreferences();
+
+        expect(
+          read,
+          equals(
+            const NotificationPreferences(
+              likesEnabled: false,
+              campaignsEnabled: true,
+            ),
+          ),
+        );
+        expect(decrypted, equals([choices]));
+      });
+
+      test('passes over any number of records from apps that sync', () async {
+        relayHolds({
+          november: choices,
+          for (var i = 0; i < 25; i++) december20 + i: synced,
+        });
+
+        final read = await buildService().fetchPublishedPreferences();
+
+        expect(read?.likesEnabled, isFalse);
+        expect(
+          decrypted,
+          hasLength(PushNotificationService.ticketReadLimit + 1),
+        );
+      });
+
+      test('finds a choice between records from apps that sync', () async {
+        relayHolds({
+          november: '{"kinds":[1,3,7,16,34236]}',
+          december20: choices,
+          december20 + 1: synced,
+        });
+
+        final read = await buildService().fetchPublishedPreferences();
+
+        expect(read?.likesEnabled, isFalse);
+      });
+
+      test('passes over records that only carry DM push tickets', () async {
+        relayHolds({november: choices, november + 1: '{"dmTicketHashes":[]}'});
+
+        final read = await buildService().fetchPublishedPreferences();
+
+        expect(read?.likesEnabled, isFalse);
+      });
+
+      test('keeps new posts on for an app too old to know them', () async {
+        final july = DateTime.utc(2026, 7).millisecondsSinceEpoch ~/ 1000;
+        relayHolds({july: '{"kinds":[1,7,16]}'});
+
+        final read = await buildService().fetchPublishedPreferences();
+
+        expect(
+          read,
+          equals(const NotificationPreferences(followsEnabled: false)),
+        );
+      });
+
+      test('keeps new posts off when the app could turn them off', () async {
+        // 1.0.19 to 1.0.22 had the switch but sent no campaignsEnabled.
+        final september = DateTime.utc(2026, 9).millisecondsSinceEpoch ~/ 1000;
+        relayHolds({september: '{"kinds":[1,3,7,16]}'});
+
+        final read = await buildService().fetchPublishedPreferences();
+
+        expect(
+          read,
+          equals(const NotificationPreferences(newPostsEnabled: false)),
+        );
+      });
+
+      test('returns the defaults when apps that sync sent every record, or '
+          'there is none', () async {
+        relayHolds({december20: synced});
+        expect(
+          await buildService().fetchPublishedPreferences(),
+          equals(const NotificationPreferences()),
+        );
+
+        relayHolds({});
+        expect(
+          await buildService().fetchPublishedPreferences(),
+          equals(const NotificationPreferences()),
+        );
+      });
+
+      test('returns null when the relay does not answer', () async {
+        relayHolds({november: choices}, timedOut: true);
+
+        expect(await buildService().fetchPublishedPreferences(), isNull);
+        expect(decrypted, isEmpty);
+      });
+
+      test(
+        'an auth-restricted answer cannot establish default choices',
+        () async {
+          relayHolds({}, authRestricted: true);
+
+          expect(await buildService().fetchPublishedPreferences(), isNull);
+        },
+      );
+
+      test('needs one answer from the relay', () async {
+        relayHolds({november: choices, december20: synced});
+
+        final read = await buildService().fetchPublishedPreferences();
+
+        expect(read?.likesEnabled, isFalse);
+        verify(
+          () => mockNostrClient.readEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            useCache: any(named: 'useCache'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).called(1);
+      });
+
+      test('returns null when the login is replaced while a record is '
+          'decrypted', () async {
+        relayHolds({november: choices});
+        final replacement = _MockLocalIdentity();
+        when(
+          () => mockNostrSigner.nip44Decrypt(any(), any()),
+        ).thenAnswer((_) async {
+          when(() => mockAuthService.currentIdentity).thenReturn(replacement);
+          return choices;
+        });
+
+        expect(await buildService().fetchPublishedPreferences(), isNull);
+        expect(mockAuthService.currentIdentity, same(replacement));
+      });
+
+      test('throws when a record cannot be decrypted', () async {
+        relayHolds({november: choices});
+        when(
+          () => mockNostrSigner.nip44Decrypt(any(), any()),
+        ).thenAnswer((_) async => null);
+
+        await expectLater(
+          buildService().fetchPublishedPreferences(),
+          throwsFormatException,
         );
       });
     });

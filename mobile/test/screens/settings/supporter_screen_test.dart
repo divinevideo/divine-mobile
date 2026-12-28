@@ -80,6 +80,7 @@ class _FakeRepository extends Fake implements SupporterRepository {
   Future<SupporterEntitlement> purchase(
     String productId, {
     SupporterTier? quotedTier,
+    bool Function()? canOpenStore,
   }) {
     purchasedProductIds.add(productId);
     purchasedTier = quotedTier;
@@ -117,6 +118,7 @@ class _EmptyValidator extends Fake implements EntitlementValidator {
     SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
+    bool Function()? canOpenStore,
   }) async => SupporterEntitlement.inactive;
 
   @override
@@ -131,7 +133,8 @@ class _EmptyValidator extends Fake implements EntitlementValidator {
       const Stream<SupporterEntitlement>.empty();
 
   @override
-  Stream<EntitlementLifecycle> get lifecycleChanges => const Stream.empty();
+  Stream<EntitlementLifecycleChange> get lifecycleChanges =>
+      const Stream.empty();
 
   @override
   Stream<SupporterPurchaseProof> get purchaseProofChanges =>
@@ -913,5 +916,157 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('standalone Confirmation upgrade notice', () {
+    const tier = SupporterTier(
+      productId: 'divine.supporter.monthly',
+      title: 'Monthly Supporter',
+      price: r'$6.99',
+      billingPeriod: SupporterBillingPeriod.monthly,
+    );
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    Future<void> pumpUpgradeScreen(
+      WidgetTester tester, {
+      required SupporterAccountSnapshot snapshot,
+      SupporterEntitlement initial = SupporterEntitlement.inactive,
+      bool storeBillingAvailable = true,
+    }) async {
+      final controller = StreamController<SupporterEntitlement>.broadcast();
+      addTearDown(controller.close);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            _storeBilling(available: storeBillingAvailable),
+            _signedOut,
+            supporterRepositoryProvider.overrideWithValue(
+              _FakeRepository(
+                controller,
+                tiers: const [tier],
+                initial: initial,
+                accountSnapshot: snapshot,
+              ),
+            ),
+          ],
+          child: buildLocalizedWidget(const SupporterScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      testWidgets(
+        'shows App Store cancellation reminder on $platform for standalone '
+        'Confirmation holders',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = platform;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          await pumpUpgradeScreen(
+            tester,
+            snapshot: const SupporterAccountSnapshot(
+              entitlement: SupporterEntitlement.inactive,
+              status: SupporterServerStatus.expired,
+              confirmationActive: true,
+            ),
+          );
+
+          expect(
+            find.text(l10n.supporterConfirmationUpgradeNoticeAppStore),
+            findsOneWidget,
+          );
+          expect(
+            find.text(l10n.supporterConfirmationUpgradeNoticeGooglePlay),
+            findsNothing,
+          );
+          debugDefaultTargetPlatformOverride = null;
+        },
+      );
+    }
+
+    testWidgets(
+      'shows Google Play cancellation reminder on Android for standalone '
+      'Confirmation holders',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await pumpUpgradeScreen(
+          tester,
+          snapshot: const SupporterAccountSnapshot(
+            entitlement: SupporterEntitlement.inactive,
+            status: SupporterServerStatus.expired,
+            confirmationActive: true,
+          ),
+        );
+
+        expect(
+          find.text(l10n.supporterConfirmationUpgradeNoticeGooglePlay),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.supporterConfirmationUpgradeNoticeAppStore),
+          findsNothing,
+        );
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+
+    testWidgets(
+      'hides notice when already a Supporter, when Confirmation is inactive, '
+      'or when store billing is unavailable',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+        // Already a Supporter (confirmationActive is true because Supporter
+        // includes Confirmation; must not prompt ordinary Supporters to cancel).
+        const supporterEntitlement = SupporterEntitlement(
+          productId: 'divine.supporter.monthly',
+          source: EntitlementSource.server,
+        );
+        await pumpUpgradeScreen(
+          tester,
+          initial: supporterEntitlement,
+          snapshot: const SupporterAccountSnapshot(
+            entitlement: supporterEntitlement,
+            status: SupporterServerStatus.active,
+            confirmationActive: true,
+          ),
+        );
+        expect(
+          find.byType(SupporterConfirmationUpgradeNotice),
+          findsNothing,
+        );
+
+        // Not a Supporter and no Confirmation.
+        await pumpUpgradeScreen(
+          tester,
+          snapshot: const SupporterAccountSnapshot(
+            entitlement: SupporterEntitlement.inactive,
+            status: SupporterServerStatus.expired,
+          ),
+        );
+        expect(
+          find.byType(SupporterConfirmationUpgradeNotice),
+          findsNothing,
+        );
+
+        // Standalone Confirmation on a non-store build.
+        await pumpUpgradeScreen(
+          tester,
+          storeBillingAvailable: false,
+          snapshot: const SupporterAccountSnapshot(
+            entitlement: SupporterEntitlement.inactive,
+            status: SupporterServerStatus.expired,
+            confirmationActive: true,
+          ),
+        );
+        expect(
+          find.byType(SupporterConfirmationUpgradeNotice),
+          findsNothing,
+        );
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
   });
 }

@@ -13,6 +13,12 @@ enum EntitlementLifecycle {
   confirming,
 }
 
+/// A lifecycle state, and the product whose purchase reached it.
+typedef EntitlementLifecycleChange = ({
+  EntitlementLifecycle lifecycle,
+  String productId,
+});
+
 /// The private store evidence needed to ask the canonical Worker to verify a
 /// purchase. This object is never suitable for public profile or analytics
 /// data.
@@ -103,6 +109,10 @@ abstract class EntitlementValidator {
   /// of [productId] on screen, to start checkout only while the store still
   /// sells the plan at that price and offer.
   ///
+  /// [canOpenStore] is asked last, right before the store's sheet opens. If it
+  /// says no, because the user left or the checkout ended meanwhile, nothing
+  /// opens and the purchase fails as `cancelled`.
+  ///
   /// Throws StoreUnavailableException, StoreProductNotFoundException,
   /// StoreOfferChangedException, PurchaseFailedException, or
   /// PurchasePendingException. The last means the store already holds an
@@ -112,6 +122,7 @@ abstract class EntitlementValidator {
     SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
+    bool Function()? canOpenStore,
   });
 
   /// Restore previous supporter purchases tied to this store account.
@@ -140,7 +151,7 @@ abstract class EntitlementValidator {
 
   /// Emits when a purchase is waiting on the store or on entitlement
   /// confirmation. A lifecycle event never replaces the last entitlement.
-  Stream<EntitlementLifecycle> get lifecycleChanges;
+  Stream<EntitlementLifecycleChange> get lifecycleChanges;
 
   /// Release store listeners and resources.
   void dispose();

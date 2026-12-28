@@ -57,12 +57,14 @@ class VideoStats {
     this.textTrackLang,
     this.textTrackContent,
     this.categories = const [],
+    this.homePlacement,
     this.collaboratorPubkeys = const [],
     this.proofSummary,
     this.isVerifiedArchive = false,
     this.isArchiveVerificationUnknown = false,
     this.archiveAudioReuseEnabled = false,
     this.series,
+    this.expirationTimestamp,
     List<String> moderationLabels = const [],
     @Deprecated('Use moderationLabels') List<String>? contentLabels,
   }) : moderationLabels = contentLabels ?? moderationLabels;
@@ -82,6 +84,8 @@ class VideoStats {
   factory VideoStats.fromJson(
     Map<String, dynamic> json, {
     bool preferServerPublishedAt = false,
+    Set<String> runwayIds = const {},
+    bool coldOpening = false,
   }) {
     // Handle nested format: { "event": {...}, "stats": {...} }
     final eventData = json['event'] as Map<String, dynamic>? ?? json;
@@ -455,12 +459,25 @@ class VideoStats {
     }
 
     // Parse categories from Funnelcake VLM classification.
-    final categoriesRaw = json['categories'] ?? eventData['categories'];
+    final labels = eventData['content_labels'] ?? json['content_labels'];
+    final categoriesRaw =
+        json['categories'] ??
+        eventData['categories'] ??
+        (coldOpening && labels is List
+            ? labels
+                  .whereType<String>()
+                  .where((s) => s.startsWith('topic:'))
+                  .map((s) => s.substring(6))
+                  .toList()
+            : null);
     final categories = categoriesRaw is List
         ? categoriesRaw.map((e) => e.toString()).toList()
         : <String>[];
 
     return VideoStats(
+      homePlacement: coldOpening || runwayIds.contains(id)
+          ? (runway: runwayIds.contains(id), cold: coldOpening)
+          : null,
       id: id,
       pubkey: pubkey,
       createdAt: createdAt,
@@ -513,6 +530,7 @@ class VideoStats {
           json['archive_provenance_available'] != true,
       archiveAudioReuseEnabled: json['archive_audio_reuse_enabled'] == true,
       series: json['series'] is String ? json['series'] as String : null,
+      expirationTimestamp: _parseOptionalInt(eventData['expiration_at']),
     );
   }
 
@@ -614,6 +632,10 @@ class VideoStats {
   /// Empty until the API includes a `categories` field in video responses.
   final List<String> categories;
 
+  /// Request-scoped Home attribution. Never serialized into an event or
+  /// persisted in a feed resume snapshot.
+  final ({bool runway, bool cold})? homePlacement;
+
   /// Complete ordered Nostr tag array from the REST event payload.
   ///
   /// Unlike [rawTags], this preserves repeated tag names and every component
@@ -678,6 +700,13 @@ class VideoStats {
   /// a tag. It is the only source for rows that leave the tags out.
   final String? series;
 
+  /// When the video expires (NIP-40), in Unix seconds, as Funnelcake read it
+  /// from the video's tags.
+  ///
+  /// The only source for rows that leave the tags out. It stays out of
+  /// [rawTags], whose size tells the app whether to fetch the full tags.
+  final int? expirationTimestamp;
+
   /// Deprecated alias for [moderationLabels].
   @Deprecated('Use moderationLabels')
   List<String> get contentLabels => moderationLabels;
@@ -690,9 +719,10 @@ class VideoStats {
   /// Uses [publishedAt] as the effective timestamp when available,
   /// falling back to [createdAt].
   ///
-  /// Propagates the NIP-40 `expiration` tag (if present in [rawTags]) so the
-  /// client can honour server-side expiration on REST-loaded videos the same
-  /// way it does for relay-loaded videos.
+  /// Propagates the NIP-40 expiry, from the `expiration` tag in [rawTags] or
+  /// else from [expirationTimestamp], so the client can honour server-side
+  /// expiration on REST-loaded videos the same way it does for relay-loaded
+  /// videos.
   ///
   /// Preserves creator-credit tags and explicit source relay hints using the
   /// same parsing as relay-loaded videos.
@@ -706,7 +736,6 @@ class VideoStats {
     final effectiveTimestamp =
         publishedAt ?? createdAt.millisecondsSinceEpoch ~/ 1000;
     final normalizedDTag = dTag.isNotEmpty ? dTag : id;
-    final expirationTimestamp = int.tryParse(rawTags['expiration'] ?? '');
     final resolvedVideoUrl = _usableVideoUrl(videoUrl, sha256: sha256);
     final resolvedThumbnailUrl = _usableThumbnailUrl(thumbnail);
     // Archival Vine counts: prefer the server-resolved embedded_* fields,
@@ -767,6 +796,7 @@ class VideoStats {
       originalLoops: loops,
       liveLoops: liveLoops,
       hashtags: hashtags,
+      homePlacement: homePlacement,
       altText: rawTags['alt'],
       duration: int.tryParse(rawTags['duration'] ?? ''),
       textTrackRef: textTrackRef,
@@ -793,7 +823,8 @@ class VideoStats {
         // Funnelcake's live loop count travels in liveLoops.
         if (views != null) 'views': views.toString(),
       },
-      expirationTimestamp: expirationTimestamp,
+      expirationTimestamp:
+          int.tryParse(rawTags['expiration'] ?? '') ?? expirationTimestamp,
     );
   }
 
@@ -928,13 +959,15 @@ int _parseInt(dynamic value) {
   return 0;
 }
 
+int? _parseOptionalInt(dynamic value) => switch (value) {
+  final int n => n,
+  final double n => n.toInt(),
+  final String s => int.tryParse(s),
+  _ => null,
+};
+
 int? _parseOptionalUnixSeconds(dynamic value) {
-  final parsed = switch (value) {
-    final int n => n,
-    final double n => n.toInt(),
-    final String s => int.tryParse(s),
-    _ => null,
-  };
+  final parsed = _parseOptionalInt(value);
   if (parsed == null || parsed <= 0) return null;
   return parsed;
 }

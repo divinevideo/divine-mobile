@@ -15,6 +15,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class MockNostrClient extends Mock implements NostrClient {}
 
 class MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {
@@ -152,7 +154,9 @@ void main() {
           when(() => mockNostr.publicKey).thenReturn(viewer);
           final repository = VideosRepository(
             nostrClient: mockNostr,
-            blockFilter: (author) => author == 'c' * 64,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: (author) => author == 'c' * 64,
+            ),
             seenVideoLookup: enabled
                 ? SeenVideoLookup(
                     initialize: () async {
@@ -2050,7 +2054,9 @@ void main() {
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
             inMemoryFeedCache: InMemoryFeedCache(),
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
           );
 
           await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
@@ -2125,6 +2131,34 @@ void main() {
       );
 
       test(
+        'still fetches it again for a caller that reads on after a stats '
+        'update rewrote the cached page',
+        () async {
+          responses[null] = [mostlySeenFirstPage, mostlySeenFirstPage];
+          responses['c1'] = [
+            () async => restOfPage(5),
+            () async => restOfPage(5),
+          ];
+          final cache = InMemoryFeedCache();
+          final repo = buildRepository(cache: cache);
+
+          await repo.getRecommendedVideos(userPubkey: 'u', limit: 10);
+          cache.updateVideo(
+            'fresh-first',
+            (video) => video.copyWith(nostrLikeCount: 3),
+          );
+          final readOn = await repo.getRecommendedVideos(
+            userPubkey: 'u',
+            limit: 10,
+            readFirstPageRestInBackground: false,
+          );
+
+          expect(readOn.videos, hasLength(6));
+          expect(requestedLimits[null], equals([10, 10]));
+        },
+      );
+
+      test(
         'the next page leaves out authors blocked since the rest of the page '
         'was read',
         () async {
@@ -2134,7 +2168,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2178,7 +2214,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2254,7 +2292,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2350,7 +2390,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2394,7 +2436,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),
@@ -2450,7 +2494,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostr,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             seenVideoLookup: SeenVideoLookup(
               wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
                   id.startsWith('seen-'),

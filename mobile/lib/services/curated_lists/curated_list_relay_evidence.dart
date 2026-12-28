@@ -407,14 +407,18 @@ class CuratedListRelayEvidence {
     return false;
   }
 
-  bool allows(CuratedList list) {
+  bool allows(CuratedList list, {String? acceptedEventId}) {
     if (!_isCurrentSession()) return false;
     _refreshRetained();
     if (_unknownOwnerEvidence) return false;
     final owner = list.pubkey ?? _currentOwner();
     if (owner == null) return true;
     if (_unknownCoordinates.contains(owner)) return false;
-    return _observed[storageKey(owner, list.id)]?.reconciled ?? true;
+    final record = _observed[storageKey(owner, list.id)];
+    if (record == null || record.reconciled) return true;
+    // A concurrent relay sync may echo the exact event this publication just
+    // sent while waiting behind this mutation's lane to reconcile it.
+    return acceptedEventId != null && record.event?.id == acceptedEventId;
   }
 
   /// Returns only the captured raw source, never an inferred outgoing revision.

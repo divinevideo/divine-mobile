@@ -171,7 +171,6 @@ class _WelcomeView extends ConsumerWidget {
     return BlocConsumer<WelcomeBloc, WelcomeState>(
       listenWhen: (prev, current) =>
           current.status == WelcomeStatus.navigatingToLoginOptions ||
-          current.status == WelcomeStatus.navigatingToNostrLogin ||
           current.status == WelcomeStatus.navigatingToCreateAccount ||
           current.status == WelcomeStatus.navigatingToAccountDeletionRecovery ||
           current.status == WelcomeStatus.error ||
@@ -188,12 +187,8 @@ class _WelcomeView extends ConsumerWidget {
               category: LogCategory.auth,
             );
           case WelcomeStatus.navigatingToLoginOptions:
-          case WelcomeStatus.navigatingToNostrLogin:
-            final route = state.status == WelcomeStatus.navigatingToNostrLogin
-                ? const LoginOptionsRouteData.nostr()
-                : const LoginOptionsRouteData();
             runDetached(
-              route.push<void>(context),
+              const LoginOptionsRouteData().push<void>(context),
               'open sign-in options',
               logName: 'WelcomeScreen',
               category: LogCategory.auth,
@@ -282,7 +277,6 @@ class _WelcomeView extends ConsumerWidget {
                     )
                   : _NewUserLayout(
                       openClassics: openClassics,
-                      showNostrSignIn: state.status != WelcomeStatus.initial,
                       isLoading: isLoading,
                       lastError: lastError,
                       cleanupRequired:
@@ -316,7 +310,6 @@ class _WelcomeView extends ConsumerWidget {
 class _NewUserLayout extends StatelessWidget {
   const _NewUserLayout({
     required this.openClassics,
-    required this.showNostrSignIn,
     required this.isLoading,
     required this.lastError,
     required this.cleanupRequired,
@@ -324,7 +317,6 @@ class _NewUserLayout extends StatelessWidget {
 
   final VoidCallback? openClassics;
   final bool cleanupRequired;
-  final bool showNostrSignIn;
 
   final bool isLoading;
   final String? lastError;
@@ -376,21 +368,6 @@ class _NewUserLayout extends StatelessWidget {
             const SizedBox(height: 12),
           ],
           const SocialSignInButtons(),
-          if (showNostrSignIn) ...[
-            DivineButton(
-              label: context.l10n.authContinueWithNostr,
-              expanded: true,
-              type: .secondary,
-              maxLines: 2,
-              semanticIdentifier: SemanticIds.authContinueWithNostrButton,
-              onPressed: socialSignInBusy
-                  ? null
-                  : () => context.read<WelcomeBloc>().add(
-                      const WelcomeLoginOptionsRequested(nostrOnly: true),
-                    ),
-            ),
-            const SizedBox(height: 12),
-          ],
           DivineButton(
             label: context.l10n.authCreateNewAccount,
             expanded: true,

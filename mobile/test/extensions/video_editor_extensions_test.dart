@@ -1056,6 +1056,113 @@ void main() {
       ]);
     });
 
+    group('an effect a newer build added', () {
+      const fromNewerBuild = {
+        'id': 'effect-new',
+        'custom': {
+          'id': 'divine.fromTheFuture',
+          'params': {'intensity': 0.5, 'sha256': 'abc'},
+        },
+      };
+
+      void storeEffects(List<Object> entries) => when(
+        () => stateManager.activeMeta,
+      ).thenReturn({VideoEditorConstants.effectsStateHistoryKey: entries});
+
+      Object? storedInPlace() =>
+          stateManager.activeMeta[VideoEditorConstants.effectsStateHistoryKey];
+
+      test('stays in its place when another effect changes', () {
+        storeEffects([glitch.toMap(), fromNewerBuild, vhs.toMap()]);
+        final stronger = vhs.withFades(
+          fadeIn: const Duration(seconds: 1),
+          fadeOut: Duration.zero,
+        );
+
+        editor.setVideoEffectEntries([glitch, stronger]);
+
+        expect(
+          capturedHistoryMeta()[VideoEditorConstants.effectsStateHistoryKey],
+          [glitch.toMap(), fromNewerBuild, stronger.toMap()],
+        );
+      });
+
+      test('stays before the effects after it when the one it followed is '
+          'removed', () {
+        storeEffects([glitch.toMap(), fromNewerBuild, vhs.toMap()]);
+
+        editor.removeVideoEffect('glitch');
+
+        expect(
+          capturedHistoryMeta()[VideoEditorConstants.effectsStateHistoryKey],
+          [fromNewerBuild, vhs.toMap()],
+        );
+      });
+
+      test('stays when the last effect this build knows is removed', () {
+        storeEffects([vhs.toMap(), fromNewerBuild]);
+
+        editor.removeVideoEffect('vhs');
+
+        expect(
+          capturedHistoryMeta()[VideoEditorConstants.effectsStateHistoryKey],
+          [fromNewerBuild],
+        );
+      });
+
+      test('stays while another effect is dragged', () {
+        storeEffects([fromNewerBuild, glitch.toMap()]);
+
+        editor.setVideoEffectTimeline(
+          id: 'glitch',
+          startTime: Duration.zero,
+          endTime: const Duration(seconds: 4),
+          skipUpdateHistory: true,
+        );
+
+        expect(storedInPlace(), [
+          fromNewerBuild,
+          glitch
+              .retimed(
+                startTime: Duration.zero,
+                endTime: const Duration(seconds: 4),
+              )
+              .toMap(),
+        ]);
+      });
+
+      test('stays when a Time effect is cut out of another', () {
+        final echo = EditorVideoEffect.of(
+          id: 'echo',
+          type: EditorEffectType.echo,
+          intensity: 0.5,
+          startTime: Duration.zero,
+          endTime: const Duration(seconds: 4),
+        );
+        final timeWarp = EditorVideoEffect.of(
+          id: 'timeWarp',
+          type: EditorEffectType.timeWarp,
+          intensity: 0.5,
+          startTime: const Duration(seconds: 3),
+          endTime: const Duration(seconds: 6),
+        );
+        storeEffects([echo.toMap(), timeWarp.toMap(), fromNewerBuild]);
+
+        editor.separateExclusiveVideoEffects('timeWarp');
+
+        expect(storedInPlace(), [
+          echo
+              .retimed(
+                startTime: Duration.zero,
+                endTime: const Duration(seconds: 3),
+              )
+              .toMap(),
+          timeWarp.toMap(),
+          fromNewerBuild,
+        ]);
+      });
+    });
+
     group('captureOverlaySnapshot', () {
       const echo = EditorVideoEffect.custom(
         id: 'echo-1',

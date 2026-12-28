@@ -1189,6 +1189,38 @@ void main() {
     });
   });
 
+  group('VideoEditorCanvas.handleBodyTap', () {
+    List<VideoEditorMainEvent> eventsOf({
+      bool startWithQuickTools = true,
+      bool isOnLayer = false,
+      bool isWideLandscape = false,
+    }) {
+      final bloc = _SpyVideoEditorMainBloc(
+        startWithQuickTools: startWithQuickTools,
+      );
+      addTearDown(bloc.close);
+      VideoEditorCanvas.handleBodyTap(
+        isOnLayer: isOnLayer,
+        isWideLandscape: isWideLandscape,
+        bloc: bloc,
+      );
+      return bloc.events;
+    }
+
+    test('toggles playback in the start view', () {
+      expect(eventsOf(), [const VideoEditorPlaybackToggleRequested()]);
+    });
+
+    test('leaves playback alone for a tap on a layer', () {
+      expect(eventsOf(isOnLayer: true), isEmpty);
+    });
+
+    test('leaves playback to the timeline while that is open', () {
+      expect(eventsOf(startWithQuickTools: false), isEmpty);
+      expect(eventsOf(isWideLandscape: true), isEmpty);
+    });
+  });
+
   group('VideoEditorCanvas.handleOpenSubEditor', () {
     late _MockProImageEditorState editor;
     late _SpyVideoEditorMainBloc bloc;
@@ -1279,6 +1311,8 @@ class _MockProImageEditorState extends Mock implements ProImageEditorState {
 /// dispatches that don't change the resulting state value (and would
 /// therefore not appear on `bloc.stream`).
 class _SpyVideoEditorMainBloc extends VideoEditorMainBloc {
+  _SpyVideoEditorMainBloc({super.startWithQuickTools});
+
   final List<VideoEditorMainEvent> events = [];
 
   @override

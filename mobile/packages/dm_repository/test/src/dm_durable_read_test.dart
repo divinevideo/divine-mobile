@@ -8,6 +8,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
@@ -162,6 +163,112 @@ void main() {
         },
       );
     }
+
+    group('with more conversations than a marker carries', () {
+      const count = 400;
+      final owner = getPublicKey('1' * 64);
+      // The n-th conversation has the n-th oldest message.
+      final peers = [
+        for (var n = 0; n < count; n++)
+          getPublicKey((n + 1).toRadixString(16).padLeft(64, '0')),
+      ];
+      String tuple(int n) => ([owner, peers[n]]..sort()).join(',');
+
+      late ConversationsDao conversations;
+      late DmSyncState sync;
+      late DmRepository repository;
+      late List<Set<String>> published;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        final db = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(db.close);
+        conversations = db.conversationsDao;
+        sync = DmSyncState(await SharedPreferences.getInstance());
+        published = [];
+        final service = _Service();
+        when(
+          () => service.publishSelfApplicationMarkerDetailed(
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final marker =
+              jsonDecode(call.namedArguments[#content] as String)
+                  as Map<String, dynamic>;
+          published.add((marker['read'] as Map<String, dynamic>).keys.toSet());
+          return SelfApplicationMarkerResult.published;
+        });
+        repository = DmRepository(
+          nostrClient: _Client(),
+          directMessagesDao: db.directMessagesDao,
+          conversationsDao: conversations,
+          userPubkey: owner,
+          signer: LocalNostrSigner('1' * 64),
+          messageService: service,
+          syncState: sync,
+        );
+        addTearDown(repository.stopListening);
+        for (var n = 0; n < count; n++) {
+          await conversations.upsertConversation(
+            id: '$n',
+            participantPubkeys: jsonEncode([owner, peers[n]]),
+            isGroup: false,
+            createdAt: 100,
+            lastMessageTimestamp: 1000 + n,
+            isRead: false,
+            ownerPubkey: owner,
+          );
+        }
+      });
+
+      test('marking them all read, newest first, sends the newest', () async {
+        await repository.markConversationsAsRead([
+          for (var n = count - 1; n >= 0; n--) '$n',
+        ]);
+        await repository.flushPendingReadState();
+
+        final sent = published.last;
+        expect(sent.length, inExclusiveRange(150, count));
+        expect(sent, {
+          for (var n = count - sent.length; n < count; n++) tuple(n),
+        });
+      });
+
+      test(
+        'sends one read here before newer ones only stored as read',
+        () async {
+          for (var n = 0; n < count; n++) {
+            await conversations.markAsRead('$n', ownerPubkey: owner);
+          }
+          await sync.rememberReadCursors(owner, {tuple(0): 1000});
+          await repository.flushPendingReadState();
+
+          final sent = published.last;
+          expect(sent.length, inExclusiveRange(150, count));
+          expect(sent, {
+            tuple(0),
+            for (var n = count - sent.length + 1; n < count; n++) tuple(n),
+          });
+        },
+      );
+
+      test('a room too large for any marker owes no publish', () async {
+        final room = [
+          for (var i = 0; i < 450; i++) i.toRadixString(16).padLeft(64, '0'),
+        ].join(',');
+        await sync.rememberReadCursors(owner, {room: 1000});
+        final owed = await sync.readPublicationSnapshot(owner);
+        expect(owed.revision, greaterThan(0));
+
+        await repository.flushPendingReadState();
+
+        expect(published, isEmpty);
+        final settled = await sync.readPublicationSnapshot(owner);
+        expect(settled.revision, 0);
+      });
+    });
 
     test(
       'owner erasure fences publication waiting for conversation rows',

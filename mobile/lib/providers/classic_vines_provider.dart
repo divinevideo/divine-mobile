@@ -16,9 +16,9 @@ import 'package:openvine/providers/readiness_gate_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
-import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:text_sanitizer/text_sanitizer.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -110,12 +110,7 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
         final existing = state.value!;
         if (existing.videos.isNotEmpty &&
             (adaptive || !existing.containsRecommendations)) {
-          return existing.copyWith(
-            videos: _filterRepositoryVideos(
-              existing.videos,
-              ref.read(videoEventServiceProvider),
-            ),
-          );
+          return existing.copyWith(videos: _filterVideos(existing.videos));
         }
       }
       return const VideoFeedState(videos: [], hasMoreContent: false);
@@ -131,7 +126,6 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
   }) async {
     final generation = _feedGeneration;
     bool isCurrent() => ref.mounted && generation == _feedGeneration;
-    final videoEventService = ref.read(videoEventServiceProvider);
     Object? restError;
     StackTrace? restStackTrace;
 
@@ -153,10 +147,7 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
           if (!isCurrent()) {
             return const HomeFeedResult(videos: [], hasMore: false);
           }
-          final filteredResult = _filterRepositoryResult(
-            result,
-            videoEventService,
-          );
+          final filteredResult = _filterRepositoryResult(result);
 
           if (filteredResult.videos.isNotEmpty ||
               (filteredResult.hasMore ?? false)) {
@@ -276,14 +267,9 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
       category: LogCategory.video,
     );
 
-    final allVideos = videoEventService.discoveryVideos;
+    final allVideos = ref.read(videoEventServiceProvider).discoveryVideos;
     final classicVideos = dedupeByFeedKey(
-      videoEventService.filterVideoList(
-        allVideos
-            .where((v) => v.isOriginalVine)
-            .where((v) => v.isSupportedOnCurrentPlatform)
-            .toList(),
-      ),
+      _filterVideos(allVideos.where((v) => v.isOriginalVine).toList()),
     )..sort((a, b) => (b.originalLoops ?? 0).compareTo(a.originalLoops ?? 0));
 
     // Take top entries then shuffle for variety
@@ -364,7 +350,6 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
     }
 
     final repository = ref.read(videosRepositoryProvider);
-    final videoEventService = ref.read(videoEventServiceProvider);
     final funnelcakeAvailable =
         ref.read(funnelcakeAvailableProvider).value ?? false;
 
@@ -387,7 +372,7 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
         return;
       }
       final filteredVideos = dedupeByFeedKey(
-        _filterRepositoryVideos(page.videos, videoEventService),
+        _filterVideos(page.videos),
         alreadySeen: currentState.videos.map((v) => v.feedDedupKey),
       );
 
@@ -426,12 +411,9 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
     }
   }
 
-  HomeFeedResult _filterRepositoryResult(
-    HomeFeedResult result,
-    VideoEventService videoEventService,
-  ) {
+  HomeFeedResult _filterRepositoryResult(HomeFeedResult result) {
     return HomeFeedResult(
-      videos: _filterRepositoryVideos(result.videos, videoEventService),
+      videos: _filterVideos(result.videos),
       videoListSources: result.videoListSources,
       listOnlyVideoIds: result.listOnlyVideoIds,
       consumedItemCount: result.consumedItemCount,
@@ -442,14 +424,11 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
     );
   }
 
-  List<VideoEvent> _filterRepositoryVideos(
-    List<VideoEvent> videos,
-    VideoEventService videoEventService,
-  ) {
-    return videoEventService.filterVideoList(
-      videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
-    );
-  }
+  List<VideoEvent> _filterVideos(List<VideoEvent> videos) => ref
+      .read(videosRepositoryProvider)
+      .applyContentPreferences(
+        videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
+      );
 }
 
 bool _hideRankedWindow(
@@ -520,22 +499,89 @@ class ClassicViner {
 
   /// Display name carried over from the classic Vine archive.
   ///
-  /// Already well-formed UTF-16: [topClassicViners] only ever copies this from
-  /// [VideoEvent.authorName], and that constructor is the sanitizing display
-  /// boundary. Feeding it from anything else would need its own boundary —
-  /// the viner slider renders this straight into a `Text`, and a lone
-  /// surrogate throws out of Flutter's paragraph builder.
+  /// Already well-formed UTF-16: [topClassicViners] copies this either from
+  /// [VideoEvent.authorName] or through [sanitizeUtf16OrNull] when mapping
+  /// `/api/users/top` rows. The viner slider renders this straight into a
+  /// `Text`, and a lone surrogate throws out of Flutter's paragraph builder.
   final String? authorName;
 
   final String? authorAvatar; // Profile picture URL from API
 }
 
-/// Provider for top classic Viners derived from classic videos
-///
-/// Aggregates videos by pubkey and sorts by total loop count.
-/// Also triggers profile prefetching for Viners without avatars.
+/// Keep the archive request independent of feed updates, including when the
+/// endpoint is unavailable and the carousel is using the feed as a fallback.
+@riverpod
+Future<List<ClassicViner>> rankedClassicViners(Ref ref) async {
+  final isAppReady = ref.watch(appReadyProvider);
+  final funnelcakeAvailable =
+      isAppReady &&
+      ref.watch(
+        funnelcakeAvailableProvider.select(
+          (availability) => availability.value ?? false,
+        ),
+      );
+  ref.watch(blocklistVersionProvider);
+  final blocklist = ref.watch(contentBlocklistRepositoryProvider);
+
+  if (funnelcakeAvailable) {
+    final client = ref.watch(funnelcakeApiClientProvider);
+    if (client.isAvailable) {
+      try {
+        final creators = await client.getTopCreators(
+          platform: 'vine',
+        );
+        if (!ref.mounted) return const [];
+
+        final topViners = creators
+            .where(
+              (c) =>
+                  c.totalLoops > 0 &&
+                  !blocklist.shouldFilterFromFeeds(c.pubkey),
+            )
+            .map(
+              (c) => ClassicViner(
+                pubkey: c.pubkey,
+                totalLoops: c.totalLoops,
+                videoCount: c.videoCount,
+                authorName: sanitizeUtf16OrNull(c.name),
+                authorAvatar: c.picture,
+              ),
+            )
+            .take(20)
+            .toList();
+
+        if (topViners.isNotEmpty) {
+          Log.info(
+            '🎬 TopClassicViners: Loaded ${topViners.length} Viners from /api/users/top',
+            name: 'ClassicVinesProvider',
+            category: LogCategory.video,
+          );
+        }
+        return topViners;
+      } on Object catch (e) {
+        if (!ref.mounted) return const [];
+        Log.warning(
+          '🎬 TopClassicViners: /api/users/top failed, falling back to feed aggregation: $e',
+          name: 'ClassicVinesProvider',
+          category: LogCategory.video,
+        );
+      }
+    }
+  }
+
+  return const [];
+}
+
+/// Prefer the archive-wide ranking and aggregate the visible feed on fallback.
 @riverpod
 Future<List<ClassicViner>> topClassicViners(Ref ref) async {
+  final ranked = await ref.watch(rankedClassicVinersProvider.future);
+  if (!ref.mounted) return const [];
+  if (ranked.isNotEmpty) {
+    _prefetchMissingVinerProfiles(ref, ranked);
+    return ranked;
+  }
+
   final classicVinesAsync = ref.watch(visibleClassicVinesFeedProvider);
 
   // Wait for classic vines to load - check if has value
@@ -590,7 +636,12 @@ Future<List<ClassicViner>> topClassicViners(Ref ref) async {
 
   // Get top 20 Viners
   final topViners = viners.take(20).toList();
+  _prefetchMissingVinerProfiles(ref, topViners);
 
+  return topViners;
+}
+
+void _prefetchMissingVinerProfiles(Ref ref, List<ClassicViner> topViners) {
   // Prefetch profiles for Viners without avatars from REST API
   // This ensures avatar images are available when the slider renders
   final vinersNeedingProfiles = topViners
@@ -613,8 +664,6 @@ Future<List<ClassicViner>> topClassicViners(Ref ref) async {
       );
     }
   }
-
-  return topViners;
 }
 
 /// Helper class for aggregating Viner stats

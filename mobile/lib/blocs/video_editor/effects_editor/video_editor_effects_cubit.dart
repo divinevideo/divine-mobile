@@ -171,6 +171,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         isSettingsOpen: false,
         isPickingFromPicture: false,
         startedPlayback: startedPlayback,
+        switchedOff: const {},
       ),
     );
     unawaited(_refreshBeats());
@@ -250,6 +251,18 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       ])
         key: ?stored[key],
     });
+  }
+
+  /// Takes every committed effect of [type] off the video, or puts them back.
+  ///
+  /// The preview shows it right away; [confirm] removes them for good and
+  /// [cancel] keeps them. Only while the editor adds a new effect (see
+  /// [VideoEditorEffectsState.appliedTypes]).
+  void toggleApplied(EditorEffectType type) {
+    if (!state.isEditing || !state.appliedTypes.contains(type)) return;
+    final switchedOff = {...state.switchedOff};
+    if (!switchedOff.remove(type)) switchedOff.add(type);
+    emit(state.copyWith(switchedOff: Set.unmodifiable(switchedOff)));
   }
 
   /// Makes the picked effect fire on the beat, or play all through its window.
@@ -410,6 +423,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       clearEditingId: true,
       isSettingsOpen: false,
       isPickingFromPicture: false,
+      switchedOff: const {},
     ),
   );
 
@@ -425,7 +439,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// an intro, an outro or one over the whole video is placed as a new one of
   /// that kind would be. A new effect with nothing picked adds nothing, and an
   /// edited one dialed down to no intensity is removed, except an intro or
-  /// outro, whose intensity shapes its look. An effect that reads earlier
+  /// outro, whose intensity shapes its look. So are the effects switched off
+  /// with [toggleApplied]. An effect that reads earlier
   /// frames replaces other such effects in its window (see
   /// [withoutExclusiveOverlaps]); `replaced` names the group whose effects it
   /// replaced, for the UI to explain.
@@ -450,6 +465,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     String? committedId;
     EditorEffectType? used;
     for (final entry in state.applied) {
+      if (state.switchedOff.contains(entry.type)) continue;
       if (entry.id != state.editingId) {
         effects.add(entry);
         continue;
@@ -513,6 +529,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         clearEditingId: true,
         isSettingsOpen: false,
         isPickingFromPicture: false,
+        switchedOff: const {},
         applied: List.unmodifiable(effects),
       ),
     );
@@ -542,6 +559,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         clearEditingId: true,
         isSettingsOpen: false,
         isPickingFromPicture: false,
+        switchedOff: const {},
         applied: effects,
       ),
     );

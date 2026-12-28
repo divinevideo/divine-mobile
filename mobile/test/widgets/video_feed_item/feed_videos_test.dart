@@ -19,6 +19,7 @@ import 'package:likes_repository/likes_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/codec_heavy_surface/codec_heavy_surface_cubit.dart';
 import 'package:openvine/blocs/comments/comments_list/comments_list_bloc.dart';
 import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
@@ -315,6 +316,7 @@ List _buildOverrides({
   CommentsRepository? commentsRepository,
   RepostsRepository? repostsRepository,
   MockAuthService? authService,
+  NostrClient? nostrService,
 }) {
   final commentModeration = _MockCommentModerationRepository();
   when(
@@ -336,6 +338,7 @@ List _buildOverrides({
     ...getStandardTestOverrides(
       mockAuthService: authService ?? createMockAuthService(),
       analyticsService: _NoopAnalyticsService(),
+      mockNostrService: nostrService,
     ),
     seenVideosServiceProvider.overrideWithValue(_NoopSeenVideosService()),
     connectionStatusServiceProvider.overrideWithValue(
@@ -378,6 +381,7 @@ Future<ProviderContainer> _pumpFeedVideos(
   _MockCommentsRepository? commentsRepository,
   _MockRepostsRepository? repostsRepository,
   MockAuthService? authService,
+  NostrClient? nostrService,
   bool isActive = true,
   bool appForeground = true,
   bool releaseNeighboursWhenInactive = false,
@@ -385,6 +389,7 @@ Future<ProviderContainer> _pumpFeedVideos(
   bool isLoadingMore = false,
   Key? feedKey,
   bool replaceInPlaceOnAdvance = false,
+  bool startPaused = false,
   ViewTrafficSource trafficSource = ViewTrafficSource.unknown,
   String? sourceDetail,
   int feedSessionRevision = 0,
@@ -428,6 +433,7 @@ Future<ProviderContainer> _pumpFeedVideos(
         isLoadingMore: isLoadingMore,
         stageStyle: stageStyle,
         replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+        startPaused: startPaused,
         onActiveVideoChanged: onActiveVideoChanged,
       );
     }
@@ -445,6 +451,7 @@ Future<ProviderContainer> _pumpFeedVideos(
       showTopScrim: showTopScrim,
       stageStyle: stageStyle,
       replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+      startPaused: startPaused,
       onActiveVideoChanged: onActiveVideoChanged,
     );
   }
@@ -477,6 +484,7 @@ Future<ProviderContainer> _pumpFeedVideos(
             commentsRepository: commentsRepository,
             repostsRepository: repostsRepository,
             authService: authService,
+            nostrService: nostrService,
           ),
           ...additionalOverrides,
         ].cast(),
@@ -2984,12 +2992,14 @@ void main() {
       Future<InfiniteVideoFeedState> pumpSeries(
         WidgetTester tester,
         List<VideoEvent> episodes,
-        VideoPlaybackStatusCubit playback,
-      ) async {
+        VideoPlaybackStatusCubit playback, {
+        bool startPaused = false,
+      }) async {
         await _pumpFeedVideos(
           tester,
           videos: episodes,
           replaceInPlaceOnAdvance: true,
+          startPaused: startPaused,
           videoPlaybackStatusCubit: playback,
           feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
             ..stub(const FeedAutoAdvanceState(enabled: true)),
@@ -3026,6 +3036,30 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(seconds: 4));
       });
+
+      for (final (startPaused, landsOn) in [(false, 1), (true, 0)]) {
+        testWidgets('a failed episode lands on $landsOn with startPaused '
+            '$startPaused', (tester) async {
+          final first = _makeVideo();
+          final last = _makeVideo(id: 'b' * 64);
+          final playback = VideoPlaybackStatusCubit();
+          addTearDown(playback.close);
+          final feed = await pumpSeries(
+            tester,
+            [first, last],
+            playback,
+            startPaused: startPaused,
+          );
+
+          playback.report(first.id, PlaybackStatus.generic);
+          await tester.pump();
+          await tester.pump();
+
+          expect(feed.currentIndex, landsOn);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(seconds: 4));
+        });
+      }
 
       testWidgets('stays on the current error when every episode failed', (
         tester,
@@ -3369,6 +3403,81 @@ void main() {
     });
   });
 
+  group('interaction counts', () {
+    VideoInteractionsState counts(WidgetTester tester) => tester
+        .element(find.byType(VideoOverlayActions))
+        .read<VideoInteractionsBloc>()
+        .state;
+
+    testWidgets('of a mounted video follow stats that arrive late', (
+      tester,
+    ) async {
+      final video = _makeVideo().copyWith(
+        nostrLikeCount: 0,
+        nostrCommentCount: 0,
+        nostrRepostCount: 0,
+      );
+      final videos = ValueNotifier<List<VideoEvent>>([video]);
+      addTearDown(videos.dispose);
+      await _pumpFeedVideos(
+        tester,
+        videos: videos.value,
+        videosListenable: videos,
+      );
+      expect(counts(tester).likeCount, equals(0));
+
+      videos.value = [
+        video.copyWith(
+          nostrLikeCount: 12,
+          nostrCommentCount: 4,
+          nostrRepostCount: 2,
+        ),
+      ];
+      await tester.pump();
+      await tester.pump();
+
+      expect(counts(tester).likeCount, equals(12));
+      expect(counts(tester).commentCount, equals(4));
+      expect(counts(tester).repostCount, equals(2));
+    });
+
+    testWidgets('are fetched again once relays reconnect', (tester) async {
+      var connectedRelays = 0;
+      final statuses =
+          StreamController<Map<String, RelayConnectionStatus>>.broadcast();
+      addTearDown(statuses.close);
+      final nostr = createMockNostrService();
+      when(() => nostr.connectedRelayCount).thenAnswer((_) => connectedRelays);
+      when(() => nostr.relayStatusStream).thenAnswer((_) => statuses.stream);
+      final likes = _MockLikesRepository()..stubAll();
+      when(
+        () => likes.getLikeCount(
+          any(),
+          addressableId: any(named: 'addressableId'),
+        ),
+      ).thenAnswer((_) async => connectedRelays == 0 ? null : 6);
+      await _pumpFeedVideos(
+        tester,
+        videos: [_makeVideo()],
+        likesRepository: likes,
+        nostrService: nostr,
+      );
+      expect(counts(tester).likeCount, isNull);
+
+      connectedRelays = 1;
+      statuses.add({
+        'wss://relay.test': const RelayConnectionStatus(
+          url: 'wss://relay.test',
+          state: RelayState.connected,
+        ),
+      });
+      await tester.pump();
+      await tester.pump();
+
+      expect(counts(tester).likeCount, equals(6));
+    });
+  });
+
   group('playback length cap', () {
     testWidgets('caps InfiniteVideoFeed playback at the feed cap', (
       tester,
@@ -3455,6 +3564,93 @@ void main() {
       await tester.pump();
 
       expect(analytics.events, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('records no depth for the videos Auto passes on its way back '
+        'to the first', (tester) async {
+      final analytics = RecordingConsumptionAnalytics();
+      addTearDown(analytics.dispose);
+      final videos = [
+        for (final digit in ['a', 'b', 'c']) _makeVideo(id: digit * 64),
+      ];
+      final activeIndexes = <int>[];
+      await _pumpFeedVideos(
+        tester,
+        videos: videos,
+        feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+          ..stub(const FeedAutoAdvanceState(enabled: true)),
+        onActiveVideoChanged: (_, index) => activeIndexes.add(index),
+        additionalOverrides: [
+          consumptionAnalyticsTrackerProvider.overrideWithValue(
+            ConsumptionAnalyticsTracker(analytics: () => analytics),
+          ),
+        ],
+      );
+      await tester.pump();
+      final feed = tester.widget<InfiniteVideoFeed>(
+        find.byType(InfiniteVideoFeed),
+      );
+
+      for (var index = 0; index < videos.length; index++) {
+        feed.onVideoLoopCompleted!(index);
+        await tester.pump();
+        for (var frame = 0; frame < 60; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      expect(activeIndexes, equals([1, 2, 1, 0]));
+      expect(analytics.events, isEmpty);
+
+      // Control: a swipe after the wrap still counts.
+      feed.onActiveVideoChanged!(videos[1], 1);
+      await tester.pump();
+      expect(analytics.events.single.parameters['depth'], equals(2));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('records depth for a swipe that interrupts an Auto move', (
+      tester,
+    ) async {
+      final analytics = RecordingConsumptionAnalytics();
+      addTearDown(analytics.dispose);
+      await _pumpFeedVideos(
+        tester,
+        videos: [
+          for (final digit in ['a', 'b', 'c']) _makeVideo(id: digit * 64),
+        ],
+        feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+          ..stub(const FeedAutoAdvanceState(enabled: true)),
+        additionalOverrides: [
+          consumptionAnalyticsTrackerProvider.overrideWithValue(
+            ConsumptionAnalyticsTracker(analytics: () => analytics),
+          ),
+        ],
+      );
+      await tester.pump();
+      final feed = tester.state<InfiniteVideoFeedState>(
+        find.byType(InfiniteVideoFeed),
+      );
+
+      feed.widget.onVideoLoopCompleted!(0);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 64));
+      expect(feed.pagePositionListenable.value, inExclusiveRange(0, 0.5));
+
+      final pageView = find.byType(PageView).first;
+      await tester.timedDrag(
+        pageView,
+        Offset(0, -tester.getSize(pageView).height * 0.8),
+        const Duration(milliseconds: 200),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(feed.currentIndex, equals(1));
+      expect(analytics.events.single.parameters['depth'], equals(2));
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 4));
     });

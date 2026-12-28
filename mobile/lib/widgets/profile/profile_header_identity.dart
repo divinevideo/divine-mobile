@@ -102,7 +102,10 @@ class _ProfileNameAndBio extends StatelessWidget {
             ],
           ),
         ),
-        _VerifiedAccountsBlock(isOwnProfile: isOwnProfile),
+        _VerifiedAccountsBlock(
+          isOwnProfile: isOwnProfile,
+          isVanished: isVanished,
+        ),
       ],
     );
   }
@@ -157,12 +160,56 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
         );
     final showCheckmark =
         !isVanished && shouldShowSpecialProfileCheckmark(userIdHex);
+    final verifiedClaims = isVanished
+        ? const <IdentityClaim>[]
+        : _readVerifiedClaims(context, isOwnProfile: isOwnProfile);
+    final isOwnActiveSupporter =
+        isOwnProfile &&
+        context.select<SupporterCubit?, bool>(
+          (cubit) => cubit?.state.isSupporter ?? false,
+        );
+    final isPublicSupporter = context.select<PublicSupporterCubit?, bool>(
+      (cubit) => cubit?.state ?? false,
+    );
+    final ownConfirmationAccess =
+        isOwnProfile && !isVanished && verifiedClaims.isNotEmpty
+        ? ref.watch(ownConfirmationAccessProvider).value
+        : null;
+    // The public verifier can confirm a creator who does not show a
+    // Supporter halo. For our own profile the signed access check wins.
+    final verifiedAccess = isOwnProfile
+        ? context.select<MyProfileBloc?, bool>(
+            (bloc) => switch (bloc?.state) {
+              MyProfileLoading(:final isConfirmed) ||
+              MyProfileLoaded(:final isConfirmed) ||
+              MyProfileUpdated(:final isConfirmed) => isConfirmed,
+              _ => false,
+            },
+          )
+        : context.select<OtherProfileBloc?, bool>(
+            (bloc) => switch (bloc?.state) {
+              OtherProfileLoading(:final isConfirmed) ||
+              OtherProfileLoaded(:final isConfirmed) => isConfirmed,
+              _ => false,
+            },
+          );
+    final hasConfirmationAccess = isOwnProfile
+        ? switch (ownConfirmationAccess) {
+            ConfirmationAccess.has => true,
+            ConfirmationAccess.hasNot => false,
+            ConfirmationAccess.unknown ||
+            null => isOwnActiveSupporter || isPublicSupporter || verifiedAccess,
+          }
+        : isPublicSupporter || verifiedAccess;
+    final isConfirmedProfile =
+        !isVanished && verifiedClaims.isNotEmpty && hasConfirmationAccess;
     // The beta chit yields to both the checkmark and the OG Viner chit, so a
     // name never carries two of them. Team members can also be eligible beta
     // testers, so checkmark precedence is still required.
     final isOgBetaTester =
         !isVanished &&
         !isOgViner &&
+        !isConfirmedProfile &&
         !showCheckmark &&
         (ref.watch(ogDivinerEligibilityProvider(userIdHex)).value ?? false);
     final name = isVanished
@@ -202,7 +249,12 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
             showProfileBadges: false,
           );
 
-    if (!isOgViner && !isOgBetaTester && !showCheckmark) return name;
+    if (!isConfirmedProfile &&
+        !isOgViner &&
+        !isOgBetaTester &&
+        !showCheckmark) {
+      return name;
+    }
 
     // Names are a single line. The badge's tap box is taller than that line,
     // so it hangs over the gap above and the username below rather than
@@ -217,6 +269,17 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(child: name),
+          if (isConfirmedProfile)
+            _ProfileConfirmedCheckmarkButton(
+              claims: verifiedClaims,
+              isOwnProfile: isOwnProfile,
+              showGetConfirmationCta:
+                  !isOwnProfile &&
+                  ref.watch(
+                    isFeatureEnabledProvider(FeatureFlag.confirmationSignIn),
+                  ) &&
+                  ref.watch(supporterStoreBillingAvailableProvider),
+            ),
           if (showCheckmark)
             const _ProfileHeaderBadgeExplanationButton(
               type: ProfileBadgeExplanationType.profileCheckmark,
@@ -339,6 +402,71 @@ const double _profileHeaderBadgeDiameter = 22;
 
 /// Padding between the checkmark glyph and the edge of its filled circle.
 const double _checkmarkRing = 4;
+
+/// Clickable Confirmed checkmark in the header name row that opens the
+/// confirmation detail sheet listing verified external accounts.
+class _ProfileConfirmedCheckmarkButton extends StatelessWidget {
+  const _ProfileConfirmedCheckmarkButton({
+    required this.claims,
+    required this.isOwnProfile,
+    required this.showGetConfirmationCta,
+  });
+  final bool isOwnProfile;
+  final bool showGetConfirmationCta;
+
+  final List<IdentityClaim> claims;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Semantics(
+      label: l10n.profileConfirmedBadgeTitle,
+      hint: l10n.profileConfirmedBadgeSemanticHint,
+      button: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkResponse(
+          onTap: () {
+            final router = showGetConfirmationCta
+                ? GoRouter.maybeOf(context)
+                : null;
+            unawaited(
+              showProfileConfirmationSheet(
+                context,
+                claims: claims,
+                isOwnProfile: isOwnProfile,
+                onGetConfirmation: router == null
+                    ? null
+                    : () => _runProfileDetached(
+                        _awaitProfileResult(
+                          router.push<Object?>(
+                            const VerifyConfirmationRouteData().location,
+                          ),
+                        ),
+                        'open confirmation purchase screen',
+                      ),
+              ),
+            );
+          },
+          child: Tooltip(
+            message: l10n.profileConfirmedBadgeTitle,
+            excludeFromSemantics: true,
+            child: const SizedBox.square(
+              dimension: _nameBadgeTapTarget,
+              child: Center(
+                child: ExcludeSemantics(
+                  child: ConfirmedProfileCheckmark(
+                    size: _profileHeaderBadgeDiameter,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// A profile badge in the header name row, tappable for its explainer.
 ///
@@ -516,15 +644,19 @@ class _ProfileBadgesRow extends StatelessWidget {
 }
 
 class _VerifiedAccountsBlock extends StatelessWidget {
-  const _VerifiedAccountsBlock({required this.isOwnProfile});
+  const _VerifiedAccountsBlock({
+    required this.isOwnProfile,
+    this.isVanished = false,
+  });
 
   final bool isOwnProfile;
+  final bool isVanished;
 
   @override
   Widget build(BuildContext context) {
-    final claims = isOwnProfile
-        ? _readMyClaims(context)
-        : _readOtherClaims(context);
+    final claims = isVanished
+        ? const <IdentityClaim>[]
+        : _readVerifiedClaims(context, isOwnProfile: isOwnProfile);
     return _ProfileHeaderReveal(
       child: claims.isEmpty
           ? null
@@ -534,35 +666,43 @@ class _VerifiedAccountsBlock extends StatelessWidget {
                 claims: claims,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 center: true,
+                showHeading: true,
               ),
             ),
     );
   }
+}
 
-  static List<IdentityClaim> _readMyClaims(BuildContext context) {
-    try {
-      return context.select<MyProfileBloc, List<IdentityClaim>>((bloc) {
-        final state = bloc.state;
-        if (state is MyProfileLoaded) return state.verifiedClaims;
-        if (state is MyProfileUpdated) return state.verifiedClaims;
-        if (state is MyProfileLoading) return state.verifiedClaims;
-        return const [];
-      });
-    } on ProviderNotFoundException {
+List<IdentityClaim> _readVerifiedClaims(
+  BuildContext context, {
+  required bool isOwnProfile,
+}) {
+  return isOwnProfile ? _readMyClaims(context) : _readOtherClaims(context);
+}
+
+List<IdentityClaim> _readMyClaims(BuildContext context) {
+  try {
+    return context.select<MyProfileBloc, List<IdentityClaim>>((bloc) {
+      final state = bloc.state;
+      if (state is MyProfileLoaded) return state.verifiedClaims;
+      if (state is MyProfileUpdated) return state.verifiedClaims;
+      if (state is MyProfileLoading) return state.verifiedClaims;
       return const [];
-    }
+    });
+  } on ProviderNotFoundException {
+    return const [];
   }
+}
 
-  static List<IdentityClaim> _readOtherClaims(BuildContext context) {
-    try {
-      return context.select<OtherProfileBloc, List<IdentityClaim>>((bloc) {
-        final state = bloc.state;
-        if (state is OtherProfileLoaded) return state.verifiedClaims;
-        if (state is OtherProfileLoading) return state.verifiedClaims;
-        return const [];
-      });
-    } on ProviderNotFoundException {
+List<IdentityClaim> _readOtherClaims(BuildContext context) {
+  try {
+    return context.select<OtherProfileBloc, List<IdentityClaim>>((bloc) {
+      final state = bloc.state;
+      if (state is OtherProfileLoaded) return state.verifiedClaims;
+      if (state is OtherProfileLoading) return state.verifiedClaims;
       return const [];
-    }
+    });
+  } on ProviderNotFoundException {
+    return const [];
   }
 }

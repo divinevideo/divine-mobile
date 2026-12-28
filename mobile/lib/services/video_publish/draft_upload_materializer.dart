@@ -13,7 +13,8 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
-import 'package:upload_repository/upload_repository.dart' show PendingUpload;
+import 'package:upload_repository/upload_repository.dart'
+    show PendingUpload, UploadStorageUnavailableException;
 
 /// A draft resolved down to one uploadable file plus its probed metadata.
 ///
@@ -40,13 +41,14 @@ class DraftUploadMaterializer {
 
   /// Resolves [draft] to one uploadable file.
   ///
-  /// [pendingUploads] is used only to spare in-use merge renders when reaping
-  /// stale ones from the temp directory.
+  /// [unfinishedUploads] reads the unfinished uploads of every account. It is
+  /// used only to spare in-use merge renders when reaping stale ones from the
+  /// temp directory.
   ///
   /// Throws [StateError] if a stop-motion clip cannot be assembled.
   Future<MaterializedDraftUpload> materialize({
     required DivineVideoDraft draft,
-    required List<PendingUpload> pendingUploads,
+    required Future<List<PendingUpload>> Function() unfinishedUploads,
     Duration? videoDuration,
   }) async {
     Log.info(
@@ -106,7 +108,7 @@ class DraftUploadMaterializer {
       }
 
       final tempDir = await getTemporaryDirectory();
-      TempRenderJanitor.deleteStaleMergedUploadRenders(tempDir, pendingUploads);
+      await _deleteStaleMergedRenders(tempDir, unfinishedUploads);
       final mergedPath = path.join(
         tempDir.path,
         'merged_${DateTime.now().microsecondsSinceEpoch}.mp4',
@@ -133,6 +135,7 @@ class DraftUploadMaterializer {
           // loudness ceiling too (#10252).
           maxLoudness: VideoEditorConstants.maxExportLoudness,
         ),
+        purpose: .joinForUpload,
       );
       Log.info(
         '✅ Video merge completed: $mergedPath',
@@ -199,5 +202,25 @@ class DraftUploadMaterializer {
             ?render.materialized.video?.file?.path,
       },
     );
+  }
+
+  Future<void> _deleteStaleMergedRenders(
+    Directory tempDir,
+    Future<List<PendingUpload>> Function() unfinishedUploads,
+  ) async {
+    try {
+      TempRenderJanitor.deleteStaleMergedUploadRenders(
+        tempDir,
+        await unfinishedUploads(),
+      );
+    } on UploadStorageUnavailableException catch (error) {
+      // Any of these renders may be the video of an unfinished upload, so they
+      // all stay until a later merge can check.
+      Log.warning(
+        'Keeping stale merge renders: $error',
+        name: 'DraftUploadMaterializer',
+        category: LogCategory.video,
+      );
+    }
   }
 }

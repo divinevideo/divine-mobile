@@ -196,6 +196,69 @@ void main() {
         expect(cubit.state.slots[2].isNew, isTrue);
       });
 
+      test('marks the episode just left as watched immediately before watch '
+          'history flushes', () {
+        final cubit = buildCubit(['ep-1', 'ep-2', 'ep-3', 'ep-4']);
+        addTearDown(cubit.close);
+        final videos = [
+          _episode('ep-1'),
+          _episode('ep-2'),
+          _episode('ep-3'),
+          _episode('ep-4'),
+        ];
+
+        cubit.playerChanged(series: series, videos: videos, currentIndex: 0);
+        expect(
+          [for (final slot in cubit.state.slots) slot.progress],
+          equals([
+            SeriesEpisodeProgress.playing,
+            SeriesEpisodeProgress.unwatched,
+            SeriesEpisodeProgress.unwatched,
+            SeriesEpisodeProgress.unwatched,
+          ]),
+        );
+
+        // Skipping to episode 2 marks episode 1 watched immediately, even
+        // though lastSeenAt has not been updated by the outgoing page yet.
+        cubit.playerChanged(series: series, videos: videos, currentIndex: 1);
+        expect(
+          [for (final slot in cubit.state.slots) slot.progress],
+          equals([
+            SeriesEpisodeProgress.watched,
+            SeriesEpisodeProgress.playing,
+            SeriesEpisodeProgress.unwatched,
+            SeriesEpisodeProgress.unwatched,
+          ]),
+        );
+
+        // Skipping to episode 4 marks episode 2 watched without marking
+        // skipped-over episode 3 watched.
+        cubit.playerChanged(series: series, videos: videos, currentIndex: 3);
+        expect(
+          [for (final slot in cubit.state.slots) slot.progress],
+          equals([
+            SeriesEpisodeProgress.watched,
+            SeriesEpisodeProgress.watched,
+            SeriesEpisodeProgress.unwatched,
+            SeriesEpisodeProgress.playing,
+          ]),
+        );
+      });
+
+      test('preserves watched episodes in the session when dismissing the '
+          'start nudge', () {
+        final cubit = buildCubit(['ep-1', 'ep-2', 'ep-3']);
+        addTearDown(cubit.close);
+        final videos = [_episode('ep-1'), _episode('ep-2'), _episode('ep-3')];
+
+        cubit.playerChanged(series: series, videos: videos, currentIndex: 0);
+        cubit.dismissStartNudge();
+        cubit.playerChanged(series: series, videos: videos, currentIndex: 1);
+
+        expect(cubit.state.slots[0].progress, SeriesEpisodeProgress.watched);
+        expect(cubit.state.slots[1].progress, SeriesEpisodeProgress.playing);
+      });
+
       test('dates an edited episode by when it first came out', () {
         lastSeen = {'ep-1-event': _at(_visit)};
         final cubit = buildCubit(['ep-1', 'ep-2']);

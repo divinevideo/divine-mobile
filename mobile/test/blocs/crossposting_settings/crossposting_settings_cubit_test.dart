@@ -1280,6 +1280,36 @@ void main() {
         expect(cubit.reportedErrors, isEmpty);
       });
 
+      test('ignores connect and setMode for a disabled platform', () async {
+        when(() => repository.loadSettings()).thenAnswer(
+          (_) async => const [
+            CrosspostingPlatformSettings(
+              platform: CrosspostingPlatform.youtube,
+              enabled: false,
+              supportsAutomatic: true,
+              mode: CrosspostingMode.disabled,
+            ),
+          ],
+        );
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        await cubit.connect(CrosspostingPlatform.youtube);
+        await cubit.setMode(
+          CrosspostingPlatform.youtube,
+          CrosspostingMode.manual,
+        );
+
+        verifyNever(
+          () => repository.startConnection(
+            any(),
+            returnUrl: any(named: 'returnUrl'),
+          ),
+        );
+        verifyNever(() => repository.setMode(any(), any()));
+      });
+
       test('closing during mode save prevents post-await emission', () async {
         final saveStarted = Completer<void>();
         final saved = Completer<void>();

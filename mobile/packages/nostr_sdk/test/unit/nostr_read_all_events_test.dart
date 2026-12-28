@@ -803,6 +803,24 @@ void main() {
     });
 
     group("when a relay does not take a page's REQ", () {
+      test(
+        'an empty answer can hide a relay that never took the request',
+        () async {
+          final [held] = await eventsAt([101]);
+          await addStore('wss://empty.example', []);
+          (await addStore('wss://missed.example', [
+            held,
+          ])).failsReqWrites.add(1);
+
+          final result = await nostr.readAllEvents(_textNotes());
+
+          expect(result.events, isEmpty);
+          expect(result.isComplete, isTrue);
+          expect(result.missedReadableRelay, isTrue);
+          expect(result.pages, 1);
+        },
+      );
+
       test('stops incomplete when that relay sent the page before it '
           'events', () async {
         final capped = await eventsAt([

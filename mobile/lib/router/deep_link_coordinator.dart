@@ -172,7 +172,31 @@ class DeepLinkCoordinator {
     }
   }
 
+  /// Whether the current page outlasts startup, so a page pushed onto it does
+  /// too.
+  ///
+  /// The router has no page before it is mounted, and the welcome page shown
+  /// while the account is restored is replaced afterwards, taking anything
+  /// pushed onto it along. A restore through a remote signer (Keycast without
+  /// a local key, bunker, Amber) passes through authenticating. So does a
+  /// sign-in the person is in the middle of, whose page must stay: leaving the
+  /// signer-app page cancels the sign-in.
+  bool get _hasLastingPage {
+    final pages = _router.routerDelegate.currentConfiguration;
+    if (pages.isEmpty) return false;
+    return switch (_authService.authState) {
+      AuthState.checking => false,
+      AuthState.authenticating =>
+        pages.matches.length > 1 || pages.uri.path != RoutePaths.welcome,
+      _ => true,
+    };
+  }
+
   void _push(String location, {Object? extra}) {
+    if (!_hasLastingPage) {
+      _router.go(location, extra: extra);
+      return;
+    }
     // A push future is the eventual pop result; keep listening and log errors.
     unawaited(
       _router.push<void>(location, extra: extra).catchError((

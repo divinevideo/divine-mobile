@@ -84,7 +84,12 @@ class ClassicsPlaybackPage extends ConsumerWidget {
           feedback: adaptive ? analytics.recommendationFeedback : null,
           privacyChanges: adaptive ? analytics.privacyChanges : null,
           removedVideoIds: repository.removedVideoIds,
-          filter: repository.applyContentPreferences,
+          // Dropping a video found gone, at or before the one playing, would
+          // restart the players.
+          filter: (videos) => repository.applyContentPreferences(
+            videos,
+            includeUnavailable: true,
+          ),
         );
         // A queue re-created after eligibility ended starts on the archive.
         if (adaptive && !isAdaptiveAllowed()) session.revokePersonalization();

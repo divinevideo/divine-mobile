@@ -43,6 +43,7 @@ class SafetySettingsScreen extends ConsumerWidget {
     final divineHostFilterService = ref.watch(divineHostFilterServiceProvider);
     final moderationLabelService = ref.watch(moderationLabelServiceProvider);
     final followRepository = ref.watch(followRepositoryProvider);
+    final claimantRules = ref.watch(badgeClaimantRulesProvider);
     final contentBlocklistRepository = ref.watch(
       contentBlocklistRepositoryProvider,
     );
@@ -64,6 +65,7 @@ class SafetySettingsScreen extends ConsumerWidget {
         provenanceFilterService,
         moderationLabelService,
         followRepository,
+        claimantRules,
         contentBlocklistRepository,
         isAdultContentLocked,
         dmVideoBlurPreferenceService,
@@ -77,6 +79,7 @@ class SafetySettingsScreen extends ConsumerWidget {
           provenanceFilterService: provenanceFilterService,
           moderationLabelService: moderationLabelService,
           followRepository: followRepository,
+          claimantRules: claimantRules,
           contentBlocklistRepository: contentBlocklistRepository,
           isAdultContentLocked: isAdultContentLocked,
           dmVideoBlurPreferenceService: dmVideoBlurPreferenceService,
@@ -157,6 +160,7 @@ class SafetySettingsView extends StatelessWidget {
                         context.l10n.safetySettingsBlockedUsers,
                       ),
                     ),
+                    const _BadgeRuleSection(),
                     const _BlockedUsersSection(),
                   ],
                 );
@@ -259,11 +263,6 @@ class _AccountStatusTryAgain extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(start: 40),
       child: DivineButton(
         label: label,
-        // Repeats the visible label because a DivineButton, at any size, only
-        // reports a button role and an enabled state when it is given one.
-        // Here, without it, the label and tap also merge into the list item
-        // around the 18+ row.
-        semanticLabel: label,
         type: DivineButtonType.link,
         size: DivineButtonSize.small,
         isLoading: isCheckingAccountStatus,
@@ -536,6 +535,83 @@ class _AddLabelerSheetState extends State<_AddLabelerSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BadgeRuleSection extends StatelessWidget {
+  const _BadgeRuleSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final rules = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.badgeRules,
+    );
+    if (rules.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            crossAxisAlignment: .stretch,
+            spacing: 4,
+            children: [
+              Text(
+                context.l10n.badgeAutoBlockTitle,
+                style: VineTheme.titleMediumFont(
+                  color: context.vineColors.onSurface,
+                ),
+              ),
+              Text(
+                context.l10n.badgeAutoBlockHelp,
+                style: VineTheme.bodyMediumFont(
+                  color: context.vineColors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        for (final badge in rules)
+          ListTile(
+            title: Text(
+              badge.identifier,
+              style: VineTheme.bodyLargeFont(
+                color: context.vineColors.primaryText,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              NostrKeyUtils.npubOrHex(badge.pubkey),
+              style: VineTheme.bodySmallFont(
+                color: context.vineColors.onSurfaceVariant,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: DivineButton(
+              label: context.l10n.badgesActionRemove,
+              semanticLabel:
+                  '${context.l10n.badgesActionRemove}, ${badge.identifier}',
+              type: .secondary,
+              size: .small,
+              onPressed: () async {
+                final stopped = await context
+                    .read<SafetySettingsCubit>()
+                    .stopBadgeRule(badge);
+                if (!stopped && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    DivineSnackbarContainer.snackBar(
+                      context.l10n.commonSomethingWentWrong,
+                      error: true,
+                    ),
+                  );
+                }
+              },
+            ),
+          ),
+      ],
     );
   }
 }

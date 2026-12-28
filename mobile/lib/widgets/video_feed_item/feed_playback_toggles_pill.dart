@@ -30,16 +30,12 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
   const FeedPlaybackTogglesPill({
     super.key,
     this.onAutoAdvanceToggled,
-    this.onInteraction,
     this.allowAutoAdvanceWithReducedMotion = false,
   });
 
   /// Whether to offer the Auto toggle under reduced motion. Pass `true` only
   /// where Auto cuts to the next video instead of animating a page swipe.
   final bool allowAutoAdvanceWithReducedMotion;
-
-  /// Reports an explicit activation of any of the toggles.
-  final VoidCallback? onInteraction;
 
   /// Called after auto-advance is turned on so the host surface can dismiss.
   /// Turning it off leaves the top-bar popover open for other settings.
@@ -64,21 +60,17 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
             _PlaybackModeToggle(
               foregroundColor: chromeForeground,
               onAutoAdvanceToggled: onAutoAdvanceToggled,
-              onInteraction: onInteraction,
               allowAutoAdvanceWithReducedMotion:
                   allowAutoAdvanceWithReducedMotion,
             ),
             _AudioToggle(
               foregroundColor: chromeForeground,
-              onInteraction: onInteraction,
             ),
             _CaptionsToggle(
               foregroundColor: chromeForeground,
-              onInteraction: onInteraction,
             ),
             _ReactionsToggle(
               foregroundColor: chromeForeground,
-              onInteraction: onInteraction,
             ),
           ],
         ),
@@ -95,13 +87,9 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
 /// media: an on toggle has a green icon and a white label.
 class FeedPlaybackToggleBar extends StatelessWidget {
   const FeedPlaybackToggleBar({
-    this.onInteraction,
     this.onAutoAdvanceToggled,
     super.key,
   });
-
-  /// See [FeedPlaybackTogglesPill.onInteraction].
-  final VoidCallback? onInteraction;
 
   /// See [FeedPlaybackTogglesPill.onAutoAdvanceToggled].
   final VoidCallback? onAutoAdvanceToggled;
@@ -117,7 +105,6 @@ class FeedPlaybackToggleBar extends StatelessWidget {
           child: _PlaybackModeToggle(
             foregroundColor: VineTheme.onSurfaceVariant,
             onAutoAdvanceToggled: onAutoAdvanceToggled,
-            onInteraction: onInteraction,
             allowAutoAdvanceWithReducedMotion: false,
             label: l10n.desktopToggleAutoAdvance,
           ),
@@ -125,21 +112,18 @@ class FeedPlaybackToggleBar extends StatelessWidget {
         Flexible(
           child: _AudioToggle(
             foregroundColor: VineTheme.onSurfaceVariant,
-            onInteraction: onInteraction,
             label: l10n.menuBarMute,
           ),
         ),
         Flexible(
           child: _CaptionsToggle(
             foregroundColor: VineTheme.onSurfaceVariant,
-            onInteraction: onInteraction,
             label: l10n.videoEditorCaptionsLabel,
           ),
         ),
         Flexible(
           child: _ReactionsToggle(
             foregroundColor: VineTheme.onSurfaceVariant,
-            onInteraction: onInteraction,
             label: l10n.desktopToggleReactions,
           ),
         ),
@@ -169,7 +153,6 @@ Color _toggleIconColor({
 class _PlaybackModeToggle extends StatelessWidget {
   const _PlaybackModeToggle({
     required this.foregroundColor,
-    required this.onInteraction,
     required this.allowAutoAdvanceWithReducedMotion,
     this.onAutoAdvanceToggled,
     this.label,
@@ -180,7 +163,6 @@ class _PlaybackModeToggle extends StatelessWidget {
   final String? label;
 
   final Color foregroundColor;
-  final VoidCallback? onInteraction;
   final VoidCallback? onAutoAdvanceToggled;
   final bool allowAutoAdvanceWithReducedMotion;
 
@@ -204,7 +186,6 @@ class _PlaybackModeToggle extends StatelessWidget {
               ? context.l10n.videoActionDisableAutoAdvance
               : context.l10n.videoActionEnableAutoAdvance,
           onTap: () {
-            onInteraction?.call();
             cubit.toggle();
             if (!cubit.state.isEffectivelyActive) {
               cubit.clearPendingPaginationAdvance();
@@ -262,15 +243,12 @@ class _PlaybackModeToggle extends StatelessWidget {
 class _AudioToggle extends StatelessWidget {
   const _AudioToggle({
     required this.foregroundColor,
-    required this.onInteraction,
     this.label,
   });
 
   /// Shown under the icon in the bar over the desktop stage; null in the
   /// pill.
   final String? label;
-
-  final VoidCallback? onInteraction;
 
   final Color foregroundColor;
 
@@ -285,7 +263,6 @@ class _AudioToggle extends StatelessWidget {
           ? context.l10n.videoPlayerUnmute
           : context.l10n.videoPlayerMute,
       onTap: () {
-        onInteraction?.call();
         context.read<VideoVolumeCubit>().onPlaybackVolumeChanged(
           isMuted ? 1 : 0,
         );
@@ -317,15 +294,12 @@ class _AudioToggle extends StatelessWidget {
 class _CaptionsToggle extends ConsumerWidget {
   const _CaptionsToggle({
     required this.foregroundColor,
-    required this.onInteraction,
     this.label,
   });
 
   /// Shown under the icon in the bar over the desktop stage; null in the
   /// pill.
   final String? label;
-
-  final VoidCallback? onInteraction;
 
   final Color foregroundColor;
 
@@ -339,7 +313,6 @@ class _CaptionsToggle extends ConsumerWidget {
           ? context.l10n.videoSettingsCaptionsDisable
           : context.l10n.videoSettingsCaptionsEnable,
       onTap: () {
-        onInteraction?.call();
         runDetached(
           ref.read(subtitleVisibilityProvider.notifier).setEnabled(!enabled),
           'persist global captions preference',
@@ -374,15 +347,12 @@ class _CaptionsToggle extends ConsumerWidget {
 class _ReactionsToggle extends StatelessWidget {
   const _ReactionsToggle({
     required this.foregroundColor,
-    required this.onInteraction,
     this.label,
   });
 
   /// Shown under the icon in the bar over the desktop stage; null in the
   /// pill.
   final String? label;
-
-  final VoidCallback? onInteraction;
 
   final Color foregroundColor;
 
@@ -402,7 +372,6 @@ class _ReactionsToggle extends StatelessWidget {
               ? context.l10n.videoSettingsReactionsDisable
               : context.l10n.videoSettingsReactionsEnable,
           onTap: () {
-            onInteraction?.call();
             toggleFeedReactions(context, cubit);
           },
           child: DivineIcon(

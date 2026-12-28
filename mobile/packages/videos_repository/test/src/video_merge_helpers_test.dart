@@ -193,6 +193,87 @@ void main() {
     });
   });
 
+  group('laterProofSummary', () {
+    ProofVerificationSummary answer(String status, {DateTime? checkedAt}) =>
+        ProofVerificationSummary(
+          status: status,
+          version: 1,
+          checkedAt: checkedAt,
+        );
+    final earlier = DateTime.utc(2026, 12);
+    final later = DateTime.utc(2026, 12, 2);
+
+    /// [expected] whichever order the two answers are met in.
+    void expectEitherOrder(
+      ProofVerificationSummary a,
+      ProofVerificationSummary b,
+      ProofVerificationSummary expected,
+    ) {
+      expect(laterProofSummary(a, b), same(expected));
+      expect(laterProofSummary(b, a), same(expected));
+    }
+
+    test('keeps either answer alone', () {
+      final verified = answer('verified');
+
+      expect(laterProofSummary(verified, null), same(verified));
+      expect(laterProofSummary(null, verified), same(verified));
+      expect(laterProofSummary(null, null), isNull);
+    });
+
+    test('prefers a verdict to none, however old', () {
+      final verified = answer('verified', checkedAt: earlier);
+
+      expectEitherOrder(
+        verified,
+        answer('present', checkedAt: later),
+        verified,
+      );
+    });
+
+    test('prefers the later check between two verdicts', () {
+      final rejected = answer('invalid', checkedAt: later);
+
+      expectEitherOrder(
+        answer('verified', checkedAt: earlier),
+        rejected,
+        rejected,
+      );
+    });
+
+    test('prefers a rejection to an acceptance checked at the same time', () {
+      final rejected = answer('invalid', checkedAt: earlier);
+
+      expectEitherOrder(
+        answer('verified', checkedAt: earlier),
+        rejected,
+        rejected,
+      );
+    });
+
+    test('prefers a rejection to an acceptance when either is undated', () {
+      final rejected = answer('invalid');
+
+      expectEitherOrder(
+        answer('verified', checkedAt: later),
+        rejected,
+        rejected,
+      );
+    });
+
+    test('keeps the undated rejection of two', () {
+      final undated = answer('invalid');
+
+      expectEitherOrder(answer('invalid', checkedAt: later), undated, undated);
+    });
+
+    test('keeps the dated acceptance of two', () {
+      final dated = answer('verified', checkedAt: earlier);
+
+      expectEitherOrder(answer('verified'), dated, dated);
+    });
+  });
+
   group('mergeArchiveAnswer', () {
     VideoEvent copy({
       String id = 'event',
@@ -254,6 +335,57 @@ void main() {
         mergeArchiveAnswer(copy(), matched).contentWarningLabels,
         isEmpty,
       );
+    });
+  });
+
+  group('hasSameMedia', () {
+    VideoEvent video({String? sha256, String? videoUrl}) => VideoEvent(
+      id: 'event',
+      pubkey: 'author',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.utc(2025, 9, 9),
+      sha256: sha256,
+      videoUrl: videoUrl,
+    );
+
+    test('goes by the digest when the video has one', () {
+      final edit = video(sha256: 'file', videoUrl: 'https://a.example/1.mp4');
+
+      expect(
+        hasSameMedia(
+          edit,
+          video(sha256: 'file', videoUrl: 'https://b.example/2.mp4'),
+        ),
+        isTrue,
+      );
+      expect(
+        hasSameMedia(
+          edit,
+          video(sha256: 'other', videoUrl: 'https://a.example/1.mp4'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('goes by the URL when the video has no digest', () {
+      final legacy = video(videoUrl: 'https://a.example/1.mp4');
+
+      expect(
+        hasSameMedia(
+          legacy,
+          video(sha256: 'file', videoUrl: 'https://a.example/1.mp4'),
+        ),
+        isTrue,
+      );
+      expect(
+        hasSameMedia(legacy, video(videoUrl: 'https://a.example/2.mp4')),
+        isFalse,
+      );
+    });
+
+    test('does not match two videos that name no file', () {
+      expect(hasSameMedia(video(), video()), isFalse);
     });
   });
 
@@ -346,6 +478,28 @@ void main() {
       expect(merged.countsAsArchiveVine, isTrue);
     });
 
+    test('keeps "could not check" with the event it was said of', () {
+      final existing = video(
+        id: 'old',
+        createdAt: 1000,
+      ).copyWith(sha256: 'a' * 64, isArchiveVerificationUnknown: true);
+
+      expect(
+        mergeRepublishedVideo(
+          existing,
+          video(id: 'new', createdAt: 2000).copyWith(sha256: existing.sha256),
+        ).isArchiveVerificationUnknown,
+        isFalse,
+      );
+      expect(
+        mergeRepublishedVideo(
+          existing,
+          existing.copyWith(isArchiveVerificationUnknown: false),
+        ).isArchiveVerificationUnknown,
+        isTrue,
+      );
+    });
+
     test('does not carry archive verification to a different digest', () {
       final existing = video(id: 'old', createdAt: 1000).copyWith(
         sha256: 'a' * 64,
@@ -430,6 +584,17 @@ void main() {
           isNull,
         );
       });
+    });
+
+    test('newestRevisionAfter finds the newest that is newer, or none', () {
+      final shown = video(id: 'shown', createdAt: 2000);
+      final older = video(id: 'older', createdAt: 1000);
+      final edit = video(id: 'edit', createdAt: 3000);
+      final latest = video(id: 'latest', createdAt: 4000);
+
+      expect(newestRevisionAfter(shown, [older, shown]), isNull);
+      expect(newestRevisionAfter(shown, [edit, latest, older]), latest);
+      expect(newestRevisionAfter(shown, [older, latest, edit]), latest);
     });
 
     test('keeps a like count the republished copy already has', () {

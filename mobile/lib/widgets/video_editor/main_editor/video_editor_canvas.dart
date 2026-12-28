@@ -67,6 +67,7 @@ import 'package:openvine/services/video_editor/stop_motion_audio_preview.dart';
 import 'package:openvine/services/video_editor/stop_motion_preview_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_ducking.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
+import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/decoded_image_cache.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -87,10 +88,12 @@ import 'package:openvine/widgets/video_editor/main_editor/interactive_card_safe_
 import 'package:openvine/widgets/video_editor/main_editor/playhead_interpolator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/stop_motion_playback_clock.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_mask_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_cut_area_overlay.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_feed_preview_overlay.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_layer_remove_pull.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_setup_loading_indicator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap_hint.dart';
@@ -244,6 +247,30 @@ class VideoEditorCanvas extends StatelessWidget {
     if (subEditorType != null) {
       bloc.add(VideoEditorMainOpenSubEditor(subEditorType));
     }
+  }
+
+  /// Plays or pauses the video for a tap on it in the start view, which has no
+  /// playback controls of its own.
+  ///
+  /// pro_image_editor reports every tap on the canvas, also one on a text or
+  /// sticker, which already opens that for editing: [isOnLayer] tells them
+  /// apart.
+  @visibleForTesting
+  static void handleBodyTap({
+    required bool isOnLayer,
+    required bool isWideLandscape,
+    required VideoEditorMainBloc bloc,
+  }) {
+    final state = bloc.state;
+    if (isOnLayer ||
+        isWideLandscape ||
+        !state.isQuickEdit ||
+        state.isSubEditorOpen ||
+        state.isCanvasFullscreen ||
+        state.isFinishing) {
+      return;
+    }
+    bloc.add(const VideoEditorPlaybackToggleRequested());
   }
 
   /// The history pro_image_editor starts from.
@@ -702,7 +729,7 @@ class _CanvasBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: .only(top: MediaQuery.viewPaddingOf(context).top),
+      padding: .only(top: VideoEditorCanvasInset.of(context)),
       child: _CanvasFitter(
         builder: (bodySize, renderSize) =>
             _VideoEditor(renderSize: renderSize, bodySize: bodySize),
@@ -759,6 +786,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Claimed by [_beginClipLoad] so a superseded `setClips` cannot publish its
   /// stale readiness in [_endClipLoad].
   int _clipLoadGeneration = 0;
+
+  /// Whether the latest clip load failed, which leaves the player with nothing
+  /// to play until the clips are loaded again.
+  bool _hasClipLoadFailed = false;
+
+  /// Whether playback starts once the clip load in progress succeeds. Asked for
+  /// by [_reloadFailedPlayerAndPlay], and handed on to a newer load when an
+  /// edit supersedes that one.
+  bool _playsAfterClipLoad = false;
   DivineVideoPlayerController? _videoPlayer;
   StreamSubscription<DivineVideoPlayerState>? _videoPlayerSubscription;
 
@@ -830,6 +866,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Tracks whether pointer was over remove area in the previous frame.
   /// Used to deduplicate haptic feedback so it only fires once on entry.
   bool _wasOverRemoveArea = false;
+
+  /// Whether the current press started on a layer, or on the video while a
+  /// layer was selected, which the tap then deselects.
+  bool _isPressOnLayer = false;
 
   /// Tracks last playback state to detect changes.
   bool _lastIsPlaying = false;
@@ -1431,11 +1471,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       .whereType<String>()
       .toList();
 
-  void _setPlayerReady(bool isReady) {
+  void _setPlayerReady(bool isReady, {bool hasLoadFailed = false}) {
     if (!mounted) return;
+    _hasClipLoadFailed = hasLoadFailed;
     _isPlayerReadyNotifier.value = isReady;
     context.read<VideoEditorMainBloc>().add(
-      VideoEditorPlayerReady(isReady: isReady),
+      VideoEditorPlayerReady(isReady: isReady, hasLoadFailed: hasLoadFailed),
     );
   }
 
@@ -1460,8 +1501,11 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     )) {
       return;
     }
-    _setPlayerReady(isReady);
+    _setPlayerReady(isReady, hasLoadFailed: !isReady);
     _reportClipLoad(isReady: isReady);
+    final plays = isReady && _playsAfterClipLoad;
+    _playsAfterClipLoad = false;
+    if (plays) _playReloadedClips();
   }
 
   /// Tells the editor's readiness trace how a clip load ended, until that
@@ -1592,11 +1636,23 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     await player.play();
   }
 
+  /// Forgets what the press was on once pro_image_editor has reported the tap,
+  /// which it does after the next frame too.
+  void _onPressEnded(PointerEvent _) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _isPressOnLayer = false;
+    });
+  }
+
   /// Handles playback toggle requests from BLoC.
   void _onPlaybackToggleRequested() {
     if (!_mayStartPlayback) return;
     if (_usesStopMotionClock) {
       _toggleStopMotionPlayback();
+      return;
+    }
+    if (_hasPlayerFailed) {
+      _runDetached(_reloadFailedPlayerAndPlay(), 'reload the failed player');
       return;
     }
     if (!_canUseVideoPlayerForUserAction('playback toggle')) return;
@@ -1620,6 +1676,109 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         _runDetached(player.play(), 'resume playback');
       }
     }
+  }
+
+  /// Whether the player cannot play until its clips are loaded again: it broke
+  /// down after loading them, or could not load them at all.
+  ///
+  /// A load in progress is neither, even while the player still reports the
+  /// error that load is about to clear.
+  bool get _hasPlayerFailed =>
+      _hasClipLoadFailed ||
+      (_isPlayerReadyNotifier.value && (_videoPlayer?.state.hasError ?? false));
+
+  /// Loads the clips into the failed player again where the playhead stands,
+  /// and plays.
+  ///
+  /// `play()` alone does nothing on a player in its error state, so without
+  /// this Play stayed dead until an edit happened to reload the clips (#12709).
+  ///
+  /// The player itself is kept, as an edit keeps it: an edit made during this
+  /// reload still finds a player to go to, and the preview keeps its texture.
+  Future<void> _reloadFailedPlayerAndPlay() async {
+    final clips = context.read<ClipEditorBloc>().state.clips;
+    if (clips.isEmpty) return;
+    final player = _videoPlayer;
+    // A scrub on the failed player moved the playhead, but no report took its
+    // position to the bloc.
+    final position =
+        _pendingSeekTarget ??
+        context.read<VideoEditorMainBloc>().state.currentPosition;
+    Log.info(
+      'Play found a failed player (${player?.state.errorCode}): '
+      'reloading its clips',
+      name: 'VideoEditorCanvas',
+      category: LogCategory.video,
+    );
+
+    // A seek the failed player never answered must not hold the reloaded one.
+    _seekEpoch++;
+    _pendingSeekPosition = null;
+    _pendingSeekPlayTime = null;
+    _isSeeking = false;
+    _pendingSeekTarget = position;
+    // From here on the player counts as loading rather than failed, so a
+    // second quick tap on Play is ignored.
+    final generation = _beginClipLoad();
+    _playsAfterClipLoad = true;
+
+    if (player == null || !player.isInitialized) {
+      // The native player was never created, so there is none to load into.
+      await _initializePlayer(clips, startPosition: position);
+      return;
+    }
+
+    _isSeeking = true;
+    final ownerEpoch = _seekEpoch;
+    var holdsSeek = true;
+    void releaseSeek() {
+      if (!holdsSeek) return;
+      holdsSeek = false;
+      if (_seekEpoch == ownerEpoch) _isSeeking = false;
+    }
+
+    try {
+      late final bool loaded;
+      try {
+        loaded = await _setClipsSafely(player, [
+          ..._composition.buildPlayerClips(clips),
+        ], startPosition: _composition.timelineToPlayer(position));
+      } catch (_) {
+        _endClipLoad(generation, isReady: false);
+        rethrow;
+      }
+      if (!mounted || !identical(_videoPlayer, player)) return;
+      if (loaded &&
+          _videoPlayerSubscription == null &&
+          VideoEditorCanvas.shouldPublishClipLoad(
+            generation: generation,
+            currentGeneration: _clipLoadGeneration,
+          )) {
+        // Its first load failed, which ended the setup there.
+        await _finishPlayerSetup(
+          player,
+          clips,
+          generation: generation,
+          onBeforeReady: releaseSeek,
+        );
+      } else {
+        releaseSeek();
+        _endClipLoad(generation, isReady: loaded);
+      }
+    } finally {
+      releaseSeek();
+    }
+  }
+
+  /// Plays what [_reloadFailedPlayerAndPlay] asked for, unless something paused
+  /// the editor while the clips were loading.
+  void _playReloadedClips() {
+    if (!mounted || !_mayStartPlayback) return;
+    if (context.read<VideoEditorMainBloc>().state.isExternalPauseRequested) {
+      return;
+    }
+    final player = _videoPlayer;
+    if (player != null) _runDetached(player.play(), 'play reloaded clips');
   }
 
   /// Handles external pause requests from BLoC.
@@ -2309,19 +2468,43 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     DivineVideoPlayerController? player,
     List<VideoClip> clips, {
     Duration? startPosition,
+    List<DivineVideoClip>? editorClips,
+    VoidCallback? onBeforeReady,
   }) async {
+    late final bool loaded;
     try {
-      final loaded = await _setClipsSafely(
+      loaded = await _setClipsSafely(
         player,
         clips,
         startPosition: startPosition,
       );
-      _endClipLoad(generation, isReady: loaded);
-      return loaded;
     } catch (_) {
       _endClipLoad(generation, isReady: false);
       rethrow;
     }
+    final isCurrent =
+        loaded &&
+        player != null &&
+        mounted &&
+        identical(_videoPlayer, player) &&
+        VideoEditorCanvas.shouldPublishClipLoad(
+          generation: generation,
+          currentGeneration: _clipLoadGeneration,
+        );
+    if (mounted && isCurrent && _videoPlayerSubscription == null) {
+      // An edit succeeded after the player's first load failed, which cut
+      // setup short before looping, state listening, or audio sync ran.
+      await _finishPlayerSetup(
+        player,
+        editorClips ?? context.read<ClipEditorBloc>().state.clips,
+        generation: generation,
+        onBeforeReady: onBeforeReady,
+      );
+    } else {
+      if (isCurrent) onBeforeReady?.call();
+      _endClipLoad(generation, isReady: loaded);
+    }
+    return loaded;
   }
 
   /// Initializes (or reinitializes) the native video player with [clips].
@@ -2400,21 +2583,55 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     }
 
     if (clips.isEmpty) return;
+    await _finishPlayerSetup(player, clips, generation: generation);
+  }
+
+  /// Readies [player] once its first [clips] have loaded, and follows it from
+  /// then on.
+  Future<void> _finishPlayerSetup(
+    DivineVideoPlayerController player,
+    List<DivineVideoClip> clips, {
+    required int generation,
+    VoidCallback? onBeforeReady,
+  }) async {
+    bool isCurrent() =>
+        mounted &&
+        identical(_videoPlayer, player) &&
+        VideoEditorCanvas.shouldPublishClipLoad(
+          generation: generation,
+          currentGeneration: _clipLoadGeneration,
+        );
+
+    if (!isCurrent()) return;
+    try {
+      await player.setLooping(looping: true);
+      if (!isCurrent()) return;
+      // A player rebuilt under the voice-over recorder must come up silent too.
+      if (_isVoiceOverPreview) {
+        await player.setVolume(0);
+        if (!isCurrent()) return;
+      }
+    } catch (_) {
+      _endClipLoad(generation, isReady: false);
+      rethrow;
+    }
+
     _composition.ensureSeamsRendered(clips);
     _composition.ensureSpeedClipsRendered(clips);
-    await player.setLooping(looping: true);
-    if (!mounted || !identical(_videoPlayer, player)) return;
-    // A player rebuilt under the voice-over recorder must come up silent too.
-    if (_isVoiceOverPreview) {
-      await player.setVolume(0);
-      if (!mounted || !identical(_videoPlayer, player)) return;
-    }
+
+    // Attach the state listener before publishing readiness or starting
+    // playback so no immediate report is missed.
+    _videoPlayerSubscription ??= player.stateStream.listen(
+      _onPlayerStateChanged,
+    );
+
+    // Release any caller-held seek guard before marking the player ready so a
+    // seek arriving while audio tracks sync does not queue behind a guard that
+    // never drains it.
+    onBeforeReady?.call();
 
     _endClipLoad(generation, isReady: true);
     InterruptedRenderMonitor.noteEditorPhase('playerReady');
-
-    // Setup state stream listener
-    _videoPlayerSubscription = player.stateStream.listen(_onPlayerStateChanged);
 
     // Initialize audio if selected
     await _syncAudioTracks();
@@ -2435,6 +2652,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// dispose so the canvas drops to its thumbnail placeholder, and the player
   /// is rebuilt via [_initializePlayer] when the editor regains focus.
   Future<void> _releasePlayer() async {
+    _playsAfterClipLoad = false;
     final player = _videoPlayer;
     if (player == null) return;
     // Claim ownership immediately so a concurrent init / dispose sees null and
@@ -4068,24 +4286,33 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             final generation = _beginClipLoad();
             _isSeeking = true;
             final ownerEpoch = _seekEpoch;
+            var holdsSeek = true;
+            void releaseSeek() {
+              if (!holdsSeek) return;
+              holdsSeek = false;
+              if (_seekEpoch == ownerEpoch) {
+                _isSeeking = false;
+              }
+            }
 
             try {
-              final loaded = await _setClipsForGeneration(
+              await _setClipsForGeneration(
                 generation,
                 _videoPlayer,
                 [..._composition.buildPlayerClips(state.clips)],
                 startPosition: _composition.timelineToPlayer(currentPosition),
+                editorClips: state.clips,
+                onBeforeReady: () {
+                  if (mounted && _seekEpoch == ownerEpoch) {
+                    _lastReportedPosition = currentPosition;
+                    _pendingSeekTarget = currentPosition;
+                    _setLayerPlayTime(currentPosition);
+                  }
+                  releaseSeek();
+                },
               );
-              if (!loaded) return;
-
-              if (!mounted) return;
-              _lastReportedPosition = currentPosition;
-              _pendingSeekTarget = currentPosition;
-              _setLayerPlayTime(currentPosition);
             } finally {
-              if (_seekEpoch == ownerEpoch) {
-                _isSeeking = false;
-              }
+              releaseSeek();
             }
           },
         ),
@@ -4157,29 +4384,38 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             // release even if setClips throws.
             _isSeeking = true;
             final ownerEpoch = _seekEpoch;
+            var holdsSeek = true;
+            void releaseSeek() {
+              if (!holdsSeek) return;
+              holdsSeek = false;
+              if (_seekEpoch == ownerEpoch) {
+                _isSeeking = false;
+              }
+            }
 
             try {
-              final loaded = await _setClipsForGeneration(
+              await _setClipsForGeneration(
                 generation,
                 _videoPlayer,
                 [..._composition.buildPlayerClips(state.clips)],
                 startPosition: _composition.timelineToPlayer(startPosition),
+                editorClips: state.clips,
+                onBeforeReady: () {
+                  if (mounted && _seekEpoch == ownerEpoch) {
+                    _lastReportedPosition = startPosition;
+                    _pendingSeekTarget = startPosition;
+                    VideoEditorCanvas.syncPositionAfterTrimRelease(
+                      mainBloc: bloc,
+                      proVideoController: _proVideoController,
+                      startPosition: startPosition,
+                      trimEndAlreadyDispatched: trimEndPosition != null,
+                    );
+                  }
+                  releaseSeek();
+                },
               );
-              if (!loaded) return;
-              if (mounted) {
-                VideoEditorCanvas.syncPositionAfterTrimRelease(
-                  mainBloc: bloc,
-                  proVideoController: _proVideoController,
-                  startPosition: startPosition,
-                  trimEndAlreadyDispatched: trimEndPosition != null,
-                );
-              }
             } finally {
-              _lastReportedPosition = startPosition;
-              _pendingSeekTarget = startPosition;
-              if (_seekEpoch == ownerEpoch) {
-                _isSeeking = false;
-              }
+              releaseSeek();
             }
           },
         ),
@@ -4258,6 +4494,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
           key: scope.editorKey,
           configs: ProImageEditorConfigs(
             heroTag: _heroTag,
+            layerInteraction: LayerInteractionConfigs(
+              widgets: LayerInteractionWidgets(
+                layerBuilder: (_, layer, child) =>
+                    VideoEditorLayerRemovePull(layer: layer, child: child),
+              ),
+            ),
             theme: Theme.of(context),
             stateHistory: StateHistoryConfigs(
               initStateHistory: _initStateHistory,
@@ -4405,6 +4647,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               ),
             ),
             helperLines: HelperLineConfigs(
+              // Lets a layer go again. Without it a slow drag past another
+              // layer snaps back to the same line over and over.
+              enableSmartAlignment: true,
+              canSnapAt: (position) => !scope.isOverRemoveArea(position),
               style: HelperLineStyle(
                 // 1.25 is the pro_image_editor default; we divide by fittedBoxScale
                 // to compensate for the FittedBox transformation.
@@ -4522,6 +4768,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 }
               },
               onDone: _handleDone,
+              onLayerTapDown: (_) => _isPressOnLayer = true,
+              onTap: () => VideoEditorCanvas.handleBodyTap(
+                isOnLayer: _isPressOnLayer,
+                isWideLandscape: context.adaptiveLayout.isWideLandscape,
+                bloc: bloc,
+              ),
               onImportHistoryStart: (state, import) {
                 Log.debug(
                   '🎬 Importing history started',
@@ -4586,8 +4838,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   name: 'VideoEditorCanvas',
                   category: LogCategory.video,
                 );
-                bloc.add(const VideoEditorLayerInteractionStarted());
                 _selectedLayer = scope.editor?.selectedLayer;
+                // A drag on the video itself moves nothing.
+                if (!_isLayerBeingTransformed) return;
+                bloc.add(const VideoEditorLayerInteractionStarted());
               },
               onScaleUpdate: (details) {
                 if (!_isLayerBeingTransformed) return;
@@ -4776,7 +5030,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
     return RepositoryProvider<DetachedClipSpeedBodies>.value(
       value: _detachedSpeedBodies,
-      child: editor,
+      child: Listener(
+        onPointerDown: (_) {
+          // The layers get the press before this does.
+          if (scope.editor?.hasSelectedLayers ?? false) _isPressOnLayer = true;
+        },
+        onPointerUp: _onPressEnded,
+        onPointerCancel: _onPressEnded,
+        child: editor,
+      ),
     );
   }
 }

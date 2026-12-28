@@ -1,0 +1,149 @@
+# ABOUTME: Saves the main-branch caches Mobile CI restores, now that Mobile CI no longer runs on push.
+# ABOUTME: Runs when a lockfile changes on main, weekly, and on demand; every key matches mobile_ci.yaml.
+
+name: Mobile CI Cache Warm
+
+# Pull requests and merge-queue runs can only restore caches saved on main;
+# their own saves are scoped to their ref (#7197). Mobile CI's push-to-main
+# runs used to save them, but every commit now reaches main through the merge
+# queue, whose run is that commit's verdict. This workflow keeps the caches
+# alive without running the whole suite a second time per merge.
+#
+# Each step below mirrors the Mobile CI step whose cache it fills: the same
+# runner label, Flutter version and channel, cache path and key. A mismatch
+# is a silent miss in every later run, so change both files together.
+on:
+  push:
+    branches: [main]
+    paths:
+      - mobile/pubspec.lock
+      - mobile/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved
+      - mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+      # The Flutter version and every cache key live in Mobile CI.
+      - .github/workflows/mobile_ci.yaml
+      - .github/workflows/mobile_ci_cache_warm.yaml
+  # Runs the jobs on a change to this file so it is exercised before merge.
+  # Nothing is saved from a pull request; see the save conditions below.
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/mobile_ci_cache_warm.yaml
+  # GitHub evicts a cache unused for seven days, and the CocoaPods spec index
+  # is only useful while it is recent.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer lockfile supersedes the one an older run is warming.
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Warm Linux caches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile/
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Setup Flutter
+        # Saves the Flutter SDK and pub cache on main when this lockfile's key
+        # is new.
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: "stable"
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Restore dart hook downloads
+        id: dart-hooks
+        uses: actions/cache/restore@v6
+        with:
+          path: mobile/.dart_tool/hooks_runner/shared
+          key: ${{ runner.os }}-dart-hooks-${{ hashFiles('mobile/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-dart-hooks-
+      - name: Warm sqlite3mc native assets
+        run: bash scripts/ci/warmup_sqlite3mc.sh
+      - name: Save dart hook downloads
+        if: >-
+          ${{ github.ref == 'refs/heads/main'
+          && steps.dart-hooks.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: mobile/.dart_tool/hooks_runner/shared
+          key: ${{ steps.dart-hooks.outputs.cache-primary-key }}
+
+  ios:
+    name: Warm iOS caches
+    # Generating the project resolves the Swift packages and installs the
+    # pods, which is all these two caches need. Compiling the Runner target,
+    # which would also fill the macOS dart-hooks cache, costs about half an
+    # hour of a macOS runner; that cache falls back to its newest copy through
+    # restore-keys, and iOS Native Tests retries a failed hook download.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile/
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Verify iOS SDK
+        run: |
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $sdk"
+          [[ "$sdk" == 27.* ]]
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Restore Swift package downloads
+        # No restore-keys, for the reason given in mobile_ci.yaml: Xcode never
+        # prunes this directory, so seeding a new key from an old one carries
+        # every past version forward.
+        id: swift-packages
+        uses: actions/cache/restore@v6
+        with:
+          path: mobile/build/ios/SourcePackages
+          key: ${{ runner.os }}-xcode-27-swift-packages-${{ hashFiles('mobile/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved', 'mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Generate the iOS project and install pods
+        id: generate
+        run: |
+          flutter build ios --config-only --simulator
+          ruby scripts/ensure_ios_swift_package_floor.rb \
+            'ios/Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage/Package.swift'
+      - name: Save Swift package downloads
+        if: >-
+          ${{ github.ref == 'refs/heads/main'
+          && steps.swift-packages.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: mobile/build/ios/SourcePackages
+          key: ${{ steps.swift-packages.outputs.cache-primary-key }}
+      - name: Keep the CocoaPods spec index for later runs
+        # iOS Native Tests falls back to this index when its own CocoaPods CDN
+        # lookup fails, and restores the newest copy.
+        run: |
+          if [ ! -d "${HOME}/.cocoapods/repos/trunk" ]; then
+            echo "::warning::No CocoaPods spec index to keep; later runs keep the previous one"
+            exit 0
+          fi
+          rm -rf "${HOME}/cocoapods-trunk-fallback"
+          cp -R "${HOME}/.cocoapods/repos/trunk" "${HOME}/cocoapods-trunk-fallback"
+      - name: Save the CocoaPods spec index
+        if: ${{ github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/cocoapods-trunk-fallback
+          key: ${{ runner.os }}-cocoapods-trunk-${{ github.run_id }}-${{ github.run_attempt }}

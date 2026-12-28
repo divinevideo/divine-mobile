@@ -31,6 +31,7 @@ import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/services/auth_service.dart'
     show AuthService, AuthState;
 import 'package:openvine/services/classics_warmup.dart';
@@ -42,6 +43,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/feed_bloc_test_helper.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockBadgeNostrClient extends Mock implements NostrClient {}
 
@@ -319,7 +321,10 @@ void main() {
           (n) => createTestVideo((n + 10).toRadixString(16).padLeft(64, '0')),
         );
         when(
-          () => mockVideosRepository.applyContentPreferences(any()),
+          () => mockVideosRepository.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
         ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
         final session = ClassicFeedSession(
           loadPage: (_) async => HomeFeedResult(
@@ -357,8 +362,12 @@ void main() {
       final removed = StreamController<String>.broadcast(sync: true);
       addTearDown(removed.close);
       final video = createTestVideo('1' * 64);
-      when(() => mockVideosRepository.applyContentPreferences(any()))
-          .thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
+      when(
+        () => mockVideosRepository.applyContentPreferences(
+          any(),
+          includeUnavailable: any(named: 'includeUnavailable'),
+        ),
+      ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
       final session = ClassicFeedSession(
         removedVideoIds: removed.stream,
         loadPage: (_) async => HomeFeedResult(
@@ -380,6 +389,134 @@ void main() {
       expect(session.state.videos, isEmpty);
       expect(bloc.state.videos, isEmpty);
       expect(bloc.state.currentIndex, 0);
+    });
+
+    group('For You creator preferences', () {
+      test('reduces repeat appearances without hiding the creator', () async {
+        final viewer = testPubkeyFromSeed(1);
+        final creator = testPubkeyFromSeed(2);
+        final otherCreator = testPubkeyFromSeed(3);
+        SharedPreferences.setMockInitialValues({
+          'for_you_show_less:$viewer': [creator],
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final videos = [
+          for (var i = 1; i <= 6; i++)
+            createTestVideo(
+              i.toString() * 64,
+              pubkey: i == 2 || i == 5 ? otherCreator : creator,
+            ),
+        ];
+        when(
+          () => mockVideosRepository.getRecommendedVideos(
+            userPubkey: viewer,
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            skipCache: any(named: 'skipCache'),
+            revalidate: any(named: 'revalidate'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(
+            videos: videos,
+            hasMore: true,
+            paginationCursor: 'p2',
+          ),
+        );
+        final next = [
+          createTestVideo('7' * 64, pubkey: creator),
+          createTestVideo('8' * 64, pubkey: creator),
+        ];
+        when(
+          () => mockVideosRepository.getRecommendedVideos(
+            userPubkey: viewer,
+            cursor: 'p2',
+            skipCache: any(named: 'skipCache'),
+            revalidate: any(named: 'revalidate'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(
+            videos: [videos.first, ...next],
+            hasMore: false,
+          ),
+        );
+        final bloc = VideoFeedBloc(
+          videosRepository: mockVideosRepository,
+          followRepository: mockFollowRepository,
+          curatedListRepository: mockCuratedListRepository,
+          userPubkey: viewer,
+          sharedPreferences: prefs,
+        );
+        addTearDown(bloc.close);
+        final loaded = bloc.stream.firstWhere(
+          (s) =>
+              s.status == VideoFeedStatus.success ||
+              s.status == VideoFeedStatus.failure,
+        );
+        bloc.add(const VideoFeedStarted());
+        expect((await loaded).videos, [
+          videos[0],
+          videos[1],
+          videos[4],
+          videos[5],
+        ]);
+        final prefix = bloc.state.videos;
+        bloc.add(const VideoFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(bloc.state.videos, [...prefix, next.first]);
+        expect(bloc.state.hasMore, isFalse);
+      });
+
+      test('leaves the Following feed as it is', () async {
+        final viewer = testPubkeyFromSeed(1);
+        final creator = testPubkeyFromSeed(2);
+        SharedPreferences.setMockInitialValues({
+          ForYouCreatorPreferences.storageKey(viewer): [creator],
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final videos = [
+          for (var i = 1; i <= 4; i++)
+            createTestVideo(
+              i.toString() * 64,
+              pubkey: creator,
+              createdAt: 1000 - i,
+            ),
+        ];
+        when(() => mockFollowRepository.followingPubkeys).thenReturn([creator]);
+        when(
+          () => mockVideosRepository.getHomeFeedVideos(
+            authors: any(named: 'authors'),
+            videoRefs: any(named: 'videoRefs'),
+            userPubkey: any(named: 'userPubkey'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer(
+          (call) async => switch (call.namedArguments[#cursor]) {
+            null => HomeFeedResult(
+              videos: videos.sublist(0, 2),
+              hasMore: true,
+              paginationCursor: 'page-2',
+            ),
+            _ => HomeFeedResult(videos: videos.sublist(2), hasMore: false),
+          },
+        );
+        final bloc = VideoFeedBloc(
+          videosRepository: mockVideosRepository,
+          followRepository: mockFollowRepository,
+          curatedListRepository: mockCuratedListRepository,
+          userPubkey: viewer,
+          sharedPreferences: prefs,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoFeedStarted(mode: FeedMode.following));
+        await pumpEventQueue();
+        expect(bloc.state.videos, videos.sublist(0, 2));
+
+        bloc.add(const VideoFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(bloc.state.videos, videos);
+      });
     });
 
     group('New feed creator limit', () {
@@ -447,6 +584,102 @@ void main() {
         expect(bloc.state.hasMore, isFalse);
         expect(bloc.state.isLoadingMore, isFalse);
       });
+
+      test(
+        'stops when a duplicate-only walk returns to an earlier cursor',
+        () async {
+          final shown = createTestVideo('1' * 64);
+          final requests = <String>[];
+          when(
+            () => mockVideosRepository.getNewVideos(
+              cursor: any(named: 'cursor'),
+              until: any(named: 'until'),
+              skipCache: any(named: 'skipCache'),
+              revalidate: any(named: 'revalidate'),
+            ),
+          ).thenAnswer((call) async {
+            final cursor = call.namedArguments[#cursor] as String?;
+            if (cursor != null) requests.add(cursor);
+            // Leave a finite exit even if a cycle goes undetected.
+            return HomeFeedResult(
+              videos: [shown],
+              hasMore: requests.length < 3,
+              paginationCursor: cursor == 'second' ? 'third' : 'second',
+            );
+          });
+          final bloc = createBloc();
+          addTearDown(bloc.close);
+          bloc.add(const VideoFeedStarted(mode: FeedMode.latest));
+          await pumpEventQueue();
+          expect(bloc.state.videos, [shown]);
+
+          bloc.add(const VideoFeedLoadMoreRequested());
+          await pumpEventQueue();
+
+          expect(requests, ['second', 'third']);
+          expect(bloc.state.videos, [shown]);
+          expect(bloc.state.hasMore, isFalse);
+          expect(bloc.state.isLoadingMore, isFalse);
+        },
+      );
+
+      for (final visibleAtLimit in [false, true]) {
+        test(
+          'bounds capped pages and considers the final page (visible: $visibleAtLimit)',
+          () async {
+            final first = [
+              createTestVideo('1' * 64, createdAt: 600),
+              createTestVideo('2' * 64, createdAt: 500),
+            ];
+            final next = createTestVideo(
+              '3' * 64,
+              createdAt: 300,
+              pubkey: '1' * 64,
+            );
+            var requests = 0;
+            when(
+              () => mockVideosRepository.getNewVideos(
+                until: any(named: 'until'),
+                skipCache: any(named: 'skipCache'),
+                revalidate: any(named: 'revalidate'),
+              ),
+            ).thenAnswer((call) async {
+              final until = call.namedArguments[#until] as int?;
+              if (until == null) {
+                return HomeFeedResult(videos: first, hasMore: true);
+              }
+              requests++;
+              final hidden = createTestVideo(
+                (requests + 3).toRadixString(16).padLeft(64, '0'),
+                createdAt: until - 1,
+              );
+              return HomeFeedResult(
+                videos: [
+                  if (visibleAtLimit && requests == maxSeenOnlyFeedPages)
+                    next
+                  else
+                    hidden,
+                ],
+                hasMore: requests <= maxSeenOnlyFeedPages,
+              );
+            });
+
+            final bloc = createBloc();
+            addTearDown(bloc.close);
+            bloc.add(const VideoFeedStarted(mode: FeedMode.latest));
+            await pumpEventQueue();
+            expect(bloc.state.videos, first);
+
+            bloc.add(const VideoFeedLoadMoreRequested());
+            await pumpEventQueue();
+
+            expect(requests, maxSeenOnlyFeedPages);
+            expect(bloc.state.videos, [...first, if (visibleAtLimit) next]);
+            expect(bloc.state.hasMore, visibleAtLimit);
+            expect(bloc.state.isLoadingMore, isFalse);
+          },
+        );
+      }
 
       test('retries a failed page after the pages it skipped', () async {
         final first = [
@@ -959,7 +1192,10 @@ void main() {
         tunedVideo = createTestVideo('c' * 64);
         classicsRequests = [];
         when(
-          () => mockVideosRepository.applyContentPreferences(any()),
+          () => mockVideosRepository.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
         ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
         classicsSession = ClassicFeedSession(
           loadPage: (request) async {

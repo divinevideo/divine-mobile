@@ -137,7 +137,12 @@ void main() {
             goRouter: mockGoRouter,
             child: BlocProvider<VideoEditorTextBloc>.value(
               value: bloc ?? mockBloc,
-              child: Scaffold(body: VideoTextEditorScreen(layer: layer)),
+              child: Scaffold(
+                body: VideoTextEditorScreen(
+                  layer: layer,
+                  layerId: layer?.id,
+                ),
+              ),
             ),
           ),
         ),
@@ -168,6 +173,22 @@ void main() {
         await tester.pump();
 
         expect(find.byType(TextEditor), findsOneWidget);
+      });
+
+      testWidgets('flies the text without the space around it', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            layer: TextLayer(id: 'text-1', text: 'Hello'),
+          ),
+        );
+        await tester.pump();
+
+        final flying = tester.getRect(
+          find.byWidgetPredicate((w) => w is Hero && w.tag == 'text-1'),
+        );
+        final field = tester.getRect(find.byType(TextField));
+        expect(flying.center, offsetMoreOrLessEquals(field.center, epsilon: 2));
+        expect(flying.height, lessThan(field.height + 16));
       });
 
       testWidgets('renders VideoEditorTextOverlayControls', (tester) async {

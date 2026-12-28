@@ -9,6 +9,8 @@ import 'package:nostr_sdk/nostr_sdk.dart' as sdk;
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 import '../helpers/test_pubkeys.dart';
 
@@ -28,6 +30,7 @@ void main() {
       service = VideoEventService(
         mockNostrService,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
       );
     });
 
@@ -290,6 +293,7 @@ void main() {
       service = VideoEventService(
         mockNostrService,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
       );
     });
 

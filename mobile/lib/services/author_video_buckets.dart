@@ -2,6 +2,8 @@
 // ABOUTME: Keeps profile feed reads identity-stable until an author's bucket changes.
 
 import 'package:models/models.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show isNewerVideoRevision;
 
 /// Combines the cached and the incoming version of the same video.
 typedef VideoMerge = VideoEvent Function(
@@ -107,10 +109,7 @@ class AuthorVideoBuckets {
   bool addOrUpdateByVine(VideoEvent video, {required String authorPubkey}) {
     final bucket = _buckets.putIfAbsent(authorPubkey, () => []);
     final existingIndex = bucket.indexWhere(
-      (existing) =>
-          existing.vineId == video.vineId &&
-          existing.pubkey == video.pubkey &&
-          existing.referenceKind == video.referenceKind,
+      (existing) => _isSameVine(existing, video),
     );
 
     if (existingIndex != -1) {
@@ -123,6 +122,25 @@ class AuthorVideoBuckets {
 
     bucket.insert(0, video);
     _invalidate(authorPubkey);
+    return true;
+  }
+
+  /// Drops the older revision that [newer] replaces from its author's bucket.
+  ///
+  /// For a [newer] one that is hidden, which never enters the bucket itself.
+  /// Returns whether there was one to drop.
+  bool removeOlderByVine(VideoEvent newer) {
+    final bucket = _buckets[newer.pubkey];
+    if (bucket == null) return false;
+
+    final before = bucket.length;
+    bucket.removeWhere(
+      (existing) =>
+          _isSameVine(existing, newer) && isNewerVideoRevision(newer, existing),
+    );
+    if (bucket.length == before) return false;
+
+    _invalidate(newer.pubkey);
     return true;
   }
 
@@ -177,6 +195,11 @@ class AuthorVideoBuckets {
     _sortedViews.remove(authorPubkey);
   }
 }
+
+bool _isSameVine(VideoEvent a, VideoEvent b) =>
+    a.vineId == b.vineId &&
+    a.pubkey == b.pubkey &&
+    a.referenceKind == b.referenceKind;
 
 /// Newest first, breaking `createdAt` ties on descending event id.
 ///

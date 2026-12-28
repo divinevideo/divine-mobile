@@ -64,12 +64,16 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
   Future<void> _onSaveForLater(BuildContext context, WidgetRef ref) async {
     final notifier = ref.read(videoEditorProvider.notifier);
     final outcome = await notifier.saveDraftForLater(() async {
-      await saveToGallery(context, ref);
+      // A gallery can sync to another device. Keep Only me in the app.
+      if (!ref.read(videoEditorProvider).localOnly) {
+        await saveToGallery(context, ref);
+      }
       return context.mounted;
     });
 
-    // A save was already in flight (the button is normally disabled
-    // meanwhile); there's nothing to report or navigate.
+    // Another save or a post was running (the button is normally disabled
+    // meanwhile), or the screen or the session ended before the save began.
+    // There's nothing to report or navigate.
     if (outcome == DraftSaveOutcome.alreadyInProgress) return;
     if (!context.mounted) return;
 
@@ -119,7 +123,7 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
     if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
     final editor = ref.read(videoEditorProvider);
-    if (editor.isPosting || editor.isSavingDraft) return;
+    if (editor.localOnly || editor.isPosting || editor.isSavingDraft) return;
     final isCurrent = notifier.currentDraftGuard();
     notifier.setPosting(value: true);
     try {
@@ -144,10 +148,11 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
     } on VideoSeriesScheduledException {
       if (!context.mounted || !isCurrent()) return;
       showVideoSeriesScheduledSnackBar(context);
-    } on VideoSeriesNotCreatedException {
+    } on VideoSeriesNotCreatedException catch (error) {
       if (!context.mounted || !isCurrent()) return;
       showVideoSeriesNotCreatedSnackBar(
         context,
+        reason: error.reason,
         onRetry: () => _onPost(context, ref),
       );
     } finally {
@@ -157,6 +162,7 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final localOnly = ref.watch(videoEditorProvider.select((s) => s.localOnly));
     final textScaler = MediaQuery.textScalerOf(
       context,
     ).clamp(maxScaleFactor: 1.15);
@@ -168,21 +174,47 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
           crossAxisAlignment: .end,
           spacing: 10,
           children: [
-            if (!retrySeriesMembership)
+            if (localOnly)
               Expanded(
-                child: _SaveForLaterButton(
+                child: _SaveLocalButton(
                   onTap: () => _onSaveForLater(context, ref),
                 ),
+              )
+            else ...[
+              if (!retrySeriesMembership)
+                Expanded(
+                  child: _SaveForLaterButton(
+                    onTap: () => _onSaveForLater(context, ref),
+                  ),
+                ),
+              Expanded(
+                child: _PostButton(
+                  onTap: () => _onPost(context, ref),
+                  retrySeriesMembership: retrySeriesMembership,
+                ),
               ),
-            Expanded(
-              child: _PostButton(
-                onTap: () => _onPost(context, ref),
-                retrySeriesMembership: retrySeriesMembership,
-              ),
-            ),
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SaveLocalButton extends ConsumerWidget {
+  const _SaveLocalButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final busy = ref.watch(
+      videoEditorProvider.select((s) => s.isPosting || s.isSavingDraft),
+    );
+    return DivineButton(
+      expanded: true,
+      label: context.l10n.uploadFailureSheetSaveToDraftsButton,
+      isLoading: busy,
+      onPressed: busy ? null : onTap,
     );
   }
 }

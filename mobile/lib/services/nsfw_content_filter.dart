@@ -2,6 +2,7 @@
 // ABOUTME: Bridges app-level ContentFilterService to repository-level filter.
 
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/moderation_label_service.dart';
@@ -34,21 +35,6 @@ VideoContentFilter createNsfwFilter(
         viewerPubkey,
       ).preference ==
       ContentFilterPreference.hide;
-}
-
-/// Creates a [VideoWarningLabelsResolver] that returns matched labels whose
-/// preference is [ContentFilterPreference.warn].
-VideoWarningLabelsResolver createNsfwWarnLabels(
-  ContentFilterService contentFilterService, {
-  ModerationLabelService? moderationLabelService,
-  String? Function()? viewerPubkey,
-}) {
-  return (VideoEvent video) => _decide(
-    video,
-    contentFilterService,
-    moderationLabelService,
-    viewerPubkey,
-  ).warnLabels;
 }
 
 /// Creates a [VideoWarningLabelsResolver] for a list that leaves nothing out,
@@ -93,6 +79,24 @@ EffectiveContentFilterDecision _decide(
   isOwner: contentOwnerMatches(video.pubkey, viewerPubkey?.call()),
 );
 
+/// Creates a filter for repost events: whether the labels its reposter put on
+/// a repost hide it.
+///
+/// Only those count. What a trusted labeler says about the reposter's account
+/// is not about the video, which somebody else made.
+bool Function(Event repost) createRepostLabelFilter(
+  ContentFilterService contentFilterService, {
+  String? Function()? viewerPubkey,
+}) =>
+    (repost) =>
+        resolveEffectiveContentFilterDecision(
+          sources: (creator: contentLabelsOnEvent(repost), trusted: const []),
+          moderationLabels: const [],
+          contentFilterService: contentFilterService,
+          isOwner: contentOwnerMatches(repost.pubkey, viewerPubkey?.call()),
+        ).preference ==
+        ContentFilterPreference.hide;
+
 /// Creates a resolver for the whole content-preference decision on one video,
 /// for a surface that explains why it is hidden.
 EffectiveContentFilterDecision Function(VideoEvent video)
@@ -112,8 +116,7 @@ createContentFilterDecision(
 /// video, as the feeds do: null when they hide it, otherwise the video
 /// carrying the labels its warning overlay names.
 ///
-/// For surfaces that load videos outside [VideosRepository] and
-/// `VideoEventService.filterVideoList`.
+/// For category galleries, which load videos outside [VideosRepository].
 VideoEvent? Function(VideoEvent video) createContentPreferenceApplier(
   ContentFilterService contentFilterService, {
   ModerationLabelService? moderationLabelService,

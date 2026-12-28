@@ -29,6 +29,28 @@ import 'package:pro_image_editor/pro_image_editor.dart'
     show ExportedLayer, Layer, LayerMask, LayerMaskKeyframe, LayerMaskShape;
 import 'package:pro_video_editor/pro_video_editor.dart';
 
+/// A declined merge emits failure before it awaits the rendered file's
+/// deletion. Only the end of the event handler guarantees both have run.
+class _MergeObservingEditor extends ClipEditorBloc {
+  _MergeObservingEditor({
+    required super.mergeClips,
+    required super.onClipsMerged,
+  }) : super(
+         onFinalClipInvalidated: () {},
+         saveClipToLibrary: ({required clip}) async => false,
+       );
+
+  final mergeDone = Completer<void>();
+
+  @override
+  void onDone(ClipEditorEvent event, [Object? error, StackTrace? stackTrace]) {
+    super.onDone(event, error, stackTrace);
+    if (event is ClipEditorSelectedClipsMergeRequested) {
+      mergeDone.complete();
+    }
+  }
+}
+
 class _MockAudioExtractionService extends Mock
     implements AudioExtractionService {}
 
@@ -328,6 +350,7 @@ void main() {
       MeasureAspectRatioFn? measureAspectRatio,
       ChromaKeyBakeFn? bakeChromaKey,
       MergeClipsFn? mergeClips,
+      ClipsMergedFn? onClipsMerged,
       FlattenClipForLibraryFn? flattenClipForLibrary,
       CleanupFlattenedClipFn? cleanupFlattenedClip,
       DeferFileCleanupFn? deferFileCleanup,
@@ -347,6 +370,7 @@ void main() {
         measureAspectRatio: measureAspectRatio ?? (_) async => null,
         bakeChromaKey: bakeChromaKey,
         mergeClips: mergeClips,
+        onClipsMerged: onClipsMerged,
         flattenClipForLibrary: flattenClipForLibrary,
         // Defaults to a no-op so tests that don't exercise the non-landing
         // paths never touch the file system.
@@ -4534,6 +4558,63 @@ void main() {
           );
         },
       );
+
+      test('keeps the clips when their merge is declined', () async {
+        final directory = Directory.systemTemp.createTempSync(
+          'merge-declined-',
+        );
+        addTearDown(() => directory.deleteSync(recursive: true));
+        final file = File('${directory.path}/merged.mp4')
+          ..writeAsBytesSync([1]);
+        final bloc = _MergeObservingEditor(
+          mergeClips: ({required clips, required renderId}) async =>
+              _createClip(id: 'merged-clip').copyWith(
+                video: EditorVideo.file(file.path),
+              ),
+          onClipsMerged: (merged, from) => false,
+        );
+        addTearDown(bloc.close);
+        bloc
+          ..add(ClipEditorInitialized(threeClips))
+          ..add(const ClipEditorMultiSelectStarted('c'))
+          ..add(const ClipEditorMultiSelectClipToggled('a'))
+          ..add(const ClipEditorSelectedClipsMergeRequested());
+        await bloc.mergeDone.future;
+
+        expect(bloc.state.clips.map((c) => c.id), ['a', 'b', 'c']);
+        expect(bloc.state.isMerging, isFalse);
+        expect(bloc.state.lastMergeResult, isA<ClipMergeFailure>());
+        expect(file.existsSync(), isFalse);
+      });
+
+      test('tells which clips a merge replaces before it does', () async {
+        final merges = <List<String>>[];
+        late final ClipEditorBloc bloc;
+        bloc = buildBloc(
+          mergeClips: _fakeMergeClips,
+          onClipsMerged: (merged, from) {
+            merges
+              ..add([merged.id])
+              ..add([for (final clip in from) clip.id])
+              ..add([for (final clip in bloc.state.clips) clip.id]);
+            return true;
+          },
+        );
+        addTearDown(bloc.close);
+        bloc
+          ..add(ClipEditorInitialized(threeClips))
+          ..add(const ClipEditorMultiSelectStarted('c'))
+          ..add(const ClipEditorMultiSelectClipToggled('a'))
+          ..add(const ClipEditorSelectedClipsMergeRequested());
+        await pumpEventQueue();
+
+        expect(merges, [
+          ['merged-clip'],
+          ['a', 'c'],
+          ['a', 'b', 'c'],
+        ]);
+        expect(bloc.state.clips.map((c) => c.id), ['merged-clip', 'b']);
+      });
 
       blocTest<ClipEditorBloc, ClipEditorState>(
         'does nothing when fewer than two clips are selected',

@@ -297,6 +297,7 @@ String effectSettingLabel(
   EffectSettingLabel.triangle => l10n.videoEditorShapeMaskTriangle,
   EffectSettingLabel.diamond => l10n.videoEditorShapeMaskDiamond,
   EffectSettingLabel.hexagon => l10n.videoEditorShapeMaskHexagon,
+  EffectSettingLabel.loop => l10n.videoEditorEffectSettingLoop,
   EffectSettingLabel.delay => l10n.videoEditorEffectSettingDelay,
   EffectSettingLabel.down => l10n.videoEditorEffectSettingDown,
   EffectSettingLabel.up => l10n.videoEditorEffectSettingUp,

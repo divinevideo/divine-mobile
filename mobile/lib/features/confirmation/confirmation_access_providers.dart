@@ -1,6 +1,8 @@
 // ABOUTME: Where the app reads Divine Confirmation access from, and the
 // ABOUTME: developer settings that force an answer or simulate the requirement.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/blocs/verify/confirmation_requirement.dart';
@@ -88,14 +90,73 @@ final confirmationAccessReaderProvider = Provider<ConfirmationAccessReader>((
   return ref.watch(identityClaimsRepositoryProvider).confirmationAccess;
 });
 
+/// Passively resolves whether the signed-in user currently holds Divine
+/// Confirmation for profile display, without prompting external signers.
+///
+/// Re-evaluates automatically whenever [confirmationAccessReaderProvider]
+/// changes (account switch, developer override), or when invalidated after a
+/// Confirmation purchase/restore or a Supporter membership change.
+final FutureProvider<ConfirmationAccess> ownConfirmationAccessProvider =
+    FutureProvider.autoDispose<ConfirmationAccess>((ref) {
+      final readAccess = ref.watch(confirmationAccessReaderProvider);
+      return readAccess();
+    });
+
+final Map<ConfirmationAccessReader, Future<ConfirmationAccess>>
+_inFlightConfirmationAccessRefreshes = {};
+
+/// Re-reads Divine Confirmation access past the repository's short in-memory
+/// cache and invalidates [ownConfirmationAccessProvider] so the profile header
+/// reflects a newly acquired or lapsed Supporter membership immediately.
+///
+/// Coalesces concurrent refreshes for the same [ConfirmationAccessReader]
+/// instance (for example when multiple Supporter scopes react to one
+/// transition) and skips invalidation if the widget unmounted or the active
+/// reader changed while refreshing.
+///
+/// No-ops when [confirmationAccessReaderProvider] has never been initialized in
+/// this container (nothing has cached a prior answer yet).
+Future<void> refreshOwnConfirmationAccess(WidgetRef ref) async {
+  if (!ref.exists(confirmationAccessReaderProvider)) return;
+  final readAccess = ref.read(confirmationAccessReaderProvider);
+  final existing = _inFlightConfirmationAccessRefreshes[readAccess];
+  if (existing != null) {
+    await existing;
+  } else {
+    final inFlight = readAccess(refresh: true);
+    _inFlightConfirmationAccessRefreshes[readAccess] = inFlight;
+    try {
+      await inFlight;
+    } finally {
+      if (identical(
+        _inFlightConfirmationAccessRefreshes[readAccess],
+        inFlight,
+      )) {
+        unawaited(_inFlightConfirmationAccessRefreshes.remove(readAccess));
+      }
+    }
+  }
+  if (!ref.context.mounted) return;
+  if (!identical(ref.read(confirmationAccessReaderProvider), readAccess)) {
+    return;
+  }
+  ref.invalidate(ownConfirmationAccessProvider);
+}
+
 /// Asks afresh whether the signed-in user holds Divine Confirmation, for a
-/// check they started: the signer may ask them to approve it. The developer
-/// override applies as in [confirmationAccessReaderProvider].
+/// check they started: the signer may ask them to approve it.
+///
+/// The developer override applies as in [confirmationAccessReaderProvider],
+/// except a forced [ConfirmationAccess.hasNot]. Buying opens the store on this
+/// answer, so a forced one could charge someone who already holds it. The
+/// verifier is asked instead; the screens still show the forced answer.
 final confirmationAccessCheckProvider = Provider<ConfirmationAccessCheck>((
   ref,
 ) {
   final override = ref.watch(_appliedConfirmationAccessOverrideProvider);
-  if (override != null) return () async => override;
+  if (override != null && override != ConfirmationAccess.hasNot) {
+    return () async => override;
+  }
   final repository = ref.watch(identityClaimsRepositoryProvider);
   return () => repository.confirmationAccess(allowPrompt: true);
 });

@@ -27,6 +27,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/proof_verdict_providers.dart';
 import 'package:openvine/repositories/single_video_feed_repository.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
@@ -35,10 +36,10 @@ import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
-import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/services/proof_verdict_gate.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
-import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
@@ -46,12 +47,15 @@ import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/synced_viewer.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
+import '../helpers/test_video_visibility_policy.dart';
 import '../test_data/video_test_data.dart';
 
-class _MockVideoEventService extends Mock implements VideoEventService {}
+class _MockDivineHostFilterService extends Mock
+    implements DivineHostFilterService {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
 
@@ -76,7 +80,8 @@ void main() {
   });
 
   group(VideoDetailScreen, () {
-    late _MockVideoEventService mockVideoEventService;
+    late MockVideoEventService mockVideoEventService;
+    late _MockDivineHostFilterService mockHostFilter;
     late _MockContentBlocklistRepository mockBlocklistRepository;
     late _MockNostrClient mockNostrClient;
     late _MockFollowRepository mockFollowRepository;
@@ -84,8 +89,25 @@ void main() {
     late StreamController<Map<String, RelayConnectionStatus>>
     relayStatusController;
 
+    // The page asks the repository, which judges with the app's policy over
+    // the mocked block list and settings.
+    void stubVisibility(
+      VideosRepository repository, {
+      VideoProvenanceFilterService? provenanceFilter,
+      DeletedVideoFilter? deletedFilter,
+    }) => stubVideoVisibility(
+      repository,
+      visibilityPolicy: testVideoVisibilityPolicy(
+        blocklistRepository: mockBlocklistRepository,
+        divineHostFilterService: mockHostFilter,
+        provenanceFilterService: provenanceFilter,
+      ),
+      deletedFilter: deletedFilter,
+    );
+
     setUp(() {
-      mockVideoEventService = _MockVideoEventService();
+      mockVideoEventService = createMockVideoEventService();
+      mockHostFilter = _MockDivineHostFilterService();
       mockNostrClient = _MockNostrClient();
       mockBlocklistRepository = _MockContentBlocklistRepository();
       mockFollowRepository = _MockFollowRepository();
@@ -114,29 +136,29 @@ void main() {
       when(
         () => mockBlocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);
-      when(() => mockBlocklistRepository.hasMutedUs(any())).thenReturn(false);
-      when(() => mockBlocklistRepository.hasBlockedUs(any())).thenReturn(false);
-      when(
-        () => mockVideoEventService.shouldHideVideo(any()),
-      ).thenReturn(false);
-      when(
-        () => mockVideoEventService.isVideoEventKnownDeleted(any()),
-      ).thenReturn(false);
+      when(() => mockHostFilter.showDivineHostedOnly).thenReturn(false);
+      stubVisibility(mockVideosRepository);
     });
 
     tearDown(() async {
       await relayStatusController.close();
     });
 
-    void stubHostingAllows() => when(
-      () => mockVideoEventService.isHiddenByHostingPreference(any()),
-    ).thenReturn(false);
+    List<Override> pageOverrides({Override? videosRepositoryOverride}) => [
+      videoEventServiceProvider.overrideWithValue(mockVideoEventService),
+      contentBlocklistRepositoryProvider.overrideWithValue(
+        mockBlocklistRepository,
+      ),
+      divineHostFilterServiceProvider.overrideWithValue(mockHostFilter),
+      videosRepositoryOverride ??
+          videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+    ];
 
     Widget buildSubject({
       String videoId = 'test_video_id',
       String? authorPubkey,
       List<String> fallbackVideoIds = const [],
-      Override? videoEventServiceOverride,
+      Override? videosRepositoryOverride,
       List<Override> extraOverrides = const <Override>[],
       bool realPlayer = false,
       VideoEvent? initialVideo,
@@ -148,14 +170,9 @@ void main() {
         mockNostrService: mockNostrClient,
         mockFollowRepository: mockFollowRepository,
         additionalOverrides: [
-          videoEventServiceOverride ??
-              videoEventServiceProvider.overrideWithValue(
-                mockVideoEventService,
-              ),
-          contentBlocklistRepositoryProvider.overrideWithValue(
-            mockBlocklistRepository,
+          ...pageOverrides(
+            videosRepositoryOverride: videosRepositoryOverride,
           ),
-          videosRepositoryProvider.overrideWithValue(mockVideosRepository),
           ...extraOverrides,
         ],
         home: VideoDetailScreen(
@@ -187,7 +204,10 @@ void main() {
         // fetchVideoWithStatsForRouteId stays pending
         final completer = Completer<VideoRouteLookupResult>();
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => completer.future);
 
         await tester.pumpWidget(buildSubject());
@@ -203,7 +223,10 @@ void main() {
           // queryable — used to strand the user on the spinner with no exit.
           final completer = Completer<VideoRouteLookupResult>();
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) => completer.future);
           addTearDown(() => completer.complete(const VideoRouteMissing()));
 
@@ -227,17 +250,7 @@ void main() {
             testProviderScope(
               mockNostrService: mockNostrClient,
               mockFollowRepository: mockFollowRepository,
-              additionalOverrides: [
-                videoEventServiceProvider.overrideWithValue(
-                  mockVideoEventService,
-                ),
-                contentBlocklistRepositoryProvider.overrideWithValue(
-                  mockBlocklistRepository,
-                ),
-                videosRepositoryProvider.overrideWithValue(
-                  mockVideosRepository,
-                ),
-              ],
+              additionalOverrides: pageOverrides(),
               child: MaterialApp.router(
                 localizationsDelegates: appLocalizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
@@ -274,7 +287,10 @@ void main() {
       ) async {
         final completer = Completer<VideoRouteLookupResult>();
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => completer.future);
         addTearDown(() => completer.complete(const VideoRouteMissing()));
 
@@ -298,15 +314,7 @@ void main() {
           testProviderScope(
             mockNostrService: mockNostrClient,
             mockFollowRepository: mockFollowRepository,
-            additionalOverrides: [
-              videoEventServiceProvider.overrideWithValue(
-                mockVideoEventService,
-              ),
-              contentBlocklistRepositoryProvider.overrideWithValue(
-                mockBlocklistRepository,
-              ),
-              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
-            ],
+            additionalOverrides: pageOverrides(),
             child: MaterialApp.router(
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -340,7 +348,10 @@ void main() {
           when(() => mockNostrClient.connectedRelayCount).thenReturn(0);
           var attempts = 0;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async {
             attempts++;
             return const VideoRouteMissing();
@@ -366,17 +377,7 @@ void main() {
             testProviderScope(
               mockNostrService: mockNostrClient,
               mockFollowRepository: mockFollowRepository,
-              additionalOverrides: [
-                videoEventServiceProvider.overrideWithValue(
-                  mockVideoEventService,
-                ),
-                contentBlocklistRepositoryProvider.overrideWithValue(
-                  mockBlocklistRepository,
-                ),
-                videosRepositoryProvider.overrideWithValue(
-                  mockVideosRepository,
-                ),
-              ],
+              additionalOverrides: pageOverrides(),
               child: MaterialApp.router(
                 localizationsDelegates: appLocalizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
@@ -419,18 +420,12 @@ void main() {
       );
 
       void stubHidden(VideoEvent video) {
-        when(() => mockVideoEventService.isHiddenByHostingPreference(any()))
-            .thenAnswer(
-              (i) => VideoSourceVisibilityPolicy.isHiddenByHostingPreference(
-                i.positionalArguments[0] as VideoEvent,
-                divineHostedOnly: true,
-                viewerPubkey: mockNostrClient.publicKey,
-              ),
-            );
+        when(() => mockHostFilter.showDivineHostedOnly).thenReturn(true);
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteHiddenByFilter(video));
       }
@@ -473,13 +468,17 @@ void main() {
         tester,
       ) async {
         final video = offHostVideo().copyWith(pubkey: 'a' * 64);
-        when(() => mockNostrClient.publicKey).thenReturn(video.pubkey);
         stubHidden(video);
         final provenance = _MockVideoProvenanceFilterService();
         when(() => provenance.showVerifiedOnly).thenReturn(true);
         await tester.pumpWidget(
           buildSubject(
             extraOverrides: [
+              nostrSessionProvider.overrideWith(
+                () => FixedNostrSession(
+                  NostrSessionReadiness.identityKnown(pubkey: video.pubkey),
+                ),
+              ),
               videoProvenanceFilterServiceProvider.overrideWithValue(
                 provenance,
               ),
@@ -535,11 +534,56 @@ void main() {
         );
       });
 
+      testWidgets('does not blame the provenance setting for a copy whose '
+          'verdict the backend already gave', (tester) async {
+        final video = createTestVideoEvent(
+          id: 'relay_copy',
+          videoUrl: 'https://cdn.divine.video/abc.mp4',
+        );
+        stubHidden(video);
+        final provenanceFilter = _MockVideoProvenanceFilterService();
+        when(() => provenanceFilter.showVerifiedOnly).thenReturn(true);
+        final gate = ProofVerdictGate(
+          verifiedOnly: () => true,
+          lookUpVerdicts: (ids) async => {
+            for (final id in ids)
+              id: const ProofVerificationSummary(
+                status: 'verified',
+                version: 1,
+              ),
+          },
+          batchWindow: Duration.zero,
+        );
+        addTearDown(gate.dispose);
+        await tester.runAsync(() async {
+          expect(gate.hold(video, (_) {}), isTrue);
+          await pumpEventQueue();
+        });
+        expect(gate.withKnownVerdict(video).hasAcceptedProof, isTrue);
+
+        await tester.pumpWidget(
+          buildSubject(
+            extraOverrides: [
+              videoProvenanceFilterServiceProvider.overrideWithValue(
+                provenanceFilter,
+              ),
+              proofVerdictGateProvider.overrideWithValue(gate),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.videoDetailHiddenByProvenanceFilterBody),
+          findsNothing,
+        );
+      });
+
       testWidgets('names the provenance setting when that is the cause', (
         tester,
       ) async {
         // Divine-hosted, so the hosting axis is satisfied — only the
-        // capture-chain preference can be responsible.
+        // camera-verified preference can be responsible.
         stubHidden(
           createTestVideoEvent(
             id: 'unverified_video',
@@ -674,6 +718,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).called(1);
       });
@@ -682,8 +727,7 @@ void main() {
         ('hosting', true, false),
         ('camera-verified', false, true),
       ]) {
-        // The shared feed policy keeps hiding the video after the override,
-        // so the stub answers as the real service does.
+        // The policy keeps hiding the video from the feeds after the override.
         Future<void> overrideSourceFilter(
           WidgetTester tester, {
           bool realPlayer = false,
@@ -691,27 +735,17 @@ void main() {
           final video = offHostVideo();
           stubHidden(video);
           when(
-            () => mockVideoEventService.isHiddenByHostingPreference(any()),
+            () => mockHostFilter.showDivineHostedOnly,
           ).thenReturn(divineHostedOnly);
-          when(() => mockVideoEventService.shouldHideVideo(any())).thenAnswer(
-            (i) => VideoSourceVisibilityPolicy.isHiddenBySourcePreferences(
-              i.positionalArguments[0] as VideoEvent,
-              divineHostedOnly: divineHostedOnly,
-              verifiedOnly: verifiedOnly,
-              viewerPubkey: mockNostrClient.publicKey,
-            ),
-          );
-          when(
-            () => mockVideoEventService.filterVideoList(any()),
-          ).thenReturn(const []);
-          when(
-            () => mockVideoEventService.removedVideoIds,
-          ).thenAnswer((_) => const Stream.empty());
           when(
             () => mockBlocklistRepository.currentState,
           ).thenReturn(ContentPolicyState.empty());
           final provenance = _MockVideoProvenanceFilterService();
           when(() => provenance.showVerifiedOnly).thenReturn(verifiedOnly);
+          stubVisibility(
+            mockVideosRepository,
+            provenanceFilter: provenance,
+          );
           await tester.pumpWidget(
             buildSubject(
               realPlayer: realPlayer,
@@ -832,12 +866,13 @@ void main() {
         List<Override> extraOverrides = const [],
       }) async {
         when(
-          () => mockVideoEventService.isHiddenByHostingPreference(any()),
+          () => mockHostFilter.showDivineHostedOnly,
         ).thenReturn(hostingHides);
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteHiddenByFilter(video));
         await tester.pumpWidget(
@@ -907,12 +942,10 @@ void main() {
           'return', (tester) async {
         await setUpViewer();
         when(
-          () => mockVideoEventService.isHiddenByHostingPreference(any()),
-        ).thenReturn(false);
-        when(
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async {
           final video = labeledVideo(contentWarningLabels: const ['alcohol']);
@@ -943,13 +976,7 @@ void main() {
             mockNostrService: mockNostrClient,
             mockFollowRepository: mockFollowRepository,
             additionalOverrides: [
-              videoEventServiceProvider.overrideWithValue(
-                mockVideoEventService,
-              ),
-              contentBlocklistRepositoryProvider.overrideWithValue(
-                mockBlocklistRepository,
-              ),
-              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+              ...pageOverrides(),
               contentFilterServiceProvider.overrideWithValue(contentFilters),
             ],
             child: MaterialApp.router(
@@ -1368,8 +1395,6 @@ void main() {
     });
 
     group('while the video is open', () {
-      setUp(stubHostingAllows);
-
       late VideoEvent? played;
       late MockModerationLabelService labelService;
       late StreamController<void> labelChanges;
@@ -1446,6 +1471,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer(
           (_) async =>
@@ -1475,6 +1501,27 @@ void main() {
           ),
         );
         await tester.pump();
+      }
+
+      // The player also asks who the viewer blocks and follows.
+      void stubRecommendations(List<VideoEvent> videos) {
+        when(
+          () => mockBlocklistRepository.currentState,
+        ).thenReturn(ContentPolicyState.empty());
+        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
+        when(
+          () => mockFollowRepository.followingStream,
+        ).thenAnswer((_) => const Stream.empty());
+        when(
+          () => mockVideosRepository.getVideoDiscoveryPage(
+            userPubkey: any(named: 'userPubkey'),
+            cursor: any(named: 'cursor'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(videos: videos, hasMore: false),
+        );
       }
 
       // The age service's own provider reports a change this way.
@@ -1622,29 +1669,7 @@ void main() {
           id: 'next_video',
           videoUrl: 'https://cdn.divine.video/next.mp4',
         );
-        when(() => mockVideoEventService.filterVideoList(any())).thenAnswer(
-          (i) => i.positionalArguments[0] as List<VideoEvent>,
-        );
-        when(
-          () => mockVideoEventService.removedVideoIds,
-        ).thenAnswer((_) => const Stream.empty());
-        when(
-          () => mockBlocklistRepository.currentState,
-        ).thenReturn(ContentPolicyState.empty());
-        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
-        when(
-          () => mockFollowRepository.followingStream,
-        ).thenAnswer((_) => const Stream.empty());
-        when(
-          () => mockVideosRepository.getVideoDiscoveryPage(
-            userPubkey: any(named: 'userPubkey'),
-            cursor: any(named: 'cursor'),
-            preferredLanguages: any(named: 'preferredLanguages'),
-            viewerCountry: any(named: 'viewerCountry'),
-          ),
-        ).thenAnswer(
-          (_) async => HomeFeedResult(videos: [next], hasMore: false),
-        );
+        stubRecommendations([next]);
         final viewer = await setUpViewer(verifiedAdult: true);
         await viewer.filters.setPreference(
           ContentLabel.nudity,
@@ -1708,32 +1733,8 @@ void main() {
           id: 'next_video',
           videoUrl: 'https://cdn.divine.video/next.mp4',
         );
-        when(() => mockVideoEventService.filterVideoList(any())).thenAnswer(
-          (i) => [
-            for (final video in i.positionalArguments[0] as List<VideoEvent>)
-              if (!setting.showVerifiedOnly || video.hasAcceptedProof) video,
-          ],
-        );
-        when(
-          () => mockVideoEventService.removedVideoIds,
-        ).thenAnswer((_) => const Stream.empty());
-        when(
-          () => mockBlocklistRepository.currentState,
-        ).thenReturn(ContentPolicyState.empty());
-        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
-        when(
-          () => mockFollowRepository.followingStream,
-        ).thenAnswer((_) => const Stream.empty());
-        when(
-          () => mockVideosRepository.getVideoDiscoveryPage(
-            userPubkey: any(named: 'userPubkey'),
-            cursor: any(named: 'cursor'),
-            preferredLanguages: any(named: 'preferredLanguages'),
-            viewerCountry: any(named: 'viewerCountry'),
-          ),
-        ).thenAnswer(
-          (_) async => HomeFeedResult(videos: [unverified], hasMore: false),
-        );
+        stubVisibility(mockVideosRepository, provenanceFilter: setting);
+        stubRecommendations([unverified]);
         await open(
           tester,
           viewer.filters,
@@ -1766,6 +1767,44 @@ void main() {
         await tester.pump();
       });
 
+      testWidgets('the recommendations behind the video leave out a deleted '
+          'one', (tester) async {
+        final viewer = await setUpViewer(verifiedAdult: true);
+        final deleted = createTestVideoEvent(
+          id: 'deleted_video',
+          videoUrl: 'https://cdn.divine.video/deleted.mp4',
+        );
+        final next = createTestVideoEvent(
+          id: 'next_video',
+          videoUrl: 'https://cdn.divine.video/next.mp4',
+        );
+        stubVisibility(
+          mockVideosRepository,
+          deletedFilter: (video) => video.id == deleted.id,
+        );
+        stubRecommendations([deleted, next]);
+
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [VideoRouteFound(video())],
+          realPlayer: true,
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          tester
+              .element(find.byType(FullscreenFeedContent))
+              .read<FullscreenFeedBloc>()
+              .state
+              .videos,
+          [video(), next],
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
       testWidgets('showing a video past the hosting choice keeps its content '
           'warning', (tester) async {
         final viewer = await setUpViewer(verifiedAdult: true);
@@ -1773,9 +1812,7 @@ void main() {
           ContentLabel.nudity,
           ContentFilterPreference.warn,
         );
-        when(
-          () => mockVideoEventService.isHiddenByHostingPreference(any()),
-        ).thenReturn(true);
+        when(() => mockHostFilter.showDivineHostedOnly).thenReturn(true);
         await open(
           tester,
           viewer.filters,
@@ -1807,15 +1844,11 @@ void main() {
           );
           late _MockVideoProvenanceFilterService provenance;
 
-          // The shared feed policy follows the same choice.
           void stubChoice({required bool on}) {
             when(
-              () => mockVideoEventService.isHiddenByHostingPreference(any()),
+              () => mockHostFilter.showDivineHostedOnly,
             ).thenReturn(hosting && on);
             when(() => provenance.showVerifiedOnly).thenReturn(!hosting && on);
-            when(
-              () => mockVideoEventService.shouldHideVideo(any()),
-            ).thenReturn(on);
           }
 
           // The services' providers report a change this way.
@@ -1844,6 +1877,10 @@ void main() {
             ContentFilterService? filters,
           }) async {
             provenance = _MockVideoProvenanceFilterService();
+            stubVisibility(
+              mockVideosRepository,
+              provenanceFilter: provenance,
+            );
             stubChoice(on: on);
             final viewerFilters =
                 filters ?? (await setUpViewer(verifiedAdult: true)).filters;
@@ -2110,6 +2147,7 @@ void main() {
         () => mockVideosRepository.lookupVideoForRouteId(
           any(),
           fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          onPlayable: any(named: 'onPlayable'),
         ),
       ).callCount;
 
@@ -2133,6 +2171,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         );
       });
@@ -2170,6 +2209,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) => answers.removeAt(0));
         await open(tester, viewer.filters);
@@ -2407,9 +2447,7 @@ void main() {
               'content_filter/nudity': 'show',
             });
           });
-          when(
-            () => mockVideoEventService.isHiddenByHostingPreference(any()),
-          ).thenReturn(true);
+          when(() => mockHostFilter.showDivineHostedOnly).thenReturn(true);
           await open(
             tester,
             viewer.filters,
@@ -2459,18 +2497,23 @@ void main() {
     });
 
     group('video found', () {
-      setUp(stubHostingAllows);
-
       testWidgets('preserves the player when the repository is replaced', (
         tester,
       ) async {
         final video = createTestVideoEvent(id: 'a' * 64);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
         final replacement = _MockVideosRepository();
+        stubVisibility(replacement);
         when(
-          () => replacement.lookupVideoForRouteId(any()),
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
 
         await tester.pumpWidget(buildSubject());
@@ -2486,11 +2529,10 @@ void main() {
             mockNostrService: mockNostrClient,
             mockFollowRepository: mockFollowRepository,
           ),
-          videoEventServiceProvider.overrideWithValue(mockVideoEventService),
-          contentBlocklistRepositoryProvider.overrideWithValue(
-            mockBlocklistRepository,
+          ...pageOverrides(
+            videosRepositoryOverride: videosRepositoryProvider
+                .overrideWithValue(replacement),
           ),
-          videosRepositoryProvider.overrideWithValue(replacement),
         ]);
         await tester.pump();
         await tester.pump();
@@ -2499,7 +2541,12 @@ void main() {
           tester.element(find.byKey(const Key('video-feed-placeholder'))),
           same(player),
         );
-        verifyNever(() => replacement.lookupVideoForRouteId(any()));
+        verifyNever(
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        );
       });
 
       testWidgets('renders supplied route video without fetching it again', (
@@ -2518,15 +2565,7 @@ void main() {
           testMaterialApp(
             mockNostrService: mockNostrClient,
             mockFollowRepository: mockFollowRepository,
-            additionalOverrides: [
-              videoEventServiceProvider.overrideWithValue(
-                mockVideoEventService,
-              ),
-              contentBlocklistRepositoryProvider.overrideWithValue(
-                mockBlocklistRepository,
-              ),
-              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
-            ],
+            additionalOverrides: pageOverrides(),
             home: VideoDetailScreen(
               videoId: 'reply_video_id',
               initialVideo: initialVideo,
@@ -2542,7 +2581,10 @@ void main() {
         expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
         expect(capturedVideo, same(initialVideo));
         verifyNever(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         );
       });
 
@@ -2558,6 +2600,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'test_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
 
@@ -2584,6 +2627,7 @@ void main() {
             () => mockVideosRepository.lookupVideoForRouteId(
               '34236:test_pubkey:stable_id',
               fallbackRouteIds: const ['raw_video_id'],
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
 
@@ -2603,6 +2647,7 @@ void main() {
             () => mockVideosRepository.lookupVideoForRouteId(
               '34236:test_pubkey:stable_id',
               fallbackRouteIds: const ['raw_video_id'],
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).called(1);
         },
@@ -2620,6 +2665,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             'stable_id',
             expectedAuthor: author,
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(video));
 
@@ -2633,6 +2679,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             'stable_id',
             expectedAuthor: author,
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).called(1);
       });
@@ -2656,6 +2703,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'test_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(videoWithStats));
 
@@ -2663,17 +2711,7 @@ void main() {
             testMaterialApp(
               mockNostrService: mockNostrClient,
               mockFollowRepository: mockFollowRepository,
-              additionalOverrides: [
-                videoEventServiceProvider.overrideWithValue(
-                  mockVideoEventService,
-                ),
-                contentBlocklistRepositoryProvider.overrideWithValue(
-                  mockBlocklistRepository,
-                ),
-                videosRepositoryProvider.overrideWithValue(
-                  mockVideosRepository,
-                ),
-              ],
+              additionalOverrides: pageOverrides(),
               home: VideoDetailScreen(
                 videoId: 'test_video_id',
                 videoFeedBuilder: (video) {
@@ -2710,11 +2748,13 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'first_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(firstVideo));
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'second_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(secondVideo));
 
@@ -2724,15 +2764,7 @@ void main() {
           testMaterialApp(
             mockNostrService: mockNostrClient,
             mockFollowRepository: mockFollowRepository,
-            additionalOverrides: [
-              videoEventServiceProvider.overrideWithValue(
-                mockVideoEventService,
-              ),
-              contentBlocklistRepositoryProvider.overrideWithValue(
-                mockBlocklistRepository,
-              ),
-              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
-            ],
+            additionalOverrides: pageOverrides(),
             home: VideoDetailScreen(
               videoId: 'first_video_id',
               videoFeedBuilder: (video) {
@@ -2750,15 +2782,7 @@ void main() {
           testMaterialApp(
             mockNostrService: mockNostrClient,
             mockFollowRepository: mockFollowRepository,
-            additionalOverrides: [
-              videoEventServiceProvider.overrideWithValue(
-                mockVideoEventService,
-              ),
-              contentBlocklistRepositoryProvider.overrideWithValue(
-                mockBlocklistRepository,
-              ),
-              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
-            ],
+            additionalOverrides: pageOverrides(),
             home: VideoDetailScreen(
               videoId: 'second_video_id',
               videoFeedBuilder: (video) {
@@ -2775,18 +2799,23 @@ void main() {
     });
 
     group('video not found', () {
-      setUp(stubHostingAllows);
-
       testWidgets('scheduled retries use the replacement repository', (
         tester,
       ) async {
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => const VideoRouteMissing());
         final replacement = _MockVideosRepository();
+        stubVisibility(replacement);
         final video = createTestVideoEvent(id: 'b' * 64);
         when(
-          () => replacement.lookupVideoForRouteId(any()),
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
 
         await tester.pumpWidget(buildSubject());
@@ -2800,21 +2829,34 @@ void main() {
             mockNostrService: mockNostrClient,
             mockFollowRepository: mockFollowRepository,
           ),
-          videoEventServiceProvider.overrideWithValue(mockVideoEventService),
-          contentBlocklistRepositoryProvider.overrideWithValue(
-            mockBlocklistRepository,
+          ...pageOverrides(
+            videosRepositoryOverride: videosRepositoryProvider
+                .overrideWithValue(replacement),
           ),
-          videosRepositoryProvider.overrideWithValue(replacement),
         ]);
         await tester.pump();
-        verifyNever(() => replacement.lookupVideoForRouteId(any()));
+        verifyNever(
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        );
         await tester.pump(const Duration(seconds: 2));
         await tester.pump();
 
         expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
-        verify(() => mockVideosRepository.lookupVideoForRouteId(any()))
-            .called(1);
-        verify(() => replacement.lookupVideoForRouteId(any())).called(1);
+        verify(
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        ).called(1);
+        verify(
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        ).called(1);
       });
 
       Future<void> exhaustSearch(WidgetTester tester) async {
@@ -2828,6 +2870,7 @@ void main() {
         const FunnelcakeTimeoutException('https://example.com'),
         TimeoutException('relay read timed out'),
         const RelayReadUnavailableException('no relay answered'),
+        const ProofVerdictUnavailableException(),
       ]) {
         testWidgets('recovers automatically after ${error.runtimeType}', (
           tester,
@@ -2835,7 +2878,10 @@ void main() {
           final video = createTestVideoEvent(id: 'e' * 64);
           var attempts = 0;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async {
             if (attempts++ == 0) throw error;
             return VideoRouteFound(video);
@@ -2859,7 +2905,10 @@ void main() {
         tester,
       ) async {
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenThrow(TimeoutException('relay read timed out'));
 
         await tester.pumpWidget(buildSubject());
@@ -2876,13 +2925,19 @@ void main() {
       ) async {
         var oldAttempts = 0;
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('old-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'old-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async {
           oldAttempts++;
           return const VideoRouteMissing();
         });
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('new-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'new-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer(
           (_) async => VideoRouteFound(createTestVideoEvent(id: 'f' * 64)),
         );
@@ -2903,10 +2958,16 @@ void main() {
       ) async {
         final oldLookup = Completer<VideoRouteLookupResult>();
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('old-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'old-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => oldLookup.future);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('new-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'new-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer(
           (_) async => VideoRouteFound(createTestVideoEvent(id: '1' * 64)),
         );
@@ -2929,7 +2990,10 @@ void main() {
         final video = createTestVideoEvent(id: 'a' * 64);
         var available = false;
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer(
           (_) async =>
               available ? VideoRouteFound(video) : const VideoRouteMissing(),
@@ -2960,7 +3024,10 @@ void main() {
           final video = createTestVideoEvent(id: 'b' * 64);
           var available = false;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer(
             (_) async =>
                 available ? VideoRouteFound(video) : const VideoRouteMissing(),
@@ -2995,12 +3062,14 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             expectedAuthor: any(named: 'expectedAuthor'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => const VideoRouteMissing());
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'stable_id',
             expectedAuthor: author,
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer(
           (_) async =>
@@ -3026,7 +3095,10 @@ void main() {
       ) async {
         when(() => mockNostrClient.connectedRelayCount).thenReturn(0);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => const VideoRouteMissing());
 
         await tester.pumpWidget(buildSubject());
@@ -3042,7 +3114,10 @@ void main() {
       ) async {
         final lookup = Completer<VideoRouteLookupResult>();
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => lookup.future);
 
         await tester.pumpWidget(buildSubject());
@@ -3064,10 +3139,16 @@ void main() {
         final oldLookup = Completer<VideoRouteLookupResult>();
         final video = createTestVideoEvent(id: 'd' * 64);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('old-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'old-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => oldLookup.future);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('new-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'new-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
 
         await tester.pumpWidget(buildSubject(videoId: 'old-video'));
@@ -3089,7 +3170,10 @@ void main() {
         ) async {
           var attempts = 0;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async {
             attempts++;
             return const VideoRouteMissing();
@@ -3108,7 +3192,10 @@ void main() {
         'renders a retryable error after repeated empty lookups',
         (tester) async {
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async => const VideoRouteMissing());
 
           await tester.pumpWidget(buildSubject());
@@ -3143,7 +3230,10 @@ void main() {
           // offering Retry on the intended video screen.
           const coordinate = '34236:owner_pubkey_hex:my-vine-id';
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(coordinate),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              coordinate,
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async => const VideoRouteMissing());
 
           await tester.pumpWidget(buildSubject(videoId: coordinate));
@@ -3181,6 +3271,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'cold_start_video',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async {
             if (!isInitialized || connectedRelayCount == 0) {
@@ -3235,6 +3326,7 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'dropped_relay_video',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async {
           attempts++;
@@ -3267,13 +3359,14 @@ void main() {
     });
 
     group('fetch error', () {
-      setUp(stubHostingAllows);
-
       testWidgets(
         'renders error message when fetchVideoWithStatsForRouteId throws',
         (tester) async {
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) => Future.error(Exception('Network error')));
 
           await tester.pumpWidget(buildSubject());
@@ -3294,7 +3387,10 @@ void main() {
         // message, so a corrupt local database showed the user the raw
         // SqliteException — SQL, parameters and all.
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer(
           (_) => Future.error(
             Exception(
@@ -3321,7 +3417,10 @@ void main() {
         );
         var attempts = 0;
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) {
           attempts++;
           return attempts == 1
@@ -3348,7 +3447,10 @@ void main() {
         final refetch = Completer<VideoRouteLookupResult>();
         var attempts = 0;
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) {
           attempts++;
           return attempts == 1
@@ -3378,7 +3480,10 @@ void main() {
           // the user on an unbounded spinner with no way back to Retry.
           var attempts = 0;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) {
             attempts++;
             return Future<VideoRouteLookupResult>.error(
@@ -3410,7 +3515,10 @@ void main() {
         (tester) async {
           final lookup = Completer<VideoRouteLookupResult>();
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) => lookup.future);
           await tester.pumpWidget(buildSubject());
           final container = ProviderScope.containerOf(
@@ -3430,11 +3538,7 @@ void main() {
               mockNostrService: replacement,
               mockFollowRepository: mockFollowRepository,
             ),
-            videoEventServiceProvider.overrideWithValue(mockVideoEventService),
-            contentBlocklistRepositoryProvider.overrideWithValue(
-              mockBlocklistRepository,
-            ),
-            videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+            ...pageOverrides(),
           ]);
           expect(container.read(nostrServiceProvider), same(replacement));
           lookup.completeError(Exception('Old client disposed'));
@@ -3454,7 +3558,10 @@ void main() {
           // threw a second, uncaught error from an already-unmounted screen.
           final lookup = Completer<VideoRouteLookupResult>();
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) => lookup.future);
 
           await tester.pumpWidget(buildSubject());
@@ -3472,58 +3579,6 @@ void main() {
     });
 
     group('explicit route block filtering', () {
-      setUp(stubHostingAllows);
-
-      testWidgets('renders player for author filtered only from feeds', (
-        tester,
-      ) async {
-        final video = createTestVideoEvent(
-          id: 'blocked_video_id',
-          pubkey: 'blocked_pubkey',
-          title: 'Blocked Video',
-          videoUrl: 'https://example.com/blocked.mp4',
-        );
-
-        when(
-          () => mockVideosRepository.lookupVideoForRouteId(
-            'blocked_video_id',
-          ),
-        ).thenAnswer((_) async => VideoRouteFound(video));
-        when(
-          () => mockBlocklistRepository.shouldFilterFromFeeds('blocked_pubkey'),
-        ).thenReturn(true);
-
-        await tester.pumpWidget(buildSubject(videoId: 'blocked_video_id'));
-        await tester.pump();
-
-        expect(find.text('This account is not available'), findsNothing);
-        expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
-      });
-
-      testWidgets('renders player when author has blocked us', (tester) async {
-        final video = createTestVideoEvent(
-          id: 'blocked_video_id',
-          pubkey: 'blocked_pubkey',
-          title: 'Blocked Video',
-          videoUrl: 'https://example.com/blocked.mp4',
-        );
-
-        when(
-          () => mockVideosRepository.lookupVideoForRouteId(
-            'blocked_video_id',
-          ),
-        ).thenAnswer((_) async => VideoRouteFound(video));
-        when(
-          () => mockBlocklistRepository.hasBlockedUs('blocked_pubkey'),
-        ).thenReturn(true);
-
-        await tester.pumpWidget(buildSubject(videoId: 'blocked_video_id'));
-        await tester.pump();
-
-        expect(find.text('This account is not available'), findsNothing);
-        expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
-      });
-
       testWidgets('renders exit button when video is hidden after load', (
         tester,
       ) async {
@@ -3536,10 +3591,11 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'hidden_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(video));
         when(
-          () => mockVideoEventService.shouldHideVideo(video),
+          () => mockBlocklistRepository.shouldFilterFromFeeds('hidden_pubkey'),
         ).thenReturn(true);
         when(
           () => mockBlocklistRepository.canUnblock('hidden_pubkey'),
@@ -3567,11 +3623,10 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'deleted_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(video));
-        when(
-          () => mockVideoEventService.isVideoEventKnownDeleted(video),
-        ).thenReturn(true);
+        stubVisibility(mockVideosRepository, deletedFilter: (_) => true);
 
         await tester.pumpWidget(buildSubject(videoId: 'deleted_video_id'));
         await tester.pump();
@@ -3599,10 +3654,12 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'unblocked_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(video));
         when(
-          () => mockVideoEventService.shouldHideVideo(video),
+          () =>
+              mockBlocklistRepository.shouldFilterFromFeeds('unblocked_pubkey'),
         ).thenReturn(true);
         when(
           () => mockBlocklistRepository.canUnblock('unblocked_pubkey'),
@@ -3614,7 +3671,8 @@ void main() {
         expect(find.text(l10n.videoErrorNotFound), findsOneWidget);
 
         when(
-          () => mockVideoEventService.shouldHideVideo(video),
+          () =>
+              mockBlocklistRepository.shouldFilterFromFeeds('unblocked_pubkey'),
         ).thenReturn(false);
         ProviderScope.containerOf(
           tester.element(find.byType(VideoDetailScreen)),
@@ -3640,10 +3698,11 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'viewer_blocked_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
-            () => mockVideoEventService.shouldHideVideo(video),
+            () => mockBlocklistRepository.shouldFilterFromFeeds(authorPubkey),
           ).thenReturn(true);
           when(
             () => mockBlocklistRepository.canUnblock(authorPubkey),
@@ -3684,10 +3743,11 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'viewer_blocked_profile_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
-            () => mockVideoEventService.shouldHideVideo(video),
+            () => mockBlocklistRepository.shouldFilterFromFeeds(authorPubkey),
           ).thenReturn(true);
           when(
             () => mockBlocklistRepository.canUnblock(authorPubkey),
@@ -3722,17 +3782,7 @@ void main() {
             testProviderScope(
               mockNostrService: mockNostrClient,
               mockFollowRepository: mockFollowRepository,
-              additionalOverrides: [
-                videoEventServiceProvider.overrideWithValue(
-                  mockVideoEventService,
-                ),
-                contentBlocklistRepositoryProvider.overrideWithValue(
-                  mockBlocklistRepository,
-                ),
-                videosRepositoryProvider.overrideWithValue(
-                  mockVideosRepository,
-                ),
-              ],
+              additionalOverrides: pageOverrides(),
               child: MaterialApp.router(
                 localizationsDelegates: appLocalizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
@@ -3767,10 +3817,11 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'blocked_us_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
-            () => mockVideoEventService.shouldHideVideo(video),
+            () => mockBlocklistRepository.shouldFilterFromFeeds(authorPubkey),
           ).thenReturn(true);
           when(
             () => mockBlocklistRepository.canUnblock(authorPubkey),
@@ -3802,14 +3853,13 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'deleted_blocked_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
-            () => mockVideoEventService.shouldHideVideo(video),
+            () => mockBlocklistRepository.shouldFilterFromFeeds(authorPubkey),
           ).thenReturn(true);
-          when(
-            () => mockVideoEventService.isVideoEventKnownDeleted(video),
-          ).thenReturn(true);
+          stubVisibility(mockVideosRepository, deletedFilter: (_) => true);
           when(
             () => mockBlocklistRepository.canUnblock(authorPubkey),
           ).thenReturn(true);
@@ -3837,10 +3887,11 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'unblock_author_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
-            () => mockVideoEventService.shouldHideVideo(video),
+            () => mockBlocklistRepository.shouldFilterFromFeeds(authorPubkey),
           ).thenReturn(true);
           when(
             () => mockBlocklistRepository.canUnblock(authorPubkey),
@@ -3854,7 +3905,7 @@ void main() {
           expect(find.text(l10n.videoDetailBlockedAuthorTitle), findsOneWidget);
 
           when(
-            () => mockVideoEventService.shouldHideVideo(video),
+            () => mockBlocklistRepository.shouldFilterFromFeeds(authorPubkey),
           ).thenReturn(false);
           when(
             () => mockBlocklistRepository.canUnblock(authorPubkey),
@@ -3874,63 +3925,44 @@ void main() {
     });
 
     group('session-scoped dependency refresh', () {
-      setUp(stubHostingAllows);
+      testWidgets('asks the repository that replaces the one it opened '
+          'with', (tester) async {
+        // Deferred startup can sign in while a notification tap already shows
+        // this screen, and the signed-in viewer's repository knows more.
+        final sessionVersion = NotifierProvider<_SessionVersion, int>(
+          _SessionVersion.new,
+        );
+        final signedInRepository = _MockVideosRepository();
+        stubVisibility(signedInRepository, deletedFilter: (_) => true);
+        final video = createTestVideoEvent(id: 'session_video_id');
+        when(
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'session_video_id',
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        ).thenAnswer((_) async => VideoRouteFound(video));
 
-      testWidgets(
-        'rebuilds without refreshing the video event service mid-build',
-        (tester) async {
-          // Stands in for a session-scoped dependency of the service, such as
-          // the likes repository, that is replaced once deferred startup
-          // signs in while a notification tap already shows this screen.
-          final sessionVersion = NotifierProvider<_SessionVersion, int>(
-            _SessionVersion.new,
-          );
-          final sessionDependency = Provider<Object>((ref) {
-            ref.watch(sessionVersion);
-            return Object();
-          });
-          final video = createTestVideoEvent(id: 'session_video_id');
-          when(
-            () =>
-                mockVideosRepository.lookupVideoForRouteId('session_video_id'),
-          ).thenAnswer((_) async => VideoRouteFound(video));
-
-          await tester.pumpWidget(
-            buildSubject(
-              videoId: 'session_video_id',
-              videoEventServiceOverride: videoEventServiceProvider.overrideWith(
-                (ref) {
-                  ref.watch(sessionDependency);
-                  return mockVideoEventService;
-                },
-              ),
+        await tester.pumpWidget(
+          buildSubject(
+            videoId: 'session_video_id',
+            videosRepositoryOverride: videosRepositoryProvider.overrideWith(
+              (ref) => ref.watch(sessionVersion) == 0
+                  ? mockVideosRepository
+                  : signedInRepository,
             ),
-          );
-          await tester.pump();
-          expect(
-            find.byKey(const Key('video-feed-placeholder')),
-            findsOneWidget,
-          );
+          ),
+        );
+        await tester.pump();
+        expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
 
-          final container = ProviderScope.containerOf(
-            tester.element(find.byType(VideoDetailScreen)),
-          );
-          container.read(sessionVersion.notifier).bump();
-          await tester.pump();
+        ProviderScope.containerOf(
+          tester.element(find.byType(VideoDetailScreen)),
+        ).read(sessionVersion.notifier).bump();
+        await tester.pump();
 
-          // Any watched provider change rebuilds the screen; a stale service
-          // would then be rebuilt inside build() and schedule a provider
-          // refresh on the ProviderScope while the tree is building.
-          container.read(blocklistVersionProvider.notifier).increment();
-          await tester.pump();
-
-          expect(tester.takeException(), isNull);
-          expect(
-            find.byKey(const Key('video-feed-placeholder')),
-            findsOneWidget,
-          );
-        },
-      );
+        expect(tester.takeException(), isNull);
+        expect(find.text(l10n.videoErrorNotFound), findsOneWidget);
+      });
     });
 
     group('year in review', () {
@@ -3939,22 +3971,17 @@ void main() {
         VideoEvent video,
       ) async {
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
         await tester.pumpWidget(
           testMaterialApp(
             mockNostrService: mockNostrClient,
             mockFollowRepository: mockFollowRepository,
             mockAuthService: createMockAuthService(),
-            additionalOverrides: [
-              videoEventServiceProvider.overrideWithValue(
-                _PlayableVideoEventService(),
-              ),
-              contentBlocklistRepositoryProvider.overrideWithValue(
-                mockBlocklistRepository,
-              ),
-              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
-            ],
+            additionalOverrides: pageOverrides(),
             home: VideoDetailScreen(videoId: video.id),
           ),
         );
@@ -4003,18 +4030,6 @@ void main() {
       });
     });
   });
-}
-
-/// Shows every video and leaves discovery recommendations unfiltered.
-class _PlayableVideoEventService extends VisibleTestVideoEventService {
-  @override
-  bool isHiddenByHostingPreference(VideoEvent video) => false;
-
-  @override
-  List<VideoEvent> filterVideoList(
-    List<VideoEvent> videos, {
-    bool includeFeedShape = true,
-  }) => videos;
 }
 
 class _SessionVersion extends Notifier<int> {

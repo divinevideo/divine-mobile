@@ -215,6 +215,28 @@ void main() {
         },
       );
 
+      testWidgets('covers warned thumbnails and keeps the next preview', (
+        tester,
+      ) async {
+        final videos = _createTestVideos();
+        when(() => mockBloc.state).thenReturn(
+          ProfileRepostedVideosState(
+            status: ProfileRepostedVideosStatus.success,
+            videos: [
+              videos.first.copyWith(warnLabels: ['violence']),
+              videos.last,
+            ],
+          ),
+        );
+        await tester.pumpWidget(buildSubject());
+        expect(
+          tester
+              .widget<ProfileTabThumbnail>(find.byType(ProfileTabThumbnail))
+              .thumbnailUrl,
+          videos.last.thumbnailUrl,
+        );
+      });
+
       testWidgets('grid of reposted videos when videos exist', (
         tester,
       ) async {
@@ -500,9 +522,7 @@ void main() {
           );
 
           await tester.pumpWidget(
-            MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
+            testMaterialApp(
               theme: VineTheme.theme,
               home: Scaffold(
                 body: NestedScrollView(
@@ -545,9 +565,7 @@ void main() {
           );
 
           await tester.pumpWidget(
-            MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
+            testMaterialApp(
               theme: VineTheme.theme,
               home: Scaffold(
                 body: NestedScrollView(

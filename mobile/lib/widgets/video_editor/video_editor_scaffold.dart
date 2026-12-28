@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -21,13 +23,18 @@ import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_overlay_controls.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_caption_preview_overlay.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_dock.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_listener.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_overlay_actions.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_remove_area.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/mask_editor/video_editor_mask_editor_view.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/animated_sticker_download_listener.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_loop_repair_listener.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_control_bar.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/tracking/layer_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_bottom_bar.dart';
@@ -35,6 +42,9 @@ import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_over
 
 /// Duration for the timeline ↔ bottom-actions switch animation.
 const _switchDuration = Duration(milliseconds: 240);
+
+/// How long the dock takes to leave or enter the screen.
+const _dockDuration = Duration(milliseconds: 300);
 
 /// A scaffold widget that provides the standard layout for the video editor.
 ///
@@ -57,8 +67,7 @@ class VideoEditorScaffold extends StatelessWidget {
           child: Stack(
             fit: .expand,
             children: [
-              // No bottom bar: the Edit button overlays the timeline in the slot
-              // of its context controls (see TimelineControlsBar), so showing or
+              // No bottom bar: the dock overlays the timeline, so showing or
               // hiding it never resizes the canvas.
               Scaffold(
                 backgroundColor: context.vineColors.surfaceContainerHigh,
@@ -66,7 +75,10 @@ class VideoEditorScaffold extends StatelessWidget {
                 body: LayerTrackingResultListener(
                   child: ClipEditorResultListeners(
                     child: AnimatedStickerDownloadListener(
-                      child: _ScaffoldBody(isLoading: isLoading),
+                      // For the dock and the buttons at the top, which share a blur.
+                      child: BackdropGroup(
+                        child: _ScaffoldBody(isLoading: isLoading),
+                      ),
                     ),
                   ),
                 ),
@@ -83,7 +95,7 @@ class VideoEditorScaffold extends StatelessWidget {
 /// The progress overlays of long editor operations, above the whole scaffold.
 ///
 /// Covering the scaffold rather than one part of it keeps every editor
-/// control, the Edit button on the timeline included, from taking taps or
+/// control, the dock over the timeline included, from taking taps or
 /// screen-reader focus mid-operation.
 class _OperationProgressOverlays extends StatelessWidget {
   const _OperationProgressOverlays();
@@ -128,6 +140,15 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
     debugLabel: 'video-editor-timeline',
   );
 
+  /// Where the timeline's playhead is, for the dock's cut below it.
+  final _playheadPosition = ValueNotifier<Duration>(Duration.zero);
+
+  @override
+  void dispose() {
+    _playheadPosition.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final preview = _PreviewBehindToolBarKeyboard(
@@ -149,12 +170,22 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
     );
     if (!context.adaptiveLayout.isWideLandscape) {
       return StatusBarColumnSafeArea(
-        child: Column(
+        child: Stack(
           children: [
-            Expanded(child: preview),
-            _TimelineSection(key: _timelineKey),
-            const _MaskEditorPanelSpace(),
-            const _CaptionsPanelSpace(),
+            Column(
+              children: [
+                Expanded(child: _QuickPreviewFrame(child: preview)),
+                _TimelineSection(
+                  key: _timelineKey,
+                  playheadPosition: _playheadPosition,
+                ),
+                const _MaskEditorPanelSpace(),
+                const _CaptionsPanelSpace(),
+              ],
+            ),
+            Positioned.fill(
+              child: _Dock(playheadPosition: _playheadPosition),
+            ),
           ],
         ),
       );
@@ -176,12 +207,153 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
               ),
               _TimelineSection(
                 key: _timelineKey,
+                playheadPosition: _playheadPosition,
                 width: sideWidth,
               ),
               _CaptionsPanelSpace(width: sideWidth),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Keeps the video of the start view in the middle of the whole screen, as
+/// wide as it is where its shape allows.
+///
+/// The top buttons and the dock lie at the edges of the screen, partly over
+/// the video. It stays in place while a text is written, as the text flies
+/// from and to its place on it.
+class _QuickPreviewFrame extends StatelessWidget {
+  const _QuickPreviewFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isQuickView = context.isEditorQuickView;
+    final hasToolBar = context.select(
+      (VideoEditorMainBloc bloc) =>
+          _TimelineSectionState._shouldHide(bloc.state.openSubEditor) ||
+          bloc.state.isCanvasFullscreen,
+    );
+    final statusBar = MediaQuery.viewPaddingOf(context).top;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: isQuickView && !hasToolBar ? 1 : 0),
+      duration: _switchDuration.autoReduceMotion(context),
+      curve: Curves.easeInOut,
+      child: child,
+      builder: (context, frame, child) =>
+          VideoEditorCanvasInset(top: (1 - frame) * statusBar, child: child!),
+    );
+  }
+}
+
+/// The dock at the foot of the screen, or in the start view the trash while a
+/// text or sticker is dragged, which deletes what is dropped on it.
+///
+/// It stays while the timeline opens and only changes its buttons. It leaves
+/// over the bottom of the screen when the controls of a selection or another
+/// editor take over, and comes back the same way. It belongs to the screen
+/// rather than to the preview, whose foot rises with the timeline and would
+/// carry the dock up along with it.
+class _Dock extends StatelessWidget {
+  const _Dock({required this.playheadPosition});
+
+  final ValueListenable<Duration> playheadPosition;
+
+  @override
+  Widget build(BuildContext context) {
+    final (isCovered, isDragging) = context.select(
+      (VideoEditorMainBloc bloc) => (
+        bloc.state.isSubEditorOpen || bloc.state.isCanvasFullscreen,
+        bloc.state.isLayerInteractionActive,
+      ),
+    );
+    final hasClips = context.select(
+      (ClipEditorBloc bloc) => bloc.state.clips.isNotEmpty,
+    );
+    final isTimeline = !context.isEditorQuickView;
+    final hasTimelineTools = TimelineControlsBar.offersEditingTools(context);
+    final isShown = hasClips && !isCovered && (!isTimeline || hasTimelineTools);
+    final bottomInset = VideoEditorDock.bottomInsetOf(context);
+
+    return IgnorePointer(
+      ignoring: !isShown || isDragging,
+      child: Align(
+        alignment: .bottomCenter,
+        child: Padding(
+          padding: .only(bottom: bottomInset),
+          child: AnimatedSwitcher(
+            duration: _dockDuration.autoReduceMotion(context),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) => child is _QuickTrash
+                // In its place, not through the dock that makes way.
+                ? ScaleTransition(scale: animation, child: child)
+                : AnimatedBuilder(
+                    animation: animation,
+                    child: child,
+                    // Past the space it keeps clear of, so nothing of it stays.
+                    builder: (context, child) => Transform.translate(
+                      offset: Offset(
+                        0,
+                        (1 - animation.value) *
+                            (VideoEditorDock.extent + bottomInset),
+                      ),
+                      child: child,
+                    ),
+                  ),
+            child: !isShown
+                ? const SizedBox.shrink()
+                : isDragging && !isTimeline
+                ? const _QuickTrash()
+                : VideoEditorMainBottomBar(
+                    isTimeline: isTimeline,
+                    playheadPosition: playheadPosition,
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The trash, as tall as the dock it stands in for.
+class _QuickTrash extends StatelessWidget {
+  const _QuickTrash();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    height: VideoEditorDock.extent,
+    child: VideoEditorRemoveArea(),
+  );
+}
+
+/// Folds the timeline up to nothing in the start view, keeping it mounted so
+/// its thumbnails are there when it opens.
+class _QuickViewFold extends StatelessWidget {
+  const _QuickViewFold({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isFolded = context.isEditorQuickView;
+    return ExcludeFocus(
+      excluding: isFolded,
+      child: ExcludeSemantics(
+        excluding: isFolded,
+        child: ClipRect(
+          child: AnimatedAlign(
+            duration: _switchDuration.autoReduceMotion(context),
+            curve: Curves.easeInOut,
+            alignment: .topCenter,
+            heightFactor: isFolded ? 0 : 1,
+            child: child,
+          ),
+        ),
       ),
     );
   }
@@ -297,7 +469,13 @@ class _CaptionsPanelSpace extends StatelessWidget {
 }
 
 class _TimelineSection extends StatefulWidget {
-  const _TimelineSection({this.width, super.key});
+  const _TimelineSection({
+    required this.playheadPosition,
+    this.width,
+    super.key,
+  });
+
+  final ValueNotifier<Duration> playheadPosition;
 
   /// The width of the section beside the preview, or null below it.
   final double? width;
@@ -364,6 +542,7 @@ class _TimelineSectionState extends State<_TimelineSection>
         child: VideoEditorTimelineScaffold(
           key: _timelineKey,
           fillHeight: width != null,
+          playheadPosition: widget.playheadPosition,
         ),
       ),
     );
@@ -376,7 +555,10 @@ class _TimelineSectionState extends State<_TimelineSection>
         ? Column(
             mainAxisSize: .min,
             crossAxisAlignment: .stretch,
-            children: [timeline, bottomActions],
+            children: [
+              _QuickViewFold(child: timeline),
+              bottomActions,
+            ],
           )
         // Beside the preview the timeline fills the column, and the tool
         // bars that replace it sit at its bottom.

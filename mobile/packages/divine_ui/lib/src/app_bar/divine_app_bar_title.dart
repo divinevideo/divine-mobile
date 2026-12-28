@@ -209,10 +209,13 @@ class _TappableWrapper extends StatelessWidget {
       return child;
     }
 
-    return GestureDetector(
-      onTap: onTitleTap,
-      behavior: HitTestBehavior.opaque,
-      child: child,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: onTitleTap,
+        behavior: HitTestBehavior.opaque,
+        child: child,
+      ),
     );
   }
 }

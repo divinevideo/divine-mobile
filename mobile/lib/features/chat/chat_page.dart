@@ -108,6 +108,7 @@ class ChatPage extends ConsumerWidget {
     }
     final effectiveChannel = catalog.channelId(channel);
     if (catalog.isReal) ref.watch(roomAuthorProfileReadProvider);
+    if (shared != null) ref.watch(chatMentionRepositoryProvider);
     final database = shared == null ? ref.watch(databaseProvider) : null;
     return BlocProvider(
       key: ValueKey((pubkey, signer, communityId, channelId, shared)),
@@ -129,7 +130,6 @@ class ChatPage extends ConsumerWidget {
             catalog.communities.any((c) => c.channels.contains(channel)),
         initialState: ChatState(
           account: pubkey,
-          isTestCommunity: !catalog.isReal,
           communities: communities,
           selectedCommunityId: selectedCommunity,
           selectedChannelId: channel,

@@ -25,7 +25,14 @@ a fix. See [`pr_takeover.md`](pr_takeover.md).
   reviewer is downstream to catch a red build. Blockers go in a regular
   issue comment, clearly labelled.
 - [ ] If it's **someone else's**: every gate in `PR_REVIEW.md` clears
-  before you push. Draft or feedback-only ⇒ read-only.
+  before you push. Draft, feedback-only, private, report-only, no-edit or
+  delegated review, or a maintainer hold ⇒ read-only.
+- [ ] When asked to review another org member's ready PR, clear, in-scope fixes
+  are **pushed, not requested**: auto-merge off and the PR not in the merge
+  queue first, then a handback that asks the author to review the commits and
+  merge, adjust, or revert them. `REQUEST_CHANGES` is left for what needs a
+  decision or what you may not or cannot push. See
+  [`pr_takeover.md`](pr_takeover.md#submit-an-explicit-review-verdict).
 - [ ] Pin `headRefOid`, fetch the PR head, and verify every cited path, line,
   identifier, and snippet against that exact commit. A `fatal:`/128 from the
   commit-object lookup stops the review — it's a broken lookup, not evidence.
@@ -325,8 +332,14 @@ Then:
 - [ ] **Rebased onto fresh `origin/main`** before publishing or final
   handoff, and whenever GitHub reports merge conflicts
   (`git fetch origin && git rebase origin/main`), then pushed with
-  `--force-with-lease`. During PR review, if GitHub reports no merge
-  conflicts and the push only addresses review feedback, push normally
+  `--force-with-lease=<branch>:<noted-sha>` — only if every commit on the
+  branch is yours, on the remote too: `<noted-sha>` is what `git ls-remote`
+  shows for it before the rebase, and
+  `git merge-base --is-ancestor <noted-sha> HEAD` must succeed. A branch that
+  was never published gets a normal push.
+  With commits you did not write on it, merge `origin/main` in to resolve
+  conflicts or a stale base, and push without force. During PR review, if
+  GitHub reports no merge conflicts and the push only addresses review feedback, push normally
   without a history-refresh rebase. See
   [`agent_workflow.md`](agent_workflow.md#2-rebase-when-publishing-finalizing-or-resolving-conflicts).
 - [ ] PR targets `main`. **Never `--base <other-branch>`** — if this

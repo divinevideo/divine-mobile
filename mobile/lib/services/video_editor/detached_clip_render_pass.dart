@@ -232,6 +232,7 @@ class DetachedClipRenderPass {
             VideoEditorRenderService.renderNativeVideoToFile(
               finalOutputPath,
               attemptTask,
+              purpose: .detachedClips,
               reuseActiveCancellation: true,
             ),
         fallbackAspectRatio: aspectRatio,
@@ -300,6 +301,7 @@ class DetachedClipRenderPass {
         ],
       ),
       reuseActiveCancellation: true,
+      purpose: .detachedClips,
     );
     return (EditorVideo.file(File(flattenedPath)), true);
   }

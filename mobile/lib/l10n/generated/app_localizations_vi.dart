@@ -10,6 +10,136 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Nhà sáng tạo mới';
+
+  @override
+  String get crosspostingUnavailable =>
+      'Crossposting is unavailable right now.';
+
+  @override
+  String crosspostYouTubeChannel(String channel) {
+    return 'Choose who can see this video on $channel';
+  }
+
+  @override
+  String get crosspostPrivate => 'Private';
+
+  @override
+  String get crosspostUnlisted => 'Unlisted';
+
+  @override
+  String get crosspostPublic => 'Public';
+
+  @override
+  String get crosspostAudienceMismatch =>
+      'This upload may use an earlier audience. Check visibility in YouTube before sharing.';
+
+  @override
+  String get crosspostReviewAgain =>
+      'Your account or sharing options changed. Open Crosspost again to review them.';
+
+  @override
+  String get crosspostUnknownResult =>
+      'Check your account before trying again. This video may already be posted.';
+
+  @override
+  String get crosspostProviderBilling =>
+      'Posting is paused until Divine resolves a billing issue.';
+
+  @override
+  String get tiktokReview => 'Review TikTok post';
+
+  @override
+  String get tiktokPreviewError =>
+      'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.';
+
+  @override
+  String get tiktokCaption => 'Caption';
+
+  @override
+  String get tiktokVisibility => 'Who can view this video?';
+
+  @override
+  String get tiktokEveryone => 'Everyone';
+
+  @override
+  String get tiktokFriends => 'Friends';
+
+  @override
+  String get tiktokFollowers => 'Followers';
+
+  @override
+  String get tiktokOnlyMe => 'Only me';
+
+  @override
+  String get tiktokComments => 'Allow comments';
+
+  @override
+  String get tiktokDuet => 'Allow Duet';
+
+  @override
+  String get tiktokStitch => 'Allow Stitch';
+
+  @override
+  String get tiktokCommercial => 'Disclose commercial content';
+
+  @override
+  String get tiktokDisclosure =>
+      'Choose whether you’re promoting your own brand, another brand, or both.';
+
+  @override
+  String get tiktokOwnBrand => 'Your brand';
+
+  @override
+  String get tiktokOtherBrand => 'Branded content';
+
+  @override
+  String get tiktokPromotion =>
+      'Your video will be labeled “Promotional content”.';
+
+  @override
+  String get tiktokPartnership =>
+      'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.';
+
+  @override
+  String get tiktokBrandedVisibility =>
+      'Branded content can only be shared with Everyone or Friends.';
+
+  @override
+  String get tiktokProcessing =>
+      'Posting started. TikTok may take a few minutes to process your video and show it on your profile.';
+
+  @override
+  String get tiktokMusic => 'Music Usage Confirmation';
+
+  @override
+  String get tiktokPolicy => 'Branded Content Policy';
+
+  @override
+  String get tiktokAgree =>
+      'By posting, I agree to TikTok’s Music Usage Confirmation.';
+
+  @override
+  String get tiktokAgreeBranded =>
+      'By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.';
+
+  @override
+  String get tiktokSave => 'Save caption on this device';
+
+  @override
+  String get tiktokDiscard => 'Discard saved caption';
+
+  @override
+  String get tiktokSaved =>
+      'Caption saved. Review your settings again before posting.';
+
+  @override
+  String get tiktokPost => 'Post to TikTok';
+
+  @override
+  String get tiktokPostOthers => 'Post to all selected accounts';
+
+  @override
   String dmNotificationSwitchAccountPrompt(String account) {
     return 'Chuyển sang $account để mở tin nhắn này?';
   }
@@ -540,6 +670,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get profileShareFailed => 'Không thể chia sẻ hồ sơ. Vui lòng thử lại.';
+
+  @override
+  String get profileShowLessForYou =>
+      'Giảm video của tài khoản này trong Dành cho bạn';
+
+  @override
+  String get profileRestoreForYou =>
+      'Hiển thị lại tài khoản này như trước trong Dành cho bạn';
 
   @override
   String get profileCopyPublicKey => 'Sao chép khóa công khai (npub)';
@@ -2737,7 +2875,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Dấu tích cho biết những bằng chứng nào đang có. Chỉ riêng dấu tích không có nghĩa là bằng chứng đã được xác minh.';
+      'Dấu tích cho biết phần bằng chứng đó đã vượt qua bước kiểm tra.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2757,11 +2895,21 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Thiếu một kiểm tra không có nghĩa video là giả. Điều đó nghĩa là bằng chứng ấy không có.';
+      'Nếu thiếu dấu tích thì chúng tôi chưa thể xác nhận phần đó. Điều này không có nghĩa là video giả.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Tìm hiểu thêm tại $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: đã đạt';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: chưa xác nhận';
   }
 
   @override
@@ -4137,6 +4285,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authContinueWithApple => 'Tiếp tục với Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
+  String get authContinueWithGoogleOrApple => 'Tiếp tục với Google hoặc Apple';
+
+  @override
   String get authContinueWithGoogle => 'Tiếp tục với Google';
 
   @override
@@ -4190,22 +4344,31 @@ class AppLocalizationsVi extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Dùng Divine không cần sao lưu';
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
 
   @override
-  String get authSkipConfirmTitle => 'Một điều cuối nữa thôi...';
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
 
   @override
-  String get authSkipConfirmKeyCreated =>
-      'Bạn vào được rồi! Bọn mình sẽ tạo một khóa bảo mật để vận hành tài khoản Divine của bạn.';
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
 
   @override
-  String get authSkipConfirmKeyOnly =>
-      'Không có email, khóa là cách duy nhất để Divine biết tài khoản này là của bạn.';
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
+  String get authContinueWithEmail => 'Tiếp tục bằng email';
+
+  @override
+  String get authSkipConfirmTitle => 'Tài khoản không có bản sao lưu';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Bạn có thể xem khóa trong ứng dụng, nhưng nếu bạn không rành kỹ thuật, bọn mình khuyên thêm email và mật khẩu ngay bây giờ. Nó giúp đăng nhập và khôi phục tài khoản dễ hơn nếu bạn mất hoặc đặt lại thiết bị này.';
+      'Nếu mất thiết bị này hoặc xóa dữ liệu ứng dụng hay trình duyệt, bạn có thể mất quyền truy cập tài khoản vĩnh viễn.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Khi vẫn còn dùng được thiết bị này, bạn có thể thêm email và mật khẩu trong phần Cài đặt.';
 
   @override
   String get authAddEmailPassword => 'Thêm email & mật khẩu';
@@ -5253,7 +5416,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Chạm Dùng âm thanh trên một video để lưu nó vào đây.';
+      'Mở âm thanh của một video rồi chạm Lưu để giữ nó ở đây.';
 
   @override
   String get soundsAddSound => 'Thêm âm thanh';
@@ -5759,6 +5922,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get supportContactSupport => 'Liên hệ hỗ trợ';
 
   @override
+  String get supportAppealEmailSubject => 'Kháng nghị về tài khoản';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Vui lòng xem xét lại quyết định về tài khoản của tôi.\n\nTên người dùng của tôi (không bắt buộc)\n\nChuyện đã xảy ra';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Bắt đầu cuộc trò chuyện hoặc xem tin nhắn cũ';
 
@@ -6100,6 +6270,37 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'Cho người khác xem loạt video này';
+
+  @override
+  String get seriesSaveVideoAction => 'Lưu thành một video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Tất cả các tập của bạn nối tiếp nhau, trong một video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Hiện chỉ có $available/$total tập khả dụng. Các tập còn lại sẽ không có trong video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Đang tải các tập xuống: $done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Đang ghép các tập của bạn';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Hãy để Divine mở cho đến khi xong.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Không thể tải xuống tất cả các tập. Hãy kiểm tra kết nối rồi thử lại.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Không thể lưu loạt video của bạn thành một video. Hãy thử lại.';
 
   @override
   String get seriesDeleteAction => 'Xóa loạt video';
@@ -7908,6 +8109,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Video bạn lưu nháp sẽ xuất hiện ở đây';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Chưa có clip nào được lưu';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Các clip của người khác mà bạn lưu sẽ xuất hiện ở đây.';
 
   @override
   String get libraryNoClipsYetTitle => 'Chưa có clip nào';
@@ -10506,6 +10714,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Gương thời gian';
 
   @override
+  String get videoEditorEffectLenticular => 'Thẻ ảnh đổi hình';
+
+  @override
   String get videoEditorEffectLongExposure => 'Phơi sáng dài';
 
   @override
@@ -10645,6 +10856,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Xe chạy qua';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Mưa ảnh';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Tranh cào';
+
+  @override
+  String get videoEditorEffectVinyl => 'Đĩa than';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Bão cát';
 
   @override
   String get videoEditorEffectSnow => 'Tuyết';
@@ -10950,6 +11173,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Yêu thích';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'Trong video này';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Gần đây';
 
   @override
@@ -11015,6 +11241,24 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectShapeZipperTeeth => 'Kích thước răng khóa';
+
+  @override
+  String get videoEditorEffectShapeFogDensity => 'Độ dày hơi nước';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Số lần gạt';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Kích thước bông tuyết';
+
+  @override
+  String get videoEditorEffectShapeCoinSize => 'Kích thước đồng xu';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Kích thước bóng bay';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Kích thước đám mây';
 
   @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
@@ -11102,6 +11346,63 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Cháy kết thúc';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Kính mờ hơi nước';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Kính phủ hơi nước';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Cần gạt tuyết';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Tuyết phủ kín';
+
+  @override
+  String get videoEditorEffectDayNight => 'Ngày và đêm';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Bốn mùa';
+
+  @override
+  String get videoEditorEffectCube => 'Khối lập phương';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Chuyển động rực lửa';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Tranh ghép emoji';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Vẽ trên cát';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Tuyết phủ dày';
+
+  @override
+  String get videoEditorEffectSparkler => 'Pháo bông que';
+
+  @override
+  String get videoEditorEffectGhosts => 'Những con ma';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Cào mở';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Thẻ cào';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Bóng bay lên';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Tường bóng bay';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Mây tan';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Mây che kín';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -11480,6 +11781,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectSettingShape => 'Hình dạng';
 
   @override
+  String get videoEditorEffectSettingLoop => 'Vô cực';
+
+  @override
   String get videoEditorEffectSettingEmoji => 'Emoji';
 
   @override
@@ -11821,8 +12125,34 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chữ đang dùng kiểu này vẫn giữ nguyên diện mạo.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Kiểu hiệu ứng đã lưu';
+  String get videoEditorEffectStylesTitle => 'Kiểu hiệu ứng';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Có sẵn';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video gia đình';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Phim câm';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Mộng mơ';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Chiều hè';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Đêm câu lạc bộ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Mưa neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Đêm ma ám';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Hành động truyện tranh';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => 'Lưu hiệu ứng của video này';
@@ -12240,6 +12570,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Bôi đen';
 
   @override
+  String get videoEditorTextLookClouds => 'Mây';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Ô chữ gỗ';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Pháo bông que';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Đường đồng mức';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Máy quay số';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Bắp rang';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Lốc xoáy';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Nhảy dù';
+
+  @override
   String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
 
   @override
@@ -12368,6 +12722,24 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorFontCategoryOtherScripts => 'Hệ chữ khác';
+
+  @override
+  String get videoEditorStickerCategoryParty => 'Tiệc tùng & Âm nhạc';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Bàn tay & Khuôn mặt';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro & Công nghệ';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Thể thao & Du lịch';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Biển báo';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Hằng ngày & Làm đẹp';
 
   @override
   String get videoEditorNoStickersFound => 'Không tìm thấy nhãn dán nào';
@@ -13221,7 +13593,43 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Cao độ';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'Giảm tiếng ồn nền';
+  String get videoEditorVoiceEffectOriginalDescription => 'Y như lúc thu';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Cao và the thé';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Trầm và uy lực';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription =>
+      'Đều đều, như tiếng kim loại';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Vọng lại hết lần này đến lần khác';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Ngân vang như trong hội trường lớn';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Mỏng, như qua điện thoại cũ';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'To và rè';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'Nghèn nghẹt và bồng bềnh';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Chậm, trầm và mơ màng';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Bớt tiếng ồn';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>
@@ -13355,6 +13763,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Khối lập phương';
+
+  @override
+  String get videoEditorTransitionInk => 'Mực';
+
+  @override
+  String get videoEditorTransitionGlass => 'Kính vỡ';
+
+  @override
+  String get videoEditorTransitionWave => 'Sóng nước';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sửa chuyển cảnh';
@@ -13537,6 +13954,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Thu phóng từ';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Phóng to';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Lặp lại';
 
   @override
@@ -13673,10 +14093,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Công cụ thư pháp';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Hiện timeline';
+  String get videoEditorTimelineLabel => 'Timeline';
 
   @override
-  String get videoEditorHideTimelineSemanticLabel => 'Ẩn timeline';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>
@@ -14663,6 +15083,19 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Đối tượng';
+
+  @override
+  String get videoAudienceEveryone => 'Mọi người';
+
+  @override
+  String get videoAudienceOnlyMe => 'Chỉ mình tôi';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Chỉ lưu vào Bản nháp trên thiết bị này. Chọn Mọi người để đăng.';
+
+  @override
   String get videoMetadataTitleLabel => 'Tiêu đề';
 
   @override
@@ -15069,6 +15502,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get badgeDetailMadeBy => 'Người tạo';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Xem loạt video nổi bật';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Đã trao cho';
 
   @override
@@ -15159,6 +15595,17 @@ class AppLocalizationsVi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Chặn người gắn huy hiệu sau này';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Thiết bị này kiểm tra người mới gắn huy hiệu khi bạn quay lại. Danh sách chặn được đồng bộ giữa các thiết bị. Tắt tùy chọn này trong mục An toàn sẽ giữ nguyên các lượt chặn hiện có.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Đã bật tính năng tự động chặn cho huy hiệu này.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -16637,6 +17084,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Các gói sẽ tự động gia hạn với mức giá hiển thị cho đến khi bạn hủy. Bạn có thể hủy bất cứ lúc nào trong phần cài đặt gói đăng ký của Google Play, ít nhất 24 giờ trước kỳ gia hạn tiếp theo.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Gói Người ủng hộ đã bao gồm Divine Confirmation. Sau khi trở thành Người ủng hộ, hãy hủy gói Divine Confirmation riêng trong phần cài đặt của App Store để không bị tính phí cả hai gói.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Gói Người ủng hộ đã bao gồm Divine Confirmation. Sau khi trở thành Người ủng hộ, hãy hủy gói Divine Confirmation riêng trong phần cài đặt của Google Play để không bị tính phí cả hai gói.';
+
+  @override
   String get supporterDismissError => 'Bỏ qua lỗi';
 
   @override
@@ -16820,6 +17275,32 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get connectedAccountsTitle => 'Connected accounts';
+
+  @override
+  String get connectedShareDetail =>
+      'Share your videos for free. No subscription or verified profile link required.';
+
+  @override
+  String get connectedVerifyDetail =>
+      'Show which profiles you own with Divine Confirmation or a free proof post where supported.';
+
+  @override
+  String get connectedLoginTitle => 'Manage Divine sign-in';
+
+  @override
+  String get connectedLoginDetail =>
+      'Review sign-in and recovery options in your browser.';
+
+  @override
+  String get connectedSignInUnavailable =>
+      'Sign-in is unavailable here. Try again in a supported browser.';
+
+  @override
+  String get connectedProfessionalOnly =>
+      'Use an Instagram creator or business account.';
+
+  @override
   String get verifyTitle => 'Tài khoản đã xác minh';
 
   @override
@@ -16870,13 +17351,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Nhận dấu xác nhận trên hồ sơ để hiển thị các tài khoản bạn đã liên kết. Liên kết tài khoản bằng cách đăng nhập vào từng tài khoản.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Các tính năng đi kèm';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'Dấu xác nhận trên hồ sơ của bạn';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'Liên kết tài khoản bằng cách đăng nhập';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -16919,6 +17405,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
 
   @override
+  String get verifyConfirmationUnfinishedPurchase =>
+      'Already paid for Divine Confirmation? Tap Restore purchases to finish setting it up.';
+
+  @override
   String get verifyConfirmationStoreOnly =>
       'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
 
@@ -16930,7 +17420,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Nhận Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';
@@ -17037,6 +17527,23 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Đăng npub của bạn trên tài khoản đó, rồi dán liên kết tới bài đăng.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'npub của bạn';
@@ -17590,7 +18097,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17604,7 +18111,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';
@@ -18521,6 +19028,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Đồng bộ ngay';
+
+  @override
+  String get listRelayBlocked =>
+      'Máy chủ chuyển tiếp đã từ chối thay đổi này. Các chỉnh sửa của bạn đã được lưu trên thiết bị này.';
 
   @override
   String get listConflictNotice =>
@@ -20206,4 +20717,30 @@ class AppLocalizationsVi extends AppLocalizations {
   ) {
     return '$first, $second và $count người khác đang theo dõi';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Hồ sơ đã xác nhận';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Xem cách hồ sơ này được xác nhận';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Hồ sơ này đã xác nhận quyền kiểm soát các tài khoản bên dưới.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation xác nhận quyền kiểm soát các tài khoản đã liên kết, không phải danh tính pháp lý.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Mở hồ sơ $platform của $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Tài khoản đã liên kết';
 }

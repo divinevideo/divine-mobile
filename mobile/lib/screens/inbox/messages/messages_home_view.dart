@@ -44,34 +44,40 @@ class MessagesHomeView extends StatelessWidget {
               child: Wrap(
                 spacing: 8,
                 children: [
-                  Semantics(
-                    selected: !showRooms,
-                    child: DivineButton(
-                      label: context.l10n.messagesDirect,
-                      type: !showRooms
-                          ? DivineButtonType.secondary
-                          : DivineButtonType.ghostSecondary,
-                      size: DivineButtonSize.small,
-                      onPressed: () => _select(context, MessagesSection.direct),
+                  MergeSemantics(
+                    child: Semantics(
+                      selected: !showRooms,
+                      child: DivineButton(
+                        label: context.l10n.messagesDirect,
+                        type: !showRooms
+                            ? DivineButtonType.secondary
+                            : DivineButtonType.ghostSecondary,
+                        size: DivineButtonSize.small,
+                        onPressed: () =>
+                            _select(context, MessagesSection.direct),
+                      ),
                     ),
                   ),
-                  Semantics(
-                    selected: showRooms,
-                    child: DivineButton(
-                      label: roomsUnreadCount > 0
-                          ? context.l10n.messagesRoomsWithUnread(unreadBadge)
-                          : context.l10n.messagesRooms,
-                      semanticLabel: roomsUnreadCount > 0
-                          ? context.l10n.messagesRoomsUnreadLabel(
-                              roomsUnreadCount,
-                              unreadDisplay,
-                            )
-                          : null,
-                      type: showRooms
-                          ? DivineButtonType.secondary
-                          : DivineButtonType.ghostSecondary,
-                      size: DivineButtonSize.small,
-                      onPressed: () => _select(context, MessagesSection.rooms),
+                  MergeSemantics(
+                    child: Semantics(
+                      selected: showRooms,
+                      child: DivineButton(
+                        label: roomsUnreadCount > 0
+                            ? context.l10n.messagesRoomsWithUnread(unreadBadge)
+                            : context.l10n.messagesRooms,
+                        semanticLabel: roomsUnreadCount > 0
+                            ? context.l10n.messagesRoomsUnreadLabel(
+                                roomsUnreadCount,
+                                unreadDisplay,
+                              )
+                            : null,
+                        type: showRooms
+                            ? DivineButtonType.secondary
+                            : DivineButtonType.ghostSecondary,
+                        size: DivineButtonSize.small,
+                        onPressed: () =>
+                            _select(context, MessagesSection.rooms),
+                      ),
                     ),
                   ),
                 ],

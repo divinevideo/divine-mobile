@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
@@ -74,17 +75,6 @@ ContentFilterHideReason _hideReasonFor(
 bool contentOwnerMatches(String authorPubkey, String? viewerPubkey) =>
     viewerPubkey != null &&
     authorPubkey.toLowerCase() == viewerPubkey.toLowerCase();
-
-/// Matches the legacy cache filter, which treated any raw content warning
-/// as adult content.
-bool hasLegacyAdultContentWarning(VideoEvent video) =>
-    video.hashtags.any((tag) {
-      final normalized = tag.toLowerCase();
-      return normalized == 'nsfw' || normalized == 'adult';
-    }) ||
-    video.rawTags.containsKey('content-warning') ||
-    video.rawTags['L'] == 'content-warning' ||
-    video.isFlaggedContent;
 
 /// Applies content preferences without losing label provenance.
 ///
@@ -255,15 +245,23 @@ EffectiveContentLabelSources resolveEffectiveContentLabelSources(
     }
   }
 
-  for (final hashtag in video.hashtags) {
-    final normalized = hashtag.trim().toLowerCase();
-    if (normalized == 'nsfw' || normalized == 'adult') {
-      addLabel(creator, 'nudity');
-    }
-  }
+  if (video.hashtags.any(_isAdultHashtag)) addLabel(creator, 'nudity');
 
   return (creator: creator, trusted: trusted);
 }
+
+/// The content-warning labels on [event] itself, read as those its creator
+/// put on a video.
+List<String> contentLabelsOnEvent(Event event) => {
+  for (final tag in event.tags) ...[
+    ?normalizeModerationLabelValue(creatorContentWarningForTag(tag)),
+    if (tag case ['t', final hashtag, ...] when _isAdultHashtag(hashtag))
+      'nudity',
+  ],
+}.toList();
+
+bool _isAdultHashtag(String hashtag) =>
+    const {'nsfw', 'adult'}.contains(hashtag.trim().toLowerCase());
 
 /// Normalizes a moderation label value while preserving unknown labels.
 ///

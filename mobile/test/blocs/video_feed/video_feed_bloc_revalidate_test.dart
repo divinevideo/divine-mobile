@@ -86,7 +86,12 @@ void main() {
             revalidate: any(named: 'revalidate'),
           ),
         ).thenAnswer((_) async => HomeFeedResult(videos: [_video('fresh')]));
-        when(() => videosRepository.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => videosRepository.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
+        ).thenAnswer(
           (invocation) =>
               invocation.positionalArguments.single as List<VideoEvent>,
         );
@@ -395,7 +400,12 @@ void main() {
         final entered = Completer<void>();
         final ready = Completer<void>();
         var blocked = false;
-        when(() => videosRepository.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => videosRepository.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
+        ).thenAnswer(
           (call) => blocked
               ? <VideoEvent>[]
               : call.positionalArguments.single as List<VideoEvent>,

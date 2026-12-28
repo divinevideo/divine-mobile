@@ -14,24 +14,20 @@ import 'package:openvine/l10n/l10n.dart';
 /// avatar box at whatever size the call site asked for and needs no size of
 /// its own.
 ///
-/// The account's kind-0 `picture` is the hosted `divine-logo.svg`, which
-/// colours its paths through a `<style>` block. `vector_graphics_compiler` has
-/// no `<style>` parser, so it discards the stylesheet and every path falls
-/// back to opaque black — 1.1:1 against the inbox surface. The bundled
-/// `logo.svg` is the same wordmark carrying presentational `fill` attributes
-/// instead, so it survives the parser and renders in brand green.
-///
-/// `BoxFit.cover` matches how divine-web frames the same artwork: the wordmark
-/// is 3.8:1, so filling a square avatar crops it to the middle "Vi". Contain
-/// would letterbox the whole lockup into an illegible sliver.
+/// Keep the square brand mark local. The hosted profile SVG relies on
+/// styles the image decoder drops, and filling a square with the horizontal
+/// wordmark cuts off both ends.
 class ModerationAvatar extends StatelessWidget {
   const ModerationAvatar({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: context.vineColors.containerLow,
-      child: const DivineIcon(icon: DivineIconName.logo, fit: BoxFit.cover),
+    return const ColoredBox(
+      color: VineTheme.vineGreen,
+      child: DivineIcon(
+        icon: DivineIconName.divineMark,
+        color: VineTheme.onPrimaryButton,
+      ),
     );
   }
 }
@@ -41,7 +37,7 @@ class ModerationAvatar extends StatelessWidget {
 ///
 /// The row it sits in can be otherwise indistinguishable from the live pinned
 /// support row: a retired key nobody can sign as keeps the name "Divine
-/// Moderation" and the same [ModerationAvatar] wordmark (a key someone could
+/// Moderation" and the same [ModerationAvatar] mark (a key someone could
 /// still sign as does not — see `moderationPresentationOf`), and both stamp the
 /// same relative timestamp. #6416 already put
 /// `dmRetiredThreadClosedTitle` in the preview slot, but in the preview's own

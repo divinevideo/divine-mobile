@@ -36,6 +36,7 @@ import 'package:openvine/notifications/services/announcement_store.dart';
 import 'package:openvine/notifications/services/notification_refresh_coordinator.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/divine_bloc_observer.dart';
+import 'package:openvine/observability/framework_error_diagnostics.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/container_swap_host.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -161,6 +162,110 @@ void startShorebirdStartupUpdate({
 }) {
   final updater = updaterFactory();
   unawaited(updateSubscribedTrack(updater: updater, preferences: preferences));
+}
+
+/// The app's [FlutterError.onError].
+///
+/// Errors the app recovers from go to [crashReporting] as non-fatals. Every
+/// other error goes to [previousOnError], which reports it as fatal.
+@visibleForTesting
+FlutterExceptionHandler frameworkErrorHandler({
+  required CrashReportingService crashReporting,
+  required FlutterExceptionHandler? previousOnError,
+}) {
+  final frameworkErrors = FrameworkErrorDiagnostics();
+  return (details) {
+    // Log all errors for debugging
+    Log.error(
+      'Flutter Error: ${details.exception}',
+      name: 'Main',
+      category: LogCategory.system,
+    );
+
+    // Downgrade cache manager errors from FATAL to non-fatal.
+    // The flutter_cache_manager library reports corrupted JSON via
+    // FlutterError.reportError, which Crashlytics records as fatal. The app
+    // can function fine without cached thumbnails — it will re-download them.
+    // SafeJsonCacheInfoRepository handles recovery, but this is a safety net.
+    if (details.library == 'flutter cache manager') {
+      Log.warning(
+        'Cache manager error (non-fatal): ${details.exception}',
+        name: 'Main',
+      );
+      if (shouldReportCacheManagerError(details)) {
+        unawaited(
+          crashReporting.recordError(
+            details.exception,
+            details.stack,
+            reason: 'Cache manager JSON corruption',
+          ),
+        );
+      }
+      return;
+    }
+
+    // Downgrade "No active player with ID" errors from FATAL to non-fatal.
+    // This is a known race condition where the native video player
+    // (AVFoundation/ExoPlayer) is disposed during tab switches or feed
+    // scrolling, but the Flutter VideoPlayer widget still tries to rebuild
+    // with the stale player ID. The primary defense is _SafeVideoPlayer
+    // in video_feed_item.dart, but this catch handles any cases that slip
+    // through (e.g. timing gaps).
+    final errorStr = details.exception.toString();
+    if (errorStr.contains('No active player with ID') ||
+        (errorStr.contains('Bad state') && errorStr.contains('player'))) {
+      Log.warning(
+        'Video player disposed race condition (non-fatal): '
+        '${details.exception}',
+        name: 'Main',
+      );
+      // Record as non-fatal in Crashlytics (if available) instead of
+      // letting it propagate as a fatal crash.
+      unawaited(
+        crashReporting.recordError(
+          details.exception,
+          details.stack,
+          reason: 'Video player disposed race condition',
+        ),
+      );
+      // Present the ErrorWidget.builder surface without reporting this race
+      // as fatal.
+      FlutterError.presentError(details);
+      return;
+    }
+
+    final recoverable = classifyRecoverableFlutterError(details);
+    if (recoverable != null) {
+      Log.warning(
+        '${recoverable.reason} (non-fatal): ${details.exception}',
+        name: 'Main',
+      );
+      if (recoverable.report) {
+        unawaited(
+          crashReporting.recordRecoveredFlutterError(
+            details,
+            reason: recoverable.reason,
+            appState: frameworkErrors.stateAt(details),
+          ),
+        );
+      }
+      FlutterError.presentError(details);
+      return;
+    }
+
+    // For other errors, forward to any existing handler (e.g., Crashlytics),
+    // then use default presentation which will now use our ErrorWidget.builder
+    try {
+      if (previousOnError != null) {
+        previousOnError(frameworkErrors.describe(details));
+      }
+    } catch (_) {
+      // No-op: a foreign FlutterError handler (e.g. Crashlytics') threw while
+      // we forwarded to it. Rethrowing here would re-enter FlutterError.onError,
+      // so swallow and fall through to presentError below.
+    }
+    FlutterError.presentError(details);
+  };
 }
 
 /// Runs the blocking startup sequence, then hands off to `runApp`.
@@ -440,100 +545,12 @@ Future<void> startOpenVineApp({
   // the failure first; the builder only renders it.
   ErrorWidget.builder = errorWidgetBuilder;
 
-  // Handle Flutter framework errors more gracefully
-  final previousOnError = FlutterError.onError; // Preserve Crashlytics handler
-  FlutterError.onError = (details) {
-    // Log all errors for debugging
-    Log.error(
-      'Flutter Error: ${details.exception}',
-      name: 'Main',
-      category: LogCategory.system,
-    );
-
-    // Downgrade cache manager errors from FATAL to non-fatal.
-    // The flutter_cache_manager library reports corrupted JSON via
-    // FlutterError.reportError, which Crashlytics records as fatal. The app
-    // can function fine without cached thumbnails — it will re-download them.
-    // SafeJsonCacheInfoRepository handles recovery, but this is a safety net.
-    if (details.library == 'flutter cache manager') {
-      Log.warning(
-        'Cache manager error (non-fatal): ${details.exception}',
-        name: 'Main',
-      );
-      if (shouldReportCacheManagerError(details)) {
-        unawaited(
-          crashReporting.recordError(
-            details.exception,
-            details.stack,
-            reason: 'Cache manager JSON corruption',
-          ),
-        );
-      }
-      return;
-    }
-
-    // Downgrade "No active player with ID" errors from FATAL to non-fatal.
-    // This is a known race condition where the native video player
-    // (AVFoundation/ExoPlayer) is disposed during tab switches or feed
-    // scrolling, but the Flutter VideoPlayer widget still tries to rebuild
-    // with the stale player ID. The primary defense is _SafeVideoPlayer
-    // in video_feed_item.dart, but this catch handles any cases that slip
-    // through (e.g. timing gaps).
-    final errorStr = details.exception.toString();
-    if (errorStr.contains('No active player with ID') ||
-        (errorStr.contains('Bad state') && errorStr.contains('player'))) {
-      Log.warning(
-        'Video player disposed race condition (non-fatal): '
-        '${details.exception}',
-        name: 'Main',
-      );
-      // Record as non-fatal in Crashlytics (if available) instead of
-      // letting it propagate as a fatal crash.
-      unawaited(
-        crashReporting.recordError(
-          details.exception,
-          details.stack,
-          reason: 'Video player disposed race condition',
-        ),
-      );
-      // Present the ErrorWidget.builder surface without reporting this race
-      // as fatal.
-      FlutterError.presentError(details);
-      return;
-    }
-
-    final recoverable = classifyRecoverableFlutterError(details);
-    if (recoverable != null) {
-      Log.warning(
-        '${recoverable.reason} (non-fatal): ${details.exception}',
-        name: 'Main',
-      );
-      if (recoverable.report) {
-        unawaited(
-          crashReporting.recordError(
-            details.exception,
-            details.stack,
-            reason: recoverable.reason,
-          ),
-        );
-      }
-      FlutterError.presentError(details);
-      return;
-    }
-
-    // For other errors, forward to any existing handler (e.g., Crashlytics),
-    // then use default presentation which will now use our ErrorWidget.builder
-    try {
-      if (previousOnError != null) {
-        previousOnError(details);
-      }
-    } catch (_) {
-      // No-op: a foreign FlutterError handler (e.g. Crashlytics') threw while
-      // we forwarded to it. Rethrowing here would re-enter FlutterError.onError,
-      // so swallow and fall through to presentError below.
-    }
-    FlutterError.presentError(details);
-  };
+  // Handle Flutter framework errors more gracefully, passing the fatal ones on
+  // to the handler Crashlytics installed.
+  FlutterError.onError = frameworkErrorHandler(
+    crashReporting: crashReporting,
+    previousOnError: FlutterError.onError,
+  );
 
   // Initialize SharedPreferences and PackageInfo concurrently since they read
   // independent platform stores.

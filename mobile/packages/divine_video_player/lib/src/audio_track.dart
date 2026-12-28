@@ -204,20 +204,21 @@ class AudioTrack {
   final Duration fadeOutDuration;
 
   /// The equalizer the track plays through, ahead of its [volume] and fades;
-  /// `null` plays it unchanged. Android, iOS and macOS only.
+  /// `null` plays it unchanged. Android, iOS and macOS, and Windows when the
+  /// app manifest registers the plugin's audio effect.
   final AudioEqualizer? equalizer;
 
   /// How fast the track plays its portion of the file, at unchanged pitch:
   /// `2` plays it in half the time, `0.5` in twice the time. Finite and
-  /// greater than zero. Android, iOS and macOS only.
+  /// greater than zero. Android, iOS, macOS and Windows only.
   final double playbackSpeed;
 
   /// Scales [volume] over the video timeline, moving in a straight line from
   /// one point to the next, like the `volumeCurve` `pro_video_editor` bakes
   /// into an exported track. Before the first point the volume stays at the
   /// first point's, after the last at the last point's; without points it
-  /// stays at [volume]. Applied together with the fades. Android, iOS and
-  /// macOS only.
+  /// stays at [volume]. Applied together with the fades. Android, iOS, macOS
+  /// and Windows only.
   final List<AudioTrackVolumePoint> volumeCurve;
 
   /// Serializes this track for platform channel transport.

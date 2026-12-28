@@ -7,7 +7,10 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 typedef ExternalUriLauncher = Future<bool> Function(Uri uri);
-typedef AndroidChooserLauncher = Future<void> Function(Uri uri, String title);
+typedef AndroidIntentFactory = AndroidIntent Function({
+  required String action,
+  required String data,
+});
 typedef ShareTextLauncher = Future<void> Function(
   String text, {
   String? subject,
@@ -26,27 +29,18 @@ String _buildFallbackShareText({
 
 /// Launches a support email compose flow with platform-appropriate handoff.
 ///
-/// On Android, this uses an explicit chooser around `ACTION_SENDTO` so the
-/// user can pick an installed email app. On other platforms, it launches the
-/// `mailto:` URI directly and falls back to the native share sheet if no mail
-/// client is available.
+/// On Android, this opens the `mailto:` URI with `ACTION_SENDTO`. On other
+/// platforms, it launches the URI directly. If no mail client is available, it
+/// falls back to the native share sheet.
 class SupportEmailComposer {
   SupportEmailComposer({
     Future<bool> Function(Uri uri)? externalUriLauncher,
-    Future<void> Function(Uri uri, String title)? androidChooserLauncher,
+    AndroidIntentFactory? androidIntentFactory,
     ShareTextLauncher? shareTextLauncher,
   }) : _externalUriLauncher =
            externalUriLauncher ??
            ((uri) => launchUrl(uri, mode: LaunchMode.externalApplication)),
-       _androidChooserLauncher =
-           androidChooserLauncher ??
-           ((uri, title) {
-             final intent = AndroidIntent(
-               action: 'android.intent.action.SENDTO',
-               data: uri.toString(),
-             );
-             return intent.launchChooser(title);
-           }),
+       _androidIntentFactory = androidIntentFactory ?? AndroidIntent.new,
        _shareTextLauncher =
            shareTextLauncher ??
            ((text, {subject, sharePositionOrigin}) async {
@@ -57,7 +51,7 @@ class SupportEmailComposer {
            });
 
   final ExternalUriLauncher _externalUriLauncher;
-  final AndroidChooserLauncher _androidChooserLauncher;
+  final AndroidIntentFactory _androidIntentFactory;
   final ShareTextLauncher _shareTextLauncher;
 
   /// [sharePositionOrigin] anchors the iOS share-sheet popover used as the
@@ -68,7 +62,6 @@ class SupportEmailComposer {
     required String toEmail,
     required String subject,
     required String body,
-    String chooserTitle = 'Choose email app',
     Rect? sharePositionOrigin,
   }) async {
     final encodedSubject = Uri.encodeComponent(subject);
@@ -79,7 +72,12 @@ class SupportEmailComposer {
 
     try {
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        await _androidChooserLauncher(mailtoUri, chooserTitle);
+        // Not launchChooser: Android opens a chooser even when no app can take
+        // the email, so the share sheet below would never be offered.
+        await _androidIntentFactory(
+          action: 'android.intent.action.SENDTO',
+          data: mailtoUri.toString(),
+        ).launch();
         return;
       }
 

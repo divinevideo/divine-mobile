@@ -48,7 +48,6 @@ Set<String> get supporterProductIds => supporterProducts.keys.toSet();
 /// it as a plan; [InAppPurchaseValidator.fetchConfirmationProducts] asks for
 /// these alone. Unlike the supporter plans, the billing period comes from
 /// the store's own product details.
-@visibleForTesting
 const Set<String> confirmationProductIds = <String>{
   'divine.confirmation.annual',
 };
@@ -89,8 +88,8 @@ class InAppPurchaseValidator implements EntitlementValidator {
   StreamSubscription<List<PurchaseDetails>>? _subscription;
   final StreamController<SupporterEntitlement> _entitlementController =
       StreamController<SupporterEntitlement>.broadcast();
-  final StreamController<EntitlementLifecycle> _lifecycleController =
-      StreamController<EntitlementLifecycle>.broadcast();
+  final StreamController<EntitlementLifecycleChange> _lifecycleController =
+      StreamController<EntitlementLifecycleChange>.broadcast();
   final StreamController<SupporterPurchaseProof> _proofController =
       StreamController<SupporterPurchaseProof>.broadcast();
 
@@ -147,7 +146,10 @@ class InAppPurchaseValidator implements EntitlementValidator {
       case PurchaseStatus.purchased:
       case PurchaseStatus.restored:
         if (context != null && !context.silent) {
-          _lifecycleController.add(EntitlementLifecycle.confirming);
+          _lifecycleController.add((
+            lifecycle: EntitlementLifecycle.confirming,
+            productId: purchase.productID,
+          ));
         }
         final proof = _proofFromPurchase(purchase, context);
         _unacknowledgedPurchases[proof.attemptId] = purchase;
@@ -179,7 +181,10 @@ class InAppPurchaseValidator implements EntitlementValidator {
           _pendingPurchases[purchase.productID] = pending;
         }
         if (context != null && !context.silent) {
-          _lifecycleController.add(EntitlementLifecycle.pending);
+          _lifecycleController.add((
+            lifecycle: EntitlementLifecycle.pending,
+            productId: purchase.productID,
+          ));
         }
     }
   }
@@ -360,6 +365,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
     SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
+    bool Function()? canOpenStore,
   }) async {
     assert(
       quotedTier == null || quotedTier.productId == productId,
@@ -371,7 +377,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
     _ensureListening();
 
     final completer = Completer<SupporterEntitlement>();
-    _pendingPurchases[productId] = _PendingPurchase(
+    final attempt = _pendingPurchases[productId] = _PendingPurchase(
       completer: completer,
       capturedPubkey: capturedPubkey,
       attemptId: attemptId ?? 'store-${DateTime.now().microsecondsSinceEpoch}',
@@ -398,6 +404,16 @@ class InAppPurchaseValidator implements EntitlementValidator {
         throw products.isEmpty
             ? const StoreProductNotFoundException()
             : const StoreOfferChangedException();
+      }
+      if (canOpenStore != null && !canOpenStore()) {
+        // A newer attempt may have taken this one's place while it waited.
+        if (identical(_pendingPurchases[productId], attempt)) {
+          _pendingPurchases.remove(productId);
+        }
+        throw const PurchaseFailedException(
+          'cancelled',
+          'The checkout ended before the store opened.',
+        );
       }
 
       initiated = await _store.buyNonConsumable(
@@ -497,7 +513,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
   }
 
   @override
-  Stream<EntitlementLifecycle> get lifecycleChanges =>
+  Stream<EntitlementLifecycleChange> get lifecycleChanges =>
       _lifecycleController.stream;
 
   @override

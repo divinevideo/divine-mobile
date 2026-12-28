@@ -113,3 +113,29 @@ For local QA, override `guestClassicsObserverProvider` to observe a native
 first rendered frame and a page change. This build has no guest behavioral
 upload or experiment enrollment. Validate first-frame latency, audio behavior
 and physical-device playback with reviewed media before enrollment.
+
+## Anniversary originals during Home warmup
+
+For a new account with an active Classics warmup, eligible Adaptive Classics
+playback can introduce up to three originals from Divine HQ’s **One Year Of
+Divine** list. Year in Review links to the same list. Editors can change it
+without an app release. For You, Explore, the archive fallback and viewers
+without personalization permission do not use this mixer.
+
+The app starts one bounded list load as the viewer advances through the
+opening Classics. Playback never waits for it. Positions 13, 20 and 27 are
+opportunities in the current Home queue, counted from one. Each requires at
+least twelve verified Classics ahead of it. The current and prepared next
+videos stay put. An unavailable list or no eligible match leaves Classics
+in place. There is no fallback to recent uploads or a popular feed.
+
+The app applies Home filters and skips repeats, previously watched warmup
+picks, repeat creators and archive or unknown-provenance items. Within the
+list, matching topics and sounds from recent completions, replays and likes
+can raise a pick. Skips and “less” can lower it. List order breaks ties.
+No new feedback storage or telemetry is required.
+
+To check a build, advance through the first 30 positions of an enrolled
+account. Compare the originals with the live HQ list, repeat with the list
+unreachable, and withdraw personalization before a queued pick plays.
+Confirm the current video stays stable and the pending pick is removed.

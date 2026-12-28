@@ -22,6 +22,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image_picker/image_picker.dart';
@@ -64,6 +65,7 @@ import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_leaving_messages.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/inbox/widgets/dm_group_rename_notice.dart';
 import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
@@ -73,7 +75,6 @@ import 'package:openvine/services/dm_video_preview.dart';
 import 'package:openvine/services/dm_video_preview_memory.dart';
 import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/short_link_client.dart';
-import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/watermark_download_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
@@ -90,6 +91,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 import '../../../builders/video_event_builder.dart';
 import '../../../helpers/go_router.dart';
 import '../../../helpers/retired_key_custody.dart';
+import '../../../helpers/stub_video_visibility.dart';
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/test_pubkeys.dart';
 
@@ -122,27 +124,6 @@ class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
 class _MockProfileReader extends Mock implements ProfileReader {}
-
-/// Hides every video by [hiddenAuthor], as feed policy does for an account
-/// the viewer blocked or muted.
-class _AuthorHidingVideoEventService extends MockVideoEventService {
-  _AuthorHidingVideoEventService(this.hiddenAuthor);
-
-  final String hiddenAuthor;
-
-  @override
-  bool shouldHideVideo(VideoEvent video) => video.pubkey == hiddenAuthor;
-}
-
-/// Knows the video [deletedVideoId] was deleted, as a deletion tombstone does.
-class _DeletedVideoEventService extends VisibleTestVideoEventService {
-  _DeletedVideoEventService(this.deletedVideoId);
-
-  final String deletedVideoId;
-
-  @override
-  bool isVideoEventKnownDeleted(VideoEvent video) => video.id == deletedVideoId;
-}
 
 class _MockDmRepository extends Mock implements DmRepository {}
 
@@ -284,6 +265,7 @@ void main() {
         initialState: const DmRestoreStatusState(),
       );
       mockVideosRepository = _MockVideosRepository();
+      stubVideoVisibility(mockVideosRepository);
       mockWatermarkDownloadService = _MockWatermarkDownloadService();
       mockNostrClient = createMockNostrService();
       mockAuthService = _MockAuthService(currentPubkey);
@@ -352,7 +334,6 @@ void main() {
       List<Override> extraOverrides = const [],
       Locale? locale,
       SharedPreferences? sharedPreferences,
-      VideoEventService? videoEventService,
     }) {
       final effectiveState = state ?? const ConversationState();
       if (restoreStatus != null) {
@@ -373,8 +354,6 @@ void main() {
       );
 
       final app = testMaterialApp(
-        mockVideoEventService:
-            videoEventService ?? VisibleTestVideoEventService(),
         mockSharedPreferences: sharedPreferences,
         mockAuthService: mockAuthService,
         mockNostrService: mockNostrClient,
@@ -1528,6 +1507,48 @@ void main() {
       });
     });
 
+    group('back button', () {
+      late MockGoRouter goRouter;
+
+      setUp(() {
+        goRouter = MockGoRouter();
+        when(goRouter.pop).thenReturn(null);
+      });
+
+      Future<void> tapBack(WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            goRouter: goRouter,
+            state: const ConversationState(status: ConversationStatus.loaded),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(
+          find.bySemanticsIdentifier(DiVineAppBarLeading.backButtonSemanticId),
+        );
+        await tester.pump();
+      }
+
+      testWidgets('returns to the page beneath the thread', (tester) async {
+        when(goRouter.canPop).thenReturn(true);
+
+        await tapBack(tester);
+
+        verify(goRouter.pop).called(1);
+      });
+
+      testWidgets('opens the inbox when nothing is beneath the thread', (
+        tester,
+      ) async {
+        when(goRouter.canPop).thenReturn(false);
+        when(goRouter.pop).thenThrow(GoError('There is nothing to pop'));
+
+        await tapBack(tester);
+
+        verify(() => goRouter.go(InboxPage.path)).called(1);
+      });
+    });
+
     // The sheet and a group message's long-press share one block path, so the
     // one-to-one behavior is pinned here: a block closes the thread, an
     // unblock leaves it.
@@ -1537,6 +1558,7 @@ void main() {
 
       setUp(() {
         goRouter = MockGoRouter();
+        when(goRouter.canPop).thenReturn(true);
         when(goRouter.pop).thenReturn(null);
         when(
           () => mockBlocklist.blockUser(
@@ -1587,6 +1609,27 @@ void main() {
           () => mockBlocklist.blockUser(otherPubkey, ourPubkey: currentPubkey),
         ).called(1);
         verify(goRouter.pop).called(1);
+      });
+
+      testWidgets('opens the inbox after a block when nothing is beneath the '
+          'thread', (tester) async {
+        when(goRouter.canPop).thenReturn(false);
+        when(goRouter.pop).thenThrow(GoError('There is nothing to pop'));
+
+        await openOptions(tester);
+        await tester.tap(
+          find.text(l10n.profileBlockDisplayName(counterpartyName)),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(l10n.profileBlockConfirmButton(counterpartyName)),
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockBlocklist.blockUser(otherPubkey, ourPubkey: currentPubkey),
+        ).called(1);
+        verify(() => goRouter.go(InboxPage.path)).called(1);
       });
 
       testWidgets('unblocks the counterparty and leaves the thread open', (
@@ -1771,7 +1814,7 @@ void main() {
         verifyNever(() => goRouter.push<void>(firstMemberProfilePath));
       });
 
-      testWidgets('exposes the room title to assistive tech as a control', (
+      testWidgets('exposes the room title to assistive tech as a button', (
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
@@ -1786,7 +1829,7 @@ void main() {
 
         expect(
           tester.getSemantics(inAppBar(find.text(roomTitle))),
-          isSemantics(label: roomTitle, hasTapAction: true),
+          isSemantics(label: roomTitle, isButton: true, hasTapAction: true),
         );
         semantics.dispose();
       });
@@ -2830,10 +2873,10 @@ void main() {
         final retired = shippedRetiredKey;
         const claimedNip05 = 'moderation@looks-official.example';
 
-        Finder wordmarkFinder() => find.byWidgetPredicate(
+        Finder moderationMarkFinder() => find.byWidgetPredicate(
           (widget) =>
-              widget is DivineIcon && widget.icon == DivineIconName.logo,
-          description: 'bundled Divine wordmark',
+              widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+          description: 'bundled Divine mark',
         );
 
         Future<void> pumpThreadFor(
@@ -2862,19 +2905,19 @@ void main() {
         }
 
         for (final custody in keptCustodies) {
-          testWidgets('${custody.name}: titled as Divine, with the wordmark', (
+          testWidgets('${custody.name}: titled as Divine, with the mark', (
             tester,
           ) async {
             await pumpThreadFor(tester, custody);
 
             expect(find.text(l10n.inboxSupportRowTitle), findsWidgets);
-            expect(wordmarkFinder(), findsOneWidget);
+            expect(moderationMarkFinder(), findsOneWidget);
             expect(find.text(l10n.dmFormerModerationAccountName), findsNothing);
           });
         }
 
         for (final custody in withdrawnCustodies) {
-          testWidgets('${custody.name}: neutral title, no wordmark, no '
+          testWidgets('${custody.name}: neutral title, no mark, no '
               'picture', (tester) async {
             await pumpThreadFor(tester, custody);
 
@@ -2884,7 +2927,7 @@ void main() {
             );
             expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
             expect(find.text('Looks Official'), findsNothing);
-            expect(wordmarkFinder(), findsNothing);
+            expect(moderationMarkFinder(), findsNothing);
             expect(
               tester.widget<UserAvatar>(find.byType(UserAvatar).first).imageUrl,
               isNull,
@@ -4497,11 +4540,8 @@ void main() {
       });
 
       // The composer is gone here, so this button is the ONLY control on the
-      // screen and the only route back to a moderation account that reads.
-      // `DivineButton` wires `Semantics(button: true)` only when it is given a
-      // `semanticLabel`; without one it inherits the InkWell's tap action but
-      // no button flag, so VoiceOver reads it as a third line of prose after
-      // the title and body and never announces that it can be activated.
+      // screen and the only route back to a moderation account that reads. It
+      // must not read as a third line of prose after the title and body.
       testWidgets('announces the escape route as a button', (tester) async {
         final handle = tester.ensureSemantics();
 
@@ -7699,7 +7739,6 @@ void main() {
       Future<void> openSaveAction(
         WidgetTester tester, {
         required DmMessage message,
-        VideoEventService? videoEventService,
       }) async {
         await tester.pumpWidget(
           buildSubject(
@@ -7707,7 +7746,6 @@ void main() {
               status: ConversationStatus.loaded,
               messages: [message],
             ),
-            videoEventService: videoEventService,
           ),
         );
         await tester.pumpAndSettle();
@@ -8101,11 +8139,13 @@ void main() {
         testWidgets('reports it unavailable instead of saving it', (
           tester,
         ) async {
-          await openSaveAction(
-            tester,
-            message: message,
-            videoEventService: _AuthorHidingVideoEventService(hiddenCreator),
+          stubVideoVisibility(
+            mockVideosRepository,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isAuthorBlocked: (pubkey) => pubkey == hiddenCreator,
+            ),
           );
+          await openSaveAction(tester, message: message);
           await tester.tap(find.text(l10n.shareSheetSaveVideo));
           await tester.pumpAndSettle();
 
@@ -8173,11 +8213,11 @@ void main() {
         testWidgets('reports it unavailable instead of saving it', (
           tester,
         ) async {
-          await openSaveAction(
-            tester,
-            message: message,
-            videoEventService: _DeletedVideoEventService(video.id),
+          stubVideoVisibility(
+            mockVideosRepository,
+            deletedFilter: (known) => known.id == video.id,
           );
+          await openSaveAction(tester, message: message);
           await tester.tap(find.text(l10n.shareSheetSaveVideo));
           await tester.pumpAndSettle();
 

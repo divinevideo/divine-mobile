@@ -114,6 +114,9 @@ class ConcordRepository {
   final _controls = <ControlEvent>[];
   final _pendingIds = <String>[];
   final _sealed = <String, Map<String, dynamic>>{};
+  // Only exact, verified deliveries retained in this channel can be skipped.
+  // Never trust IDs from storage or suppress a pending send's relay echo.
+  final _verifiedDeliveries = <String, ({String rumorId, String encoded})>{};
 
   List<String> get pendingIds => List.unmodifiable(_pendingIds);
 
@@ -137,6 +140,7 @@ class ConcordRepository {
       });
     }
     if (_closed) return;
+    _verifiedDeliveries.clear();
     _sealed.clear();
     if (index == null) return;
     for (final id in (jsonDecode(index) as List).cast<String>()) {
@@ -151,7 +155,7 @@ class ConcordRepository {
   }
 
   final _changes = StreamController<void>.broadcast();
-  final _incoming = <Future<void>>{};
+  Future<void> _incoming = Future.value();
   final _closingSignal = Completer<void>();
   Stream<void> get changes => _changes.stream;
   StreamSubscription<Map<String, dynamic>>? _subscription;
@@ -315,6 +319,9 @@ class ConcordRepository {
             .where((e) => e.value['pending'] == true)
             .map((e) => e.key),
       );
+    _verifiedDeliveries.removeWhere(
+      (_, entry) => removed.contains(entry.rumorId),
+    );
     _messages.removeWhere((m) => removed.contains(m.id));
     _controls.removeWhere((c) => removed.contains(c.id));
   }
@@ -360,6 +367,7 @@ class ConcordRepository {
     if (_closed) return;
     _controls.clear();
     for (final record in _sealed.values.toList()) {
+      if (_closed) return;
       await _openRecord(Map<String, dynamic>.from(record['wrap'] as Map));
     }
     if (_closed) return;
@@ -376,13 +384,13 @@ class ConcordRepository {
   }
 
   void _ingestIncoming(Map<String, dynamic> wrap) {
-    late final Future<void> incoming;
-    incoming = ingestSealedWrap(wrap)
-        .catchError((Object error, StackTrace stack) {
-          if (!_closed) _changes.addError(error, stack);
-        })
-        .whenComplete(() => _incoming.remove(incoming));
-    _incoming.add(incoming);
+    // Offer one job per room at a time. A history burst must not monopolize
+    // the shared workers, and a closed room must stop submitting work.
+    _incoming = _incoming.then((_) => ingestSealedWrap(wrap)).catchError(
+      (Object error, StackTrace stack) {
+        if (!_closed) _changes.addError(error, stack);
+      },
+    );
   }
 
   /// Waits for relay history and the verified ingestion it already delivered.
@@ -398,7 +406,7 @@ class ConcordRepository {
     }
     if (_closed) return;
     await Future.any<void>([
-      Future.wait<void>(List.of(_incoming)),
+      _incoming,
       _closingSignal.future,
     ]);
   }
@@ -464,7 +472,15 @@ class ConcordRepository {
           return;
         }
       }
-      if (!_closed) _applyRumor(rumor);
+      if (_closed) return;
+      _applyRumor(rumor);
+      final id = rumor['id'] as String;
+      if (_sealed[id]?['pending'] == false) {
+        _verifiedDeliveries[wrap['id'] as String] = (
+          rumorId: id,
+          encoded: jsonEncode(wrap),
+        );
+      }
     } on FormatException {
       // Invalid local records never become timeline state.
     }
@@ -473,6 +489,8 @@ class ConcordRepository {
   /// Validates, deduplicates and persists only unexpired encrypted events.
   Future<void> ingestSealedWrap(Map<String, dynamic> wrap) async {
     if (_closed) return;
+    final previous = _verifiedDeliveries[wrap['id']];
+    if (previous != null && previous.encoded == jsonEncode(wrap)) return;
     Map<String, dynamic> rumor;
     try {
       rumor = await _open(wrap);
@@ -500,7 +518,13 @@ class ConcordRepository {
         'expiresAt': expiration,
       };
       await _saveSealed({..._sealed, id: record}, changed: {id});
-      if (_sealed.containsKey(id)) _applyRumor(rumor);
+      if (_sealed.containsKey(id)) {
+        _applyRumor(rumor);
+        _verifiedDeliveries[wrap['id'] as String] = (
+          rumorId: id,
+          encoded: jsonEncode(wrap),
+        );
+      }
       _notify();
     });
   }
@@ -676,14 +700,6 @@ class ConcordRepository {
           final kept = {..._sealed}
             ..removeWhere((id, _) => expired.contains(id));
           await _saveSealed(kept);
-          _controls.clear();
-          for (final record in _sealed.values) {
-            if (_channelId != null) {
-              await _openRecord(
-                Map<String, dynamic>.from(record['wrap'] as Map),
-              );
-            }
-          }
           _notify();
         }
         if (_closed) return;

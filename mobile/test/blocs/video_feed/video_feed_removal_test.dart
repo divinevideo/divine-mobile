@@ -403,7 +403,12 @@ void main() {
           () => replacement.replacedVideos,
         ).thenAnswer((_) => const Stream.empty());
         when(() => replacement.isVideoKnownDeleted(any())).thenReturn(false);
-        when(() => replacement.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => replacement.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
         );
       });
@@ -533,7 +538,12 @@ void main() {
       feedBlocTest(
         'adaptive Classics keeps replacement tombstones out of later snapshots',
         build: () {
-          when(() => videos.applyContentPreferences(any())).thenAnswer(
+          when(
+            () => videos.applyContentPreferences(
+              any(),
+              includeUnavailable: any(named: 'includeUnavailable'),
+            ),
+          ).thenAnswer(
             (call) => call.positionalArguments.single as List<VideoEvent>,
           );
           adaptiveSession = ClassicFeedSession(
@@ -588,7 +598,12 @@ void main() {
           expect(bloc.state.videos, [_video('2'), _video('3')]);
           // The retired service's tombstones must not hide candidates allowed
           // by the replacement on later updates.
-          when(() => videos.applyContentPreferences(any())).thenAnswer(
+          when(
+            () => videos.applyContentPreferences(
+              any(),
+              includeUnavailable: any(named: 'includeUnavailable'),
+            ),
+          ).thenAnswer(
             (call) => (call.positionalArguments.single as List<VideoEvent>)
                 .where((video) => video.id != _video('1').id)
                 .toList(),
@@ -828,7 +843,12 @@ void main() {
       setUp(() {
         cache = _MemoryHomeFeedCache();
         firstServed = null;
-        when(() => videos.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => videos.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
         );
         when(() => videos.isVideoKnownDeleted(any())).thenAnswer(

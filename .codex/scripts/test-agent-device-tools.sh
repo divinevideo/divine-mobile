@@ -264,6 +264,14 @@ EOS
 for tool in git find; do
   printf '#!/bin/bash\ncase "${FAKE_LISTING:-} $*" in "fails "*ls-files*|"fails "*/saved/*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v $tool)" > "$SCRATCH/bin/$tool"
 done
+# printf: FAKE_LISTING='is slow' keeps a run waiting for the names of the files
+# it restores. A builtin is replaced by a function, which bash passes on.
+# shellcheck disable=SC2329  # the run calls it
+printf() {
+  case "${FAKE_LISTING:-} ${2:-}" in "is slow "*/saved/*) echo listing >> "$EVENTS"; sleep 0.5 ;; esac
+  builtin printf "$@"
+}
+export -f printf
 # pgrep: another session's xcodebuild runs for as long as $XCODE exists.
 cat > "$SCRATCH/bin/pgrep" <<'EOS'
 #!/bin/bash
@@ -431,6 +439,8 @@ check "a stopped run still deletes its simulator" 'await "[ \"\$(sims)\" -eq 0 ]
 check "restores the lockfiles and ends flutter" 'clean && ! flutters' "$(git -C "$WT" status --porcelain)"
 FAKE_HOLD=testing start $OK; await 'event "build-end" && [ "$(sims)" -eq 1 ]'; kill -TERM "$run_pid"; ended; rc=$?
 check "a stopped run says so in its exit code" '[ "$rc" -eq 143 ] && [ "$(sims)" -eq 0 ] && ! flutters' "rc=$rc $(ls "$SIMS")"
+fresh; FAKE_LISTING='is slow' FAKE_HOLD=testing start $OK; await 'event listing'; kill -TERM "$run_pid"; ended; rc=$?
+check "ends flutter when stopped while it restores the lockfiles" '[ "$rc" -eq 143 ] && [ "$(sims)" -eq 0 ] && clean && ! flutters' "rc=$rc $(cat "$EVENTS")"
 fresh; FAKE_HOLD=building start $OK; await 'event build-start && ! clean'; kill -KILL "$run_pid"; ended
 check "a killed run leaves its simulator, flutter and lockfiles behind" '[ "$(sims)" -eq 1 ] && flutters && ! clean'
 # Another worktree has a killed build too.

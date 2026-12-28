@@ -1,10 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/repositories/onboarding_tutorial_feed.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
+
+import '../helpers/stub_video_visibility.dart';
 
 class _VideosRepository extends Mock implements VideosRepository {}
 
@@ -23,6 +26,57 @@ HomeFeedResult _classics() => HomeFeedResult(
 );
 
 void main() {
+  group('createOnboardingHighlights', () {
+    test(
+      'uses only the HQ anniversary list after applying Home policy',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final viewer = _id(1000);
+        await ClassicsWarmup.enroll(preferences, viewer);
+        final repository = _VideosRepository();
+        final first = _video(101).copyWith(createdAt: 1790000000);
+        final pick = _video(102).copyWith(createdAt: 1790000000);
+        when(
+          () => repository.getCuratedListVideos(
+            pubkey: kHqPubkeyHex,
+            dTag: 'list_1794339500367',
+          ),
+        ).thenAnswer((_) async => [first, pick]);
+        when(() => repository.applyHomeFeedPreferences(any())).thenAnswer(
+          (call) async => (call.positionalArguments.single as List<VideoEvent>)
+              .where((v) => v.id != first.id)
+              .toList(),
+        );
+        final session = ClassicFeedSession(
+          initialVideos: List.generate(
+            18,
+            (i) => _video(i + 1).copyWith(isVerifiedArchive: true),
+          ),
+          loadPage: (_) async => _classics(),
+          highlights: createOnboardingHighlights(
+            videosRepository: () => repository,
+            preferences: preferences,
+            viewerPubkey: viewer,
+          ),
+        );
+        addTearDown(session.dispose);
+        for (var i = 1; i <= 10; i++) {
+          session.activate(i);
+          await pumpEventQueue();
+        }
+        expect(session.state.videos[12], pick);
+        expect(session.state.videos, isNot(contains(first)));
+        verify(
+          () => repository.getCuratedListVideos(
+            pubkey: kHqPubkeyHex,
+            dTag: anniversaryListDTag,
+          ),
+        ).called(1);
+      },
+    );
+  });
+
   group('createOnboardingTutorialFeed', () {
     late SharedPreferences preferences;
     late _VideosRepository repository;
@@ -144,6 +198,12 @@ void main() {
 
         await history.recordView(watchedStarter.feedDedupKey);
 
+        stubVideoVisibility(
+          repository,
+          visibilityPolicy: VideoVisibilityPolicy(
+            isUnavailable: (id) => id == brokenStarter.id,
+          ),
+        );
         when(
           () => repository.getCuratedListVideos(
             pubkey: starterClassicsListPubkey,
@@ -173,7 +233,6 @@ void main() {
           videosRepository: () => repository,
           preferences: preferences,
           viewerPubkey: viewer,
-          isUnavailable: (id) => id == brokenStarter.id,
         );
 
         final page = await starterFeed.decorate(

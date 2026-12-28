@@ -71,6 +71,7 @@ class _InstrumentedConversationsDao extends ConversationsDao {
     String? dmProtocol,
     bool forceUpdateLastMessage = false,
     bool isNewMessage = false,
+    bool ignoreOwnMessages = false,
   }) {
     membership['upsertConversation'] = _open;
     if (failUpsert) {
@@ -93,6 +94,7 @@ class _InstrumentedConversationsDao extends ConversationsDao {
       dmProtocol: dmProtocol,
       forceUpdateLastMessage: forceUpdateLastMessage,
       isNewMessage: isNewMessage,
+      ignoreOwnMessages: ignoreOwnMessages,
     );
   }
 }

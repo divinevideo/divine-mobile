@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,17 +17,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/picker_search/video_editor_picker_search_cubit.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
 import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/emoji_atlas.dart';
 import 'package:openvine/utils/local_search.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/favorite_feedback.dart';
@@ -77,6 +81,9 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
       (VideoEditorEffectsCubit c) => c.state.showsSettings,
     );
     final shortcuts = context.select((EffectShortcutsCubit c) => c.state);
+    final appliedTypes = context.select(
+      (VideoEditorEffectsCubit c) => c.state.appliedTypes,
+    );
     // Above the transition, so a search outlasts a pick's settings.
     return BlocProvider(
       create: (_) => VideoEditorPickerSearchCubit<EditorEffectType>(),
@@ -85,13 +92,18 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
         settings: const VideoEditorEffectSettingsPanel(),
         picker: VideoEditorCategoryPicker<Object, EditorEffectType>(
           sections: {
+            if (appliedTypes.isNotEmpty)
+              EffectShortcutSection.onVideo: appliedTypes,
             if (shortcuts.recent.isNotEmpty)
               EffectShortcutSection.recent: shortcuts.recent,
             if (shortcuts.favorites.isNotEmpty)
               EffectShortcutSection.favorites: shortcuts.favorites,
             ..._sections,
           },
-          sectionsWithoutTab: const {EffectShortcutSection.recent},
+          sectionsWithoutTab: const {
+            EffectShortcutSection.onVideo,
+            EffectShortcutSection.recent,
+          },
           singleRowSections: const {EffectShortcutSection.recent},
           categoryLabel: _sectionLabel,
           initialCategory: selectedType?.category,
@@ -101,6 +113,10 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
             isSelected: isSelected,
             thumbnailPath: thumbnailPath,
           ),
+          sectionTileBuilders: {
+            EffectShortcutSection.onVideo: (context, type) =>
+                _AppliedEffectItem(type: type, thumbnailPath: thumbnailPath),
+          },
           search: VideoEditorCategoryPickerSearch(
             entries: _searchEntries(context),
             hintText: context.l10n.videoEditorEffectSearchHint,
@@ -127,6 +143,11 @@ List<LocalSearchEntry<EditorEffectType>> _searchEntries(
 
 /// The sections of the effects picker before its categories.
 enum EffectShortcutSection {
+  /// The effects on the video, which a tap switches off and on again. Shown,
+  /// like [recent] without a tab of its own, while there is one and the editor
+  /// adds a new effect.
+  onVideo,
+
   /// One row of the effects used last, the latest first. Shown once there is
   /// one, under the tab of the section after it: the [favorites], or the
   /// first category while there are none.
@@ -149,11 +170,114 @@ class _EffectItem extends StatelessWidget {
     required this.thumbnailPath,
   });
 
+  final EditorEffectType type;
+  final bool isSelected;
+  final String? thumbnailPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final isFavorite = context.select(
+      (EffectShortcutsCubit cubit) => cubit.state.isFavorite(type),
+    );
+    return FavoritePickerTile(
+      label: videoEffectLabel(context, type),
+      isSelected: isSelected,
+      isFavorite: isFavorite,
+      onTap: () => context.read<VideoEditorEffectsCubit>().selectType(type),
+      toggle: () => context.read<EffectShortcutsCubit>().toggleFavorite(type),
+      preview: _EffectTilePreview(type: type, thumbnailPath: thumbnailPath),
+    );
+  }
+}
+
+/// An effect on the video: checked while it is on, dimmed once it is switched
+/// off.
+class _AppliedEffectItem extends StatelessWidget {
+  const _AppliedEffectItem({required this.type, required this.thumbnailPath});
+
+  final EditorEffectType type;
+  final String? thumbnailPath;
+
+  @override
+  Widget build(BuildContext context) {
+    final isOn = context.select(
+      (VideoEditorEffectsCubit cubit) =>
+          !cubit.state.switchedOff.contains(type),
+    );
+    return Stack(
+      fit: .expand,
+      children: [
+        VideoEditorCategoryPickerTile(
+          label: videoEffectLabel(context, type),
+          isSelected: isOn,
+          onTap: () =>
+              context.read<VideoEditorEffectsCubit>().toggleApplied(type),
+          preview: AnimatedOpacity(
+            opacity: isOn ? 1 : 0.35,
+            duration: const Duration(milliseconds: 150).autoReduceMotion(
+              context,
+            ),
+            child: _EffectTilePreview(
+              type: type,
+              thumbnailPath: thumbnailPath,
+            ),
+          ),
+        ),
+        if (isOn) const _CheckBadge(),
+      ],
+    );
+  }
+}
+
+/// The check on the preview of an effect that is on, where the favourites have
+/// their star.
+class _CheckBadge extends StatelessWidget {
+  const _CheckBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    // The tile tells screen readers that it is selected.
+    return const IgnorePointer(
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: .topCenter,
+          child: SizedBox.square(
+            dimension: VideoEditorCategoryPickerTile.previewSize,
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Padding(
+                padding: .all(5),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: VineTheme.vineGreen,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Padding(
+                    padding: .all(2),
+                    child: DivineIcon(
+                      icon: .check,
+                      size: 12,
+                      color: VineTheme.onPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The frame of the video at [thumbnailPath] with the effect [type] on it.
+class _EffectTilePreview extends StatelessWidget {
+  const _EffectTilePreview({required this.type, required this.thumbnailPath});
+
   /// A playhead that never moves, so each tile shows a still.
   static final ValueListenable<Duration> _still = ValueNotifier(Duration.zero);
 
   final EditorEffectType type;
-  final bool isSelected;
   final String? thumbnailPath;
 
   @override
@@ -169,51 +293,38 @@ class _EffectItem extends StatelessWidget {
       (VideoEditorEffectsCubit cubit) =>
           cubit.state.emojiImages[EffectEmojiSetting.defaultEmoji],
     );
-    final isFavorite = context.select(
-      (EffectShortcutsCubit cubit) => cubit.state.isFavorite(type),
-    );
-    final label = videoEffectLabel(context, type);
-    return FavoritePickerTile(
-      label: label,
-      isSelected: isSelected,
-      isFavorite: isFavorite,
-      onTap: () => context.read<VideoEditorEffectsCubit>().selectType(type),
-      toggle: () => context.read<EffectShortcutsCubit>().toggleFavorite(type),
-      preview: path == null || path.isEmpty
-          ? const SizedBox.expand()
-          : type == EditorEffectType.echo
-          ? _EchoThumbnail(path: path)
-          : type == EditorEffectType.stutter
-          ? StutterTile(path: path)
-          : type == EditorEffectType.handheldSway
-          ? HandheldSwayTile(path: path)
-          : type == EditorEffectType.slowZoom
-          ? SlowZoomTile(path: path)
-          : type == EditorEffectType.rainbowCycle
-          ? RainbowCycleTile(path: path)
-          : type.isIntroOutro
-          ? IntroOutroTile(path: path, type: type)
-          : type == EditorEffectType.emojiRain && emojiPicture == null
-          ? _Thumbnail(path: path)
-          : switch (shaderTileOf(type, dateStamp: dateStamp)) {
-              final tile? => _ShaderThumbnail(
-                path: path,
-                tile: tile,
-                texture: shaderTileTextureOf(type),
-                picture: type == EditorEffectType.emojiRain
-                    ? emojiPicture
-                    : null,
-              ),
-              null => VideoEffectPreview(
-                effects: [
-                  if (type.builtIn case final builtIn?)
-                    VideoEffect(type: builtIn),
-                ],
-                position: _still,
-                child: _Thumbnail(path: path),
-              ),
-            },
-    );
+    return path == null || path.isEmpty
+        ? const SizedBox.expand()
+        : type == EditorEffectType.echo
+        ? _EchoThumbnail(path: path)
+        : type == EditorEffectType.stutter
+        ? StutterTile(path: path)
+        : type == EditorEffectType.handheldSway
+        ? HandheldSwayTile(path: path)
+        : type == EditorEffectType.slowZoom
+        ? SlowZoomTile(path: path)
+        : type == EditorEffectType.rainbowCycle
+        ? RainbowCycleTile(path: path)
+        : type.isIntroOutro
+        ? IntroOutroTile(path: path, type: type)
+        : type == EditorEffectType.emojiRain && emojiPicture == null
+        ? _Thumbnail(path: path)
+        : switch (shaderTileOf(type, dateStamp: dateStamp)) {
+            final tile? => _ShaderThumbnail(
+              path: path,
+              tile: tile,
+              texture: shaderTileTextureOf(type),
+              picture: type == EditorEffectType.emojiRain ? emojiPicture : null,
+            ),
+            null => VideoEffectPreview(
+              effects: [
+                if (type.builtIn case final builtIn?)
+                  VideoEffect(type: builtIn),
+              ],
+              position: _still,
+              child: _Thumbnail(path: path),
+            ),
+          };
   }
 }
 
@@ -912,6 +1023,16 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.delay]),
     ],
   ),
+  lenticularVideoEffectId => (
+    asset: 'shaders/lenticular.frag',
+    values: [
+      1.0,
+      0.0,
+      2.0,
+      0.012,
+      ..._settingDefaults(type, const [EffectSettingKeys.delay]),
+    ],
+  ),
   longExposureVideoEffectId => (
     asset: 'shaders/long_exposure.frag',
     values: [
@@ -1358,6 +1479,90 @@ ShaderTile? shaderTileOf(
       1.0,
       0.0,
       ..._settingDefaults(type, const [EffectSettingKeys.color]),
+    ],
+  ),
+  // Photos, and below lines and ribs, larger than the default, which would be
+  // specks on a tile, at a moment when none of the photos shows its back.
+  photoRainVideoEffectId => (
+    asset: 'shaders/photo_rain.frag',
+    values: [
+      1.0,
+      3.5,
+      1.7,
+    ],
+  ),
+  scratchArtVideoEffectId => (
+    asset: 'shaders/scratch_art.frag',
+    values: [
+      1.0,
+      2.0,
+    ],
+  ),
+  vinylVideoEffectId => (
+    asset: 'shaders/vinyl.frag',
+    values: [
+      1.0,
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+      -0.5,
+    ],
+  ),
+  sandstormVideoEffectId => (
+    asset: 'shaders/sandstorm.frag',
+    values: [
+      0.8,
+      2.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.color]),
+    ],
+  ),
+  // Early in the night, with the moon still up.
+  dayNightVideoEffectId => (
+    asset: 'shaders/day_night.frag',
+    values: const [1.0, 0.42],
+  ),
+  // In autumn, the season a branch over a small picture shows best in.
+  fourSeasonsVideoEffectId => (
+    asset: 'shaders/four_seasons.frag',
+    values: const [1.0, 0.5, 6.0],
+  ),
+  // Turned so two of its sides show.
+  videoCubeVideoEffectId => (
+    asset: 'shaders/video_cube.frag',
+    values: const [0.7, 0.2, 1.5],
+  ),
+  burningMotionVideoEffectId => (
+    asset: 'shaders/burning_motion.frag',
+    values: const [1.0, 1.2, 0.3, 1.0, 0.03],
+  ),
+  // Emoji twice as large as by default, which would be specks on a tile.
+  emojiMosaicVideoEffectId => (
+    asset: 'shaders/emoji_mosaic.frag',
+    values: const [1.0, 2.0],
+  ),
+  sandDrawingVideoEffectId => (
+    asset: 'shaders/sand_drawing.frag',
+    values: const [1.0, 1.4, 2.0],
+  ),
+  snowCoverVideoEffectId => (
+    asset: 'shaders/snow_cover.frag',
+    values: const [1.0, 3.0, 0.9],
+  ),
+  // When two of them float in the middle of it.
+  ghostsVideoEffectId => (
+    asset: 'shaders/ghosts.frag',
+    values: const [1.0, 5.5, 1.6],
+  ),
+  sparklerVideoEffectId => (
+    asset: 'shaders/sparkler.frag',
+    values: [
+      1.0,
+      2.4,
+      1.2,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.figure,
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+      ]),
     ],
   ),
   snowVideoEffectId => (
@@ -2024,15 +2229,20 @@ class _IntroOutroTileState extends State<IntroOutroTile>
 }
 
 /// The asset [type]'s tile shader reads as its second texture, after the
-/// thumbnail: a look's table, the ASCII glyphs or the camcorder's. `null` for
-/// the others.
+/// thumbnail: a look's table, the ASCII glyphs or the camcorder's, or
+/// [_emojiAtlasTexture] for the emoji mosaic. `null` for the others.
 @visibleForTesting
 String? shaderTileTextureOf(EditorEffectType type) => switch (type.customId) {
   asciiVideoEffectId => asciiGlyphsAsset,
   camcorderVideoEffectId || cctvVideoEffectId => dateStampGlyphsAsset,
+  emojiMosaicVideoEffectId => _emojiAtlasTexture,
   final id? => lookTableAssets[id],
   null => null,
 };
+
+/// Stands for the atlas [drawEmojiAtlas] draws, where a tile names the asset of
+/// its second texture.
+const _emojiAtlasTexture = 'emoji atlas';
 
 /// The drops' tile values: the intensity, the scale, the frost, the fringes
 /// and each drop, seven seconds in.
@@ -2051,13 +2261,9 @@ final List<double> _dropsTileValues = () {
   ]);
 }();
 
-/// The tile of an effect Divine draws itself: the thumbnail through the
-/// [tile]'s shader, which for a look or the ASCII effect also reads a
-/// [texture], and for the emoji rain its emoji's [picture].
-///
-/// Shows the plain thumbnail where the backend has no shader image filter
-/// (Skia), as the chroma-key preview does.
-class _ShaderThumbnail extends StatefulWidget {
+/// The tile of an effect Divine draws itself: the thumbnail at [path] as
+/// [_ShaderFiltered] draws it.
+class _ShaderThumbnail extends StatelessWidget {
   const _ShaderThumbnail({
     required this.path,
     required this.tile,
@@ -2067,9 +2273,37 @@ class _ShaderThumbnail extends StatefulWidget {
 
   final String path;
   final ShaderTile tile;
+  final String? texture;
+  final String? picture;
+
+  @override
+  Widget build(BuildContext context) => _ShaderFiltered(
+    tile: tile,
+    texture: texture,
+    picture: picture,
+    child: _Thumbnail(path: path),
+  );
+}
+
+/// [child] through the [tile]'s shader, which for a look or the ASCII effect
+/// also reads a [texture], and for the emoji rain its emoji's [picture].
+///
+/// Shows the plain [child] where the backend has no shader image filter
+/// (Skia), as the chroma-key preview does.
+class _ShaderFiltered extends StatefulWidget {
+  const _ShaderFiltered({
+    required this.tile,
+    required this.child,
+    this.texture,
+    this.picture,
+  });
+
+  final Widget child;
+  final ShaderTile tile;
 
   /// The asset bound as the shader's second texture: a look's lookup table,
-  /// or the ASCII or camcorder glyphs; `null` for the other effects.
+  /// or the ASCII or camcorder glyphs, or [_emojiAtlasTexture]; `null` for the
+  /// other effects.
   final String? texture;
 
   /// The picture bound as the shader's second texture instead of [texture]:
@@ -2078,10 +2312,10 @@ class _ShaderThumbnail extends StatefulWidget {
   final String? picture;
 
   @override
-  State<_ShaderThumbnail> createState() => _ShaderThumbnailState();
+  State<_ShaderFiltered> createState() => _ShaderFilteredState();
 }
 
-class _ShaderThumbnailState extends State<_ShaderThumbnail> {
+class _ShaderFilteredState extends State<_ShaderFiltered> {
   /// Each shader and each texture is read once, whichever tiles show it.
   static final _programs = <String, Future<ui.FragmentProgram>>{};
   static final _textures = <String, Future<ui.Image>>{};
@@ -2096,7 +2330,7 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
   }
 
   @override
-  void didUpdateWidget(_ShaderThumbnail oldWidget) {
+  void didUpdateWidget(_ShaderFiltered oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tile.asset != widget.tile.asset ||
         oldWidget.texture != widget.texture ||
@@ -2153,6 +2387,7 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
   /// no colour profile, so the shader reads exactly the values the native
   /// renderers do.
   static Future<ui.Image> _decodeTexture(String asset) async {
+    if (asset == _emojiAtlasTexture) return drawEmojiAtlas();
     final data = await rootBundle.load(asset);
     final codec = await ui.instantiateImageCodec(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
@@ -2192,12 +2427,68 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
   @override
   Widget build(BuildContext context) {
     final shader = _shader;
-    final thumbnail = _Thumbnail(path: widget.path);
-    if (shader == null) return thumbnail;
+    if (shader == null) return widget.child;
     return ImageFiltered(
       imageFilter: ui.ImageFilter.shader(shader),
-      child: thumbnail,
+      child: widget.child,
     );
+  }
+}
+
+/// The thumbnail at [path] with every effect of [style] on it, each drawn as on
+/// its own tile of the picker and in the order the export draws them: the
+/// custom ones first, then the built-in ones.
+///
+/// An intro or an outro is left out, as a still shows the video in between,
+/// and so is an effect without a still tile, such as the echo.
+class EffectStylePreview extends StatelessWidget {
+  /// Creates the preview of [style] on the picture at [path].
+  const EffectStylePreview({
+    required this.path,
+    required this.style,
+    this.dateStamp,
+    super.key,
+  });
+
+  /// The picture's file.
+  final String path;
+
+  /// The effects to show on it.
+  final EffectStyle style;
+
+  /// When the video was recorded, which a date stamp shows.
+  final DateStampDefaults? dateStamp;
+
+  /// A playhead that never moves, so the preview is a still.
+  static final ValueListenable<Duration> _still = ValueNotifier(Duration.zero);
+
+  @override
+  Widget build(BuildContext context) {
+    final builtIn = [for (final effect in style.effects) ?effect.effect];
+    Widget picture = _Thumbnail(path: path);
+    for (final effect in customVideoEffectsInRenderOrder([
+      for (final effect in style.effects)
+        if (!effect.type.isIntroOutro) ?effect.custom,
+    ])) {
+      final type = EditorEffectType.custom(effect.id);
+      final tile = shaderTileOf(type, dateStamp: dateStamp);
+      if (tile == null) continue;
+      picture = _ShaderFiltered(
+        tile: tile,
+        texture: shaderTileTextureOf(type),
+        child: picture,
+      );
+    }
+    return builtIn.isEmpty
+        ? picture
+        : VideoEffectPreview(
+            effects: [
+              for (final effect in builtIn)
+                VideoEffect(type: effect.type, intensity: effect.intensity),
+            ],
+            position: _still,
+            child: picture,
+          );
   }
 }
 
@@ -2211,6 +2502,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
   return switch (type.customId) {
     timeSplitVideoEffectId => context.l10n.videoEditorEffectTimeSplit,
     timeMirrorVideoEffectId => context.l10n.videoEditorEffectTimeMirror,
+    lenticularVideoEffectId => context.l10n.videoEditorEffectLenticular,
     longExposureVideoEffectId => context.l10n.videoEditorEffectLongExposure,
     motionOnlyVideoEffectId => context.l10n.videoEditorEffectMotionOnly,
     stutterVideoEffectId => context.l10n.videoEditorEffectStutter,
@@ -2258,6 +2550,19 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     frostVideoEffectId => context.l10n.videoEditorEffectFrost,
     neonFrameVideoEffectId => context.l10n.videoEditorEffectNeonFrame,
     passingCarVideoEffectId => context.l10n.videoEditorEffectPassingCar,
+    photoRainVideoEffectId => context.l10n.videoEditorEffectPhotoRain,
+    scratchArtVideoEffectId => context.l10n.videoEditorEffectScratchArt,
+    vinylVideoEffectId => context.l10n.videoEditorEffectVinyl,
+    sandstormVideoEffectId => context.l10n.videoEditorEffectSandstorm,
+    dayNightVideoEffectId => context.l10n.videoEditorEffectDayNight,
+    fourSeasonsVideoEffectId => context.l10n.videoEditorEffectFourSeasons,
+    videoCubeVideoEffectId => context.l10n.videoEditorEffectCube,
+    burningMotionVideoEffectId => context.l10n.videoEditorEffectBurningMotion,
+    emojiMosaicVideoEffectId => context.l10n.videoEditorEffectEmojiMosaic,
+    sandDrawingVideoEffectId => context.l10n.videoEditorEffectSandDrawing,
+    snowCoverVideoEffectId => context.l10n.videoEditorEffectSnowCover,
+    sparklerVideoEffectId => context.l10n.videoEditorEffectSparkler,
+    ghostsVideoEffectId => context.l10n.videoEditorEffectGhosts,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,
@@ -2376,6 +2681,16 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroZipperVideoEffectId => context.l10n.videoEditorEffectZipperClose,
     introBurnVideoEffectId => context.l10n.videoEditorEffectBurnIn,
     outroBurnVideoEffectId => context.l10n.videoEditorEffectBurnOut,
+    introFogVideoEffectId => context.l10n.videoEditorEffectFoggyGlass,
+    outroFogVideoEffectId => context.l10n.videoEditorEffectFoggedUp,
+    introWiperVideoEffectId => context.l10n.videoEditorEffectSnowWiper,
+    outroWiperVideoEffectId => context.l10n.videoEditorEffectSnowedIn,
+    introScratchCardVideoEffectId => context.l10n.videoEditorEffectScratchOff,
+    outroScratchCardVideoEffectId => context.l10n.videoEditorEffectScratchCard,
+    introBalloonsVideoEffectId => context.l10n.videoEditorEffectBalloonsAway,
+    outroBalloonsVideoEffectId => context.l10n.videoEditorEffectBalloonWall,
+    introCloudsVideoEffectId => context.l10n.videoEditorEffectCloudsPart,
+    outroCloudsVideoEffectId => context.l10n.videoEditorEffectCloudsClose,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }
@@ -2383,6 +2698,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
 /// The localized name of the picker section [section]: an
 /// [EffectShortcutSection] or an [EditorEffectCategory].
 String _sectionLabel(BuildContext context, Object section) => switch (section) {
+  EffectShortcutSection.onVideo =>
+    context.l10n.videoEditorEffectCategoryOnVideo,
   EffectShortcutSection.recent => context.l10n.videoEditorEffectCategoryRecent,
   EffectShortcutSection.favorites =>
     context.l10n.videoEditorEffectCategoryFavorites,

@@ -14,6 +14,8 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:path/path.dart' as p;
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 /// Mock NostrService that tracks event delivery order
 class MockNostrServiceWithHeldEose implements NostrClient {
@@ -433,6 +435,7 @@ void main() {
       videoEventService = VideoEventService(
         mockNostrService,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
         eventRouter: eventRouter,
       );
     });

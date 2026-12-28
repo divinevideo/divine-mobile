@@ -12,15 +12,15 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/video_content_actions/video_content_actions_bloc.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/published_clip_repository.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
-import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 class _MockBookmarksRepository extends Mock implements BookmarksRepository {}
 
-class _MockVideoClipImportService extends Mock
-    implements VideoClipImportService {}
+class _MockPublishedClipRepository extends Mock
+    implements PublishedClipRepository {}
 
 class _MockProfileReader extends Mock implements ProfileReader {}
 
@@ -111,7 +111,7 @@ void main() {
       // mock": a bare null would fall through to the mock below.
       bool withBookmarksRepository = true,
       String relayUrl = 'wss://relay.test.example',
-      VideoClipImportService? videoClipImportService,
+      PublishedClipRepository? publishedClipRepository,
       // Same distinction as [withBookmarksRepository]: by default the
       // creator allows remixing, so the import tests reach the importer.
       bool withRemixConsentRepository = true,
@@ -123,7 +123,7 @@ void main() {
       bookmarksRepository: withBookmarksRepository
           ? (bookmarksRepository ?? mockBookmarksRepository)
           : null,
-      videoClipImportService: videoClipImportService,
+      publishedClipRepository: publishedClipRepository,
       remixConsentRepository: withRemixConsentRepository
           ? (remixConsentRepository ?? mockRemixConsentRepository)
           : null,
@@ -133,12 +133,12 @@ void main() {
     group('close and concurrency', () {
       late Completer<VideoClipImportResult> importCompleter;
       late Completer<BookmarkToggleResult> toggleCompleter;
-      late _MockVideoClipImportService importer;
+      late _MockPublishedClipRepository importer;
 
       setUp(() {
         importCompleter = Completer<VideoClipImportResult>();
         toggleCompleter = Completer<BookmarkToggleResult>();
-        importer = _MockVideoClipImportService();
+        importer = _MockPublishedClipRepository();
       });
 
       blocTest<VideoContentActionsBloc, VideoContentActionsState>(
@@ -150,7 +150,7 @@ void main() {
               libraryTitle: any(named: 'libraryTitle'),
             ),
           ).thenAnswer((_) => importCompleter.future);
-          return createBloc(videoClipImportService: importer);
+          return createBloc(publishedClipRepository: importer);
         },
         act: (bloc) async {
           bloc
@@ -195,7 +195,7 @@ void main() {
               libraryTitle: any(named: 'libraryTitle'),
             ),
           ).thenAnswer((_) => importCompleter.future);
-          return createBloc(videoClipImportService: importer);
+          return createBloc(publishedClipRepository: importer);
         },
         act: (bloc) async {
           bloc.add(const VideoContentAddToClipsRequested());
@@ -233,7 +233,7 @@ void main() {
               addressableId: any(named: 'addressableId'),
             ),
           ).thenAnswer((_) => toggleCompleter.future);
-          return createBloc(videoClipImportService: importer);
+          return createBloc(publishedClipRepository: importer);
         },
         act: (bloc) async {
           bloc.add(const VideoContentSaveRequested());
@@ -258,7 +258,7 @@ void main() {
               addressableId: any(named: 'addressableId'),
             ),
           ).thenAnswer((_) => toggleCompleter.future);
-          return createBloc(videoClipImportService: importer);
+          return createBloc(publishedClipRepository: importer);
         },
         act: (bloc) async {
           bloc.add(const VideoContentSaveRequested());
@@ -696,10 +696,10 @@ void main() {
     });
 
     group('VideoContentAddToClipsRequested', () {
-      late _MockVideoClipImportService mockImporter;
+      late _MockPublishedClipRepository mockImporter;
 
       setUp(() {
-        mockImporter = _MockVideoClipImportService();
+        mockImporter = _MockPublishedClipRepository();
       });
 
       test(
@@ -712,7 +712,7 @@ void main() {
               libraryTitle: any(named: 'libraryTitle'),
             ),
           ).thenAnswer((_) => importCompleter.future);
-          final bloc = createBloc(videoClipImportService: mockImporter);
+          final bloc = createBloc(publishedClipRepository: mockImporter);
           addTearDown(bloc.close);
 
           expect(bloc.state.isImportingClip, isFalse);
@@ -739,7 +739,7 @@ void main() {
                 VideoClipImportSuccess(_clip(libraryTitle: 'My local cut')),
           );
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(
           const VideoContentAddToClipsRequested(
             libraryTitle: 'My local cut',
@@ -795,7 +795,7 @@ void main() {
             ),
           );
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         expect: () => [
           isA<VideoContentActionsState>()
@@ -863,7 +863,7 @@ void main() {
             ),
           ).thenThrow(Exception('download failed'));
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         errors: () => [
           isA<Reportable<Object>>().having(
@@ -900,10 +900,10 @@ void main() {
     });
 
     group('a video without a camera proof', () {
-      late _MockVideoClipImportService mockImporter;
+      late _MockPublishedClipRepository mockImporter;
 
       setUp(() {
-        mockImporter = _MockVideoClipImportService();
+        mockImporter = _MockPublishedClipRepository();
         when(
           () => mockImporter.findImportedClipOf(any()),
         ).thenAnswer((_) async => null);
@@ -925,7 +925,7 @@ void main() {
                 libraryTitle: any(named: 'libraryTitle'),
               ),
             ).thenAnswer((_) async => VideoClipImportFailure(reason)),
-            build: () => createBloc(videoClipImportService: mockImporter),
+            build: () => createBloc(publishedClipRepository: mockImporter),
             act: (bloc) => bloc.add(event),
             skip: 1,
             expect: () => [
@@ -951,10 +951,10 @@ void main() {
     });
 
     group('VideoContentAddToClipsRequested remix consent', () {
-      late _MockVideoClipImportService mockImporter;
+      late _MockPublishedClipRepository mockImporter;
 
       setUp(() {
-        mockImporter = _MockVideoClipImportService();
+        mockImporter = _MockPublishedClipRepository();
         when(
           () => mockImporter.importToLibrary(
             any(),
@@ -993,7 +993,7 @@ void main() {
             () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         expect: () => [checking, refusedWith(RemixConsent.blocked)],
         verify: (_) {
@@ -1018,7 +1018,7 @@ void main() {
             ],
           );
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         expect: () => [checking, refusedWith(RemixConsent.blocked)],
         verify: (_) {
@@ -1035,7 +1035,7 @@ void main() {
             () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         expect: () => [checking, refusedWith(RemixConsent.blocked)],
         verify: (_) {
@@ -1054,7 +1054,7 @@ void main() {
             () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.unknown);
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         expect: () => [checking, refusedWith(RemixConsent.unknown)],
         verify: (_) => verifyNever(
@@ -1068,7 +1068,7 @@ void main() {
       blocTest<VideoContentActionsBloc, VideoContentActionsState>(
         'refuses as unknown when no consent repository is wired',
         build: () => createBloc(
-          videoClipImportService: mockImporter,
+          publishedClipRepository: mockImporter,
           withRemixConsentRepository: false,
         ),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
@@ -1088,7 +1088,7 @@ void main() {
             () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenThrow(StateError('broken invariant'));
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         errors: () => [
           isA<Reportable<Object>>().having(
@@ -1121,7 +1121,7 @@ void main() {
             (_) async => throw TypeError(),
           );
           return createBloc(
-            videoClipImportService: mockImporter,
+            publishedClipRepository: mockImporter,
             remixConsentRepository: RemixConsentRepository(
               profileRepository: reader,
               readVideoReusePolicy: (_) async => const AudioReusePolicy(
@@ -1158,7 +1158,7 @@ void main() {
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(
-          videoClipImportService: mockImporter,
+          publishedClipRepository: mockImporter,
           viewerPubkey: testVideo.pubkey.toUpperCase(),
         ),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
@@ -1176,7 +1176,7 @@ void main() {
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(
-          videoClipImportService: mockImporter,
+          publishedClipRepository: mockImporter,
           viewerPubkey: testVideo.pubkey,
         ),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
@@ -1194,7 +1194,7 @@ void main() {
       blocTest<VideoContentActionsBloc, VideoContentActionsState>(
         'checks consent when the viewer is signed out',
         build: () => createBloc(
-          videoClipImportService: mockImporter,
+          publishedClipRepository: mockImporter,
           viewerPubkey: null,
         ),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
@@ -1205,13 +1205,13 @@ void main() {
     });
 
     group('VideoContentRemixRequested', () {
-      late _MockVideoClipImportService mockImporter;
+      late _MockPublishedClipRepository mockImporter;
       late DivineVideoClip importedClip;
       late DivineVideoClip archivedImport;
       late Completer<VideoClipImportResult> importGate;
 
       setUp(() {
-        mockImporter = _MockVideoClipImportService();
+        mockImporter = _MockPublishedClipRepository();
         importGate = Completer<VideoClipImportResult>();
         importedClip = _clip(libraryTitle: 'Test Video');
         when(
@@ -1270,7 +1270,7 @@ void main() {
       blocTest<VideoContentActionsBloc, VideoContentActionsState>(
         "imports another creator's video under its default title and "
         'reports it ready',
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, readyWith(same(importedClip))],
         verify: (_) {
@@ -1293,7 +1293,7 @@ void main() {
             () => mockImporter.findImportedClipOf(any()),
           ).thenAnswer((_) async => importedClip);
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, readyWith(same(importedClip))],
         verify: (_) {
@@ -1318,7 +1318,7 @@ void main() {
             () => mockImporter.unarchiveImportedClip(archivedImport),
           ).thenAnswer((_) async => importedClip);
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, readyWith(same(importedClip))],
         verify: (_) {
@@ -1348,7 +1348,7 @@ void main() {
               () => mockImporter.unarchiveImportedClip(archivedImport),
             ).thenAnswer((_) async => null);
           },
-          build: () => createBloc(videoClipImportService: mockImporter),
+          build: () => createBloc(publishedClipRepository: mockImporter),
           act: (bloc) => bloc.add(const VideoContentRemixRequested()),
           expect: () => [preparing, importFailed],
           verify: (_) {
@@ -1368,7 +1368,7 @@ void main() {
               () => mockImporter.unarchiveImportedClip(archivedImport),
             ).thenThrow(Exception('database is locked'));
           },
-          build: () => createBloc(videoClipImportService: mockImporter),
+          build: () => createBloc(publishedClipRepository: mockImporter),
           act: (bloc) => bloc.add(const VideoContentRemixRequested()),
           errors: () => [
             allOf(isA<Exception>(), isNot(isA<Reportable<Object>>())),
@@ -1394,7 +1394,7 @@ void main() {
             return VideoClipImportSuccess(importedClip);
           });
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) async {
           bloc.add(const VideoContentRemixRequested());
           await pumpEventQueue();
@@ -1425,7 +1425,7 @@ void main() {
             () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, refusedWith(RemixConsent.blocked)],
         verify: (_) => verifyZeroInteractions(mockImporter),
@@ -1440,7 +1440,7 @@ void main() {
             ],
           );
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, refusedWith(RemixConsent.blocked)],
         verify: (_) {
@@ -1457,7 +1457,7 @@ void main() {
             () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, refusedWith(RemixConsent.blocked)],
         verify: (_) {
@@ -1476,7 +1476,7 @@ void main() {
             () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.unknown);
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, refusedWith(RemixConsent.unknown)],
         verify: (_) => verifyZeroInteractions(mockImporter),
@@ -1490,7 +1490,7 @@ void main() {
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(
-          videoClipImportService: mockImporter,
+          publishedClipRepository: mockImporter,
           viewerPubkey: testVideo.pubkey,
         ),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
@@ -1514,7 +1514,7 @@ void main() {
             ),
           );
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, importFailed],
       );
@@ -1536,7 +1536,7 @@ void main() {
             ),
           ).thenThrow(StateError('broken invariant'));
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         errors: () => [
           isA<Reportable<Object>>().having(
@@ -1556,7 +1556,7 @@ void main() {
             () => mockImporter.findImportedClipOf(any()),
           ).thenThrow(Exception('database is locked'));
         },
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         errors: () => [
           allOf(isA<Exception>(), isNot(isA<Reportable<Object>>())),
@@ -1579,7 +1579,7 @@ void main() {
               libraryTitle: any(named: 'libraryTitle'),
             ),
           ).thenAnswer((_) => importGate.future);
-          return createBloc(videoClipImportService: mockImporter);
+          return createBloc(publishedClipRepository: mockImporter);
         },
         act: (bloc) async {
           bloc
@@ -1599,7 +1599,7 @@ void main() {
 
       blocTest<VideoContentActionsBloc, VideoContentActionsState>(
         'ignores a remix request while the ready remix is being opened',
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) async {
           bloc.add(const VideoContentRemixRequested());
           await pumpEventQueue();
@@ -1616,7 +1616,7 @@ void main() {
 
       blocTest<VideoContentActionsBloc, VideoContentActionsState>(
         'releases the sheet once the launch has finished',
-        build: () => createBloc(videoClipImportService: mockImporter),
+        build: () => createBloc(publishedClipRepository: mockImporter),
         act: (bloc) async {
           bloc.add(const VideoContentRemixRequested());
           await pumpEventQueue();

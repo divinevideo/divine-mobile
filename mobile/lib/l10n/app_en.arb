@@ -1,4 +1,159 @@
 {
+  "homeNewCreator": "New creator",
+  "@homeNewCreator": {"description": "Badge on a recent upload by a new creator in For You."},
+  "crosspostingUnavailable": "Crossposting is unavailable right now.",
+  "@crosspostingUnavailable": {
+    "description": "Crossposting destination status or audience control."
+  },
+  "crosspostYouTubeChannel": "Choose who can see this video on {channel}",
+  "@crosspostYouTubeChannel": {
+    "description": "Crossposting destination status or audience control.",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "crosspostPrivate": "Private",
+  "@crosspostPrivate": {
+    "description": "Crossposting destination status or audience control."
+  },
+  "crosspostUnlisted": "Unlisted",
+  "@crosspostUnlisted": {
+    "description": "Crossposting destination status or audience control."
+  },
+  "crosspostPublic": "Public",
+  "@crosspostPublic": {
+    "description": "Crossposting destination status or audience control."
+  },
+  "crosspostAudienceMismatch": "This upload may use an earlier audience. Check visibility in YouTube before sharing.",
+  "@crosspostAudienceMismatch": {
+    "description": "Warn that a previous upload did not use the requested visibility."
+  },
+  "crosspostReviewAgain": "Your account or sharing options changed. Open Crosspost again to review them.",
+  "@crosspostReviewAgain": {
+    "description": "Crossposting destination status or audience control."
+  },
+  "crosspostUnknownResult": "Check your account before trying again. This video may already be posted.",
+  "@crosspostUnknownResult": {
+    "description": "Crossposting destination status or audience control."
+  },
+  "crosspostProviderBilling": "Posting is paused until Divine resolves a billing issue.",
+  "@crosspostProviderBilling": {
+    "description": "Crossposting destination status or audience control."
+  },
+  "tiktokReview": "Review TikTok post",
+  "@tiktokReview": {
+    "description": "Manual TikTok video review. Review control or message."
+  },
+  "tiktokPreviewError": "Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.",
+  "@tiktokPreviewError": {
+    "description": "Manual TikTok video review. PreviewError control or message."
+  },
+  "tiktokCaption": "Caption",
+  "@tiktokCaption": {
+    "description": "Manual TikTok video review. Caption control or message."
+  },
+  "tiktokVisibility": "Who can view this video?",
+  "@tiktokVisibility": {
+    "description": "Manual TikTok video review. Visibility control or message."
+  },
+  "tiktokEveryone": "Everyone",
+  "@tiktokEveryone": {
+    "description": "Manual TikTok video review. Everyone control or message."
+  },
+  "tiktokFriends": "Friends",
+  "@tiktokFriends": {
+    "description": "Manual TikTok video review. Friends control or message."
+  },
+  "tiktokFollowers": "Followers",
+  "@tiktokFollowers": {
+    "description": "Manual TikTok video review. Followers control or message."
+  },
+  "tiktokOnlyMe": "Only me",
+  "@tiktokOnlyMe": {
+    "description": "Manual TikTok video review. OnlyMe control or message."
+  },
+  "tiktokComments": "Allow comments",
+  "@tiktokComments": {
+    "description": "Manual TikTok video review. Comments control or message."
+  },
+  "tiktokDuet": "Allow Duet",
+  "@tiktokDuet": {
+    "description": "Manual TikTok video review. Duet control or message."
+  },
+  "tiktokStitch": "Allow Stitch",
+  "@tiktokStitch": {
+    "description": "Manual TikTok video review. Stitch control or message."
+  },
+  "tiktokCommercial": "Disclose commercial content",
+  "@tiktokCommercial": {
+    "description": "Manual TikTok video review. Commercial control or message."
+  },
+  "tiktokDisclosure": "Choose whether you’re promoting your own brand, another brand, or both.",
+  "@tiktokDisclosure": {
+    "description": "Manual TikTok video review. Disclosure control or message."
+  },
+  "tiktokOwnBrand": "Your brand",
+  "@tiktokOwnBrand": {
+    "description": "Manual TikTok video review. OwnBrand control or message."
+  },
+  "tiktokOtherBrand": "Branded content",
+  "@tiktokOtherBrand": {
+    "description": "Manual TikTok video review. OtherBrand control or message."
+  },
+  "tiktokPromotion": "Your video will be labeled “Promotional content”.",
+  "@tiktokPromotion": {
+    "description": "Manual TikTok video review. Promotion control or message."
+  },
+  "tiktokPartnership": "Your video will be labeled “Paid partnership”. Choose Everyone or Friends.",
+  "@tiktokPartnership": {
+    "description": "Manual TikTok video review. Partnership control or message."
+  },
+  "tiktokBrandedVisibility": "Branded content can only be shared with Everyone or Friends.",
+  "@tiktokBrandedVisibility": {
+    "description": "Explains why private visibility and branded content cannot be combined."
+  },
+  "tiktokProcessing": "Posting started. TikTok may take a few minutes to process your video and show it on your profile.",
+  "@tiktokProcessing": {
+    "description": "Notice after submitting a TikTok crosspost for processing."
+  },
+  "tiktokMusic": "Music Usage Confirmation",
+  "@tiktokMusic": {
+    "description": "Manual TikTok video review. Music control or message."
+  },
+  "tiktokPolicy": "Branded Content Policy",
+  "@tiktokPolicy": {
+    "description": "Manual TikTok video review. Policy control or message."
+  },
+  "tiktokAgree": "By posting, I agree to TikTok’s Music Usage Confirmation.",
+  "@tiktokAgree": {
+    "description": "Manual TikTok video review. Agree control or message."
+  },
+  "tiktokAgreeBranded": "By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.",
+  "@tiktokAgreeBranded": {
+    "description": "Manual TikTok video review. AgreeBranded control or message."
+  },
+  "tiktokSave": "Save caption on this device",
+  "@tiktokSave": {
+    "description": "Manual TikTok video review. Save control or message."
+  },
+  "tiktokDiscard": "Discard saved caption",
+  "@tiktokDiscard": {
+    "description": "Manual TikTok video review. Discard control or message."
+  },
+  "tiktokSaved": "Caption saved. Review your settings again before posting.",
+  "@tiktokSaved": {
+    "description": "Manual TikTok video review. Saved control or message."
+  },
+  "tiktokPost": "Post to TikTok",
+  "@tiktokPost": {
+    "description": "Manual TikTok video review. Post control or message."
+  },
+  "tiktokPostOthers": "Post to all selected accounts",
+  "@tiktokPostOthers": {
+    "description": "Manual TikTok video review. PostOthers control or message."
+  },
   "dmNotificationSwitchAccountPrompt": "Switch to {account} to open this message?",
   "@dmNotificationSwitchAccountPrompt": {
     "description": "Asks before switching to a known account to open its direct message.",
@@ -433,6 +588,14 @@
     }
   },
   "profileShareFailed": "Failed to share profile. Please try again.",
+  "profileShowLessForYou": "Show less from this creator in For You",
+  "@profileShowLessForYou": {
+    "description": "Profile menu action to see fewer recommendations from this creator."
+  },
+  "profileRestoreForYou": "Restore this creator in For You",
+  "@profileRestoreForYou": {
+    "description": "Undo the local For You preference and restore the usual frequency."
+  },
   "profileCopyPublicKey": "Copy public key (npub)",
   "profileGetEmbedCode": "Get embed code",
   "profilePublicKeyCopied": "Public key copied to clipboard",
@@ -2391,17 +2554,17 @@
   "@metadataVerificationInfoTitle": {
     "description": "Title of the bottom sheet explaining the four ProofMode/C2PA verification checks shown in the video metadata sheet."
   },
-  "metadataVerificationInfoIntro": "The check marks show which proof signals are available. A check mark alone doesn't mean a proof has been verified.",
+  "metadataVerificationInfoIntro": "We mark each part of the proof that passes its check.",
   "@metadataVerificationInfoIntro": {
-    "description": "Intro paragraph of the verification explainer sheet. The checklist reports the presence of proof signals; it does not verify them."
+    "description": "Intro paragraph of the verification explainer sheet. A tick marks a component check that passed."
   },
   "metadataVerificationInfoDeviceAttestation": "A valid device attestation can show that the real Divine app handled this file. It doesn't show how the footage was filmed.",
   "@metadataVerificationInfoDeviceAttestation": {
-    "description": "Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. The check mark alone does not establish this. Do not imply that the video was filmed with a camera."
+    "description": "Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. Do not imply that the video was filmed with a camera."
   },
   "metadataVerificationInfoPgpSignature": "A valid PGP signature helps establish that the finished video hasn't changed since it was signed.",
   "@metadataVerificationInfoPgpSignature": {
-    "description": "Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A verified signature protects the signed bytes; the check mark alone does not validate the signature."
+    "description": "Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A check mark means the signature passed validation."
   },
   "metadataVerificationInfoC2paCredentials": "An industry-standard record of where the video came from, carried inside the file — so apps other than Divine can check it too.",
   "@metadataVerificationInfoC2paCredentials": {
@@ -2411,15 +2574,33 @@
   "@metadataVerificationInfoProofManifest": {
     "description": "Explanation of the proof manifest signal. The published record includes the file hash and any available proofs. Timestamp and capture context are not guaranteed to be present."
   },
-  "metadataVerificationInfoFootnote": "A missing check doesn't make a video fake. It means that proof is missing.",
+  "metadataVerificationInfoFootnote": "A missing check mark means we couldn’t confirm that part. It doesn’t mean the video is fake.",
   "@metadataVerificationInfoFootnote": {
-    "description": "Closing caveat of the verification explainer sheet. Missing proof does not establish forgery. Uploads may also have proof signals."
+    "description": "Closing caveat of the verification explainer sheet. An unconfirmed component does not establish forgery."
   },
   "metadataVerificationInfoLearnMore": "Learn more at {url}",
   "@metadataVerificationInfoLearnMore": {
     "description": "Sentence linking out to the public ProofMode page at the bottom of the verification explainer sheet. {url} is the scheme-less URL and is not translated; it is rendered underlined, so keep it as one placeholder and place it wherever the sentence reads naturally.",
     "placeholders": {
       "url": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataVerificationCheckPassedSemanticsLabel": "{check}: passed",
+  "@metadataVerificationCheckPassedSemanticsLabel": {
+    "description": "Screen reader label of a verification check row whose check passed. The row shows the check's name and a tick. {check} is the check's visible name, e.g. 'Device attestation'.",
+    "placeholders": {
+      "check": {
+        "type": "String"
+      }
+    }
+  },
+  "metadataVerificationCheckUnconfirmedSemanticsLabel": "{check}: not confirmed",
+  "@metadataVerificationCheckUnconfirmedSemanticsLabel": {
+    "description": "Screen reader label of a verification check row we could not confirm. The row shows the check's name and a cross. It does not mean the video is fake. {check} is the check's visible name, e.g. 'PGP signature'.",
+    "placeholders": {
+      "check": {
         "type": "String"
       }
     }
@@ -3339,13 +3520,21 @@
   "@authContinueWithApple": {
     "description": "Sign in with Apple button label. Keep Apple's own wording for the locale where one exists."
   },
+  "authHostedOptions": "TikTok and other sign-in options",
+  "@authHostedOptions": {
+    "description": "Opens the Divine sign-in page in a browser to choose a linked TikTok account or another provider."
+  },
+  "authContinueWithGoogleOrApple": "Continue with Google or Apple",
+  "@authContinueWithGoogleOrApple": {
+    "description": "Web button opening the hosted sign-in page where the person chooses a provider."
+  },
   "authContinueWithGoogle": "Continue with Google",
   "@authContinueWithGoogle": {
     "description": "Sign in with Google button label."
   },
   "authContinueWithNostr": "Continue with Nostr",
   "@authContinueWithNostr": {
-    "description": "Welcome button and sign-in heading for people using an existing Nostr identity"
+    "description": "Sign-in heading for people using an existing Nostr identity"
   },
   "authSocialSignInUnavailable": "This sign-in option isn't available on this device.",
   "@authSocialSignInUnavailable": {
@@ -3393,11 +3582,26 @@
   },
   "authCreateAccountTitle": "Create account",
   "authCreateAccountMarketingOptIn": "Get Divine app updates and news",
-  "authUseDivineNoBackup": "Use Divine with no backup",
-  "authSkipConfirmTitle": "One last thing...",
-  "authSkipConfirmKeyCreated": "You're in! We'll create a secure key that powers your Divine account.",
-  "authSkipConfirmKeyOnly": "Without an email, your key is the only way Divine knows this account is yours.",
-  "authSkipConfirmRecommendEmail": "You can access your key in the app, but, if you're not technical we recommend adding an email and password now. It makes it easier to sign in and restore your account if you lose or reset this device.",
+  "authSocialMarketingConsentTitle": "Stay in the loop?",
+  "@authSocialMarketingConsentTitle": {
+    "description": "Title of the post-signup email marketing consent sheet shown after creating a new account with Google or Apple."
+  },
+  "authSocialMarketingConsentBody": "Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.",
+  "@authSocialMarketingConsentBody": {
+    "description": "Explanation on the post-signup email marketing consent sheet shown after creating a new account with Google or Apple."
+  },
+  "authSocialMarketingConsentOptIn": "Yes, email me updates",
+  "@authSocialMarketingConsentOptIn": {
+    "description": "Affirmative opt-in button on the post-signup email marketing consent sheet."
+  },
+  "authSocialMarketingConsentDecline": "No thanks",
+  "@authSocialMarketingConsentDecline": {
+    "description": "Explicit decline button on the post-signup email marketing consent sheet."
+  },
+  "authContinueWithEmail": "Continue with email",
+  "authSkipConfirmTitle": "No account backup",
+  "authSkipConfirmRecommendEmail": "If you lose this device or clear your app or browser data, you could lose access to your account for good.",
+  "authRecoveryReminder": "You can add an email and password in Settings while you still have access to this device.",
   "authAddEmailPassword": "Add email & password",
   "authUseThisDeviceOnly": "Use this device only",
   "authCompleteRegistration": "Complete your registration",
@@ -4103,7 +4307,7 @@
   "soundsSavedToLibrary": "Saved to Sounds",
   "soundsAlreadySavedToLibrary": "Already in Sounds",
   "soundsSavedEmptyTitle": "No saved sounds yet",
-  "soundsSavedEmptyDescription": "Tap Use Sound on a video to save it here.",
+  "soundsSavedEmptyDescription": "Open the sound on a video and tap Save to keep it here.",
   "soundsAddSound": "Add sound",
   "@soundsAddSound": {
     "description": "Label of the row at the top of the My Sounds list that adds a sound, picked from the device or recorded, and the title of the screen it opens."
@@ -4190,7 +4394,7 @@
   "soundsRemoveSavedSound": "Remove sound",
   "savedSoundSaveAction": "Save",
   "@savedSoundSaveAction": {
-    "description": "Label of the button that commits the saved-sound label and hashtag edits and closes the sheet."
+    "description": "Button on a sound's page that saves the sound to My Sounds, and the button that commits the saved-sound label and hashtag edits and closes the sheet."
   },
   "savedSoundPausePreviewAction": "Pause preview",
   "@savedSoundPausePreviewAction": {
@@ -4536,6 +4740,14 @@
   "routeDefaultListName": "List",
   "supportTitle": "Support Center",
   "supportContactSupport": "Contact Support",
+  "supportAppealEmailSubject": "Account appeal",
+  "@supportAppealEmailSubject": {
+    "description": "Subject of an editable email appeal when support messages cannot open."
+  },
+  "supportAppealEmailBody": "Please review the decision on my account.\n\nMy username (optional)\n\nWhat happened",
+  "@supportAppealEmailBody": {
+    "description": "Account appeal email draft. The sender can fill in a username and describe what happened."
+  },
   "supportContactSupportSubtitle": "Start a conversation or view past messages",
   "supportReportBug": "Report a Bug",
   "supportReportBugSubtitle": "Technical issues with the app",
@@ -4768,6 +4980,54 @@
   "seriesMakePublicSubtitle": "Let others see this series",
   "@seriesMakePublicSubtitle": {
     "description": "Subtitle of the Make public switch when editing a series."
+  },
+  "seriesSaveVideoAction": "Save as one video",
+  "@seriesSaveVideoAction": {
+    "description": "Owner menu action on a creator's own series: saves all its episodes to the phone's gallery as one video. Also the title of the sheet it opens."
+  },
+  "seriesSaveVideoBody": "All your episodes back to back, in one video.",
+  "@seriesSaveVideoBody": {
+    "description": "In the sheet that saves a series as one video, under its title, when every episode is available."
+  },
+  "seriesSaveVideoMissingEpisodes": "Only {available} of {total} episodes are available right now. The others won't be in the video.",
+  "@seriesSaveVideoMissingEpisodes": {
+    "description": "In the sheet that saves a series as one video, when some episodes did not load or were removed. available and total are already formatted numbers; total is at least 2.",
+    "placeholders": {
+      "available": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSaveVideoDownloading": "Downloading episodes: {done} of {total}",
+  "@seriesSaveVideoDownloading": {
+    "description": "Progress title while the episodes of a series are downloaded before they are joined into one video. done and total are already formatted numbers.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSaveVideoJoining": "Putting your episodes together",
+  "@seriesSaveVideoJoining": {
+    "description": "Progress title while the episodes of a series are joined into one video."
+  },
+  "seriesSaveVideoKeepOpen": "Keep Divine open until it's done.",
+  "@seriesSaveVideoKeepOpen": {
+    "description": "Under the progress title while a series is saved as one video, which stops when the app is closed."
+  },
+  "seriesSaveVideoDownloadFailed": "Couldn't download all episodes. Check your connection and try again.",
+  "@seriesSaveVideoDownloadFailed": {
+    "description": "Shown when a series could not be saved as one video because an episode could not be downloaded. A Retry button follows."
+  },
+  "seriesSaveVideoFailed": "Couldn't save your series as one video. Try again.",
+  "@seriesSaveVideoFailed": {
+    "description": "Shown when the episodes of a series could not be joined into one video, or that video could not be saved. A Retry button follows."
   },
   "seriesDeleteAction": "Delete series",
   "@seriesDeleteAction": {
@@ -6285,6 +6545,14 @@
   "libraryOpenErrorDescription": "Something went wrong while opening your library. You can try again.",
   "libraryNoDraftsYetTitle": "No Drafts Yet",
   "libraryNoDraftsYetSubtitle": "Videos you save as draft will appear here",
+  "libraryNoSavedClipsTitle": "No saved clips yet",
+  "@libraryNoSavedClipsTitle": {
+    "description": "Title for the empty From others tab in My Library."
+  },
+  "libraryNoSavedClipsSubtitle": "Clips you save from other people will appear here.",
+  "@libraryNoSavedClipsSubtitle": {
+    "description": "Explains that this tab contains only clips the viewer saves from other creators."
+  },
   "libraryNoClipsYetTitle": "No Clips Yet",
   "libraryNoClipsYetSubtitle": "Your recorded video clips will appear here",
   "libraryDraftDeletedSnackbar": "Draft deleted",
@@ -8418,6 +8686,10 @@
   "@videoEditorEffectTimeMirror": {
     "description": "Name of a video effect in the video effects picker: half of the picture is mirrored and does the same thing a little later."
   },
+  "videoEditorEffectLenticular": "Lenticular Card",
+  "@videoEditorEffectLenticular": {
+    "description": "Name of a video effect in the video effects picker: the picture on a ribbed postcard that shows a different picture when it is tilted."
+  },
   "videoEditorEffectLongExposure": "Long Exposure",
   "@videoEditorEffectLongExposure": {
     "description": "Name of a video effect: bright parts of the picture leave trails of light, like a long-exposure photo of a torch or a sparkler."
@@ -8605,6 +8877,22 @@
   "videoEditorEffectPassingCar": "Passing Car",
   "@videoEditorEffectPassingCar": {
     "description": "Name of a video effect in the video effects picker: the headlights of a car driving by sweep across the picture in a dark room."
+  },
+  "videoEditorEffectPhotoRain": "Photo Rain",
+  "@videoEditorEffectPhotoRain": {
+    "description": "Name of a video effect in the video effects picker: small instant photos of the video itself flutter down over it."
+  },
+  "videoEditorEffectScratchArt": "Scratch Art",
+  "@videoEditorEffectScratchArt": {
+    "description": "Name of a video effect in the video effects picker: the picture scratched into black wax with rainbow colours showing in the lines, like scratch art paper for children."
+  },
+  "videoEditorEffectVinyl": "Vinyl Record",
+  "@videoEditorEffectVinyl": {
+    "description": "Name of a video effect in the video effects picker: the picture spins on a vinyl record under a tone arm."
+  },
+  "videoEditorEffectSandstorm": "Sandstorm",
+  "@videoEditorEffectSandstorm": {
+    "description": "Name of a video effect in the video effects picker: sand blows across the picture in gusts."
   },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
@@ -9010,6 +9298,10 @@
   "@videoEditorEffectCategoryFavorites": {
     "description": "Name of the first tab of the video effects picker and of the video filter picker: the effects or filters the creator starred. In the effects picker it sits under a row of the effects they used last."
   },
+  "videoEditorEffectCategoryOnVideo": "On this video",
+  "@videoEditorEffectCategoryOnVideo": {
+    "description": "Title over the effects that are already on the video, at the top of the video effects picker. A tap on one of them switches it off or on again."
+  },
   "videoEditorEffectCategoryRecent": "Recent",
   "@videoEditorEffectCategoryRecent": {
     "description": "Title over the row of effects the creator used last, at the top of the video effects picker under the Favorites tab."
@@ -9109,6 +9401,30 @@
   "videoEditorEffectShapeZipperTeeth": "Teeth size",
   "@videoEditorEffectShapeZipperTeeth": {
     "description": "Screen reader label of the slider while a zipper intro or outro is picked: it sets how large the zipper's teeth are."
+  },
+  "videoEditorEffectShapeFogDensity": "Fog density",
+  "@videoEditorEffectShapeFogDensity": {
+    "description": "Screen reader label of the slider while the intro or outro with fogged up glass is picked: it sets how dense the fog on the glass is."
+  },
+  "videoEditorEffectShapeWipes": "Number of wipes",
+  "@videoEditorEffectShapeWipes": {
+    "description": "Screen reader label of the slider while the intro with the windshield wiper is picked: it sets how often the wiper passes."
+  },
+  "videoEditorEffectShapeFlakeSize": "Flake size",
+  "@videoEditorEffectShapeFlakeSize": {
+    "description": "Screen reader label of the slider while the outro in which the picture snows shut is picked: it sets how large the snowflakes are."
+  },
+  "videoEditorEffectShapeCoinSize": "Coin size",
+  "@videoEditorEffectShapeCoinSize": {
+    "description": "Screen reader label of the slider while the scratch card intro or outro is picked: it sets how wide the coin scratches."
+  },
+  "videoEditorEffectShapeBalloonSize": "Balloon size",
+  "@videoEditorEffectShapeBalloonSize": {
+    "description": "Screen reader label of the slider while the balloon intro or outro is picked: it sets how large the balloons are."
+  },
+  "videoEditorEffectShapeCloudSize": "Cloud size",
+  "@videoEditorEffectShapeCloudSize": {
+    "description": "Screen reader label of the slider while the cloud intro or outro is picked: it sets how large the clouds are."
   },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
@@ -9226,6 +9542,82 @@
   "@videoEditorEffectBurnOut": {
     "description": "Name of an outro effect in the video effects picker: the picture burns away like paper, with a glowing edge, to black."
   },
+  "videoEditorEffectFoggyGlass": "Foggy Glass",
+  "@videoEditorEffectFoggyGlass": {
+    "description": "Name of an intro effect in the video effects picker: a hand wipes a fogged up window clear and shows the picture."
+  },
+  "videoEditorEffectFoggedUp": "Fogged Up",
+  "@videoEditorEffectFoggedUp": {
+    "description": "Name of an outro effect in the video effects picker: the picture mists over like a cold window."
+  },
+  "videoEditorEffectSnowWiper": "Snow Wiper",
+  "@videoEditorEffectSnowWiper": {
+    "description": "Name of an intro effect in the video effects picker: a windshield wiper wipes snow off and shows the picture."
+  },
+  "videoEditorEffectSnowedIn": "Snowed In",
+  "@videoEditorEffectSnowedIn": {
+    "description": "Name of an outro effect in the video effects picker: snowflakes land on the picture until snow covers it."
+  },
+  "videoEditorEffectDayNight": "Day and Night",
+  "@videoEditorEffectDayNight": {
+    "description": "Name of a video effect in the video effects picker: the light over the picture goes once round the day, from noon through evening into a night with a moon and stars, and back."
+  },
+  "videoEditorEffectFourSeasons": "Four Seasons",
+  "@videoEditorEffectFourSeasons": {
+    "description": "Name of a video effect in the video effects picker: a branch over the picture goes through the year, from spring blossoms through summer leaves and autumn leaves to snow."
+  },
+  "videoEditorEffectCube": "Cube",
+  "@videoEditorEffectCube": {
+    "description": "Name of a video effect in the video effects picker: the picture becomes one side of a cube with the video on every side, which turns once all the way round."
+  },
+  "videoEditorEffectBurningMotion": "Burning Motion",
+  "@videoEditorEffectBurningMotion": {
+    "description": "Name of a video effect in the video effects picker: flames rise from everything in the picture that moves."
+  },
+  "videoEditorEffectEmojiMosaic": "Emoji Mosaic",
+  "@videoEditorEffectEmojiMosaic": {
+    "description": "Name of a video effect in the video effects picker: the picture put together from hundreds of small emoji, like a mosaic."
+  },
+  "videoEditorEffectSandDrawing": "Sand Drawing",
+  "@videoEditorEffectSandDrawing": {
+    "description": "Name of a video effect in the video effects picker: the picture drawn into the sand of a beach with a finger, with small waves washing over it."
+  },
+  "videoEditorEffectSnowCover": "Snow Cover",
+  "@videoEditorEffectSnowCover": {
+    "description": "Name of a video effect in the video effects picker: it snows, and the snow stays lying and piles up from the bottom of the picture."
+  },
+  "videoEditorEffectSparkler": "Sparkler",
+  "@videoEditorEffectSparkler": {
+    "description": "Name of a video effect in the video effects picker: a hand-held sparkler, as on New Year's Eve, draws a glowing heart into the air in front of the picture."
+  },
+  "videoEditorEffectGhosts": "Ghosts",
+  "@videoEditorEffectGhosts": {
+    "description": "Name of a video effect in the video effects picker: small, friendly see-through ghosts float over the picture."
+  },
+  "videoEditorEffectScratchOff": "Scratch Off",
+  "@videoEditorEffectScratchOff": {
+    "description": "Name of an intro effect in the video effects picker: the silver coat of a scratch card is scratched off with a coin and shows the picture."
+  },
+  "videoEditorEffectScratchCard": "Scratch Card",
+  "@videoEditorEffectScratchCard": {
+    "description": "Name of an outro effect in the video effects picker: the picture disappears under the silver coat of a scratch card."
+  },
+  "videoEditorEffectBalloonsAway": "Balloons Away",
+  "@videoEditorEffectBalloonsAway": {
+    "description": "Name of an intro effect in the video effects picker: a wall of balloons rises off the picture and shows it."
+  },
+  "videoEditorEffectBalloonWall": "Balloon Wall",
+  "@videoEditorEffectBalloonWall": {
+    "description": "Name of an outro effect in the video effects picker: a wall of balloons rises in front of the picture until it covers it."
+  },
+  "videoEditorEffectCloudsPart": "Clouds Part",
+  "@videoEditorEffectCloudsPart": {
+    "description": "Name of an intro effect in the video effects picker: clouds drift apart and show the picture."
+  },
+  "videoEditorEffectCloudsClose": "Clouds Close",
+  "@videoEditorEffectCloudsClose": {
+    "description": "Name of an outro effect in the video effects picker: clouds close in front of the picture."
+  },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {
     "description": "Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life."
@@ -9332,7 +9724,7 @@
   },
   "videoEditorDropsSizeLabel": "Size",
   "@videoEditorDropsSizeLabel": {
-    "description": "Slider label in the Drops effect settings: how large the glass drops are."
+    "description": "Slider label in the Drops effect settings: how large the glass drops are. Also the label above the slider that sets how large the Zoom layer animation has the layer where it is fully faded, in percent of its size."
   },
   "videoEditorDropsSpeedLabel": "Speed",
   "@videoEditorDropsSpeedLabel": {
@@ -9730,6 +10122,10 @@
   "@videoEditorEffectSettingShape": {
     "description": "Setting label in the circle intro and outro's settings: which shape the picture opens or closes in, such as a circle, a heart or a star."
   },
+  "videoEditorEffectSettingLoop": "Loop",
+  "@videoEditorEffectSettingLoop": {
+    "description": "Choice in the sparkler effect's settings, beside a heart and a star, for the shape it draws in light: a loop like a figure eight lying on its side, the infinity sign."
+  },
   "videoEditorEffectSettingEmoji": "Emoji",
   "@videoEditorEffectSettingEmoji": {
     "description": "Label of a row of emoji in the Emoji rain video effect's settings: which emoji rains down over the picture."
@@ -9999,25 +10395,61 @@
   "@videoEditorTitleSavedStyleDeleteConfirmMessage": {
     "description": "Body of the confirmation before deleting a saved title style, reassuring that text overlays already styled with it are unaffected."
   },
-  "videoEditorEffectStylesButtonSemanticLabel": "Saved effect styles",
-  "@videoEditorEffectStylesButtonSemanticLabel": {
-    "description": "Tooltip and screen reader label of the effects editor button that opens the sheet of saved effect styles: combinations of video effects saved to reuse on other videos."
+  "videoEditorEffectStylesTitle": "Effect styles",
+  "@videoEditorEffectStylesTitle": {
+    "description": "Title of the sheet of effect styles, and the tooltip and screen reader label of the button in the video effects editor that opens it. An effect style is a combination of video effects that goes on a video in one tap: some come with the app, others the user saved."
+  },
+  "videoEditorEffectStylesReadyMade": "Ready-made",
+  "@videoEditorEffectStylesReadyMade": {
+    "description": "Heading in the effect styles sheet over the styles that come with the app, as opposed to the ones the user saved."
+  },
+  "videoEditorEffectStyleHomeVideo": "Home Video",
+  "@videoEditorEffectStyleHomeVideo": {
+    "description": "Name of an effect style that comes with the app: a home video taped with an old camcorder. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleSilentMovie": "Silent Movie",
+  "@videoEditorEffectStyleSilentMovie": {
+    "description": "Name of an effect style that comes with the app: a grainy, flickering silent film from the early days of cinema, in warm gray. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleDaydream": "Daydream",
+  "@videoEditorEffectStyleDaydream": {
+    "description": "Name of an effect style that comes with the app: faded colors with a soft glow and discs of light. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleSummerEvening": "Summer Evening",
+  "@videoEditorEffectStyleSummerEvening": {
+    "description": "Name of an effect style that comes with the app: warm late sun with fireflies. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleClubNight": "Club Night",
+  "@videoEditorEffectStyleClubNight": {
+    "description": "Name of an effect style that comes with the app: the spots of a mirror ball and laser beams in a nightclub. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleNeonRain": "Neon Rain",
+  "@videoEditorEffectStyleNeonRain": {
+    "description": "Name of an effect style that comes with the app: a neon city at night in the rain. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleHauntedNight": "Haunted Night",
+  "@videoEditorEffectStyleHauntedNight": {
+    "description": "Name of an effect style that comes with the app: dark and sickly green, with fog and bats. Shown under a small preview, so keep it short."
+  },
+  "videoEditorEffectStyleComicAction": "Comic Action",
+  "@videoEditorEffectStyleComicAction": {
+    "description": "Name of an effect style that comes with the app: a comic panel with speed lines. Shown under a small preview, so keep it short."
   },
   "videoEditorEffectStylesSaveCurrent": "Save this video's effects",
   "@videoEditorEffectStylesSaveCurrent": {
-    "description": "Button in the saved effect styles sheet that saves every effect of the video being edited as a new style."
+    "description": "Button in the effect styles sheet that saves every effect of the video being edited as a new style."
   },
   "videoEditorEffectStylesApplyReplaces": "Applying a style replaces this video's effects. Undo brings them back.",
   "@videoEditorEffectStylesApplyReplaces": {
-    "description": "Note under the save button of the saved effect styles sheet, shown while the video has effects: tapping a saved style replaces all of them, and the editor's Undo restores them."
+    "description": "Note under the save button of the effect styles sheet, shown while the video has effects: tapping a style replaces all of them, and the editor's Undo restores them."
   },
   "videoEditorEffectStylesNothingToSave": "Add an effect to this video first, then save the look here.",
   "@videoEditorEffectStylesNothingToSave": {
-    "description": "Note under the disabled save button of the saved effect styles sheet, shown while the video has no effects to save."
+    "description": "Note under the disabled save button of the effect styles sheet, shown while the video has no effects to save."
   },
   "videoEditorEffectStylesEmpty": "Nothing saved yet. Save your mix of effects here and give your next video the same look in one tap.",
   "@videoEditorEffectStylesEmpty": {
-    "description": "Empty state of the saved effect styles sheet, before any combination of effects was saved."
+    "description": "Note in the effect styles sheet where the saved styles will be listed, shown before any combination of effects was saved."
   },
   "videoEditorEffectStyleDeleteConfirmMessage": "Videos already using this style keep their effects.",
   "@videoEditorEffectStyleDeleteConfirmMessage": {
@@ -10358,6 +10790,38 @@
   "@videoEditorTextLookRedacted": {
     "description": "Name of a text effect: black bars slide over the words, as over the secrets in an official file, and off again."
   },
+  "videoEditorTextLookClouds": "Clouds",
+  "@videoEditorTextLookClouds": {
+    "description": "Name of a text effect: the letters are made of clouds that slowly swell."
+  },
+  "videoEditorTextLookWordTiles": "Word tiles",
+  "@videoEditorTextLookWordTiles": {
+    "description": "Name of a text effect: wooden letter tiles, as in a word game, are laid down one by one."
+  },
+  "videoEditorTextLookSparkler": "Sparkler",
+  "@videoEditorTextLookSparkler": {
+    "description": "Name of a text effect: a hand-held firework writes the text in light and sparks."
+  },
+  "videoEditorTextLookContourLines": "Contour lines",
+  "@videoEditorTextLookContourLines": {
+    "description": "Name of a text effect: the height lines of a hiking map wander across the letters."
+  },
+  "videoEditorTextLookSlotMachine": "Slot machine",
+  "@videoEditorTextLookSlotMachine": {
+    "description": "Name of a text effect: every letter spins on a reel and stops at the right one."
+  },
+  "videoEditorTextLookPopcorn": "Popcorn",
+  "@videoEditorTextLookPopcorn": {
+    "description": "Name of a text effect: kernels of corn burst into the letters."
+  },
+  "videoEditorTextLookWhirlwind": "Whirlwind",
+  "@videoEditorTextLookWhirlwind": {
+    "description": "Name of a text effect: a small tornado carries the letters off and sets them down again."
+  },
+  "videoEditorTextLookParachutes": "Parachutes",
+  "@videoEditorTextLookParachutes": {
+    "description": "Name of a text effect: the letters float down on small parachutes."
+  },
   "videoEditorTextLookStrength": "Effect strength",
   "@videoEditorTextLookStrength": {
     "description": "Label and slider name in the video editor's text style panel: how strong the selected text effect is."
@@ -10522,6 +10986,30 @@
   "videoEditorFontCategoryOtherScripts": "Other scripts",
   "@videoEditorFontCategoryOtherScripts": {
     "description": "Section header in the video editor font picker over fonts built for non-Latin writing systems such as Arabic or Korean."
+  },
+  "videoEditorStickerCategoryParty": "Party & Music",
+  "@videoEditorStickerCategoryParty": {
+    "description": "Category of the photographic stickers in the video editor: party, music, stage and film. A short tab and heading."
+  },
+  "videoEditorStickerCategoryHands": "Hands & Faces",
+  "@videoEditorStickerCategoryHands": {
+    "description": "Category of the photographic stickers in the video editor: hands, faces and hearts. A short tab and heading."
+  },
+  "videoEditorStickerCategoryRetro": "Retro & Tech",
+  "@videoEditorStickerCategoryRetro": {
+    "description": "Category of the photographic stickers in the video editor: old and new gadgets. A short tab and heading."
+  },
+  "videoEditorStickerCategoryTravel": "Sport & Travel",
+  "@videoEditorStickerCategoryTravel": {
+    "description": "Category of the photographic stickers in the video editor: sport, summer and travel. A short tab and heading."
+  },
+  "videoEditorStickerCategorySigns": "Signs",
+  "@videoEditorStickerCategorySigns": {
+    "description": "Category of the photographic stickers in the video editor: road signs, warnings and app symbols. A short tab and heading."
+  },
+  "videoEditorStickerCategoryEveryday": "Everyday & Beauty",
+  "@videoEditorStickerCategoryEveryday": {
+    "description": "Category of the photographic stickers in the video editor: things around the house and beauty. A short tab and heading."
   },
   "videoEditorNoStickersFound": "No stickers found",
   "videoEditorNoStickersAvailable": "No stickers available",
@@ -11336,13 +11824,53 @@
   "@videoEditorVoiceEffectPitch": {
     "description": "Label of the slider that moves the voice up or down in semitones."
   },
-  "videoEditorVoiceEffectNoiseReduction": "Reduce background noise",
-  "@videoEditorVoiceEffectNoiseReduction": {
-    "description": "Title of the switch that filters steady background noise out of the selected sound."
+  "videoEditorVoiceEffectOriginalDescription": "Just as it was recorded",
+  "@videoEditorVoiceEffectOriginalDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Original option, which changes nothing."
+  },
+  "videoEditorVoiceEffectHighPitchDescription": "High and squeaky",
+  "@videoEditorVoiceEffectHighPitchDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Chipmunk option, which makes the voice higher."
+  },
+  "videoEditorVoiceEffectLowPitchDescription": "Low and mighty",
+  "@videoEditorVoiceEffectLowPitchDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Deep option, which makes the voice lower, like a movie-trailer narrator."
+  },
+  "videoEditorVoiceEffectRobotDescription": "Flat and metallic",
+  "@videoEditorVoiceEffectRobotDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Robot option, which makes the voice monotone."
+  },
+  "videoEditorVoiceEffectEchoDescription": "Bounces back, again and again",
+  "@videoEditorVoiceEffectEchoDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Echo option, which repeats the voice."
+  },
+  "videoEditorVoiceEffectReverbDescription": "Rings out like in a big hall",
+  "@videoEditorVoiceEffectReverbDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Reverb option, which makes the sound ring on as in a hall."
+  },
+  "videoEditorVoiceEffectTelephoneDescription": "Thin, like on an old phone",
+  "@videoEditorVoiceEffectTelephoneDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Phone option, which makes the voice thin."
+  },
+  "videoEditorVoiceEffectMegaphoneDescription": "Loud and scratchy",
+  "@videoEditorVoiceEffectMegaphoneDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Megaphone option, which makes the voice narrow and distorted."
+  },
+  "videoEditorVoiceEffectUnderwaterDescription": "Muffled and wobbly",
+  "@videoEditorVoiceEffectUnderwaterDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Underwater option, which muffles the voice and lets its pitch drift."
+  },
+  "videoEditorVoiceEffectSlowedReverbDescription": "Slow, low and dreamy",
+  "@videoEditorVoiceEffectSlowedReverbDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Slowed + reverb option, which plays the sound slower and lower in a big hall."
+  },
+  "videoEditorVoiceEffectLessNoise": "Less noise",
+  "@videoEditorVoiceEffectLessNoise": {
+    "description": "Button that filters steady background noise out of the selected sound, on or off. It takes half the width of a phone, so keep it short."
   },
   "videoEditorVoiceEffectNoiseReductionSubtitle": "Cuts hiss, fans and room noise",
   "@videoEditorVoiceEffectNoiseReductionSubtitle": {
-    "description": "Supporting text under the noise reduction switch, naming the kinds of noise it removes."
+    "description": "What a screen reader says about the Less noise button, naming the kinds of noise it removes."
   },
   "videoEditorVoiceEffectApplying": "Applying the voice effect",
   "@videoEditorVoiceEffectApplying": {
@@ -11531,6 +12059,18 @@
   "videoEditorTransitionCube": "Cube",
   "@videoEditorTransitionCube": {
     "description": "Transition option: the picture turns in 3D like the side of a cube, bringing the next clip in as the next side."
+  },
+  "videoEditorTransitionInk": "Ink",
+  "@videoEditorTransitionInk": {
+    "description": "Transition option: the next clip runs into the picture like ink."
+  },
+  "videoEditorTransitionGlass": "Broken Glass",
+  "@videoEditorTransitionGlass": {
+    "description": "Transition option: the picture breaks like glass and its shards fall away from the next clip."
+  },
+  "videoEditorTransitionWave": "Water Wave",
+  "@videoEditorTransitionWave": {
+    "description": "Transition option: a water wave runs outwards from the middle and leaves the next clip behind it."
   },
   "videoEditorTransitionButtonSemanticLabel": "Edit transition",
   "@videoEditorTransitionButtonSemanticLabel": {
@@ -11765,6 +12305,10 @@
   "@videoEditorLayerAnimationScaleFrom": {
     "description": "Section label above the slider that sets the starting size for a scale animation (0% to 100%)."
   },
+  "videoEditorLayerAnimationZoom": "Zoom",
+  "@videoEditorLayerAnimationZoom": {
+    "description": "Layer animation type next to Scale, and the opposite of it: the layer grows past its own size and fades out as if flying towards the viewer (Leave), or comes from there, large and see-through, and shrinks into place (Enter)."
+  },
   "videoEditorLayerAnimationLoop": "Loop",
   "@videoEditorLayerAnimationLoop": {
     "description": "Tab/segment label for the animations a layer repeats for as long as it is visible, next to Enter and Leave."
@@ -11883,8 +12427,14 @@
   "videoEditorDrawToolNeonSemanticLabel": "Neon tool",
   "videoEditorDrawToolRainbowSemanticLabel": "Rainbow tool",
   "videoEditorDrawToolCalligraphySemanticLabel": "Calligraphy tool",
-  "videoEditorShowTimelineSemanticLabel": "Show timeline",
-  "videoEditorHideTimelineSemanticLabel": "Hide timeline",
+  "videoEditorTimelineLabel": "Timeline",
+  "@videoEditorTimelineLabel": {
+    "description": "Quick editor button that opens the full timeline with all editing tools."
+  },
+  "videoEditorVideoLabel": "Video",
+  "@videoEditorVideoLabel": {
+    "description": "Short label of the button in the dock over the video editor's timeline that leads back to the large video. Its counterpart there is videoEditorTimelineLabel. One short word."
+  },
   "videoEditorFeedPreviewContent": "Avoid placing content behind these areas.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
   "videoEditorAnimatedStickerDownloadFailed": "We couldn't download the animation for {names}.",
@@ -13052,6 +13602,22 @@
       }
     }
   },
+  "videoAudienceLabel": "Audience",
+  "@videoAudienceLabel": {
+    "description": "Heading and accessible name of the video audience selector."
+  },
+  "videoAudienceEveryone": "Everyone",
+  "@videoAudienceEveryone": {
+    "description": "Public posting audience for a new recording."
+  },
+  "videoAudienceOnlyMe": "Only me",
+  "@videoAudienceOnlyMe": {
+    "description": "Device-only recording option and Library status."
+  },
+  "videoAudienceLocalHelp": "Save to Drafts on this device only. Choose Everyone to post.",
+  "@videoAudienceLocalHelp": {
+    "description": "Explains device-only storage and the choice required to publish."
+  },
   "videoMetadataTitleLabel": "Title",
   "videoMetadataDescriptionLabel": "Description",
   "videoMetadataTagsLabel": "Tags",
@@ -13284,6 +13850,10 @@
   "badgeEditorLoadError": "Could not load this badge",
   "badgeDetailTitle": "Badge",
   "badgeDetailMadeBy": "Made by",
+  "badgeDetailWatchSeriesAction": "Watch highlight series",
+  "@badgeDetailWatchSeriesAction": {
+    "description": "Button on a badge detail page that opens the badge's linked curated video playlist."
+  },
   "badgeDetailRecipientsTitle": "Awarded to",
   "badgeDetailNoRecipients": "Nobody has this one yet.",
   "badgeDetailAwardAction": "Award this badge",
@@ -13341,6 +13911,18 @@
         "type": "int"
       }
     }
+  },
+  "badgeAutoBlockTitle": "Block future claimants",
+  "@badgeAutoBlockTitle": {
+    "description": "Opt-in switch and Safety heading for blocking future claimants of a badge."
+  },
+  "badgeAutoBlockHelp": "This device checks for new claims when you return. Blocks sync across devices. Turning this off in Safety keeps existing blocks.",
+  "@badgeAutoBlockHelp": {
+    "description": "Explain that rules are local and removal keeps individual blocks."
+  },
+  "badgeAutoBlockEnabled": "Automatic blocking is on for this badge.",
+  "@badgeAutoBlockEnabled": {
+    "description": "Confirmation after opting into a badge blocking rule."
   },
   "badgeDetailBlockClaimantsSuccess": "Badge claimants blocked",
   "badgeDetailBlockClaimantsFailure": "Could not block badge claimants",
@@ -13915,7 +14497,7 @@
   "videoEditorRemoveTimelineMarkerSemanticLabel": "Remove timeline marker",
   "videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": "Remove marker at playhead",
   "@videoEditorRemoveTimelineMarkerAtPlayheadSemanticLabel": {
-    "description": "Semantic label for the marker-mode bottom-bar delete button, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
+    "description": "Semantic label for the marker button in the timeline dock while the playhead sits on a marker, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart."
   },
   "videoEditorDeleteTimelineMarkerTitle": "Delete marker?",
   "videoEditorDeleteTimelineMarkerSubtitle": "This removes the marker from the timeline. Your edit stays intact.",
@@ -14671,6 +15253,14 @@
   "@supporterAutoRenewNoticeGooglePlay": {
     "description": "Auto-renewal disclosure shown under the supporter plan buttons on Android. Store policy requires telling people the plan renews until cancelled and where to cancel."
   },
+  "supporterConfirmationUpgradeNoticeAppStore": "Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your App Store settings so you aren't billed for both.",
+  "@supporterConfirmationUpgradeNoticeAppStore": {
+    "description": "Notice on the Supporter screen for iOS/macOS users who currently hold a standalone Divine Confirmation subscription, reminding them to cancel it in App Store settings after upgrading to Supporter."
+  },
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your Google Play settings so you aren't billed for both.",
+  "@supporterConfirmationUpgradeNoticeGooglePlay": {
+    "description": "Notice on the Supporter screen for Android users who currently hold a standalone Divine Confirmation subscription, reminding them to cancel it in Google Play settings after upgrading to Supporter."
+  },
   "supporterDismissError": "Dismiss error",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -14826,6 +15416,34 @@
       }
     }
   },
+  "connectedAccountsTitle": "Connected accounts",
+  "@connectedAccountsTitle": {
+    "description": "Connected account settings and verification. Connected accounts"
+  },
+  "connectedShareDetail": "Share your videos for free. No subscription or verified profile link required.",
+  "@connectedShareDetail": {
+    "description": "Connected account settings and verification. Share your videos for free. No subscription or verified profile link required."
+  },
+  "connectedVerifyDetail": "Show which profiles you own with Divine Confirmation or a free proof post where supported.",
+  "@connectedVerifyDetail": {
+    "description": "Connected account settings and verification. Show which profiles you own with Divine Confirmation or a free proof post where supported."
+  },
+  "connectedLoginTitle": "Manage Divine sign-in",
+  "@connectedLoginTitle": {
+    "description": "Connected account settings and verification. Manage Divine sign-in"
+  },
+  "connectedLoginDetail": "Review sign-in and recovery options in your browser.",
+  "@connectedLoginDetail": {
+    "description": "Connected account settings and verification. Review sign-in and recovery options in your browser."
+  },
+  "connectedSignInUnavailable": "Sign-in is unavailable here. Try again in a supported browser.",
+  "@connectedSignInUnavailable": {
+    "description": "Connected account settings and verification. Sign-in is unavailable here. Try again in a supported browser."
+  },
+  "connectedProfessionalOnly": "Use an Instagram creator or business account.",
+  "@connectedProfessionalOnly": {
+    "description": "Connected account settings and verification. Use an Instagram creator or business account."
+  },
   "verifyTitle": "Verified accounts",
   "@verifyTitle": {
     "description": "Title of the screen listing the accounts a user has linked to their Nostr identity (NIP-39)."
@@ -14886,17 +15504,21 @@
   "@verifyConfirmationTitle": {
     "description": "App bar title and headline of the Divine Confirmation screen. Placeholder until #8278."
   },
-  "verifyConfirmationHeroBody": "Divine Confirmation lets you link your accounts on other platforms by signing in to them.",
+  "verifyConfirmationHeroBody": "Get a Confirmed checkmark on your profile that shows your linked accounts, and link accounts by signing in.",
   "@verifyConfirmationHeroBody": {
-    "description": "Short pitch under the headline of the Divine Confirmation screen. Placeholder until #8278."
+    "description": "Short pitch under the headline of the Divine Confirmation screen."
   },
   "verifyConfirmationIncludedTitle": "What's included",
   "@verifyConfirmationIncludedTitle": {
-    "description": "Heading of the list of what Divine Confirmation includes. Placeholder until #8278."
+    "description": "Heading of the list of what Divine Confirmation includes."
+  },
+  "verifyConfirmationIncludedCheckmark": "Confirmed checkmark on your profile",
+  "@verifyConfirmationIncludedCheckmark": {
+    "description": "List item on the Divine Confirmation screen: clickable Confirmed checkmark on the user's profile."
   },
   "verifyConfirmationIncludedSignIn": "Link accounts by signing in",
   "@verifyConfirmationIncludedSignIn": {
-    "description": "List item on the Divine Confirmation screen: linking accounts by signing in. Placeholder until #8278."
+    "description": "List item on the Divine Confirmation screen: linking accounts by signing in."
   },
   "verifyConfirmationUnavailable": "Divine Confirmation isn't available to buy here yet.",
   "@verifyConfirmationUnavailable": {
@@ -14937,6 +15559,10 @@
   "verifyConfirmationIncludedNotActive": "Divine Confirmation comes with your Supporter membership, so you don't need to buy it. If it isn't working yet, check back in a few minutes or contact support.",
   "@verifyConfirmationIncludedNotActive": {
     "description": "Shown on the Divine Confirmation screen when a Supporter tries to buy Divine Confirmation, which their membership includes, but the account does not show it yet. Nothing is charged. A Back button follows it."
+  },
+  "verifyConfirmationUnfinishedPurchase": "Already paid for Divine Confirmation? Tap Restore purchases to finish setting it up.",
+  "@verifyConfirmationUnfinishedPurchase": {
+    "description": "Shown above the Restore purchases button on the Divine Confirmation screen when this account started a purchase that Divine never received, for example one the store approved after the app was closed. The person may or may not have been charged."
   },
   "verifyConfirmationStoreOnly": "Divine Confirmation is available in the App Store and Google Play versions of Divine.",
   "@verifyConfirmationStoreOnly": {
@@ -15132,6 +15758,16 @@
   "@verifyConnectProofExplainer": {
     "description": "Explains the proof-post route: publish your npub on the platform, then paste the link to that post."
   },
+  "verifyPreviewPost": "Preview proof post",
+  "@verifyPreviewPost": {"description": "Show a suggested public post with the profile link and public key."},
+  "verifyShowOnlyNpub": "Show only my npub",
+  "@verifyShowOnlyNpub": {"description": "Return to copying just the public key."},
+  "verifyCopyPost": "Copy proof post",
+  "@verifyCopyPost": {"description": "Copy the previewed proof post to the clipboard."},
+  "verifyPostCopied": "Proof post copied",
+  "@verifyPostCopied": {"description": "Confirmation after copying a proof post."},
+  "verifyPostTemplate": "I'm on Divine, bringing back six-second loops made by real people.\n\n{profileUrl}\n\nMy Divine public key is {npub}",
+  "@verifyPostTemplate": {"description": "Optional public verification post. Keep the full public key outside the link so sites that shorten links still show the key.", "placeholders": {"profileUrl": {"type": "String"}, "npub": {"type": "String"}}},
   "verifyNpubLabel": "Your npub",
   "@verifyNpubLabel": {
     "description": "Caption above the user's own npub, shown so it can be copied into a proof post."
@@ -15741,11 +16377,11 @@
     }
   },
   "videoDetailHiddenByContentFilterBody": "Your content filters are hiding this one.",
-  "videoDetailHiddenByProvenanceFilterBody": "This one has no capture chain back to a camera, and you're set to only show camera-verified videos.",
+  "videoDetailHiddenByProvenanceFilterBody": "We haven't verified that this one came from a camera, and you're set to only show camera-verified videos.",
   "videoDetailHiddenShowAnyway": "Show it anyway",
   "videoDetailHiddenOpenSettings": "Change setting",
   "safetySettingsShowVerifiedOnly": "Only show camera-verified videos",
-  "safetySettingsShowVerifiedOnlySubtitle": "Hide videos without a capture chain back to a camera. Vine archive videos are always shown.",
+  "safetySettingsShowVerifiedOnlySubtitle": "Hide videos whose camera proof we haven't verified. Vine archive videos are always shown.",
   "accountStatusTitle": "Account status",
   "@accountStatusTitle": {
     "description": "Title of the account status screen, and of the settings row that opens it."
@@ -16320,7 +16956,7 @@
     "description": "Heading above the room list in Messages while rooms are an internal public test."
   },
   "@messagesPublicTestDisclosure": {
-    "description": "Warning shown above the room list and inside every room: these test rooms are public, so anyone with access can read what is sent."
+    "description": "Warning shown above the room list until the person closes it: these test rooms are public, so anyone with access can read what is sent."
   },
   "@messagesNoRooms": {
     "description": "Empty state of the room list in Messages when there is no room to show."
@@ -16777,6 +17413,10 @@
   },
   "listVideoPendingSync": "Your list and video are saved here. The video is waiting to sync.",
   "listRetrySync": "Sync now",
+  "listRelayBlocked": "The relay rejected this change. Your edits are saved on this device.",
+  "@listRelayBlocked": {
+    "description": "A relay refused a list or series edit. The draft remains available locally without automatic retries."
+  },
   "listConflictNotice": "This list changed elsewhere. Your local edits are still saved here.",
   "listUseLatestVersion": "Use latest synced list",
   "listDiscardDraftConfirmation": "This discards your local edits and replaces them with the latest synced list.",
@@ -18826,5 +19466,37 @@
         "type": "String"
       }
     }
+  },
+  "profileConfirmedBadgeTitle": "Confirmed profile",
+  "@profileConfirmedBadgeTitle": {
+    "description": "Tooltip, accessible label, and sheet title for the clickable Confirmed checkmark on a confirmed profile header."
+  },
+  "profileConfirmedBadgeSemanticHint": "See how this profile is confirmed",
+  "@profileConfirmedBadgeSemanticHint": {
+    "description": "Screen reader hint on the clickable Confirmed checkmark explaining that activating it shows how the profile is confirmed."
+  },
+  "profileConfirmedSheetSubtitle": "This profile confirmed control of the accounts below.",
+  "@profileConfirmedSheetSubtitle": {
+    "description": "Introductory line in the confirmation detail sheet explaining what the listed external accounts show."
+  },
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation confirms control of linked accounts, not legal identity.",
+  "@profileConfirmedAccountControlDisclaimer": {
+    "description": "Disclaimer in the confirmation detail sheet clarifying that Divine Confirmation confirms control of linked accounts, not legal identity."
+  },
+  "profileConfirmedAccountOpenSemanticLabel": "Open {platform} profile for {identity}",
+  "@profileConfirmedAccountOpenSemanticLabel": {
+    "description": "Screen reader label for a tappable external account row inside the confirmation detail sheet.",
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      },
+      "identity": {
+        "type": "String"
+      }
+    }
+  },
+  "profileLinkedAccountsHeading": "Linked accounts",
+  "@profileLinkedAccountsHeading": {
+    "description": "Heading displayed above verified external account chips on a profile."
   }
 }

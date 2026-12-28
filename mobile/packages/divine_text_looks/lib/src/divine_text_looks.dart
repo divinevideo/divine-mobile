@@ -2,9 +2,11 @@ import 'package:divine_text_looks/src/blown_away_text_look.dart';
 import 'package:divine_text_looks/src/breathe_text_look.dart';
 import 'package:divine_text_looks/src/bricks_text_look.dart';
 import 'package:divine_text_looks/src/chrome_text_look.dart';
+import 'package:divine_text_looks/src/clouds_text_look.dart';
 import 'package:divine_text_looks/src/code_rain_text_look.dart';
 import 'package:divine_text_looks/src/coin_flip_text_look.dart';
 import 'package:divine_text_looks/src/comic_text_look.dart';
+import 'package:divine_text_looks/src/contour_lines_text_look.dart';
 import 'package:divine_text_looks/src/dancing_text_look.dart';
 import 'package:divine_text_looks/src/disco_ball_text_look.dart';
 import 'package:divine_text_looks/src/domino_text_look.dart';
@@ -28,13 +30,17 @@ import 'package:divine_text_looks/src/little_legs_text_look.dart';
 import 'package:divine_text_looks/src/magnifier_text_look.dart';
 import 'package:divine_text_looks/src/marker_text_look.dart';
 import 'package:divine_text_looks/src/on_strings_text_look.dart';
+import 'package:divine_text_looks/src/parachutes_text_look.dart';
 import 'package:divine_text_looks/src/pixel_text_look.dart';
+import 'package:divine_text_looks/src/popcorn_text_look.dart';
 import 'package:divine_text_looks/src/rainbow_text_look.dart';
 import 'package:divine_text_looks/src/ransom_note_text_look.dart';
 import 'package:divine_text_looks/src/redacted_text_look.dart';
 import 'package:divine_text_looks/src/scramble_text_look.dart';
 import 'package:divine_text_looks/src/shatter_text_look.dart';
+import 'package:divine_text_looks/src/slot_machine_text_look.dart';
 import 'package:divine_text_looks/src/snowed_in_text_look.dart';
+import 'package:divine_text_looks/src/sparkler_text_look.dart';
 import 'package:divine_text_looks/src/split_flap_text_look.dart';
 import 'package:divine_text_looks/src/spotlight_text_look.dart';
 import 'package:divine_text_looks/src/spray_paint_text_look.dart';
@@ -44,6 +50,8 @@ import 'package:divine_text_looks/src/underwater_text_look.dart';
 import 'package:divine_text_looks/src/vhs_text_look.dart';
 import 'package:divine_text_looks/src/watercolor_text_look.dart';
 import 'package:divine_text_looks/src/wave_text_look.dart';
+import 'package:divine_text_looks/src/whirlwind_text_look.dart';
+import 'package:divine_text_looks/src/word_tiles_text_look.dart';
 import 'package:divine_text_looks/src/zoom_trail_text_look.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show CustomTextLayerEffect, TextLayerEffect;
@@ -195,6 +203,30 @@ abstract final class DivineTextLooks {
   /// Bars slide over the words and off again.
   static const redacted = RedactedTextLook();
 
+  /// Letters made of clouds that slowly swell.
+  static const clouds = CloudsTextLook();
+
+  /// The text laid letter by letter in wooden tiles.
+  static const wordTiles = WordTilesTextLook();
+
+  /// A sparkler writes the text in light, line by line.
+  static const sparkler = SparklerTextLook();
+
+  /// The height lines of a hiking map running across the letters.
+  static const contourLines = ContourLinesTextLook();
+
+  /// Reels of a slot machine that stop at the right letters.
+  static const slotMachine = SlotMachineTextLook();
+
+  /// Kernels of corn that burst into the letters.
+  static const popcorn = PopcornTextLook();
+
+  /// A whirlwind carries the letters off and sets them down again.
+  static const whirlwind = WhirlwindTextLook();
+
+  /// Letters floating down into the line on parachutes.
+  static const parachutes = ParachutesTextLook();
+
   /// Every look Divine draws itself.
   static const List<CustomTextLayerEffect> all = [
     hollow,
@@ -244,6 +276,14 @@ abstract final class DivineTextLooks {
     googlyEyes,
     littleLegs,
     redacted,
+    clouds,
+    wordTiles,
+    sparkler,
+    contourLines,
+    slotMachine,
+    popcorn,
+    whirlwind,
+    parachutes,
   ];
 
   /// Registers [all], so the editor, its previews and exports draw them.

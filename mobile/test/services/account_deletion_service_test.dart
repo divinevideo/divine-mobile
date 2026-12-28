@@ -42,6 +42,7 @@ class _MockNostrClient extends Mock implements NostrClient {
     Duration? timeout = const Duration(minutes: 2),
     List<String>? tempRelays,
     List<int> relayTypes = RelayType.all,
+    QueryPriority? priority,
   }) async {
     this.pageTimeout = pageTimeout;
     return PagedQueryResult(
@@ -58,6 +59,13 @@ class _MockNostrClient extends Mock implements NostrClient {
 class _MockAuthService extends Mock implements AuthService {}
 
 class _FakeEvent extends Fake implements Event {}
+
+/// Matches either send of the kind 62: to the Divine relay alone, then to every
+/// relay. No kind 5 has these targets.
+List<String>? _finalRequestTargets() => any(
+  named: 'targetRelays',
+  that: anyOf(isNull, equals(['wss://relay.example.com'])),
+);
 
 /// A relay returned `OK true`.
 const _confirmed = PublishOutcome(
@@ -178,6 +186,7 @@ void main() {
       when(
         () => mockNostrService.publishEventAwaitOk(
           any(),
+          targetRelays: _finalRequestTargets(),
           timeout: any(named: 'timeout'),
         ),
       ).thenAnswer((_) async => _confirmed);
@@ -287,6 +296,7 @@ void main() {
       verify(
         () => mockNostrService.publishEventAwaitOk(
           any(),
+          targetRelays: _finalRequestTargets(),
           timeout: const Duration(seconds: 30),
         ),
       ).called(1);
@@ -349,6 +359,7 @@ void main() {
       when(
         () => mockNostrService.publishEventAwaitOk(
           any(),
+          targetRelays: _finalRequestTargets(),
           timeout: any(named: 'timeout'),
         ),
       ).thenAnswer((_) async => _rejected);
@@ -384,6 +395,7 @@ void main() {
       when(
         () => mockNostrService.publishEventAwaitOk(
           any(),
+          targetRelays: _finalRequestTargets(),
           timeout: any(named: 'timeout'),
         ),
       ).thenAnswer((_) async => _accountRestricted);
@@ -398,6 +410,7 @@ void main() {
       verify(
         () => mockNostrService.publishEventAwaitOk(
           any(),
+          targetRelays: _finalRequestTargets(),
           timeout: any(named: 'timeout'),
         ),
       ).called(1);
@@ -427,6 +440,7 @@ void main() {
         when(
           () => mockNostrService.publishEventAwaitOk(
             any(),
+            targetRelays: _finalRequestTargets(),
             timeout: any(named: 'timeout'),
           ),
         ).thenAnswer((_) async => _noRelayResponse);
@@ -466,6 +480,7 @@ void main() {
       when(
         () => mockNostrService.publishEventAwaitOk(
           any(),
+          targetRelays: _finalRequestTargets(),
           timeout: any(named: 'timeout'),
         ),
       ).thenAnswer((_) async {
@@ -480,6 +495,7 @@ void main() {
       verify(
         () => mockNostrService.publishEventAwaitOk(
           any(),
+          targetRelays: _finalRequestTargets(),
           timeout: const Duration(seconds: 30),
         ),
       ).called(3);
@@ -508,6 +524,7 @@ void main() {
         when(
           () => mockNostrService.publishEventAwaitOk(
             any(),
+            targetRelays: _finalRequestTargets(),
             timeout: any(named: 'timeout'),
           ),
         ).thenAnswer((_) async => _alreadyVanished);
@@ -519,11 +536,51 @@ void main() {
         verify(
           () => mockNostrService.publishEventAwaitOk(
             any(),
+            targetRelays: _finalRequestTargets(),
             timeout: any(named: 'timeout'),
           ),
         ).called(1);
       },
     );
+
+    test('deleteAccount succeeds when sending the kind 62 on to the other '
+        'relays throws', () async {
+      final request = createTestEvent(
+        pubkey: testPublicKey,
+        kind: 62,
+        tags: [
+          ['relay', 'ALL_RELAYS'],
+        ],
+        content: 'User requested account deletion via Divine app',
+      );
+      mockNostrService.configured = [
+        'wss://relay.example.com',
+        'wss://outside.example.com',
+      ];
+      when(
+        () => mockAuthService.createAndSignEvent(
+          kind: any(named: 'kind'),
+          content: any(named: 'content'),
+          tags: any(named: 'tags'),
+        ),
+      ).thenAnswer((_) async => request);
+      when(
+        () => mockNostrService.publishEventAwaitOk(
+          any(),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenThrow(StateError('client disposed'));
+
+      final result = await service.deleteAccount();
+
+      expect(result.success, isTrue);
+      verify(
+        () => mockNostrService.publishEventAwaitOk(
+          any(),
+          timeout: any(named: 'timeout'),
+        ),
+      ).called(1);
+    });
 
     test(
       'logs only the refusal category for an already-vanished relay answer',
@@ -548,6 +605,7 @@ void main() {
         when(
           () => mockNostrService.publishEventAwaitOk(
             any(),
+            targetRelays: _finalRequestTargets(),
             timeout: any(named: 'timeout'),
           ),
         ).thenAnswer(
@@ -658,6 +716,7 @@ void main() {
         verifyNever(
           () => mockNostrService.publishEventAwaitOk(
             any(),
+            targetRelays: _finalRequestTargets(),
             timeout: any(named: 'timeout'),
           ),
         );
@@ -713,6 +772,7 @@ void main() {
       verifyNever(
         () => mockNostrService.publishEventAwaitOk(
           any(),
+          targetRelays: _finalRequestTargets(),
           timeout: any(named: 'timeout'),
         ),
       );
@@ -776,6 +836,7 @@ void main() {
         when(
           () => mockNostrService.publishEventAwaitOk(
             any(),
+            targetRelays: _finalRequestTargets(),
             timeout: any(named: 'timeout'),
           ),
         ).thenAnswer((invocation) async {
@@ -896,6 +957,7 @@ void main() {
           verify(
             () => mockNostrService.publishEventAwaitOk(
               any(),
+              targetRelays: _finalRequestTargets(),
               timeout: const Duration(seconds: 30),
             ),
           ).called(1);
@@ -1286,6 +1348,7 @@ void main() {
         verify(
           () => mockNostrService.publishEventAwaitOk(
             any(),
+            targetRelays: _finalRequestTargets(),
             timeout: const Duration(seconds: 30),
           ),
         ).called(1);
@@ -1382,6 +1445,7 @@ void main() {
         verify(
           () => mockNostrService.publishEventAwaitOk(
             any(),
+            targetRelays: _finalRequestTargets(),
             timeout: const Duration(seconds: 30),
           ),
         ).called(1);
@@ -1567,6 +1631,7 @@ void main() {
           when(
             () => mockNostrService.publishEventAwaitOk(
               any(),
+              targetRelays: _finalRequestTargets(),
               timeout: any(named: 'timeout'),
             ),
           ).thenAnswer((_) async => _accountRestricted);
@@ -2178,6 +2243,7 @@ void main() {
           verifyNever(
             () => mockNostrService.publishEventAwaitOk(
               any(),
+              targetRelays: _finalRequestTargets(),
               timeout: any(named: 'timeout'),
             ),
           );
@@ -2210,6 +2276,7 @@ void main() {
           when(
             () => mockNostrService.publishEventAwaitOk(
               any(),
+              targetRelays: _finalRequestTargets(),
               timeout: any(named: 'timeout'),
             ),
           ).thenAnswer((_) async {
@@ -2306,6 +2373,7 @@ void main() {
           verifyNever(
             () => mockNostrService.publishEventAwaitOk(
               any(),
+              targetRelays: _finalRequestTargets(),
               timeout: any(named: 'timeout'),
             ),
           );

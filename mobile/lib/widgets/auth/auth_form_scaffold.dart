@@ -134,7 +134,7 @@ class AuthFormScaffold extends StatelessWidget {
                           const SizedBox(height: 8),
 
                           // Back button
-                          AuthBackButton(onPressed: onBack),
+                          AuthBackButton(onPressed: onBack, enabled: enabled),
 
                           const SizedBox(height: 32),
 

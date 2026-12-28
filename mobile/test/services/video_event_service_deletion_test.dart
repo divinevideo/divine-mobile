@@ -10,6 +10,8 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 import '../helpers/test_pubkeys.dart';
 
@@ -70,6 +72,7 @@ void main() {
       service = VideoEventService(
         nostrClient,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
       );
     });
 
@@ -361,6 +364,7 @@ void main() {
       service = VideoEventService(
         nostrClient,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
       );
       await closedRemoved;
       await closedTombstones;

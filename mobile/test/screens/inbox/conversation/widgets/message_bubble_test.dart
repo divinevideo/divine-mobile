@@ -36,19 +36,14 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../../../../helpers/contrast.dart';
 import '../../../../helpers/decoded_images.dart';
+import '../../../../helpers/stub_video_visibility.dart';
 import '../../../../helpers/test_provider_overrides.dart';
 import '../../../../helpers/test_pubkeys.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
-/// Hides every video, as a block or mute of its author would.
-class _HidingVideoEventService extends VisibleTestVideoEventService {
-  @override
-  bool shouldHideVideo(VideoEvent video) => true;
-}
-
 /// Emits a live deletion signal for videos marked deleted after mount.
-class _DeletingVideoEventService extends VisibleTestVideoEventService {
+class _DeletingVideoEventService extends MockVideoEventService {
   final _removedIds = StreamController<String>.broadcast();
   final _tombstonesChanged = StreamController<void>.broadcast();
   final _deletedIds = <String>{};
@@ -145,7 +140,6 @@ Widget _routerTestApp(
   MockNostrClient? mockNostrService,
 }) {
   return testProviderScope(
-    mockVideoEventService: VisibleTestVideoEventService(),
     additionalOverrides: additionalOverrides,
     mockNostrService: mockNostrService,
     child: MaterialApp.router(
@@ -1896,6 +1890,7 @@ void main() {
 
       setUp(() {
         mockVideosRepository = _MockVideosRepository();
+        stubVideoVisibility(mockVideosRepository);
         mockNostrClient = createMockNostrService();
 
         // Default: the repository resolves nothing (unavailable card).
@@ -1914,8 +1909,7 @@ void main() {
         SharedPreferences? mockSharedPreferences,
         MockVideoEventService? videoEventService,
       }) => testMaterialApp(
-        mockVideoEventService:
-            videoEventService ?? VisibleTestVideoEventService(),
+        mockVideoEventService: videoEventService,
         home: Scaffold(
           body: MessageBubble(
             message: message,
@@ -2140,7 +2134,6 @@ void main() {
 
           await tester.pumpWidget(
             testMaterialApp(
-              mockVideoEventService: VisibleTestVideoEventService(),
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: MessageBubble(
@@ -2191,7 +2184,6 @@ void main() {
 
           await tester.pumpWidget(
             testMaterialApp(
-              mockVideoEventService: VisibleTestVideoEventService(),
               home: Scaffold(
                 body: SingleChildScrollView(
                   child: MessageBubble(
@@ -2490,11 +2482,12 @@ void main() {
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
           ),
         ).thenAnswer((_) async => testVideo);
+        stubVideoVisibility(
+          mockVideosRepository,
+          visibilityPolicy: VideoVisibilityPolicy(isAuthorBlocked: (_) => true),
+        );
         await tester.pumpWidget(
-          buildWithVideoMessage(
-            message: 'https://divine.video/video/abc123',
-            videoEventService: _HidingVideoEventService(),
-          ),
+          buildWithVideoMessage(message: 'https://divine.video/video/abc123'),
         );
         await tester.pumpAndSettle();
 
@@ -2511,6 +2504,10 @@ void main() {
         (tester) async {
           final videoEventService = _DeletingVideoEventService();
           addTearDown(videoEventService.close);
+          stubVideoVisibility(
+            mockVideosRepository,
+            deletedFilter: videoEventService.isVideoEventKnownDeleted,
+          );
 
           when(
             () => mockVideosRepository.fetchVideoWithStatsForRouteId(
@@ -2547,6 +2544,10 @@ void main() {
         (tester) async {
           final videoEventService = _DeletingVideoEventService();
           addTearDown(videoEventService.close);
+          stubVideoVisibility(
+            mockVideosRepository,
+            deletedFilter: videoEventService.isVideoEventKnownDeleted,
+          );
 
           when(
             () => mockVideosRepository.fetchVideoWithStatsForRouteId(
@@ -3167,6 +3168,7 @@ void main() {
 
       setUp(() {
         mockVideosRepository = _MockVideosRepository();
+        stubVideoVisibility(mockVideosRepository);
         mockNostrClient = createMockNostrService();
 
         when(
@@ -3183,8 +3185,7 @@ void main() {
         VoidCallback? onDoubleTap,
         MockVideoEventService? videoEventService,
       }) => testMaterialApp(
-        mockVideoEventService:
-            videoEventService ?? VisibleTestVideoEventService(),
+        mockVideoEventService: videoEventService,
         home: Scaffold(
           body: MessageBubble(
             message: message,
@@ -3206,6 +3207,10 @@ void main() {
         (tester) async {
           final videoEventService = _DeletingVideoEventService();
           addTearDown(videoEventService.close);
+          stubVideoVisibility(
+            mockVideosRepository,
+            deletedFilter: videoEventService.isVideoEventKnownDeleted,
+          );
 
           when(
             () => mockVideosRepository.fetchVideoWithStatsForRouteId(
@@ -3243,6 +3248,10 @@ void main() {
         (tester) async {
           final videoEventService = _DeletingVideoEventService();
           addTearDown(videoEventService.close);
+          stubVideoVisibility(
+            mockVideosRepository,
+            deletedFilter: videoEventService.isVideoEventKnownDeleted,
+          );
 
           when(
             () => mockVideosRepository.fetchVideoWithStatsForRouteId(
@@ -3410,7 +3419,6 @@ void main() {
 
           await tester.pumpWidget(
             testMaterialApp(
-              mockVideoEventService: VisibleTestVideoEventService(),
               home: const Scaffold(
                 body: MessageBubble(
                   message: 'watch this',
@@ -3440,6 +3448,39 @@ void main() {
           );
           expect(thumbnail.width, isNull);
           expect(thumbnail.height, isNull);
+        },
+      );
+
+      testWidgets(
+        'shows the unavailable chip when the quoted video is by a blocked '
+        'account',
+        (tester) async {
+          stubVideoVisibility(
+            mockVideosRepository,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isAuthorBlocked: (pubkey) => pubkey == testVideo.pubkey,
+            ),
+          );
+          when(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              _testCoordinate,
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          ).thenAnswer((_) async => testVideo);
+
+          await tester.pumpWidget(
+            buildWithQuotedReply(
+              message: 'love this one',
+              quotedVideoRef: quotedRef,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(AppLocalizationsEn().notificationsVideoUnavailable),
+            findsOneWidget,
+          );
+          expect(find.byType(VideoThumbnailWidget), findsNothing);
         },
       );
 

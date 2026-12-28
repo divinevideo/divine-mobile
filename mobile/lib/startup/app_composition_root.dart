@@ -38,6 +38,7 @@ import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/post_live_activity_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/publish_warnings_provider.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
@@ -156,6 +157,7 @@ class AppCompositionRoot extends ConsumerWidget {
                   draft,
                   ref.read(scheduledPostsRepositoryProvider),
                 ),
+                onRetrySettled: ref.read(publishWarningsProvider),
                 challengeVideoSuccess: successfulVideos.record,
                 challengeDraftCleanup: successfulVideos.discardDrafts,
                 challengeHandoff: (draft, signedVideo) async {

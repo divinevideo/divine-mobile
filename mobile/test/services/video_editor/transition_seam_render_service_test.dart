@@ -9,6 +9,7 @@ import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.d
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_speed_choice.dart';
+import 'package:openvine/models/video_editor/divine_clip_transition.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/video_editor/clip_speed_render_service.dart';
@@ -109,6 +110,25 @@ void main() {
       expect(
         service.seamKey(a, b, dissolve),
         isNot(service.seamKey(moved, b, dissolve)),
+      );
+    });
+
+    test("Divine's own transitions, which share a type, each get their own "
+        'baked seam', () {
+      final service = TransitionSeamRenderService();
+      final a = clip('a', transition: dissolve);
+      final b = clip('b');
+
+      expect(
+        {
+          for (final transition in DivineClipTransition.values)
+            service.seamKey(
+              a,
+              b,
+              editor.ClipTransition.custom(id: transition.id),
+            ),
+        },
+        hasLength(DivineClipTransition.values.length),
       );
     });
 

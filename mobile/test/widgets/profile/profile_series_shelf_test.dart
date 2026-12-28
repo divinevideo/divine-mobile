@@ -504,6 +504,17 @@ void main() {
               ) !=
               null,
         );
+        when(() => communityLabels.cacheStateFor(any())).thenAnswer((call) {
+          final video = call.positionalArguments.single as VideoEvent;
+          final warnings = communityLabels.warnLabelsFor(video);
+          final key = warnings.isEmpty
+              ? ''
+              : (warnings.toList()..sort()).join('\x00');
+          return (
+            complete: communityLabels.hasCompleteResultFor(video),
+            rawLabelsKey: key,
+          );
+        });
         answerSeries([_series('story', 3)]);
         when(
           () =>

@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/composer_edit_range.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/full_reaction_emoji_picker_sheet.dart';
+import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:pro_image_editor/emoji_picker.dart'
     show
         BottomActionBarConfig,
@@ -354,7 +356,7 @@ TextEditingValue _typeAtSelection(
   String text, {
   required int? maxLength,
 }) {
-  final selection = _validSelection(value);
+  final selection = composerEditRange(value);
   final typed = value.text.replaceRange(selection.start, selection.end, text);
   final offset = selection.start + text.length;
   return LengthLimitingTextInputFormatter(maxLength).formatEditUpdate(
@@ -369,7 +371,7 @@ TextEditingValue _typeAtSelection(
 /// [value] with its selection removed, or, when nothing is selected, the
 /// character before its cursor.
 TextEditingValue _deleteBackward(TextEditingValue value) {
-  final selection = _validSelection(value);
+  final selection = composerEditRange(value);
   if (!selection.isCollapsed) return _withoutRange(value, selection);
   final before = selection.textBefore(value.text);
   if (before.isEmpty) return value;
@@ -381,31 +383,31 @@ TextEditingValue _deleteBackward(TextEditingValue value) {
 }
 
 /// [value] with its selection removed, or, when nothing is selected, the
-/// word before its cursor and the whitespace in front of that word.
+/// word before its cursor and any whitespace between the two.
 ///
-/// Any whitespace ends a word, line breaks and tabs included, so the delete
-/// never reaches into the line above.
+/// Any whitespace ends a word. Only the cursor's line is searched for one; at
+/// its start, just the line break goes. What follows the cursor decides about
+/// the whitespace in front of the word: text keeps it, more whitespace drops
+/// the part on this line, and the end of a line drops line breaks too.
 TextEditingValue _deleteWordBackward(TextEditingValue value) {
-  final selection = _validSelection(value);
+  final selection = composerEditRange(value);
   if (!selection.isCollapsed) return _withoutRange(value, selection);
-  final before = selection.textBefore(value.text).trimRight();
-  final lastSpace = before.lastIndexOf(_whitespace);
-  final kept = lastSpace == -1
-      ? ''
-      : before.substring(0, lastSpace).trimRight();
-  return _withoutRange(
-    value,
-    TextRange(start: kept.length, end: selection.start),
-  );
+  final before = selection.textBefore(value.text);
+  final after = selection.textAfter(value.text);
+  final lineStart = before.lastIndexOf(dmLineBreakRuns) + 1;
+  if (lineStart == before.length) return _deleteBackward(value);
+  final line = before.substring(lineStart).trimRight();
+  var start = lineStart + line.lastIndexOf(_whitespace) + 1;
+  if (after.isEmpty || after.startsWith(dmLineBreakRuns)) {
+    start = before.substring(0, start).trimRight().length;
+  } else if (after.startsWith(_whitespace)) {
+    start = lineStart + before.substring(lineStart, start).trimRight().length;
+  }
+  return _withoutRange(value, TextRange(start: start, end: selection.start));
 }
 
 /// Any whitespace character, the separator between words.
 final RegExp _whitespace = RegExp(r'\s');
-
-/// The selection of [value], or a cursor at its end when it has none.
-TextSelection _validSelection(TextEditingValue value) => value.selection.isValid
-    ? value.selection
-    : TextSelection.collapsed(offset: value.text.length);
 
 /// [value] without the text in [range], with the cursor where it was.
 TextEditingValue _withoutRange(TextEditingValue value, TextRange range) {

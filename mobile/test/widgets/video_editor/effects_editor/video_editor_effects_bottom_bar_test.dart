@@ -12,14 +12,17 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
+import 'package:openvine/models/video_editor/ready_made_effect_style.dart';
 import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
-import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show VideoEffectPreview, VideoEffectType;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -297,7 +300,7 @@ void main() {
       final gridTop = tester.getRect(grid()).top;
       expect(tabsCastShadow(tester), isFalse);
 
-      for (var i = 0; i < 20; i++) {
+      for (var i = 0; i < 30; i++) {
         if (tester.getRect(header(EditorEffectCategory.glitch)).top <=
             gridTop) {
           break;
@@ -599,6 +602,51 @@ void main() {
           tester.getRect(wholeTile(l10n.videoEditorEffectVhs)).top,
           lessThan(tester.getRect(grid()).top),
         );
+      });
+    });
+
+    group('the effects on the video', () {
+      const vhs = EditorEffectType.builtIn(VideoEffectType.vhs);
+      final title = find.text(l10n.videoEditorEffectCategoryOnVideo);
+
+      Finder checks() => find.byWidgetPredicate(
+        (widget) => widget is DivineIcon && widget.icon == .check,
+      );
+
+      testWidgets('are not listed while there is none', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+
+        expect(title, findsNothing);
+      });
+
+      testWidgets('lead the list, and a tap switches one off and on again', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        cubit
+          ..syncApplied([
+            for (final id in ['a', 'b'])
+              EditorVideoEffect.of(id: id, type: vhs, intensity: 1),
+          ])
+          ..startEditing();
+        await tester.pumpWidget(buildWidget());
+
+        expect(title, findsOneWidget);
+        // Two of a kind are one tile, before the one in its category.
+        expect(checks(), findsOneWidget);
+        final onVideo = tile(l10n.videoEditorEffectVhs).first;
+
+        await tester.tap(onVideo);
+        await tester.pumpAndSettle();
+        expect(cubit.state.switchedOff, {vhs});
+        expect(cubit.state.selectedType, isNull);
+        expect(checks(), findsNothing);
+
+        await tester.tap(onVideo);
+        await tester.pumpAndSettle();
+        expect(cubit.state.switchedOff, isEmpty);
+        expect(checks(), findsOneWidget);
       });
     });
 
@@ -921,6 +969,11 @@ void main() {
           l10n.videoEditorEffectNeonFrame,
           l10n.videoEditorEffectPassingCar,
           l10n.videoEditorEffectTimeMirror,
+          l10n.videoEditorEffectLenticular,
+          l10n.videoEditorEffectPhotoRain,
+          l10n.videoEditorEffectScratchArt,
+          l10n.videoEditorEffectVinyl,
+          l10n.videoEditorEffectSandstorm,
           l10n.videoEditorEffectStreamers,
           l10n.videoEditorEffectDandelions,
           l10n.videoEditorEffectBats,
@@ -955,6 +1008,10 @@ void main() {
           l10n.videoEditorEffectZipperClose,
           l10n.videoEditorEffectBurnIn,
           l10n.videoEditorEffectBurnOut,
+          l10n.videoEditorEffectFoggyGlass,
+          l10n.videoEditorEffectFoggedUp,
+          l10n.videoEditorEffectSnowWiper,
+          l10n.videoEditorEffectSnowedIn,
         ]),
       );
     });
@@ -1060,7 +1117,9 @@ void main() {
         );
       }
       // The ASCII, camcorder and security cam tiles read the glyphs their
-      // native effects draw from; no other effect reads a second texture.
+      // native effects draw from, and the emoji mosaic an atlas of emoji the
+      // tile draws itself; no other effect reads a second texture.
+      expect(shaderTileTextureOf(EditorEffectType.emojiMosaic), isNotNull);
       expect(shaderTileTextureOf(EditorEffectType.ascii), asciiGlyphsAsset);
       expect(
         shaderTileTextureOf(EditorEffectType.camcorder),
@@ -1071,6 +1130,7 @@ void main() {
         if (type == EditorEffectType.ascii ||
             type == EditorEffectType.camcorder ||
             type == EditorEffectType.cctv ||
+            type == EditorEffectType.emojiMosaic ||
             lookTableAssets.containsKey(type.customId)) {
           continue;
         }
@@ -1401,6 +1461,57 @@ void main() {
       expect(police[1], greaterThan(police[2]));
       expect(police[3], greaterThan(police[5]));
       expect(police[8], greaterThan(police[6]));
+    });
+
+    group('$EffectStylePreview', () {
+      testWidgets('shows the built-in effects at their own strength', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: EffectStylePreview(
+              path: '/no/such/thumbnail.jpg',
+              style: EffectStyle(
+                effects: [
+                  EditorVideoEffect.of(
+                    id: 'vignette',
+                    type: const EditorEffectType.builtIn(.vignette),
+                    intensity: 0.6,
+                  ),
+                  EditorVideoEffect.of(
+                    id: 'horror',
+                    type: EditorEffectType.horror,
+                    intensity: 0.8,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final preview = tester.widget<VideoEffectPreview>(
+          find.byType(VideoEffectPreview),
+        );
+        expect(preview.effects, hasLength(1));
+        expect(preview.effects.single.type, equals(VideoEffectType.vignette));
+        expect(preview.effects.single.intensity, equals(0.6));
+      });
+
+      test('has a tile for every effect of the ready-made styles that shows '
+          'on a still', () {
+        for (final style in ReadyMadeEffectStyle.values) {
+          for (final effect in style.style.effects) {
+            if (effect.custom == null || effect.type.isIntroOutro) continue;
+            expect(
+              shaderTileOf(effect.type),
+              isNotNull,
+              reason: '${style.name}: ${effect.type.name}',
+            );
+          }
+        }
+      });
     });
 
     group('colorSplashKeyOf', () {

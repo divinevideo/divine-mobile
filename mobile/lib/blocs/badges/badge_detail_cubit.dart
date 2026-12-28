@@ -7,6 +7,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 
 part 'badge_detail_state.dart';
 
@@ -18,11 +19,22 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
     required BadgeRepository repository,
     required ContentBlocklistRepository contentBlocklistRepository,
     required BadgeCoordinate coordinate,
+    BadgeClaimantRules? claimantRules,
   }) : _repository = repository,
+       _claimantRules = claimantRules,
        _contentBlocklistRepository = contentBlocklistRepository,
        super(BadgeDetailState(coordinate: coordinate));
 
   final BadgeRepository _repository;
+  final BadgeClaimantRules? _claimantRules;
+
+  /// Whether the signed-in account can turn on automatic blocking.
+  bool get canEnableRule => _claimantRules?.isCurrent ?? false;
+
+  /// Whether later claimants of this badge are already blocked automatically.
+  bool get ruleEnabled =>
+      _claimantRules?.enabled.contains(state.coordinate) ?? false;
+
   final ContentBlocklistRepository _contentBlocklistRepository;
 
   /// Loads the badge, showing the loading state.
@@ -121,17 +133,45 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
     );
   }
 
-  /// Loads the current pubkeys claiming this badge.
-  Future<Set<String>> loadClaimantPubkeys() {
-    return _repository.loadClaimantPubkeys(state.coordinate);
+  /// Loads the accounts claiming this badge that can be blocked. Leaves out the
+  /// viewer and the current moderation account.
+  Future<Set<String>> loadClaimantPubkeys() async {
+    final peers = await _repository.loadClaimantPubkeys(state.coordinate);
+    return peers
+        .where(
+          (peer) =>
+              BadgeClaimantRules.canBlock(peer, viewer: _claimantRules?.owner),
+        )
+        .toSet();
   }
 
   /// Blocks the provided badge claimants in one blocklist update.
-  Future<void> blockClaimants(Set<String> pubkeys) {
-    if (pubkeys.isEmpty) return Future<void>.value();
+  ///
+  /// With [includeFuture], also turns on automatic blocking of later claimants.
+  /// A rule that is on remembers [pubkeys], so it never blocks them again after
+  /// an unblock.
+  Future<void> blockClaimants(
+    Set<String> pubkeys, {
+    bool includeFuture = false,
+  }) {
+    if (isClosed || state.isBusy || (pubkeys.isEmpty && !includeFuture)) {
+      return Future<void>.value();
+    }
     return _runAction(
       BadgeDetailActionStatus.blockingClaimants,
-      () => _contentBlocklistRepository.blockUsers(pubkeys),
+      () async {
+        final rules = _claimantRules;
+        if (rules != null && !rules.isCurrent ||
+            includeFuture && rules == null) {
+          throw const BadgeRuleAccountChangedException();
+        }
+        if (pubkeys.isNotEmpty) {
+          await _contentBlocklistRepository.blockUsers(pubkeys);
+        }
+        if (rules != null && (includeFuture || ruleEnabled)) {
+          await rules.enable(state.coordinate, alreadyHandled: pubkeys);
+        }
+      },
       reload: false,
     );
   }

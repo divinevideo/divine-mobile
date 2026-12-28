@@ -167,8 +167,11 @@ abstract final class CuratedListConverter {
 
   /// Text older clients cached for a public list before the model began
   /// normalizing empty descriptions and hiding generated content.
+  ///
+  /// Encrypted NIP-51 payloads are never treated as prose.
   static String legacyPublicDescriptionSource(Event event) =>
-      _descriptionTag(event) ?? event.content;
+      _descriptionTag(event) ??
+      (isEncryptedItemPayload(event.content) ? '' : event.content);
 
   /// Parses a Nostr [Event] into a [CuratedList].
   ///
@@ -250,8 +253,13 @@ abstract final class CuratedListConverter {
       }
 
       // Use title, fall back to first line of content, then default. A
-      // private list's content is ciphertext, so it is never borrowed.
-      final contentFirstLine = isPrivate ? '' : event.content.split('\n').first;
+      // private list's content or another client's encrypted payload is
+      // ciphertext, so it is never borrowed as prose.
+      final hasPlaintextContent =
+          !isPrivate && !isEncryptedItemPayload(event.content);
+      final contentFirstLine = hasPlaintextContent
+          ? event.content.split('\n').first
+          : '';
       final name =
           title ??
           (contentFirstLine.isNotEmpty ? contentFirstLine : untitledListName);
@@ -269,9 +277,9 @@ abstract final class CuratedListConverter {
         // takes precedence even when the event content differs.
         description:
             _descriptionTag(event) ??
-            (isPrivate
-                ? null
-                : CuratedList.legacyPublicDescription(event.content)),
+            (hasPlaintextContent
+                ? CuratedList.legacyPublicDescription(event.content)
+                : null),
         isPublic: !isPrivate,
         imageUrl: imageUrl,
         videoEventIds: videoEventIds,

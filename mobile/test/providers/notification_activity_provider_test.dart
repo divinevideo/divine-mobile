@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,8 +18,37 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notification_activity_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/ios_background_task_service.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/notification_activity_session_coordinator.dart';
+
+class _FakeBackgroundTaskHandle implements BackgroundTaskHandle {
+  _FakeBackgroundTaskHandle(this.id, this._onEnd);
+
+  final int id;
+  final void Function(int id) _onEnd;
+
+  @override
+  Future<void> end() async => _onEnd(id);
+}
+
+class _FakeBackgroundTaskGuard implements BackgroundTaskGuard {
+  final List<String> begunNames = [];
+  final List<int> endedIds = [];
+  final Set<int> activeIds = {};
+  int _nextId = 1;
+
+  @override
+  Future<BackgroundTaskHandle?> begin(String name) async {
+    begunNames.add(name);
+    final id = _nextId++;
+    activeIds.add(id);
+    return _FakeBackgroundTaskHandle(id, (endedId) {
+      activeIds.remove(endedId);
+      endedIds.add(endedId);
+    });
+  }
+}
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -182,6 +212,223 @@ void main() {
         container.dispose();
         await tester.pump();
       },
+    );
+
+    testWidgets(
+      'acquires background task once on hidden without duplicating on paused/detached or firing on transient inactive',
+      (tester) async {
+        final guard = _FakeBackgroundTaskGuard();
+        final bgCompleter = Completer<void>();
+        final localSent = <NotificationActivityUpdate>[];
+        final localContainer = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(auth),
+            currentEnvironmentProvider.overrideWithValue(
+              EnvironmentConfig.production,
+            ),
+            nostrSessionProvider.overrideWith(_Session.new),
+            notificationActivityBackgroundTaskProvider.overrideWithValue(guard),
+            notificationActivitySendProvider.overrideWithValue(
+              (_, update, _) async {
+                localSent.add(update);
+                if (update.state == NotificationActivityState.background) {
+                  await bgCompleter.future;
+                }
+              },
+            ),
+          ],
+        );
+        addTearDown(localContainer.dispose);
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        localContainer.read(notificationActivitySyncProvider);
+        localContainer
+            .read(nostrSessionProvider.notifier)
+            .update(
+              NostrSessionReadiness.nostrReady(pubkey: owner, client: client),
+            );
+        await tester.pump();
+        expect(localSent.single.state, NotificationActivityState.foreground);
+        expect(guard.begunNames, isEmpty);
+
+        // Transient system dialog (inactive -> resumed) does not end visit or
+        // request a background task.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        expect(localSent, hasLength(1));
+        expect(guard.begunNames, isEmpty);
+
+        // Real background sequence: inactive -> hidden -> paused.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        await tester.pump();
+        expect(guard.begunNames, ['notification_activity_background']);
+        expect(guard.activeIds, {1});
+
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        expect(guard.begunNames, hasLength(1));
+        expect(localSent, hasLength(2));
+
+        bgCompleter.complete();
+        await tester.pump();
+        expect(guard.activeIds, isEmpty);
+        expect(guard.endedIds, [1]);
+
+        // Returning to foreground sends visit 2 without a background task.
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        expect(localSent.map((u) => (u.state, u.visit)), [
+          (NotificationActivityState.foreground, 1),
+          (NotificationActivityState.background, 1),
+          (NotificationActivityState.foreground, 2),
+        ]);
+        expect(guard.begunNames, hasLength(1));
+
+        // Transitioning all the way to detached after paused does not duplicate.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.detached,
+        );
+        await tester.pump();
+        expect(guard.begunNames, hasLength(2));
+        expect(guard.activeIds, isEmpty);
+        expect(guard.endedIds, [1, 2]);
+        expect(localSent.map((u) => (u.state, u.visit)), [
+          (NotificationActivityState.foreground, 1),
+          (NotificationActivityState.background, 1),
+          (NotificationActivityState.foreground, 2),
+          (NotificationActivityState.background, 2),
+        ]);
+        localContainer.dispose();
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'rapid hidden->resumed releases background task and delivers newer foreground visit after late failure',
+      (tester) async {
+        final guard = _FakeBackgroundTaskGuard();
+        final bgCompleter = Completer<void>();
+        final localSent = <NotificationActivityUpdate>[];
+        final localContainer = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(auth),
+            currentEnvironmentProvider.overrideWithValue(
+              EnvironmentConfig.production,
+            ),
+            nostrSessionProvider.overrideWith(_Session.new),
+            notificationActivityBackgroundTaskProvider.overrideWithValue(guard),
+            notificationActivitySendProvider.overrideWithValue(
+              (_, update, _) async {
+                localSent.add(update);
+                if (update.state == NotificationActivityState.background) {
+                  await bgCompleter.future;
+                }
+              },
+            ),
+          ],
+        );
+        addTearDown(localContainer.dispose);
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        localContainer.read(notificationActivitySyncProvider);
+        localContainer
+            .read(nostrSessionProvider.notifier)
+            .update(
+              NostrSessionReadiness.nostrReady(pubkey: owner, client: client),
+            );
+        await tester.pump();
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        await tester.pump();
+        expect(guard.activeIds, {1});
+
+        // Rapid return to foreground before background POST finishes.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        bgCompleter.completeError(const FunnelcakeTimeoutException());
+        await tester.pump();
+
+        expect(guard.activeIds, isEmpty);
+        expect(guard.endedIds, [1]);
+        expect(localSent.map((u) => (u.state, u.visit)), [
+          (NotificationActivityState.foreground, 1),
+          (NotificationActivityState.background, 1),
+          (NotificationActivityState.foreground, 2),
+        ]);
+        localContainer.dispose();
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'Android background transition completes cleanly without invoking iOS background task channel',
+      (tester) async {
+        const channel = MethodChannel('divine/background_task');
+        var channelCalls = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (_) async {
+              channelCalls++;
+              return 1;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, null);
+        });
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        container.read(notificationActivitySyncProvider);
+        ready();
+        await tester.pump();
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+
+        expect(channelCalls, 0);
+        expect(sent.map((u) => u.state), [
+          NotificationActivityState.foreground,
+          NotificationActivityState.background,
+        ]);
+        container.dispose();
+        await tester.pump();
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
   });
 

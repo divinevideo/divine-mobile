@@ -2,6 +2,7 @@
 // ABOUTME: Typed with go_router_builder; conventions in .claude/rules/routing.md.
 
 import 'package:curated_list_repository/curated_list_repository.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:models/models.dart' show AudioEvent, VideoEvent;
@@ -22,6 +23,7 @@ import 'package:openvine/router/video_tile_transition_page.dart';
 import 'package:openvine/router/widgets/sound_detail_loader.dart';
 import 'package:openvine/screens/creator_analytics_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/screens/library_screen.dart';
 import 'package:openvine/screens/original_sound_detail_screen.dart';
 import 'package:openvine/screens/sound_detail_screen.dart';
 import 'package:openvine/screens/subtitle_editor/subtitle_editor_screen.dart';
@@ -310,15 +312,19 @@ class VideoEditorRouteData extends GoRouteData with $VideoEditorRouteData {
   /// [EditorOpenRequest] of the recorder's "Next", if any.
   final Object? $extra;
 
+  /// Drafts and clips live on the device, so on the web this answers as the
+  /// Library does there. That also keeps the editor out of the web bundle,
+  /// whose size Cloudflare Pages limits (`check_web_bundle_file_size.sh`).
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      ReleaseCachedImagesOnDispose(
-        child: VideoEditorScreen(
-          fromLibrary: from == VideoEditorScreen.libraryOrigin,
-          analyticsSession: extraAs<CreationAnalyticsSession>($extra),
-          openRequest: extraAs<EditorOpenRequest>($extra),
-        ),
-      );
+  Widget build(BuildContext context, GoRouterState state) => kIsWeb
+      ? const LibraryScreen()
+      : ReleaseCachedImagesOnDispose(
+          child: VideoEditorScreen(
+            fromLibrary: from == VideoEditorScreen.libraryOrigin,
+            analyticsSession: extraAs<CreationAnalyticsSession>($extra),
+            openRequest: extraAs<EditorOpenRequest>($extra),
+          ),
+        );
 }
 
 /// The editor reopened on a saved draft.
@@ -339,14 +345,16 @@ class VideoEditorDraftRouteData extends GoRouteData
   /// See [VideoEditorRouteData.from].
   final String? from;
 
+  /// On the web as [VideoEditorRouteData.build].
   @override
-  Widget build(BuildContext context, GoRouterState state) =>
-      ReleaseCachedImagesOnDispose(
-        child: VideoEditorScreen(
-          draftId: draftId.isEmpty ? null : draftId,
-          fromLibrary: from == VideoEditorScreen.libraryOrigin,
-        ),
-      );
+  Widget build(BuildContext context, GoRouterState state) => kIsWeb
+      ? const LibraryScreen()
+      : ReleaseCachedImagesOnDispose(
+          child: VideoEditorScreen(
+            draftId: draftId.isEmpty ? null : draftId,
+            fromLibrary: from == VideoEditorScreen.libraryOrigin,
+          ),
+        );
 }
 
 @TypedGoRoute<VideoMetadataRouteData>(

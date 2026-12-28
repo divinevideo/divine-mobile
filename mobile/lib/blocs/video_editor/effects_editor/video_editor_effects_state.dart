@@ -71,6 +71,7 @@ class VideoEditorEffectsState extends Equatable {
     this.isSettingsOpen = false,
     this.isPickingFromPicture = false,
     this.startedPlayback = false,
+    this.switchedOff = const {},
     this.beatInput,
     this.beats = const [],
     this.beatStatus = VideoEditorBeatStatus.idle,
@@ -134,6 +135,16 @@ class VideoEditorEffectsState extends Equatable {
   /// Whether opening the editor started the video, which closing it should
   /// then pause again.
   final bool startedPlayback;
+
+  /// The kinds of committed effects the open editor took off the video, which
+  /// confirming then removes; see [appliedTypes].
+  final Set<EditorEffectType> switchedOff;
+
+  /// The kinds of effects on the video that the open editor can switch off,
+  /// each once: none while it changes a committed effect.
+  List<EditorEffectType> get appliedTypes => editingId != null
+      ? const []
+      : {for (final effect in applied) effect.type}.toList();
 
   /// What the beats come from, or `null` before the editor said.
   final VideoEditorBeatInput? beatInput;
@@ -323,6 +334,7 @@ class VideoEditorEffectsState extends Equatable {
     final effects = <EditorVideoEffect>[];
     var edited = false;
     for (final entry in applied) {
+      if (switchedOff.contains(entry.type)) continue;
       if (isEditing && entry.id == editingId) {
         edited = true;
         if (picked != null) effects.add(picked);
@@ -350,6 +362,7 @@ class VideoEditorEffectsState extends Equatable {
     final effects = <CustomVideoEffect>[];
     var edited = false;
     for (final entry in applied) {
+      if (switchedOff.contains(entry.type)) continue;
       if (isEditing && entry.id == editingId) {
         edited = true;
         if (picked != null) effects.add(picked);
@@ -383,6 +396,7 @@ class VideoEditorEffectsState extends Equatable {
     bool? isSettingsOpen,
     bool? isPickingFromPicture,
     bool? startedPlayback,
+    Set<EditorEffectType>? switchedOff,
     VideoEditorBeatInput? beatInput,
     List<Duration>? beats,
     VideoEditorBeatStatus? beatStatus,
@@ -406,6 +420,7 @@ class VideoEditorEffectsState extends Equatable {
       isSettingsOpen: isSettingsOpen ?? this.isSettingsOpen,
       isPickingFromPicture: isPickingFromPicture ?? this.isPickingFromPicture,
       startedPlayback: startedPlayback ?? this.startedPlayback,
+      switchedOff: switchedOff ?? this.switchedOff,
       beatInput: beatInput ?? this.beatInput,
       beats: beats ?? this.beats,
       beatStatus: beatStatus ?? this.beatStatus,
@@ -430,6 +445,7 @@ class VideoEditorEffectsState extends Equatable {
     isSettingsOpen,
     isPickingFromPicture,
     startedPlayback,
+    switchedOff,
     beatInput,
     beats,
     beatStatus,

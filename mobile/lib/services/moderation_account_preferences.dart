@@ -107,6 +107,8 @@ class FollowedLabelerReconciliation {
     required Future<void> Function(String) subscribe,
     required Future<void> Function(Future<void> Function()) deferTail,
     required bool Function() isCurrent,
+    Future<void> Function(List<String>, bool Function() isCurrent)?
+    subscribeBatch,
   }) async {
     final generation = ++_generation;
     bool current() => generation == _generation && isCurrent();
@@ -118,10 +120,20 @@ class FollowedLabelerReconciliation {
         followed.remove(pubkey);
         if (!subscribed.contains(pubkey)) await unload(pubkey);
       }
+      final toLoad = <String>[];
       for (final pubkey in normalized) {
         if (!current()) return;
         followed.add(pubkey);
         if (!subscribed.contains(pubkey) && !loaded.contains(pubkey)) {
+          toLoad.add(pubkey);
+        }
+      }
+      if (!current() || toLoad.isEmpty) return;
+      if (subscribeBatch != null) {
+        await subscribeBatch(toLoad, current);
+      } else {
+        for (final pubkey in toLoad) {
+          if (!current()) return;
           await subscribe(pubkey);
         }
       }

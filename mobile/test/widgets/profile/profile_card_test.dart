@@ -8,6 +8,7 @@ import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -39,6 +40,7 @@ import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
+import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
 import 'package:openvine/widgets/profile/profile_badge_chip.dart';
 import 'package:openvine/widgets/profile/profile_card.dart';
 import 'package:openvine/widgets/profile/profile_card_expansion.dart';
@@ -61,6 +63,23 @@ class _CommunityLabels extends Fake implements CommunityContentLabelRepository {
     requested.add(video.id);
     if (video.id == badgeTestEventId(500)) return firstVideoLabels.future;
     return const {};
+  }
+
+  @override
+  Future<Map<String, CommunityLabelLookupOutcome>> communityLabelsForVideos(
+    List<VideoEvent> videos,
+  ) async {
+    requested.addAll(videos.map((v) => v.id));
+    final outcomes = <String, CommunityLabelLookupOutcome>{};
+    for (final video in videos) {
+      if (video.id == badgeTestEventId(500)) {
+        final labels = await firstVideoLabels.future;
+        outcomes[video.id] = CommunityLabelLookupOutcome.complete(labels);
+      } else {
+        outcomes[video.id] = const CommunityLabelLookupOutcome.complete({});
+      }
+    }
+    return outcomes;
   }
 }
 
@@ -94,6 +113,15 @@ class _FakeCommunityContentLabelService extends CommunityContentLabelService {
 
   @override
   bool hasCompleteResultFor(VideoEvent video) => true;
+
+  @override
+  ({bool complete, String rawLabelsKey}) cacheStateFor(VideoEvent video) {
+    final labels = _warned[video.id];
+    final key = labels == null || labels.isEmpty
+        ? ''
+        : (labels.toList()..sort()).join('\x00');
+    return (complete: true, rawLabelsKey: key);
+  }
 
   @override
   Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
@@ -771,7 +799,7 @@ void main() {
           await openCard(tester, communityLabels: () => labels);
 
           expect(find.text(_l10n.exploreNewVideosCount(4)), findsOneWidget);
-          expectPosters(tester, [1, 2]);
+          expectPosters(tester, []);
 
           labels.firstVideoLabels.complete({'nudity'});
           await tester.pumpAndSettle();
@@ -1386,6 +1414,57 @@ void main() {
         await tester.pumpAndSettle();
         expect(blockRow, findsOneWidget);
       });
+
+      testWidgets('keeps its rows in place while it is open', (tester) async {
+        stubBadges(viewerHasBadges: false);
+        stubBlocklist();
+        stubProfile();
+        final canTarget = StateProvider((_) => true);
+        await openCard(
+          tester,
+          overrides: [
+            canTargetUserProvider(
+              _author,
+            ).overrideWith((ref) => ref.watch(canTarget)),
+          ],
+        );
+        await openMenu(tester);
+        final forYouRow = find.text(_l10n.profileShowLessForYou);
+        expect(forYouRow, findsOneWidget);
+        final blockRowPlace = tester.getTopLeft(blockRow);
+
+        // As when the person's own block list arrives and names the viewer.
+        ProviderScope.containerOf(
+          tester.element(blockRow),
+        ).read(canTarget.notifier).state = false;
+        await tester.pumpAndSettle();
+
+        expect(forYouRow, findsOneWidget);
+        expect(tester.getTopLeft(blockRow), blockRowPlace);
+      });
+
+      for (final (name, isVanished, canTarget) in [
+        ('a deleted account', true, true),
+        ('someone who blocked the viewer', false, false),
+      ]) {
+        testWidgets('offers no For You choice about $name', (tester) async {
+          stubBadges(viewerHasBadges: false);
+          stubBlocklist();
+          stubProfile();
+          await openCard(
+            tester,
+            isVanished: isVanished,
+            overrides: [
+              canTargetUserProvider(_author).overrideWithValue(canTarget),
+            ],
+          );
+
+          await openMenu(tester);
+
+          expect(find.byType(MoreSheetMenu), findsOneWidget);
+          expect(find.text(_l10n.profileShowLessForYou), findsNothing);
+        });
+      }
 
       testWidgets('swiping the menu up opens nothing', (tester) async {
         stubBadges(viewerHasBadges: false);

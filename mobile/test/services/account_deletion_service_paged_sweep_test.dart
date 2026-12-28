@@ -22,6 +22,9 @@ const _divineRelay = 'wss://relay.divine.video';
 const _outsideRelay = 'wss://outside.example';
 const _otherOutsideRelay = 'wss://other-outside.example';
 
+/// The kind of the request to delete the whole account (NIP-62).
+const _vanishKind = 62;
+
 const _privateKey =
     '5ee1c8000ab28edd64d74a7d951ac2dd559814887b1b9e1ac7c5f89e96125c12';
 final String _author = getPublicKey(_privateKey);
@@ -94,6 +97,9 @@ class _Server {
     for (final event in taken)
       if (event.kind == EventKind.eventDeletion) event,
   ];
+
+  /// Whether this relay took the request to delete the account.
+  bool get tookVanish => taken.any((event) => event.kind == _vanishKind);
 
   /// Whether this relay ends a read once it has sent what it holds.
   bool endsReads = true;
@@ -848,6 +854,123 @@ void main() {
 
       expect(result.success, isTrue);
       expect(_saysPostsMayBeLeft(result), isTrue);
+    });
+
+    test('fails without asking another relay when the Divine relay refuses '
+        'the final request', () {
+      final divine = _Server(_divineRelay)
+        ..refusal = 'error: persistence pipeline unavailable';
+      final outside = _Server(_outsideRelay);
+
+      final result = _deleteAccount([divine, outside]);
+
+      expect(
+        result.failureReason,
+        DeleteAccountFailureReason.vanishNotConfirmed,
+      );
+      expect(outside.tookVanish, isFalse);
+    });
+
+    test('fails without asking another relay when the Divine relay is offline '
+        'for the final request', () {
+      final divine = _Server(_divineRelay)..reachable = false;
+      final outside = _Server(_outsideRelay);
+
+      final result = _deleteAccount([divine, outside]);
+
+      expect(
+        result.failureReason,
+        DeleteAccountFailureReason.vanishNotConfirmed,
+      );
+      expect(outside.tookVanish, isFalse);
+    });
+
+    test('reports the account restriction although another relay would take '
+        'the final request', () {
+      final divine = _Server(_divineRelay)
+        ..refusal = 'blocked: pubkey is suspended';
+
+      final result = _deleteAccount([divine, _Server(_outsideRelay)]);
+
+      expect(
+        result.failureReason,
+        DeleteAccountFailureReason.accountRestricted,
+      );
+    });
+
+    test('sends the final request again when the Divine relay was rate '
+        'limited', () {
+      final divine = _Server(_divineRelay)
+        ..nextRefusal = 'rate-limited: slow down';
+
+      final result = _deleteAccount([divine, _Server(_outsideRelay)]);
+
+      expect(result.success, isTrue);
+      expect(divine.tookVanish, isTrue);
+    });
+
+    test('waits for a Divine relay that takes seconds to answer the final '
+        'request', () {
+      final divine = _Server(_divineRelay)
+        ..answersAfter = const Duration(seconds: 5);
+      final outside = _Server(_outsideRelay)..refusal = 'blocked: members only';
+
+      final result = _deleteAccount([divine, outside]);
+
+      expect(result.success, isTrue);
+      expect(divine.tookVanish, isTrue);
+    });
+
+    test('sends the final request to a Divine relay the app is not connected '
+        'to', () {
+      final divine = _Server(_divineRelay)..reachable = false;
+
+      final result = _deleteAccount([
+        divine,
+        _Server(_outsideRelay),
+      ], beforeDeleting: () => divine.reachable = true);
+
+      expect(result.success, isTrue);
+      expect(divine.tookVanish, isTrue);
+    });
+
+    test('passes the final request on once the Divine relay took it', () {
+      final outside = _Server(_outsideRelay);
+
+      final result = _deleteAccount([_Server(_divineRelay), outside]);
+
+      expect(result.success, isTrue);
+      expect(outside.taken.single.id, result.deleteEventId);
+    });
+
+    test('does not wait long for another relay that never answers the final '
+        'request', () {
+      final divine = _Server(_divineRelay)..reachable = false;
+      final outside = _Server(_outsideRelay)..answersAfter = null;
+
+      final result = _deleteAccount(
+        [divine, outside],
+        beforeDeleting: () => divine.reachable = true,
+        within: const Duration(seconds: 10),
+      );
+
+      expect(result.success, isTrue);
+    });
+
+    test('says deletion had begun when the account changes while the final '
+        'request goes to the other relays', () {
+      final divine = _Server(_divineRelay)
+        ..answersAfter = const Duration(seconds: 2);
+
+      final result = _deleteAccount([
+        divine,
+        _Server(_outsideRelay),
+      ], accountChangesAfter: const Duration(milliseconds: 2500));
+
+      expect(
+        result.failureReason,
+        DeleteAccountFailureReason.accountChangedAfterDeletion,
+      );
     });
   });
 }

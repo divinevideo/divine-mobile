@@ -76,13 +76,20 @@ class VideoEditorPlaybackChanged extends VideoEditorMainEvent {
 
 /// Triggered when the video player readiness state changes.
 class VideoEditorPlayerReady extends VideoEditorMainEvent {
-  const VideoEditorPlayerReady({this.isReady = true});
+  const VideoEditorPlayerReady({
+    this.isReady = true,
+    this.hasLoadFailed = false,
+  });
 
   /// Whether the player is ready for playback.
   final bool isReady;
 
+  /// Whether the player is not ready because it could not load its clips,
+  /// rather than because it is still loading them.
+  final bool hasLoadFailed;
+
   @override
-  List<Object?> get props => [isReady];
+  List<Object?> get props => [isReady, hasLoadFailed];
 }
 
 /// Triggered when an external component requests playback pause/resume.
@@ -219,19 +226,14 @@ class VideoEditorReorderingChanged extends VideoEditorMainEvent {
   List<Object?> get props => [isReordering];
 }
 
-/// Triggered when the timeline visibility should be toggled.
-class VideoEditorTimelineVisibilityToggled extends VideoEditorMainEvent {
-  const VideoEditorTimelineVisibilityToggled();
+/// Leaves the start view for the full timeline.
+class VideoEditorTimelineOpened extends VideoEditorMainEvent {
+  const VideoEditorTimelineOpened();
 }
 
-/// Enters or exits marker-placement mode.
-class VideoEditorMarkerModeChanged extends VideoEditorMainEvent {
-  const VideoEditorMarkerModeChanged({required this.isActive});
-
-  final bool isActive;
-
-  @override
-  List<Object?> get props => [isActive];
+/// Closes the timeline, ends its modes and returns to the start view.
+class VideoEditorTimelineClosed extends VideoEditorMainEvent {
+  const VideoEditorTimelineClosed();
 }
 
 /// Enters or exits the mode that places a layer's custom slide point.

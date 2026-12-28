@@ -100,6 +100,9 @@ enum PublishErrorKind {
   /// apart from an unreachable relay.
   audioReuseNotPermitted,
 
+  /// The draft is restricted to its creator's device.
+  localOnly,
+
   /// A previous upload was interrupted (surfaced on resume).
   interrupted,
 

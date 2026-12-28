@@ -11,13 +11,15 @@ Divine fully complies with Apple's requirements for user-generated content apps 
 ### ✅ Method for Filtering Objectionable Content
 
 **Implementation:**
-- Client-side content filtering via `ContentPolicyEngine` — a pure-Dart rules engine (SelfReference, PubkeyMute, PubkeyBlock, MutualMute) that gates every feed/search/profile/comment/notification ingress seam
+- Client-side content filtering via `ContentPolicyEngine` — a pure-Dart rules engine (SelfReference, PubkeyMute, PubkeyBlock, MutualMute) that gates every search/profile/comment/notification ingress seam
+- Client-side video filtering via `VideoVisibilityPolicy` — one policy for videos read from relays and from the REST API, covering the same block and mute lists, the viewer's content settings and age, and Divine's own moderation labels. Category pages don't use it: `CategoriesRepository` checks blocks, content settings and expiry itself
 - User-managed block/mute state via `ContentBlocklistRepository`, which exposes an immutable `ContentPolicyState` snapshot to the engine and a `shouldFilterFromFeeds` predicate covering own blocks (kind 30000 `d=block`), own mutes (kind 10000), and mutual block/mute
 - Multiple report categories: spam, harassment, violence, sexual content, copyright violations, misinformation, CSAM, and AI-generated content
 
 **Location:**
 - `packages/content_policy/` (ContentPolicyEngine and rules)
 - `packages/content_blocklist_repository/lib/src/content_blocklist_repository.dart` (ContentPolicyState + shouldFilterFromFeeds)
+- `packages/videos_repository/lib/src/video_visibility_policy.dart` and `lib/services/app_video_visibility_policy.dart` (VideoVisibilityPolicy)
 
 ### ✅ Mechanism to Report Offensive Content
 

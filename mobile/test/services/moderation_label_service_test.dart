@@ -41,6 +41,7 @@ class _MockNostrClient extends Mock implements NostrClient {
     int? maxCollectedEvents,
     int? maxCollectedBytes,
     bool preserveAllPageEvents = false,
+    QueryPriority? priority,
   }) async {
     final old = await queryEventsDetailed(
       filters,
@@ -1165,7 +1166,11 @@ void main() {
       test(
         'remote disable fences a held multi-labeler reconciliation',
         () async {
-          final first = 'a' * 64;
+          final firstChunk = List.generate(
+            ModerationLabelService.defaultLabelerHistoryBatchSize,
+            (i) => (i + 1).toRadixString(16).padLeft(64, 'a'),
+          );
+          final first = firstChunk.first;
           final second = 'b' * 64;
           final target = 'c' * 64;
           final account = FakeAccountState('d' * 64);
@@ -1183,23 +1188,24 @@ void main() {
           ).thenAnswer((invocation) async {
             final filters =
                 invocation.positionalArguments.first as List<Filter>;
-            final owner = filters.first.authors!.single;
-            loaded.add(owner);
-            if (owner == first) {
+            final authors = filters.first.authors!;
+            loaded.addAll(authors);
+            if (authors.contains(first) && !entered.isCompleted) {
               entered.complete();
               await release.future;
             }
             return (
               events: <Event>[
-                if (owner == first || owner == second)
-                  _FakeLabelEvent(
-                    pubkey: owner,
-                    tags: [
-                      ['L', 'content-warning'],
-                      ['l', 'nudity', 'content-warning'],
-                      ['e', target],
-                    ],
-                  ),
+                for (final owner in authors)
+                  if (owner == first || owner == second)
+                    _FakeLabelEvent(
+                      pubkey: owner,
+                      tags: [
+                        ['L', 'content-warning'],
+                        ['l', 'nudity', 'content-warning'],
+                        ['e', target],
+                      ],
+                    ),
               ],
               timedOut: false,
               noRelays: false,
@@ -1230,7 +1236,7 @@ void main() {
           );
           await bound.setFollowingModerationEnabled(
             true,
-            followedPubkeys: [first, second],
+            followedPubkeys: [...firstChunk, second],
           );
           await entered.future;
           account.receive({'following_moderation_enabled': false});
@@ -3158,5 +3164,62 @@ void main() {
 
       expect(savedLabelers(), contains(syntheticTestPubkey));
     });
+  });
+
+  group('batched followed labeler loading', () {
+    test(
+      'chunks 120 followed accounts into 3 multi-author REQs instead of 120 '
+      'serial queries and applies per-author labels',
+      () async {
+        final followed = List.generate(
+          120,
+          (i) => (i + 1).toRadixString(16).padLeft(64, '0'),
+        );
+        const targetVideoId =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        final requestedBatches = <List<String>>[];
+
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((call) async {
+          final filter =
+              (call.positionalArguments.first as List<Filter>).single;
+          final authors = List<String>.of(filter.authors ?? const []);
+          requestedBatches.add(authors);
+          return (
+            events: <Event>[
+              if (authors.contains(followed[75]))
+                _FakeLabelEvent(
+                  pubkey: followed[75],
+                  tags: const [
+                    ['L', 'content-warning'],
+                    ['l', 'nudity', 'content-warning'],
+                    ['e', targetVideoId],
+                  ],
+                ),
+            ],
+            timedOut: false,
+            noRelays: false,
+          );
+        });
+
+        await service.setFollowingModerationEnabled(
+          true,
+          followedPubkeys: followed,
+        );
+
+        expect(
+          requestedBatches.map((batch) => batch.length).toList(),
+          equals([50, 50, 20]),
+        );
+        final warnings = service.getContentWarnings(targetVideoId);
+        expect(warnings, hasLength(1));
+        expect(warnings.single.labelValue, equals('nudity'));
+        expect(warnings.single.labelerPubkey, equals(followed[75]));
+      },
+    );
   });
 }

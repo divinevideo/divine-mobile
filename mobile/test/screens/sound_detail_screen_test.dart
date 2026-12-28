@@ -26,6 +26,7 @@ import 'package:openvine/screens/sound_detail_screen.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/sound_library_service.dart';
@@ -34,16 +35,19 @@ import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/library/saved_sound_details_editor.dart';
+import 'package:openvine/widgets/library/saved_sound_status_tile.dart';
 import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sound_service/sound_service.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
 import '../helpers/synced_viewer.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
+import '../helpers/test_video_visibility_policy.dart';
 
 class _MockAudioPlaybackService extends Mock implements AudioPlaybackService {}
 
@@ -66,9 +70,6 @@ class _NoopVideoEventService extends Fake implements VideoEventService {
 
   @override
   VideoEvent? getVideoById(String videoId) => null;
-
-  @override
-  bool shouldHideVideo(VideoEvent video) => false;
 
   @override
   bool isVideoEventKnownDeleted(VideoEvent video) => false;
@@ -176,13 +177,17 @@ Widget createTestWidget({
   String? viewerPubkey,
   TextScaler textScaler = TextScaler.noScaling,
   VideoEventService? videoEventService,
+  VideoVisibilityPolicy? visibilityPolicy,
 }) {
   final mockAuth = createMockAuthService();
   when(() => mockAuth.currentPublicKeyHex).thenReturn(viewerPubkey);
   return ProviderScope(
     overrides: [
       authServiceProvider.overrideWithValue(mockAuth),
-      ..._screenTestOverrides(videoEventService: videoEventService),
+      ..._screenTestOverrides(
+        videoEventService: videoEventService,
+        visibilityPolicy: visibilityPolicy,
+      ),
       ...?overrides,
     ],
     child: MaterialApp(
@@ -215,22 +220,38 @@ Finder _roundedPanelAround(Finder child) => find.ancestor(
   ),
 );
 
+/// The repository the grid asks which videos to show.
+Override _videosRepositoryOverride(
+  VideoEventService videoEventService, {
+  VideoVisibilityPolicy? visibilityPolicy,
+}) => videosRepositoryProvider.overrideWithValue(
+  VideosRepository(
+    nostrClient: _MockNostrClient(),
+    visibilityPolicy: visibilityPolicy ?? testVideoVisibilityPolicy(),
+    deletedFilter: videoEventService.isVideoEventKnownDeleted,
+  ),
+);
+
 /// Reuse terms read from the sound itself, no vanished accounts, and no
 /// subscribed-list cache: the credit bylines would otherwise open the local
 /// database, and the video grid the relay client.
 List<Override> _screenTestOverrides({
   VideoEventService? videoEventService,
+  VideoVisibilityPolicy? visibilityPolicy,
   bool Function(AudioEvent sound)? grants,
 }) {
   final grantsReuse = grants ?? (sound) => sound.allowsReuse;
+  final videoEvents = videoEventService ?? _NoopVideoEventService();
   return [
+    moderationLabelServiceProvider.overrideWithValue(
+      createMockModerationLabelService(),
+    ),
     vanishedProfilePubkeysProvider.overrideWith(
       (ref) => Stream.value(const <String>{}),
     ),
     subscribedListVideoCacheProvider.overrideWithValue(null),
-    videoEventServiceProvider.overrideWithValue(
-      videoEventService ?? _NoopVideoEventService(),
-    ),
+    videoEventServiceProvider.overrideWithValue(videoEvents),
+    _videosRepositoryOverride(videoEvents, visibilityPolicy: visibilityPolicy),
     audioReuseConsentProvider.overrideWith(
       (ref, sound) async => grantsReuse(sound),
     ),
@@ -960,6 +981,9 @@ void main() {
           createTestWidget(
             child: SoundDetailScreen(sound: testSound, sourceVideo: video),
             overrides: [
+              sharedPreferencesProvider.overrideWithValue(
+                createMockSharedPreferences(),
+              ),
               soundUsageCountProvider(
                 testSound.id,
               ).overrideWith((ref) => Future.value(0)),
@@ -1234,7 +1258,7 @@ void main() {
         expect(find.textContaining('CC BY 4.0'), findsOneWidget);
         expect(find.text('#field-recording'), findsOneWidget);
         expect(find.text('Credit only'), findsOneWidget);
-        expect(find.text('Use Sound'), findsNothing);
+        expect(find.text('Save'), findsNothing);
       });
 
       testWidgets('has Preview button', (tester) async {
@@ -1261,7 +1285,7 @@ void main() {
         expect(_divineIcon(DivineIconName.play), findsWidgets);
       });
 
-      testWidgets('has Use Sound button', (tester) async {
+      testWidgets('has Save button', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
@@ -1281,7 +1305,7 @@ void main() {
 
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
         expect(_divineIcon(DivineIconName.plus), findsOneWidget);
       });
     });
@@ -1329,7 +1353,7 @@ void main() {
         audioPlaybackServiceProvider.overrideWithValue(mockAudioService),
       ];
 
-      testWidgets('hides Use Sound when audio reuse is unspecified', (
+      testWidgets('hides Save when audio reuse is unspecified', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -1340,14 +1364,14 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsNothing);
+        expect(find.text('Save'), findsNothing);
         expect(_divineIcon(DivineIconName.plus), findsNothing);
         // Preview stays available for the un-adoptable sound.
         expect(find.text('Preview'), findsOneWidget);
       });
 
       testWidgets(
-        'shows Use Sound for a reusable original sound reached without a '
+        'shows Save for a reusable original sound reached without a '
         'source video',
         (tester) async {
           // Regression: the resolved reuse path (and deep links) pass only the
@@ -1361,7 +1385,7 @@ void main() {
           );
           await tester.pump();
 
-          expect(find.text('Use Sound'), findsOneWidget);
+          expect(find.text('Save'), findsOneWidget);
           expect(find.text('Remixing allowed'), findsOneWidget);
           expect(find.text('Credit only'), findsNothing);
         },
@@ -1390,7 +1414,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsNothing);
+        expect(find.text('Save'), findsNothing);
         expect(find.text('Credit only'), findsNothing);
         expect(find.text('Remixing allowed'), findsNothing);
 
@@ -1398,11 +1422,11 @@ void main() {
         consentCompleter.complete(true);
         await tester.pumpAndSettle();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
         expect(find.text('Remixing allowed'), findsOneWidget);
       });
 
-      testWidgets('shows Use Sound for the creator viewing their own sound', (
+      testWidgets('shows Save for the creator viewing their own sound', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -1414,10 +1438,10 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
       });
 
-      testWidgets('shows Use Sound for a legacy-policy verified archive', (
+      testWidgets('shows Save for a legacy-policy verified archive', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -1435,7 +1459,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
       });
 
       testWidgets('an explicit decline still permits the sound owner', (
@@ -1452,7 +1476,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
       });
 
       testWidgets('a malformed marker still permits the sound owner', (
@@ -1467,7 +1491,44 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
+      });
+
+      testWidgets('keeps the saved row for a sound whose reuse was declined', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final sound = originalSound(marker: 'false');
+        SharedPreferences.setMockInitialValues({});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        final service = SavedSoundsService(sharedPreferences);
+        await service.saveSound(sound);
+
+        await tester.pumpWidget(
+          SavedSoundsScope(
+            service: service,
+            mediaProbe: _NoopSavedSoundMediaProbe(),
+            child: createTestWidget(
+              child: SoundDetailScreen(sound: sound),
+              overrides: [
+                ...gridOverrides(),
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.savedSoundSaveAction), findsNothing);
+        expect(find.text(l10n.soundsSavedToLibrary), findsOneWidget);
+
+        await tester.tap(find.byType(SavedSoundStatusTile));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('saved_sound_label_field')),
+          findsOneWidget,
+        );
       });
     });
 
@@ -1659,7 +1720,7 @@ void main() {
       });
 
       testWidgets(
-        'tapping Use Sound saves sound to library and stays on detail screen',
+        'tapping Save saves sound to library and stays on detail screen',
         (tester) async {
           final testSound = createTestAudioEvent(id: 'sound1');
           SharedPreferences.setMockInitialValues({});
@@ -1700,12 +1761,13 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Tap Use Sound
-          await tester.tap(find.text('Use Sound'));
+          // Tap Save
+          await tester.tap(find.text('Save'));
           await tester.pumpAndSettle();
 
           verifyNever(() => mockGoRouter.pop<bool>(true));
-          expect(find.text('Saved to Sounds'), findsOneWidget);
+          expect(find.byType(SavedSoundStatusTile), findsOneWidget);
+          expect(find.text('Save'), findsNothing);
           expect(
             SavedSoundsService(
               sharedPreferences,
@@ -1824,11 +1886,12 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          await tester.tap(find.text('Use Sound'));
+          await tester.tap(find.text('Save'));
           await tester.pumpAndSettle();
 
           verifyNever(() => mockGoRouter.go(any()));
-          expect(find.text('Saved to Sounds'), findsOneWidget);
+          expect(find.byType(SavedSoundStatusTile), findsOneWidget);
+          expect(find.text('Save'), findsNothing);
           expect(
             SavedSoundsService(
               sharedPreferences,
@@ -1925,7 +1988,7 @@ void main() {
         },
       );
 
-      testWidgets('Use Sound stops preview if playing', (tester) async {
+      testWidgets('saving stops preview if playing', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
         SharedPreferences.setMockInitialValues({});
         final sharedPreferences = await SharedPreferences.getInstance();
@@ -1971,8 +2034,8 @@ void main() {
         reset(mockAudioService);
         when(() => mockAudioService.stop()).thenAnswer((_) async {});
 
-        // Tap Use Sound
-        await tester.tap(find.text('Use Sound'));
+        // Tap Save
+        await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
         // Verify stop was called (at least once - may be called again during disposal)
@@ -2001,7 +2064,7 @@ void main() {
         VideoEvent editOf({required bool allowsReuse}) =>
             editWithMarker('$allowsReuse');
 
-        /// Starts the preview, taps Use Sound while stopping it is held,
+        /// Starts the preview, taps Save while stopping it is held,
         /// delivers [edit], then lets the preview finish stopping.
         ///
         /// [staleGrant] makes the consent lookup keep granting whatever the
@@ -2079,7 +2142,7 @@ void main() {
 
           final stopped = Completer<void>();
           when(() => mockAudioService.stop()).thenAnswer((_) => stopped.future);
-          await tester.tap(find.text(l10n.soundUseSound));
+          await tester.tap(find.text(l10n.savedSoundSaveAction));
           await tester.pump();
           await tester.pump();
           verify(() => mockAudioService.stop()).called(1);
@@ -2218,9 +2281,6 @@ void main() {
             ).thenReturn(video);
           }
           when(
-            () => mockVideoEventService.shouldHideVideo(any()),
-          ).thenReturn(false);
-          when(
             () => mockVideoEventService.isVideoEventKnownDeleted(any()),
           ).thenReturn(false);
           when(
@@ -2241,13 +2301,13 @@ void main() {
             createTestWidget(
               child: SoundDetailScreen(sound: testSound),
               videoEventService: mockVideoEventService,
+              visibilityPolicy: testVideoVisibilityPolicy(
+                contentFilterService: filters,
+                moderationLabelService: labelService,
+              ),
               overrides: [
                 sharedPreferencesProvider.overrideWithValue(sharedPreferences),
                 contentFilterServiceProvider.overrideWithValue(filters),
-                if (labelService != null)
-                  moderationLabelServiceProvider.overrideWithValue(
-                    labelService,
-                  ),
                 nostrServiceProvider.overrideWithValue(mockNostrClient),
                 soundUsageCountProvider(
                   testSound.id,
@@ -2371,6 +2431,115 @@ void main() {
         );
       });
 
+      group('with a video that feeds leave out', () {
+        final testSound = createTestAudioEvent(id: 'sound1');
+        final video = createTestVideoEvent(
+          id: 'video1',
+          title: 'Used the sound',
+        );
+
+        setUp(() {
+          when(
+            () => mockVideoEventService.isVideoEventKnownDeleted(any()),
+          ).thenReturn(false);
+          when(
+            () => mockVideoEventService.removedVideoIds,
+          ).thenAnswer((_) => const Stream.empty());
+          when(
+            () => mockVideoEventService.deletionTombstonesChanged,
+          ).thenAnswer((_) => const Stream.empty());
+        });
+
+        Future<void> openSoundOf(
+          WidgetTester tester,
+          VideoEvent video, {
+          VideoVisibilityPolicy? visibilityPolicy,
+        }) async {
+          when(
+            () => mockVideoEventService.getVideoById(video.id),
+          ).thenReturn(video);
+          SharedPreferences.setMockInitialValues({});
+          final sharedPreferences = await SharedPreferences.getInstance();
+          await tester.pumpWidget(
+            createTestWidget(
+              child: SoundDetailScreen(sound: testSound),
+              videoEventService: mockVideoEventService,
+              visibilityPolicy: visibilityPolicy,
+              overrides: [
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+                nostrServiceProvider.overrideWithValue(mockNostrClient),
+                soundUsageCountProvider(
+                  testSound.id,
+                ).overrideWith((ref) async => 1),
+                videosUsingSoundProvider(
+                  testSound.id,
+                ).overrideWith((ref) async => [video.id]),
+                audioPlaybackServiceProvider.overrideWithValue(
+                  mockAudioService,
+                ),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('leaves it out too once it has expired', (tester) async {
+          await openSoundOf(tester, video.copyWith(expirationTimestamp: 1));
+
+          expect(find.text('Used the sound'), findsNothing);
+        });
+
+        testWidgets('leaves it out too once this device found it gone', (
+          tester,
+        ) async {
+          await openSoundOf(
+            tester,
+            video,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isUnavailable: (id) => id == video.id,
+            ),
+          );
+
+          expect(find.text('Used the sound'), findsNothing);
+        });
+
+        testWidgets('shows a reply its author kept in the comment thread', (
+          tester,
+        ) async {
+          final reply = video.copyWith(
+            eventKind: NIP71VideoKinds.addressableShortVideo,
+            rawTags: {'E': 'commented_video', 'e': 'commented_video'},
+          );
+
+          await openSoundOf(tester, reply);
+
+          expect(find.text('Used the sound'), findsOneWidget);
+        });
+
+        testWidgets('shows a portrait video under square-only feeds', (
+          tester,
+        ) async {
+          SharedPreferences.setMockInitialValues({});
+          final shape = FeedAspectRatioPreferenceService(
+            await SharedPreferences.getInstance(),
+          );
+          addTearDown(shape.dispose);
+          await shape.setPreference(FeedAspectRatioPreference.squareOnly);
+          final portrait = video.copyWith(dimensions: '720x1280');
+          expect(shape.shouldHideVideo(portrait), isTrue);
+
+          await openSoundOf(
+            tester,
+            portrait,
+            visibilityPolicy: testVideoVisibilityPolicy(
+              feedAspectRatioPreferenceService: shape,
+            ),
+          );
+
+          expect(find.text('Used the sound'), findsOneWidget);
+        });
+      });
+
       testWidgets('labels no grid of videos using the sound', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
@@ -2399,7 +2568,7 @@ void main() {
               ),
             )
             .map((text) => text.data);
-        expect(panelTexts, equals(['Preview', 'Use Sound']));
+        expect(panelTexts, equals(['Preview', 'Save']));
       });
 
       testWidgets('labels the source video grid', (tester) async {
@@ -2411,6 +2580,9 @@ void main() {
           createTestWidget(
             child: SoundDetailScreen(sound: testSound, sourceVideo: video),
             overrides: [
+              sharedPreferencesProvider.overrideWithValue(
+                createMockSharedPreferences(),
+              ),
               soundUsageCountProvider(
                 testSound.id,
               ).overrideWith((ref) => Future.value(0)),
@@ -2430,7 +2602,7 @@ void main() {
         );
       });
 
-      testWidgets('puts Preview before Use Sound', (tester) async {
+      testWidgets('puts Preview before Save', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
@@ -2452,7 +2624,7 @@ void main() {
 
         expect(
           tester.getCenter(find.text('Preview')).dx,
-          lessThan(tester.getCenter(find.text('Use Sound')).dx),
+          lessThan(tester.getCenter(find.text('Save')).dx),
         );
       });
 
@@ -2478,7 +2650,7 @@ void main() {
 
         final panel = _roundedPanelAround(find.text('Preview'));
         expect(panel, findsOneWidget);
-        expect(_roundedPanelAround(find.text('Use Sound')), findsOneWidget);
+        expect(_roundedPanelAround(find.text('Save')), findsOneWidget);
         expect(
           (tester.widget<DecoratedBox>(panel).decoration as BoxDecoration)
               .color,
@@ -2505,8 +2677,6 @@ void main() {
           when(() => mockVideoEventService.getVideoById(video.id))
               .thenReturn(video);
         }
-        when(() => mockVideoEventService.shouldHideVideo(any()))
-            .thenReturn(false);
         when(() => mockVideoEventService.isVideoEventKnownDeleted(any()))
             .thenReturn(false);
         when(() => mockVideoEventService.removedVideoIds)
@@ -2727,7 +2897,7 @@ void main() {
     });
 
     group('Theme Compliance', () {
-      testWidgets('Use Sound button has green background', (tester) async {
+      testWidgets('Save button has green background', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
@@ -2747,8 +2917,8 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        // Find the Use Sound button by text
-        expect(find.text('Use Sound'), findsOneWidget);
+        // Find the Save button by text
+        expect(find.text('Save'), findsOneWidget);
 
         // Verify it exists (the button styling is tested implicitly
         // by verifying the widget tree renders correctly)
@@ -2870,7 +3040,7 @@ void main() {
         expect(find.textContaining('profile npub1'), findsOneWidget);
       });
 
-      testWidgets('use sound button shows existing saved feedback', (
+      testWidgets('says a saved sound is saved and offers no second save', (
         tester,
       ) async {
         final testSound = createTestAudioEvent(id: 'sound1');
@@ -2911,11 +3081,63 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.text('Saved to Sounds'), findsOneWidget);
+        expect(find.text('Save'), findsNothing);
+        expect(find.text('Use Sound'), findsNothing);
+        expect(find.text('Preview'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+      });
+
+      testWidgets('still picks an already saved sound for the video', (
+        tester,
+      ) async {
+        final testSound = createTestAudioEvent(id: 'sound1');
+        SharedPreferences.setMockInitialValues({});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        await SavedSoundsService(sharedPreferences).saveSound(testSound);
+
+        await tester.pumpWidget(
+          SavedSoundsScope(
+            service: SavedSoundsService(sharedPreferences),
+            mediaProbe: _NoopSavedSoundMediaProbe(),
+            child: ProviderScope(
+              overrides: [
+                ..._screenTestOverrides(),
+                authServiceProvider.overrideWithValue(createMockAuthService()),
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+                soundUsageCountProvider(
+                  testSound.id,
+                ).overrideWith((ref) => Future.value(0)),
+                videosUsingSoundProvider(
+                  testSound.id,
+                ).overrideWith((ref) => Future.value(<String>[])),
+                audioPlaybackServiceProvider.overrideWithValue(
+                  mockAudioService,
+                ),
+              ],
+              child: MockGoRouterProvider(
+                goRouter: mockGoRouter,
+                child: MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  theme: VineTheme.theme,
+                  home: SoundDetailScreen(
+                    sound: testSound,
+                    choosesForVideo: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Saved to Sounds'), findsOneWidget);
+
         await tester.tap(find.text('Use Sound'));
         await tester.pumpAndSettle();
 
-        verifyNever(() => mockGoRouter.pop<bool>(true));
-        expect(find.text('Already in Sounds'), findsOneWidget);
+        verify(() => mockGoRouter.pop<Object>(true)).called(1);
       });
 
       testWidgets('rechecks permission before adding a sound to the library', (
@@ -2950,9 +3172,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
 
-        await tester.tap(find.text('Use Sound'));
+        await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
         expect(service.loadSounds(), isEmpty);
@@ -3073,8 +3295,6 @@ void main() {
 
             when(() => mockVideoEventService.getVideoById(video.id))
                 .thenReturn(video);
-            when(() => mockVideoEventService.shouldHideVideo(any()))
-                .thenReturn(false);
             when(() => mockVideoEventService.isVideoEventKnownDeleted(any()))
                 .thenReturn(false);
             when(() => mockVideoEventService.removedVideoIds)
@@ -3197,7 +3417,7 @@ void main() {
           expect(find.text(l10n.soundRemixingAllowed), findsOneWidget);
           expect(find.text(l10n.soundCreditOnly), findsNothing);
 
-          await tester.tap(find.text(l10n.soundUseSound));
+          await tester.tap(find.text(l10n.savedSoundSaveAction));
           await tester.pumpAndSettle();
 
           final saved = savedSoundsService.loadSavedSounds();
@@ -3249,6 +3469,9 @@ void main() {
           await tester.pumpWidget(
             ProviderScope(
               overrides: [
+                moderationLabelServiceProvider.overrideWithValue(
+                  createMockModerationLabelService(),
+                ),
                 vanishedProfilePubkeysProvider.overrideWith(
                   (ref) => Stream.value(const <String>{}),
                 ),
@@ -3256,6 +3479,7 @@ void main() {
                 videoEventServiceProvider.overrideWithValue(
                   mockVideoEventService,
                 ),
+                _videosRepositoryOverride(mockVideoEventService),
                 authServiceProvider.overrideWithValue(mockAuth),
                 sharedPreferencesProvider.overrideWithValue(sharedPreferences),
                 audioReuseTermsProvider.overrideWith((ref, _) async => false),
@@ -3282,7 +3506,7 @@ void main() {
 
           expect(find.text(l10n.soundCreditOnly), findsOneWidget);
           expect(find.text(l10n.soundRemixingAllowed), findsNothing);
-          expect(find.text(l10n.soundUseSound), findsOneWidget);
+          expect(find.text(l10n.savedSoundSaveAction), findsOneWidget);
 
           mockVideoEventService.onVideoUpdated?.call(replacement);
           await tester.pumpAndSettle();
@@ -3290,7 +3514,7 @@ void main() {
           expect(find.text('Edited title'), findsOneWidget);
           expect(find.text(l10n.soundCreditOnly), findsOneWidget);
           expect(find.text(l10n.soundRemixingAllowed), findsNothing);
-          expect(find.text(l10n.soundUseSound), findsOneWidget);
+          expect(find.text(l10n.savedSoundSaveAction), findsOneWidget);
         },
       );
 
@@ -3309,9 +3533,6 @@ void main() {
           when(
             () => mockVideoEventService.getVideoById(video.id),
           ).thenReturn(video);
-          when(() => mockVideoEventService.shouldHideVideo(any())).thenReturn(
-            false,
-          );
           when(
             () => mockVideoEventService.isVideoEventKnownDeleted(any()),
           ).thenReturn(false);
@@ -3359,6 +3580,11 @@ void main() {
           );
           await tester.pump();
           await tester.pump();
+
+          // The grid's spinner keeps running, so nothing here can settle.
+          await tester.tap(find.byType(SavedSoundStatusTile));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
 
           final editorFinder = find.byType(SavedSoundDetailsEditor);
           expect(editorFinder, findsOneWidget);
@@ -3425,6 +3651,9 @@ void main() {
               child: SoundDetailScreen(sound: testSound, sourceVideo: video),
               videoEventService: mockVideoEventService,
               overrides: [
+                sharedPreferencesProvider.overrideWithValue(
+                  createMockSharedPreferences(),
+                ),
                 soundUsageCountProvider(
                   testSound.id,
                 ).overrideWith((ref) => Future.value(1)),
@@ -3519,9 +3748,6 @@ void main() {
           () => mockVideoEventService.getVideoById(video.id),
         ).thenReturn(video);
         when(
-          () => mockVideoEventService.shouldHideVideo(any()),
-        ).thenAnswer((_) => setting.showVerifiedOnly);
-        when(
           () => mockVideoEventService.isVideoEventKnownDeleted(any()),
         ).thenReturn(false);
         when(
@@ -3535,6 +3761,9 @@ void main() {
           createTestWidget(
             child: SoundDetailScreen(sound: testSound),
             videoEventService: mockVideoEventService,
+            visibilityPolicy: testVideoVisibilityPolicy(
+              provenanceFilterService: setting,
+            ),
             overrides: [
               sharedPreferencesProvider.overrideWithValue(sharedPreferences),
               videoProvenanceFilterServiceProvider.overrideWithValue(setting),
@@ -3576,9 +3805,6 @@ void main() {
         when(
           () => mockVideoEventService.getVideoById(video.id),
         ).thenReturn(video);
-        when(() => mockVideoEventService.shouldHideVideo(any())).thenReturn(
-          false,
-        );
         when(
           () => mockVideoEventService.removedVideoIds,
         ).thenAnswer((_) => removedIds.stream);

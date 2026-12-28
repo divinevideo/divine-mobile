@@ -260,6 +260,54 @@ void main() {
       expect(find.text('Puppets'), findsOneWidget);
     });
 
+    testWidgets('a blocked edit explains the refusal and offers recovery', (
+      tester,
+    ) async {
+      final original = list();
+      final pending = original.copyWith(
+        name: 'Local draft',
+        hasRelayConflict: true,
+        localEditDraft: CuratedListEditDraft(
+          baseline: original,
+          desired: original.copyWith(name: 'Local draft'),
+          relayBlocked: true,
+        ),
+      );
+      when(() => service.getListById(any())).thenReturn(pending);
+      await openSheet(tester, existingList: pending);
+      expect(find.text(l10n.listRelayBlocked), findsOneWidget);
+      expect(find.text(l10n.listConflictNotice), findsNothing);
+      expect(find.text(l10n.listUseLatestVersion), findsOneWidget);
+      expect(find.text(l10n.listRetrySync), findsNothing);
+      expect(visibilityTile(tester).onChanged, isNull);
+    });
+
+    testWidgets(
+      'shows an error when discarding a blocked edit fails',
+      (tester) async {
+        final original = list();
+        final pending = original.copyWith(
+          name: 'Local draft',
+          hasRelayConflict: true,
+          localEditDraft: CuratedListEditDraft(
+            baseline: original,
+            desired: original.copyWith(name: 'Local draft'),
+            relayBlocked: true,
+          ),
+        );
+        when(() => service.getListById(any())).thenReturn(pending);
+        when(
+          () => service.discardLocalEditsAndAdoptRelay(_listIdentity),
+        ).thenAnswer((_) async => false);
+        await openSheet(tester, existingList: pending);
+        await tester.tap(find.text(l10n.listUseLatestVersion));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.listDiscardLocalEdits));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.listUpdateFailed), findsOneWidget);
+      },
+    );
+
     testWidgets(
       'conflict recovery requires explicit confirmation and refreshes the form',
       (tester) async {
@@ -1449,6 +1497,34 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.listUpdateFailed), findsOneWidget);
+      });
+
+      testWidgets('explains a blocked rename after the sheet closes', (
+        tester,
+      ) async {
+        final answer = stubPendingUpdate();
+        final original = list();
+        await openSheet(tester, existingList: original);
+        await tester.enterText(find.byType(TextField).first, 'Marionettes');
+        await tester.pump();
+        await tester.tap(saveButton(editing: true));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.listEditTitle), findsNothing);
+        final edited = original.copyWith(name: 'Marionettes');
+        when(() => service.getListById(any())).thenReturn(
+          edited.copyWith(
+            hasRelayConflict: true,
+            localEditDraft: CuratedListEditDraft(
+              baseline: original,
+              desired: edited,
+              relayBlocked: true,
+            ),
+          ),
+        );
+        answer.complete(false);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.listRelayBlocked), findsOneWidget);
+        expect(find.text(l10n.listUpdateFailed), findsNothing);
       });
 
       testWidgets('reports nothing when a relay accepts the rename', (

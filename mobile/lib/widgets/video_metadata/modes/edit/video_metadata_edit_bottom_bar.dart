@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide AspectRatio;
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/video_metadata_update_error_l10n.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
@@ -20,16 +21,17 @@ import 'package:openvine/services/video_metadata_update_service.dart';
 import 'package:openvine/utils/delete_result_localization.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/owner_video_cleanup_feedback.dart';
+import 'package:openvine/widgets/select_list_sheet/select_list_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Bottom action bar for the video metadata edit screen.
 ///
-/// Shows a "Delete" button (secondary) and an "Update" button (primary)
-/// side by side, matching the capture bottom bar layout.
+/// List and subtitle edits save independently of the metadata update.
 class VideoMetadataEditBottomBar extends ConsumerStatefulWidget {
   const VideoMetadataEditBottomBar({
     required this.video,
     required this.initialCollaboratorPubkeys,
+    this.showListAction = true,
     this.editorBaseline,
     this.pendingThumbnailPath,
     this.onVideoUpdated,
@@ -37,6 +39,7 @@ class VideoMetadataEditBottomBar extends ConsumerStatefulWidget {
   });
 
   final VideoEvent video;
+  final bool showListAction;
   final VideoEvent? editorBaseline;
   final Set<String> initialCollaboratorPubkeys;
   final String? pendingThumbnailPath;
@@ -49,6 +52,7 @@ class VideoMetadataEditBottomBar extends ConsumerStatefulWidget {
 
 class _VideoMetadataEditBottomBarState
     extends ConsumerState<VideoMetadataEditBottomBar> {
+  bool _isPickingLists = false;
   bool _isUpdating = false;
   bool _isDeleting = false;
   late final OwnerVideoActionsCubit _ownerVideoActionsCubit;
@@ -76,7 +80,22 @@ class _VideoMetadataEditBottomBarState
     super.dispose();
   }
 
-  bool get _isBusy => _isUpdating || _isDeleting;
+  bool get _isBusy => _isPickingLists || _isUpdating || _isDeleting;
+
+  Future<void> _addToList() async {
+    if (_isBusy) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _isPickingLists = true);
+    try {
+      await showSelectListSheet(
+        context,
+        video: widget.video,
+        onRetry: _addToList,
+      );
+    } finally {
+      if (mounted) setState(() => _isPickingLists = false);
+    }
+  }
 
   Future<void> _editSubtitles() async {
     final updatedVideo = await SubtitleEditorRouteData(
@@ -267,6 +286,22 @@ class _VideoMetadataEditBottomBarState
           mainAxisSize: MainAxisSize.min,
           spacing: 10,
           children: [
+            if (widget.showListAction)
+              DivineButton(
+                onPressed: _isBusy
+                    ? null
+                    : () => runDetached(
+                        _addToList(),
+                        'open list picker',
+                        logName: 'VideoMetadataEditBottomBar',
+                        category: LogCategory.ui,
+                      ),
+                type: .secondary,
+                expanded: true,
+                leadingIcon: .listPlus,
+                label: context.l10n.shareSheetAddToList,
+                semanticIdentifier: SemanticIds.editVideoAddToListButton,
+              ),
             _EditSubtitlesButton(onTap: _editSubtitles, isBusy: _isBusy),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -304,15 +339,13 @@ class _EditSubtitlesButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      identifier: 'edit_subtitles_button',
-      child: DivineButton(
-        onPressed: isBusy ? null : onTap,
-        type: DivineButtonType.secondary,
-        expanded: true,
-        leadingIcon: DivineIconName.closedCaptioning,
-        label: context.l10n.videoEditEditSubtitles,
-      ),
+    return DivineButton(
+      onPressed: isBusy ? null : onTap,
+      type: DivineButtonType.secondary,
+      expanded: true,
+      leadingIcon: DivineIconName.closedCaptioning,
+      label: context.l10n.videoEditEditSubtitles,
+      semanticIdentifier: SemanticIds.editVideoSubtitlesButton,
     );
   }
 }
@@ -331,14 +364,12 @@ class _DeleteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      identifier: 'delete_button',
-      child: DivineButton(
-        onPressed: isBusy ? null : onTap,
-        type: .error,
-        label: context.l10n.shareMenuDeleteVideo,
-        isLoading: isDeleting,
-      ),
+    return DivineButton(
+      onPressed: isBusy ? null : onTap,
+      type: .error,
+      label: context.l10n.shareMenuDeleteVideo,
+      semanticIdentifier: SemanticIds.editVideoDeleteButton,
+      isLoading: isDeleting,
     );
   }
 }
@@ -357,14 +388,12 @@ class _UpdateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      identifier: 'update_button',
-      child: DivineButton(
-        onPressed: isDisabled ? null : onTap,
-        expanded: true,
-        label: context.l10n.shareMenuUpdate,
-        isLoading: isUpdating,
-      ),
+    return DivineButton(
+      onPressed: isDisabled ? null : onTap,
+      expanded: true,
+      label: context.l10n.shareMenuUpdate,
+      semanticIdentifier: SemanticIds.editVideoUpdateButton,
+      isLoading: isUpdating,
     );
   }
 }

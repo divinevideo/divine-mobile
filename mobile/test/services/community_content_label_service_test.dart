@@ -6,6 +6,7 @@ import 'package:models/models.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/services/community_content_label_service.dart';
+import 'package:openvine/services/community_content_warning_constants.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -93,21 +94,70 @@ void main() {
     );
 
     test(
-      'gives queued prefetches a turn after earlier checks finish',
+      'coalesces same-frame preview prefetches into a single batched lookup',
       () async {
-        final firstReads = Completer<Set<String>>();
         final videos = List.generate(5, (index) {
           final event = _MockVideoEvent();
           when(() => event.id).thenReturn('$index' * 64);
           return event;
         });
-        final started = <VideoEvent>[];
-        when(() => repository.communityLabelsForVideo(any())).thenAnswer((
+        final batches = <List<VideoEvent>>[];
+        when(() => repository.communityLabelsForVideos(any())).thenAnswer((
           call,
-        ) {
-          final target = call.positionalArguments.single as VideoEvent;
-          started.add(target);
-          return target == videos.last ? Future.value({}) : firstReads.future;
+        ) async {
+          final batch = call.positionalArguments.single as List<VideoEvent>;
+          batches.add(batch);
+          return {
+            for (final item in batch)
+              item.id: item == videos.last
+                  ? const CommunityLabelLookupOutcome.complete({'gambling'})
+                  : const CommunityLabelLookupOutcome.complete({}),
+          };
+        });
+
+        await Future.wait(
+          videos.map(
+            (video) => service.prefetchPreview(video, isMounted: () => true),
+          ),
+        );
+
+        expect(batches, hasLength(1));
+        expect(batches.single, equals(videos));
+        expect(
+          videos.every(service.hasCompleteResultFor),
+          isTrue,
+        );
+        expect(service.warnLabelsFor(videos.last), equals({'gambling'}));
+        verifyNever(() => repository.communityLabelsForVideo(any()));
+      },
+    );
+
+    test(
+      'chunks large preview bursts and gives queued chunks a turn after '
+      'earlier batches finish',
+      () async {
+        const chunkSize = CommunityContentWarningConstants.batchLookupMaxVideos;
+        const total = chunkSize * 2 + 3;
+        final videos = List.generate(total, (index) {
+          final event = _MockVideoEvent();
+          when(() => event.id)
+              .thenReturn(index.toRadixString(16).padLeft(64, '0'));
+          return event;
+        });
+        final firstReads = Completer<void>();
+        final startedChunks = <List<VideoEvent>>[];
+        when(() => repository.communityLabelsForVideos(any())).thenAnswer((
+          call,
+        ) async {
+          final batch = call.positionalArguments.single as List<VideoEvent>;
+          startedChunks.add(batch);
+          if (startedChunks.length <= 2) {
+            await firstReads.future;
+          }
+          return {
+            for (final item in batch)
+              item.id: const CommunityLabelLookupOutcome.complete({}),
+          };
         });
 
         final pending = Future.wait(
@@ -116,27 +166,41 @@ void main() {
           ),
         );
         await pumpEventQueue();
-        expect(started, videos.take(2).toList());
-        firstReads.complete({});
+        expect(startedChunks, hasLength(2));
+        expect(startedChunks[0], hasLength(chunkSize));
+        expect(startedChunks[1], hasLength(chunkSize));
+
+        firstReads.complete();
         await pending;
 
-        expect(started, videos);
+        expect(startedChunks, hasLength(3));
+        expect(startedChunks[2], hasLength(3));
         expect(service.hasCompleteResultFor(videos.last), isTrue);
       },
     );
 
     test(
-      'a playback lookup can start ahead of pending list thumbnails',
+      'a playback lookup can start ahead of pending list thumbnail batches',
       () async {
-        final holdingReads = Completer<Set<String>>();
-        final background = List.generate(5, (index) {
+        const chunkSize = CommunityContentWarningConstants.batchLookupMaxVideos;
+        final holdingReads = Completer<void>();
+        final background = List.generate(chunkSize * 2 + 1, (index) {
           final event = _MockVideoEvent();
-          when(() => event.id).thenReturn('$index' * 64);
+          when(() => event.id)
+              .thenReturn(index.toRadixString(16).padLeft(64, '0'));
           return event;
         });
         final playing = background.last;
-        when(() => repository.communityLabelsForVideo(any()))
-            .thenAnswer((_) => holdingReads.future);
+        when(() => repository.communityLabelsForVideos(any())).thenAnswer((
+          call,
+        ) async {
+          final batch = call.positionalArguments.single as List<VideoEvent>;
+          await holdingReads.future;
+          return {
+            for (final item in batch)
+              item.id: const CommunityLabelLookupOutcome.complete({}),
+          };
+        });
         when(() => repository.communityLabelsForVideo(playing))
             .thenAnswer((_) async => <String>{});
         final galleryReads = Future.wait(
@@ -147,7 +211,7 @@ void main() {
         final playbackRead = service.prefetch(playing);
         await pumpEventQueue();
         final completedBeforeGallery = service.hasCompleteResultFor(playing);
-        holdingReads.complete({});
+        holdingReads.complete();
         await Future.wait([playbackRead, galleryReads]);
 
         expect(completedBeforeGallery, isTrue);
@@ -156,39 +220,58 @@ void main() {
     );
 
     test('a queued preview that unmounts uses no lookup slot', () async {
-      final occupied = Completer<Set<String>>();
-      final videos = List.generate(4, (index) {
+      const chunkSize = CommunityContentWarningConstants.batchLookupMaxVideos;
+      final occupied = Completer<void>();
+      final firstChunk = List.generate(chunkSize * 2, (index) {
         final event = _MockVideoEvent();
-        when(() => event.id).thenReturn('$index' * 64);
+        when(() => event.id)
+            .thenReturn('a${index.toRadixString(16).padLeft(63, '0')}');
         return event;
       });
-      final [first, second, abandoned, current] = videos;
-      final started = <VideoEvent>[];
-      when(() => repository.communityLabelsForVideo(any())).thenAnswer((call) {
+      final abandoned = _MockVideoEvent();
+      when(() => abandoned.id).thenReturn('b' * 64);
+      final current = _MockVideoEvent();
+      when(() => current.id).thenReturn('c' * 64);
+
+      final startedSingle = <VideoEvent>[];
+      final startedBatch = <List<VideoEvent>>[];
+      when(() => repository.communityLabelsForVideos(any())).thenAnswer((
+        call,
+      ) async {
+        final batch = call.positionalArguments.single as List<VideoEvent>;
+        startedBatch.add(batch);
+        await occupied.future;
+        return {
+          for (final item in batch)
+            item.id: const CommunityLabelLookupOutcome.complete({}),
+        };
+      });
+      when(() => repository.communityLabelsForVideo(any())).thenAnswer((
+        call,
+      ) async {
         final video = call.positionalArguments.single as VideoEvent;
-        started.add(video);
-        return video == first || video == second
-            ? occupied.future
-            : Future.value(<String>{});
+        startedSingle.add(video);
+        return <String>{};
       });
 
       var previousViewMounted = true;
       bool previousViewIsMounted() => previousViewMounted;
       final reads = [
-        service.prefetchPreview(first, isMounted: () => true),
-        service.prefetchPreview(second, isMounted: () => true),
+        for (final item in firstChunk)
+          service.prefetchPreview(item, isMounted: () => true),
         service.prefetchPreview(abandoned, isMounted: previousViewIsMounted),
         service.prefetchPreview(current, isMounted: previousViewIsMounted),
         service.prefetchPreview(current, isMounted: () => true),
       ];
       await pumpEventQueue();
-      expect(started, [first, second]);
+      expect(startedBatch, hasLength(2));
       previousViewMounted = false;
-      occupied.complete({});
+      occupied.complete();
       await Future.wait(reads);
 
-      expect(started, [first, second, current]);
+      expect(startedSingle, [current]);
       expect(service.hasCompleteResultFor(current), isTrue);
+      expect(service.hasCompleteResultFor(abandoned), isFalse);
     });
 
     test('a second prefetch waits for the in-flight lookup', () async {
@@ -371,21 +454,30 @@ void main() {
 
     group('dispose', () {
       test('skips list lookups still waiting for a slot', () async {
-        final occupied = Completer<Set<String>>();
-        final videos = List.generate(3, (index) {
+        const chunkSize = CommunityContentWarningConstants.batchLookupMaxVideos;
+        final occupied = Completer<void>();
+        final videos = List.generate(chunkSize * 2 + 1, (index) {
           final event = _MockVideoEvent();
-          when(() => event.id).thenReturn('$index' * 64);
+          when(() => event.id)
+              .thenReturn(index.toRadixString(16).padLeft(64, '0'));
           return event;
         });
-        when(
-          () => repository.communityLabelsForVideo(any()),
-        ).thenAnswer((_) => occupied.future);
+        when(() => repository.communityLabelsForVideos(any())).thenAnswer((
+          call,
+        ) async {
+          final batch = call.positionalArguments.single as List<VideoEvent>;
+          await occupied.future;
+          return {
+            for (final item in batch)
+              item.id: const CommunityLabelLookupOutcome.complete({'gambling'}),
+          };
+        });
         final reads = Future.wait(videos.map(service.prefetchListThumbnail));
         await pumpEventQueue();
-        verify(() => repository.communityLabelsForVideo(any())).called(2);
+        verify(() => repository.communityLabelsForVideos(any())).called(2);
 
         service.dispose();
-        occupied.complete({'gambling'});
+        occupied.complete();
         await reads;
 
         verifyNever(() => repository.communityLabelsForVideo(videos.last));

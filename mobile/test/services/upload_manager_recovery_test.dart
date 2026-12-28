@@ -408,8 +408,8 @@ void main() {
         return _okResult;
       });
 
-      uploadManager.resumeInterruptedUpload(upload.id);
-      uploadManager.resumeInterruptedUpload(upload.id);
+      unawaited(uploadManager.resumeInterruptedUpload(upload.id));
+      unawaited(uploadManager.resumeInterruptedUpload(upload.id));
 
       await TestHelpers.waitForCondition(
         () => uploadManager.isUploadInFlight(upload.id),
@@ -438,22 +438,13 @@ void main() {
         final missingPath = '${tempDir.path}/resume-missing.mp4';
         final upload = await seedUpload(localVideoPath: missingPath);
 
-        uploadManager.resumeInterruptedUpload(upload.id);
+        await uploadManager.resumeInterruptedUpload(upload.id);
 
-        // Hive's synchronous put lands `failed` one future-completion before
-        // whenComplete clears the marker; wait for each transition separately
-        // so a stall names the exact one that failed, not a combined timeout.
-        await TestHelpers.waitForCondition(
-          () =>
-              uploadManager.getUpload(upload.id)?.status == UploadStatus.failed,
-          timeout: const Duration(seconds: 2),
-          checkInterval: const Duration(milliseconds: 20),
+        expect(
+          uploadManager.getUpload(upload.id)?.status,
+          equals(UploadStatus.failed),
         );
-        await TestHelpers.waitForCondition(
-          () => !uploadManager.isUploadInFlight(upload.id),
-          timeout: const Duration(seconds: 2),
-          checkInterval: const Duration(milliseconds: 20),
-        );
+        expect(uploadManager.isUploadInFlight(upload.id), isFalse);
       },
     );
   });

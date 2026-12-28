@@ -80,6 +80,46 @@ void main() {
         expect(await animation(offered: false), isNull);
       });
 
+      test('lists the stickers category by category, in manifest order within '
+          'each and without one last', () async {
+        final repository = buildRepository({
+          manifestPath: '''
+[
+  {"assetPath": "a.webp", "tags": []},
+  {"assetPath": "b.webp", "category": "food", "tags": []},
+  {"assetPath": "c.webp", "category": "party", "tags": []},
+  {"assetPath": "d.webp", "category": "food", "tags": []}
+]
+''',
+          enPath: '{}',
+        });
+
+        final stickers = await repository.loadStickers('en');
+
+        expect(
+          [for (final s in stickers) (s.assetPath, s.category)],
+          equals([
+            ('c.webp', StickerCategory.party),
+            ('b.webp', StickerCategory.food),
+            ('d.webp', StickerCategory.food),
+            ('a.webp', null),
+          ]),
+        );
+      });
+
+      test('throws on a category it does not know', () async {
+        final repository = buildRepository({
+          manifestPath:
+              '[{"assetPath": "a.webp", "category": "cars", "tags": []}]',
+          enPath: '{}',
+        });
+
+        await expectLater(
+          repository.loadStickers('en'),
+          throwsArgumentError,
+        );
+      });
+
       test('resolves the requested locale and the English fallback', () async {
         final repository = buildRepository({
           manifestPath: manifest,

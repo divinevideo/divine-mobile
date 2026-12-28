@@ -352,7 +352,10 @@ void main() {
           expect(
             tester
                 .widget<DivineButton>(
-                  find.widgetWithText(DivineButton, l10n.authContinueWithNostr),
+                  find.widgetWithText(
+                    DivineButton,
+                    l10n.authSignInDifferentAccount,
+                  ),
                 )
                 .onPressed,
             isNull,
@@ -552,69 +555,14 @@ void main() {
         expect(find.text('Create a new Divine account'), findsOneWidget);
       });
 
-      testWidgets('displays login button', (tester) async {
+      testWidgets('offers existing-account sign-in without a Nostr shortcut', (
+        tester,
+      ) async {
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
         expect(find.text('Sign in with an existing account'), findsOneWidget);
-      });
-
-      testWidgets('opens Nostr sign-in once Welcome consent is saved', (
-        tester,
-      ) async {
-        await useTallSurface(tester);
-        final saved = Completer<void>();
-        when(() => mockAuthService.acceptTerms())
-            .thenAnswer((_) => saved.future);
-        await tester.pumpWidget(createTestWidget());
-        await tester.pumpAndSettle();
-
-        final action = find.bySemanticsIdentifier(
-          SemanticIds.authContinueWithNostrButton,
-        );
-        expect(find.text('Continue with Nostr'), findsOneWidget);
-        await tester.tap(action);
-        await tester.pumpAndSettle();
-        verify(() => mockAuthService.acceptTerms()).called(1);
-        expect(find.text('Nostr sign-in'), findsNothing);
-
-        saved.complete();
-        await tester.pumpAndSettle();
-
-        expect(find.text('Nostr sign-in'), findsOneWidget);
-        expect(find.text('Sign in'), findsNothing);
-      });
-
-      testWidgets('Nostr sign-in recovers after consent storage fails', (
-        tester,
-      ) async {
-        await useTallSurface(tester);
-        when(() => mockAuthService.acceptTerms()).thenThrow(
-          const AccountStorageException(
-            'Terms acceptance readback did not match',
-          ),
-        );
-        await tester.pumpWidget(createTestWidget());
-        await tester.pumpAndSettle();
-        final action = find.bySemanticsIdentifier(
-          SemanticIds.authContinueWithNostrButton,
-        );
-
-        await tester.tap(action);
-        await tester.pumpAndSettle();
-
-        final l10n = lookupAppLocalizations(const Locale('en'));
-        expect(find.text(l10n.authSignInFailed), findsOneWidget);
-        expect(find.text('Nostr sign-in'), findsNothing);
-        expect(action, findsOneWidget);
-
-        when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {});
-        await tester.tap(action);
-        await tester.pumpAndSettle();
-
-        expect(find.text('Nostr sign-in'), findsOneWidget);
-        expect(find.text('Sign in'), findsNothing);
-        verify(() => mockAuthService.acceptTerms()).called(2);
+        expect(find.text('Continue with Nostr'), findsNothing);
       });
 
       testWidgets('primary actions carry stable test anchors', (tester) async {
@@ -656,7 +604,7 @@ void main() {
 
         final l10n = lookupAppLocalizations(const Locale('de'));
         expect(find.text(l10n.authContinueWithApple), findsOneWidget);
-        expect(find.text('Mit Nostr fortfahren'), findsOneWidget);
+        expect(find.text(l10n.authContinueWithNostr), findsNothing);
         expect(tester.takeException(), isNull);
         final logo = tester.getRect(
           find.descendant(
@@ -860,9 +808,12 @@ void main() {
         },
       );
 
-      testWidgets('tapping login button calls acceptTerms and navigates', (
+      testWidgets('opens all sign-in options only after consent is saved', (
         tester,
       ) async {
+        final saved = Completer<void>();
+        when(() => mockAuthService.acceptTerms())
+            .thenAnswer((_) => saved.future);
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
@@ -870,6 +821,11 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(() => mockAuthService.acceptTerms()).called(1);
+        expect(find.text('Sign in'), findsNothing);
+        expect(find.text('Nostr sign-in'), findsNothing);
+
+        saved.complete();
+        await tester.pumpAndSettle();
         expect(find.text('Sign in'), findsOneWidget);
       });
 
@@ -1061,10 +1017,7 @@ void main() {
         expect(find.text('Use another account'), findsOneWidget);
         expect(find.text('Create new account'), findsOneWidget);
         expect(find.text('Sign back in'), findsNothing);
-        expect(
-          find.bySemanticsIdentifier(SemanticIds.authContinueWithNostrButton),
-          findsNothing,
-        );
+        expect(find.text('Continue with Nostr'), findsNothing);
       });
 
       testWidgets('returning-user action labels fit on a phone viewport', (

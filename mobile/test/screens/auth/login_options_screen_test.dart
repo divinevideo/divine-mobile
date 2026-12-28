@@ -170,6 +170,22 @@ void main() {
         ('Import Nostr key', 'Key Import'),
         ('Connect with a signer app', 'Nostr Connect'),
       ]) {
+        testWidgets('opens $destination from existing-account sign-in', (
+          tester,
+        ) async {
+          await tester.pumpWidget(createTestWidget());
+          await tester.pumpAndSettle();
+
+          expect(find.byType(DivineAuthTextField), findsNWidgets(2));
+          final button = find.widgetWithText(DivineButton, label);
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+
+          expect(find.text(destination), findsOneWidget);
+        });
+
         testWidgets('opens $destination directly from Nostr sign-in', (
           tester,
         ) async {
@@ -328,26 +344,6 @@ void main() {
         );
       });
 
-      testWidgets('displays Import Nostr key button', (tester) async {
-        await tester.pumpWidget(createTestWidget());
-        await tester.pumpAndSettle();
-
-        expect(
-          find.widgetWithText(DivineButton, 'Import Nostr key'),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('displays Connect with a signer app button', (tester) async {
-        await tester.pumpWidget(createTestWidget());
-        await tester.pumpAndSettle();
-
-        expect(
-          find.widgetWithText(DivineButton, 'Connect with a signer app'),
-          findsOneWidget,
-        );
-      });
-
       testWidgets(
         'hides browser-extension button when NIP-07 is unavailable',
         (tester) async {
@@ -410,15 +406,22 @@ void main() {
         expect(find.text(l10n.authContinueWithGoogle), findsOneWidget);
       });
 
-      testWidgets('leaves Apple and Google to the welcome screen while the '
-          'session has not expired', (tester) async {
+      testWidgets('offers providers above email on a regular sign-in', (
+        tester,
+      ) async {
         await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
         await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));
-        expect(find.text(l10n.authContinueWithApple), findsNothing);
-        expect(find.text(l10n.authContinueWithGoogle), findsNothing);
-        expect(find.byType(AuthTermsNotice), findsNothing);
+        expect(find.text(l10n.authContinueWithApple), findsOneWidget);
+        expect(find.text(l10n.authContinueWithGoogle), findsOneWidget);
+        expect(find.byType(AuthTermsNotice), findsOneWidget);
+        expect(
+          tester.getBottomLeft(find.text(l10n.authContinueWithGoogle)).dy,
+          lessThan(
+            tester.getTopLeft(find.byType(DivineAuthTextField).first).dy,
+          ),
+        );
       });
 
       testWidgets('shows no provider button where the device offers none', (

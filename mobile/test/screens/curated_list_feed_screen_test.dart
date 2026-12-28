@@ -49,6 +49,7 @@ import '../helpers/divine_video_player_channel.dart';
 import '../helpers/finders.dart';
 import '../helpers/go_router.dart';
 import '../helpers/large_screen_layout.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -150,7 +151,18 @@ void main() {
       CuratedListsState Function()? curatedListsState,
       int? initialListIndex,
       List<List<String>>? readVideoIds,
+      VideosRepository? videosRepository,
+      VideoVisibilityPolicy visibilityPolicy = const VideoVisibilityPolicy(),
+      DeletedVideoFilter? deletedFilter,
     }) {
+      final repository = videosRepository ?? _MockVideosRepository();
+      stubVideoVisibility(
+        repository,
+        visibilityPolicy: visibilityPolicy,
+        deletedFilter: deletedFilter,
+      );
+      final volume = _MockVideoVolumeCubit();
+      when(() => volume.state).thenReturn(const VideoVolumeState());
       final list = CuratedList(
         id: listId,
         name: listName,
@@ -181,6 +193,7 @@ void main() {
           // the grid's own tests do: its sync would hit unstubbed service
           // members the moment a tile renders.
           subscribedListVideoCacheProvider.overrideWithValue(null),
+          videosRepositoryProvider.overrideWithValue(repository),
           // Resolve the videos with an empty grid instead of leaving the
           // grid area on the loading spinner. Callers that override the same
           // providers themselves win via extraOverrides (last one applies).
@@ -206,7 +219,7 @@ void main() {
         ),
       );
 
-      return app;
+      return BlocProvider<VideoVolumeCubit>.value(value: volume, child: app);
     }
 
     void stubOwnedList({
@@ -641,11 +654,11 @@ void main() {
               discoveredList: discovered,
               overrideVideoEvents: false,
               extraOverrides: [
-                videoEventsByIdsProvider(discovered.videoEventIds)
-                    .overrideWith((ref) {
-                      selectedVideoReads++;
-                      return Stream.value(const []);
-                    }),
+                videoEventsByIdsProvider.overrideWith((ref, ids) {
+                  expect(ids, equals(discovered.videoEventIds));
+                  selectedVideoReads++;
+                  return Stream.value(const []);
+                }),
                 curatedListVideoEventsProvider(listId).overrideWith((ref) {
                   localVideoReads++;
                   return Stream.value(const []);
@@ -1151,6 +1164,67 @@ void main() {
         expect(find.text(l10n.seriesDeleteConfirmBody), findsOneWidget);
         expect(find.byType(VineBottomSheetPrompt), findsOneWidget);
         expect(find.byType(AlertDialog), findsNothing);
+      });
+
+      group('Save as one video', () {
+        final author = testPubkeyFromSeed(4);
+
+        Future<void> openMenu(
+          WidgetTester tester, {
+          required bool isSeries,
+          required int episodeCount,
+        }) async {
+          stubOwnedList();
+          when(() => mockService.getListById('owned-list')).thenReturn(
+            CuratedList(
+              id: 'owned-list',
+              name: 'Owned List',
+              pubkey: author,
+              videoEventIds: [
+                for (var part = 1; part <= episodeCount; part++)
+                  '34236:$author:part-$part',
+              ],
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              preservedTags: [
+                if (isSeries) ['series', 'true'],
+              ],
+            ),
+          );
+          await tester.pumpWidget(
+            buildSubject(listId: 'owned-list', listName: 'Owned List'),
+          );
+          await tester.pump();
+          await tester.pump();
+          await openOwnerSheet(tester);
+          expect(
+            find.text(
+              isSeries ? l10n.seriesDeleteAction : l10n.listDeleteAction,
+            ),
+            findsOneWidget,
+          );
+        }
+
+        testWidgets('opens its sheet for a series', (tester) async {
+          await openMenu(tester, isSeries: true, episodeCount: 2);
+
+          await tester.tap(find.text(l10n.seriesSaveVideoAction));
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.shareSheetSaveToGallery), findsOneWidget);
+          expect(find.text(l10n.shareSheetSaveWithWatermark), findsOneWidget);
+        });
+
+        testWidgets('is not offered for a list or a single episode', (
+          tester,
+        ) async {
+          await openMenu(tester, isSeries: false, episodeCount: 2);
+          expect(find.text(l10n.seriesSaveVideoAction), findsNothing);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await openMenu(tester, isSeries: true, episodeCount: 1);
+          expect(find.text(l10n.seriesSaveVideoAction), findsNothing);
+        });
       });
 
       testWidgets('sheet offers edit and delete; manage and share sit below', (
@@ -2057,25 +2131,16 @@ void main() {
         ];
         final videos = StreamController<List<VideoEvent>>();
         addTearDown(videos.close);
-        registerFallbackValue(earlier);
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        final volume = _MockVideoVolumeCubit();
-        when(() => volume.state).thenReturn(const VideoVolumeState());
         await tester.pumpWidget(
-          BlocProvider<VideoVolumeCubit>.value(
-            value: volume,
-            child: buildSubject(
-              videoIds: list,
-              initialListIndex: 1,
-              overrideVideoEvents: false,
-              extraOverrides: [
-                videoEventServiceProvider.overrideWithValue(videoService),
-                videoEventsByIdsProvider(
-                  list,
-                ).overrideWith((ref) => videos.stream),
-              ],
-            ),
+          buildSubject(
+            videoIds: list,
+            initialListIndex: 1,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              videoEventsByIdsProvider(
+                list,
+              ).overrideWith((ref) => videos.stream),
+            ],
           ),
         );
         videos.add([selected]);
@@ -2240,34 +2305,31 @@ void main() {
         int? initialListIndex = 2,
         bool communityWarnings = false,
         List<Override> extraOverrides = const [],
-      }) {
-        final volume = _MockVideoVolumeCubit();
-        when(() => volume.state).thenReturn(const VideoVolumeState());
-        return BlocProvider<VideoVolumeCubit>.value(
-          value: volume,
-          child: buildSubject(
-            videoIds: references,
-            videoEvents:
-                videoEvents ??
-                [compatiblePart(1), compatiblePart(2), compatiblePart(3)],
-            discoveredList: roadTrip(isSeries: true),
-            initialListIndex: initialListIndex,
-            extraOverrides: [
-              for (final flag in [
-                FeatureFlag.seriesPlayer,
-                FeatureFlag.seriesContinuousPlayback,
-              ])
-                isFeatureEnabledProvider(flag).overrideWithValue(true),
-              isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
-                  .overrideWithValue(communityWarnings),
-              videoEventServiceProvider.overrideWithValue(
-                VisibleTestVideoEventService(),
-              ),
-              ...extraOverrides,
-            ],
+        VideoVisibilityPolicy visibilityPolicy = const VideoVisibilityPolicy(),
+        DeletedVideoFilter? deletedFilter,
+      }) => buildSubject(
+        videoIds: references,
+        videoEvents:
+            videoEvents ??
+            [compatiblePart(1), compatiblePart(2), compatiblePart(3)],
+        discoveredList: roadTrip(isSeries: true),
+        initialListIndex: initialListIndex,
+        visibilityPolicy: visibilityPolicy,
+        deletedFilter: deletedFilter,
+        extraOverrides: [
+          for (final flag in [
+            FeatureFlag.seriesPlayer,
+            FeatureFlag.seriesContinuousPlayback,
+          ])
+            isFeatureEnabledProvider(flag).overrideWithValue(true),
+          isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+              .overrideWithValue(communityWarnings),
+          videoEventServiceProvider.overrideWithValue(
+            createMockVideoEventService(),
           ),
-        );
-      }
+          ...extraOverrides,
+        ],
+      );
 
       void answerNativePlayer(WidgetTester tester) {
         const channel = MethodChannel('divine_video_player');
@@ -2316,6 +2378,45 @@ void main() {
           part(3).id,
         ]);
       });
+
+      bool isFirstPart(VideoEvent video) => video.id == part(1).id;
+      for (final (reason, visibilityPolicy, deletedFilter) in [
+        (
+          'is hidden from the viewer',
+          VideoVisibilityPolicy(isSourceHidden: isFirstPart),
+          null,
+        ),
+        ('was deleted', const VideoVisibilityPolicy(), isFirstPart),
+      ]) {
+        testWidgets('uses the feed when an episode elsewhere in the series '
+            '$reason', (tester) async {
+          _usePhoneWindow(tester);
+          // Without an answer the one-video player gives up, and the feed
+          // would show for that reason instead.
+          answerNativePlayer(tester);
+
+          await tester.pumpWidget(
+            compatibleSeries(
+              visibilityPolicy: visibilityPolicy,
+              deletedFilter: deletedFilter,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(SeriesContinuousPlayer), findsNothing);
+          final feedState = tester
+              .element(find.byType(FullscreenFeedContent))
+              .read<FullscreenFeedBloc>()
+              .state;
+          expect(feedState.videos.map((video) => video.id), [
+            part(2).id,
+            part(3).id,
+          ]);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+      }
 
       testWidgets('a grid tap waits on the feed when the broken-video '
           'tracker is hydrating again', (tester) async {
@@ -2564,15 +2665,40 @@ void main() {
         );
         await tester.pump();
 
-        // Every entry is read, not only the author's own videos.
+        // Every entry is read, not only the author's own videos, and the one
+        // added last comes first.
         expect(readVideoIds, isNotEmpty);
-        expect(readVideoIds, everyElement(equals(references)));
+        expect(
+          readVideoIds,
+          everyElement(equals(references.reversed.toList())),
+        );
         expect(episodeBadges(), findsNothing);
         expect(
           gridVideoIds(tester),
           equals([noteId, part(1).id, part(3).id]),
         );
         expect(find.text(l10n.listVideoCount(4)), findsOneWidget);
+      });
+
+      testWidgets('reads a list put in order by hand in that order', (
+        tester,
+      ) async {
+        final readVideoIds = <List<String>>[];
+
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [part(1), part(2), part(3)],
+            discoveredList: roadTrip(
+              isSeries: false,
+            ).copyWith(playOrder: PlayOrder.manual),
+            readVideoIds: readVideoIds,
+          ),
+        );
+        await tester.pump();
+
+        expect(readVideoIds, isNotEmpty);
+        expect(readVideoIds, everyElement(equals(references)));
       });
 
       testWidgets('reads and counts only its episodes', (tester) async {
@@ -3058,6 +3184,204 @@ void main() {
       });
     });
 
+    group('returning from a video', () {
+      final videos = [
+        for (var index = 0; index < 60; index++)
+          _videoEvent(id: 'clip-$index').copyWith(title: 'Clip $index'),
+      ];
+
+      ScrollPosition gridPosition(WidgetTester tester) => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ComposableVideoGrid),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+
+      Future<void> open(WidgetTester tester, int index) async {
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        grid.onVideoTap(grid.videos, index, () => null);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(ListVideoPlayerMode), findsOneWidget);
+        expect(find.byType(ComposableVideoGrid), findsNothing);
+      }
+
+      /// Scrolls the list down and opens the video at [index] from there.
+      Future<double> openFromScrolledList(
+        WidgetTester tester,
+        int index, {
+        Widget? subject,
+      }) async {
+        _usePhoneWindow(tester);
+        await tester.pumpWidget(subject ?? buildSubject(videoEvents: videos));
+        await tester.pump();
+        await tester.pump();
+        gridPosition(tester).jumpTo(1500);
+        await tester.pump();
+        final offset = gridPosition(tester).pixels;
+        expect(offset, greaterThan(1000));
+        expect(find.text('Clip 50').hitTestable(), findsNothing);
+
+        await open(tester, index);
+        return offset;
+      }
+
+      ListVideoPlayerMode player(WidgetTester tester) =>
+          tester.widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode));
+
+      /// Moves the player on to [video], then goes back to the list.
+      Future<void> watchAndGoBack(WidgetTester tester, VideoEvent video) async {
+        player(tester).onVideoShown!(video);
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        player(tester).onExit();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+      }
+
+      testWidgets('shows the list where it was scrolled', (tester) async {
+        final offset = await openFromScrolledList(tester, 12);
+
+        player(tester).onExit();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(gridPosition(tester).pixels, offset);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched when it was further down', (
+        tester,
+      ) async {
+        await openFromScrolledList(tester, 12);
+
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched again after a second visit '
+          'ends on it', (tester) async {
+        await openFromScrolledList(tester, 12);
+        await watchAndGoBack(tester, videos[50]);
+
+        gridPosition(tester).jumpTo(0);
+        await tester.pump();
+        expect(find.text('Clip 50').hitTestable(), findsNothing);
+        await open(tester, 2);
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last episode watched of a series', (tester) async {
+        final author = testPubkeyFromSeed(4);
+        final references = [
+          for (var index = 0; index < 60; index++) '34236:$author:clip-$index',
+        ];
+        await openFromScrolledList(
+          tester,
+          12,
+          subject: buildSubject(
+            videoIds: references,
+            videoEvents: videos,
+            discoveredList: CuratedList(
+              id: 'external-list',
+              name: 'Road trip',
+              pubkey: author,
+              videoEventIds: references,
+              createdAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              preservedTags: const [
+                ['series', 'true'],
+              ],
+            ),
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+            ],
+          ),
+        );
+        expect(player(tester).series, isNotNull);
+
+        await watchAndGoBack(tester, videos[50]);
+
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('shows the last video watched when the saved copy of the '
+          'list loads after the player closes', (tester) async {
+        _usePhoneWindow(tester);
+        final ids = [for (final video in videos) video.id];
+        CuratedList revision(int day, List<String> videoIds) => CuratedList(
+          id: 'external-list',
+          name: 'External List',
+          videoEventIds: videoIds,
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026, 1, day),
+          playOrder: PlayOrder.manual,
+        );
+        // The saved copy lacks the video asked for, so the newer one plays.
+        when(
+          () => mockService.getListById('external-list'),
+        ).thenReturn(revision(1, ids.sublist(0, 59)));
+        final savedCopyRead = Completer<void>();
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: ids,
+            discoveredList: revision(2, ids),
+            initialListIndex: 59,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              videoEventsByIdsProvider.overrideWith(
+                (ref, ids) => Stream.value(videos),
+              ),
+              curatedListVideoEventsProvider('external-list').overrideWith((
+                ref,
+              ) async* {
+                await savedCopyRead.future;
+                yield videos.sublist(0, 59);
+              }),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        player(tester).onVideoShown!(videos[50]);
+        player(tester).onExit();
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+
+        savedCopyRead.complete();
+        for (var frame = 0; frame < 10; frame++) {
+          await tester.pump();
+        }
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos, hasLength(59));
+        expect(find.text('Clip 50').hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    });
+
     group('grid viewport', () {
       testWidgets('clips the scrolling grid region at the top corners', (
         tester,
@@ -3322,9 +3646,7 @@ void main() {
             listId: 'owned-list',
             listName: 'Owned List',
             videoEvents: [video],
-            extraOverrides: [
-              videosRepositoryProvider.overrideWithValue(videosRepository),
-            ],
+            videosRepository: videosRepository,
           ),
         );
         await tester.pump();

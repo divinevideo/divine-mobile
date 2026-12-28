@@ -777,6 +777,52 @@ void main() {
       EditorEffectType.timeMirror: {
         EffectSettingKeys.delay: (1.0, 0.34, 3.0),
       },
+      EditorEffectType.photoRain: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.scratchArt: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.vinyl: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.sandstorm: {
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.fourSeasons: {
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.snowCover: {
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.burningMotion: {
+        EffectSettingKeys.sensitivity: (0.5, 0.0, 1.0),
+        EffectSettingKeys.size: (1.0, 0.5, 1.5),
+        // Any faster, the flames flash where the whole picture moves.
+        EffectSettingKeys.speed: (1.0, 0.0, 2.0),
+      },
+      EditorEffectType.emojiMosaic: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.sandDrawing: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.ghosts: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.sparkler: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.lenticular: {
+        EffectSettingKeys.delay: (1.0, 0.34, 3.0),
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
     };
 
     test('start at their defaults, in the ranges the native renderers clamp '
@@ -809,6 +855,37 @@ void main() {
         expect(values[EffectSettingKeys.centerX], 0.5, reason: type.name);
         expect(values[EffectSettingKeys.centerY], 0.5, reason: type.name);
       }
+    });
+  });
+
+  group('cube and sparkler settings', () {
+    List<double> valuesOf(EditorEffectType type, String key) => [
+      for (final choice
+          in (effectSettingOf(type, key)! as EffectChoiceSetting).choices)
+        choice.value.toDouble(),
+    ];
+
+    test('turn the cube to the right unless the creator turns it left', () {
+      expect(effectSettingStartsOf(EditorEffectType.videoCube), {
+        EffectSettingKeys.direction: 1,
+      });
+      expect(
+        valuesOf(EditorEffectType.videoCube, EffectSettingKeys.direction),
+        [1, -1],
+      );
+    });
+
+    // The native SparklerVideoEffect knows the figures 0 to 2.
+    test('draw a heart in the middle, or a loop or a star', () {
+      final starts = effectSettingStartsOf(EditorEffectType.sparkler);
+
+      expect(starts[EffectSettingKeys.figure], 0);
+      expect(starts[EffectSettingKeys.centerX], 0.5);
+      expect(starts[EffectSettingKeys.centerY], 0.5);
+      expect(
+        valuesOf(EditorEffectType.sparkler, EffectSettingKeys.figure),
+        [0, 1, 2],
+      );
     });
   });
 

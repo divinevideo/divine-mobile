@@ -595,8 +595,9 @@ void main() {
         expect(
           find.byWidgetPredicate(
             (widget) =>
-                widget is DivineIcon && widget.icon == DivineIconName.logo,
-            description: 'bundled Divine wordmark',
+                widget is DivineIcon &&
+                widget.icon == DivineIconName.divineMark,
+            description: 'bundled Divine mark',
           ),
           findsOneWidget,
         );
@@ -608,10 +609,10 @@ void main() {
         final retired = shippedRetiredKey;
         const claimedNip05 = 'moderation@looks-official.example';
 
-        Finder wordmarkFinder() => find.byWidgetPredicate(
+        Finder moderationMarkFinder() => find.byWidgetPredicate(
           (widget) =>
-              widget is DivineIcon && widget.icon == DivineIconName.logo,
-          description: 'bundled Divine wordmark',
+              widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+          description: 'bundled Divine mark',
         );
 
         Future<void> pumpPreviewFor(
@@ -639,19 +640,19 @@ void main() {
         }
 
         for (final custody in keptCustodies) {
-          testWidgets("${custody.name}: keeps Divine's name and wordmark", (
+          testWidgets("${custody.name}: keeps Divine's name and mark", (
             tester,
           ) async {
             await pumpPreviewFor(tester, custody);
 
             expect(find.text(l10n.inboxSupportRowTitle), findsWidgets);
-            expect(wordmarkFinder(), findsOneWidget);
+            expect(moderationMarkFinder(), findsOneWidget);
             expect(find.text(l10n.dmFormerModerationAccountName), findsNothing);
           });
         }
 
         for (final custody in withdrawnCustodies) {
-          testWidgets('${custody.name}: neutral label, no wordmark, no '
+          testWidgets('${custody.name}: neutral label, no mark, no '
               'picture', (tester) async {
             await pumpPreviewFor(tester, custody);
 
@@ -661,7 +662,7 @@ void main() {
             );
             expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
             expect(find.text('Looks Official'), findsNothing);
-            expect(wordmarkFinder(), findsNothing);
+            expect(moderationMarkFinder(), findsNothing);
             expect(
               tester.widget<UserAvatar>(find.byType(UserAvatar).first).imageUrl,
               isNull,
@@ -876,7 +877,7 @@ void main() {
       // even in production, where that account's own profile carries Divine's
       // name.
       testWidgets('a group that includes the moderation account is named for '
-          'another member, without the wordmark', (tester) async {
+          'another member, without the mark', (tester) async {
         final subject = buildModerationSubject(
           otherPubkey,
           extraOverrides: [
@@ -921,7 +922,8 @@ void main() {
         expect(
           find.byWidgetPredicate(
             (widget) =>
-                widget is DivineIcon && widget.icon == DivineIconName.logo,
+                widget is DivineIcon &&
+                widget.icon == DivineIconName.divineMark,
           ),
           findsNothing,
         );

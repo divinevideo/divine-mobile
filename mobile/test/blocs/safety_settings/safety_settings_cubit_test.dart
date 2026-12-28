@@ -4,6 +4,8 @@
 
 import 'dart:async';
 
+import 'package:badge_repository/badge_repository.dart';
+import 'package:bloc/bloc.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
@@ -12,6 +14,7 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/safety_settings/safety_settings_cubit.dart';
 import 'package:openvine/blocs/safety_settings/safety_settings_state.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
@@ -21,6 +24,8 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../helpers/test_pubkeys.dart';
 
 class _MockAgeVerificationService extends Mock
     implements AgeVerificationService {}
@@ -44,6 +49,16 @@ class _MockFollowRepository extends Mock implements FollowRepository {}
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
+
+class _RecordingObserver extends BlocObserver {
+  final errors = <Object>[];
+
+  @override
+  void onError(BlocBase<dynamic> bloc, Object error, StackTrace stackTrace) {
+    errors.add(error);
+    super.onError(bloc, error, stackTrace);
+  }
+}
 
 void main() {
   group(SafetySettingsCubit, () {
@@ -105,6 +120,7 @@ void main() {
     SafetySettingsCubit buildCubit({
       bool isAdultContentLocked = false,
       DmVideoBlurPreferenceService? dmVideoBlurPreferenceService,
+      BadgeClaimantRules? claimantRules,
     }) => SafetySettingsCubit(
       ageVerificationService: ageService,
       contentFilterService: filterService,
@@ -116,6 +132,7 @@ void main() {
       contentBlocklistRepository: blocklistRepository,
       isAdultContentLocked: isAdultContentLocked,
       dmVideoBlurPreferenceService: dmVideoBlurPreferenceService,
+      claimantRules: claimantRules,
     );
 
     blocTest<SafetySettingsCubit, SafetySettingsState>(
@@ -1004,6 +1021,51 @@ void main() {
 
         await expectLater(loading, completes);
         expect(blocklistStream.hasListener, isFalse);
+      });
+    });
+
+    group('stopBadgeRule', () {
+      final badge = BadgeCoordinate(
+        pubkey: testPubkeyFromSeed(2),
+        identifier: 'night-owl',
+      );
+
+      /// A rule that is on, in storage that refuses to forget it.
+      BadgeClaimantRules unremovableRule() {
+        final preferences = _RefusingPreferences();
+        when(() => preferences.get(any())).thenReturn('{"${badge.value}":[]}');
+        when(() => preferences.remove(any())).thenAnswer((_) async => false);
+        when(preferences.reload).thenAnswer((_) async {});
+        return BadgeClaimantRules(
+          owner: testPubkeyFromSeed(1),
+          preferences: preferences,
+          blocks: blocklistRepository,
+          isCurrent: () => true,
+          loadClaimants: (_) async => <String>{},
+        );
+      }
+
+      blocTest<SafetySettingsCubit, SafetySettingsState>(
+        'keeps the rule and reports a failed removal',
+        build: () => buildCubit(claimantRules: unremovableRule()),
+        seed: () => SafetySettingsState(badgeRules: {badge}),
+        act: (cubit) async => expect(await cubit.stopBadgeRule(badge), isFalse),
+        expect: () => <SafetySettingsState>[],
+        errors: () => [isA<StateError>()],
+      );
+
+      test('reports a failed removal after the screen is gone', () async {
+        final previousObserver = Bloc.observer;
+        final observer = _RecordingObserver();
+        Bloc.observer = observer;
+        addTearDown(() => Bloc.observer = previousObserver);
+        final cubit = buildCubit(claimantRules: unremovableRule());
+
+        final removal = cubit.stopBadgeRule(badge);
+        await cubit.close();
+
+        expect(await removal, isFalse);
+        expect(observer.errors, hasLength(1));
       });
     });
   });

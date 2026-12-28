@@ -327,7 +327,8 @@ class FlashDetector {
     _judgedInRun++;
     _lastJudged = micros;
     final needed = _judgingAgain ? minRejudgeScore : minFlashScore;
-    if (classifier.score(_secondEnding(micros)) > needed) return true;
+    final score = classifier.score(_secondEnding(micros), above: needed);
+    if (score > needed) return true;
     _dismissed++;
     return false;
   }
@@ -388,8 +389,8 @@ class _Frames {
     this.height,
     FlashThresholds thresholds, {
     required bool small,
-  }) : _smallColumns = small ? _shares(width) : null,
-       _smallRows = small ? _shares(height) : null,
+  }) : _smallColumns = small ? _Shares(width) : null,
+       _smallRows = small ? _Shares(height) : null,
        _minRedShare = thresholds.minRedShare,
        _maxMismatch = thresholds.maxMotionMismatch,
        _minContrast = thresholds.minLuminanceChange,
@@ -488,10 +489,9 @@ class _Frames {
   /// are read without one.
   Uint8List? small;
 
-  // For each pixel column and row of [small], the frame's columns or rows
-  // it covers and how much of each.
-  final List<List<(int, double)>>? _smallColumns;
-  final List<List<(int, double)>>? _smallRows;
+  // The frame's columns and rows each pixel of [small] covers.
+  final _Shares? _smallColumns;
+  final _Shares? _smallRows;
 
   final double _minRedShare;
   final double _maxMismatch;
@@ -563,44 +563,33 @@ class _Frames {
     if (columns == null || rows == null) return null;
     const size = FlashClassifier.frameSize;
     final across = Float32List(height * size * 3);
-    for (var y = 0; y < height; y++) {
-      for (final (column, covered) in columns.indexed) {
-        for (final (x, share) in covered) {
-          for (var c = 0; c < 3; c++) {
-            across[(y * size + column) * 3 + c] +=
-                share * rgb[(y * width + x) * 3 + c];
-          }
+    for (var y = 0, to = 0; y < height; y++) {
+      final row = y * width * 3;
+      for (var column = 0; column < size; column++, to += 3) {
+        for (
+          var i = columns.starts[column];
+          i < columns.starts[column + 1];
+          i++
+        ) {
+          final share = columns.shares[i];
+          final from = row + columns.pixels[i] * 3;
+          across[to] += share * rgb[from];
+          across[to + 1] += share * rgb[from + 1];
+          across[to + 2] += share * rgb[from + 2];
         }
       }
     }
     final shrunk = Uint8List(size * size * 3);
-    for (final (row, covered) in rows.indexed) {
-      for (var i = 0; i < size * 3; i++) {
+    for (var row = 0, to = 0; row < size; row++) {
+      for (var i = 0; i < size * 3; i++, to++) {
         var sum = 0.0;
-        for (final (y, share) in covered) {
-          sum += share * across[y * size * 3 + i];
+        for (var k = rows.starts[row]; k < rows.starts[row + 1]; k++) {
+          sum += rows.shares[k] * across[rows.pixels[k] * size * 3 + i];
         }
-        shrunk[row * size * 3 + i] = sum.round().clamp(0, 255);
+        shrunk[to] = sum.round();
       }
     }
     return shrunk;
-  }
-
-  /// For each of [FlashClassifier.frameSize] equal parts of [length]
-  /// pixels, the pixels it covers with the share of the part each covers.
-  static List<List<(int, double)>> _shares(int length) {
-    const size = FlashClassifier.frameSize;
-    final part = length / size;
-    return [
-      for (var i = 0; i < size; i++)
-        [
-          for (var p = (i * part).floor(); p < ((i + 1) * part).ceil(); p++)
-            (
-              p,
-              (math.min(p + 1, (i + 1) * part) - math.max(p, i * part)) / part,
-            ),
-        ],
-    ];
   }
 
   /// Marks in [moved] the spots whose picture sat close by in the previous
@@ -634,13 +623,23 @@ class _Frames {
           ((column + 1) * _spot - 1) ~/ _cell + 1,
         );
         if (!_hasContrast(left, top, right, bottom)) continue;
-        final unshifted = _mismatch(left, top, right, bottom, 0, 0);
+        final unshifted = _mismatch(
+          left,
+          top,
+          right,
+          bottom,
+          0,
+          0,
+          limit: double.infinity,
+        );
         final limit = math.min(_maxMismatch, unshifted / 2);
         for (final (dx, dy) in _offsets) {
           if (!_fits(left, top, right, bottom, dx, dy)) continue;
-          if (_mismatch(left, top, right, bottom, dx, dy) < limit) {
+          if (_mismatch(left, top, right, bottom, dx, dy, limit: limit) <
+              limit) {
             if (!_fits(left, top, right, bottom, -dx, -dy) ||
-                _mismatch(left, top, right, bottom, -dx, -dy) >= limit) {
+                _mismatch(left, top, right, bottom, -dx, -dy, limit: limit) >=
+                    limit) {
               moved[p] = 1;
             }
             break;
@@ -674,8 +673,18 @@ class _Frames {
       bottom + dy < _cellRows;
 
   /// The mean difference between the cells from [left], [top] to [right],
-  /// [bottom] and the previous frame's cells [dx], [dy] away.
-  double _mismatch(int left, int top, int right, int bottom, int dx, int dy) {
+  /// [bottom] and the previous frame's cells [dx], [dy] away. Stops at a row
+  /// that brings it to [limit], since the rows below can only add to it.
+  double _mismatch(
+    int left,
+    int top,
+    int right,
+    int bottom,
+    int dx,
+    int dy, {
+    required double limit,
+  }) {
+    final count = (right - left + 1) * (bottom - top + 1);
     var total = 0.0;
     for (var y = top; y <= bottom; y++) {
       final row = y * _cellColumns;
@@ -683,9 +692,47 @@ class _Frames {
       for (var x = left; x <= right; x++) {
         total += (_cells[row + x] - _previousCells[shiftedRow + x]).abs();
       }
+      if (total / count >= limit) break;
     }
-    return total / ((right - left + 1) * (bottom - top + 1));
+    return total / count;
   }
+}
+
+/// How a length in pixels is shared out over [FlashClassifier.frameSize] equal
+/// parts.
+class _Shares {
+  factory _Shares(int length) {
+    const size = FlashClassifier.frameSize;
+    final part = length / size;
+    final starts = Int32List(size + 1);
+    final pixels = <int>[];
+    final shares = <double>[];
+    for (var i = 0; i < size; i++) {
+      for (var p = (i * part).floor(); p < ((i + 1) * part).ceil(); p++) {
+        final covered = math.min(p + 1, (i + 1) * part) - math.max(p, i * part);
+        pixels.add(p);
+        shares.add(covered / part);
+      }
+      starts[i + 1] = pixels.length;
+    }
+    return _Shares._(
+      starts,
+      Int32List.fromList(pixels),
+      Float64List.fromList(shares),
+    );
+  }
+
+  _Shares._(this.starts, this.pixels, this.shares);
+
+  /// Where each part's entries start in [pixels] and [shares], and where the
+  /// last part's end.
+  final Int32List starts;
+
+  /// The pixels each part covers.
+  final Int32List pixels;
+
+  /// How much of the part each of [pixels] fills.
+  final Float64List shares;
 }
 
 /// Follows one value per spot from frame to frame and keeps the direction

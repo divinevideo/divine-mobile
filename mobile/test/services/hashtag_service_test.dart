@@ -13,6 +13,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/hashtag_service.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 class _NostrClient extends Mock implements NostrClient {}
 
@@ -64,6 +66,7 @@ void main() {
         final source = VideoEventService(
           nostr,
           crashReporter: const SilentCrashReporter(),
+          visibilityPolicy: const VideoVisibilityPolicy(),
         );
         final service = HashtagService(source);
         source.injectTestVideos([

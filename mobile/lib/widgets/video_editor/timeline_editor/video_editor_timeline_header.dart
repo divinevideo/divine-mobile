@@ -120,8 +120,10 @@ class _PlayPauseButton extends StatelessWidget {
     final isPlaying = context.select(
       (VideoEditorMainBloc b) => b.state.isPlaying,
     );
-    final isPlayerReady = context.select(
-      (VideoEditorMainBloc b) => b.state.isPlayerReady,
+    // After a failed load Play loads the clips again, so it must stay tappable.
+    final canUsePlayer = context.select(
+      (VideoEditorMainBloc b) =>
+          b.state.isPlayerReady || b.state.hasPlayerLoadFailed,
     );
     // A frames-only stop-motion composition has no mp4, so the canvas never
     // creates a native player and `isPlayerReady` stays false forever. Its
@@ -131,7 +133,7 @@ class _PlayPauseButton extends StatelessWidget {
     final isStopMotion = context.select(
       (ClipEditorBloc b) => isStopMotionComposition(b.state.clips),
     );
-    final canTogglePlayback = isPlayerReady || isStopMotion;
+    final canTogglePlayback = canUsePlayer || isStopMotion;
 
     return DivineIconButton(
       icon: isPlaying ? .pauseFill : .playFill,

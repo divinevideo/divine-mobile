@@ -40,6 +40,7 @@ class BackgroundPublishBloc
     PostLiveActivityRepository? liveActivity,
     String? Function()? currentOwnerPubkey,
     bool Function(DivineVideoDraft draft)? isScheduledDraft,
+    void Function(PublishResult result)? onRetrySettled,
   }) : _videoPublishServiceFactory = videoPublishServiceFactory,
        _draftStorageService = draftStorageService,
        _foregroundSession = foregroundSession,
@@ -49,6 +50,7 @@ class BackgroundPublishBloc
        _liveActivity = liveActivity,
        _currentOwnerPubkey = currentOwnerPubkey,
        _isScheduledDraft = isScheduledDraft,
+       _onRetrySettled = onRetrySettled,
        super(const BackgroundPublishState()) {
     on<BackgroundPublishRequested>(_onBackgroundPublishRequested);
     on<_BackgroundPublishQueued>(
@@ -73,6 +75,11 @@ class BackgroundPublishBloc
   final Future<void> Function(DivineVideoDraft draft, String? signedVideo)?
   _challengeVideoSuccess;
   final Future<void> Function(DivineVideoDraft draft)? _challengeDraftCleanup;
+
+  /// Receives the result of every retry this bloc started. A first publish
+  /// reports to the screen that started it, but a retry has no other caller
+  /// to show the warnings its result carries.
+  final void Function(PublishResult result)? _onRetrySettled;
 
   /// Keeps the process foregrounded for the whole publish so the in-process
   /// steps after the OS-backed upload (signing, relay broadcast) survive app
@@ -476,7 +483,8 @@ class BackgroundPublishBloc
   /// Dropping the publish copy is only safe while the draft it was copied from
   /// is still there to fall back on; otherwise the copy is the last row holding
   /// the video and deleting it would discard the video instead of saving it.
-  /// Park the copy as a draft in that case.
+  /// Park the copy as a draft in that case. A series copy is parked even while
+  /// its source is still there, since it holds the progress a retry needs.
   ///
   /// [VideoEditorConstants.autoSaveId] never counts as a surviving source, even
   /// when a row under that id is on disk. A fresh recording's source *is* that
@@ -575,6 +583,20 @@ class BackgroundPublishBloc
         draft: uploadToRetry.draft,
         publishmentProcess: newPublishProcess,
       ),
+    );
+
+    final onRetrySettled = _onRetrySettled;
+    if (onRetrySettled == null) return;
+    runDetached(
+      newPublishProcess.then(
+        onRetrySettled,
+        onError: (_) {
+          // The queued event above reports what the publish throws.
+        },
+      ),
+      'show the warnings of a retried publish',
+      logName: 'BackgroundPublishBloc',
+      category: LogCategory.video,
     );
   }
 
@@ -729,7 +751,8 @@ class BackgroundPublishBloc
   /// Reclaims a published draft: the publish copy, plus the draft it was
   /// copied from. Sole owner of post-publish draft deletion — the publish
   /// service intentionally leaves the draft in place (see
-  /// [VideoPublishService.publishVideo]).
+  /// [VideoPublishService.publishVideo]). Only the rows of a series' episodes
+  /// are deleted earlier, in `SeriesPartsPublish`.
   Future<void> _deletePublishedDrafts(DivineVideoDraft publishedDraft) async {
     // The series copy is the only checkpoint and hides the stale source
     // in Library. Keep it until the original is gone, even on interruption.

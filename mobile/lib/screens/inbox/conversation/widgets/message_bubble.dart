@@ -1182,17 +1182,16 @@ class _VideoLinkPreview extends ConsumerWidget {
     // or deleted video updates in place.
     ref.watch(blocklistVersionProvider);
     ref.watch(videoDeletionVersionProvider);
-    final videoService = ref.watch(videoEventServiceProvider);
     final authService = ref.watch(authServiceProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     return BlocProvider(
-      key: ValueKey((videosRepository, videoService, authService, target)),
+      key: ValueKey((videosRepository, authService, target)),
       create: (_) => VideoLinkPreviewCubit(
         target: target,
         videosRepository: videosRepository,
         isHidden: (video) =>
-            videoService.shouldHideVideo(video) ||
-            videoService.isVideoEventKnownDeleted(video),
+            videosRepository.isBlockedOrSourceHidden(video) ||
+            videosRepository.isVideoKnownDeleted(video),
         currentAccount: () => authService.currentPublicKeyHex,
       ),
       child: _VideoLinkPreviewBody(
@@ -1348,16 +1347,15 @@ class _QuotedVideoPreview extends ConsumerWidget {
     if (target == null) return const SizedBox.shrink();
     ref.watch(blocklistVersionProvider);
     ref.watch(videoDeletionVersionProvider);
-    final videoService = ref.watch(videoEventServiceProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     return BlocProvider(
-      key: ValueKey((videosRepository, videoService, target)),
+      key: ValueKey((videosRepository, target)),
       create: (_) => VideoLinkPreviewCubit(
         target: target,
         videosRepository: videosRepository,
         isHidden: (video) =>
-            videoService.shouldHideVideo(video) ||
-            videoService.isVideoEventKnownDeleted(video),
+            videosRepository.isBlockedOrSourceHidden(video) ||
+            videosRepository.isVideoKnownDeleted(video),
       ),
       child: BlocBuilder<VideoLinkPreviewCubit, VideoLinkPreviewState>(
         builder: (context, state) => switch (state) {

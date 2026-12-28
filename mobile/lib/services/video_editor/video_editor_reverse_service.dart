@@ -80,6 +80,7 @@ class VideoEditorReverseService {
             ),
           ],
         ),
+        purpose: .reverse,
       );
     } catch (e) {
       if (outputFile.existsSync()) {

@@ -604,8 +604,47 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 47', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 47);
+    test('current schema version is 48', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 48);
+    });
+
+    test('v48 gives an installed database the indexes its tables '
+        'declare', () async {
+      final schema = await verifier.schemaAt(47);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      final before = schema.rawDatabase
+          .select("SELECT name FROM sqlite_master WHERE type = 'index'")
+          .map((row) => row['name'] as String)
+          .toSet();
+      const added = {
+        'idx_dm_conversation_created',
+        'idx_dm_conversation_id',
+        'idx_dm_sender',
+        'idx_conversation_is_read',
+        'idx_conversation_last_message',
+        'idx_clip_draft_id',
+        'idx_clip_draft_order',
+        'idx_clip_recorded_at',
+        'idx_draft_created_at',
+        'idx_draft_last_modified',
+        'idx_draft_publish_status',
+        'idx_nip05_expires_at',
+        'idx_pending_action_created',
+        'idx_pending_action_status',
+        'idx_pending_action_user',
+        'idx_pending_action_user_status',
+      };
+      expect(before.intersection(added), isEmpty);
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 48);
+
+      final after = await db
+          .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")
+          .map((row) => row.read<String>('name'))
+          .get();
+      expect(after, containsAll(added));
     });
 
     test('v47 replaces the drafts list index that v46 created', () async {
@@ -665,7 +704,7 @@ void main() {
       addTearDown(fresh.close);
       expect(await draftLibraryIndexes(fresh), hasLength(1));
 
-      final schema = await verifier.schemaAt(47);
+      final schema = await verifier.schemaAt(48);
       await addNormalizationIndexes(schema.rawDatabase.execute);
       schema.rawDatabase.execute('DROP TABLE drafts');
       final repaired = AppDatabase(schema.newConnection());

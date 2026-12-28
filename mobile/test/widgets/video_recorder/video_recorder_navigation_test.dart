@@ -41,6 +41,8 @@ import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:sound_service/sound_service.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockVideoRecorderBloc
@@ -712,7 +714,7 @@ void main() {
       final target = VideoReplyContext(
         rootEventId: 'b' * 64,
         rootEventKind: 34236,
-        rootAuthorPubkey: 'c' * 64,
+        rootAuthorPubkey: testPubkeyFromSeed(3),
       );
       container.read(videoReplyContextProvider.notifier).set(target);
       await openThenCloseLibrary(tester);

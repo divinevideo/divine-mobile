@@ -54,8 +54,9 @@ class CrosspostingSettingsState extends Equatable {
       entries.isNotEmpty && entries.every((entry) => !entry.isConnected);
 
   /// The platform the benefit card pitches, or `null` when it is hidden.
-  CrosspostingPlatform? get benefitCardPlatform =>
-      allPlatformsDisconnected ? entries.first.platform : null;
+  CrosspostingPlatform? get benefitCardPlatform => allPlatformsDisconnected
+      ? entries.where((e) => e.enabled).firstOrNull?.platform
+      : null;
 
   /// The platforms that get their own card below the benefit card.
   ///
@@ -73,7 +74,8 @@ class CrosspostingSettingsState extends Equatable {
   /// but has not, or `null` when the automatic-mode card is hidden.
   CrosspostingPlatform? get automaticModeCardPlatform {
     for (final entry in entries) {
-      if (entry.isConnected &&
+      if (entry.enabled &&
+          entry.isConnected &&
           entry.supportsAutomatic &&
           entry.mode != CrosspostingMode.automatic) {
         return entry.platform;

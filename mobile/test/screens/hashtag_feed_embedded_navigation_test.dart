@@ -22,6 +22,7 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockHashtagService extends Mock implements HashtagService {}
@@ -86,9 +87,7 @@ void main() {
     when(
       () => videoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);
-    when(() => videoEventService.filterVideoList(any())).thenAnswer(
-      (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
-    );
+    stubVideoVisibility(videosRepository);
     when(
       () => videosRepository.getHashtagFeedVideos(hashtag: 'funny'),
     ).thenAnswer((_) async => HashtagFeedVideosResult.success(testVideos));

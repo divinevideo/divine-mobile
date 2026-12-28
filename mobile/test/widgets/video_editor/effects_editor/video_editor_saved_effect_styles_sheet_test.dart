@@ -1,26 +1,44 @@
-// ABOUTME: Tests for the saved effect styles sheet: the save / apply /
-// ABOUTME: rename / delete / reorder flows and the loading states.
+// ABOUTME: Tests for the effect styles sheet: the save / apply / rename / delete
+// ABOUTME: / reorder flows, the loading states and the ready-made styles.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/blocs/video_editor/saved_effect_styles/saved_effect_styles_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
+import 'package:openvine/models/video_editor/ready_made_effect_style.dart';
 import 'package:openvine/models/video_editor/saved_effect_style.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/saved_effect_style_repository_provider.dart';
 import 'package:openvine/repositories/saved_effect_style_repository.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_saved_effect_styles_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/saved_style_name_prompt.dart';
-import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show EditorVideo, VideoEffectType;
 
 class _MockSavedEffectStyleRepository extends Mock
     implements SavedEffectStyleRepository {}
+
+class _Clips extends ClipManagerNotifier {
+  _Clips(this._clips);
+
+  final List<DivineVideoClip> _clips;
+
+  @override
+  ClipManagerState build() => ClipManagerState(clips: _clips);
+}
 
 class _MockSavedEffectStylesCubit extends MockCubit<SavedEffectStylesState>
     implements SavedEffectStylesCubit {}
@@ -54,6 +72,16 @@ void main() {
     createdAt: DateTime(2026, 12, 9),
   );
 
+  DivineVideoClip clip(String id) => DivineVideoClip(
+    id: id,
+    video: EditorVideo.file('/no/such/$id.mp4'),
+    duration: const Duration(seconds: 3),
+    recordedAt: DateTime(2026, 12, 2),
+    thumbnailPath: '/no/such/$id.jpg',
+    targetAspectRatio: model.AspectRatio.vertical,
+    originalAspectRatio: 9 / 16,
+  );
+
   group(SavedEffectStylesSheetView, () {
     late _MockSavedEffectStyleRepository repository;
     late SavedEffectStylesCubit cubit;
@@ -75,15 +103,19 @@ void main() {
       WidgetTester tester, {
       EffectStyle? currentStyle,
       SavedEffectStylesCubit? cubitOverride,
+      Size size = const Size(1080, 2400),
+      Locale locale = const Locale('en'),
+      String? thumbnailPath,
     }) async {
       tester.view
-        ..physicalSize = const Size(1080, 2400)
+        ..physicalSize = size
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
       EffectStyle? result;
       await tester.pumpWidget(
         MaterialApp(
+          locale: locale,
           theme: VineTheme.theme,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -99,6 +131,7 @@ void main() {
                             child: Scaffold(
                               body: SavedEffectStylesSheetView(
                                 currentStyle: currentStyle ?? current,
+                                thumbnailPath: thumbnailPath,
                               ),
                             ),
                           ),
@@ -128,7 +161,166 @@ void main() {
       matching: find.byType(DivineButton),
     );
 
+    Finder readyMadeTile(String name) => find.bySemanticsLabel(
+      l10n.videoEditorCaptionsSavedStyleApplySemanticLabel(name),
+    );
+
+    final readyMadeNames = {
+      ReadyMadeEffectStyle.homeVideo: l10n.videoEditorEffectStyleHomeVideo,
+      ReadyMadeEffectStyle.silentMovie: l10n.videoEditorEffectStyleSilentMovie,
+      ReadyMadeEffectStyle.daydream: l10n.videoEditorEffectStyleDaydream,
+      ReadyMadeEffectStyle.summerEvening:
+          l10n.videoEditorEffectStyleSummerEvening,
+      ReadyMadeEffectStyle.clubNight: l10n.videoEditorEffectStyleClubNight,
+      ReadyMadeEffectStyle.neonRain: l10n.videoEditorEffectStyleNeonRain,
+      ReadyMadeEffectStyle.hauntedNight:
+          l10n.videoEditorEffectStyleHauntedNight,
+      ReadyMadeEffectStyle.comicAction: l10n.videoEditorEffectStyleComicAction,
+    };
+
     group('renders', () {
+      testWidgets('every ready-made style before anything is saved', (
+        tester,
+      ) async {
+        when(() => repository.getStyles()).thenAnswer((_) async => []);
+        await cubit.load();
+
+        await pumpView(tester, currentStyle: const EffectStyle(effects: []));
+
+        for (final name in readyMadeNames.values) {
+          expect(readyMadeTile(name), findsOneWidget, reason: name);
+          expect(find.text(name), findsOneWidget, reason: name);
+        }
+        // Nothing on the video that applying one would replace.
+        expect(
+          find.text(l10n.videoEditorEffectStylesApplyReplaces),
+          findsNothing,
+        );
+      });
+
+      testWidgets('the ready-made styles below the saved ones', (
+        tester,
+      ) async {
+        when(() => repository.getStyles()).thenAnswer(
+          (_) async => [saved('a', 'Retro'), saved('b', 'Neon')],
+        );
+        await cubit.load();
+
+        await pumpView(tester);
+
+        final heading = tester.getTopLeft(
+          find.text(l10n.videoEditorEffectStylesReadyMade),
+        );
+        expect(
+          tester.getBottomLeft(applyRow('Neon')).dy,
+          lessThanOrEqualTo(heading.dy),
+        );
+        expect(
+          tester
+              .getTopLeft(readyMadeTile(l10n.videoEditorEffectStyleHomeVideo))
+              .dy,
+          greaterThan(heading.dy),
+        );
+      });
+
+      testWidgets("the ready-made styles on the video's picture", (
+        tester,
+      ) async {
+        when(() => repository.getStyles()).thenAnswer((_) async => []);
+        await cubit.load();
+
+        await pumpView(tester, thumbnailPath: '/no/such/thumbnail.jpg');
+
+        final previews = tester
+            .widgetList<EffectStylePreview>(find.byType(EffectStylePreview))
+            .toList();
+        expect(
+          [for (final preview in previews) preview.style],
+          [for (final style in ReadyMadeEffectStyle.values) style.style],
+        );
+        expect(
+          {for (final preview in previews) preview.path},
+          {'/no/such/thumbnail.jpg'},
+        );
+      });
+
+      testWidgets('no name of a ready-made style broken inside a word, on a '
+          'small phone in a language with long words', (tester) async {
+        when(() => repository.getStyles()).thenAnswer((_) async => []);
+        await cubit.load();
+
+        await pumpView(
+          tester,
+          size: const Size(360, 1600),
+          locale: const Locale('de'),
+        );
+
+        final context = tester.element(find.byType(SavedEffectStylesSheetView));
+        for (final style in ReadyMadeEffectStyle.values) {
+          final name = readyMadeEffectStyleName(context, style);
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.text(name),
+              matching: find.byType(RichText),
+            ),
+          );
+          expect(
+            paragraph.getMinIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(paragraph.constraints.maxWidth),
+            reason: name,
+          );
+        }
+      });
+
+      testWidgets('the whole name of a ready-made style that takes three lines '
+          'at a larger text size', (tester) async {
+        when(() => repository.getStyles()).thenAnswer((_) async => []);
+        await cubit.load();
+        tester.platformDispatcher.textScaleFactorTestValue = 1.15;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await pumpView(
+          tester,
+          size: const Size(390, 1600),
+          locale: const Locale('tr'),
+        );
+
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text(
+              lookupAppLocalizations(
+                const Locale('tr'),
+              ).videoEditorEffectStyleComicAction,
+            ),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(
+          paragraph.size.height,
+          greaterThan(
+            2.5 *
+                paragraph.getFullHeightForCaret(const TextPosition(offset: 0)),
+          ),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse);
+      });
+
+      testWidgets('the ready-made styles at the largest text size on a small '
+          'phone', (tester) async {
+        when(() => repository.getStyles()).thenAnswer((_) async => []);
+        await cubit.load();
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await pumpView(tester, size: const Size(320, 1600));
+
+        expect(tester.takeException(), isNull);
+        expect(
+          readyMadeTile(l10n.videoEditorEffectStyleHomeVideo),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('the empty note and what applying does', (tester) async {
         when(() => repository.getStyles()).thenAnswer((_) async => []);
         await cubit.load();
@@ -202,6 +394,24 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('tapping a ready-made style pops the mix of that name as '
+          'the result', (tester) async {
+        expect(readyMadeNames.keys, ReadyMadeEffectStyle.values);
+        when(() => repository.getStyles()).thenAnswer((_) async => []);
+        await cubit.load();
+
+        for (final MapEntry(key: style, value: name)
+            in readyMadeNames.entries) {
+          final result = await pumpView(tester);
+
+          await tester.tap(readyMadeTile(name));
+          await tester.pumpAndSettle();
+
+          expect(result(), equals(style.style), reason: name);
+          expect(find.byType(SavedEffectStylesSheetView), findsNothing);
+        }
+      });
+
       testWidgets('tapping a saved style pops it as the result', (
         tester,
       ) async {
@@ -361,11 +571,18 @@ void main() {
   });
 
   group(SavedEffectStylesSheetPage, () {
-    testWidgets('loads the saved styles through the repository provider', (
-      tester,
-    ) async {
-      final repository = _MockSavedEffectStyleRepository();
+    late _MockSavedEffectStyleRepository repository;
+
+    setUp(() {
+      repository = _MockSavedEffectStyleRepository();
       when(repository.getStyles).thenAnswer((_) async => [saved('a', 'Retro')]);
+    });
+
+    Future<void> pumpPage(
+      WidgetTester tester, {
+      List<DivineVideoClip> clips = const [],
+      DateStampDefaults? dateStamp,
+    }) async {
       tester.view
         ..physicalSize = const Size(1080, 2400)
         ..devicePixelRatio = 1;
@@ -375,21 +592,54 @@ void main() {
         ProviderScope(
           overrides: [
             savedEffectStyleRepositoryProvider.overrideWithValue(repository),
+            clipManagerProvider.overrideWith(() => _Clips(clips)),
           ],
           child: MaterialApp(
             theme: VineTheme.theme,
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: SavedEffectStylesSheetPage(currentStyle: current),
+              body: SavedEffectStylesSheetPage(
+                currentStyle: current,
+                dateStamp: dateStamp,
+              ),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+    }
+
+    testWidgets('loads the saved styles through the repository provider', (
+      tester,
+    ) async {
+      await pumpPage(tester);
 
       verify(repository.getStyles).called(1);
       expect(find.text('Retro'), findsOneWidget);
+    });
+
+    testWidgets("shows the ready-made styles on the first clip's picture, "
+        'with the day it was recorded', (tester) async {
+      const dateStamp = DateStampDefaults(
+        day: 20261202,
+        layout: DateStampLayout.monthDayYearSlashes,
+      );
+
+      await pumpPage(
+        tester,
+        clips: [clip('first'), clip('second')],
+        dateStamp: dateStamp,
+      );
+
+      final previews = tester
+          .widgetList<EffectStylePreview>(find.byType(EffectStylePreview))
+          .toList();
+      expect(previews, hasLength(ReadyMadeEffectStyle.values.length));
+      expect(
+        {for (final preview in previews) (preview.path, preview.dateStamp)},
+        {('/no/such/first.jpg', dateStamp)},
+      );
     });
   });
 }

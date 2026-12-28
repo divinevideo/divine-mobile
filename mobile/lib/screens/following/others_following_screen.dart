@@ -115,7 +115,7 @@ class _OthersFollowingView extends ConsumerWidget {
               title: appBarTitle,
               selector: (state) => state.status == OthersFollowingStatus.success
                   ? state.followingPubkeys.length
-                  : 0,
+                  : null,
             ),
         showBackButton: true,
         onBackPressed: () => Navigator.of(context).pop(),

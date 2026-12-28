@@ -10,6 +10,136 @@ class AppLocalizationsUr extends AppLocalizations {
   AppLocalizationsUr([String locale = 'ur']) : super(locale);
 
   @override
+  String get homeNewCreator => 'نیا تخلیق کار';
+
+  @override
+  String get crosspostingUnavailable =>
+      'Crossposting is unavailable right now.';
+
+  @override
+  String crosspostYouTubeChannel(String channel) {
+    return 'Choose who can see this video on $channel';
+  }
+
+  @override
+  String get crosspostPrivate => 'Private';
+
+  @override
+  String get crosspostUnlisted => 'Unlisted';
+
+  @override
+  String get crosspostPublic => 'Public';
+
+  @override
+  String get crosspostAudienceMismatch =>
+      'This upload may use an earlier audience. Check visibility in YouTube before sharing.';
+
+  @override
+  String get crosspostReviewAgain =>
+      'Your account or sharing options changed. Open Crosspost again to review them.';
+
+  @override
+  String get crosspostUnknownResult =>
+      'Check your account before trying again. This video may already be posted.';
+
+  @override
+  String get crosspostProviderBilling =>
+      'Posting is paused until Divine resolves a billing issue.';
+
+  @override
+  String get tiktokReview => 'Review TikTok post';
+
+  @override
+  String get tiktokPreviewError =>
+      'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.';
+
+  @override
+  String get tiktokCaption => 'Caption';
+
+  @override
+  String get tiktokVisibility => 'Who can view this video?';
+
+  @override
+  String get tiktokEveryone => 'Everyone';
+
+  @override
+  String get tiktokFriends => 'Friends';
+
+  @override
+  String get tiktokFollowers => 'Followers';
+
+  @override
+  String get tiktokOnlyMe => 'Only me';
+
+  @override
+  String get tiktokComments => 'Allow comments';
+
+  @override
+  String get tiktokDuet => 'Allow Duet';
+
+  @override
+  String get tiktokStitch => 'Allow Stitch';
+
+  @override
+  String get tiktokCommercial => 'Disclose commercial content';
+
+  @override
+  String get tiktokDisclosure =>
+      'Choose whether you’re promoting your own brand, another brand, or both.';
+
+  @override
+  String get tiktokOwnBrand => 'Your brand';
+
+  @override
+  String get tiktokOtherBrand => 'Branded content';
+
+  @override
+  String get tiktokPromotion =>
+      'Your video will be labeled “Promotional content”.';
+
+  @override
+  String get tiktokPartnership =>
+      'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.';
+
+  @override
+  String get tiktokBrandedVisibility =>
+      'Branded content can only be shared with Everyone or Friends.';
+
+  @override
+  String get tiktokProcessing =>
+      'Posting started. TikTok may take a few minutes to process your video and show it on your profile.';
+
+  @override
+  String get tiktokMusic => 'Music Usage Confirmation';
+
+  @override
+  String get tiktokPolicy => 'Branded Content Policy';
+
+  @override
+  String get tiktokAgree =>
+      'By posting, I agree to TikTok’s Music Usage Confirmation.';
+
+  @override
+  String get tiktokAgreeBranded =>
+      'By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.';
+
+  @override
+  String get tiktokSave => 'Save caption on this device';
+
+  @override
+  String get tiktokDiscard => 'Discard saved caption';
+
+  @override
+  String get tiktokSaved =>
+      'Caption saved. Review your settings again before posting.';
+
+  @override
+  String get tiktokPost => 'Post to TikTok';
+
+  @override
+  String get tiktokPostOthers => 'Post to all selected accounts';
+
+  @override
   String dmNotificationSwitchAccountPrompt(String account) {
     return 'یہ پیغام کھولنے کے لیے $account پر سوئچ کریں؟';
   }
@@ -572,6 +702,14 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get profileShareFailed =>
       'پروفائل شیئر نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔';
+
+  @override
+  String get profileShowLessForYou =>
+      'آپ کے لیے میں اس اکاؤنٹ کی کم ویڈیوز دکھائیں';
+
+  @override
+  String get profileRestoreForYou =>
+      'آپ کے لیے میں اس اکاؤنٹ کی ویڈیوز پہلے کی طرح دکھائیں';
 
   @override
   String get profileCopyPublicKey => 'عوامی کلید (npub) کاپی کریں';
@@ -2779,7 +2917,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'درستگی کے نشانات بتاتے ہیں کہ کون سے ثبوت موجود ہیں۔ صرف نشان ہونے کا مطلب یہ نہیں کہ ثبوت کی تصدیق ہو چکی ہے۔';
+      'ٹک کا نشان بتاتا ہے کہ ثبوت کا یہ حصہ جانچ میں کامیاب رہا۔';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2799,11 +2937,21 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'کسی جانچ کا نہ ہونا ویڈیو کو جعلی نہیں بناتا۔ اس کا مطلب ہے کہ وہ ثبوت موجود نہیں۔';
+      'ٹک کا نشان نہ ہونے کا مطلب ہے کہ ہم اس حصے کی تصدیق نہیں کر سکے۔ اس کا مطلب یہ نہیں کہ ویڈیو جعلی ہے۔';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return '$url پر مزید جانیں';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: کامیاب';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: تصدیق نہیں ہو سکی';
   }
 
   @override
@@ -4183,6 +4331,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get authContinueWithApple => 'Apple کے ساتھ جاری رکھیں';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
+  String get authContinueWithGoogleOrApple =>
+      'Google یا Apple کے ساتھ جاری رکھیں';
+
+  @override
   String get authContinueWithGoogle => 'Google کے ساتھ جاری رکھیں';
 
   @override
@@ -4236,22 +4391,31 @@ class AppLocalizationsUr extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'بغیر بیک اپ کے Divine استعمال کریں';
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
 
   @override
-  String get authSkipConfirmTitle => 'ایک آخری بات...';
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
 
   @override
-  String get authSkipConfirmKeyCreated =>
-      'آپ داخل ہو گئے! ہم ایک محفوظ کلید بنائیں گے جو آپ کے Divine اکاؤنٹ کو چلائے گی۔';
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
 
   @override
-  String get authSkipConfirmKeyOnly =>
-      'ای میل کے بغیر، آپ کی کلید ہی واحد طریقہ ہے جس سے Divine جانتا ہے کہ یہ اکاؤنٹ آپ کا ہے۔';
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
+  String get authContinueWithEmail => 'ای میل کے ساتھ جاری رکھیں';
+
+  @override
+  String get authSkipConfirmTitle => 'اکاؤنٹ کا بیک اپ نہیں ہے';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'آپ ایپ میں اپنی کلید تک رسائی کر سکتے ہیں، لیکن اگر آپ تکنیکی نہیں ہیں تو ہم تجویز کرتے ہیں کہ ابھی ای میل اور پاس ورڈ شامل کر لیں۔ اس ڈیوائس کے کھونے یا ری سیٹ ہونے پر سائن ان اور اکاؤنٹ بحال کرنا آسان ہو جاتا ہے۔';
+      'اگر یہ ڈیوائس گم ہو جائے یا آپ ایپ یا براؤزر کا ڈیٹا مٹا دیں تو آپ اپنے اکاؤنٹ تک رسائی ہمیشہ کے لیے کھو سکتے ہیں۔';
+
+  @override
+  String get authRecoveryReminder =>
+      'جب تک آپ کو اس ڈیوائس تک رسائی ہے، آپ سیٹنگز میں ای میل اور پاس ورڈ شامل کر سکتے ہیں۔';
 
   @override
   String get authAddEmailPassword => 'ای میل اور پاس ورڈ شامل کریں';
@@ -5309,7 +5473,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'کسی ویڈیو پر آواز استعمال کریں پر ٹیپ کریں تاکہ وہ یہاں محفوظ ہو جائے۔';
+      'کسی ویڈیو کی آواز کھولیں اور اسے یہاں رکھنے کے لیے محفوظ کریں پر ٹیپ کریں۔';
 
   @override
   String get soundsAddSound => 'ساؤنڈ شامل کریں';
@@ -5820,6 +5984,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get supportContactSupport => 'سپورٹ سے رابطہ کریں';
 
   @override
+  String get supportAppealEmailSubject => 'اکاؤنٹ کے فیصلے کے خلاف اپیل';
+
+  @override
+  String get supportAppealEmailBody =>
+      'براہ کرم میرے اکاؤنٹ کے بارے میں فیصلے پر دوبارہ غور کریں۔\n\nمیرا صارف نام (اختیاری)\n\nکیا ہوا';
+
+  @override
   String get supportContactSupportSubtitle =>
       'گفتگو شروع کریں یا پرانے پیغامات دیکھیں';
 
@@ -6157,6 +6328,37 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'دوسروں کو یہ سیریز دیکھنے دیں';
+
+  @override
+  String get seriesSaveVideoAction => 'ایک ویڈیو کے طور پر محفوظ کریں';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'آپ کی تمام اقساط یکے بعد دیگرے، ایک ہی ویڈیو میں۔';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'اس وقت $total میں سے صرف $available اقساط دستیاب ہیں۔ باقی ویڈیو میں شامل نہیں ہوں گی۔';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'اقساط ڈاؤن لوڈ ہو رہی ہیں: $done از $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'آپ کی اقساط جوڑی جا رہی ہیں';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'مکمل ہونے تک Divine کھلا رکھیں۔';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'تمام اقساط ڈاؤن لوڈ نہیں ہو سکیں۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'آپ کی سیریز ایک ویڈیو کے طور پر محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
 
   @override
   String get seriesDeleteAction => 'سیریز حذف کریں';
@@ -7967,6 +8169,13 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'جو ویڈیوز آپ مسودے میں محفوظ کریں گے وہ یہاں نظر آئیں گی';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'ابھی تک کوئی کلپ محفوظ نہیں ہے';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'دوسروں کے جو کلپس آپ محفوظ کریں گے وہ یہاں نظر آئیں گے۔';
 
   @override
   String get libraryNoClipsYetTitle => 'ابھی کوئی کلپ نہیں';
@@ -10559,6 +10768,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'وقت کا آئینہ';
 
   @override
+  String get videoEditorEffectLenticular => 'بدلتی تصویر والا کارڈ';
+
+  @override
   String get videoEditorEffectLongExposure => 'لانگ ایکسپوژر';
 
   @override
@@ -10698,6 +10910,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'گزرتی گاڑی';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'تصویروں کی بارش';
+
+  @override
+  String get videoEditorEffectScratchArt => 'کھرچی ہوئی تصویر';
+
+  @override
+  String get videoEditorEffectVinyl => 'گراموفون ریکارڈ';
+
+  @override
+  String get videoEditorEffectSandstorm => 'ریت کا طوفان';
 
   @override
   String get videoEditorEffectSnow => 'برف';
@@ -11003,6 +11227,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'پسندیدہ';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'اس ویڈیو میں';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'حالیہ';
 
   @override
@@ -11069,6 +11296,24 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShapeZipperTeeth => 'دانتوں کا سائز';
+
+  @override
+  String get videoEditorEffectShapeFogDensity => 'دھند کی کثافت';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'صفائی کی تعداد';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'برف کے گالوں کا سائز';
+
+  @override
+  String get videoEditorEffectShapeCoinSize => 'سکے کا سائز';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'غباروں کا سائز';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'بادلوں کا سائز';
 
   @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
@@ -11156,6 +11401,63 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'جل کر اختتام';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'دھندلا شیشہ';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'شیشے پر دھند';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'برف کا وائپر';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'برف سے ڈھکا';
+
+  @override
+  String get videoEditorEffectDayNight => 'دن اور رات';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'چار موسم';
+
+  @override
+  String get videoEditorEffectCube => 'مکعب';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'جلتی حرکت';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'ایموجی موزائیک';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'ریت پر تصویر';
+
+  @override
+  String get videoEditorEffectSnowCover => 'برف کی چادر';
+
+  @override
+  String get videoEditorEffectSparkler => 'پھلجھڑی';
+
+  @override
+  String get videoEditorEffectGhosts => 'بھوت';
+
+  @override
+  String get videoEditorEffectScratchOff => 'کھرچ کر کھولیں';
+
+  @override
+  String get videoEditorEffectScratchCard => 'اسکریچ کارڈ';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'اڑتے غبارے';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'غباروں کی دیوار';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'بادل چھٹنا';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'بادل چھانا';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -11535,6 +11837,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectSettingShape => 'شکل';
 
   @override
+  String get videoEditorEffectSettingLoop => 'لامحدود';
+
+  @override
   String get videoEditorEffectSettingEmoji => 'ایموجی';
 
   @override
@@ -11873,8 +12178,34 @@ class AppLocalizationsUr extends AppLocalizations {
       'جو ٹیکسٹ پہلے سے یہ اسٹائل استعمال کر رہا ہے اس کا لُک برقرار رہے گا۔';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'محفوظ ایفیکٹ اسٹائلز';
+  String get videoEditorEffectStylesTitle => 'ایفیکٹ اسٹائلز';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'تیار';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'گھریلو ویڈیو';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'خاموش فلم';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'دن کا خواب';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'گرمیوں کی شام';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'کلب نائٹ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'نیون بارش';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'آسیب زدہ رات';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'کامک ایکشن';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -12292,6 +12623,30 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'سنسر شدہ';
 
   @override
+  String get videoEditorTextLookClouds => 'بادل';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'حروف کی ٹائلیں';
+
+  @override
+  String get videoEditorTextLookSparkler => 'پھلجھڑی';
+
+  @override
+  String get videoEditorTextLookContourLines => 'کنٹور لائنیں';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'سلاٹ مشین';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'پاپ کارن';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'بگولا';
+
+  @override
+  String get videoEditorTextLookParachutes => 'پیراشوٹ';
+
+  @override
   String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
 
   @override
@@ -12420,6 +12775,24 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorFontCategoryOtherScripts => 'دیگر رسم الخط';
+
+  @override
+  String get videoEditorStickerCategoryParty => 'پارٹی اور موسیقی';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'ہاتھ اور چہرے';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'ریٹرو اور ٹیک';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'کھیل اور سفر';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'سائن بورڈز';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'روزمرہ اور خوبصورتی';
 
   @override
   String get videoEditorNoStickersFound => 'کوئی اسٹیکر نہیں ملا';
@@ -13277,7 +13650,42 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'پچ';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'پس منظر کا شور کم کریں';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'بالکل ویسی جیسی ریکارڈ ہوئی';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'اونچی اور باریک';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'بھاری اور زوردار';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'سپاٹ اور دھاتی';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => 'بار بار لوٹ کر آتی ہے';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'جیسے بڑے ہال میں گونجے';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'پتلی، جیسے پرانے فون پر';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'تیز اور کھرکھراتی';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'دبی ہوئی اور لہراتی';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'آہستہ، بھاری اور خوابناک';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'کم شور';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>
@@ -13412,6 +13820,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'مکعب';
+
+  @override
+  String get videoEditorTransitionInk => 'سیاہی';
+
+  @override
+  String get videoEditorTransitionGlass => 'ٹوٹا شیشہ';
+
+  @override
+  String get videoEditorTransitionWave => 'پانی کی لہر';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>
@@ -13597,6 +14014,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'اسکیل آغاز';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'زوم';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'لوپ';
 
   @override
@@ -13733,10 +14153,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'خطاطی ٹول';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'ٹائم لائن دکھائیں';
+  String get videoEditorTimelineLabel => 'ٹائم لائن';
 
   @override
-  String get videoEditorHideTimelineSemanticLabel => 'ٹائم لائن چھپائیں';
+  String get videoEditorVideoLabel => 'ویڈیو';
 
   @override
   String get videoEditorFeedPreviewContent =>
@@ -14726,6 +15146,19 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ناظرین';
+
+  @override
+  String get videoAudienceEveryone => 'سب';
+
+  @override
+  String get videoAudienceOnlyMe => 'صرف میں';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'صرف اس آلے پر مسودوں میں محفوظ ہوتا ہے۔ پوسٹ کرنے کے لیے سب منتخب کریں۔';
+
+  @override
   String get videoMetadataTitleLabel => 'عنوان';
 
   @override
@@ -15134,6 +15567,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get badgeDetailMadeBy => 'بنانے والا';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'نمایاں لمحات کی سیریز دیکھیں';
+
+  @override
   String get badgeDetailRecipientsTitle => 'دیا گیا';
 
   @override
@@ -15224,6 +15660,16 @@ class AppLocalizationsUr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'آئندہ بیج قبول کرنے والوں کو بلاک کریں';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'آپ کی واپسی پر یہ آلہ نئے بیج قبول کرنے والوں کو دیکھتا ہے۔ بلاک تمام آلات پر ہم آہنگ ہوتے ہیں۔ حفاظت میں یہ اختیار بند کرنے سے موجودہ بلاک برقرار رہتے ہیں۔';
+
+  @override
+  String get badgeAutoBlockEnabled => 'اس بیج کے لیے خودکار بلاک فعال ہے۔';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -16723,6 +17169,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'پلان منسوخ کیے جانے تک دکھائی گئی قیمت پر خودکار طور پر تجدید ہوتے رہتے ہیں۔ آپ اگلی تجدید سے کم از کم 24 گھنٹے پہلے کسی بھی وقت Google Play کی سبسکرپشن سیٹنگز میں منسوخ کر سکتے ہیں۔';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Divine سپورٹر کی رکنیت میں Divine Confirmation شامل ہے۔ سپورٹر بننے کے بعد App Store کی ترتیبات میں اپنی الگ Divine Confirmation سبسکرپشن منسوخ کریں تاکہ آپ کو دونوں کی ادائیگی نہ کرنی پڑے۔';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Divine سپورٹر کی رکنیت میں Divine Confirmation شامل ہے۔ سپورٹر بننے کے بعد Google Play کی ترتیبات میں اپنی الگ Divine Confirmation سبسکرپشن منسوخ کریں تاکہ آپ کو دونوں کی ادائیگی نہ کرنی پڑے۔';
+
+  @override
   String get supporterDismissError => 'خرابی ہٹائیں';
 
   @override
@@ -16909,6 +17363,32 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get connectedAccountsTitle => 'Connected accounts';
+
+  @override
+  String get connectedShareDetail =>
+      'Share your videos for free. No subscription or verified profile link required.';
+
+  @override
+  String get connectedVerifyDetail =>
+      'Show which profiles you own with Divine Confirmation or a free proof post where supported.';
+
+  @override
+  String get connectedLoginTitle => 'Manage Divine sign-in';
+
+  @override
+  String get connectedLoginDetail =>
+      'Review sign-in and recovery options in your browser.';
+
+  @override
+  String get connectedSignInUnavailable =>
+      'Sign-in is unavailable here. Try again in a supported browser.';
+
+  @override
+  String get connectedProfessionalOnly =>
+      'Use an Instagram creator or business account.';
+
+  @override
   String get verifyTitle => 'تصدیق شدہ اکاؤنٹس';
 
   @override
@@ -16959,13 +17439,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'اپنے پروفائل پر تصدیق کا نشان حاصل کریں جو آپ کے منسلک اکاؤنٹس دکھاتا ہے۔ اپنے اکاؤنٹس میں سائن ان کرکے انہیں منسلک کریں۔';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'کیا شامل ہے؟';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'آپ کے پروفائل پر تصدیق کا نشان';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'سائن ان کرکے اکاؤنٹس منسلک کرنا';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17008,6 +17493,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
 
   @override
+  String get verifyConfirmationUnfinishedPurchase =>
+      'Already paid for Divine Confirmation? Tap Restore purchases to finish setting it up.';
+
+  @override
   String get verifyConfirmationStoreOnly =>
       'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
 
@@ -17019,7 +17508,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Divine Confirmation حاصل کریں';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';
@@ -17126,6 +17615,23 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'اپنا npub اپنے اکاؤنٹ پر پوسٹ کریں، پھر اس پوسٹ کا لنک یہاں چسپاں کریں۔';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'آپ کا npub';
@@ -17683,7 +18189,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17697,7 +18203,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';
@@ -18608,6 +19114,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'اب ہم آہنگ کریں';
+
+  @override
+  String get listRelayBlocked =>
+      'ریلے نے یہ تبدیلی مسترد کر دی۔ آپ کی ترامیم اس ڈیوائس پر محفوظ ہیں۔';
 
   @override
   String get listConflictNotice =>
@@ -20315,4 +20825,30 @@ class AppLocalizationsUr extends AppLocalizations {
   ) {
     return '$first، $second اور $count مزید فالو کرتے ہیں';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'تصدیق شدہ پروفائل';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'دیکھیں کہ اس پروفائل کی تصدیق کیسے ہوئی';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'اس پروفائل نے نیچے دیے گئے اکاؤنٹس کے کنٹرول کی تصدیق کی ہے۔';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation منسلک اکاؤنٹس کے کنٹرول کی تصدیق کرتا ہے، قانونی شناخت کی نہیں۔';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity کے لیے $platform پروفائل کھولیں';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'منسلک اکاؤنٹس';
 }

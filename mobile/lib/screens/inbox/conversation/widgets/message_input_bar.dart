@@ -11,6 +11,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/composer_edit_range.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/composer_emoji_panel.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -788,8 +789,8 @@ class _MessageInputBarState extends State<MessageInputBar>
   /// the platform's undo / redo stack tracks the change.
   void _wrapSelection(EditableTextState state, String delimiter) {
     final value = state.textEditingValue;
-    final selection = value.selection;
-    if (!selection.isValid || selection.isCollapsed) return;
+    final selection = composerEditRange(value);
+    if (selection.isCollapsed) return;
 
     final text = value.text;
     final start = selection.start;

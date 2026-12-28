@@ -56,7 +56,11 @@ Future<String?> emojiPictureOf(String emoji) async {
 /// [emoji] drawn at [_fontSize] on one line, with [_padding] around it.
 Future<ui.Image> _draw(String emoji) {
   final builder = ui.ParagraphBuilder(
-    ui.ParagraphStyle(fontFamily: _emojiFont, fontSize: _fontSize, height: 1),
+    ui.ParagraphStyle(
+      fontFamily: emojiFontFamily,
+      fontSize: _fontSize,
+      height: 1,
+    ),
   )..addText(emoji);
   final paragraph = builder.build()
     ..layout(const ui.ParagraphConstraints(width: double.infinity));
@@ -73,7 +77,7 @@ Future<ui.Image> _draw(String emoji) {
 
 /// The emoji font the phone draws emoji in; the engine falls back to the
 /// system's own emoji font where this one is missing.
-String get _emojiFont => switch (defaultTargetPlatform) {
+String get emojiFontFamily => switch (defaultTargetPlatform) {
   TargetPlatform.iOS || TargetPlatform.macOS => 'Apple Color Emoji',
   TargetPlatform.windows => 'Segoe UI Emoji',
   _ => 'Noto Color Emoji',

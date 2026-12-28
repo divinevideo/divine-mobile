@@ -223,6 +223,7 @@ class ClipSpeedRenderService {
               ],
               shouldOptimizeForNetworkUse: true,
             ),
+            purpose: .speedPreview,
           ),
           taskId: taskId,
           cancelTask: VideoEditorRenderService.cancelTask,

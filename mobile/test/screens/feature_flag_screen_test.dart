@@ -261,9 +261,9 @@ void main() {
 
     testWidgets('should show override indicators', (tester) async {
       // Set up one flag as having user override
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -285,10 +285,10 @@ void main() {
       await service.initialize();
       await tester.pumpAndSettle();
 
-      // Find the switch for blueskyPublishing specifically
+      // Find the switch for accountSwitching specifically
       final flagSwitch = find.descendant(
         of: find.ancestor(
-          of: find.text('Bluesky Publishing'),
+          of: find.text('Account Switching'),
           matching: find.byType(DivineSwitchTile),
         ),
         matching: find.byType(Switch),

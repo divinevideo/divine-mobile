@@ -434,6 +434,11 @@ class OAuthSessionCoordinator {
         storedSession.userPubkey != expectedOwnerPubkey) {
       return null;
     }
+    // This read waits for a refresh already running, so it can return the
+    // session that refresh just stored. Refreshing again would spend its token.
+    if (storedSession != null && storedSession.hasRpcAccess) {
+      return storedSession.accessToken;
+    }
 
     final refreshed = await refreshSession(
       expectedOwnerPubkey: expectedOwnerPubkey,

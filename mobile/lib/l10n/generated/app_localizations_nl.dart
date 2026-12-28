@@ -10,6 +10,136 @@ class AppLocalizationsNl extends AppLocalizations {
   AppLocalizationsNl([String locale = 'nl']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Nieuwe maker';
+
+  @override
+  String get crosspostingUnavailable =>
+      'Crossposting is unavailable right now.';
+
+  @override
+  String crosspostYouTubeChannel(String channel) {
+    return 'Choose who can see this video on $channel';
+  }
+
+  @override
+  String get crosspostPrivate => 'Private';
+
+  @override
+  String get crosspostUnlisted => 'Unlisted';
+
+  @override
+  String get crosspostPublic => 'Public';
+
+  @override
+  String get crosspostAudienceMismatch =>
+      'This upload may use an earlier audience. Check visibility in YouTube before sharing.';
+
+  @override
+  String get crosspostReviewAgain =>
+      'Your account or sharing options changed. Open Crosspost again to review them.';
+
+  @override
+  String get crosspostUnknownResult =>
+      'Check your account before trying again. This video may already be posted.';
+
+  @override
+  String get crosspostProviderBilling =>
+      'Posting is paused until Divine resolves a billing issue.';
+
+  @override
+  String get tiktokReview => 'Review TikTok post';
+
+  @override
+  String get tiktokPreviewError =>
+      'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.';
+
+  @override
+  String get tiktokCaption => 'Caption';
+
+  @override
+  String get tiktokVisibility => 'Who can view this video?';
+
+  @override
+  String get tiktokEveryone => 'Everyone';
+
+  @override
+  String get tiktokFriends => 'Friends';
+
+  @override
+  String get tiktokFollowers => 'Followers';
+
+  @override
+  String get tiktokOnlyMe => 'Only me';
+
+  @override
+  String get tiktokComments => 'Allow comments';
+
+  @override
+  String get tiktokDuet => 'Allow Duet';
+
+  @override
+  String get tiktokStitch => 'Allow Stitch';
+
+  @override
+  String get tiktokCommercial => 'Disclose commercial content';
+
+  @override
+  String get tiktokDisclosure =>
+      'Choose whether you’re promoting your own brand, another brand, or both.';
+
+  @override
+  String get tiktokOwnBrand => 'Your brand';
+
+  @override
+  String get tiktokOtherBrand => 'Branded content';
+
+  @override
+  String get tiktokPromotion =>
+      'Your video will be labeled “Promotional content”.';
+
+  @override
+  String get tiktokPartnership =>
+      'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.';
+
+  @override
+  String get tiktokBrandedVisibility =>
+      'Branded content can only be shared with Everyone or Friends.';
+
+  @override
+  String get tiktokProcessing =>
+      'Posting started. TikTok may take a few minutes to process your video and show it on your profile.';
+
+  @override
+  String get tiktokMusic => 'Music Usage Confirmation';
+
+  @override
+  String get tiktokPolicy => 'Branded Content Policy';
+
+  @override
+  String get tiktokAgree =>
+      'By posting, I agree to TikTok’s Music Usage Confirmation.';
+
+  @override
+  String get tiktokAgreeBranded =>
+      'By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.';
+
+  @override
+  String get tiktokSave => 'Save caption on this device';
+
+  @override
+  String get tiktokDiscard => 'Discard saved caption';
+
+  @override
+  String get tiktokSaved =>
+      'Caption saved. Review your settings again before posting.';
+
+  @override
+  String get tiktokPost => 'Post to TikTok';
+
+  @override
+  String get tiktokPostOthers => 'Post to all selected accounts';
+
+  @override
   String dmNotificationSwitchAccountPrompt(String account) {
     return 'Overschakelen naar $account om dit bericht te openen?';
   }
@@ -572,6 +702,14 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get profileShareFailed =>
       'Profiel delen mislukt. Probeer het opnieuw.';
+
+  @override
+  String get profileShowLessForYou =>
+      'Minder van dit account tonen in Voor jou';
+
+  @override
+  String get profileRestoreForYou =>
+      'Dit account weer normaal tonen in Voor jou';
 
   @override
   String get profileCopyPublicKey => 'Publieke sleutel kopiëren (npub)';
@@ -2797,7 +2935,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'De vinkjes geven aan welke bewijzen beschikbaar zijn. Een vinkje op zich betekent niet dat het bewijs is geverifieerd.';
+      'Een vinkje betekent dat dit deel van het bewijs de controle heeft doorstaan.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2817,11 +2955,21 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Een ontbrekende controle maakt een video niet nep. Het betekent dat dat bewijs ontbreekt.';
+      'Ontbreekt er een vinkje? Dan konden we dat deel niet bevestigen. Dat betekent niet dat de video nep is.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Meer weten op $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: controle geslaagd';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: niet bevestigd';
   }
 
   @override
@@ -4199,6 +4347,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get authContinueWithApple => 'Doorgaan met Apple';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
+  String get authContinueWithGoogleOrApple => 'Doorgaan met Google of Apple';
+
+  @override
   String get authContinueWithGoogle => 'Doorgaan met Google';
 
   @override
@@ -4252,22 +4406,31 @@ class AppLocalizationsNl extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Divine gebruiken zonder back-up';
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
 
   @override
-  String get authSkipConfirmTitle => 'Nog één ding...';
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
 
   @override
-  String get authSkipConfirmKeyCreated =>
-      'Je zit erin! We maken een veilige sleutel die je Divine-account aandrijft.';
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
 
   @override
-  String get authSkipConfirmKeyOnly =>
-      'Zonder e-mail is je sleutel de enige manier waarop Divine weet dat dit account van jou is.';
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
+  String get authContinueWithEmail => 'Doorgaan met e-mail';
+
+  @override
+  String get authSkipConfirmTitle => 'Account zonder back-up';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Je kunt je sleutel in de app openen, maar als je niet technisch bent raden we aan nu een e-mail en wachtwoord toe te voegen. Het maakt inloggen en je account herstellen makkelijker als je dit apparaat kwijtraakt of reset.';
+      'Als je dit apparaat kwijtraakt of je app- of browsergegevens wist, kun je voorgoed de toegang tot je account verliezen.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Zolang je toegang hebt tot dit apparaat, kun je in de instellingen een e-mailadres en wachtwoord toevoegen.';
 
   @override
   String get authAddEmailPassword => 'E-mail & wachtwoord toevoegen';
@@ -5321,7 +5484,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Tik op Sound gebruiken in een video om die hier op te slaan.';
+      'Open het geluid van een video en tik op Opslaan om het hier te bewaren.';
 
   @override
   String get soundsAddSound => 'Sound toevoegen';
@@ -5833,6 +5996,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get supportContactSupport => 'Contact met support';
 
   @override
+  String get supportAppealEmailSubject => 'Bezwaar tegen accountbesluit';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Willen jullie de beslissing over mijn account herzien?\n\nMijn gebruikersnaam (optioneel)\n\nWat er is gebeurd';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Start een gesprek of bekijk eerdere berichten';
 
@@ -6179,6 +6349,37 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'Laat anderen deze serie zien';
+
+  @override
+  String get seriesSaveVideoAction => 'Opslaan als één video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Al je afleveringen achter elkaar, in één video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Er zijn nu maar $available van de $total afleveringen beschikbaar. De andere komen niet in de video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Afleveringen downloaden: $done van $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Je afleveringen worden samengevoegd';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Houd Divine open tot het klaar is.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Niet alle afleveringen konden worden gedownload. Controleer je verbinding en probeer het opnieuw.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Je serie als één video opslaan is mislukt. Probeer het opnieuw.';
 
   @override
   String get seriesDeleteAction => 'Serie verwijderen';
@@ -8001,6 +8202,13 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Video\'\'s die je als concept opslaat, verschijnen hier';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Nog geen opgeslagen clips';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Clips van anderen die je opslaat, verschijnen hier.';
 
   @override
   String get libraryNoClipsYetTitle => 'Nog geen clips';
@@ -10609,6 +10817,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Tijdspiegel';
 
   @override
+  String get videoEditorEffectLenticular => 'Kantelkaart';
+
+  @override
   String get videoEditorEffectLongExposure => 'Lange sluitertijd';
 
   @override
@@ -10748,6 +10959,18 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Passerende auto';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Fotoregen';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Kraskunst';
+
+  @override
+  String get videoEditorEffectVinyl => 'Vinylplaat';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Zandstorm';
 
   @override
   String get videoEditorEffectSnow => 'Sneeuw';
@@ -11053,6 +11276,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favorieten';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'In deze video';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Recent';
 
   @override
@@ -11118,6 +11344,24 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectShapeZipperTeeth => 'Grootte van de tandjes';
+
+  @override
+  String get videoEditorEffectShapeFogDensity => 'Dichtheid van de wasem';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Aantal wisbewegingen';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Grootte van de vlokken';
+
+  @override
+  String get videoEditorEffectShapeCoinSize => 'Grootte van de munt';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Grootte van de ballonnen';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Grootte van de wolken';
 
   @override
   String get videoEditorEffectFadeIn => 'Infaden';
@@ -11205,6 +11449,63 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Uitbranden';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Beslagen ruit';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Ruit beslaat';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Ruitenwisser';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Ingesneeuwd';
+
+  @override
+  String get videoEditorEffectDayNight => 'Dag en nacht';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Vier seizoenen';
+
+  @override
+  String get videoEditorEffectCube => 'Kubus';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Brandende beweging';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Emoji-mozaïek';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Zandtekening';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Sneeuwdek';
+
+  @override
+  String get videoEditorEffectSparkler => 'Sterretje';
+
+  @override
+  String get videoEditorEffectGhosts => 'Spoken';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Openkrassen';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Kraslot';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Ballonnen weg';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Ballonnenmuur';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Wolken open';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Wolken dicht';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';
@@ -11583,6 +11884,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectSettingShape => 'Vorm';
 
   @override
+  String get videoEditorEffectSettingLoop => 'Oneindig';
+
+  @override
   String get videoEditorEffectSettingEmoji => 'Emoji';
 
   @override
@@ -11927,8 +12231,34 @@ class AppLocalizationsNl extends AppLocalizations {
       'Tekst die deze stijl al gebruikt, houdt zijn look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Opgeslagen effectstijlen';
+  String get videoEditorEffectStylesTitle => 'Effectstijlen';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Kant-en-klaar';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Homevideo';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Stomme film';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Dagdroom';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Zomeravond';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Clubnacht';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neonregen';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Spookuur';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Stripactie';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -12348,6 +12678,30 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Zwartgelakt';
 
   @override
+  String get videoEditorTextLookClouds => 'Wolken';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Letterblokjes';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Sterretje';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Hoogtelijnen';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Gokkast';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Popcorn';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Wervelwind';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Parachutes';
+
+  @override
   String get videoEditorTextLookStrength => 'Effectsterkte';
 
   @override
@@ -12476,6 +12830,24 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorFontCategoryOtherScripts => 'Andere schriften';
+
+  @override
+  String get videoEditorStickerCategoryParty => 'Feest en muziek';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Handen en gezichten';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro en tech';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Sport en reizen';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Borden';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Dagelijks en beauty';
 
   @override
   String get videoEditorNoStickersFound => 'Geen stickers gevonden';
@@ -13334,8 +13706,42 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Toonhoogte';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction =>
-      'Achtergrondgeluid verminderen';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Precies zoals opgenomen';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Hoog en piepend';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Laag en machtig';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Vlak en metaalachtig';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Kaatst steeds weer terug';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Galmt na als in een grote zaal';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Dun, als door een oude telefoon';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Hard en krassend';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'Dof en golvend';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Traag, laag en dromerig';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Minder ruis';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>
@@ -13469,6 +13875,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kubus';
+
+  @override
+  String get videoEditorTransitionInk => 'Inkt';
+
+  @override
+  String get videoEditorTransitionGlass => 'Gebroken glas';
+
+  @override
+  String get videoEditorTransitionWave => 'Watergolf';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Overgang bewerken';
@@ -13652,6 +14067,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Schalen vanaf';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Lus';
 
   @override
@@ -13791,10 +14209,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Kalligrafiegereedschap';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Tijdlijn tonen';
+  String get videoEditorTimelineLabel => 'Tijdlijn';
 
   @override
-  String get videoEditorHideTimelineSemanticLabel => 'Tijdlijn verbergen';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>
@@ -14787,6 +15205,19 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Publiek';
+
+  @override
+  String get videoAudienceEveryone => 'Iedereen';
+
+  @override
+  String get videoAudienceOnlyMe => 'Alleen ik';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Wordt alleen op dit apparaat opgeslagen in Concepten. Kies Iedereen om te plaatsen.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override
@@ -15198,6 +15629,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get badgeDetailMadeBy => 'Gemaakt door';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Bekijk de hoogtepuntenserie';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Uitgereikt aan';
 
   @override
@@ -15290,6 +15724,17 @@ class AppLocalizationsNl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Nieuwe houders blokkeren';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Dit apparaat controleert bij terugkomst wie de badge heeft geaccepteerd. Blokkades worden gesynchroniseerd tussen apparaten. Als je dit uitschakelt bij Veiligheid, blijven bestaande blokkades staan.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatisch blokkeren staat aan voor deze badge.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -16813,6 +17258,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Abonnementen worden automatisch verlengd tegen de getoonde prijs totdat je opzegt. Je kunt altijd opzeggen via je abonnementsinstellingen in Google Play, minstens 24 uur voor de volgende verlenging.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Bij je Supporter-abonnement zit Divine Confirmation inbegrepen. Zeg na je overstap naar Supporter je aparte abonnement op Divine Confirmation op in de instellingen van App Store, zodat je niet voor beide betaalt.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Bij je Supporter-abonnement zit Divine Confirmation inbegrepen. Zeg na je overstap naar Supporter je aparte abonnement op Divine Confirmation op in de instellingen van Google Play, zodat je niet voor beide betaalt.';
+
+  @override
   String get supporterDismissError => 'Fout negeren';
 
   @override
@@ -16998,6 +17451,32 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get connectedAccountsTitle => 'Connected accounts';
+
+  @override
+  String get connectedShareDetail =>
+      'Share your videos for free. No subscription or verified profile link required.';
+
+  @override
+  String get connectedVerifyDetail =>
+      'Show which profiles you own with Divine Confirmation or a free proof post where supported.';
+
+  @override
+  String get connectedLoginTitle => 'Manage Divine sign-in';
+
+  @override
+  String get connectedLoginDetail =>
+      'Review sign-in and recovery options in your browser.';
+
+  @override
+  String get connectedSignInUnavailable =>
+      'Sign-in is unavailable here. Try again in a supported browser.';
+
+  @override
+  String get connectedProfessionalOnly =>
+      'Use an Instagram creator or business account.';
+
+  @override
   String get verifyTitle => 'Geverifieerde accounts';
 
   @override
@@ -17047,13 +17526,18 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Krijg een bevestigingsvinkje op je profiel dat je gekoppelde accounts laat zien. Koppel accounts door erop in te loggen.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Wat je krijgt';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'Bevestigingsvinkje op je profiel';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'Accounts koppelen door in te loggen';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17096,6 +17580,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
 
   @override
+  String get verifyConfirmationUnfinishedPurchase =>
+      'Already paid for Divine Confirmation? Tap Restore purchases to finish setting it up.';
+
+  @override
   String get verifyConfirmationStoreOnly =>
       'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
 
@@ -17107,7 +17595,7 @@ class AppLocalizationsNl extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Neem Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';
@@ -17214,6 +17702,23 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'Post je npub op je account en plak daarna de link naar die post.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'Je npub';
@@ -17775,7 +18280,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17789,7 +18294,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';
@@ -18704,6 +19209,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Nu synchroniseren';
+
+  @override
+  String get listRelayBlocked =>
+      'De relay heeft deze wijziging geweigerd. Je wijzigingen zijn op dit apparaat opgeslagen.';
 
   @override
   String get listConflictNotice =>
@@ -20417,4 +20926,30 @@ class AppLocalizationsNl extends AppLocalizations {
   ) {
     return 'Gevolgd door $first, $second en nog $count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Bevestigd profiel';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Bekijk hoe dit profiel is bevestigd';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Dit profiel heeft de controle over de onderstaande accounts bevestigd.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation bevestigt controle over gekoppelde accounts, niet de wettelijke identiteit.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Open $platform-profiel voor $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Gekoppelde accounts';
 }

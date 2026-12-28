@@ -33,9 +33,12 @@ void main() {
       int kind = NIP71VideoKinds.addressableShortVideo,
       bool attributed = true,
       String? proof,
+      List<List<String>> more = const [],
     }) => Event(owner, kind, [
       ['d', _stableId],
       ['title', 'Plants'],
+      ['allow_audio_reuse', 'true'],
+      ...more,
       if (proof != null) ['proofmode', proof],
       if (attributed) Nip89ClientTag.tag,
     ], 'Plants')..sig = 'cached-signature';
@@ -52,6 +55,27 @@ void main() {
       nostrEventId: nostrEventId,
     );
 
+    Future<Event?> retry(
+      Event cached, {
+      int videoKind = NIP71VideoKinds.addressableShortVideo,
+      List<List<String>> more = const [],
+      String content = 'Plants',
+      bool allowAudioReuse = true,
+      bool soundCreditChanged = false,
+    }) => reusableRetryEvent(
+      upload: upload(nostrEventId: cached.id),
+      cached: cached,
+      videoKind: videoKind,
+      tags: [
+        ['d', _stableId],
+        ['title', 'Plants'],
+        ...more,
+      ],
+      content: content,
+      allowAudioReuse: allowAudioReuse,
+      soundCreditChanged: soundCreditChanged,
+    );
+
     List<String> publisherLogs() => [
       for (final entry in logs.getRecentLogs())
         if (entry.name == 'VideoEventPublisher') entry.message,
@@ -62,7 +86,10 @@ void main() {
         upload: upload(),
         cached: null,
         videoKind: NIP71VideoKinds.addressableShortVideo,
-        contentWarning: null,
+        tags: const [],
+        content: 'Plants',
+        allowAudioReuse: true,
+        soundCreditChanged: false,
       );
 
       expect(reused, isNull);
@@ -76,7 +103,10 @@ void main() {
         upload: upload(nostrEventId: missingId),
         cached: null,
         videoKind: NIP71VideoKinds.addressableShortVideo,
-        contentWarning: null,
+        tags: const [],
+        content: 'Plants',
+        allowAudioReuse: true,
+        soundCreditChanged: false,
       );
 
       expect(reused, isNull);
@@ -88,12 +118,7 @@ void main() {
     test('reuses a matching event and records the reuse', () async {
       final cached = signed();
 
-      final reused = await reusableRetryEvent(
-        upload: upload(nostrEventId: cached.id),
-        cached: cached,
-        videoKind: NIP71VideoKinds.addressableShortVideo,
-        contentWarning: null,
-      );
+      final reused = await retry(cached);
 
       expect(reused, same(cached));
       expect(publisherLogs(), [
@@ -104,12 +129,7 @@ void main() {
     test('reuses an event whose proof holds no PGP signature', () async {
       final cached = signed(proof: '{"videoHash":"abc123"}');
 
-      final reused = await reusableRetryEvent(
-        upload: upload(nostrEventId: cached.id),
-        cached: cached,
-        videoKind: NIP71VideoKinds.addressableShortVideo,
-        contentWarning: null,
-      );
+      final reused = await retry(cached);
 
       expect(reused, same(cached));
     });
@@ -120,12 +140,7 @@ void main() {
         proof: '{"videoHash":"abc123","pgpSignature":"signature"}',
       );
 
-      final reused = await reusableRetryEvent(
-        upload: upload(nostrEventId: cached.id),
-        cached: cached,
-        videoKind: NIP71VideoKinds.addressableShortVideo,
-        contentWarning: null,
-      );
+      final reused = await retry(cached);
 
       expect(reused, isNull);
       expect(
@@ -134,15 +149,125 @@ void main() {
       );
     });
 
+    test('reuses an event whose app-stamped tags differ', () async {
+      final cached = signed(
+        proof: '{"videoHash":"abc123"}',
+        more: const [
+          ['imeta', 'url https://cdn.example.com/video.mp4', 'size 10'],
+          ['published_at', '1700000000'],
+          ['version', '1.0.0'],
+        ],
+      );
+
+      final reused = await retry(
+        cached,
+        more: const [
+          ['imeta', 'url https://cdn.example.com/video.mp4', 'size 11'],
+          ['published_at', '1700000100'],
+          ['version', '1.0.1'],
+        ],
+      );
+
+      expect(reused, same(cached));
+    });
+
+    test('reuses an event whose sound, poll and RSVP were published with '
+        'it', () async {
+      final cached = signed(
+        more: [
+          ['e', 'a' * 64, 'wss://relay.divine.video', 'audio'],
+          ['sticker', 'poll', 'b' * 64, '0.5 0.5 0.6 0.3', '0'],
+          ['sticker', 'rsvp', '31923:$owner:party', '0.5 0.5 0.6 0.3', '0'],
+        ],
+      );
+
+      expect(await retry(cached), same(cached));
+    });
+
+    test('reuses an event that expires as late as a retry minutes later '
+        'asks for', () async {
+      final cached = signed(
+        more: const [
+          ['expiration', '1700086400'],
+        ],
+      );
+
+      final reused = await retry(
+        cached,
+        more: const [
+          ['expiration', '1700088200'],
+        ],
+      );
+
+      expect(reused, same(cached));
+    });
+
+    test('signs afresh when an event would expire hours before a retry the '
+        'next day asks for', () async {
+      final cached = signed(
+        more: const [
+          ['expiration', '1700086400'],
+        ],
+      );
+
+      final reused = await retry(
+        cached,
+        more: const [
+          ['expiration', '1700129600'],
+        ],
+      );
+
+      expect(reused, isNull);
+      expect(publisherLogs().single, contains('its expiration changed'));
+    });
+
+    test('names every detail that changed', () async {
+      final cached = signed(
+        more: const [
+          ['t', 'plants'],
+          ['expiration', '1700086400'],
+        ],
+      );
+
+      final reused = await retry(
+        cached,
+        more: const [
+          ['t', 'garden'],
+          ['expiration', '1700604800'],
+        ],
+        content: 'Garden',
+        allowAudioReuse: false,
+        soundCreditChanged: true,
+      );
+
+      expect(reused, isNull);
+      expect(
+        publisherLogs().single,
+        contains(
+          'its content, allow_audio_reuse, t, expiration, sound credit '
+          'changed',
+        ),
+      );
+    });
+
+    test('signs afresh over a tag it does not know', () async {
+      final cached = signed();
+
+      final reused = await retry(
+        cached,
+        more: const [
+          ['a-later-setting', 'on'],
+        ],
+      );
+
+      expect(reused, isNull);
+      expect(publisherLogs().single, contains('its a-later-setting changed'));
+    });
+
     test('signs afresh when the event was signed as another kind', () async {
       final cached = signed(kind: NIP71VideoKinds.addressableNormalVideo);
 
-      final reused = await reusableRetryEvent(
-        upload: upload(nostrEventId: cached.id),
-        cached: cached,
-        videoKind: NIP71VideoKinds.addressableShortVideo,
-        contentWarning: null,
-      );
+      final reused = await retry(cached);
 
       expect(reused, isNull);
       expect(
@@ -156,58 +281,50 @@ void main() {
       () async {
         final cached = signed(kind: NIP71VideoKinds.addressableNormalVideo);
 
-        final reused = await reusableRetryEvent(
-          upload: upload(nostrEventId: cached.id),
-          cached: cached,
+        final reused = await retry(
+          cached,
           videoKind: NIP71VideoKinds.addressableNormalVideo,
-          contentWarning: 'violence',
+          more: const [
+            ['content-warning', 'violence'],
+          ],
         );
 
         expect(reused, isNull);
         expect(
           publisherLogs().single,
-          contains('content warning changed'),
+          contains('its content-warning changed'),
         );
       },
     );
 
-    test(
-      'signs afresh when a full-length event names another d-tag',
-      () async {
+    for (final (name, author, dTag) in [
+      ('names another d-tag', owner, 'another-video'),
+      ('has another author', testPubkeyFromSeed(2), _stableId),
+    ]) {
+      test('signs afresh when the event $name', () async {
         final cached = Event(
-          owner,
-          NIP71VideoKinds.addressableNormalVideo,
+          author,
+          NIP71VideoKinds.addressableShortVideo,
           [
-            ['d', 'another-video'],
+            ['d', dTag],
             ['title', 'Plants'],
+            ['allow_audio_reuse', 'true'],
             Nip89ClientTag.tag,
           ],
           'Plants',
         )..sig = 'cached-signature';
 
-        final reused = await reusableRetryEvent(
-          upload: upload(nostrEventId: cached.id),
-          cached: cached,
-          videoKind: NIP71VideoKinds.addressableNormalVideo,
-          contentWarning: null,
-        );
-
-        expect(reused, isNull);
+        expect(await retry(cached), isNull);
         expect(publisherLogs().single, contains('another author or d-tag'));
-      },
-    );
+      });
+    }
 
     test(
       'signs afresh when client attribution changed since signing',
       () async {
         final cached = signed(attributed: false);
 
-        final reused = await reusableRetryEvent(
-          upload: upload(nostrEventId: cached.id),
-          cached: cached,
-          videoKind: NIP71VideoKinds.addressableShortVideo,
-          contentWarning: null,
-        );
+        final reused = await retry(cached);
 
         expect(reused, isNull);
         expect(
