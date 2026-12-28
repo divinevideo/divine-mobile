@@ -66,6 +66,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     /// What [loopAudioMix] is rebuilt from; see `handleSetClipVolumes`.
     private var clipVolumeMixSource: ClipVolumeMixSource?
+    private var seriesAnalysis: Task<Void, Never>?
+    private var seriesFadeOuts = Set<Int>()
 
     /// The loaded clips' volumes, one per clip, above 1 when boosted.
     private var loadedClipVolumes: [Float] = []
@@ -139,8 +141,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     /// The local file whose audio is decoded into the loop, with the stretch
     /// of it one lap plays: a local clip's own file, or the download
-    /// [remoteClipLoader] kept of a streamed one. `AVAssetReader` refuses a
-    /// remote asset.
+    /// [remoteClipLoader] kept of a streamed one. The series join check
+    /// reads short ranges of the composition separately.
     private var clipLoopSource: ClipAudioLoop.Source?
 
     /// Where the first lap starts on the item when the clip was cut to its
@@ -626,6 +628,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         resumesSeekOnForeground = false
         playbackLifecycle.forgetResume()
         armSetClipsTimeout()
+        seriesAnalysis?.cancel()
+        seriesAnalysis = nil
         setClipsGeneration += 1
         let callGeneration = setClipsGeneration
         let pilotProvider = clipsRaw.compactMap { clip in
@@ -674,6 +678,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 let offsets = built.offsets
                 let durations = built.durations
                 self.loopAudioMix = playerItem.audioMix
+                self.seriesFadeOuts.removeAll()
                 self.clipVolumeMixSource = built.volumeMixSource
                 self.loadedClipVolumes = built.clipVolumes
                 self.loadedClipEqualizers = built.clipEqualizers
@@ -712,6 +717,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 self.bufferProfile.configure(playerItem)
                 self.installedGeneration = callGeneration
                 self.templateItem = playerItem
+                // Whole published clips opt into common-track trimming. An
+                // editor timeline has its own cuts and must keep them.
+                if offsets.count > 1,
+                    clipsRaw.allSatisfy({ ($0["trimToCommonTrackEnd"] as? Bool) == true }),
+                    case let .composition(_, lengths) = built.volumeMixSource
+                {
+                    self.analyzeSeriesJoins(playerItem.asset, durations: lengths, generation: callGeneration)
+                }
                 self.currentPlaybackPilotProvider = pilotProvider
 
                 let requestedStartPositionMs = (args["startPositionMs"] as? NSNumber)?.int64Value
@@ -1354,8 +1367,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // global volume.
         //
         // The video's two outer edges also fade, because AVPlayerLooper joins
-        // them directly on every loop restart (#6468). Everything between keeps
-        // its flat gain — only the join is audible, not the cuts inside it.
+        // them directly on every loop restart (#6468). Interior cuts stay
+        // flat unless analyzeSeriesJoins finds a hard stop into silence.
         //
         // The fade is folded into the gain it starts and ends at rather than
         // layered over it. Ramps may not overlap: AVFoundation rejects a ramp
@@ -1396,14 +1409,16 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private static func clipVolumeMix(
         tracks: [AVAssetTrack],
         scaledDurations: [CMTime],
-        clipVolumes: [Float]
+        clipVolumes: [Float],
+        seriesFadeOuts: Set<Int> = []
     ) -> AVMutableAudioMix {
         let mix = AVMutableAudioMix()
         mix.inputParameters = tracks.map {
             clipVolumeParameters(
                 track: $0,
                 scaledDurations: scaledDurations,
-                clipVolumes: clipVolumes
+                clipVolumes: clipVolumes,
+                seriesFadeOuts: seriesFadeOuts
             )
         }
         return mix
@@ -1414,7 +1429,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private static func clipVolumeParameters(
         track: AVAssetTrack,
         scaledDurations: [CMTime],
-        clipVolumes: [Float]
+        clipVolumes: [Float],
+        seriesFadeOuts: Set<Int>
     ) -> AVMutableAudioMixInputParameters {
         let params = AVMutableAudioMixInputParameters(track: track)
         // Each edge is capped by the clip it sits in, and only by that
@@ -1453,7 +1469,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     timeRange: CMTimeRange(start: t, end: flatStart)
                 )
             }
-            if i == lastIndex, fadeOutTicks > 0 {
+            // Leave room for the decoder to go silent up to 2 ms early.
+            // Skip short clips where a full ramp would overlap the fade in.
+            let seriesEnd = clipEnd - CMTime(value: 2, timescale: 1000)
+            let seriesStart = seriesEnd - CMTime(value: maxFadeTicks, timescale: Self.audioMixTimescale)
+            let fadeSeries = seriesFadeOuts.contains(i) && seriesStart >= flatStart
+            if fadeSeries {
+                flatEnd = seriesStart
+            } else if i == lastIndex, fadeOutTicks > 0 {
                 flatEnd = CMTimeSubtract(clipEnd, fadeOut)
             }
             if CMTimeCompare(flatEnd, flatStart) > 0 {
@@ -1463,7 +1486,13 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     timeRange: CMTimeRange(start: flatStart, end: flatEnd)
                 )
             }
-            if i == lastIndex, fadeOutTicks > 0,
+            if fadeSeries {
+                params.setVolumeRamp(
+                    fromStartVolume: vol,
+                    toEndVolume: 0,
+                    timeRange: CMTimeRange(start: flatEnd, end: seriesEnd)
+                )
+            } else if i == lastIndex, fadeOutTicks > 0,
                 CMTimeCompare(flatEnd, flatStart) >= 0
             {
                 params.setVolumeRamp(
@@ -1481,14 +1510,16 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// `handleSetClipVolumes`.
     private static func clipVolumeMix(
         from source: ClipVolumeMixSource,
-        volumes: [Float]
+        volumes: [Float],
+        seriesFadeOuts: Set<Int>
     ) -> AVAudioMix {
         switch source {
         case let .composition(tracks, scaledDurations):
             return clipVolumeMix(
                 tracks: tracks,
                 scaledDurations: scaledDurations,
-                clipVolumes: volumes
+                clipVolumes: volumes,
+                seriesFadeOuts: seriesFadeOuts
             )
         }
     }
@@ -1628,6 +1659,30 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         result(nil)
     }
 
+    /// Never delay startup for the optional audio reads. Rebuild once
+    /// with the latest volumes, including every copy queued by the looper.
+    private func analyzeSeriesJoins(_ asset: AVAsset, durations: [CMTime], generation: Int) {
+        seriesAnalysis = Task { @MainActor [weak self] in
+            let fades = await SeriesAudioJoins.fadeOuts(in: asset, durations: durations)
+            guard let self, !Task.isCancelled, self.setClipsGeneration == generation,
+                !self.diagnosticDisposed, !fades.isEmpty
+            else { return }
+            self.seriesFadeOuts = fades
+            self.refreshClipVolumeMix()
+        }
+    }
+
+    private func refreshClipVolumeMix() {
+        guard let source = clipVolumeMixSource else { return }
+        let mix = Self.clipVolumeMix(
+            from: source, volumes: loadedClipVolumes, seriesFadeOuts: seriesFadeOuts
+        )
+        loopAudioMix = mix
+        templateItem?.audioMix = mix
+        player?.currentItem?.audioMix = mix
+        prewarmLoopingOutputs()
+    }
+
     /// Replaces the loaded clips' volumes without reloading them, so a volume
     /// control can be followed while it is dragged: the item's mix is rebuilt
     /// with the new volumes and handed to every copy the looper plays. A list
@@ -1642,13 +1697,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         let volumes = raw.map { max($0.floatValue, 0) }
         guard volumes != loadedClipVolumes else { return }
         loadedClipVolumes = volumes
-        if let source = clipVolumeMixSource {
-            let mix = Self.clipVolumeMix(from: source, volumes: volumes)
-            loopAudioMix = mix
-            templateItem?.audioMix = mix
-            player?.currentItem?.audioMix = mix
-            prewarmLoopingOutputs()
-        }
+        refreshClipVolumeMix()
         if clipAudioTakeover != nil { finishClipAudioTakeover() }
         clipAudioLoop?.volume = clipLoopVolume
         if clipAudioLoopShapesVolumes { reshapeClipAudioLoop() }
@@ -1804,6 +1853,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     /// Retire the clip while keeping the player, texture and channels alive.
     private func clearMedia() {
+        seriesAnalysis?.cancel()
+        seriesAnalysis = nil
+        seriesFadeOuts.removeAll()
         setClipsGeneration += 1
         playbackLifecycle.forgetResume()
         resumesSeekOnForeground = false
@@ -3029,6 +3081,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// messenger's own shell-guarded paths.
     func dispose(engineTearingDown: Bool = false) {
         diagnosticDisposed = true
+        seriesAnalysis?.cancel()
         playbackLifecycle.forgetResume()
         invalidatePendingSeek()
         playsWhenLeavingEnd = false
