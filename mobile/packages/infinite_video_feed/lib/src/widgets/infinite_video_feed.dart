@@ -1918,15 +1918,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (_playerWindowGeneration != generation || !mounted) return false;
     }
 
-    // When background disk prefetch is enabled and `nextTarget` is loading
-    // directly from the network (not coalescing onto an already-running
-    // prefetch), let `nextTarget` finish preparing and rendering its first
-    // frame (bounded by preloadGracePeriod) before DiskPrefetcher starts
-    // downloading `index + 2`. That prevents `index + 1` from fighting
-    // `index + 2` for bandwidth so `index + 1` is ready before the next swipe.
-    if (widget.prefetchCount > 0 &&
-        nextTarget != null &&
-        !_prefetchCoalescePromotions.containsKey(nextTarget)) {
+    // Wait through coalescing too. If the prefetch times out, the neighbour
+    // takes over streaming and this window restarts disk prefetch only after
+    // its first frame or the grace period.
+    if (widget.prefetchCount > 0 && nextTarget != null) {
       await _pendingNextInits[nextTarget];
       if (_playerWindowGeneration != generation || !mounted) return false;
       final nextController = _controllers[nextTarget];
@@ -2435,7 +2430,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         // the live player is opening it over the network, cancel the duplicate
         // download immediately so both do not compete for the same bytes.
         if (_prefetcher.activeVideoId == video.id) {
-          _prefetcher.cancelActive();
+          _prefetcher.cancelCycle();
         }
 
         final (openedSource, openedSourceIdx) = await setSourceWithFallbacks(

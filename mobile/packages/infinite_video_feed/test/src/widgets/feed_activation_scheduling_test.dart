@@ -570,6 +570,47 @@ List<VideoEvent> _makeVideos(int count) => List.generate(
 
 void main() {
   group('InfiniteVideoFeed activation scheduling and controller pooling', () {
+    testWidgets('a timed-out coalesce gives the next player priority', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedLink(bandwidthBytesPerSec: 625000);
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: InfiniteVideoFeed(
+            key: key,
+            videos: _makeVideos(5),
+            cache: _SimMediaCache(
+              link: link,
+              videoSizeBytes: 1500000,
+              preCachedKeys: {'vid_0', 'vid_1'},
+            ),
+            prefetchCount: 4,
+          ),
+        ),
+      );
+      await players.advanceMs(500);
+      expect(link.sourcesByVideo['vid_2'], {'prefetch'});
+      key.currentState!.debugActivatePage(1);
+      await players.advanceMs(300);
+      expect(link.sourcesByVideo['vid_2'], {'prefetch'});
+      await players.advanceMs(150);
+      expect(link.sourcesByVideo['vid_2'], {'prefetch', 'player'});
+      expect(link.sourcesByVideo['vid_3'], isNull);
+      await players.advanceMs(500);
+      expect(link.sourcesByVideo['vid_3'], {'prefetch'});
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('replacing the next video stops the old prefetch cycle', (
       tester,
     ) async {
