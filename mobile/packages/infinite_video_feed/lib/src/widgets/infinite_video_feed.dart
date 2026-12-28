@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/foundation.dart'
     show
@@ -484,6 +485,54 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // build() needs synchronous access to it.
   final _controllers = <int, DivineVideoPlayerController>{};
 
+  // Bounded pool of initialized, reset controllers evicted from the live
+  // window during active scrolling. Reusing a warm native player skips
+  // `create` / texture registration / `setLooping` round-trips and lets
+  // ExoPlayer reuse its hardware decoder across consecutive clips without
+  // increasing the peak number of live players. Drained on backgrounding,
+  // codec-heavy surface takeover, feed replacement, and dispose.
+  static const _maxRecycledControllers = 1;
+  final List<DivineVideoPlayerController> _recycledControllers = [];
+  final Map<DivineVideoPlayerController, Future<void>> _pendingReuseResets = {};
+
+  // Indices whose controller has finished `setSource` for its current video.
+  // Prevents `_onPageChanged` from issuing premature duplicate `play()` /
+  // `setVolume()` calls while a preloaded neighbour's `setSource` is still
+  // awaiting network readiness.
+  final _sourceReadyIndices = <int>{};
+
+  // Indices currently streaming directly from the network in a live player.
+  // Passed to [DiskPrefetcher.run] so the background prefetcher never
+  // double-downloads a video a live player is already fetching.
+  final _streamingNetworkIndices = <int>{};
+
+  // Promotion signals for off-screen controllers waiting on an already-running
+  // DiskPrefetcher download of their video. Swiping onto that index completes
+  // its promotion immediately, cancelling the full-file prefetch so the active
+  // player streams progressively with 100% of link bandwidth.
+  final _prefetchCoalescePromotions = <int, Completer<void>>{};
+
+  // Rapid-swipe cadence detector: when the viewer flicks quickly across
+  // multiple videos, defer speculative off-screen network work briefly so the
+  // active video gets exclusive bandwidth and skipped videos waste no bytes.
+  static const _rapidSwipeInterval = Duration(milliseconds: 700);
+  static const _rapidSwipeSettleDelay = Duration(milliseconds: 180);
+  // Maximum time an off-screen next-neighbour controller waits during normal
+  // viewing for an already-in-flight DiskPrefetcher download of its video to
+  // finish before cancelling the full-file prefetch and streaming progressively
+  // instead. When prefetch has already downloaded substantial bytes (≥384 KB),
+  // wait longer so the nearly-finished download completes as a local cache hit
+  // rather than discarding bytes and double-downloading; when it has barely
+  // started, cap the wait tightly so next-video preparation is never delayed.
+  // Swiping onto the slot always cancels the wait immediately via
+  // `_prefetchCoalescePromotions`.
+  static const int _prefetchCoalesceProgressThresholdBytes = 384 * 1024;
+  static const _prefetchCoalesceShortTimeout = Duration(milliseconds: 350);
+  static const _prefetchCoalesceLongTimeout = Duration(milliseconds: 5000);
+  DateTime? _lastPageChangeAt;
+  int _rapidSwipeStreak = 0;
+  final _rapidSwipeSettleTimers = <Timer, Completer<void>>{};
+
   // UI-facing state — drives build(). Stays on the State.
   final _errors = <int>{};
   final _loadingSourceFailures = <int>{};
@@ -679,6 +728,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// [InfiniteVideoFeed.releaseNeighboursWhenInactive]).
   @visibleForTesting
   Set<int> get debugLiveControllerIndices => _controllers.keys.toSet();
+
+  /// Number of warm controllers currently waiting in the recycle pool.
+  @visibleForTesting
+  int get debugRecycledControllerCount => _recycledControllers.length;
 
   /// Video ids with terminal playback failures that should not auto-retry.
   ///
@@ -1035,7 +1088,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // the changed tail first lets _onIndexChanged re-init any stale controller
     // that falls inside the live window; out-of-window ones it disposes itself.
     if (commonPrefix > _currentIndex) {
-      _prefetcher.cancelActive();
+      final activePrefetchIdx = _prefetcher.activeIndex;
+      if (activePrefetchIdx != null && activePrefetchIdx >= commonPrefix) {
+        _prefetcher.cancelActive();
+      }
       _clearChangedTailPlaybackState(oldWidget, widget, commonPrefix);
       _controllers.keys
           .where((index) => index >= commonPrefix)
@@ -1178,6 +1234,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _hostForegroundSubscription = null;
     _endPlaybackSession(FeedPlaybackSessionEnd.closed);
     _cancelPreloadGraceTimers();
+    _cancelRapidSwipeSettleTimers();
+    _completeAllPrefetchPromotions();
     _telemetryLoads.clear();
     for (final subscription in _networkSubscriptions.values) {
       unawaited(subscription.cancel());
@@ -1207,6 +1265,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       unawaited(controller.dispose());
     }
     _controllers.clear();
+    _drainRecycledPool();
+    _sourceReadyIndices.clear();
+    _streamingNetworkIndices.clear();
     _controllerInitGenerations.clear();
     _selectedBunnyPaths.clear();
     super.dispose();
@@ -1368,6 +1429,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// downloading upcoming videos.
   void _releaseNeighboursAndPrefetch() {
     _prefetcher.cancelCycle();
+    _cancelRapidSwipeSettleTimers();
+    _completeAllPrefetchPromotions();
+    _drainRecycledPool();
     // Bump the window generation so any in-flight neighbour init aborts
     // instead of re-adding a controller we are about to drop.
     _playerWindowGeneration++;
@@ -1577,7 +1641,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   Future<void> _onIndexChanged(int index) async {
     if (widget.videos.isEmpty) return;
-    await _updatePlayerWindow(index);
+    final currentGeneration = await _updatePlayerWindow(index);
+    if (!currentGeneration || !mounted) return;
     unawaited(_runPrefetch(index));
   }
 
@@ -1689,7 +1754,59 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         TargetPlatform.macOS,
       }.contains(defaultTargetPlatform);
 
-  Future<void> _updatePlayerWindow(int index) async {
+  bool get _canRecycleControllers =>
+      _isActive &&
+      _ownerWantsPlayback &&
+      !kIsWeb &&
+      defaultTargetPlatform != TargetPlatform.linux;
+
+  void _drainRecycledPool() {
+    for (final controller in _recycledControllers) {
+      unawaited(_pendingReuseResets.remove(controller));
+      unawaited(controller.dispose());
+    }
+    _recycledControllers.clear();
+    _pendingReuseResets.clear();
+  }
+
+  void _cancelRapidSwipeSettleTimers() {
+    for (final entry in _rapidSwipeSettleTimers.entries) {
+      entry.key.cancel();
+      if (!entry.value.isCompleted) entry.value.complete();
+    }
+    _rapidSwipeSettleTimers.clear();
+  }
+
+  void _completeAllPrefetchPromotions() {
+    for (final completer in _prefetchCoalescePromotions.values) {
+      if (!completer.isCompleted) completer.complete();
+    }
+    _prefetchCoalescePromotions.clear();
+  }
+
+  void _promotePrefetchWait(int index) {
+    final completer = _prefetchCoalescePromotions.remove(index);
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+  }
+
+  Future<void> _waitForRapidSwipeSettle() async {
+    if (!mounted || !_isActive) return;
+    final settled = Completer<void>();
+    final timer = Timer(_rapidSwipeSettleDelay, () {
+      if (!settled.isCompleted) settled.complete();
+    });
+    _rapidSwipeSettleTimers[timer] = settled;
+    try {
+      await settled.future;
+    } finally {
+      _rapidSwipeSettleTimers.remove(timer);
+      timer.cancel();
+    }
+  }
+
+  Future<bool> _updatePlayerWindow(int index) async {
     final generation = ++_playerWindowGeneration;
 
     // Full drain: a codec-heavy surface is open over this inactive feed, so it
@@ -1698,9 +1815,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // camera/editor needs. Flag a re-init so the window rebuilds from the
     // current list once the feed becomes active again.
     if (widget.releaseCurrentWhenInactive && !_ownerWantsPlayback) {
+      _drainRecycledPool();
       _controllers.keys.toList().forEach(_disposeAt);
       _needsReinitOnActivate = true;
-      return;
+      return false;
     }
     _needsReinitOnActivate = false;
 
@@ -1727,38 +1845,88 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         ? 0
         : null;
 
-    // Dispose controllers outside the live window.
+    // Evict controllers outside the live window, recycling a warm native
+    // player into the bounded pool during active scrolling so the incoming
+    // slot skips player/texture creation and decoder cold start.
+    final canRecycle = _canRecycleControllers && keepNeighbours;
     _controllers.keys
         .where((i) => (i < start || i > end) && i != wrapTarget)
         .toList()
-        .forEach(_disposeAt);
+        .forEach((i) => _releaseOrRecycleAt(i, allowRecycle: canRecycle));
 
     // Initialize the current index first for instant playback.
     if (!_controllers.containsKey(index) && !_restoreTerminalErrorAt(index)) {
       await _initController(index);
     }
 
-    if (_playerWindowGeneration != generation || !mounted) return;
+    if (_playerWindowGeneration != generation || !mounted) return false;
+
+    // If the active controller already existed (preloaded neighbour) but its
+    // `setSource` is still awaiting network readiness, give it exclusive link
+    // priority until its first frame lands (or the grace period expires)
+    // before starting any off-screen neighbour loads. Once `setSource` is
+    // ready, `nextTarget` can start preparing right away so it is warm before
+    // the next swipe, while `prev` and `DiskPrefetcher` still wait for the
+    // active first frame.
+    final currentController = _controllers[index];
+    if (currentController != null &&
+        !_sourceReadyIndices.contains(index) &&
+        !currentController.state.isFirstFrameRendered) {
+      await _waitForFirstFrameOrGracePeriod(currentController);
+      if (_playerWindowGeneration != generation || !mounted) return false;
+    }
+
+    // During rapid swipe bursts, wait briefly for the viewer to settle before
+    // spending network bandwidth and decoder work on off-screen neighbours or
+    // disk prefetch. Bypassed when preloadGracePeriod is zero (tests).
+    if (_rapidSwipeStreak >= 2 && widget.preloadGracePeriod > Duration.zero) {
+      await _waitForRapidSwipeSettle();
+      if (_playerWindowGeneration != generation || !mounted) return false;
+    }
 
     final nextTarget = index + 1 <= lastIndex ? index + 1 : wrapTarget;
+    Future<bool>? pendingNextInit;
+    var nextCoalescingWithPrefetch = false;
     if (widget.keepNextAlive &&
         keepNeighbours &&
         nextTarget != null &&
         !_controllers.containsKey(nextTarget) &&
         !_restoreTerminalErrorAt(nextTarget)) {
-      unawaited(_initController(nextTarget).then((_) {}));
+      final nextVideo = widget.videos[nextTarget];
+      nextCoalescingWithPrefetch =
+          _prefetcher.activeOperationFor(nextVideo.id) != null;
+      pendingNextInit = _initController(nextTarget);
+      unawaited(pendingNextInit.then((_) {}));
     }
 
-    // Give the current video a bandwidth head-start before loading the
-    // previous neighbour. The next neighbour is already warming above because
-    // forward swipes are the primary feed path and should not hit a cold
-    // controller.
-    final currentController = _controllers[index];
-    if (currentController != null) {
+    // Wait for the active video's first frame (or the grace period) before
+    // preparing the previous video or launching background disk prefetch.
+    if (currentController != null &&
+        !currentController.state.isFirstFrameRendered) {
       await _waitForFirstFrameOrGracePeriod(currentController);
+      if (_playerWindowGeneration != generation || !mounted) return false;
     }
 
-    if (_playerWindowGeneration != generation || !mounted) return;
+    // When background disk prefetch is enabled and `nextTarget` is loading
+    // directly from the network (not coalescing onto an already-running
+    // prefetch), let `nextTarget` finish preparing and rendering its first
+    // frame (bounded by preloadGracePeriod) before DiskPrefetcher starts
+    // downloading `index + 2`. That prevents `index + 1` from fighting
+    // `index + 2` for bandwidth so `index + 1` is ready before the next swipe.
+    if (pendingNextInit != null &&
+        widget.prefetchCount > 0 &&
+        !nextCoalescingWithPrefetch &&
+        nextTarget != null) {
+      await pendingNextInit;
+      if (_playerWindowGeneration != generation || !mounted) return false;
+      final nextController = _controllers[nextTarget];
+      if (nextController != null &&
+          !_loadedFromCache.contains(nextTarget) &&
+          !nextController.state.isFirstFrameRendered) {
+        await _waitForFirstFrameOrGracePeriod(nextController);
+      }
+      if (_playerWindowGeneration != generation || !mounted) return false;
+    }
 
     if (widget.keepPreviousAlive &&
         keepNeighbours &&
@@ -1767,6 +1935,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         !_restoreTerminalErrorAt(index - 1)) {
       unawaited(_initController(index - 1).then((_) {}));
     }
+
+    return _playerWindowGeneration == generation && mounted;
   }
 
   void _cancelPreloadGraceTimers() {
@@ -1835,6 +2005,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       startIndex: prefetchStart,
       endIndex: prefetchEnd,
       videos: widget.videos,
+      excludeIndices: _streamingNetworkIndices,
       resolveUrls: (video) {
         // Keep speculative downloads away from server-selected media.
         if (widget.bunnyPlaybackSelector != null && _canSelectBunny(video)) {
@@ -1856,6 +2027,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   void _teardownAllControllers({bool keepViewerHeaders = false}) {
     _cancelPreloadGraceTimers();
+    _cancelRapidSwipeSettleTimers();
+    _completeAllPrefetchPromotions();
     _prefetcher.cancelActive();
     _playerWindowGeneration++;
 
@@ -1891,6 +2064,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       unawaited(controller.dispose());
     }
     _controllers.clear();
+    _drainRecycledPool();
+    _sourceReadyIndices.clear();
+    _streamingNetworkIndices.clear();
     _controllerInitGenerations.clear();
     _selectedBunnyPaths.clear();
   }
@@ -1899,8 +2075,14 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // Disposal is driven by live controller-window churn. Widget tests can
   // cover the call sites, but the native-controller disposal path itself is
   // not observable in package tests without platform players.
-  void _disposeAt(int index) {
-    _log('Disposing player at index $index');
+  void _disposeAt(int index) => _releaseOrRecycleAt(index, allowRecycle: false);
+
+  void _releaseOrRecycleAt(int index, {required bool allowRecycle}) {
+    _promotePrefetchWait(index);
+    _sourceReadyIndices.remove(index);
+    _streamingNetworkIndices.remove(index);
+    final hadError = _errors.contains(index);
+    final hadFailover = _failoverInFlight.contains(index);
     _subscriptions.unsubscribe(index);
     _watchdog.stop(index);
     if (index == _currentIndex) _staleDetector.stop();
@@ -1919,7 +2101,38 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _sources.remove(index);
     _controllerInitGenerations.remove(index);
     _selectedBunnyPaths.remove(index);
-    unawaited(_controllers.remove(index)?.dispose());
+    final controller = _controllers.remove(index);
+    if (controller != null) {
+      final canPool =
+          allowRecycle &&
+          !hadError &&
+          !hadFailover &&
+          controller.isInitialized &&
+          !controller.isDisposed &&
+          _recycledControllers.length < _maxRecycledControllers;
+      if (canPool) {
+        _log('Recycling player from index $index into pool');
+        _recycledControllers.add(controller);
+        final resetFuture = controller.prepareForReuse().catchError((Object _) {
+          // If reset fails, evict from pool and dispose so a broken controller
+          // is never handed to another slot.
+          if (_recycledControllers.remove(controller)) {
+            unawaited(controller.dispose());
+          }
+        });
+        _pendingReuseResets[controller] = resetFuture;
+        unawaited(
+          resetFuture.whenComplete(() {
+            if (identical(_pendingReuseResets[controller], resetFuture)) {
+              unawaited(_pendingReuseResets.remove(controller));
+            }
+          }),
+        );
+      } else {
+        _log('Disposing player at index $index');
+        unawaited(controller.dispose());
+      }
+    }
     _rebuildPage(index);
   }
   // coverage:ignore-end
@@ -1935,9 +2148,27 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     final initGeneration = (_controllerInitGenerations[index] ?? 0) + 1;
     _controllerInitGenerations[index] = initGeneration;
+    _sourceReadyIndices.remove(index);
+    _streamingNetworkIndices.remove(index);
 
     var playbackSources = _playbackSources(video, index: index);
     var usesBunny = playbackSources.any(isBunnyPlaybackSource);
+
+    // Prefer recycling a warm, already-initialized controller from the bounded
+    // pool over creating a brand-new native player/texture/decoder on every
+    // swipe. Falls back to allocating a fresh controller when the pool is
+    // empty.
+    DivineVideoPlayerController? recycled;
+    while (_recycledControllers.isNotEmpty) {
+      final candidate = _recycledControllers.removeLast();
+      if (candidate.isInitialized && !candidate.isDisposed) {
+        recycled = candidate;
+        break;
+      }
+      unawaited(_pendingReuseResets.remove(candidate));
+      unawaited(candidate.dispose());
+    }
+    final reusedFromPool = recycled != null;
 
     // Render through Android's `SurfaceProducer` (ImageReader-backed, the
     // controller's default), not the legacy `SurfaceTextureEntry` this feed
@@ -1955,14 +2186,16 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // driver class to look at first. The producer also brings the
     // surface-recreate callback back, so playback survives OEM compositor
     // events. No effect on iOS/macOS.
-    final controller = DivineVideoPlayerController(
-      useTexture: true,
-      // Up to three feed players stay live at once; bound each one's native
-      // read-ahead buffer so short-form playback doesn't OOM on low-RAM
-      // Android devices (#3419).
-      bufferProfile: VideoBufferProfile.feed,
-      debugLabel: 'feed[$index]',
-    );
+    final controller =
+        recycled ??
+        DivineVideoPlayerController(
+          useTexture: true,
+          // Up to three feed players stay live at once; bound each one's native
+          // read-ahead buffer so short-form playback doesn't OOM on low-RAM
+          // Android devices (#3419).
+          bufferProfile: VideoBufferProfile.feed,
+          debugLabel: 'feed[$index]',
+        );
     _controllers[index] = controller;
 
     bool ownsInit() {
@@ -1979,10 +2212,14 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       // production, but not reproducible in package widget tests without
       // microsecond-precise control over native platform-channel timing.
       _log('Abort stale init at index $index (${video.id}) during $step');
+      _streamingNetworkIndices.remove(index);
       if (identical(_controllers[index], controller)) {
         _controllers.remove(index);
       }
-      unawaited(controller.dispose());
+      if (!_recycledControllers.contains(controller) &&
+          !_controllers.values.contains(controller)) {
+        unawaited(controller.dispose());
+      }
       return false;
       // coverage:ignore-end
     }
@@ -2014,21 +2251,72 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       }
       playbackSources = _playbackSources(video, index: index);
       usesBunny = playbackSources.any(isBunnyPlaybackSource);
-      final cachedFile =
-          skipCache ||
-              _hasViewerHeaders(index) ||
-              _bypassesDiskCache(playbackSources)
+      final allowDiskCache =
+          !skipCache &&
+          !_hasViewerHeaders(index) &&
+          !_bypassesDiskCache(playbackSources);
+      var cachedFile = !allowDiskCache
           ? null
           : canSelect
           ? preselectedCachedFile
           : widget.cache.getCachedFileSync(video.id);
+
+      // Coalesce off-screen next-neighbour init with an already-running
+      // DiskPrefetcher download of the same video instead of opening a
+      // duplicate HTTP stream. If the viewer swipes onto this index before the
+      // download finishes, `_onPageChanged` completes the promotion signal and
+      // cancels the prefetch so this slot immediately falls through to
+      // progressive network streaming.
+      if (cachedFile == null &&
+          allowDiskCache &&
+          index != _currentIndex &&
+          !canSelect &&
+          _rapidSwipeStreak == 0) {
+        final inFlightPrefetch = _prefetcher.activeOperationFor(video.id);
+        if (inFlightPrefetch != null) {
+          final promoted = Completer<void>();
+          _prefetchCoalescePromotions[index] = promoted;
+          final timeout = widget.preloadGracePeriod == Duration.zero
+              ? Duration.zero
+              : _prefetcher.activeDownloadedBytes >=
+                    _prefetchCoalesceProgressThresholdBytes
+              ? _prefetchCoalesceLongTimeout
+              : _prefetchCoalesceShortTimeout;
+          final timer = Timer(timeout, () {
+            if (!promoted.isCompleted) promoted.complete();
+          });
+          try {
+            await Future.any<Object?>([
+              inFlightPrefetch.result,
+              promoted.future,
+            ]);
+          } finally {
+            timer.cancel();
+            if (identical(_prefetchCoalescePromotions[index], promoted)) {
+              _prefetchCoalescePromotions.remove(index);
+            }
+          }
+          if (!guardInitOwnership('prefetch coalesce')) return false;
+          cachedFile = widget.cache.getCachedFileSync(video.id);
+        }
+      }
+
       final fromCache = cachedFile != null;
       _log(
         'Init player index $index (${video.id}) — '
-        '${fromCache ? 'from cache' : 'from network'}',
+        '${fromCache ? 'from cache' : 'from network'}'
+        '${reusedFromPool ? ' (pooled)' : ''}',
       );
-      await controller.initialize();
-      if (!guardInitOwnership('initialize')) return false;
+      if (reusedFromPool) {
+        final pendingReset = _pendingReuseResets.remove(controller);
+        if (pendingReset != null) {
+          await pendingReset;
+          if (!guardInitOwnership('resetForReuse')) return false;
+        }
+      } else {
+        await controller.initialize();
+        if (!guardInitOwnership('initialize')) return false;
+      }
       _updateSurfaceActivity(index);
       unawaited(_networkSubscriptions.remove(index)?.cancel());
       _networkSubscriptions[index] = controller.playbackNetworkEvents.listen((
@@ -2037,10 +2325,13 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         _telemetryLoads[index]?.observeNetwork(sample);
       });
       _firstFrameTimerFor(index)?.markControllerInitialized();
-      // Before the source: on iOS and macOS, turning looping on after the load
-      // rebuilds the queue and seeks a second time.
-      await controller.setLooping(looping: true);
-      if (!guardInitOwnership('setLooping')) return false;
+      if (!reusedFromPool) {
+        // Before the source: on iOS and macOS, turning looping on after the
+        // load rebuilds the queue and seeks a second time. Recycled
+        // controllers keep looping enabled across resets.
+        await controller.setLooping(looping: true);
+        if (!guardInitOwnership('setLooping')) return false;
+      }
 
       // coverage:ignore-start
       // Native controller initialization and source selection require the
@@ -2096,6 +2387,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           if (playbackSources.isEmpty) {
             throw StateError('No playback source for video ${video.id}');
           }
+          _streamingNetworkIndices.add(index);
           final (openedSource, openedSourceIdx) = await setSourceWithFallbacks(
             index: index,
             controller: controller,
@@ -2124,6 +2416,13 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       } else {
         if (playbackSources.isEmpty) {
           throw StateError('No playback source for video ${video.id}');
+        }
+        _streamingNetworkIndices.add(index);
+        // If DiskPrefetcher is currently downloading this exact video while
+        // the live player is opening it over the network, cancel the duplicate
+        // download immediately so both do not compete for the same bytes.
+        if (_prefetcher.activeVideoId == video.id) {
+          _prefetcher.cancelActive();
         }
 
         final (openedSource, openedSourceIdx) = await setSourceWithFallbacks(
@@ -2160,6 +2459,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           );
         }
       }
+      _sourceReadyIndices.add(index);
       _firstFrameTimerFor(index)?.markSourceReady();
 
       await controller.setVolume(_volume);
@@ -2185,6 +2485,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         guardInitOwnership('error handling');
         return false;
       }
+      _streamingNetworkIndices.remove(index);
+      _sourceReadyIndices.remove(index);
       _loadingSourceFailures.remove(index);
       _firstFrameTimerFor(index)?.finish(
         outcome: FeedPlaybackOutcome.error,
@@ -2927,6 +3229,17 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final previousIndex = _currentIndex;
     _subscriptions.resetLoopDetection(previousIndex);
     _log('Page changed: $previousIndex → $index');
+    final now = clock.now();
+    if (_lastPageChangeAt != null &&
+        now.difference(_lastPageChangeAt!) < _rapidSwipeInterval) {
+      _rapidSwipeStreak++;
+    } else {
+      _rapidSwipeStreak = 0;
+    }
+    _lastPageChangeAt = now;
+    _cancelRapidSwipeSettleTimers();
+    _promotePrefetchWait(index);
+
     _currentIndex = index;
     _awaitingExplicitResume = !widget.isHostForeground;
     if (previousIndex != index) _updateSurfaceActivity(previousIndex);
@@ -2950,14 +3263,32 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       unawaited(prevController.pause());
     }
 
-    // Play the current video if it is already initialized. Otherwise
-    // _initController will play it and start the watchdog + stale detector
-    // once the source is ready.
-    if (_isActive && _controllers.containsKey(index)) {
-      final curr = _controllers[index]!;
-      if (curr.isInitialized) {
-        unawaited(_recordFirstFrame(index, curr));
-        unawaited(_activateCurrentController(curr, index));
+    // If the incoming active video is a cache miss without a rendered frame
+    // yet, yield any background DiskPrefetcher download immediately so the
+    // active player gets 100% of link bandwidth until its first frame lands.
+    final incomingController = _controllers[index];
+    final incomingRendered =
+        incomingController != null &&
+        incomingController.state.isFirstFrameRendered;
+    final incomingCached =
+        index >= 0 &&
+        index < widget.videos.length &&
+        widget.cache.getCachedFileSync(widget.videos[index].id) != null;
+    if (!incomingRendered && !incomingCached) {
+      _prefetcher.cancelCycle();
+    }
+
+    // Play the current video if its source is already ready. When
+    // `_initController` is still awaiting `setSource`, avoid firing a
+    // premature duplicate `play()` — `_initController` activates it as soon as
+    // the source is ready.
+    if (_isActive && incomingController != null) {
+      if (incomingController.isInitialized &&
+          _sourceReadyIndices.contains(index)) {
+        unawaited(_recordFirstFrame(index, incomingController));
+        unawaited(_activateCurrentController(incomingController, index));
+      } else if (incomingController.isInitialized) {
+        _firstFrameTimerFor(index)?.markControllerInitialized();
       }
     }
 

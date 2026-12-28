@@ -1,0 +1,858 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:infinite_video_feed/infinite_video_feed.dart';
+import 'package:media_cache/media_cache.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+
+class _MockFile extends Mock implements File {
+  _MockFile(this._path);
+
+  final String _path;
+
+  @override
+  String get path => _path;
+}
+
+class _SimTransfer {
+  _SimTransfer({
+    required this.videoKey,
+    required this.kind,
+    required this.totalBytes,
+    required this.ttfbMs,
+    this.readyThresholdBytes,
+    this.pauseAfterBytes,
+    this.onReady,
+    this.onProgress,
+    this.onComplete,
+  }) : remainingTtfbMs = ttfbMs;
+
+  final String videoKey;
+  final String kind;
+  final int totalBytes;
+  int remainingTtfbMs;
+  final int ttfbMs;
+  final int? readyThresholdBytes;
+  int? pauseAfterBytes;
+  final void Function()? onReady;
+  final void Function(int bytes)? onProgress;
+  final void Function({required bool cancelled})? onComplete;
+
+  double downloadedBytes = 0;
+  bool readyFired = false;
+  bool done = false;
+  bool cancelled = false;
+
+  bool get isWaitingForData =>
+      !done &&
+      !cancelled &&
+      (pauseAfterBytes == null || downloadedBytes < pauseAfterBytes!);
+
+  void cancel() {
+    if (done || cancelled) return;
+    cancelled = true;
+    done = true;
+    onComplete?.call(cancelled: true);
+  }
+}
+
+class _SharedLink {
+  _SharedLink({required this.bandwidthBytesPerSec});
+
+  final int bandwidthBytesPerSec;
+  final List<_SimTransfer> _transfers = [];
+  int totalBytesDownloaded = 0;
+  int cancelledPrefetchBytes = 0;
+  final Map<String, Set<String>> sourcesByVideo = {};
+
+  _SimTransfer start(_SimTransfer t) {
+    _transfers.add(t);
+    (sourcesByVideo[t.videoKey] ??= {}).add(t.kind);
+    return t;
+  }
+
+  void tick(int deltaMs) {
+    final active = _transfers.where((t) => t.isWaitingForData).toList();
+    if (active.isEmpty) return;
+
+    final streaming = <_SimTransfer>[];
+    for (final t in active) {
+      if (t.remainingTtfbMs > 0) {
+        t.remainingTtfbMs = math.max(0, t.remainingTtfbMs - deltaMs);
+      } else {
+        streaming.add(t);
+      }
+    }
+
+    if (streaming.isEmpty) return;
+    final bytesPerStream =
+        (bandwidthBytesPerSec * (deltaMs / 1000.0)) / streaming.length;
+
+    for (final t in streaming) {
+      final ceiling = t.pauseAfterBytes != null
+          ? math.min(t.totalBytes, t.pauseAfterBytes!)
+          : t.totalBytes;
+      final remaining = ceiling - t.downloadedBytes;
+      if (remaining <= 0) continue;
+      final chunk = math.min(bytesPerStream, remaining);
+      t.downloadedBytes += chunk;
+      totalBytesDownloaded += chunk.round();
+      t.onProgress?.call(t.downloadedBytes.round());
+
+      if (!t.readyFired &&
+          t.readyThresholdBytes != null &&
+          t.downloadedBytes >= t.readyThresholdBytes!) {
+        t.readyFired = true;
+        t.onReady?.call();
+      }
+      if (t.downloadedBytes >= t.totalBytes && !t.done) {
+        t.done = true;
+        t.onComplete?.call(cancelled: false);
+      }
+    }
+
+    _transfers.removeWhere((t) => t.done);
+  }
+
+  void recordCancel(_SimTransfer t) {
+    if (t.kind == 'prefetch') {
+      cancelledPrefetchBytes += t.downloadedBytes.round();
+    }
+    t.cancel();
+    _transfers.remove(t);
+  }
+
+  int get doubleDownloadedVideos =>
+      sourcesByVideo.values.where((s) => s.length > 1).length;
+}
+
+class _SimDownload implements CancellableDownload {
+  _SimDownload(this._link, this._videoKey, this._filePath, this._totalBytes) {
+    _transfer = _link.start(
+      _SimTransfer(
+        videoKey: _videoKey,
+        kind: 'prefetch',
+        totalBytes: _totalBytes,
+        ttfbMs: 80,
+        onProgress: (bytes) {
+          if (!_progressController.isClosed) _progressController.add(bytes);
+        },
+        onComplete: ({required cancelled}) {
+          if (!_completer.isCompleted) {
+            if (cancelled) {
+              _completer.complete(const CancellableDownloadResult(file: null));
+            } else {
+              final f = _MockFile(_filePath);
+              onFileCached?.call(_videoKey, f);
+              _completer.complete(CancellableDownloadResult(file: f));
+            }
+          }
+          unawaited(_progressController.close());
+        },
+      ),
+    );
+  }
+
+  final _SharedLink _link;
+  final String _videoKey;
+  final String _filePath;
+  final int _totalBytes;
+  void Function(String key, File file)? onFileCached;
+
+  late final _SimTransfer _transfer;
+  final _completer = Completer<CancellableDownloadResult>();
+  final _progressController = StreamController<int>.broadcast(sync: true);
+  bool _cancelled = false;
+
+  @override
+  void cancel() {
+    if (_cancelled || _completer.isCompleted) return;
+    _cancelled = true;
+    _link.recordCancel(_transfer);
+  }
+
+  @override
+  Future<File?> get file async => (await result).file;
+
+  @override
+  bool get isCancelled => _cancelled;
+
+  @override
+  Stream<int> get progressBytes => _progressController.stream;
+
+  @override
+  Future<CancellableDownloadResult> get result => _completer.future;
+}
+
+class _SimMediaCache extends Mock implements MediaCacheManager {
+  _SimMediaCache({
+    required this.link,
+    required this.videoSizeBytes,
+    Set<String> preCachedKeys = const {},
+  }) {
+    for (final key in preCachedKeys) {
+      files[key] = _MockFile('/cache/$key.mp4');
+    }
+  }
+
+  final _SharedLink link;
+  final int videoSizeBytes;
+  final Map<String, File> files = {};
+
+  @override
+  File? getCachedFileSync(String key) => files[key];
+
+  @override
+  Future<void> removeCachedFile(String key) async {
+    files.remove(key);
+  }
+
+  @override
+  CancellableCacheOperation cacheFileCancellable(
+    String url, {
+    required String key,
+    String? aliasKey,
+    Map<String, String>? authHeaders,
+  }) {
+    final existing = files[key];
+    if (existing != null) {
+      return CancellableCacheOperation.completed(existing);
+    }
+    final dl = _SimDownload(link, key, '/cache/$key.mp4', videoSizeBytes)
+      ..onFileCached = (k, f) {
+        files[k] = f;
+        if (aliasKey != null) files[aliasKey] = f;
+      };
+    return CancellableCacheOperation.fromDownload(dl, cacheKey: key);
+  }
+}
+
+class _SimPlayerState {
+  _SimPlayerState(this.id);
+
+  final int id;
+  bool disposed = false;
+  bool initialized = false;
+  bool hasDecodedOnce = false;
+  bool playing = false;
+  bool firstFrameSent = false;
+  bool isLocal = false;
+  int sourceEpoch = 0;
+  _SimTransfer? transfer;
+  int decodeRemainingMs = 0;
+  bool waitingForDecode = false;
+  int initRemainingMs = 0;
+  Completer<void>? initCompleter;
+  int localReadyRemainingMs = 0;
+  Completer<void>? pendingSetClips;
+  int playCallsForCurrentClip = 0;
+}
+
+class _SimNativePlayers {
+  _SimNativePlayers({
+    required this.tester,
+    required this.link,
+    required this.videoSizeBytes,
+    required this.initialBufferBytes,
+  });
+
+  final WidgetTester tester;
+  final _SharedLink link;
+  final int videoSizeBytes;
+  final int initialBufferBytes;
+
+  static const _globalChannel = MethodChannel('divine_video_player');
+  static const _codec = StandardMethodCodec();
+
+  final Map<int, _SimPlayerState> _players = {};
+  final Set<int> _installedIds = {};
+  int createCount = 0;
+  int disposeCount = 0;
+  int resetForReuseCount = 0;
+  int peakLivePlayers = 0;
+  int duplicatePlayCount = 0;
+
+  void install({int maxPlayers = 40}) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      _globalChannel,
+      (call) async {
+        if (call.method == 'create') {
+          final id = (call.arguments as Map)['id'] as int;
+          createCount++;
+          final state = _SimPlayerState(id);
+          _players[id] = state;
+          final live = _players.values.where((p) => !p.disposed).length;
+          if (live > peakLivePlayers) peakLivePlayers = live;
+          final ready = Completer<void>();
+          state
+            ..initCompleter = ready
+            ..initRemainingMs = 45;
+          await ready.future;
+          state.initialized = true;
+          return <Object?, Object?>{
+            'textureId': id,
+            'playbackTelemetrySupported': true,
+            'surfaceActivitySupported': true,
+            'requiresExplicitPlayback': false,
+          };
+        }
+        if (call.method == 'dispose') {
+          final id = (call.arguments as Map)['id'] as int;
+          _markDisposed(id);
+          return null;
+        }
+        return null;
+      },
+    );
+
+    for (var id = 0; id < maxPlayers; id++) {
+      _installedIds.add(id);
+      final channel = MethodChannel('divine_video_player/player_$id');
+      final events = 'divine_video_player/player_$id/events';
+
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (call) async {
+          final p = _players[id];
+          if (p == null || p.disposed) return null;
+          switch (call.method) {
+            case 'setLooping':
+            case 'setVolume':
+            case 'setSurfaceActive':
+              return null;
+            case 'pause':
+              p.playing = false;
+              if (p.transfer != null && !p.isLocal) {
+                final current = p.transfer!.downloadedBytes.round();
+                p.transfer!.pauseAfterBytes = math.max(current, 500000);
+              }
+              return null;
+            case 'stop':
+            case 'resetForReuse':
+              if (call.method == 'resetForReuse') resetForReuseCount++;
+              p
+                ..playing = false
+                ..firstFrameSent = false
+                ..waitingForDecode = false
+                ..decodeRemainingMs = 0
+                ..localReadyRemainingMs = 0
+                ..playCallsForCurrentClip = 0;
+              if (p.transfer != null) {
+                link.recordCancel(p.transfer!);
+                p.transfer = null;
+              }
+              if (p.pendingSetClips != null &&
+                  !p.pendingSetClips!.isCompleted) {
+                p.pendingSetClips!.complete();
+              }
+              return null;
+            case 'play':
+              p.playCallsForCurrentClip++;
+              if (p.playCallsForCurrentClip > 1) duplicatePlayCount++;
+              p.playing = true;
+              if (p.transfer != null) {
+                p.transfer!.pauseAfterBytes = null;
+              }
+              _emitState(p);
+              return null;
+            case 'setClips':
+              final args = (call.arguments! as Map).cast<Object?, Object?>();
+              final clips = (args['clips']! as List)
+                  .cast<Map<Object?, Object?>>();
+              final uri = clips.first['uri']! as String;
+              p.sourceEpoch = (args['sourceEpoch'] as int?) ?? p.sourceEpoch;
+              if (p.transfer != null) {
+                link.recordCancel(p.transfer!);
+                p.transfer = null;
+              }
+              p
+                ..firstFrameSent = false
+                ..playCallsForCurrentClip = 0;
+
+              final completer = Completer<void>();
+              p.pendingSetClips = completer;
+
+              if (uri.startsWith('/cache/')) {
+                p.isLocal = true;
+                p.localReadyRemainingMs = p.hasDecodedOnce ? 35 : 65;
+              } else {
+                p.isLocal = false;
+                final key = Uri.parse(uri).pathSegments.last.replaceFirst(
+                  '.mp4',
+                  '',
+                );
+                final decodeMs = p.hasDecodedOnce ? 30 : 55;
+                p.transfer = link.start(
+                  _SimTransfer(
+                    videoKey: key,
+                    kind: 'player',
+                    totalBytes: videoSizeBytes,
+                    ttfbMs: 80,
+                    readyThresholdBytes: initialBufferBytes,
+                    pauseAfterBytes: p.playing ? null : 500000,
+                    onReady: () {
+                      if (p.disposed ||
+                          !identical(p.pendingSetClips, completer)) {
+                        return;
+                      }
+                      p
+                        ..waitingForDecode = true
+                        ..decodeRemainingMs = decodeMs;
+                      if (!completer.isCompleted) completer.complete();
+                    },
+                  ),
+                );
+              }
+              await completer.future;
+              return null;
+          }
+          return null;
+        },
+      );
+
+      tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+        events,
+        (message) {
+          final call = _codec.decodeMethodCall(message);
+          if (call.method == 'cancel') {
+            _markDisposed(id);
+          }
+          return Future.value(_codec.encodeSuccessEnvelope(null));
+        },
+      );
+    }
+  }
+
+  void tick(int deltaMs) {
+    for (final p in _players.values) {
+      if (p.disposed) continue;
+      if (p.initCompleter != null && !p.initCompleter!.isCompleted) {
+        p.initRemainingMs -= deltaMs;
+        if (p.initRemainingMs <= 0) {
+          p.initCompleter!.complete();
+          p.initCompleter = null;
+        }
+      }
+      if (p.localReadyRemainingMs > 0) {
+        p.localReadyRemainingMs -= deltaMs;
+        if (p.localReadyRemainingMs <= 0) {
+          p
+            ..hasDecodedOnce = true
+            ..firstFrameSent = true;
+          _emitState(p);
+          if (p.pendingSetClips != null && !p.pendingSetClips!.isCompleted) {
+            p.pendingSetClips!.complete();
+          }
+        }
+      }
+      if (p.waitingForDecode) {
+        p.decodeRemainingMs -= deltaMs;
+        if (p.decodeRemainingMs <= 0) {
+          p
+            ..waitingForDecode = false
+            ..hasDecodedOnce = true
+            ..firstFrameSent = true;
+          _emitState(p);
+        }
+      }
+    }
+  }
+
+  void _markDisposed(int id) {
+    final p = _players[id];
+    if (p == null || p.disposed) return;
+    disposeCount++;
+    p
+      ..disposed = true
+      ..playing = false;
+    if (p.transfer != null) {
+      link.recordCancel(p.transfer!);
+      p.transfer = null;
+    }
+    if (p.initCompleter != null && !p.initCompleter!.isCompleted) {
+      p.initCompleter!.complete();
+    }
+    if (p.pendingSetClips != null && !p.pendingSetClips!.isCompleted) {
+      p.pendingSetClips!.complete();
+    }
+  }
+
+  void _emitState(_SimPlayerState p) {
+    if (p.disposed) return;
+    final event = <Object?, Object?>{
+      'status': p.playing ? 'playing' : 'ready',
+      'positionMs': 0,
+      'durationMs': 6000,
+      'videoWidth': p.firstFrameSent ? 720 : 0,
+      'videoHeight': p.firstFrameSent ? 1280 : 0,
+      'isFirstFrameRendered': p.firstFrameSent,
+      'sourceEpoch': p.sourceEpoch,
+    };
+    unawaited(
+      tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'divine_video_player/player_${p.id}/events',
+        _codec.encodeSuccessEnvelope(event),
+        (_) {},
+      ),
+    );
+  }
+
+  Future<void> dispose() async {
+    for (final p in _players.values) {
+      p
+        ..disposed = true
+        ..playing = false;
+      if (p.transfer != null) {
+        link.recordCancel(p.transfer!);
+        p.transfer = null;
+      }
+      if (p.initCompleter != null && !p.initCompleter!.isCompleted) {
+        p.initCompleter!.complete();
+      }
+      if (p.pendingSetClips != null && !p.pendingSetClips!.isCompleted) {
+        p.pendingSetClips!.complete();
+      }
+    }
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      _globalChannel,
+      null,
+    );
+    for (final id in _installedIds) {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        MethodChannel('divine_video_player/player_$id'),
+        null,
+      );
+      tester.binding.defaultBinaryMessenger.setMockMessageHandler(
+        'divine_video_player/player_$id/events',
+        null,
+      );
+    }
+  }
+}
+
+List<VideoEvent> _makeVideos(int count) => List.generate(
+  count,
+  (i) => VideoEvent(
+    id: 'vid_$i',
+    pubkey: 'pk',
+    createdAt: i,
+    content: '',
+    timestamp: DateTime.utc(2026),
+    videoUrl: 'https://media.divine.video/vid_$i.mp4',
+  ),
+);
+
+void main() {
+  group('InfiniteVideoFeed activation scheduling and controller pooling', () {
+    testWidgets(
+      'recycles warm controllers across swipes without exceeding live window '
+      'and drains the pool on disposal',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final link = _SharedLink(bandwidthBytesPerSec: 625000);
+        final videos = _makeVideos(8);
+        final cache = _SimMediaCache(
+          link: link,
+          videoSizeBytes: 1500000,
+          preCachedKeys: videos.map((v) => v.id).toSet(),
+        );
+        final players = _SimNativePlayers(
+          tester: tester,
+          link: link,
+          videoSizeBytes: 1500000,
+          initialBufferBytes: 155000,
+        )..install();
+
+        final sessions = <FeedPlaybackSessionMetric>[];
+        final sub = FeedFirstFrameMetrics.sessions.listen(sessions.add);
+        addTearDown(sub.cancel);
+        final key = GlobalKey<InfiniteVideoFeedState>();
+
+        Future<void> advanceMs(int totalMs) async {
+          const step = 25;
+          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
+            link.tick(step);
+            players.tick(step);
+            await tester.pump(const Duration(milliseconds: step));
+          }
+        }
+
+        try {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: MediaQuery(
+                data: const MediaQueryData(),
+                child: InfiniteVideoFeed(
+                  key: key,
+                  videos: videos,
+                  cache: cache,
+                  prefetchCount: 4,
+                ),
+              ),
+            ),
+          );
+
+          await advanceMs(800);
+          for (var i = 1; i < videos.length; i++) {
+            key.currentState!.debugActivatePage(i);
+            await advanceMs(800);
+          }
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+
+          // Bounded pool reuses the evicted controller instead of creating
+          // one native player per video.
+          expect(players.createCount, lessThanOrEqualTo(4));
+          expect(players.resetForReuseCount, greaterThanOrEqualTo(4));
+          expect(players.peakLivePlayers, lessThanOrEqualTo(4));
+          expect(players.duplicatePlayCount, equals(0));
+          expect(players.disposeCount, equals(players.createCount));
+
+          // Preserves ~0ms subsequent cache-hit activation latency.
+          final subsequentHits = sessions.where(
+            (s) =>
+                s.index > 0 &&
+                s.loadedFromCache &&
+                s.outcome == FeedPlaybackSessionOutcome.played,
+          );
+          expect(subsequentHits.length, equals(videos.length - 1));
+          for (final sample in subsequentHits) {
+            expect(
+              sample.timeToFirstFrame!.inMilliseconds,
+              lessThanOrEqualTo(2),
+            );
+          }
+        } finally {
+          await players.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'coalesces in-flight disk prefetch during normal viewing into local '
+      'cache hits without double-downloading',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final link = _SharedLink(bandwidthBytesPerSec: 625000);
+        final videos = _makeVideos(8);
+        final cache = _SimMediaCache(link: link, videoSizeBytes: 1500000);
+        final players = _SimNativePlayers(
+          tester: tester,
+          link: link,
+          videoSizeBytes: 1500000,
+          initialBufferBytes: 155000,
+        )..install();
+
+        final sessions = <FeedPlaybackSessionMetric>[];
+        final sub = FeedFirstFrameMetrics.sessions.listen(sessions.add);
+        addTearDown(sub.cancel);
+        final key = GlobalKey<InfiniteVideoFeedState>();
+
+        Future<void> advanceMs(int totalMs) async {
+          const step = 25;
+          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
+            link.tick(step);
+            players.tick(step);
+            await tester.pump(const Duration(milliseconds: step));
+          }
+        }
+
+        try {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: MediaQuery(
+                data: const MediaQueryData(),
+                child: InfiniteVideoFeed(
+                  key: key,
+                  videos: videos,
+                  cache: cache,
+                  prefetchCount: 4,
+                ),
+              ),
+            ),
+          );
+
+          await advanceMs(3500);
+          for (var i = 1; i < videos.length; i++) {
+            key.currentState!.debugActivatePage(i);
+            await advanceMs(3500);
+          }
+
+          final subsequent = sessions.where((s) => s.index > 0).toList();
+          final hits = subsequent
+              .where(
+                (s) =>
+                    s.loadedFromCache &&
+                    s.outcome == FeedPlaybackSessionOutcome.played,
+              )
+              .toList();
+
+          // Progress-aware coalescing converts in-flight prefetches into
+          // local cache hits instead of cancelling and re-downloading them.
+          expect(hits.length, greaterThanOrEqualTo(4));
+          expect(link.doubleDownloadedVideos, lessThanOrEqualTo(1));
+          expect(players.createCount, equals(3));
+          expect(players.resetForReuseCount, greaterThanOrEqualTo(5));
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(players.disposeCount, equals(players.createCount));
+        } finally {
+          await players.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'gives active video priority and avoids double-downloading during rapid '
+      'swipes without premature duplicate play()',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final link = _SharedLink(bandwidthBytesPerSec: 375000);
+        final videos = _makeVideos(10);
+        final cache = _SimMediaCache(link: link, videoSizeBytes: 1500000);
+        final players = _SimNativePlayers(
+          tester: tester,
+          link: link,
+          videoSizeBytes: 1500000,
+          initialBufferBytes: 155000,
+        )..install();
+
+        final sessions = <FeedPlaybackSessionMetric>[];
+        final sub = FeedFirstFrameMetrics.sessions.listen(sessions.add);
+        addTearDown(sub.cancel);
+        final key = GlobalKey<InfiniteVideoFeedState>();
+
+        Future<void> advanceMs(int totalMs) async {
+          const step = 25;
+          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
+            link.tick(step);
+            players.tick(step);
+            await tester.pump(const Duration(milliseconds: step));
+          }
+        }
+
+        try {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: MediaQuery(
+                data: const MediaQueryData(),
+                child: InfiniteVideoFeed(
+                  key: key,
+                  videos: videos,
+                  cache: cache,
+                  prefetchCount: 4,
+                ),
+              ),
+            ),
+          );
+
+          // Flick rapidly through 4 videos, then pause on the 5th.
+          final dwells = [400, 350, 350, 350, 2500, 350, 350, 350, 350, 2500];
+          await advanceMs(dwells[0]);
+          for (var i = 1; i < videos.length; i++) {
+            key.currentState!.debugActivatePage(i);
+            await advanceMs(dwells[i]);
+          }
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+
+          final settled = sessions.where(
+            (s) =>
+                (s.index == 4 || s.index == 9) &&
+                s.outcome == FeedPlaybackSessionOutcome.played,
+          );
+          expect(settled.length, equals(2));
+          for (final sample in settled) {
+            expect(
+              sample.timeToFirstFrame!.inMilliseconds,
+              lessThanOrEqualTo(1100),
+            );
+          }
+          expect(link.doubleDownloadedVideos, equals(0));
+          expect(players.duplicatePlayCount, equals(0));
+          expect(players.disposeCount, equals(players.createCount));
+        } finally {
+          await players.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'drains recycled controller pool when feed becomes inactive with '
+      'releaseNeighboursWhenInactive',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final link = _SharedLink(bandwidthBytesPerSec: 625000);
+        final videos = _makeVideos(6);
+        final cache = _SimMediaCache(
+          link: link,
+          videoSizeBytes: 1500000,
+          preCachedKeys: videos.map((v) => v.id).toSet(),
+        );
+        final players = _SimNativePlayers(
+          tester: tester,
+          link: link,
+          videoSizeBytes: 1500000,
+          initialBufferBytes: 155000,
+        )..install();
+        final key = GlobalKey<InfiniteVideoFeedState>();
+
+        Future<void> advanceMs(int totalMs) async {
+          const step = 25;
+          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
+            link.tick(step);
+            players.tick(step);
+            await tester.pump(const Duration(milliseconds: step));
+          }
+        }
+
+        Widget buildFeed({required bool isActive}) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(),
+            child: InfiniteVideoFeed(
+              key: key,
+              videos: videos,
+              cache: cache,
+              isActive: isActive,
+              releaseNeighboursWhenInactive: true,
+            ),
+          ),
+        );
+
+        try {
+          await tester.pumpWidget(buildFeed(isActive: true));
+          await advanceMs(400);
+          key.currentState!.debugActivatePage(1);
+          await advanceMs(400);
+          key.currentState!.debugActivatePage(2);
+          await advanceMs(400);
+
+          await tester.pumpWidget(buildFeed(isActive: false));
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(key.currentState!.debugRecycledControllerCount, equals(0));
+          expect(key.currentState!.debugLiveControllerIndices, equals({2}));
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(players.disposeCount, equals(players.createCount));
+        } finally {
+          await players.dispose();
+        }
+      },
+    );
+  });
+}
