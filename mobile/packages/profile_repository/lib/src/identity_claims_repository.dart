@@ -431,11 +431,10 @@ class IdentityClaimsRepository {
   ///
   /// This owns the stale-while-revalidate decision (kept here, not in the
   /// blocs, per architecture.md's repository-owns-source-selection rule):
-  /// when [cached] is fresh and already covers every current claim, the
-  /// verifier is skipped and the parsed fresh claims are returned as-is.
-  /// Otherwise the claims are re-verified against the service, which also
-  /// refreshes the persistent snapshot. The source tags are parsed exactly
-  /// once regardless of which branch is taken.
+  /// a fresh snapshot covering every current claim skips the verifier only
+  /// while the in-memory Confirmation entry is fresh. If only Confirmation
+  /// needs refreshing and the verifier is unreachable, keep the snapshot
+  /// claims. Otherwise re-verify the claims and refresh the snapshot.
   ///
   /// [renderedClaims] is the caller's currently-rendered last-known-good claim
   /// set. A rate-limited or couldn't-check verifier outcome is inconclusive (no
@@ -482,64 +481,31 @@ class IdentityClaimsRepository {
     required List<IdentityClaim> renderedClaims,
   }) async {
     final freshClaims = parseClaims(pubkey, freshTags);
-    if (cached != null && cached.isFresh) {
-      final verifiedSet = cached.claims.toSet();
-      if (freshClaims.every(verifiedSet.contains)) {
-        if (freshClaims.isEmpty) {
-          _profileConfirmed[pubkey.toLowerCase()] = (
-            confirmed: false,
-            at: clock.now(),
-          );
-          return (
-            claims: freshClaims,
-            unchecked: false,
-            signInCodes: const <String, SignInLapse>{},
-          );
-        }
-        if (_freshProfileConfirmedEntry(pubkey) != null) {
-          return (
-            claims: freshClaims,
-            unchecked: false,
-            signInCodes: const <String, SignInLapse>{},
-          );
-        }
-        // Snapshot proofs are fresh, but Confirmation status is not cached in
-        // memory yet (e.g. cold launch or TTL expiry). Refresh from the
-        // verifier's KV cache; if offline, keep the fresh snapshot claims.
-        try {
-          final outcome = await _verifyClaims(
-            pubkey: pubkey,
-            claims: freshClaims,
-          );
-          if (!outcome.inconclusive) {
-            return (
-              claims: outcome.verified,
-              unchecked: false,
-              signInCodes: outcome.signInCodes,
-            );
-          }
-          final kept = _preserveKnownGoodClaims(
-            freshClaims: freshClaims,
-            knownGoodClaims: [...cached.claims, ...renderedClaims],
-            outcome: outcome,
-          );
-          final keptKeys = {for (final claim in kept) _identityKeyOf(claim)};
-          final unchecked = !keptKeys.containsAll(outcome.inconclusiveKeys);
-          return (
-            claims: kept,
-            unchecked: unchecked,
-            signInCodes: outcome.signInCodes,
-          );
-        } on VerifierClientException {
-          return (
-            claims: freshClaims,
-            unchecked: false,
-            signInCodes: const <String, SignInLapse>{},
-          );
-        }
-      }
+    final snapshotCoversClaims =
+        cached != null &&
+        cached.isFresh &&
+        freshClaims.every(cached.claims.toSet().contains);
+    if (snapshotCoversClaims &&
+        freshClaims.isNotEmpty &&
+        _freshProfileConfirmedEntry(pubkey) != null) {
+      return (
+        claims: freshClaims,
+        unchecked: false,
+        signInCodes: const <String, SignInLapse>{},
+      );
     }
-    final outcome = await _verifyClaims(pubkey: pubkey, claims: freshClaims);
+
+    final _VerificationOutcome outcome;
+    try {
+      outcome = await _verifyClaims(pubkey: pubkey, claims: freshClaims);
+    } on VerifierClientException {
+      if (!snapshotCoversClaims) rethrow;
+      return (
+        claims: freshClaims,
+        unchecked: false,
+        signInCodes: const <String, SignInLapse>{},
+      );
+    }
     if (!outcome.inconclusive) {
       return (
         claims: outcome.verified,
