@@ -12,7 +12,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/nostr_sdk.dart'
-    show Nip19, Nip49, NostrRemoteSigner, generatePrivateKey;
+    show
+        Nip19,
+        Nip49,
+        NostrRemoteSigner,
+        NostrRemoteSignerInfo,
+        generatePrivateKey;
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
@@ -402,10 +407,17 @@ void main() {
       });
 
       test('leaves a sign-in that is still running alone', () async {
+        addTearDown(authService.dispose);
+        final bunkerPubkey = freshPubkeyHex();
+        final url = 'bunker://$bunkerPubkey?relay=wss://relay.example.com';
         final approval = Completer<String?>();
+        when(
+          () => remoteSigner.info,
+        ).thenReturn(NostrRemoteSignerInfo.parseBunkerUrl(url));
         when(remoteSigner.connect).thenAnswer((_) => approval.future);
-        final signIn = authService.connectWithBunker(
-          'bunker://$oldPubkey?relay=wss://relay.example.com',
+        when(remoteSigner.pullPubkey).thenAnswer((_) async => bunkerPubkey);
+        final signIn = ignoringDiscoveryErrors(
+          () => authService.connectWithBunker(url),
         );
         expect(authService.authState, equals(AuthState.authenticating));
 
@@ -413,9 +425,9 @@ void main() {
 
         expect(result.success, isFalse);
         expect(authService.authState, equals(AuthState.authenticating));
-        await authService.dispose();
-        approval.complete();
-        await signIn;
+        approval.complete('ack');
+        expect((await signIn).success, isTrue);
+        expect(authService.currentPublicKeyHex, equals(bunkerPubkey));
       });
 
       test('restores that account on the next start', () async {
