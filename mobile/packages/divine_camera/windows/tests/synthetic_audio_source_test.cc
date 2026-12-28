@@ -20,6 +20,42 @@ static bool Check(HRESULT result, const char* stage) {
   return false;
 }
 
+// The capture engine can ask for one more sample after stopping the microphone.
+// Only MF_E_MEDIA_SOURCE_WRONGSTATE is a nonfatal response in that race.
+static bool CheckStoppedRequest(IMFMediaSource* source) {
+  ComPtr<IMFPresentationDescriptor> presentation;
+  PROPVARIANT position{};
+  if (!Check(source->CreatePresentationDescriptor(&presentation), "presentation") ||
+      !Check(source->Start(presentation.Get(), &GUID_NULL, &position), "start")) {
+    return false;
+  }
+
+  // The synthetic source queues MENewStream synchronously on its first start.
+  ComPtr<IMFMediaEvent> event;
+  PROPVARIANT value{};
+  if (!Check(source->GetEvent(MF_EVENT_FLAG_NO_WAIT, &event), "new_stream") ||
+      !Check(event->GetValue(&value), "stream_value")) {
+    return false;
+  }
+  ComPtr<IMFMediaStream> stream;
+  const HRESULT result = value.vt == VT_UNKNOWN && value.punkVal
+      ? value.punkVal->QueryInterface(IID_PPV_ARGS(&stream))
+      : E_UNEXPECTED;
+  PropVariantClear(&value);
+  if (!Check(result, "stream") || !Check(source->Stop(), "stop")) return false;
+
+  const HRESULT late = stream->RequestSample(nullptr);
+  return late == MF_E_MEDIA_SOURCE_WRONGSTATE ||
+         Check(FAILED(late) ? late : E_UNEXPECTED, "sample_after_stop");
+}
+
+static bool TestStoppedRequest() {
+  ComPtr<IMFMediaSource> source;
+  if (!Check(CreateFakeAudioSource(&source), "create_stop_test")) return false;
+  const bool passed = CheckStoppedRequest(source.Get());
+  return Check(source->Shutdown(), "shutdown_stop_test") && passed;
+}
+
 static bool ReadAudio() {
   ComPtr<IMFMediaSource> source;
   if (!Check(CreateFakeAudioSource(&source), "create")) return false;
@@ -82,7 +118,7 @@ int main() {
     CoUninitialize();
     return 1;
   }
-  bool passed = true;
+  bool passed = TestStoppedRequest();
   for (int cycle = 0; passed && cycle < 5; ++cycle) passed = ReadAudio();
   MFShutdown();
   CoUninitialize();

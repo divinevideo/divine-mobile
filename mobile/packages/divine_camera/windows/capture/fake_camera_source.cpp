@@ -173,7 +173,10 @@ class FakeCameraStream
     {
       std::unique_lock<std::mutex> lk(mu_);
       if (shutdown_) return MF_E_SHUTDOWN;
-      if (state_ != MF_STREAM_STATE_RUNNING) return MF_E_INVALIDREQUEST;
+      // A late request from the old take can race Stop at any of these
+      // checks. Media Foundation treats other errors as a fatal source
+      // failure, even if a new take has already started.
+      if (state_ != MF_STREAM_STATE_RUNNING) return MF_E_MEDIA_SOURCE_WRONGSTATE;
       generation = generation_;
       width = width_;
       height = height_;
@@ -191,7 +194,7 @@ class FakeCameraStream
       }
       if (shutdown_) return MF_E_SHUTDOWN;
       if (state_ != MF_STREAM_STATE_RUNNING || generation_ != generation) {
-        return MF_E_INVALIDREQUEST;
+        return MF_E_MEDIA_SOURCE_WRONGSTATE;
       }
     }
 
@@ -228,7 +231,7 @@ class FakeCameraStream
     std::lock_guard<std::mutex> lk(mu_);
     if (shutdown_) return MF_E_SHUTDOWN;
     if (state_ != MF_STREAM_STATE_RUNNING || generation_ != generation) {
-      return MF_E_INVALIDREQUEST;
+      return MF_E_MEDIA_SOURCE_WRONGSTATE;
     }
     if (++frames_ == 1) {
       DebugLog(audio_ ? "FakeCamera: first PCM microphone sample delivered" :
