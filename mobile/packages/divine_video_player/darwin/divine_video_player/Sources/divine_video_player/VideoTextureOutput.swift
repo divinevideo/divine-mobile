@@ -478,6 +478,33 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         resumeFrameDriverIfNeeded()
     }
 
+    /// A pooled texture must stop serving the outgoing clip while the next
+    /// item is still loading. Keep the registry entry and player attachment.
+    func resetForReuse() {
+        stopPausedSeekPolling()
+        pauseFrameDriver()
+        itemStatusObservation?.invalidate()
+        itemStatusObservation = nil
+        prewarm(items: [])
+        if let videoOutput, let attachedItem {
+            attachedItem.remove(videoOutput)
+        }
+        videoOutput = nil
+        attachedItem = nil
+        frameEffects.playerItem = nil
+        frameEffects.reset()
+        finishRefresh()
+        pausedFramePull.reset()
+        pausedRedelivery.reset()
+        hasDeliveredFirstFrame = false
+        latestSourceBuffer = nil
+        latestSourceTime = .invalid
+        latestEffectsTimeUs = nil
+        os_unfair_lock_lock(&pixelBufferLock)
+        latestPixelBuffer = nil
+        os_unfair_lock_unlock(&pixelBufferLock)
+    }
+
     /// Cleans up the frame driver and unregisters the texture.
     ///
     /// Pass `unregisterTexture: false` when the owning engine is tearing

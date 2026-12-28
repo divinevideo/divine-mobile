@@ -1778,6 +1778,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func handleResetForReuse(result: @escaping FlutterResult) {
         clearMedia()
+        textureOutput?.resetForReuse()
         videoWidth = 0
         videoHeight = 0
         result(nil)

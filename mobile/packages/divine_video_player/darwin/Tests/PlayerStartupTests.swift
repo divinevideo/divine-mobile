@@ -125,6 +125,8 @@ enum PlayerStartupTests {
         defer { instance.dispose() }
 
         let channel = "divine_video_player/player_103"
+        let registry = TestTextureRegistry()
+        let textureId = instance.enableTextureOutput(registry: registry)
         _ = await messenger.invoke(channel: channel, method: "setLooping", arguments: ["looping": true])
         let firstReply = await messenger.invoke(
             channel: channel,
@@ -137,6 +139,13 @@ enum PlayerStartupTests {
         precondition(!(firstReply is FlutterError), "first setClips failed: \(String(describing: firstReply))")
         let initialPlayer = instance.getPlayer()
         precondition(initialPlayer != nil, "player should exist after initial load")
+        let outgoing = (initialPlayer as! AVQueuePlayer).items()
+        let texture = instance.textureOutput!
+        var buffer: CVPixelBuffer?
+        precondition(CVPixelBufferCreate(nil, 2, 2, kCVPixelFormatType_32BGRA, nil, &buffer) == kCVReturnSuccess)
+        precondition(texture.deliverFrame(buffer!, at: .zero, frameTime: .invalid))
+        precondition(texture.copyPixelBuffer()?.takeRetainedValue() != nil)
+        precondition(outgoing.contains { !$0.outputs.isEmpty })
 
         var emittedEvents: [[String: Any]] = []
         _ = instance.onListen(withArguments: nil) { event in
@@ -146,6 +155,9 @@ enum PlayerStartupTests {
         }
 
         _ = await messenger.invoke(channel: channel, method: "resetForReuse", arguments: nil)
+        precondition(texture.copyPixelBuffer() == nil, "reset must discard the outgoing frame")
+        precondition(outgoing.allSatisfy { $0.outputs.isEmpty }, "reset must detach the old outputs")
+        precondition(instance.textureOutput?.textureId == textureId && !registry.unregistered)
         precondition(
             instance.getPlayer() === initialPlayer,
             "resetForReuse must keep the AVQueuePlayer alive for reuse"
@@ -278,6 +290,13 @@ enum PlayerStartupTests {
         sem.wait()
         precondition(writer.status == .completed, "writer failed: \(String(describing: writer.error))")
     }
+}
+
+private final class TestTextureRegistry: NSObject, FlutterTextureRegistry {
+    var unregistered = false
+    func register(_ texture: FlutterTexture) -> Int64 { 7 }
+    func textureFrameAvailable(_ textureId: Int64) {}
+    func unregisterTexture(_ textureId: Int64) { unregistered = true }
 }
 
 private final class TestBinaryMessenger: NSObject, FlutterBinaryMessenger {
