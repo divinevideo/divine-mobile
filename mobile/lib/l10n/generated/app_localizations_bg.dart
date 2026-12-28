@@ -12679,6 +12679,30 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Цензура';
 
   @override
+  String get videoEditorTextLookClouds => 'Облаци';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Плочки с букви';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Бенгалски огън';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Хоризонтали';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Ротативка';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Пуканки';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Вихрушка';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Парашути';
+
+  @override
   String get videoEditorTextLookStrength => 'Интензивност на ефекта';
 
   @override

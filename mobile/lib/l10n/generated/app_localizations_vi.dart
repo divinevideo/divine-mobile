@@ -12532,6 +12532,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Bôi đen';
 
   @override
+  String get videoEditorTextLookClouds => 'Mây';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Ô chữ gỗ';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Pháo bông que';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Đường đồng mức';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Máy quay số';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Bắp rang';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Lốc xoáy';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Nhảy dù';
+
+  @override
   String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
 
   @override

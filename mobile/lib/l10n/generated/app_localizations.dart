@@ -21477,6 +21477,54 @@ abstract class AppLocalizations {
   /// **'Redacted'**
   String get videoEditorTextLookRedacted;
 
+  /// Name of a text effect: the letters are made of clouds that slowly swell.
+  ///
+  /// In en, this message translates to:
+  /// **'Clouds'**
+  String get videoEditorTextLookClouds;
+
+  /// Name of a text effect: wooden letter tiles, as in a word game, are laid down one by one.
+  ///
+  /// In en, this message translates to:
+  /// **'Word tiles'**
+  String get videoEditorTextLookWordTiles;
+
+  /// Name of a text effect: a hand-held firework writes the text in light and sparks.
+  ///
+  /// In en, this message translates to:
+  /// **'Sparkler'**
+  String get videoEditorTextLookSparkler;
+
+  /// Name of a text effect: the height lines of a hiking map wander across the letters.
+  ///
+  /// In en, this message translates to:
+  /// **'Contour lines'**
+  String get videoEditorTextLookContourLines;
+
+  /// Name of a text effect: every letter spins on a reel and stops at the right one.
+  ///
+  /// In en, this message translates to:
+  /// **'Slot machine'**
+  String get videoEditorTextLookSlotMachine;
+
+  /// Name of a text effect: kernels of corn burst into the letters.
+  ///
+  /// In en, this message translates to:
+  /// **'Popcorn'**
+  String get videoEditorTextLookPopcorn;
+
+  /// Name of a text effect: a small tornado carries the letters off and sets them down again.
+  ///
+  /// In en, this message translates to:
+  /// **'Whirlwind'**
+  String get videoEditorTextLookWhirlwind;
+
+  /// Name of a text effect: the letters float down on small parachutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Parachutes'**
+  String get videoEditorTextLookParachutes;
+
   /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
   ///
   /// In en, this message translates to:

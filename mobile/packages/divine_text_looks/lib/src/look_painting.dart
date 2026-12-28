@@ -67,13 +67,15 @@ double squareSize(Rect area, double size, {required int most}) =>
     math.max(size, math.sqrt(area.width * area.height / most));
 
 /// The letters of [content] in [area] as [columns] by [rows] coarse pixels,
-/// each either whole or empty. The caller disposes it.
+/// each whole where the letters cover more than [least] of it and otherwise
+/// empty. The caller disposes it.
 Image coarseGlyphs(
   TextLayerEffectContent content,
   Rect area, {
   required double pixel,
   required int columns,
   required int rows,
+  double least = 0.42,
 }) {
   final recorder = PictureRecorder();
   final small = Canvas(recorder)
@@ -81,7 +83,7 @@ Image coarseGlyphs(
     ..translate(-area.left, -area.top);
   small.layered(
     area,
-    Paint()..colorFilter = _wholeOrNone,
+    Paint()..colorFilter = _wholeOrNone(least),
     () => content.paintGlyphs(small),
   );
   final picture = recorder.endRecording();
@@ -90,13 +92,13 @@ Image coarseGlyphs(
   return image;
 }
 
-/// Turns what covers about half a pixel into a whole one, the rest into
-/// none.
-const ColorFilter _wholeOrNone = ColorFilter.matrix([
+/// Turns what covers more than [least] of a pixel into a whole one, the rest
+/// into none. It starts at a whole step of the alpha, so none comes out faint.
+ColorFilter _wholeOrNone(double least) => ColorFilter.matrix([
   1, 0, 0, 0, 0, //
   0, 1, 0, 0, 0, //
   0, 0, 1, 0, 0, //
-  0, 0, 0, 255, -255 * 108, //
+  0, 0, 0, 255, -255 * (255 * least).ceilToDouble(), //
 ]);
 
 /// Drawing helpers shared by the looks. [Rect]s bound the layers they open,
@@ -163,6 +165,23 @@ extension LookCanvas on Canvas {
     ..scale(x, y)
     ..translate(-pivot.dx, -pivot.dy);
 
+  /// Runs [draw] with the canvas moved the way [letter] of [content] is, so
+  /// what it draws in the coordinates of the straight text stays with the
+  /// letter where the text is bent.
+  void onLetter(
+    TextLayerEffectContent content,
+    TextLayerEffectLetter letter,
+    void Function() draw,
+  ) {
+    final (:foot, :angle) = content.standing(letter);
+    save();
+    translate(foot.dx, foot.dy);
+    rotate(angle);
+    translate(-letter.foot.dx, -letter.foot.dy);
+    draw();
+    restore();
+  }
+
   /// Runs [draw] on what lies inside [path].
   void clipped(Path path, void Function() draw) {
     save();
@@ -180,13 +199,15 @@ extension LookCanvas on Canvas {
   );
 
   /// Cuts what [draw] draws in [area] into squares of [size] and draws each
-  /// where [place] puts it, or not at all where that is `null`.
+  /// where [place] puts it, or not at all where that is `null`, and [scale]
+  /// times as large around its middle.
   void inSquares(
     Rect area,
     double size, {
     required void Function(Canvas canvas) draw,
     required ({Offset move, double opacity})? Function(int column, int row)
     place,
+    double Function(int column, int row)? scale,
   }) {
     final columns = (area.width / size).ceil();
     final rows = (area.height / size).ceil();
@@ -213,9 +234,12 @@ extension LookCanvas on Canvas {
       for (var column = 0; column < columns; column++) {
         final placed = place(column, row);
         if (placed == null) continue;
+        final grown = scale?.call(column, row) ?? 1;
         final to =
-            area.topLeft + Offset(column * size, row * size) + placed.move;
-        transforms.addAll([size / pixels, 0, to.dx, to.dy]);
+            area.topLeft +
+            Offset(column + (1 - grown) / 2, row + (1 - grown) / 2) * size +
+            placed.move;
+        transforms.addAll([size * grown / pixels, 0, to.dx, to.dy]);
         sources.addAll([
           for (final (x, y) in [(column, row), (column + 1, row + 1)]) ...[
             (x * pixels).toDouble(),
@@ -289,6 +313,17 @@ extension LookContent on TextLayerEffectContent {
   Offset bentPoint(Offset point) => bend(
     Path()..addOval(Rect.fromCircle(center: point, radius: 1)),
   ).getBounds().center;
+
+  /// Where the foot of [letter] is once the text is bent, and how far the
+  /// letter is turned there, in radians.
+  ({Offset foot, double angle}) standing(TextLayerEffectLetter letter) {
+    const aside = Offset(1, 0);
+    final foot = letter.foot;
+    return (
+      foot: bentPoint(foot),
+      angle: (bentPoint(foot + aside) - bentPoint(foot - aside)).direction,
+    );
+  }
 
   /// Whether the text runs to the left, as Arabic does. The first letter with
   /// a direction of its own decides, so digits before it do not count.

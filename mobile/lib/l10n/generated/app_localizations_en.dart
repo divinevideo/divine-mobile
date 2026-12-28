@@ -12665,6 +12665,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Redacted';
 
   @override
+  String get videoEditorTextLookClouds => 'Clouds';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Word tiles';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Sparkler';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Contour lines';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Slot machine';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Popcorn';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Whirlwind';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Parachutes';
+
+  @override
   String get videoEditorTextLookStrength => 'Effect strength';
 
   @override

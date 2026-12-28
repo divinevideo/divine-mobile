@@ -12672,6 +12672,30 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Nakatakip';
 
   @override
+  String get videoEditorTextLookClouds => 'Mga ulap';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Word tiles';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Lusis';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Contour lines';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Slot machine';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Popcorn';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Ipo-ipo';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Mga parachute';
+
+  @override
   String get videoEditorTextLookStrength => 'Tindi ng effect';
 
   @override

@@ -10749,6 +10749,38 @@
   "@videoEditorTextLookRedacted": {
     "description": "Name of a text effect: black bars slide over the words, as over the secrets in an official file, and off again."
   },
+  "videoEditorTextLookClouds": "Clouds",
+  "@videoEditorTextLookClouds": {
+    "description": "Name of a text effect: the letters are made of clouds that slowly swell."
+  },
+  "videoEditorTextLookWordTiles": "Word tiles",
+  "@videoEditorTextLookWordTiles": {
+    "description": "Name of a text effect: wooden letter tiles, as in a word game, are laid down one by one."
+  },
+  "videoEditorTextLookSparkler": "Sparkler",
+  "@videoEditorTextLookSparkler": {
+    "description": "Name of a text effect: a hand-held firework writes the text in light and sparks."
+  },
+  "videoEditorTextLookContourLines": "Contour lines",
+  "@videoEditorTextLookContourLines": {
+    "description": "Name of a text effect: the height lines of a hiking map wander across the letters."
+  },
+  "videoEditorTextLookSlotMachine": "Slot machine",
+  "@videoEditorTextLookSlotMachine": {
+    "description": "Name of a text effect: every letter spins on a reel and stops at the right one."
+  },
+  "videoEditorTextLookPopcorn": "Popcorn",
+  "@videoEditorTextLookPopcorn": {
+    "description": "Name of a text effect: kernels of corn burst into the letters."
+  },
+  "videoEditorTextLookWhirlwind": "Whirlwind",
+  "@videoEditorTextLookWhirlwind": {
+    "description": "Name of a text effect: a small tornado carries the letters off and sets them down again."
+  },
+  "videoEditorTextLookParachutes": "Parachutes",
+  "@videoEditorTextLookParachutes": {
+    "description": "Name of a text effect: the letters float down on small parachutes."
+  },
   "videoEditorTextLookStrength": "Effect strength",
   "@videoEditorTextLookStrength": {
     "description": "Label and slider name in the video editor's text style panel: how strong the selected text effect is."

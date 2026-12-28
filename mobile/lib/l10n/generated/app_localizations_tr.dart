@@ -12504,6 +12504,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Sansürlü';
 
   @override
+  String get videoEditorTextLookClouds => 'Bulutlar';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Harf taşları';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Maytap';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Eş yükselti';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Slot makinesi';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Patlamış mısır';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Hortum';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Paraşütler';
+
+  @override
   String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
 
   @override

@@ -12612,6 +12612,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'محجوب';
 
   @override
+  String get videoEditorTextLookClouds => 'غيوم';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'قطع الحروف';
+
+  @override
+  String get videoEditorTextLookSparkler => 'شمعة شرر';
+
+  @override
+  String get videoEditorTextLookContourLines => 'خطوط الارتفاع';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'آلة الحظ';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'فشار';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'زوبعة';
+
+  @override
+  String get videoEditorTextLookParachutes => 'مظلات';
+
+  @override
   String get videoEditorTextLookStrength => 'قوة التأثير';
 
   @override

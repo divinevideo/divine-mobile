@@ -303,6 +303,14 @@ void main() {
           TextLookType.googlyEyes: l10n.videoEditorTextLookGooglyEyes,
           TextLookType.littleLegs: l10n.videoEditorTextLookLittleLegs,
           TextLookType.redacted: l10n.videoEditorTextLookRedacted,
+          TextLookType.clouds: l10n.videoEditorTextLookClouds,
+          TextLookType.wordTiles: l10n.videoEditorTextLookWordTiles,
+          TextLookType.sparkler: l10n.videoEditorTextLookSparkler,
+          TextLookType.contourLines: l10n.videoEditorTextLookContourLines,
+          TextLookType.slotMachine: l10n.videoEditorTextLookSlotMachine,
+          TextLookType.popcorn: l10n.videoEditorTextLookPopcorn,
+          TextLookType.whirlwind: l10n.videoEditorTextLookWhirlwind,
+          TextLookType.parachutes: l10n.videoEditorTextLookParachutes,
         };
         expect(
           names.keys,

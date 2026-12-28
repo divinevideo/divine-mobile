@@ -12857,6 +12857,30 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'దాచినది';
 
   @override
+  String get videoEditorTextLookClouds => 'మేఘాలు';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'అక్షర పలకలు';
+
+  @override
+  String get videoEditorTextLookSparkler => 'కాకరపువ్వొత్తి';
+
+  @override
+  String get videoEditorTextLookContourLines => 'కాంటూర్ గీతలు';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'స్లాట్ మెషీన్';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'పాప్‌కార్న్';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'సుడిగాలి';
+
+  @override
+  String get videoEditorTextLookParachutes => 'పారాచూట్లు';
+
+  @override
   String get videoEditorTextLookStrength => 'ఎఫెక్ట్ తీవ్రత';
 
   @override
