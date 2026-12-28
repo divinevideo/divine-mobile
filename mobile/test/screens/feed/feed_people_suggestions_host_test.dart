@@ -449,9 +449,10 @@ void main() {
         final follows = _FollowRepository();
         FeedPeopleSlot? slot;
         var childMounts = 0;
+        var liveIndex = 0;
         int? continuedAt;
 
-        Widget buildHost(int boundary) => ProviderScope(
+        Widget buildHost(int boundary, {int sessionKey = 0}) => ProviderScope(
           overrides: [
             findPeopleActionRecorderProvider.overrideWithValue(
               (_) => (action, suggestion, position) {},
@@ -469,8 +470,8 @@ void main() {
             home: Scaffold(
               body: FeedPeopleSuggestionsHost(
                 boundary: boundary,
-                sessionKey: 0,
-                currentVideoIndex: () => 0,
+                sessionKey: sessionKey,
+                currentVideoIndex: () => liveIndex,
                 isFeedActive: true,
                 onContinue: (index) => continuedAt = index,
                 builder: (context, value) {
@@ -494,7 +495,9 @@ void main() {
           expect(childMounts, 1);
           expect(requests, 1);
 
+          // The slot updates synchronously on the same frame with no lag.
           await tester.pumpWidget(buildHost(5));
+          expect(slot!.index, 5);
           await tester.pumpAndSettle();
           expect(slot!.index, 5);
           expect(childMounts, 1);
@@ -514,10 +517,19 @@ void main() {
           // Once the viewer passes the card, later boundary flips keep the slot
           // stable so the card is neither re-shown nor disarmed behind them.
           slot!.onVisibilityChanged!(false);
+          liveIndex = 6;
           slot!.onVideoChanged!(6);
-          await tester.pumpWidget(buildHost(10));
-          await tester.pumpAndSettle();
+          await tester.pumpWidget(buildHost(3));
           expect(slot!.index, 5);
+          await tester.pumpWidget(buildHost(12));
+          expect(slot!.index, 5);
+          expect(childMounts, 1);
+          expect(requests, 1);
+
+          // A new session picks up the new boundary synchronously.
+          liveIndex = 0;
+          await tester.pumpWidget(buildHost(10, sessionKey: 1));
+          expect(slot!.index, 10);
           expect(childMounts, 1);
           expect(requests, 1);
         } finally {

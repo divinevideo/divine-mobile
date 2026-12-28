@@ -137,6 +137,7 @@ class _PeopleSessionState extends State<_PeopleSession> {
 
   @override
   Widget build(BuildContext context) {
+    final slot = _policy.state;
     return BlocListener<FindPeopleCubit, FindPeopleState>(
       bloc: _people,
       listenWhen: (before, after) =>
@@ -153,14 +154,16 @@ class _PeopleSessionState extends State<_PeopleSession> {
         }
       },
       child:
-          BlocSelector<
+          BlocListener<
             FeedPeopleInterstitialCubit,
-            FeedPeopleInterstitialState,
-            ({bool armed, int boundary})
+            FeedPeopleInterstitialState
           >(
             bloc: _policy,
-            selector: (state) => (armed: state.armed, boundary: state.boundary),
-            builder: (context, slot) => widget.configuration.builder(
+            listenWhen: (before, after) =>
+                before.armed != after.armed ||
+                before.boundary != after.boundary,
+            listener: (_, _) => setState(() {}),
+            child: widget.configuration.builder(
               context,
               FeedPeopleSlot(
                 boundary: slot.boundary,
