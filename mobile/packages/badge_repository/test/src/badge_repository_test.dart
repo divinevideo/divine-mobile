@@ -102,11 +102,8 @@ void main() {
       );
       _stubPagedReads(
         nostrClient,
-        (_) async => const PagedQueryResult(
-          events: [],
-          isComplete: true,
-          pages: 1,
-        ),
+        (_) async =>
+            const PagedQueryResult(events: [], isComplete: true, pages: 1),
       );
       when(
         () => nostrClient.queryEventsDetailed(
@@ -234,9 +231,7 @@ void main() {
         ]);
         expect(
           BadgeRepository.localAccountKeys(_pubkey(2)),
-          isNot(
-            contains('dismissed_badge_coordinates_${_pubkey(1)}'),
-          ),
+          isNot(contains('dismissed_badge_coordinates_${_pubkey(1)}')),
         );
       },
     );
@@ -946,9 +941,7 @@ void main() {
             identifier: 'daily',
           );
           final queriedAuthors = <String>[];
-          _stubPagedReads(nostrClient, (
-            invocation,
-          ) async {
+          _stubPagedReads(nostrClient, (invocation) async {
             final filter = invocation.positionalArguments.single as Filter;
             if (filter.kinds!.contains(EventKind.badgeAward)) {
               return PagedQueryResult(
@@ -1185,9 +1178,7 @@ void main() {
       final published = lastSignedEvent()!;
       when(
         () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
-      ).thenAnswer(
-        (_) async => [published],
-      );
+      ).thenAnswer((_) async => [published]);
       final otherDevice = BadgeRepository(
         nostrClient: nostrClient,
         signer: () => dismissalSigner,
@@ -1250,17 +1241,13 @@ void main() {
       );
       when(
         () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
-      ).thenAnswer(
-        (_) async => [older, newer],
-      );
+      ).thenAnswer((_) async => [older, newer]);
       expect(await repository.loadSubscriptions(), {coordinate});
 
       await repository.setSubscription(coordinate, subscribed: true);
       when(
         () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
-      ).thenAnswer(
-        (_) async => [older],
-      );
+      ).thenAnswer((_) async => [older]);
       expect(await repository.loadSubscriptions(), {coordinate});
 
       final sameSecondHigherId = _event(
@@ -1273,9 +1260,7 @@ void main() {
       );
       when(
         () => nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
-      ).thenAnswer(
-        (_) async => [sameSecondHigherId],
-      );
+      ).thenAnswer((_) async => [sameSecondHigherId]);
       expect(await repository.loadSubscriptions(), {coordinate});
 
       expect(
@@ -1339,9 +1324,9 @@ void main() {
       test(
         'loads signed definitions over HTTP without querying relays',
         () async {
-          when(() => api.getBadgeDefinitions(issuer: issuer)).thenAnswer(
-            (_) async => BadgeDefinitionsResponse(badges: [daily]),
-          );
+          when(
+            () => api.getBadgeDefinitions(issuer: issuer),
+          ).thenAnswer((_) async => BadgeDefinitionsResponse(badges: [daily]));
           final definitions = await apiRepository.loadDefinitionsByIssuers([
             'not-a-pubkey',
             issuer,
@@ -1355,9 +1340,9 @@ void main() {
       );
 
       test('accepts an empty HTTP catalogue without querying relays', () async {
-        when(() => api.getBadgeDefinitions(issuer: issuer)).thenAnswer(
-          (_) async => const BadgeDefinitionsResponse(badges: []),
-        );
+        when(
+          () => api.getBadgeDefinitions(issuer: issuer),
+        ).thenAnswer((_) async => const BadgeDefinitionsResponse(badges: []));
         expect(await apiRepository.loadDefinitionsByIssuers([issuer]), isEmpty);
         verifyZeroInteractions(nostrClient);
       });
@@ -1567,9 +1552,7 @@ void main() {
     test('loads the latest definitions from curated issuers', () async {
       final issuer = _pubkey(2);
       final secondIssuer = _pubkey(3);
-      _stubPagedReads(nostrClient, (
-        invocation,
-      ) async {
+      _stubPagedReads(nostrClient, (invocation) async {
         final filter = invocation.positionalArguments.single as Filter;
         final author = filter.authors!.single;
         return PagedQueryResult(
@@ -1621,11 +1604,8 @@ void main() {
     test('rejects an incomplete curated definition walk', () async {
       _stubPagedReads(
         nostrClient,
-        (_) async => const PagedQueryResult(
-          events: [],
-          isComplete: false,
-          pages: 1,
-        ),
+        (_) async =>
+            const PagedQueryResult(events: [], isComplete: false, pages: 1),
       );
 
       await expectLater(
@@ -1846,15 +1826,10 @@ void main() {
                 acceptRelayClosedWhenOthersAnswered: true,
               ),
             ).thenAnswer(
-              (_) async => (
-                events: [subscription()],
-                timedOut: false,
-                noRelays: false,
-              ),
+              (_) async =>
+                  (events: [subscription()], timedOut: false, noRelays: false),
             );
-            _stubPagedReads(nostrClient, (
-              call,
-            ) async {
+            _stubPagedReads(nostrClient, (call) async {
               final filter = call.positionalArguments.single as Filter;
               return PagedQueryResult(
                 events: switch (filter.kinds?.single) {
@@ -2693,11 +2668,7 @@ void main() {
               expect(failure, isA<TimeoutException>());
               expect(reads, 2);
               pending.complete(
-                const PagedQueryResult(
-                  events: [],
-                  isComplete: true,
-                  pages: 1,
-                ),
+                const PagedQueryResult(events: [], isComplete: true, pages: 1),
               );
               async.flushMicrotasks();
               expect(reads, 2);
@@ -2750,9 +2721,7 @@ void main() {
             noRelays: false,
           ),
         );
-        _stubPagedReads(nostrClient, (
-          invocation,
-        ) async {
+        _stubPagedReads(nostrClient, (invocation) async {
           final filter = invocation.positionalArguments.single as Filter;
           if (filter.kinds?.contains(EventKind.badgeAward) == true) {
             final badge = filter.a!.single;
@@ -2787,10 +2756,7 @@ void main() {
                       for (final entry in holderOf.entries)
                         if (entry.value.contains(pubkey)) ...[
                           ['a', entry.key],
-                          [
-                            'e',
-                            _eventId(entry.key == daily.value ? 100 : 101),
-                          ],
+                          ['e', _eventId(entry.key == daily.value ? 100 : 101)],
                         ],
                     ],
                   ),
@@ -2799,11 +2765,7 @@ void main() {
               pages: 1,
             );
           }
-          return const PagedQueryResult(
-            events: [],
-            isComplete: true,
-            pages: 1,
-          );
+          return const PagedQueryResult(events: [], isComplete: true, pages: 1);
         });
 
         expect(await repository.loadSubscribedHolders(), {
@@ -2822,9 +2784,7 @@ void main() {
           identifier: 'daily-diviner',
         );
         final recipients = [for (var i = 10; i < 215; i++) _pubkey(i)];
-        _stubPagedReads(nostrClient, (
-          invocation,
-        ) async {
+        _stubPagedReads(nostrClient, (invocation) async {
           final filter = invocation.positionalArguments.single as Filter;
           if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
             return const PagedQueryResult(
@@ -2886,9 +2846,7 @@ void main() {
         pubkey: _pubkey(2),
         identifier: 'daily-diviner',
       );
-      _stubPagedReads(nostrClient, (
-        invocation,
-      ) async {
+      _stubPagedReads(nostrClient, (invocation) async {
         final filter = invocation.positionalArguments.single as Filter;
         if (filter.kinds?.contains(EventKind.badgeAward) == true) {
           return PagedQueryResult(
@@ -2938,10 +2896,7 @@ void main() {
                   pubkey: pubkey,
                   tags: [
                     ['a', coordinate.value],
-                    [
-                      'e',
-                      _eventId(pubkey == _pubkey(10) ? 100 : 101),
-                    ],
+                    ['e', _eventId(pubkey == _pubkey(10) ? 100 : 101)],
                   ],
                 ),
             ],
@@ -2999,9 +2954,7 @@ void main() {
             }) async => null,
         isHiddenPubkey: (pubkey) => pubkey == _pubkey(11),
       );
-      _stubPagedReads(nostrClient, (
-        invocation,
-      ) async {
+      _stubPagedReads(nostrClient, (invocation) async {
         final filter = invocation.positionalArguments.single as Filter;
         if (filter.kinds?.contains(EventKind.badgeAward) == true) {
           return PagedQueryResult(
@@ -3049,11 +3002,7 @@ void main() {
         identifier: 'daily-diviner',
       );
       _stubPagedReads(nostrClient, (_) async {
-        return const PagedQueryResult(
-          events: [],
-          isComplete: false,
-          pages: 1,
-        );
+        return const PagedQueryResult(events: [], isComplete: false, pages: 1);
       });
 
       await expectLater(
@@ -3067,9 +3016,7 @@ void main() {
         pubkey: _pubkey(2),
         identifier: 'daily-diviner',
       );
-      _stubPagedReads(nostrClient, (
-        invocation,
-      ) async {
+      _stubPagedReads(nostrClient, (invocation) async {
         final filter = invocation.positionalArguments.single as Filter;
         if (filter.kinds?.contains(EventKind.badgeAward) == true) {
           return PagedQueryResult(
@@ -3103,9 +3050,7 @@ void main() {
         pubkey: _pubkey(2),
         identifier: 'daily-diviner',
       );
-      _stubPagedReads(nostrClient, (
-        invocation,
-      ) async {
+      _stubPagedReads(nostrClient, (invocation) async {
         final filter = invocation.positionalArguments.single as Filter;
         if (filter.kinds?.contains(EventKind.badgeAward) == true) {
           return PagedQueryResult(
@@ -3139,9 +3084,7 @@ void main() {
         pubkey: _pubkey(2),
         identifier: 'daily-diviner',
       );
-      _stubPagedReads(nostrClient, (
-        invocation,
-      ) async {
+      _stubPagedReads(nostrClient, (invocation) async {
         final filter = invocation.positionalArguments.single as Filter;
         final isDeletion =
             filter.kinds?.contains(EventKind.eventDeletion) == true;
@@ -3179,9 +3122,7 @@ void main() {
         recipients: [_pubkey(3)],
       );
       var revoked = true;
-      _stubPagedReads(nostrClient, (
-        invocation,
-      ) async {
+      _stubPagedReads(nostrClient, (invocation) async {
         final filter = invocation.positionalArguments.single as Filter;
         final events = switch (filter.kinds?.single) {
           EventKind.badgeAward => [award],
@@ -3230,9 +3171,7 @@ void main() {
           definitionCoordinate: coordinate.value,
           recipients: [_pubkey(3)],
         );
-        _stubPagedReads(nostrClient, (
-          invocation,
-        ) async {
+        _stubPagedReads(nostrClient, (invocation) async {
           final filter = invocation.positionalArguments.single as Filter;
           return PagedQueryResult(
             events: switch (filter.kinds?.single) {
@@ -3959,9 +3898,9 @@ void main() {
             ],
           );
           nostrClient.saved = [removal];
-          when(() => api.getUserBadges(_pubkey(2))).thenAnswer(
-            (_) async => [indexed('weekly', awardId: 16)],
-          );
+          when(
+            () => api.getUserBadges(_pubkey(2)),
+          ).thenAnswer((_) async => [indexed('weekly', awardId: 16)]);
           answerFromRelays([older, definition('weekly')]);
 
           final answers = await names();
@@ -4029,10 +3968,8 @@ void main() {
           () => api.getUserBadges(_pubkey(2)),
         ).thenAnswer((_) async => [indexed('daily')]);
         when(
-          () => nostrClient.queryEvents(
-            any(),
-            useCache: any(named: 'useCache'),
-          ),
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
         ).thenAnswer((call) async {
           final filters = call.positionalArguments.single as List<Filter>;
           if (filters.any(
@@ -4223,11 +4160,7 @@ void main() {
             requireAllRelaysSettled: true,
           ),
         ).thenAnswer(
-          (_) async => (
-            events: events,
-            timedOut: timedOut,
-            noRelays: noRelays,
-          ),
+          (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
         );
       }
 
@@ -4876,10 +4809,7 @@ void main() {
             ),
           ];
           // The remote list must sort first on the tie for this to test it.
-          expect(
-            remote.single.id.compareTo(attempts.single.id),
-            lessThan(0),
-          );
+          expect(remote.single.id.compareTo(attempts.single.id), lessThan(0));
 
           await repository.acceptAward(award(nextCoordinate, 132));
 
@@ -4956,18 +4886,16 @@ void main() {
 
       test('a retry is later than an unconfirmed signed attempt', () async {
         when(() => nostrClient.publishEventAwaitOk(any())).thenAnswer(
-          (call) async => _rejectedPublishOutcome(
-            call.positionalArguments.single as Event,
-          ),
+          (call) async =>
+              _rejectedPublishOutcome(call.positionalArguments.single as Event),
         );
         await expectLater(
           repository.acceptAward(award(firstCoordinate, 130)),
           throwsA(isA<BadgePublishException>()),
         );
         when(() => nostrClient.publishEventAwaitOk(any())).thenAnswer(
-          (call) async => _acceptedPublishOutcome(
-            call.positionalArguments.single as Event,
-          ),
+          (call) async =>
+              _acceptedPublishOutcome(call.positionalArguments.single as Event),
         );
 
         await repository.acceptAward(award(firstCoordinate, 130));
@@ -4979,10 +4907,7 @@ void main() {
         await repository.acceptAward(award(nextCoordinate, 132));
 
         // Allow for the clock ticking once between setUp and the write.
-        expect(
-          attempts.single.createdAt,
-          inInclusiveRange(now - 30, now - 29),
-        );
+        expect(attempts.single.createdAt, inInclusiveRange(now - 30, now - 29));
       });
 
       test('signs after a source near the end of the clock window', () async {
@@ -5027,9 +4952,8 @@ void main() {
 
       test('stops advancing retries once the clock window is spent', () async {
         when(() => nostrClient.publishEventAwaitOk(any())).thenAnswer(
-          (call) async => _rejectedPublishOutcome(
-            call.positionalArguments.single as Event,
-          ),
+          (call) async =>
+              _rejectedPublishOutcome(call.positionalArguments.single as Event),
         );
 
         BadgeWriteRefusedException? refusal;
@@ -5284,10 +5208,10 @@ void main() {
 
         final awards = await repository.loadAwardedBadges();
 
-        expect(
-          awards.map((award) => award.definitionCoordinate),
-          [coordA, coordB],
-        );
+        expect(awards.map((award) => award.definitionCoordinate), [
+          coordA,
+          coordB,
+        ]);
       });
     });
 
@@ -5323,11 +5247,8 @@ void main() {
           requireAllRelaysSettled: true,
         ),
       ).thenAnswer(
-        (_) async => (
-          events: relayEvents.toList(),
-          timedOut: false,
-          noRelays: false,
-        ),
+        (_) async =>
+            (events: relayEvents.toList(), timedOut: false, noRelays: false),
       );
 
       await repository.hideAward(coordinate);
@@ -5392,9 +5313,7 @@ void main() {
       final awards = await repository.loadAwardedBadges();
       expect(awards.single.isHidden, isTrue);
       expect(
-        preferences.getStringList(
-          'dismissed_badge_coordinates_${_pubkey(1)}',
-        ),
+        preferences.getStringList('dismissed_badge_coordinates_${_pubkey(1)}'),
         ['30009:${_pubkey(2)}:daily-diviner'],
       );
     });
@@ -5454,9 +5373,7 @@ void main() {
 
       expect(awards.single.isHidden, isTrue);
       expect(
-        preferences.getStringList(
-          'dismissed_badge_coordinates_${_pubkey(1)}',
-        ),
+        preferences.getStringList('dismissed_badge_coordinates_${_pubkey(1)}'),
         [coordinate],
       );
       expect(
@@ -5577,9 +5494,7 @@ void main() {
       await repository.loadAwardedBadges();
 
       expect(
-        preferences.getStringList(
-          'dismissed_badge_coordinates_${_pubkey(1)}',
-        ),
+        preferences.getStringList('dismissed_badge_coordinates_${_pubkey(1)}'),
         [coordinate],
       );
       expect(
@@ -5894,13 +5809,10 @@ void main() {
             ['e', _eventId(25)],
           ],
         );
-        _stubQueries(
-          nostrClient,
-          {
-            'issued': [award],
-            'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [acceptance],
-          },
-        );
+        _stubQueries(nostrClient, {
+          'issued': [award],
+          'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [acceptance],
+        });
 
         final issued = await repository.loadIssuedBadges();
 
@@ -6552,10 +6464,7 @@ void main() {
       for (final (label, result) in [
         (
           'did not finish',
-          const QueryResult(
-            events: [],
-            endedBy: QueryEnd.settledEarly,
-          ),
+          const QueryResult(events: [], endedBy: QueryEnd.settledEarly),
         ),
         (
           'missed a readable relay',
@@ -8027,20 +7936,19 @@ void main() {
           final claimants = await repository.loadClaimantPubkeys(coordinate);
 
           expect(claimants, {_pubkey(3), _pubkey(4)});
-          final capturedClaims = verify(
-            () => nostrClient.readEvents(
+          final capturedFilters = verify(
+            () => nostrClient.readAllEvents(
               captureAny(),
-              useCache: false,
-              requireAllRelaysSettled: true,
+              timeout: any(named: 'timeout'),
             ),
-          ).captured;
-          final claimFilter = (capturedClaims.first as List<Filter>).single;
+          ).captured.cast<Filter>();
+          final claimFilter = capturedFilters.first;
           expect(
             claimFilter.kinds,
             containsAll([EventKind.profileBadges, EventKind.badgeSet]),
           );
           expect(claimFilter.a, [coordinate.value]);
-          expect(claimFilter.limit, 1000);
+          expect(claimFilter.limit, isNull);
           expect(
             callCounts['profileCurrentBatch:${_pubkey(3)},${_pubkey(4)}'],
             1,
@@ -8133,10 +8041,13 @@ void main() {
               timeout: any(named: 'timeout'),
             ),
           ).captured.cast<Filter>();
-          expect(capturedFilters, isNotEmpty);
+          final verificationFilters = capturedFilters
+              .where((filter) => filter.authors != null)
+              .toList(growable: false);
+          expect(verificationFilters, isNotEmpty);
           expect(
-            capturedFilters.every(
-              (filter) => filter.authors?.contains(_pubkey(1)) == false,
+            verificationFilters.every(
+              (filter) => !filter.authors!.contains(_pubkey(1)),
             ),
             isTrue,
           );
@@ -8157,11 +8068,8 @@ void main() {
         ];
         _stubQueries(nostrClient, {
           'profileClaims:${coordinate.value}': candidates,
-          'profileCurrentBatch:${[
-            for (var i = 0; i < 100; i++) _pubkey(10 + i),
-          ].join(',')}': candidates
-              .take(100)
-              .toList(growable: false),
+          'profileCurrentBatch:${[for (var i = 0; i < 100; i++) _pubkey(10 + i)].join(',')}':
+              candidates.take(100).toList(growable: false),
           'profileCurrent:${_pubkey(110)}': [candidates.last],
         });
 
@@ -8177,12 +8085,23 @@ void main() {
         final currentFilters = capturedFilters
             .where(
               (filter) =>
+                  filter.authors != null &&
                   filter.kinds?.contains(EventKind.profileBadges) == true,
+            )
+            .toList(growable: false);
+        final legacyFilters = capturedFilters
+            .where(
+              (filter) =>
+                  filter.authors != null &&
+                  filter.kinds?.contains(EventKind.badgeSet) == true,
             )
             .toList(growable: false);
         expect(currentFilters, hasLength(2));
         expect(currentFilters.first.authors, hasLength(100));
         expect(currentFilters.last.authors, [_pubkey(110)]);
+        expect(legacyFilters, hasLength(2));
+        expect(legacyFilters.first.authors, hasLength(100));
+        expect(legacyFilters.last.authors, [_pubkey(110)]);
       });
 
       test(
@@ -8206,134 +8125,120 @@ void main() {
           final claimants = await repository.loadClaimantPubkeys(coordinate);
 
           expect(claimants, isEmpty);
-          verify(
-            () => nostrClient.readEvents(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-            ),
-          ).called(1);
-          verifyNever(
+          final capturedFilters = verify(
             () => nostrClient.readAllEvents(
-              any(),
+              captureAny(),
               timeout: any(named: 'timeout'),
             ),
-          );
+          ).captured.cast<Filter>();
+          expect(capturedFilters, hasLength(1));
+          expect(capturedFilters.single.a, [coordinate.value]);
+          expect(capturedFilters.single.authors, isNull);
         },
       );
 
-      test(
-        'throws BadgeReadIncompleteException when claimant discovery is '
-        'incomplete',
-        () async {
-          when(
-            () => nostrClient.readEvents(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-            ),
-          ).thenAnswer(
-            (_) async => QueryResult(
-              events: [
-                _profileBadgesEvent(
-                  id: _eventId(801),
-                  pubkey: _pubkey(3),
-                  tags: [
-                    ['a', coordinate.value],
-                    ['e', _eventId(70)],
-                  ],
-                ),
-              ],
-              endedBy: QueryEnd.deadline,
-            ),
-          );
-
-          await expectLater(
-            repository.loadClaimantPubkeys(coordinate),
-            throwsA(isA<BadgeReadIncompleteException>()),
-          );
-        },
-      );
-
-      test(
-        'throws BadgeReadIncompleteException instead of blocking on an '
-        'incomplete current profile-badge read',
-        () async {
-          final staleClaim = _profileBadgesEvent(
-            id: _eventId(802),
-            pubkey: _pubkey(3),
-            tags: [
-              ['a', coordinate.value],
-              ['e', _eventId(70)],
+      test('throws BadgeReadIncompleteException when claimant discovery is '
+          'incomplete', () async {
+        _stubPagedReads(
+          nostrClient,
+          (_) async => PagedQueryResult(
+            events: [
+              _profileBadgesEvent(
+                id: _eventId(801),
+                pubkey: _pubkey(3),
+                tags: [
+                  ['a', coordinate.value],
+                  ['e', _eventId(70)],
+                ],
+              ),
             ],
-          );
-          _stubQueries(nostrClient, {
-            'profileClaims:${coordinate.value}': [staleClaim],
-            'profileCurrent:${_pubkey(3)}': [staleClaim],
-          });
-          _stubPagedReads(nostrClient, (invocation) async {
-            final filter = invocation.positionalArguments.single as Filter;
-            if (filter.kinds?.contains(EventKind.profileBadges) == true) {
-              return PagedQueryResult(
-                events: [staleClaim],
-                isComplete: false,
-                pages: 1,
-                stoppedBy: QueryEnd.settledEarly,
-              );
-            }
-            return const PagedQueryResult(
-              events: [],
-              isComplete: true,
-              pages: 1,
-            );
-          });
+            isComplete: false,
+            pages: 1,
+            stoppedBy: QueryEnd.deadline,
+          ),
+        );
 
-          await expectLater(
-            repository.loadClaimantPubkeys(coordinate),
-            throwsA(isA<BadgeReadIncompleteException>()),
-          );
-        },
-      );
+        await expectLater(
+          repository.loadClaimantPubkeys(coordinate),
+          throwsA(isA<BadgeReadIncompleteException>()),
+        );
+      });
 
-      test(
-        'throws BadgeReadIncompleteException when legacy profile-badge '
-        'verification is incomplete',
-        () async {
-          final staleClaim = _profileBadgesEvent(
-            id: _eventId(803),
-            pubkey: _pubkey(3),
-            tags: [
-              ['a', coordinate.value],
-              ['e', _eventId(70)],
-            ],
-          );
-          _stubQueries(nostrClient, {
-            'profileClaims:${coordinate.value}': [staleClaim],
-            'profileCurrent:${_pubkey(3)}': [staleClaim],
-          });
-          _stubPagedReads(nostrClient, (invocation) async {
-            final filter = invocation.positionalArguments.single as Filter;
-            if (filter.kinds?.contains(EventKind.badgeSet) == true) {
-              return const PagedQueryResult(
-                events: [],
-                isComplete: false,
-                pages: 1,
-                stoppedBy: QueryEnd.socketDropped,
-              );
-            }
+      test('throws BadgeReadIncompleteException instead of blocking on an '
+          'incomplete current profile-badge read', () async {
+        final staleClaim = _profileBadgesEvent(
+          id: _eventId(802),
+          pubkey: _pubkey(3),
+          tags: [
+            ['a', coordinate.value],
+            ['e', _eventId(70)],
+          ],
+        );
+        _stubPagedReads(nostrClient, (invocation) async {
+          final filter = invocation.positionalArguments.single as Filter;
+          if (filter.a?.contains(coordinate.value) == true) {
             return PagedQueryResult(
               events: [staleClaim],
               isComplete: true,
               pages: 1,
             );
-          });
+          }
+          if (filter.kinds?.contains(EventKind.profileBadges) == true) {
+            return PagedQueryResult(
+              events: [staleClaim],
+              isComplete: false,
+              pages: 1,
+              stoppedBy: QueryEnd.settledEarly,
+            );
+          }
+          return const PagedQueryResult(events: [], isComplete: true, pages: 1);
+        });
 
-          await expectLater(
-            repository.loadClaimantPubkeys(coordinate),
-            throwsA(isA<BadgeReadIncompleteException>()),
+        await expectLater(
+          repository.loadClaimantPubkeys(coordinate),
+          throwsA(isA<BadgeReadIncompleteException>()),
+        );
+      });
+
+      test('throws BadgeReadIncompleteException when legacy profile-badge '
+          'verification is incomplete', () async {
+        final staleClaim = _profileBadgesEvent(
+          id: _eventId(803),
+          pubkey: _pubkey(3),
+          tags: [
+            ['a', coordinate.value],
+            ['e', _eventId(70)],
+          ],
+        );
+        _stubPagedReads(nostrClient, (invocation) async {
+          final filter = invocation.positionalArguments.single as Filter;
+          if (filter.a?.contains(coordinate.value) == true) {
+            return PagedQueryResult(
+              events: [staleClaim],
+              isComplete: true,
+              pages: 1,
+            );
+          }
+          if (filter.kinds?.contains(EventKind.badgeSet) == true) {
+            return const PagedQueryResult(
+              events: [],
+              isComplete: false,
+              pages: 1,
+              stoppedBy: QueryEnd.socketDropped,
+            );
+          }
+          return PagedQueryResult(
+            events: [staleClaim],
+            isComplete: true,
+            pages: 1,
           );
-        },
-      );
+        });
+
+        await expectLater(
+          repository.loadClaimantPubkeys(coordinate),
+          throwsA(isA<BadgeReadIncompleteException>()),
+        );
+      });
 
       for (final kind in [EventKind.profileBadges, EventKind.badgeSet]) {
         test(
@@ -8347,11 +8252,15 @@ void main() {
                 ['e', _eventId(70)],
               ],
             );
-            _stubQueries(nostrClient, {
-              'profileClaims:${coordinate.value}': [claim],
-            });
             _stubPagedReads(nostrClient, (invocation) async {
               final filter = invocation.positionalArguments.single as Filter;
+              if (filter.a?.contains(coordinate.value) == true) {
+                return PagedQueryResult(
+                  events: [claim],
+                  isComplete: true,
+                  pages: 1,
+                );
+              }
               return PagedQueryResult(
                 events: [if (filter.checkEvent(claim)) claim],
                 isComplete: true,
@@ -8368,129 +8277,61 @@ void main() {
         );
       }
 
-      test(
-        'throws BadgeReadIncompleteException when a later candidate chunk '
-        'cannot be completely verified',
-        () async {
-          final candidates = [
-            for (var i = 0; i < 101; i++)
-              _profileBadgesEvent(
-                id: _eventId(1500 + i),
-                pubkey: _pubkey(10 + i),
-                tags: [
-                  ['a', coordinate.value],
-                  ['e', _eventId(2500 + i)],
-                ],
-              ),
-          ];
-          _stubQueries(nostrClient, {
-            'profileClaims:${coordinate.value}': candidates,
-            'profileCurrentBatch:${[
-              for (var i = 0; i < 100; i++) _pubkey(10 + i),
-            ].join(',')}': candidates
-                .take(100)
-                .toList(growable: false),
-            'profileCurrent:${_pubkey(110)}': [candidates.last],
-          });
-          _stubPagedReads(nostrClient, (invocation) async {
-            final filter = invocation.positionalArguments.single as Filter;
-            if (filter.authors?.contains(_pubkey(110)) == true) {
-              return PagedQueryResult(
-                events: [candidates.last],
-                isComplete: false,
-                pages: 1,
-                stoppedBy: QueryEnd.relayClosed,
-              );
-            }
-            if (filter.kinds?.contains(EventKind.profileBadges) == true) {
-              return PagedQueryResult(
-                events: candidates.take(100).toList(growable: false),
-                isComplete: true,
-                pages: 1,
-              );
-            }
-            return const PagedQueryResult(
-              events: [],
+      test('throws BadgeReadIncompleteException when a later candidate chunk '
+          'cannot be completely verified', () async {
+        final candidates = [
+          for (var i = 0; i < 101; i++)
+            _profileBadgesEvent(
+              id: _eventId(1500 + i),
+              pubkey: _pubkey(10 + i),
+              tags: [
+                ['a', coordinate.value],
+                ['e', _eventId(2500 + i)],
+              ],
+            ),
+        ];
+        _stubPagedReads(nostrClient, (invocation) async {
+          final filter = invocation.positionalArguments.single as Filter;
+          if (filter.a?.contains(coordinate.value) == true) {
+            return PagedQueryResult(
+              events: candidates,
               isComplete: true,
               pages: 1,
             );
-          });
-
-          await expectLater(
-            repository.loadClaimantPubkeys(coordinate),
-            throwsA(isA<BadgeReadIncompleteException>()),
-          );
-        },
-      );
-
-      for (final (reason, result) in [
-        (
-          'leaves an unanswered relay',
-          const QueryResult(
-            events: [],
-            endedBy: QueryEnd.complete,
-            unansweredRelayCount: 1,
-          ),
-        ),
-        (
-          'misses a readable relay',
-          const QueryResult(
-            events: [],
-            endedBy: QueryEnd.complete,
-            unsentNetworkRelayCount: 1,
-          ),
-        ),
-        (
-          'hits a relay cap below the candidate limit',
-          const QueryResult(
-            events: [],
-            endedBy: QueryEnd.complete,
-            possiblyCapped: true,
-            hasCapEvidence: true,
-          ),
-        ),
-      ]) {
-        test('throws when claimant discovery $reason', () async {
-          when(
-            () => nostrClient.readEvents(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-            ),
-          ).thenAnswer((_) async => result);
-
-          await expectLater(
-            repository.loadClaimantPubkeys(coordinate),
-            throwsA(isA<BadgeReadIncompleteException>()),
-          );
+          }
+          if (filter.authors?.contains(_pubkey(110)) == true) {
+            return PagedQueryResult(
+              events: [candidates.last],
+              isComplete: false,
+              pages: 1,
+              stoppedBy: QueryEnd.relayClosed,
+            );
+          }
+          if (filter.kinds?.contains(EventKind.profileBadges) == true) {
+            return PagedQueryResult(
+              events: candidates.take(100).toList(growable: false),
+              isComplete: true,
+              pages: 1,
+            );
+          }
+          return const PagedQueryResult(events: [], isComplete: true, pages: 1);
         });
-      }
 
-      List<Event> fullWindow() => [
-        for (var i = 0; i < 1000; i++)
-          _profileBadgesEvent(
-            id: _eventId(3000 + i),
-            pubkey: _pubkey(10 + i),
-            tags: [
-              ['a', coordinate.value],
-              ['e', _eventId(4000 + i)],
-            ],
-          ),
-      ];
+        await expectLater(
+          repository.loadClaimantPubkeys(coordinate),
+          throwsA(isA<BadgeReadIncompleteException>()),
+        );
+      });
 
-      test('rejects a restricted relay even at the candidate limit', () async {
-        when(
-          () => nostrClient.readEvents(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
-        ).thenAnswer(
-          (_) async => QueryResult(
-            events: fullWindow(),
-            endedBy: QueryEnd.complete,
-            hasCapEvidence: true,
-            authRestrictedRelays: ['wss://restricted.example'],
+      test('throws BadgeReadIncompleteException when claimant discovery misses '
+          'a readable relay', () async {
+        _stubPagedReads(
+          nostrClient,
+          (_) async => const PagedQueryResult(
+            events: [],
+            isComplete: true,
+            pages: 1,
+            missedReadableRelay: true,
           ),
         );
 
@@ -8501,26 +8342,28 @@ void main() {
       });
 
       test(
-        'still verifies candidates when discovery settles at the candidate '
-        'limit',
+        'verifies all candidates across multi-page discovery past 1,000 claims',
         () async {
-          final claims = fullWindow();
-          when(
-            () => nostrClient.readEvents(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-            ),
-          ).thenAnswer(
-            (_) async => QueryResult(
-              events: claims,
-              endedBy: QueryEnd.complete,
-              possiblyCapped: true,
-              hasCapEvidence: true,
-            ),
-          );
+          final claims = [
+            for (var i = 0; i < 1005; i++)
+              _profileBadgesEvent(
+                id: _eventId(3000 + i),
+                pubkey: _pubkey(10 + i),
+                tags: [
+                  ['a', coordinate.value],
+                  ['e', _eventId(4000 + i)],
+                ],
+              ),
+          ];
           _stubPagedReads(nostrClient, (invocation) async {
             final filter = invocation.positionalArguments.single as Filter;
+            if (filter.a?.contains(coordinate.value) == true) {
+              return PagedQueryResult(
+                events: claims,
+                isComplete: true,
+                pages: 3,
+              );
+            }
             return PagedQueryResult(
               events: claims.where(filter.checkEvent).toList(),
               isComplete: true,
@@ -9200,30 +9043,27 @@ void main() {
         },
       );
 
-      test(
-        'throws BadgeReadIncompleteException without reporting success when '
-        'the award walk is incomplete',
-        () async {
-          _stubPagedReads(
-            nostrClient,
-            (_) async => const PagedQueryResult(
-              events: [],
-              isComplete: false,
-              pages: 1,
-              stoppedBy: QueryEnd.deadline,
-            ),
-          );
+      test('throws BadgeReadIncompleteException without reporting success when '
+          'the award walk is incomplete', () async {
+        _stubPagedReads(
+          nostrClient,
+          (_) async => const PagedQueryResult(
+            events: [],
+            isComplete: false,
+            pages: 1,
+            stoppedBy: QueryEnd.deadline,
+          ),
+        );
 
-          await expectLater(
-            repository.revokeAward(
-              coordinate: coordinate,
-              recipientPubkey: _pubkey(2),
-            ),
-            throwsA(isA<BadgeReadIncompleteException>()),
-          );
-          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
-        },
-      );
+        await expectLater(
+          repository.revokeAward(
+            coordinate: coordinate,
+            recipientPubkey: _pubkey(2),
+          ),
+          throwsA(isA<BadgeReadIncompleteException>()),
+        );
+        verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      });
 
       test(
         'publishes neither a replacement award nor a deletion when a partial '
@@ -9310,11 +9150,8 @@ void main() {
         ];
         _stubPagedReads(
           nostrClient,
-          (_) async => PagedQueryResult(
-            events: awards,
-            isComplete: true,
-            pages: 2,
-          ),
+          (_) async =>
+              PagedQueryResult(events: awards, isComplete: true, pages: 2),
         );
 
         await repository.revokeAward(
@@ -9365,11 +9202,8 @@ void main() {
           ];
           _stubPagedReads(
             nostrClient,
-            (_) async => PagedQueryResult(
-              events: awards,
-              isComplete: true,
-              pages: 2,
-            ),
+            (_) async =>
+                PagedQueryResult(events: awards, isComplete: true, pages: 2),
           );
 
           await repository.revokeAward(
@@ -9435,11 +9269,8 @@ void main() {
           ];
           _stubPagedReads(
             nostrClient,
-            (_) async => const PagedQueryResult(
-              events: [],
-              isComplete: true,
-              pages: 1,
-            ),
+            (_) async =>
+                const PagedQueryResult(events: [], isComplete: true, pages: 1),
           );
 
           await withClock(
@@ -9482,11 +9313,8 @@ void main() {
           ];
           _stubPagedReads(
             nostrClient,
-            (_) async => const PagedQueryResult(
-              events: [],
-              isComplete: true,
-              pages: 1,
-            ),
+            (_) async =>
+                const PagedQueryResult(events: [], isComplete: true, pages: 1),
           );
 
           await withClock(
@@ -9558,6 +9386,219 @@ void main() {
           ]);
         },
       );
+
+      test('does not revive a freshly saved award deleted on another device '
+          'when revoking a remaining recipient', () async {
+        final now = DateTime.utc(2026, 12, 27, 21);
+        final freshCreatedAt =
+            now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch ~/
+            1000;
+        // Device 1 still has the original {A, B} award in local cache, while
+        // Device 2 already revoked A by publishing replacement {B} and a
+        // kind:5 deletion targeting the original award.
+        nostrClient.saved = [
+          _awardEvent(
+            id: _eventId(3810),
+            issuerPubkey: _pubkey(1),
+            definitionCoordinate: coordinate.value,
+            recipients: [_pubkey(2), _pubkey(3)],
+            createdAt: freshCreatedAt,
+          ),
+        ];
+        _stubPagedReads(nostrClient, (invocation) async {
+          final filter = invocation.positionalArguments.single as Filter;
+          if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
+            return PagedQueryResult(
+              events: [
+                _event(
+                  id: _eventId(3812),
+                  pubkey: _pubkey(1),
+                  kind: EventKind.eventDeletion,
+                  tags: [
+                    ['e', _eventId(3810)],
+                    ['k', '${EventKind.badgeAward}'],
+                  ],
+                ),
+              ],
+              isComplete: true,
+              pages: 1,
+            );
+          }
+          return PagedQueryResult(
+            events: [
+              _awardEvent(
+                id: _eventId(3811),
+                issuerPubkey: _pubkey(1),
+                definitionCoordinate: coordinate.value,
+                recipients: [_pubkey(3)],
+                createdAt: freshCreatedAt + 10,
+              ),
+            ],
+            isComplete: true,
+            pages: 1,
+          );
+        });
+
+        await withClock(
+          Clock.fixed(now),
+          () => repository.revokeAward(
+            coordinate: coordinate,
+            recipientPubkey: _pubkey(3),
+          ),
+        );
+
+        // Must only delete the live {B} replacement; must NOT re-award A.
+        final published = verify(
+          () => nostrClient.publishEventAwaitOk(captureAny()),
+        ).captured.cast<Event>();
+        expect(published.single.kind, EventKind.eventDeletion);
+        expect(published.single.tags, [
+          ['e', _eventId(3811)],
+          ['k', '${EventKind.badgeAward}'],
+        ]);
+      });
+
+      test('excludes a freshly saved award that has a locally cached issuer '
+          'deletion', () async {
+        final now = DateTime.utc(2026, 12, 27, 21);
+        final freshCreatedAt =
+            now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch ~/
+            1000;
+        nostrClient.saved = [
+          _awardEvent(
+            id: _eventId(3813),
+            issuerPubkey: _pubkey(1),
+            definitionCoordinate: coordinate.value,
+            recipients: [_pubkey(2)],
+            createdAt: freshCreatedAt,
+          ),
+          _event(
+            id: _eventId(3814),
+            pubkey: _pubkey(1),
+            kind: EventKind.eventDeletion,
+            tags: [
+              ['e', _eventId(3813)],
+              ['k', '${EventKind.badgeAward}'],
+            ],
+          ),
+        ];
+        _stubPagedReads(
+          nostrClient,
+          (_) async =>
+              const PagedQueryResult(events: [], isComplete: true, pages: 1),
+        );
+
+        await withClock(
+          Clock.fixed(now),
+          () => repository.revokeAward(
+            coordinate: coordinate,
+            recipientPubkey: _pubkey(2),
+          ),
+        );
+
+        verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      });
+
+      test(
+        'ignores a third-party deletion targeting a freshly saved award',
+        () async {
+          final now = DateTime.utc(2026, 12, 27, 21);
+          final freshCreatedAt =
+              now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch ~/
+              1000;
+          nostrClient.saved = [
+            _awardEvent(
+              id: _eventId(3815),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(2)],
+              createdAt: freshCreatedAt,
+            ),
+          ];
+          _stubPagedReads(nostrClient, (invocation) async {
+            final filter = invocation.positionalArguments.single as Filter;
+            if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
+              return PagedQueryResult(
+                events: [
+                  _event(
+                    id: _eventId(3816),
+                    pubkey: _pubkey(9),
+                    kind: EventKind.eventDeletion,
+                    tags: [
+                      ['e', _eventId(3815)],
+                    ],
+                  ),
+                ],
+                isComplete: true,
+                pages: 1,
+              );
+            }
+            return const PagedQueryResult(
+              events: [],
+              isComplete: true,
+              pages: 1,
+            );
+          });
+
+          await withClock(
+            Clock.fixed(now),
+            () => repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+          );
+
+          final published = verify(
+            () => nostrClient.publishEventAwaitOk(captureAny()),
+          ).captured.cast<Event>();
+          expect(published.single.kind, EventKind.eventDeletion);
+          expect(published.single.tags, [
+            ['e', _eventId(3815)],
+            ['k', '${EventKind.badgeAward}'],
+          ]);
+        },
+      );
+
+      test('throws BadgeReadIncompleteException when checking deletions for a '
+          'freshly saved award cannot complete', () async {
+        final now = DateTime.utc(2026, 12, 27, 21);
+        final freshCreatedAt =
+            now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch ~/
+            1000;
+        nostrClient.saved = [
+          _awardEvent(
+            id: _eventId(3817),
+            issuerPubkey: _pubkey(1),
+            definitionCoordinate: coordinate.value,
+            recipients: [_pubkey(2)],
+            createdAt: freshCreatedAt,
+          ),
+        ];
+        _stubPagedReads(nostrClient, (invocation) async {
+          final filter = invocation.positionalArguments.single as Filter;
+          if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
+            return const PagedQueryResult(
+              events: [],
+              isComplete: true,
+              pages: 1,
+              missedReadableRelay: true,
+            );
+          }
+          return const PagedQueryResult(events: [], isComplete: true, pages: 1);
+        });
+
+        await expectLater(
+          withClock(
+            Clock.fixed(now),
+            () => repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+          ),
+          throwsA(isA<BadgeReadIncompleteException>()),
+        );
+        verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      });
     });
 
     group('deleteBadge', () {
@@ -9802,44 +9843,93 @@ void main() {
         },
       );
 
+      test('includes a freshly saved award inside the grace window when relays '
+          'do not serve it yet', () async {
+        final now = DateTime.utc(2026, 12, 27, 21);
+        final freshCreatedAt =
+            now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch ~/
+            1000;
+        final staleCreatedAt =
+            now.subtract(const Duration(minutes: 10)).millisecondsSinceEpoch ~/
+            1000;
+        _stubQueries(nostrClient, {'definition:${coordinate.value}': []});
+        nostrClient.saved = [
+          _awardEvent(
+            id: _eventId(4501),
+            issuerPubkey: _pubkey(1),
+            definitionCoordinate: coordinate.value,
+            recipients: [_pubkey(2)],
+            createdAt: freshCreatedAt,
+          ),
+          _awardEvent(
+            id: _eventId(4502),
+            issuerPubkey: _pubkey(1),
+            definitionCoordinate: coordinate.value,
+            recipients: [_pubkey(3)],
+            createdAt: staleCreatedAt,
+          ),
+        ];
+        _stubPagedReads(
+          nostrClient,
+          (_) async =>
+              const PagedQueryResult(events: [], isComplete: true, pages: 1),
+        );
+
+        await withClock(
+          Clock.fixed(now),
+          () => repository.deleteBadge(coordinate),
+        );
+
+        expect(lastSignedEvent()!.tags, [
+          ['a', coordinate.value],
+          ['e', _eventId(4501)],
+          ['k', '${EventKind.badgeDefinition}'],
+          ['k', '${EventKind.badgeAward}'],
+        ]);
+      });
+
       test(
-        'includes a freshly saved award inside the grace window when relays '
-        'do not serve it yet',
+        'omits a freshly saved award that was already deleted by the issuer',
         () async {
           final now = DateTime.utc(2026, 12, 27, 21);
           final freshCreatedAt =
               now.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch ~/
               1000;
-          final staleCreatedAt =
-              now
-                  .subtract(const Duration(minutes: 10))
-                  .millisecondsSinceEpoch ~/
-              1000;
           _stubQueries(nostrClient, {'definition:${coordinate.value}': []});
           nostrClient.saved = [
             _awardEvent(
-              id: _eventId(4501),
+              id: _eventId(4503),
               issuerPubkey: _pubkey(1),
               definitionCoordinate: coordinate.value,
               recipients: [_pubkey(2)],
               createdAt: freshCreatedAt,
             ),
-            _awardEvent(
-              id: _eventId(4502),
-              issuerPubkey: _pubkey(1),
-              definitionCoordinate: coordinate.value,
-              recipients: [_pubkey(3)],
-              createdAt: staleCreatedAt,
-            ),
           ];
-          _stubPagedReads(
-            nostrClient,
-            (_) async => const PagedQueryResult(
+          _stubPagedReads(nostrClient, (invocation) async {
+            final filter = invocation.positionalArguments.single as Filter;
+            if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
+              return PagedQueryResult(
+                events: [
+                  _event(
+                    id: _eventId(4504),
+                    pubkey: _pubkey(1),
+                    kind: EventKind.eventDeletion,
+                    tags: [
+                      ['e', _eventId(4503)],
+                      ['k', '${EventKind.badgeAward}'],
+                    ],
+                  ),
+                ],
+                isComplete: true,
+                pages: 1,
+              );
+            }
+            return const PagedQueryResult(
               events: [],
               isComplete: true,
               pages: 1,
-            ),
-          );
+            );
+          });
 
           await withClock(
             Clock.fixed(now),
@@ -9848,9 +9938,7 @@ void main() {
 
           expect(lastSignedEvent()!.tags, [
             ['a', coordinate.value],
-            ['e', _eventId(4501)],
             ['k', '${EventKind.badgeDefinition}'],
-            ['k', '${EventKind.badgeAward}'],
           ]);
         },
       );
@@ -10059,10 +10147,8 @@ Map<String, int> _stubQueries(
       requireAllRelaysSettled: true,
     ),
   ).thenAnswer(
-    (call) async => QueryResult(
-      events: await answer(call),
-      endedBy: QueryEnd.complete,
-    ),
+    (call) async =>
+        QueryResult(events: await answer(call), endedBy: QueryEnd.complete),
   );
   _stubPagedReads(nostrClient, (invocation) async {
     final filter = invocation.positionalArguments.single as Filter;
@@ -10270,9 +10356,7 @@ BadgeAwardViewData _byCoordinate(
   List<BadgeAwardViewData> awards,
   String coordinate,
 ) {
-  return awards.firstWhere(
-    (award) => award.definitionCoordinate == coordinate,
-  );
+  return awards.firstWhere((award) => award.definitionCoordinate == coordinate);
 }
 
 /// [event] as its author's test key really signs it, the way a relay serves a

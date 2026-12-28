@@ -30,10 +30,8 @@ typedef BadgeCurrentPubkeyReader = String? Function();
 typedef BadgeHiddenPubkeyReader = bool Function(String pubkey);
 
 // Trust-safety bulk actions must stay bounded even when a public badge is
-// claimed by a very large group. These limits keep relay/cache reads finite:
-// first discover the newest claim events, then verify latest profile-badge
-// state in author chunks instead of issuing per-claimant REQs.
-const int _claimantCandidateEventLimit = 1000;
+// claimed by a very large group. Verify latest profile-badge state in author
+// chunks instead of issuing per-claimant REQs.
 const int _claimantProfileAuthorChunkSize = 100;
 const int _profileBadgeEventsPerAuthorLimit = 10;
 const int _detailRecipientCheckLimit = 50;
@@ -945,9 +943,7 @@ class BadgeRepository {
         a: candidates.map((d) => d.coordinate).toList(),
         since: candidates
             .map((d) => d.event.createdAt)
-            .reduce(
-              (a, b) => a < b ? a : b,
-            ),
+            .reduce((a, b) => a < b ? a : b),
         limit: _discoveryDeletionLimit,
       ),
       // NIP-09 event-ID deletions apply even with an earlier clock.
@@ -1963,9 +1959,7 @@ class BadgeRepository {
 
   /// Leaves out a badge whose definition is not saved: it has no name or
   /// picture to show yet. An unreadable cache has nothing saved.
-  Future<List<ProfileBadgeViewData>> _savedAcceptedBadges(
-    String pubkey,
-  ) async {
+  Future<List<ProfileBadgeViewData>> _savedAcceptedBadges(String pubkey) async {
     try {
       final badges = await _acceptedBadges(
         pubkey,
@@ -2036,14 +2030,12 @@ class BadgeRepository {
     late final Map<String, Nip58BadgeDefinition?> definitions;
     late final Map<String, Nip58BadgeAward?> awards;
     await Future.wait<void>([
-      _definitionsFor(
-        {for (final ref in refs) ref.definitionCoordinate},
-        readDetails,
-      ).then((result) => definitions = result),
-      _awardsById(
-        {for (final ref in refs) ref.awardEventId},
-        readDetails,
-      ).then((result) => awards = result),
+      _definitionsFor({
+        for (final ref in refs) ref.definitionCoordinate,
+      }, readDetails).then((result) => definitions = result),
+      _awardsById({
+        for (final ref in refs) ref.awardEventId,
+      }, readDetails).then((result) => awards = result),
     ]);
 
     // A profile badge list is its owner's event, so it can reference an award
@@ -2455,18 +2447,12 @@ class BadgeRepository {
 
     // Not trimmed: the identifier is part of the badge's address, and another
     // app may have published one with spaces around it.
-    final coordinate = BadgeCoordinate(
-      pubkey: owner,
-      identifier: opened.dTag,
-    );
+    final coordinate = BadgeCoordinate(pubkey: owner, identifier: opened.dTag);
     final current = await _currentDefinitionForWrite(coordinate);
     if (current == null) throw const BadgeDefinitionMissingException();
     // The form can hold a version newer than any the relays serve yet, or an
     // attempt no relay confirmed.
-    final source = _newestVersion([
-      ?_beforeUnconfirmed(current),
-      opened.event,
-    ]);
+    final source = _newestVersion([?_beforeUnconfirmed(current), opened.event]);
     return _publishDefinition(
       coordinate,
       tags: draft.applyTo(source.tags, opened: opened),
@@ -2834,14 +2820,63 @@ class BadgeRepository {
     // Relays can take over a minute to serve an award they accepted, while
     // `readAllEvents` bypasses the local cache. Keep recent locally saved
     // awards inside the grace window so an immediate revoke, retry, or badge
-    // delete still sees them, without reviving older awards deleted elsewhere.
-    final recentSaved = (await _readSavedEvents(
-      filter,
-    )).where(_mayNotBeServedYet);
+    // delete still sees them, without reviving awards already deleted on this
+    // or another device.
+    final relayEventIds = {for (final event in result.events) event.id};
+    final recentSaved = (await _readSavedEvents(filter))
+        .where(
+          (event) =>
+              event.pubkey == coordinate.pubkey &&
+              !relayEventIds.contains(event.id) &&
+              _mayNotBeServedYet(event),
+        )
+        .toList(growable: false);
+    if (recentSaved.isEmpty) {
+      return _parseAwardsForCoordinate(coordinate, result.events);
+    }
+
+    final deletedSavedIds = await _readDeletedAwardIds(
+      issuerPubkey: coordinate.pubkey,
+      awardIds: [for (final event in recentSaved) event.id],
+    );
+    final activeRecentSaved = [
+      for (final event in recentSaved)
+        if (!deletedSavedIds.contains(event.id)) event,
+    ];
     return _parseAwardsForCoordinate(coordinate, [
       ...result.events,
-      ...recentSaved,
+      ...activeRecentSaved,
     ]);
+  }
+
+  Future<Set<String>> _readDeletedAwardIds({
+    required String issuerPubkey,
+    required List<String> awardIds,
+  }) async {
+    final deletedIds = <String>{};
+    for (var i = 0; i < awardIds.length; i += 100) {
+      final chunk = awardIds.skip(i).take(100).toList(growable: false);
+      final deletionFilter = Filter(
+        authors: [issuerPubkey],
+        kinds: [EventKind.eventDeletion],
+        e: chunk,
+      );
+      final relayDeletions = await _nostrClient.readAllEvents(deletionFilter);
+      if (!relayDeletions.isComplete || relayDeletions.missedReadableRelay) {
+        throw const BadgeReadIncompleteException(
+          'Badge revocations could not be fully loaded',
+        );
+      }
+      final savedDeletions = await _readSavedEvents(deletionFilter);
+      // NIP-09 honors a deletion only from the original author.
+      for (final deletion in [...relayDeletions.events, ...savedDeletions]) {
+        if (deletion.pubkey != issuerPubkey) continue;
+        for (final tag in deletion.tags) {
+          if (tag.length >= 2 && tag[0] == 'e') deletedIds.add(tag[1]);
+        }
+      }
+    }
+    return deletedIds;
   }
 
   static List<Nip58BadgeAward> _parseAwardsForCoordinate(
@@ -2867,25 +2902,15 @@ class BadgeRepository {
   }
 
   Future<List<Event>> _queryProfileBadgeClaimsForCoordinate(
-    BadgeCoordinate coordinate, {
-    int limit = _claimantCandidateEventLimit,
-  }) async {
-    final result = await _nostrClient.readEvents(
-      [
-        Filter(
-          kinds: [EventKind.profileBadges, EventKind.badgeSet],
-          a: [coordinate.value],
-          // Apply the limit after merging relay answers. A collector budget
-          // would drop newer claims arriving from a slower relay.
-          limit: limit,
-        ),
-      ],
-      useCache: false,
-      requireAllRelaysSettled: true,
+    BadgeCoordinate coordinate,
+  ) async {
+    final result = await _nostrClient.readAllEvents(
+      Filter(
+        kinds: [EventKind.profileBadges, EventKind.badgeSet],
+        a: [coordinate.value],
+      ),
     );
-    // Accept cap evidence only once the merged read fills the full candidate
-    // window, so a smaller cap cannot return a short claimant count.
-    if (!_isAnsweredInFull(result, allowedWindowSize: limit)) {
+    if (!result.isComplete || result.missedReadableRelay) {
       throw const BadgeReadIncompleteException(
         'Badge claimants could not be completely loaded',
       );
@@ -2948,10 +2973,8 @@ class BadgeRepository {
       final chunk = unique.sublist(start, end);
       final badgesByPubkey = await memo.profileBadgeChunk(
         chunk,
-        (missing) => _latestProfileBadgesForAuthors(
-          missing,
-          tempRelays: tempRelays,
-        ),
+        (missing) =>
+            _latestProfileBadgesForAuthors(missing, tempRelays: tempRelays),
       );
       for (final pubkey in chunk) {
         result[pubkey] = badgesByPubkey[pubkey];
@@ -3093,24 +3116,23 @@ class BadgeRepository {
   /// list, publishing nothing when it was not pinned in the first place.
   ///
   /// [expectedOwner] pins the account, as for [_withProfileBadgeWrite].
-  Future<void> _unpinCoordinate(
-    String coordinate, {
-    String? expectedOwner,
-  }) => _withProfileBadgeWrite(expectedOwner: expectedOwner, (pubkey) async {
-    final currentProfileBadges = await _readProfileBadgesForWrite(pubkey);
-    final refs = currentProfileBadges?.badges ?? const <Nip58ProfileBadgeRef>[];
-    final remaining = [
-      for (final ref in refs)
-        if (ref.definitionCoordinate != coordinate) ref,
-    ];
-    if (remaining.length == refs.length) return;
+  Future<void> _unpinCoordinate(String coordinate, {String? expectedOwner}) =>
+      _withProfileBadgeWrite(expectedOwner: expectedOwner, (pubkey) async {
+        final currentProfileBadges = await _readProfileBadgesForWrite(pubkey);
+        final refs =
+            currentProfileBadges?.badges ?? const <Nip58ProfileBadgeRef>[];
+        final remaining = [
+          for (final ref in refs)
+            if (ref.definitionCoordinate != coordinate) ref,
+        ];
+        if (remaining.length == refs.length) return;
 
-    await _publishProfileBadges(
-      remaining,
-      source: currentProfileBadges,
-      owner: pubkey,
-    );
-  });
+        await _publishProfileBadges(
+          remaining,
+          source: currentProfileBadges,
+          owner: pubkey,
+        );
+      });
 
   /// Flushes durable account-owned badge choices after startup or reconnect.
   Future<void> synchronizeAccountState() =>
@@ -3227,13 +3249,10 @@ class BadgeRepository {
   /// Whether every readable relay answered without an unexpected cap.
   ///
   /// `isComplete` covers only the relays that took the request; one that could
-  /// not take it may hold more. A bounded lookup may accept a cap once it
-  /// has collected its entire [allowedWindowSize].
-  static bool _isAnsweredInFull(QueryResult read, {int? allowedWindowSize}) =>
+  /// not take it may hold more.
+  static bool _isAnsweredInFull(QueryResult read) =>
       read.isComplete &&
-      (!read.hasCapEvidence ||
-          (allowedWindowSize != null &&
-              read.events.length >= allowedWindowSize)) &&
+      !read.hasCapEvidence &&
       read.authRestrictedRelays.isEmpty &&
       read.unsentNetworkRelayCount == 0 &&
       read.unansweredRelayCount == 0;
@@ -3356,10 +3375,7 @@ class BadgeRepository {
     // NIP-58 treats legacy 30008/d=profile_badges as equivalent to 10008.
     // A reply in either format competes with both saved forms. Without a
     // relay list the cache must not override the index.
-    var fromRelays = _newestParsedProfileBadges([
-      ...results[0],
-      ...results[1],
-    ]);
+    var fromRelays = _newestParsedProfileBadges([...results[0], ...results[1]]);
     if (fromRelays != null && supplement != null) {
       final saved = await Future.wait(filters.map(supplement));
       fromRelays = _newestParsedProfileBadges([
