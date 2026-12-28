@@ -174,7 +174,7 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
         },
       ),
       _ItemButton(
-        icon: .circlesThree,
+        icon: .colorCircles,
         label: context.l10n.videoEditorFilterLabel,
         semanticLabel: context.l10n.videoEditorOpenFilterSemanticLabel,
         onTap: () {
@@ -184,7 +184,7 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
         },
       ),
       _ItemButton(
-        icon: .television,
+        icon: .shootingStar,
         label: context.l10n.videoEditorEffectsLabel,
         semanticLabel: context.l10n.videoEditorOpenEffectsSemanticLabel,
         onTap: () {
@@ -193,7 +193,7 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
         },
       ),
       _ItemButton(
-        icon: .repeat,
+        icon: .alignLoop,
         label: context.l10n.videoEditorLoopLabel,
         semanticLabel: context.l10n.videoEditorLoopSemanticLabel,
         onTap: canAlignLoop
@@ -204,7 +204,7 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
             : null,
       ),
       _ItemButton(
-        icon: .slidersHorizontal,
+        icon: .sunHalf,
         label: context.l10n.videoEditorTuneLabel,
         semanticLabel: context.l10n.videoEditorOpenTuneSemanticLabel,
         onTap: () {
@@ -226,7 +226,7 @@ class VideoEditorMainActionsSheet extends StatelessWidget {
         },
       ),
       _ItemButton(
-        icon: .eyeSlash,
+        icon: .mosaic,
         label: context.l10n.videoEditorCensorLabel,
         semanticLabel: context.l10n.videoEditorOpenBlurSemanticLabel,
         onTap: () {

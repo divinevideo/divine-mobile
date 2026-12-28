@@ -8,6 +8,9 @@ import 'package:vector_graphics/vector_graphics.dart';
 ///
 /// Each value maps to an SVG asset in `assets/icon/`.
 enum DivineIconName {
+  /// The last frame with an arrow back to the first: aligning where the video
+  /// loops.
+  alignLoop('align_loop'),
   androidLogo('AndroidLogo'),
 
   /// A ball bouncing along its arc: layer animation.
@@ -69,6 +72,9 @@ enum DivineIconName {
   chat('chat'),
   chatCircle('chat_circle'),
   chatCircleFill('chat_circle_fill'),
+
+  /// A sound wave in a speech bubble: a voice effect.
+  chatCircleWaveform('chat_circle_waveform'),
   chatDuo('chat_duo'),
   chatTeardrop('chat_teardrop'),
   chats('chats'),
@@ -92,6 +98,9 @@ enum DivineIconName {
   clockCounterClockwise('clock_counter_clockwise'),
   closedCaptioning('closed_captioning'),
   closedCaptioningFill('closed_captioning_fill'),
+
+  /// Three overlapping circles, as colors of light mix: the filters.
+  colorCircles('color_circles'),
 
   /// A frame split diagonally into a color and a checkerboard: the color mask,
   /// which turns one color in a clip or the camera picture transparent.
@@ -117,6 +126,9 @@ enum DivineIconName {
 
   /// A dollar sign: Cash App, whose own mark is one.
   currencyDollar('currency_dollar'),
+
+  /// A clip lifted out of its track: detaching it from the timeline.
+  detachClip('detach_clip'),
   diamond('diamond'),
   diamondFill('diamond_fill'),
 
@@ -169,6 +181,9 @@ enum DivineIconName {
   followPlus('follow_plus'),
   folderOpen('folder_open'),
   funnelSimple('funnel_simple'),
+
+  /// A speedometer: a clip's playback speed.
+  gauge('gauge'),
   gear('gear'),
   gearSix('gear_six'),
   ghost('Ghost'),
@@ -241,6 +256,9 @@ enum DivineIconName {
   microphoneSlash('microphone_slash'),
   minus('minus'),
   moreHoriz('more_horiz'),
+
+  /// Blocks of different strength: hiding an area behind pixels or a blur.
+  mosaic('mosaic'),
   musicNote('music_note'),
   musicNotes('music_notes'),
   musicNotesSimple('music_notes_simple'),
@@ -283,9 +301,15 @@ enum DivineIconName {
   pushPin('push_pin'),
   question('question'),
   queue('queue'),
+
+  /// A clip set down into a track: putting it back on the timeline.
+  reattachClip('reattach_clip'),
   repeat('repeat'),
   removeLastClip('undo'),
   repeatDuo('repeat_duo'),
+
+  /// Two triangles pointing left: playing a clip backwards.
+  rewind('rewind'),
   save('save'),
   scissors('scissors'),
   scribble('scribble'),
@@ -298,16 +322,25 @@ enum DivineIconName {
   sealWarning('seal_warning'),
   search('search'),
   selection('selection'),
+
+  /// A check in a dashed selection frame: selecting several items.
+  selectionCheck('selection_check'),
   selectionFill('selection_fill'),
 
   /// Two layers lying apart: separate a drawing into its strokes.
   separate('separate'),
+
+  /// A circle cut out of a frame: showing an item only inside a shape.
+  shapeMask('shape_mask'),
   share('share'),
   shareFat('share_fat'),
   shareFatDuo('share_fat_duo'),
   shareNetwork('share_network'),
   shareNetworkFilled('share_network_filled'),
   shieldCheck('shield_check'),
+
+  /// A star with a trail: the effects.
+  shootingStar('shooting_star'),
   signIn('sign_in'),
   signOut('sign_out'),
   skull('skull'),
@@ -317,10 +350,17 @@ enum DivineIconName {
   /// A smiling face: picking an emoji.
   smiley('smiley'),
 
+  /// A snowflake: freezing a frame.
+  snowflake('snowflake'),
+
   /// A four-pointed star with two small crosses: AI, recommendations and
   /// highlights. Not a fallback for a control no icon fits; add a new one.
   sparkle('sparkle'),
   speakerHigh('speaker_high'),
+
+  /// A speaker with an arrow down: a sound that gets quieter while someone
+  /// talks.
+  speakerLower('speaker_lower'),
   speakerSimpleHigh('speaker_simple_high'),
   speakerSimpleSlash('speaker_simple_slash'),
   speakerSimpleX('speaker_simple_x'),
@@ -341,6 +381,9 @@ enum DivineIconName {
   sticker('sticker'),
   sun('sun'),
   sunDim('sun_dim'),
+
+  /// A half-filled sun: adjusting brightness, contrast and the like.
+  sunHalf('sun_half'),
 
   /// Telegram's paper plane mark: a verified Telegram account.
   telegramLogo('telegram_logo'),

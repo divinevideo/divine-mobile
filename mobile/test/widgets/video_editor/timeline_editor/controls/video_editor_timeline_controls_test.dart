@@ -8,6 +8,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_action_bar.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_controls.dart';
 
+import '../../../../helpers/video_editor_tool_icons.dart';
+
 void main() {
   group(VideoEditorTimelineControls, () {
     testWidgets('renders done and configured optional controls', (
@@ -32,6 +34,63 @@ void main() {
       expect(find.text('Done'), findsOneWidget);
       expect(find.text('Edit'), findsNothing);
       expect(find.text('Split'), findsNothing);
+    });
+
+    testWidgets('gives every tool an icon of its own', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: VideoEditorTimelineControls(
+              onDelete: () {},
+              onEdit: () {},
+              onFitClips: () {},
+              onFade: () {},
+              onDucking: () {},
+              onVoiceEffect: () {},
+              onEqualizer: () {},
+              onDuplicated: () {},
+              onSplit: () {},
+              onSeparate: () {},
+              onFreezeFrame: () {},
+              onDetach: () {},
+              onReattach: () {},
+              onBackdrop: () {},
+              onAnimate: () {},
+              onKeyframes: () {},
+              onTrack: () {},
+              onStyles: () {},
+              onSpeed: () {},
+              onTransform: () {},
+              onChromaKey: () {},
+              onShapeMask: () {},
+              onOpacity: () {},
+              onBlendMode: () {},
+              onReversed: () {},
+              onBoomerang: () {},
+              onStabilize: () {},
+              onExtractAudio: () {},
+              onSaveToLibrary: () {},
+              onCopyStyle: () {},
+              onPasteStyle: () {},
+              onMultiSelect: () {},
+              onSwitchAspectRatio: () {},
+              onDone: () {},
+            ),
+          ),
+        ),
+      );
+
+      final icons = [
+        for (final button in tester.widgetList<TimelineActionButton>(
+          find.byType(TimelineActionButton, skipOffstage: false),
+        ))
+          button.icon,
+      ];
+      expect(icons, hasLength(34));
+      expect(icons.toSet(), hasLength(icons.length));
+      expect(icons.toSet().intersection(iconsWithAnotherMeaning), isEmpty);
     });
 
     group('equalizer placement', () {

@@ -49,7 +49,7 @@ class VideoEditorMainBottomBar extends StatelessWidget {
                         ),
                         _ActionButton(
                           label: l10n.videoEditorFilterLabel,
-                          icon: .circlesThree,
+                          icon: .colorCircles,
                           onTap: () => openFilterEditor(
                             context.read<VideoEditorFilterBloc>(),
                             scope,
