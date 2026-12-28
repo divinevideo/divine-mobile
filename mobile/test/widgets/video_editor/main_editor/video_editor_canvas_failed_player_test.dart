@@ -59,6 +59,9 @@ class _NativePlayer extends MockStreamHandler {
 
   /// Answers `setClips`; a thrown error is a load that failed.
   Future<void> Function() load = () async {};
+
+  /// Answers `removeAllAudioTracks`, letting tests pause `_syncAudioTracks`.
+  Future<void> Function() clearAudioTracks = () async {};
   MockStreamHandlerEventSink? _sink;
 
   Iterable<String> get methods => calls.map((call) => call.method);
@@ -66,6 +69,7 @@ class _NativePlayer extends MockStreamHandler {
   Future<Object?> onMethodCall(MethodCall call) async {
     calls.add(call);
     if (call.method == 'setClips') await load();
+    if (call.method == 'removeAllAudioTracks') await clearAudioTracks();
     return null;
   }
 
@@ -374,6 +378,89 @@ void main() {
 
         await unmount(tester);
       });
+
+      testWidgets(
+        'finishes setup only for the winning edit after a failed first load',
+        (tester) async {
+          players[0].load = _failToLoad;
+          await pumpCanvas(tester);
+          expect(mainBloc.state.hasPlayerLoadFailed, isTrue);
+          expect(players[0].methods, isNot(contains('setLooping')));
+          players[0].calls.clear();
+
+          final reload = Completer<void>();
+          players[0].load = () => reload.future;
+          await tapPlay(tester);
+          expect(players[0].loadedVolume, 1);
+
+          final edited = Completer<void>();
+          players[0].load = () => edited.future;
+          edits.add(ClipEditorState(clips: [clip.copyWith(volume: 0.5)]));
+          await settle(tester);
+
+          // Native resolves a superseded setClips as success; it must not run
+          // setup for the stale clip or start playback early.
+          reload.complete();
+          await settle(tester);
+          expect(players[0].loadedVolume, 0.5);
+          expect(players[0].methods, isNot(contains('setLooping')));
+          expect(players[0].methods, isNot(contains('play')));
+
+          edited.complete();
+          await settle(tester);
+          expect(mainBloc.state.isPlayerReady, isTrue);
+          expect(mainBloc.state.hasPlayerLoadFailed, isFalse);
+          expect(
+            players[0].methods,
+            containsAllInOrder(['setClips', 'setLooping', 'play']),
+          );
+
+          players[0].report('playing', positionMs: 150);
+          await settle(tester);
+          expect(mainBloc.state.isPlaying, isTrue);
+
+          await unmount(tester);
+        },
+      );
+
+      testWidgets(
+        'does not strand a seek arriving while failed-first-load audio syncs',
+        (tester) async {
+          players[0].load = _failToLoad;
+          await pumpCanvas(tester);
+          expect(mainBloc.state.hasPlayerLoadFailed, isTrue);
+          players[0].calls.clear();
+
+          players[0].load = () async {};
+          final audioSync = Completer<void>();
+          players[0].clearAudioTracks = () => audioSync.future;
+
+          await tapPlay(tester);
+          expect(mainBloc.state.isPlayerReady, isTrue);
+          expect(
+            players[0].methods,
+            containsAllInOrder(['setLooping', 'play']),
+          );
+
+          // A seek while _syncAudioTracks is still awaiting must execute
+          // immediately rather than queuing behind a guard that never drains.
+          mainBloc.add(const VideoEditorSeekRequested(Duration(seconds: 2)));
+          await settle(tester);
+          expect(players[0].methods, contains('seekTo'));
+
+          audioSync.complete();
+          await settle(tester);
+
+          players[0].report('paused', positionMs: 2000);
+          await settle(tester);
+          expect(
+            mainBloc.state.currentPosition,
+            const Duration(seconds: 2),
+          );
+
+          await unmount(tester);
+        },
+      );
 
       testWidgets('can be tried again when the reload fails too', (
         tester,
