@@ -387,13 +387,11 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// Defaults to 8 seconds.
   final Duration slowLoadThreshold;
 
-  /// How long to give the current video a bandwidth head-start before
-  /// initializing the previous neighbour controller.
+  /// Maximum wait for a first frame before starting more off-screen work.
   ///
-  /// The next neighbour initializes immediately after the current video so a
-  /// forward swipe does not land on a cold player. The previous neighbour init
-  /// fires as soon as the current video renders its first frame, or after this
-  /// duration — whichever is earlier. Defaults to 3 seconds.
+  /// A promoted neighbour still opening its source gets priority over the
+  /// next preload. A network preload gets priority over disk prefetch.
+  /// Defaults to 3 seconds per wait.
   final Duration preloadGracePeriod;
 
   /// How many times the active video automatically re-initializes after it
@@ -494,10 +492,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   static const _maxRecycledControllers = 1;
   final _recycledControllers = <DivineVideoPlayerController, Future<void>>{};
 
-  // Indices whose controller has finished `setSource` for its current video.
-  // Prevents `_onPageChanged` from issuing premature duplicate `play()` /
-  // `setVolume()` calls while a preloaded neighbour's `setSource` is still
-  // awaiting network readiness.
+  // A page change can take over activation once source and volume setup
+  // finish. Until then, the initializer owns the first play request.
   final _sourceReadyIndices = <int>{};
 
   // Indices currently streaming directly from the network in a live player.
@@ -1459,6 +1455,16 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   void _resumeCurrentPlaybackIfReady({bool explicitPlay = false}) {
     final controller = _controllers[_currentIndex];
     if (controller == null || !controller.isInitialized) return;
+    if (!_sourceReadyIndices.contains(_currentIndex)) {
+      // Preserve a viewer's Play while the source is still opening. The
+      // initializer rechecks the gate and foreground before starting.
+      if (explicitPlay &&
+          widget.isHostForeground &&
+          _canAutoPlayGateAllows(_currentIndex)) {
+        _awaitingExplicitResume = false;
+      }
+      return;
+    }
     unawaited(
       _activateCurrentController(
         controller,
@@ -2456,11 +2462,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           );
         }
       }
-      _sourceReadyIndices.add(index);
       _firstFrameTimerFor(index)?.markSourceReady();
 
       await controller.setVolume(_volume);
       if (!guardInitOwnership('setVolume')) return false;
+      _sourceReadyIndices.add(index);
 
       if (index == _currentIndex && _isActive) {
         _log('Playing index $index (${video.id})');
@@ -3275,10 +3281,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       _prefetcher.cancelCycle();
     }
 
-    // Play the current video if its source is already ready. When
-    // `_initController` is still awaiting `setSource`, avoid firing a
-    // premature duplicate `play()` — `_initController` activates it as soon as
-    // the source is ready.
+    // The initializer activates a promoted neighbour once setup finishes.
     if (_isActive && incomingController != null) {
       if (incomingController.isInitialized &&
           _sourceReadyIndices.contains(index)) {

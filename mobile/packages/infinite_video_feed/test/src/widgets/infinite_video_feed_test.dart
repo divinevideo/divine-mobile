@@ -309,6 +309,38 @@ void main() {
     ).thenReturn(mockCancellable);
   });
 
+  group('source activation', () {
+    testWidgets('swiping during volume setup starts the neighbour once', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      addTearDown(harness.dispose);
+      final volume = Completer<void>();
+      harness.callDelays['player_1:setVolume'] = volume;
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(harness.countCallsForPlayer(1, 'setVolume'), 1);
+      key.currentState!.debugActivatePage(1);
+      await tester.pump();
+      volume.complete();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(1, 'play'), 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
   group('non-video interstitial', () {
     testWidgets('a foreground card keeps the next video warm', (tester) async {
       DivineVideoPlayerController.resetIdCounterForTesting();
