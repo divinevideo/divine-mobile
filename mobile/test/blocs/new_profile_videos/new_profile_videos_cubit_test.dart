@@ -694,6 +694,77 @@ void main() {
     });
 
     test(
+      'surfaces an older visible API post after a filtered API page and '
+      'empty relay timeout while reporting partial failure',
+      () async {
+        final older = post(400, 'older-visible');
+        final filtered = VideosRepository(
+          nostrClient: relays,
+          funnelcakeApiClient: api,
+          deletedFilter: (video) => video.id != older.id,
+        );
+        final pending = NewProfileVideosRepository(
+          history: history,
+          videos: () => filtered,
+        );
+        addTearDown(pending.close);
+
+        when(
+          () => api.getVideosByAuthors(
+            authors: [_person],
+            sort: 'published',
+            before: any(named: 'before'),
+            offset: any(named: 'offset'),
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((call) async {
+          final before = call.namedArguments[#before] as int?;
+          final offset = call.namedArguments[#offset]! as int;
+          if (before == null) {
+            final hidden = post(500 - offset, 'hidden-$offset');
+            return RecentVideosResponse(
+              videos: [hidden],
+              serverItemCount: 1,
+              hasMore: true,
+            );
+          }
+          return RecentVideosResponse(
+            videos: [older],
+            serverItemCount: 1,
+          );
+        });
+        when(
+          () => relays.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: const <Event>[],
+            timedOut: true,
+            noRelays: false,
+          ),
+        );
+
+        final posts = <VideoEvent>[];
+        final errors = <Object>[];
+        final subscription = pending
+            .watch(_person)
+            .listen(
+              (snapshot) => posts
+                ..clear()
+                ..addAll(snapshot),
+              onError: errors.add,
+            );
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+
+        expect(posts.map((v) => v.id), [older.id]);
+        expect(errors, contains(isA<RelayReadUnavailableException>()));
+      },
+    );
+
+    test(
       'learns the address of a watched revision superseded during merge',
       () async {
         rows.add(watched(_person, original.id));

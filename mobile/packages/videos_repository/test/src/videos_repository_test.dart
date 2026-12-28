@@ -27870,6 +27870,48 @@ void main() {
         );
       });
 
+      test('an API continuation survives an empty relay timeout when all API '
+          'rows were filtered', () async {
+        final api = availableApi();
+        answerApi(api, (call) async {
+          final offset = call.namedArguments[#offset]! as int;
+          return pageOf([statsFor(5 - offset)], hasMore: true);
+        });
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: const <Event>[],
+            timedOut: true,
+            noRelays: false,
+          ),
+        );
+        final repo = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+          deletedFilter: (video) => true,
+        );
+        await expectLater(
+          repo.watchVideosByAuthors(
+            authorPubkeys: [memberKey(1)],
+            limit: 2,
+            publishedAfter: 0,
+          ),
+          emitsError(
+            isA<AuthorPageLimitException>()
+                .having((error) => error.until, 'until', 1704067203)
+                .having(
+                  (error) => error.failure,
+                  'failure',
+                  isA<RelayReadUnavailableException>(),
+                ),
+          ),
+        );
+      });
+
       test('bounds the relay work when archives use import times', () async {
         var reads = 0;
         when(

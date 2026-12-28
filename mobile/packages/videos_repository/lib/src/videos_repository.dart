@@ -7186,7 +7186,14 @@ class VideosRepository {
     try {
       relayVideos = await relayRead;
     } on Exception catch (error, stackTrace) {
-      if (fromApi == null || publishedAfter != null) rethrow;
+      if (fromApi == null || publishedAfter != null) {
+        final boundary = truncated?.until;
+        if (boundary != null && boundary > 0) {
+          noteIncomplete(error);
+          throw AuthorPageLimitException(boundary, failure: failure);
+        }
+        rethrow;
+      }
       Log.warning(
         'Members feed relay read failed; keeping the API answer',
         name: 'VideosRepository',
