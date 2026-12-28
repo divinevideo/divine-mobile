@@ -322,13 +322,32 @@ class IdentityClaimsRepository {
   /// using 5 minutes for `true` and 60 seconds for `false` or `null` (so an
   /// older verifier or degraded confirmation lookup does not bypass the 24h
   /// verified-proof snapshot on every profile view).
-  final Map<String, ({bool? confirmed, DateTime at})> _profileConfirmed = {};
+  final _profileConfirmed = <String, ({bool? confirmed, DateTime expiresAt})>{};
+  DateTime? _nextProfileConfirmationSweep;
 
-  ({bool? confirmed, DateTime at})? _freshProfileConfirmedEntry(String pubkey) {
+  void _cacheProfileConfirmation(String pubkey, bool? confirmed) {
+    final now = clock.now();
+    final nextSweep = _nextProfileConfirmationSweep;
+    if (nextSweep == null || !now.isBefore(nextSweep)) {
+      // Sweep on writes at most once per minute, without a background timer
+      // or a full scan on every profile visit.
+      _profileConfirmed.removeWhere(
+        (_, entry) => !now.isBefore(entry.expiresAt),
+      );
+      _nextProfileConfirmationSweep = now.add(_hasNotLifetime);
+    }
+    final lifetime = confirmed == true ? _hasLifetime : _hasNotLifetime;
+    _profileConfirmed[pubkey.toLowerCase()] = (
+      confirmed: confirmed,
+      expiresAt: now.add(lifetime),
+    );
+  }
+
+  ({bool? confirmed, DateTime expiresAt})? _freshProfileConfirmedEntry(
+    String pubkey,
+  ) {
     final entry = _profileConfirmed[pubkey.toLowerCase()];
-    if (entry == null) return null;
-    final lifetime = entry.confirmed == true ? _hasLifetime : _hasNotLifetime;
-    if (clock.now().difference(entry.at) >= lifetime) return null;
+    if (entry == null || !clock.now().isBefore(entry.expiresAt)) return null;
     return entry;
   }
 
@@ -1647,10 +1666,7 @@ class IdentityClaimsRepository {
     required List<IdentityClaim> claims,
   }) async {
     if (claims.isEmpty) {
-      _profileConfirmed[pubkey.toLowerCase()] = (
-        confirmed: false,
-        at: clock.now(),
-      );
+      _cacheProfileConfirmation(pubkey, false);
       return const _VerificationOutcome(verified: []);
     }
     final results = await _verifierClient.verifyBatch(claims);
@@ -1685,10 +1701,7 @@ class IdentityClaimsRepository {
         ? false
         : null;
     if (confirmed != null || verified.isNotEmpty) {
-      _profileConfirmed[pubkey.toLowerCase()] = (
-        confirmed: confirmed,
-        at: clock.now(),
-      );
+      _cacheProfileConfirmation(pubkey, confirmed);
     }
     await _persistOutcome(
       pubkey: pubkey,
