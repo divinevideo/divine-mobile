@@ -892,72 +892,73 @@ void main() {
       },
     );
 
-    testWidgets(
-      'drains recycled controller pool when feed becomes inactive with '
-      'releaseNeighboursWhenInactive',
-      (tester) async {
-        DivineVideoPlayerController.resetIdCounterForTesting();
-        final link = _SharedLink(bandwidthBytesPerSec: 625000);
-        final videos = _makeVideos(6);
-        final cache = _SimMediaCache(
-          link: link,
-          videoSizeBytes: 1500000,
-          preCachedKeys: videos.map((v) => v.id).toSet(),
-        );
-        final players = _SimNativePlayers(
-          tester: tester,
-          link: link,
-          videoSizeBytes: 1500000,
-          initialBufferBytes: 155000,
-        )..install();
-        final key = GlobalKey<InfiniteVideoFeedState>();
+    for (final releaseNeighbours in [false, true]) {
+      testWidgets(
+        'drains the pool when inactive with releaseNeighboursWhenInactive=$releaseNeighbours',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final link = _SharedLink(bandwidthBytesPerSec: 625000);
+          final videos = _makeVideos(6);
+          final cache = _SimMediaCache(
+            link: link,
+            videoSizeBytes: 1500000,
+            preCachedKeys: videos.map((v) => v.id).toSet(),
+          );
+          final players = _SimNativePlayers(
+            tester: tester,
+            link: link,
+            videoSizeBytes: 1500000,
+            initialBufferBytes: 155000,
+          )..install();
+          final key = GlobalKey<InfiniteVideoFeedState>();
 
-        Widget buildFeed({required bool isActive}) => Directionality(
-          textDirection: TextDirection.ltr,
-          child: MediaQuery(
-            data: const MediaQueryData(),
-            child: InfiniteVideoFeed(
-              key: key,
-              videos: videos,
-              cache: cache,
-              isActive: isActive,
-              releaseNeighboursWhenInactive: true,
+          Widget buildFeed({required bool isActive}) => Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: const MediaQueryData(),
+              child: InfiniteVideoFeed(
+                key: key,
+                videos: videos,
+                cache: cache,
+                isActive: isActive,
+                releaseNeighboursWhenInactive: releaseNeighbours,
+              ),
             ),
-          ),
-        );
+          );
 
-        try {
-          await tester.pumpWidget(buildFeed(isActive: true));
-          await players.advanceMs(400);
-          key.currentState!.debugActivatePage(1);
-          await players.advanceMs(400);
-          key.currentState!.debugActivatePage(2);
-          await players.advanceMs(400);
-          // At the end there is no next slot to take the evicted player.
-          key.currentState!.debugActivatePage(3);
-          await players.advanceMs(400);
-          key.currentState!.debugActivatePage(4);
-          await players.advanceMs(400);
-          key.currentState!.debugActivatePage(5);
-          await players.advanceMs(400);
-          expect(key.currentState!.debugRecycledControllerCount, 1);
+          try {
+            await tester.pumpWidget(buildFeed(isActive: true));
+            await players.advanceMs(400);
+            key.currentState!.debugActivatePage(1);
+            await players.advanceMs(400);
+            key.currentState!.debugActivatePage(2);
+            await players.advanceMs(400);
+            // At the end there is no next slot to take the evicted player.
+            key.currentState!.debugActivatePage(3);
+            await players.advanceMs(400);
+            key.currentState!.debugActivatePage(4);
+            await players.advanceMs(400);
+            key.currentState!.debugActivatePage(5);
+            await players.advanceMs(400);
+            expect(key.currentState!.debugRecycledControllerCount, 1);
 
-          await tester.pumpWidget(buildFeed(isActive: false));
-          await tester.pump(const Duration(milliseconds: 50));
+            await tester.pumpWidget(buildFeed(isActive: false));
+            await tester.pump(const Duration(milliseconds: 50));
 
-          expect(key.currentState!.debugRecycledControllerCount, equals(0));
-          expect(key.currentState!.debugLiveControllerIndices, equals({5}));
-          expect(players.disposeCount, players.createCount - 1);
+            expect(key.currentState!.debugRecycledControllerCount, equals(0));
+            final retained = releaseNeighbours ? {5} : {4, 5};
+            expect(key.currentState!.debugLiveControllerIndices, retained);
+            expect(players.disposeCount, players.createCount - retained.length);
 
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump(const Duration(milliseconds: 50));
-          expect(players.disposeCount, equals(players.createCount));
-        } finally {
-          await players.dispose();
-        }
-      },
-    );
-
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(milliseconds: 50));
+            expect(players.disposeCount, equals(players.createCount));
+          } finally {
+            await players.dispose();
+          }
+        },
+      );
+    }
     testWidgets(
       'cancels pending rapid-swipe settle timer when another swipe lands '
       'during the settle window',

@@ -1374,6 +1374,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       _fullyReleaseWhileInactive();
     } else if (widget.releaseNeighboursWhenInactive) {
       _releaseNeighboursAndPrefetch();
+    } else {
+      // The live window can stay warm without holding a spare player.
+      _drainRecycledPool();
     }
   }
 
