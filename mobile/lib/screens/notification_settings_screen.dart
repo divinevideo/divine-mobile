@@ -12,7 +12,6 @@ import 'package:openvine/blocs/post_live_activity_settings/post_live_activity_se
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/providers/notification_repository_provider.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
@@ -44,12 +43,8 @@ class NotificationSettingsScreen extends ConsumerWidget {
     );
     final repository = ref.watch(notificationRepositoryProvider);
     final liveActivityRepository = ref.watch(
-      postLiveActivityRepositoryProvider,
+      postLiveActivitySettingsRepositoryProvider,
     );
-    final showLiveActivity =
-        liveActivityRepository != null &&
-        ref.watch(isFeatureEnabledProvider(FeatureFlag.postLiveActivity)) &&
-        _signsWithoutPrompting(ref);
 
     final page = BlocProvider(
       // Both providers watch authServiceProvider, so their identities can
@@ -78,10 +73,10 @@ class NotificationSettingsScreen extends ConsumerWidget {
         showNewPosts: ref.watch(
           isFeatureEnabledProvider(FeatureFlag.newPostNotifications),
         ),
-        showLiveActivity: showLiveActivity,
+        showLiveActivity: liveActivityRepository != null,
       ),
     );
-    if (!showLiveActivity) return page;
+    if (liveActivityRepository == null) return page;
     return BlocProvider(
       // The device-level repository is stable, but re-key on it anyway so a
       // swapped instance reloads instead of driving a stale one.
@@ -101,19 +96,6 @@ class NotificationSettingsScreen extends ConsumerWidget {
       child: page,
     );
   }
-}
-
-/// Whether the signed-in account signs without a prompt, so Live Activities
-/// can register for it.
-///
-/// Watched only once the toggle could show at all, so the screen takes no
-/// auth dependency on devices without Live Activities. The auth source
-/// changes only with auth state, which the watch covers.
-bool _signsWithoutPrompting(WidgetRef ref) {
-  ref.watch(currentAuthStateProvider);
-  return signsWithoutPrompting(
-    ref.watch(authServiceProvider).authenticationSource,
-  );
 }
 
 /// View: renders the notification settings UI from the Cubit state.
@@ -351,7 +333,13 @@ class NotificationSettingsView extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (showLiveActivity) const _LiveActivityTile(),
+                        if (showLiveActivity)
+                          SettingsSearchTarget(
+                            id: SettingsSearchItem
+                                .notificationSettingsLiveActivity
+                                .name,
+                            child: const _LiveActivityTile(),
+                          ),
                         DivineSectionHeader(
                           context.l10n.notificationSettingsActions,
                         ),
@@ -503,7 +491,9 @@ class _LiveActivityTile extends StatelessWidget {
     final cubit = context.read<PostLiveActivitySettingsCubit>();
     return DivineSwitchTile(
       leadingIcon: DivineIconName.lockSimple,
-      title: context.l10n.notificationSettingsLiveActivityTitle,
+      title: SettingsSearchItem.notificationSettingsLiveActivity.title(
+        context.l10n,
+      ),
       subtitle: state.systemEnabled
           ? context.l10n.notificationSettingsLiveActivitySubtitle
           : context.l10n.notificationSettingsLiveActivityUnavailable,

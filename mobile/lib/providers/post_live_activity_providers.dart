@@ -47,6 +47,22 @@ final postLiveActivityRepositoryProvider =
       (_) => null,
     );
 
+/// Offered in both Notifications and Settings search when this device and
+/// account can register a post Live Activity without prompting for a signature.
+final Provider<PostLiveActivityRepository?>
+postLiveActivitySettingsRepositoryProvider =
+    Provider.autoDispose<PostLiveActivityRepository?>((ref) {
+      final repository = ref.watch(postLiveActivityRepositoryProvider);
+      if (repository == null ||
+          !ref.watch(isFeatureEnabledProvider(FeatureFlag.postLiveActivity))) {
+        return null;
+      }
+      // The auth service can stay the same when the signing source changes.
+      ref.watch(currentAuthStateProvider);
+      final source = ref.watch(authServiceProvider).authenticationSource;
+      return signsWithoutPrompting(source) ? repository : null;
+    });
+
 /// The shared registrar, or null off iOS. Overridden from `DeviceScope`.
 final postLiveActivityRegistrarProvider = Provider<PostLiveActivityRegistrar?>(
   (_) => null,

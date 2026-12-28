@@ -21,6 +21,7 @@ enum SettingsSearchRequirement {
   credentials,
   directMessages,
   newPosts,
+  postLiveActivity,
   deliveryChoice,
   typingIndicators,
 }
@@ -90,6 +91,7 @@ enum SettingsSearchItem {
   notificationSettingsDirectMessages(SettingsSearchRequirement.directMessages),
   notificationSettingsNewPosts(SettingsSearchRequirement.newPosts),
   notificationSettingsCampaigns(SettingsSearchRequirement.always),
+  notificationSettingsLiveActivity(SettingsSearchRequirement.postLiveActivity),
   notificationSettingsMarkAllAsRead(SettingsSearchRequirement.always),
   accountSettingsChangeEmail(SettingsSearchRequirement.credentials),
   accountSettingsChangePassword(SettingsSearchRequirement.credentials),
@@ -200,6 +202,8 @@ enum SettingsSearchItem {
       l10n.notificationSettingsDirectMessages,
     notificationSettingsNewPosts => l10n.notificationSettingsNewPosts,
     notificationSettingsCampaigns => l10n.notificationSettingsCampaigns,
+    notificationSettingsLiveActivity =>
+      l10n.notificationSettingsLiveActivityTitle,
     notificationSettingsMarkAllAsRead => l10n.notificationSettingsMarkAllAsRead,
     accountSettingsChangeEmail => l10n.accountSettingsChangeEmail,
     accountSettingsChangePassword => l10n.accountSettingsChangePassword,
@@ -305,6 +309,7 @@ enum SettingsSearchItem {
     notificationSettingsDirectMessages => l10n.settingsNotifications,
     notificationSettingsNewPosts => l10n.settingsNotifications,
     notificationSettingsCampaigns => l10n.settingsNotifications,
+    notificationSettingsLiveActivity => l10n.settingsNotifications,
     notificationSettingsMarkAllAsRead => l10n.settingsNotifications,
     accountSettingsChangeEmail => l10n.settingsAccountTitle,
     accountSettingsChangePassword => l10n.settingsAccountTitle,
@@ -470,6 +475,9 @@ enum SettingsSearchItem {
       setting: name,
     ).location,
     notificationSettingsCampaigns => NotificationSettingsRouteData(
+      setting: name,
+    ).location,
+    notificationSettingsLiveActivity => NotificationSettingsRouteData(
       setting: name,
     ).location,
     notificationSettingsMarkAllAsRead => NotificationSettingsRouteData(
