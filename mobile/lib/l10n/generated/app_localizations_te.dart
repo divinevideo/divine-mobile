@@ -13014,6 +13014,24 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'ఇతర లిపులు';
 
   @override
+  String get videoEditorStickerCategoryParty => 'పార్టీ & సంగీతం';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'చేతులు & ముఖాలు';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'రెట్రో & టెక్';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'క్రీడలు & ప్రయాణం';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'సూచిక బోర్డులు';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'రోజువారీ & అందం';
+
+  @override
   String get videoEditorNoStickersFound => 'స్టిక్కర్‌లు ఏవీ కనుగొనబడలేదు';
 
   @override

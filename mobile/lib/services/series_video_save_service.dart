@@ -67,10 +67,7 @@ class SeriesVideoSaveService {
   static const _parallelDownloads = 3;
 
   /// Frame-rate ceiling of the joined video on iOS, where Photos plays an
-  /// import above ~60 fps as slow motion.
-  ///
-  /// Android needs none, and cannot have one: Media3's frame dropper fails
-  /// with a GL error at the second of two clips of the same size.
+  /// import above ~60 fps as slow motion. Android needs none.
   static int? get _maxFrameRate =>
       defaultTargetPlatform == TargetPlatform.iOS ? 60 : null;
 
@@ -232,8 +229,8 @@ class SeriesVideoSaveService {
 
   /// Plays [segments] one after another, each in the middle of [frame].
   ///
-  /// A plain list of segments would put an episode of another shape, such as
-  /// a square one in a portrait series, into the frame's top left corner.
+  /// A plain list of segments takes its frame from the episodes, so a square
+  /// one could set it for a whole portrait series.
   static VideoComposition _centered(List<VideoSegment> segments, Size frame) =>
       VideoComposition(
         canvasSize: frame,
@@ -268,8 +265,11 @@ class SeriesVideoSaveService {
     try {
       await VideoEditorRenderService.renderWithEncoderFallback(
         baseTask: task,
-        encode: (attempt) =>
-            VideoEditorRenderService.cancelAndRender(outputPath, attempt),
+        encode: (attempt) => VideoEditorRenderService.cancelAndRender(
+          outputPath,
+          attempt,
+          purpose: .joinSeries,
+        ),
       );
     } on RenderCanceledException {
       throw const SeriesVideoCancelledException();

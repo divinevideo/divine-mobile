@@ -12221,6 +12221,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => '기타 문자';
 
   @override
+  String get videoEditorStickerCategoryParty => '파티 및 음악';
+
+  @override
+  String get videoEditorStickerCategoryHands => '손 및 얼굴';
+
+  @override
+  String get videoEditorStickerCategoryRetro => '레트로 및 테크';
+
+  @override
+  String get videoEditorStickerCategoryTravel => '스포츠 및 여행';
+
+  @override
+  String get videoEditorStickerCategorySigns => '표지판';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => '일상 및 뷰티';
+
+  @override
   String get videoEditorNoStickersFound => '스티커를 찾을 수 없음';
 
   @override

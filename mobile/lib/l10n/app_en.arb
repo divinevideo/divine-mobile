@@ -10950,6 +10950,30 @@
   "@videoEditorFontCategoryOtherScripts": {
     "description": "Section header in the video editor font picker over fonts built for non-Latin writing systems such as Arabic or Korean."
   },
+  "videoEditorStickerCategoryParty": "Party & Music",
+  "@videoEditorStickerCategoryParty": {
+    "description": "Category of the photographic stickers in the video editor: party, music, stage and film. A short tab and heading."
+  },
+  "videoEditorStickerCategoryHands": "Hands & Faces",
+  "@videoEditorStickerCategoryHands": {
+    "description": "Category of the photographic stickers in the video editor: hands, faces and hearts. A short tab and heading."
+  },
+  "videoEditorStickerCategoryRetro": "Retro & Tech",
+  "@videoEditorStickerCategoryRetro": {
+    "description": "Category of the photographic stickers in the video editor: old and new gadgets. A short tab and heading."
+  },
+  "videoEditorStickerCategoryTravel": "Sport & Travel",
+  "@videoEditorStickerCategoryTravel": {
+    "description": "Category of the photographic stickers in the video editor: sport, summer and travel. A short tab and heading."
+  },
+  "videoEditorStickerCategorySigns": "Signs",
+  "@videoEditorStickerCategorySigns": {
+    "description": "Category of the photographic stickers in the video editor: road signs, warnings and app symbols. A short tab and heading."
+  },
+  "videoEditorStickerCategoryEveryday": "Everyday & Beauty",
+  "@videoEditorStickerCategoryEveryday": {
+    "description": "Category of the photographic stickers in the video editor: things around the house and beauty. A short tab and heading."
+  },
   "videoEditorNoStickersFound": "No stickers found",
   "videoEditorNoStickersAvailable": "No stickers available",
   "videoEditorFailedLoadStickers": "Failed to load stickers",

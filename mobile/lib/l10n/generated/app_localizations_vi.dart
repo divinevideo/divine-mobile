@@ -12689,6 +12689,24 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Hệ chữ khác';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Tiệc tùng & Âm nhạc';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Bàn tay & Khuôn mặt';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro & Công nghệ';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Thể thao & Du lịch';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Biển báo';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Hằng ngày & Làm đẹp';
+
+  @override
   String get videoEditorNoStickersFound => 'Không tìm thấy nhãn dán nào';
 
   @override

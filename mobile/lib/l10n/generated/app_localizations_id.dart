@@ -12648,6 +12648,24 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Aksara lain';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Pesta & Musik';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Tangan & Wajah';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro & Teknologi';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Olahraga & Perjalanan';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Rambu';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Sehari-hari & Kecantikan';
+
+  @override
   String get videoEditorNoStickersFound => 'Stiker tidak ditemukan';
 
   @override

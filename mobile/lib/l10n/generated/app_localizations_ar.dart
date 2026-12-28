@@ -12769,6 +12769,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'أنظمة كتابة أخرى';
 
   @override
+  String get videoEditorStickerCategoryParty => 'الحفلات والموسيقى';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'الأيدي والوجوه';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'ريترو وتقنية';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'الرياضة والسفر';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'اللافتات';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'الحياة اليومية والجمال';
+
+  @override
   String get videoEditorNoStickersFound => 'لم يتم العثور على ملصقات';
 
   @override

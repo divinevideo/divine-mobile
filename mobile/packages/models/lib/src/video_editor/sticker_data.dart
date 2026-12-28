@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:models/src/video_editor/localized_text.dart';
+import 'package:models/src/video_editor/sticker_category.dart';
 
 /// Data model representing a sticker in the video editor.
 ///
@@ -14,6 +15,7 @@ class StickerData extends Equatable {
     this.networkUrl,
     this.assetPath,
     this.animation,
+    this.category,
   });
 
   /// Creates a [StickerData] from a network URL.
@@ -88,12 +90,21 @@ class StickerData extends Equatable {
   /// loads and in versions of the app that cannot play it.
   final StickerAnimation? animation;
 
+  /// Where the sticker picker lists this sticker, or `null` for a sticker that
+  /// did not come from the bundled catalog.
+  ///
+  /// It belongs to the catalog, not to the sticker on a video, so [toJson]
+  /// leaves it out: a draft must not hold on to a category that has changed
+  /// since.
+  final StickerCategory? category;
+
   /// This sticker holding still: itself without its [animation].
   StickerData get still => animation == null
       ? this
       : StickerData(
           networkUrl: networkUrl,
           assetPath: assetPath,
+          category: category,
           description: description,
           tags: tags,
           packData: packData,
@@ -123,6 +134,7 @@ class StickerData extends Equatable {
     String? networkUrl,
     String? assetPath,
     StickerAnimation? animation,
+    StickerCategory? category,
     LocalizedText? description,
     List<String>? tags,
     StickerPackData? packData,
@@ -131,6 +143,7 @@ class StickerData extends Equatable {
       networkUrl: networkUrl ?? this.networkUrl,
       assetPath: assetPath ?? this.assetPath,
       animation: animation ?? this.animation,
+      category: category ?? this.category,
       description: description ?? this.description,
       tags: tags ?? this.tags,
       packData: packData ?? this.packData,
@@ -154,6 +167,7 @@ class StickerData extends Equatable {
     ?networkUrl,
     ?assetPath,
     ?animation,
+    ?category,
     description,
     tags,
     packData,

@@ -12836,6 +12836,24 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Други писмености';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Парти и музика';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Ръце и лица';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Ретро и техника';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Спорт и пътувания';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Знаци';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Ежедневие и красота';
+
+  @override
   String get videoEditorNoStickersFound => 'Няма намерени стикери';
 
   @override

@@ -21783,6 +21783,42 @@ abstract class AppLocalizations {
   /// **'Other scripts'**
   String get videoEditorFontCategoryOtherScripts;
 
+  /// Category of the photographic stickers in the video editor: party, music, stage and film. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Party & Music'**
+  String get videoEditorStickerCategoryParty;
+
+  /// Category of the photographic stickers in the video editor: hands, faces and hearts. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Hands & Faces'**
+  String get videoEditorStickerCategoryHands;
+
+  /// Category of the photographic stickers in the video editor: old and new gadgets. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Retro & Tech'**
+  String get videoEditorStickerCategoryRetro;
+
+  /// Category of the photographic stickers in the video editor: sport, summer and travel. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Sport & Travel'**
+  String get videoEditorStickerCategoryTravel;
+
+  /// Category of the photographic stickers in the video editor: road signs, warnings and app symbols. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Signs'**
+  String get videoEditorStickerCategorySigns;
+
+  /// Category of the photographic stickers in the video editor: things around the house and beauty. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday & Beauty'**
+  String get videoEditorStickerCategoryEveryday;
+
   /// No description provided for @videoEditorNoStickersFound.
   ///
   /// In en, this message translates to:
