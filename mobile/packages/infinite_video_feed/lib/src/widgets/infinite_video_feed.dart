@@ -492,6 +492,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // Live controller window — read by build(). Stays on the State because
   // build() needs synchronous access to it.
   final _controllers = <int, DivineVideoPlayerController>{};
+  // The engine can keep the last image for a registered texture even when
+  // the native player clears its pixel buffer. Dimensions alone cannot
+  // prove that a recycled surface has a frame from its new clip.
+  final _reusedPlayers = Expando<bool>();
 
   // Indices whose initial `setSource` / `setSourceWithFallbacks` has completed.
   // Distinguishes an initialized controller still awaiting network source
@@ -2200,6 +2204,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           bufferProfile: VideoBufferProfile.feed,
           debugLabel: 'feed[$index]',
         );
+    if (recycled != null) _reusedPlayers[controller] = true;
     _controllers[index] = controller;
     _sourceReadyIndices.remove(index);
 
@@ -3363,7 +3368,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
             hasSourceFailure: _loadingSourceFailures.contains(index),
           ),
 
-        if (!hasError && hasVideoSize)
+        if (!hasError &&
+            hasVideoSize &&
+            (_reusedPlayers[controller] != true ||
+                controller.state.isFirstFrameRendered))
           widget.videoBuilder?.call(
                 context,
                 videoItem,

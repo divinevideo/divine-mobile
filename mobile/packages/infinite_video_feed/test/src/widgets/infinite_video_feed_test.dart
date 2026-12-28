@@ -108,6 +108,7 @@ class _NativePlayerHarness {
   Future<void> install({
     Iterable<int> playerIds = const <int>[0, 1, 2],
     bool firstFrameRenderedOnListen = true,
+    bool useTexture = false,
     bool playbackTelemetrySupported = true,
     bool requiresExplicitPlayback = false,
   }) async {
@@ -118,6 +119,7 @@ class _NativePlayerHarness {
           createdPlayerIds.add((call.arguments as Map)['id'] as int);
           await createDelay?.future;
           return <Object?, Object?>{
+            if (useTexture) 'textureId': createdPlayerIds.last,
             'playbackTelemetrySupported': playbackTelemetrySupported,
             'surfaceActivitySupported': true,
             'requiresExplicitPlayback': requiresExplicitPlayback,
@@ -310,6 +312,50 @@ void main() {
   });
 
   group('source activation', () {
+    testWidgets('a reused texture stays hidden until the new frame arrives', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install(useTexture: true);
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            keepNextAlive: false,
+            keepPreviousAlive: false,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(Texture), findsOneWidget);
+      key.currentState!.jumpToPage(1);
+      await tester.pump();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'setClips'), 2);
+      const size = {
+        'sourceEpoch': 1,
+        'status': 'ready',
+        'videoWidth': 720,
+        'videoHeight': 1280,
+      };
+      await harness.sendEvent(0, {...size, 'isFirstFrameRendered': false});
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(Texture), findsNothing);
+      await harness.sendEvent(0, {...size, 'isFirstFrameRendered': true});
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(Texture), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('explicit Play during source setup starts once when ready', (
       tester,
     ) async {
