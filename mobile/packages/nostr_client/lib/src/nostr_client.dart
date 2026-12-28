@@ -8,6 +8,7 @@ import 'package:meta/meta.dart';
 import 'package:nostr_client/src/current_version_read.dart';
 import 'package:nostr_client/src/models/models.dart';
 import 'package:nostr_client/src/nip89_client_tag.dart';
+import 'package:nostr_client/src/priority_query_pool.dart';
 import 'package:nostr_client/src/publish_result.dart';
 import 'package:nostr_client/src/relay_diagnostics_adapter.dart';
 import 'package:nostr_client/src/relay_manager.dart';
@@ -15,7 +16,6 @@ import 'package:nostr_client/src/relay_rejection_classifier.dart';
 import 'package:nostr_client/src/social_publish_result.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:nostr_sdk/utils/hash_util.dart';
-import 'package:pool/pool.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// The relay ended a live subscription before the client unsubscribed.
@@ -185,7 +185,7 @@ class NostrClient {
   /// Caps the per-item fan-out (like counts, badges, profiles, repost-source
   /// fetches) a high-volume screen triggers, so the app can't trip a relay's
   /// "too many concurrent REQs" limit. Override in tests before the first
-  /// query. Backed by a [Pool] from `package:pool`.
+  /// query. Backed by a [PriorityQueryPool].
   ///
   /// Sizes both query pools: the one for reads that ask the pool's own
   /// relays, and the one for reads that ask only relays outside it.
@@ -204,7 +204,9 @@ class NostrClient {
     milliseconds: 250,
   );
 
-  late final Pool _queryPool = Pool(maxConcurrentQueries);
+  late final PriorityQueryPool _queryPool = PriorityQueryPool(
+    maxConcurrentQueries,
+  );
 
   /// The query pool for reads that ask only relays outside [_queryPool]'s
   /// relays (see [_asksOnlyRelaysOutsidePool]).
@@ -213,7 +215,9 @@ class NostrClient {
   /// sized like [_queryPool] for the same reason that one exists: a group send
   /// resolves every member's DM inbox at once against the same indexer, and
   /// an unbounded burst could trip that relay's concurrent-REQ limit too.
-  late final Pool _outsidePoolQueryPool = Pool(maxConcurrentQueries);
+  late final PriorityQueryPool _outsidePoolQueryPool = PriorityQueryPool(
+    maxConcurrentQueries,
+  );
 
   /// Isolated reads owned by this client, so disposal can end them before
   /// their deadlines and close their sockets.
@@ -1176,6 +1180,7 @@ class NostrClient {
     bool requireAllRelaysSettled = false,
     bool acceptRelayClosedWhenOthersAnswered = false,
     Duration? silentRelayTimeout,
+    QueryPriority? priority,
   }) async {
     final first = await _read(
       filters,
@@ -1188,6 +1193,7 @@ class NostrClient {
       timeout: timeout,
       requireAllRelaysSettled: requireAllRelaysSettled,
       silentRelayTimeout: silentRelayTimeout,
+      priority: priority,
     );
     return (
       events: first.result.events,
@@ -1566,6 +1572,7 @@ class NostrClient {
     int? maxCollectedEvents,
     int? maxCollectedBytes,
     bool preserveAllPageEvents = false,
+    QueryPriority? priority,
   }) async {
     final read = await _read(
       filters,
@@ -1581,6 +1588,7 @@ class NostrClient {
       maxCollectedEvents: maxCollectedEvents,
       maxCollectedBytes: maxCollectedBytes,
       preserveAllPageEvents: preserveAllPageEvents,
+      priority: priority,
     );
     return read.result;
   }
@@ -1787,8 +1795,10 @@ class NostrClient {
     int? maxCollectedEvents,
     int? maxCollectedBytes,
     bool preserveAllPageEvents = false,
+    QueryPriority? priority,
   }) async {
     final startedAt = clock.now();
+    final effectivePriority = priority ?? currentNostrQueryPriority();
     final scope = ReadScope.current;
     // A disposed client's query pool is closed; querying it is a no-op
     // rather than an error. This is the common case (checked upfront to
@@ -1923,28 +1933,28 @@ class NostrClient {
     Duration overrunBackstop() =>
         remainingTimeout() + _websocketLegOverrunGrace;
 
-    Future<QueryResult> runPooledWebSocketQuery(Pool pool) async {
-      final acquisition = pool.request();
-      PoolResource? resource;
+    Future<QueryResult> runPooledWebSocketQuery(
+      PriorityQueryPool pool,
+    ) async {
+      final lease = pool.request(priority: effectivePriority);
+      PriorityPoolResource? resource;
       try {
         resource = await _unlessScopeEnds(
-          acquisition,
+          lease.future,
           scope,
         ).timeout(remainingPreparationTime());
       } on TimeoutException {
-        // package:pool cannot remove a waiter from its FIFO. Drain it when a
-        // slot eventually reaches it, but never run the abandoned callback.
-        unawaited(acquisition.then((resource) => resource.release()));
+        lease.cancel();
         throw const _QueryPoolWaitExpired();
       }
       if (resource == null) {
-        unawaited(acquisition.then((resource) => resource.release()));
+        lease.cancel();
         throw const _ReadEndedWhileQueued();
       }
-      // dispose() can run while this read is queued, and a closed `Pool`
-      // still hands a queued request its slot. Asking the relays now would
-      // put a REQ on a client that is tearing down and hold dispose() for
-      // the whole read, so it ends as a read that found the pool closed.
+      // dispose() can run while this read is queued, and a closed pool still
+      // wakes queued requests. Asking the relays now would put a REQ on a
+      // client that is tearing down and hold dispose() for the whole read, so
+      // it ends as a read that found the pool closed.
       if (_queryPool.isClosed) {
         resource.release();
         throw const _QueryPoolClosedWhileQueued();
@@ -2155,6 +2165,7 @@ class NostrClient {
     bool useCache = true,
     bool useQueryPool = true,
     Duration timeout = const Duration(seconds: 5),
+    QueryPriority? priority,
   }) async {
     final result = await queryEventsDetailed(
       filters,
@@ -2165,6 +2176,7 @@ class NostrClient {
       useCache: useCache,
       useQueryPool: useQueryPool,
       timeout: timeout,
+      priority: priority,
     );
     return result.events;
   }
@@ -2212,8 +2224,10 @@ class NostrClient {
     Duration? timeout = const Duration(minutes: 2),
     List<String>? tempRelays,
     List<int> relayTypes = RelayType.all,
+    QueryPriority? priority,
   }) async {
     final startedAt = clock.now();
+    final effectivePriority = priority ?? currentNostrQueryPriority();
     final deadline = timeout == null ? null : startedAt.add(timeout);
     // With no overall deadline, one page's budget bounds each step that has
     // to settle before the walk can start.
@@ -2270,15 +2284,22 @@ class NostrClient {
     // One slot for the walk rather than one per page: the pager owns its page
     // loop, and a walk issues one REQ at a time, so holding the slot bounds
     // this client's concurrent REQs exactly as a one-shot read does.
-    final acquisition = _queryPool.request();
-    PoolResource resource;
+    final lease = _queryPool.request(priority: effectivePriority);
+    PriorityPoolResource resource;
     try {
-      resource = await acquisition.timeout(budget());
+      resource = await lease.future.timeout(budget());
     } on TimeoutException {
-      unawaited(acquisition.then((resource) => resource.release()));
+      lease.cancel();
       return stopped(
         QueryEnd.deadline,
         'no query-pool slot arrived inside the budget, so no page was opened',
+      );
+    }
+    if (_queryPool.isClosed) {
+      resource.release();
+      return stopped(
+        QueryEnd.deadline,
+        'the query pool closed mid-walk, so no page was opened',
       );
     }
     try {

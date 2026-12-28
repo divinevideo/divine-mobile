@@ -34,6 +34,15 @@ class _FakeCommunityContentLabelService extends CommunityContentLabelService {
   }
 
   @override
+  ({bool complete, String rawLabelsKey}) cacheStateFor(VideoEvent video) {
+    final labels = _warned[video.id];
+    final key = labels == null || labels.isEmpty
+        ? ''
+        : (labels.toList()..sort()).join('\x00');
+    return (complete: hasCompleteResultFor(video), rawLabelsKey: key);
+  }
+
+  @override
   Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
 }
 

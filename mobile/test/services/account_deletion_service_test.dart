@@ -42,6 +42,7 @@ class _MockNostrClient extends Mock implements NostrClient {
     Duration? timeout = const Duration(minutes: 2),
     List<String>? tempRelays,
     List<int> relayTypes = RelayType.all,
+    QueryPriority? priority,
   }) async {
     this.pageTimeout = pageTimeout;
     return PagedQueryResult(

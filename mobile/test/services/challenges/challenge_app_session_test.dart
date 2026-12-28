@@ -70,6 +70,7 @@ class _Client extends Mock implements NostrClient {
     int? maxCollectedEvents,
     int? maxCollectedBytes,
     bool preserveAllPageEvents = false,
+    QueryPriority? priority,
   }) async {
     requestedRelays.add(tempRelays!);
     return QueryResult(

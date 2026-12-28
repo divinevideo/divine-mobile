@@ -11,6 +11,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:follow_repository/follow_repository.dart';
+import 'package:meta/meta.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/collab_room/collab_room_service.dart';
@@ -376,7 +377,7 @@ OutgoingDmRetryService? outgoingDmRetryService(Ref ref) {
       nostrClient.relayStatusStream,
       initial: nostrClient.relayStatuses,
     ),
-    blocklist.stateStream.map<void>((_) {}),
+    coalesceRetryTriggerBurst(blocklist.stateStream),
   ]);
 
   final service = OutgoingDmRetryService(
@@ -529,7 +530,7 @@ DmReactionRetryService? dmReactionRetryService(Ref ref) {
       nostrClient.relayStatusStream,
       initial: nostrClient.relayStatuses,
     ),
-    blocklist.stateStream.map<void>((_) {}),
+    coalesceRetryTriggerBurst(blocklist.stateStream),
   ]);
 
   final service = DmReactionRetryService(
@@ -1551,4 +1552,63 @@ Future<ContentDeletionService> contentDeletionService(Ref ref) async {
   if (!service.isInitialized) keepAlive.close();
 
   return service;
+}
+
+/// Coalesces rapid bursts on [source] using a leading+trailing window:
+/// the first event emits immediately (so single-event unblocks or initial
+/// adoption trigger a sweep without delay), and any burst of subsequent events
+/// within [window] collapses into a single trailing emission once [window]
+/// elapses.
+@visibleForTesting
+Stream<void> coalesceRetryTriggerBurst(
+  Stream<Object?> source, {
+  Duration window = const Duration(seconds: 2),
+}) {
+  late final StreamController<void> controller;
+  StreamSubscription<Object?>? subscription;
+  Timer? cooldown;
+  var pendingTrailing = false;
+
+  void startCooldown() {
+    cooldown?.cancel();
+    cooldown = Timer(window, () {
+      cooldown = null;
+      if (pendingTrailing && !controller.isClosed) {
+        pendingTrailing = false;
+        controller.add(null);
+        startCooldown();
+      }
+    });
+  }
+
+  controller = StreamController<void>(
+    onListen: () {
+      subscription = source.listen(
+        (_) {
+          if (cooldown == null) {
+            controller.add(null);
+            startCooldown();
+          } else {
+            pendingTrailing = true;
+          }
+        },
+        onError: controller.addError,
+        onDone: () {
+          cooldown?.cancel();
+          cooldown = null;
+          if (pendingTrailing && !controller.isClosed) {
+            pendingTrailing = false;
+            controller.add(null);
+          }
+          unawaited(controller.close());
+        },
+      );
+    },
+    onCancel: () {
+      cooldown?.cancel();
+      cooldown = null;
+      return subscription?.cancel();
+    },
+  );
+  return controller.stream;
 }
