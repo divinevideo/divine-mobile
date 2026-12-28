@@ -318,12 +318,14 @@ void main() {
       }
     });
 
-    test('groups the Time effects with the datamosh, and no other', () {
+    test('groups the Time effects with the datamosh and the burning motion, '
+        'and no other', () {
       for (final type in EditorEffectType.values) {
         expect(
           type.exclusiveGroup,
           type.category == EditorEffectCategory.time ||
-                  type == EditorEffectType.datamosh
+                  type == EditorEffectType.datamosh ||
+                  type == EditorEffectType.burningMotion
               ? EditorEffectExclusiveGroup.earlierFrames
               : isNull,
           reason: type.name,
@@ -1778,7 +1780,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(177));
+      expect(custom, hasLength(192));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1958,7 +1960,8 @@ void main() {
     });
 
     test('lists the echo and the other effects built on earlier frames '
-        'under time, and only those and the datamosh read earlier frames', () {
+        'under time, and only those, the datamosh and the burning '
+        'motion read earlier frames', () {
       expect(EditorEffectCategory.time.types, [
         EditorEffectType.echo,
         EditorEffectType.timeSplit,
@@ -1976,7 +1979,11 @@ void main() {
           for (final type in EditorEffectType.values)
             if (type.readsEarlierFrames) type,
         ],
-        [...EditorEffectCategory.time.types, EditorEffectType.datamosh],
+        unorderedEquals([
+          ...EditorEffectCategory.time.types,
+          EditorEffectType.datamosh,
+          EditorEffectType.burningMotion,
+        ]),
       );
       expect(
         EditorEffectCategory.values.indexOf(EditorEffectCategory.time),
@@ -2002,7 +2009,8 @@ void main() {
       ]);
     });
 
-    test('lists the handheld sway, the 3D tilt, the zoom blur, the spin blur, '
+    test('lists the handheld sway, the 3D tilt, the cube, the burning '
+        'motion, the zoom blur, the spin blur, '
         'the speed lines, the bass hits, the heartbeat, the slow zoom and the '
         'blasts '
         'under motion, after the shake and the zoom pulse', () {
@@ -2011,6 +2019,8 @@ void main() {
         const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
         EditorEffectType.handheldSway,
         EditorEffectType.tilt3d,
+        EditorEffectType.videoCube,
+        EditorEffectType.burningMotion,
         EditorEffectType.zoomBlur,
         EditorEffectType.spinBlur,
         EditorEffectType.speedLines,
@@ -2056,8 +2066,8 @@ void main() {
     });
 
     test('lists the light rays, anamorphic, prism, window light, spotlight, '
-        'disco, laser, lightning, lens flare, star glint, neon frame, passing '
-        'car, police lights, aurora, firelight and black light under light, after the light '
+        'disco, laser, lightning, lens flare, star glint, neon frame, the '
+        'sparkler, passing car, the day and night, police lights, aurora, firelight and black light under light, after the light '
         'leak', () {
       expect(EditorEffectCategory.light.types, [
         const EditorEffectType.builtIn(VideoEffectType.strobe),
@@ -2076,7 +2086,9 @@ void main() {
         EditorEffectType.lensFlare,
         EditorEffectType.starGlint,
         EditorEffectType.neonFrame,
+        EditorEffectType.sparkler,
         EditorEffectType.passingCar,
+        EditorEffectType.dayNight,
         EditorEffectType.policeLights,
         EditorEffectType.aurora,
         EditorEffectType.firelight,
@@ -2161,14 +2173,17 @@ void main() {
         'from the ones that fall to the ones that glow', () {
       expect(EditorEffectCategory.particles.types, [
         EditorEffectType.snow,
+        EditorEffectType.snowCover,
         EditorEffectType.rain,
         EditorEffectType.sandstorm,
         EditorEffectType.fog,
         EditorEffectType.leaves,
         EditorEffectType.blossoms,
+        EditorEffectType.fourSeasons,
         EditorEffectType.dandelions,
         EditorEffectType.butterflies,
         EditorEffectType.bats,
+        EditorEffectType.ghosts,
         EditorEffectType.starFlight,
         EditorEffectType.paperPlanes,
         EditorEffectType.confetti,
@@ -2337,13 +2352,17 @@ void main() {
       expect(rainbow.canFade, isTrue);
       expect(rainbow.canFollowSound, isFalse);
       // The sound's pulses add up with the color powder's bursts, the frozen
-      // window's drift and the sandstorm's gusts too. Every other effect that
-      // fades can still follow the sound.
+      // window's drift, the sandstorm's gusts, the sand drawing's waves, the
+      // cube's turn and the sparkler's sparks too. Every other effect that fades
+      // can still follow the sound.
       const steady = [
         rainbow,
         EditorEffectType.colorPowder,
         EditorEffectType.frozenWindow,
         EditorEffectType.sandstorm,
+        EditorEffectType.sandDrawing,
+        EditorEffectType.videoCube,
+        EditorEffectType.sparkler,
       ];
       for (final type in EditorEffectType.values) {
         if (steady.contains(type)) {
@@ -2467,6 +2486,9 @@ void main() {
         EditorEffectType.introBurn,
         EditorEffectType.introFog,
         EditorEffectType.introWiper,
+        EditorEffectType.introScratchCard,
+        EditorEffectType.introBalloons,
+        EditorEffectType.introClouds,
       ]);
       expect(EditorEffectCategory.outro.types, [
         EditorEffectType.outroFade,
@@ -2485,6 +2507,9 @@ void main() {
         EditorEffectType.outroBurn,
         EditorEffectType.outroFog,
         EditorEffectType.outroWiper,
+        EditorEffectType.outroScratchCard,
+        EditorEffectType.outroBalloons,
+        EditorEffectType.outroClouds,
       ]);
       expect(
         EditorEffectCategory.intro.types.map((type) => type.introOutroLook),
@@ -2537,6 +2562,7 @@ void main() {
         EditorEffectType.oilPaint,
         EditorEffectType.pencilSketch,
         EditorEffectType.chalkboard,
+        EditorEffectType.sandDrawing,
         EditorEffectType.comic,
         EditorEffectType.riso,
         EditorEffectType.popArt,
@@ -2544,6 +2570,7 @@ void main() {
         EditorEffectType.crossStitch,
         EditorEffectType.knitted,
         EditorEffectType.bricks,
+        EditorEffectType.emojiMosaic,
         EditorEffectType.stainedGlass,
         EditorEffectType.neonEdges,
         EditorEffectType.ascii,
@@ -2786,6 +2813,9 @@ void main() {
         EditorEffectType.introBurn,
         EditorEffectType.introFog,
         EditorEffectType.introWiper,
+        EditorEffectType.introScratchCard,
+        EditorEffectType.introBalloons,
+        EditorEffectType.introClouds,
       ];
       final outros = [
         EditorEffectType.outroFade,
@@ -2804,6 +2834,9 @@ void main() {
         EditorEffectType.outroBurn,
         EditorEffectType.outroFog,
         EditorEffectType.outroWiper,
+        EditorEffectType.outroScratchCard,
+        EditorEffectType.outroBalloons,
+        EditorEffectType.outroClouds,
       ];
       for (final type in EditorEffectType.values) {
         expect(
@@ -3012,8 +3045,9 @@ void main() {
       test(
         'hands the handheld sway, the speed lines, the hologram, the '
         'film burn, the firelight, the pixel stretch, the rainbow cycle, the '
-        'slow zoom, the 3D tilt, the instant photo, the vinyl record and the '
-        'lenticular card how long their window '
+        'slow zoom, the 3D tilt, the instant photo, the vinyl record, the '
+        'lenticular card, the day and night, the four seasons, the cube and '
+        'the snow cover how long their window '
         'lasts, which they repeat, burn through, blend their flicker or drift '
         'back over, fit whole turns into, zoom over or develop within',
         () {
@@ -3031,6 +3065,10 @@ void main() {
             EditorEffectType.frost,
             EditorEffectType.vinyl,
             EditorEffectType.lenticular,
+            EditorEffectType.dayNight,
+            EditorEffectType.fourSeasons,
+            EditorEffectType.videoCube,
+            EditorEffectType.snowCover,
           ]) {
             expect(
               customVideoEffectRenderParams(looping(type), plain, const []),
@@ -3925,6 +3963,7 @@ void main() {
             EditorEffectType.plasma,
             EditorEffectType.energyWave,
             EditorEffectType.smokeBurst,
+            EditorEffectType.sparkler,
           ]),
         );
       });

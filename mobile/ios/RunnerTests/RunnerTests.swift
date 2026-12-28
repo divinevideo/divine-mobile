@@ -4113,7 +4113,9 @@ final class ShaderVideoEffectTests: XCTestCase {
     // The later looks have no CPU copy: `effect_shader_copies_test.dart` holds
     // their kernel to the Android shader's source instead.
     for style in IntroOutroVideoEffect.Style.allCases
-    where ![.eyes, .ink, .zipper, .burn, .fog, .wiper].contains(style) {
+    where ![
+      .eyes, .ink, .zipper, .burn, .fog, .wiper, .scratchCard, .balloons, .clouds,
+    ].contains(style) {
       let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
       let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
       for iris in shapes {
@@ -6143,6 +6145,85 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(still.at(0, strength: 1), still.at(2_500_000, strength: 1))
   }
 
+  func testEffectRoundGoesOnceRoundItsWindowAsTheKotlinOneDoes() {
+    let round = EffectRound(params: ["durationUs": 5_000_000])
+    XCTAssertEqual(round.at(0), 0)
+    XCTAssertEqual(round.at(1_300_000), 0.26, accuracy: 1e-9)
+    XCTAssertEqual(round.at(5_000_000), 0, "It ends where it began")
+    XCTAssertEqual(EffectRound(params: [:]).windowUs, 6_300_000)
+    XCTAssertEqual(EffectRound(params: ["durationUs": 0]).windowUs, 6_300_000)
+    // What falls in the four seasons comes down a whole number of cells.
+    XCTAssertEqual(FourSeasonsVideoEffect.rows(windowUs: 6_300_000, speed: 1), 6)
+    XCTAssertEqual(FourSeasonsVideoEffect.rows(windowUs: 5_000_000, speed: 1.7), 8)
+    XCTAssertEqual(FourSeasonsVideoEffect.rows(windowUs: 6_300_000, speed: 0), 1)
+    // The snow has grown shortly before the window ends.
+    XCTAssertEqual(SnowCoverVideoEffect.grown(2_250_000, windowUs: 5_000_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(SnowCoverVideoEffect.grown(5_000_000, windowUs: 5_000_000), 1)
+    XCTAssertEqual(SparklerVideoEffect.readFigure([:]), 0)
+    XCTAssertEqual(SparklerVideoEffect.readFigure(["figure": 9]), 2)
+  }
+
+  func testCubeMovesAsTheKotlinOneDoes() {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    func check(_ at: (turn: Double, tip: Double, back: Double), _ expected: [Double]) {
+      XCTAssertEqual(at.turn, expected[0], accuracy: 1e-6)
+      XCTAssertEqual(at.tip, expected[1], accuracy: 1e-6)
+      XCTAssertEqual(at.back, expected[2], accuracy: 1e-6)
+    }
+    check(CubeTurn(params: [:]).at(1_000_000), [0.7590797, 0.2592739, 1.5399810])
+    let left = CubeTurn(params: ["intensity": 1, "direction": -1, "durationUs": 5_000_000])
+    check(left.at(4_000_000), [-5.2904420, -0.1907964, 2.4417731])
+    // It fills the frame at both ends of its window.
+    let cube = CubeTurn(params: ["durationUs": 5_000_000])
+    check(cube.at(0), [0, 0, 0])
+    check(cube.at(2_500_000), [.pi, -0.1806856, 1.9])
+    check(cube.at(5_000_000), [0, 0, 0])
+    let fading = CubeTurn(params: ["durationUs": 5_000_000, "fadeInUs": 5_000_000])
+    XCTAssertEqual(fading.at(2_500_000).back, 0.95, accuracy: 1e-6)
+    XCTAssertEqual(CubeTurn(params: ["intensity": 0]).at(2_500_000).back, 0)
+  }
+
+  func testEmojiAtlasDrawsEveryEmojiAndNamesTheClosestAsTheKotlinOneDoes() throws {
+    XCTAssertEqual(EmojiAtlas.emoji.count, 256)
+    XCTAssertEqual(Set(EmojiAtlas.emoji).count, 256)
+    let red: [Float] = [1, 0, 0, 0.8]
+    let green: [Float] = [0, 1, 0, 0.8]
+    let blue: [Float] = [0, 0, 1, 0.8]
+    let grey: [Float] = [0.5, 0.5, 0.5, 0.8]
+    let colours = [red, green, blue, grey]
+    XCTAssertEqual(EmojiAtlas.closest(red: 0.9, green: 0.1, blue: 0.1, in: colours), [0, 3, 2])
+    XCTAssertEqual(EmojiAtlas.closest(red: 0.4, green: 0.4, blue: 0.5, in: colours), [3, 2, 0])
+    // One that hardly covers its cell is never named.
+    XCTAssertEqual(
+      EmojiAtlas.closest(red: 1, green: 0, blue: 0, in: [[1, 0, 0, 0.3], red, grey, blue]),
+      [1, 2, 3])
+    // The table runs red across, green down and blue in squares.
+    let table = EmojiAtlas.table(colours)
+    XCTAssertEqual(table.count, 4096)
+    XCTAssertEqual(table[15][0], 0)
+    XCTAssertEqual(table[15 * 256][0], 1)
+    XCTAssertEqual(table[15 * 16][0], 2)
+    XCTAssertEqual(table[8 * 256 + 8 * 16 + 8][0], 3)
+
+    // Every cell of the atlas holds an emoji.
+    let image = try XCTUnwrap(EmojiAtlas.image)
+    XCTAssertEqual(image.extent, CGRect(x: 0, y: 0, width: 768, height: 784))
+    var pixels = [UInt8](repeating: 0, count: 768 * 784 * 4)
+    CIContext(options: [.workingColorSpace: NSNull()]).render(
+      image, toBitmap: &pixels, rowBytes: 768 * 4, bounds: image.extent, format: .RGBA8,
+      colorSpace: nil)
+    for (index, emoji) in EmojiAtlas.emoji.enumerated() {
+      var cover = 0
+      for y in 0..<48 {
+        for x in 0..<48 {
+          let at = (index / 16 * 48 + y) * 768 + index % 16 * 48 + x
+          cover += pixels[at * 4 + 3] > 127 ? 1 : 0
+        }
+      }
+      XCTAssertGreaterThan(cover, 100, emoji)
+    }
+  }
+
   func testVinylTurnsAsTheKotlinRecordDoes() {
     // Worked out independently of both; the Kotlin test pins the same numbers.
     XCTAssertEqual(VinylTurn(params: [:]).at(1_000_000), -1.5707963, accuracy: 1e-6)
@@ -6313,6 +6394,15 @@ final class ShaderVideoEffectTests: XCTestCase {
       ScratchArtVideoEffect(params: ["intensity": 0]),
       VinylVideoEffect(params: ["intensity": 0]),
       SandstormVideoEffect(params: ["intensity": 0]),
+      DayNightVideoEffect(params: ["intensity": 0]),
+      FourSeasonsVideoEffect(params: ["intensity": 0]),
+      VideoCubeVideoEffect(params: ["intensity": 0]),
+      BurningMotionVideoEffect(params: ["intensity": 0]),
+      EmojiMosaicVideoEffect(params: ["intensity": 0]),
+      SandDrawingVideoEffect(params: ["intensity": 0]),
+      SnowCoverVideoEffect(params: ["intensity": 0]),
+      SparklerVideoEffect(params: ["intensity": 0]),
+      GhostsVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -11523,6 +11613,37 @@ final class TimeVideoEffectsTests: XCTestCase {
     XCTAssertEqual(scale(1.5), 1)
     // Twice the frames of the time split's longest delay, each half the pixels.
     XCTAssertEqual(scale(3) * scale(3), 0.5, accuracy: 0.001)
+  }
+
+  func testBurningMotionOnlyBurnsWhereTheEarlierFramesDiffer() {
+    XCTAssertEqual(BurningMotionVideoEffect.spread(0), 1.2, accuracy: 1e-9)
+    XCTAssertEqual(BurningMotionVideoEffect.spread(0.5), 0.6, accuracy: 1e-9)
+    XCTAssertEqual(BurningMotionVideoEffect.spread(1), 0.2, accuracy: 1e-9)
+    let effect = BurningMotionVideoEffect(params: ["intensity": 1])
+    XCTAssertEqual(effect.historyOffsetsUs, [100_000, 200_000, 400_000])
+    let now = image(frameColor)
+    func furthest(_ history: [CIImage?]) -> Double {
+      worst(effect.render(now, history: history, timeUs: 0, effectTimeUs: 1_000_000), frameColor)
+    }
+    let grey = image { _, _ in [0.5, 0.5, 0.5] }
+    let white = image { _, _ in [1, 1, 1] }
+    XCTAssertGreaterThan(furthest([grey, white, grey]), 0.3, "Everything moved")
+    XCTAssertLessThan(furthest([grey, grey, grey]), 0.003, "Nothing moved")
+    // At the start of a clip its small copies differ from the sharp current
+    // frame, which is no movement.
+    XCTAssertLessThan(furthest([grey, nil, nil]), 0.003)
+    XCTAssertLessThan(furthest([]), 0.003)
+  }
+
+  func testEarlierFramesTheClipHasNotReachedAreTheCurrentOneOrTheNextNewerOne() {
+    func bound(_ repeatsNewer: Bool, _ history: Int?...) -> [Int] {
+      ShaderVideoEffect.boundHistory(history, count: 3, current: 9, repeatsNewer: repeatsNewer)
+    }
+    XCTAssertEqual(bound(false, 1, nil), [1, 9, 9])
+    XCTAssertEqual(bound(true, 1, nil), [1, 1, 1])
+    XCTAssertEqual(bound(true, 1, 2, nil), [1, 2, 2])
+    XCTAssertEqual(bound(true), [9, 9, 9])
+    XCTAssertEqual(bound(true, 1, 2, 3), [1, 2, 3])
   }
 
   func testLenticularShowsTheCurrentPictureTiltedOneWayAndTheEarlierOneTheOther() {

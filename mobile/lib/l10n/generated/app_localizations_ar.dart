@@ -11297,6 +11297,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'حجم رقائق الثلج';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'حجم العملة';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'حجم البالونات';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'حجم الغيوم';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -11394,6 +11403,51 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'مغطى بالثلج';
+
+  @override
+  String get videoEditorEffectDayNight => 'ليل ونهار';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'الفصول الأربعة';
+
+  @override
+  String get videoEditorEffectCube => 'مكعب';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'حركة مشتعلة';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'فسيفساء الإيموجي';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'رسم على الرمل';
+
+  @override
+  String get videoEditorEffectSnowCover => 'غطاء ثلجي';
+
+  @override
+  String get videoEditorEffectSparkler => 'شمعة شرر';
+
+  @override
+  String get videoEditorEffectGhosts => 'أشباح';
+
+  @override
+  String get videoEditorEffectScratchOff => 'كشط';
+
+  @override
+  String get videoEditorEffectScratchCard => 'بطاقة كشط';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'بالونات تطير';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'جدار بالونات';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'انقشاع الغيوم';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'تلبّد الغيوم';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';
@@ -11772,6 +11826,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'الشكل';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'رمز اللانهاية';
 
   @override
   String get videoEditorEffectSettingEmoji => 'إيموجي';

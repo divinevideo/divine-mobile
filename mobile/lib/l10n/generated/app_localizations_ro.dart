@@ -11497,6 +11497,15 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'Mărimea fulgilor';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'Mărimea monedei';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Mărimea baloanelor';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Mărimea norilor';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -11594,6 +11603,51 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'Înzăpezit';
+
+  @override
+  String get videoEditorEffectDayNight => 'Zi și noapte';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Patru anotimpuri';
+
+  @override
+  String get videoEditorEffectCube => 'Cub';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Mișcare în flăcări';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Mozaic de emoji';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Desen în nisip';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Strat de zăpadă';
+
+  @override
+  String get videoEditorEffectSparkler => 'Artificiu de mână';
+
+  @override
+  String get videoEditorEffectGhosts => 'Fantome';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Răzuire';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Loz răzuibil';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Baloane în zbor';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Perete de baloane';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Norii se deschid';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Norii se închid';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -11971,6 +12025,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'Formă';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'Infinit';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

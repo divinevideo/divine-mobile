@@ -19,8 +19,12 @@ import pro_video_editor
 /// closes denim over it with fine to chunky teeth, the burn eats it like paper,
 /// with a thin to wide glow, where its intro burns a blank sheet off it, the fog
 /// mists it over like a cold window, thinly to densely, where its intro wipes it
-/// free with a hand, and the wiper lets it snow shut in small to large flakes,
-/// where its intro wipes the snow off a windshield in one to three passes.
+/// free with a hand, the wiper lets it snow shut in small to large flakes, where
+/// its intro wipes the snow off a windshield in one to three passes, the scratch
+/// card hides it under silver, which its intro scratches off with a coin in nine
+/// fine to four broad strokes, the balloons rise in front of it as a wall, small
+/// to large, where its intro lets them rise off it, and the clouds close over
+/// it, small to large, where its intro lets them drift apart.
 ///
 /// Each style has an intro id, and all but the countdown an outro id. The
 /// kernel knows how far the picture is covered and how far a moving curtain's
@@ -54,6 +58,9 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
     case burn = 14
     case fog = 15
     case wiper = 16
+    case scratchCard = 17
+    case balloons = 18
+    case clouds = 19
 
     /// The id the Dart `CustomVideoEffect` names for the intro.
     var introId: String {
@@ -75,6 +82,9 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       case .burn: return "divine.introBurn"
       case .fog: return "divine.introFog"
       case .wiper: return "divine.introWiper"
+      case .scratchCard: return "divine.introScratchCard"
+      case .balloons: return "divine.introBalloons"
+      case .clouds: return "divine.introClouds"
       }
     }
 
@@ -99,6 +109,9 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       case .burn: return "divine.outroBurn"
       case .fog: return "divine.outroFog"
       case .wiper: return "divine.outroWiper"
+      case .scratchCard: return "divine.outroScratchCard"
+      case .balloons: return "divine.outroBalloons"
+      case .clouds: return "divine.outroClouds"
       }
     }
 
@@ -712,7 +725,7 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
         // Water the hand pushed aside stands along its edge.
         float rim = exp(-abs(away - hand) / (0.006 * s)) * (1.0 - ends) * left * min(8.0 * (1.0 - k), 1.0);
         color = mix(color, color * 0.6 + 0.4 * step(0.0, trail) * float3(0.8), 0.7 * rim);
-      } else if (style > 15.5) {
+      } else if (style > 15.5 && style < 16.5) {
         // Whether it snows shut, at the end of a video, or is wiped free, at its
         // start.
         float ends = step(0.0, (k - 0.5) * (progress - 0.5) + 0.001 * swing);
@@ -762,6 +775,135 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
         float wiper = clamp(0.5 - blade, 0.0, 1.0) * (1.0 - ends);
         color *= 1.0 - 0.4 * exp(-max(blade, 0.0) / (0.008 * s)) * (1.0 - ends) * step(ahead, 0.0);
         color = mix(color, float3(0.05, 0.05, 0.06) + 0.12 * exp(-abs(ahead - 0.002 * s) / (0.0018 * s)), wiper);
+      }
+      if (style > 16.5 && style < 17.5) {
+        // The coat of a scratch card: silver with a fine print and a sheen.
+        float2 x = p / s;
+        float2 g = float2(0.94 * x.x + 0.34 * x.y, 0.94 * x.y - 0.34 * x.x);
+        float grain = noise(p / (0.0032 * s)) - 0.5;
+        float sheen = 0.5 + 0.5 * sin(3.4 * g.x + 1.7 * sin(2.1 * g.y) + 1.2);
+        float3 silver = mix(float3(0.55, 0.57, 0.61), float3(0.88, 0.9, 0.93), sheen) * (1.0 + 0.13 * grain);
+        float2 tile = float2(g.x / 0.13 + fract(0.5 * floor(g.y / 0.13)), g.y / 0.13);
+        float2 inTile = fract(tile) - 0.5;
+        silver *= 1.0 - 0.15 * clamp(-star(inTile / 0.3) * 30.0 + 0.5, 0.0, 1.0);
+        // The coin goes to and fro down the card, in one stroke that turns back at
+        // every side; `away` is how far a pixel lies from its path so far.
+        float count = 4.0 + floor(5.0 * (1.0 - shape) + 0.5);
+        float coin = 0.8 * f.size.y / count;
+        float drawn = count * min((1.0 - k) / 0.86, 1.0);
+        float away = 10.0 * f.size.y;
+        float along0 = 0.0;
+        float2 a = float2(c.x - 0.66 * f.size.x, f.size.y * 1.04);
+        for (int i = 0; i < 9; i++) {
+          float n = float(i);
+          if (n >= count || n >= drawn) break;
+          float side = fract(0.5 * n) < 0.25 ? 1.0 : -1.0;
+          float2 b = float2(c.x + side * (0.54 + 0.14 * hash1(float2(n, 3.0))) * f.size.x, f.size.y * (1.02 - 1.06 * (n + 1.0) / count + 0.03 * (hash1(float2(n, 8.0)) - 0.5)));
+          float2 d = b - a;
+          float along = clamp(dot(p - a, d) / dot(d, d), 0.0, clamp(drawn - n, 0.0, 1.0));
+          float far = length(p - a - d * along);
+          if (far < away) {
+            away = far;
+            along0 = dot(p, float2(-d.y, d.x)) / length(d);
+          }
+          a = b;
+        }
+        // The coin leaves fine lines along its way and a torn edge.
+        float lines = noise(float2(along0 / (0.0065 * s), 3.0 * x.x + 2.0 * x.y));
+        float torn = 0.5 * noise(17.0 * x) + 0.3 * noise(43.0 * x) + 0.2 * noise(110.0 * x);
+        float edge = away - coin * (0.98 - 0.5 * torn + 1.3 * smoothstep(0.62, 1.0, 1.0 - k));
+        float bare = 1.0 - smoothstep(-0.004 * s, 0.003 * s, edge);
+        float rest = smoothstep(0.62, 0.74, lines + 0.32 * smoothstep(-0.7 * coin, 0.0, edge) - 0.12 - 0.7 * smoothstep(0.4, 0.95, 1.0 - k));
+        float coat = 1.0 - bare * (1.0 - rest);
+        coat *= 1.0 - smoothstep(0.96, 1.0, 1.0 - k);
+        // What is left stands proud of the card, and crumbs lie along its edge.
+        float3 seen = tap(frame, f, p) * (1.0 - 0.42 * exp(-max(-edge, 0.0) / (0.007 * s)) * step(0.02, coat + 0.02) * min(8.0 * k, 1.0));
+        color = mix(seen, silver, coat);
+        color += 0.3 * exp(-abs(edge - 0.003 * s) / (0.0022 * s)) * coat;
+        float2 cell = p / (0.017 * s);
+        float lot = hash1(floor(cell) + 5.0);
+        float2 crumb = fract(cell) - 0.3 - 0.4 * float2(hash1(floor(cell) + 13.0), hash1(floor(cell) + 29.0));
+        float bit = (1.0 - smoothstep(0.13, 0.2, length(crumb * float2(1.0, 1.0 + lot)))) * step(1.0 - 0.6 * exp(edge / (0.035 * s)), lot) * step(edge, 0.0) * min(5.0 * k, 1.0);
+        color = mix(color, float3(0.6, 0.62, 0.66) * (0.7 + 0.5 * lot), bit);
+      } else if (style > 17.5 && style < 18.5) {
+        // A wall of balloons, which rises in front of the picture at the end of a
+        // video, or off it at its start.
+        float ends = step(0.0, (k - 0.5) * (progress - 0.5) + 0.001 * swing);
+        float2 x = p / s;
+        float high = f.size.y / s;
+        float cell = mix(0.2, 0.34, shape);
+        color = mix(tap(frame, f, p), float3(0.75, 0.2, 0.42), smoothstep(0.86, 1.0, k));
+        for (int n = 0; n < 4; n++) {
+          float l = float(n);
+          float size = cell * (0.88 + 0.1 * l);
+          float tall = 1.12 * size;
+          float col0 = floor(x.x / size + 0.37 * l);
+          for (int i = 0; i < 3; i++) {
+            float col = col0 + float(i) - 1.0;
+            float3 lot = hash3(float2(col + 9.0, 61.0 + l));
+            float late = 0.12 * (3.0 - l) + 0.14 * lot.x;
+            float there = clamp((k - late) / (1.0 - late), 0.0, 1.0);
+            float off = (1.0 - there) * (high + 0.7) * (ends > 0.5 ? -1.0 : 1.0);
+            float shift = fract(0.5 * col) + 0.3 * lot.y;
+            float row0 = floor((x.y - off) / tall + shift);
+            for (int j = 0; j < 3; j++) {
+              float row = row0 + 1.0 - float(j);
+              float3 h = hash3(float2(col + 3.0, row + 19.0 + 31.0 * l));
+              float2 rest = float2((col - 0.37 * l + 0.5 + 0.2 * (h.x - 0.5)) * size, (row - shift + 0.5 + 0.16 * (h.y - 0.5)) * tall);
+              if (rest.y > high + 0.24 || rest.y < -0.24) continue;
+              float2 at = rest + float2(0.012 * sin(1.6 * time + 6.28 * h.z), off);
+              float2 q = (x - at) / (0.66 * size * (0.88 + 0.24 * h.z));
+              q.y /= 1.17;
+              q.x *= 1.0 + 0.2 * max(-q.y, 0.0) - 0.03 * q.y;
+              float r = length(q);
+              float knot = max(abs(q.x) - 0.09 - 0.6 * max(-1.0 - q.y, 0.0), max(q.y + 0.95, -1.13 - q.y));
+              color *= 1.0 - 0.3 * exp(-max(length(q + float2(-0.05, 0.1)) - 1.0, 0.0) / 0.09);
+              float hue0 = floor(7.0 * fract((3.0 * col + 2.0 * row + 4.0 * l + floor(2.0 * h.z) + 0.5) / 7.0));
+              float3 hue = hue0 < 1.0 ? float3(0.96, 0.2, 0.3) : hue0 < 2.0 ? float3(1.0, 0.72, 0.12) : hue0 < 3.0 ? float3(0.14, 0.62, 0.95) : hue0 < 4.0 ? float3(0.98, 0.42, 0.68) : hue0 < 5.0 ? float3(0.2, 0.76, 0.52) : hue0 < 6.0 ? float3(0.5, 0.33, 0.9) : float3(0.98, 0.5, 0.18);
+              float grain = 1.0 / (0.66 * size * s);
+              color = mix(color, hue * 0.62, clamp(0.5 - knot / grain, 0.0, 1.0));
+              if (r > 1.0 + grain) continue;
+              float3 b = float3(q, sqrt(max(1.0 - r * r, 0.0)));
+              float lit = clamp(dot(b, float3(-0.42, 0.56, 0.71)), 0.0, 1.0);
+              float3 skin = hue * (0.46 + 0.62 * lit) + 0.16 * hue * smoothstep(0.55, 1.0, r) * smoothstep(-0.2, 0.9, q.x - q.y);
+              float2 g = q - float2(-0.36, 0.44);
+              g = float2(0.8 * g.x + 0.6 * g.y, 0.8 * g.y - 0.6 * g.x);
+              skin = 1.0 - (1.0 - clamp(skin, 0.0, 1.0)) * (1.0 - 0.85 * exp(-dot(g * float2(1.0, 2.0), g * float2(1.0, 2.0)) / 0.022));
+              skin *= 0.72 + 0.09 * l + 0.05;
+              color = mix(color, skin, clamp(0.5 + (1.0 - r) / grain, 0.0, 1.0));
+            }
+          }
+        }
+      } else if (style > 18.5) {
+        float w = 1.0 - k;
+        float2 x = (p - c) / s;
+        float far = length(x * float2(1.0, 0.62));
+        // The banks drift apart from the middle, where they thin out first.
+        float thin = clamp(2.1 * w - 0.62 - 0.62 * far, 0.0, 1.0);
+        float3 seen = tap(frame, f, p);
+        color = mix(seen, float3(0.86, 0.92, 0.99), (1.0 - smoothstep(0.0, 0.3, thin)));
+        float ragged = 0.55 * noise(9.0 * x + 4.0) + 0.3 * noise(21.0 * x) + 0.15 * noise(47.0 * x);
+        for (int n = 0; n < 4; n++) {
+          float l = float(n);
+          float cell = mix(0.2, 0.42, shape) * (1.0 - 0.13 * l);
+          float2 at = x / (1.0 + (0.5 + 0.22 * l) * w * w) + float2(0.07 * swing * (l + 1.0), 0.0);
+          float2 g = at / cell + 7.7 * l;
+          float2 id = floor(g);
+          for (int j = 0; j < 9; j++) {
+            float up0 = floor(float(j) / 3.0);
+            float2 other = id + float2(float(j) - 3.0 * up0, 2.0 - up0) - 1.0;
+            float3 h = hash3(other + 13.0 + 29.0 * l);
+            float2 d = (g - other - 0.5 - 0.6 * (h.xy - 0.5)) * float2(0.86, 1.05);
+            float big = (0.62 + 0.3 * h.z) * (1.0 - 1.25 * thin);
+            float in0 = big - length(d) - 0.34 * (ragged - 0.42);
+            if (in0 <= 0.0) continue;
+            // Each puff is a ball lit from above, blue in its own shadow.
+            float up = clamp(0.5 + 0.62 * d.y / max(big, 0.1) - 0.12 * d.x + 0.5 * (ragged - 0.5), 0.0, 1.0);
+            float3 puff = mix(float3(0.7, 0.785, 0.91), float3(1.0, 1.0, 1.0), up);
+            color = mix(color, puff, smoothstep(0.0, 0.2, in0) * (0.72 + 0.09 * l) * smoothstep(0.12, 0.42, big));
+          }
+        }
+        color = mix(color, seen, smoothstep(0.9, 1.0, w));
       }
       target.write(float4(color, 1.0), gid);
     }

@@ -10641,6 +10641,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => '雪花大小';
 
   @override
+  String get videoEditorEffectShapeCoinSize => '硬币大小';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => '气球大小';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => '云朵大小';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10738,6 +10747,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => '大雪覆盖';
+
+  @override
+  String get videoEditorEffectDayNight => '昼夜交替';
+
+  @override
+  String get videoEditorEffectFourSeasons => '四季';
+
+  @override
+  String get videoEditorEffectCube => '立方体';
+
+  @override
+  String get videoEditorEffectBurningMotion => '燃烧动态';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => '表情马赛克';
+
+  @override
+  String get videoEditorEffectSandDrawing => '沙画';
+
+  @override
+  String get videoEditorEffectSnowCover => '积雪';
+
+  @override
+  String get videoEditorEffectSparkler => '仙女棒';
+
+  @override
+  String get videoEditorEffectGhosts => '小幽灵';
+
+  @override
+  String get videoEditorEffectScratchOff => '刮开';
+
+  @override
+  String get videoEditorEffectScratchCard => '刮刮卡';
+
+  @override
+  String get videoEditorEffectBalloonsAway => '气球飞走';
+
+  @override
+  String get videoEditorEffectBalloonWall => '气球墙';
+
+  @override
+  String get videoEditorEffectCloudsPart => '云开';
+
+  @override
+  String get videoEditorEffectCloudsClose => '云合';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -11109,6 +11163,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => '形状';
+
+  @override
+  String get videoEditorEffectSettingLoop => '无限符号';
 
   @override
   String get videoEditorEffectSettingEmoji => '表情';

@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_editor/divine_clip_transition.dart';
+import 'package:openvine/utils/emoji_atlas.dart';
 
 /// The effects whose three shaders are one text but for each language's names,
 /// by the name of their picker shader.
@@ -33,6 +34,13 @@ const _effects = {
   'scratch_art': 'ScratchArt',
   'vinyl': 'Vinyl',
   'sandstorm': 'Sandstorm',
+  'day_night': 'DayNight',
+  'four_seasons': 'FourSeasons',
+  'video_cube': 'VideoCube',
+  'sand_drawing': 'SandDrawing',
+  'snow_cover': 'SnowCover',
+  'sparkler': 'Sparkler',
+  'ghosts': 'Ghosts',
 };
 
 String _kotlin(String effect) {
@@ -165,8 +173,89 @@ void main() {
       expect(swift.split(_metalPixel)[1], body);
     });
 
+    test('draw the emoji mosaic alike', () {
+      final kotlin = _plain(_kotlin('EmojiMosaic'));
+      final picker = _fromFlutter(_picker('emoji_mosaic'));
+      final swift = _fromMetal(_swift('EmojiMosaic'));
+
+      final body = kotlin.split(_kotlinPixel)[1];
+      expect(picker.split(_pickerPixel)[1], body);
+      expect(
+        swift
+            .split(_metalPixel)[1]
+            .replaceAll('atlas(emoji, ', 'atlas(')
+            .replaceAll('vec4 seen = ', 'vec4 emoji = ')
+            .replaceAll('seen.', 'emoji.'),
+        body,
+      );
+
+      // The same emoji in the same order, so a tile shows what the effect does.
+      List<String> emoji(String path, String start) =>
+          File(path)
+              .readAsStringSync()
+              .split(start)[1]
+              .split(RegExp("""\"\"\"|'''"""))[1]
+              .trim()
+              .split(RegExp(r'\s+'));
+      expect(
+        emoji(
+          'android/app/src/main/kotlin/co/openvine/app/videoeffects/'
+              'EmojiMosaicVideoEffect.kt',
+          'val EMOJI: List<String> = ',
+        ),
+        emojiAtlasEmoji,
+      );
+      expect(
+        emoji(
+          'ios/Runner/EmojiMosaicVideoEffect.swift',
+          'static let emoji: [String] = ',
+        ),
+        emojiAtlasEmoji,
+      );
+    });
+
+    test('draw the burning motion alike', () {
+      // Each copy has a way of its own to the earlier frames, `earlier`.
+      String own(String glsl) =>
+          glsl.replaceFirst(_functionOf(glsl, 'earlier'), '');
+      const earlier = 'earlier0, earlier1, earlier2, f0, ';
+      final kotlin = own(
+        _plain(
+          File(
+                'android/app/src/main/kotlin/co/openvine/app/videoeffects/'
+                'BurningMotionVideoEffect.kt',
+              )
+              .readAsStringSync()
+              .split('EarlierFramesShaderEffect.prelude(3) + """')[1]
+              .split('"""')
+              .first,
+        ),
+      );
+      final picker = own(_fromFlutter(_picker('burning_motion')));
+      final swift = own(
+        _fromMetal(_swift('BurningMotion'))
+            .replaceAll(earlier, '')
+            .replaceAll(
+              RegExp(
+                r'(texture2d<float, access::sample> earlier\d, )+Frame f0, ',
+              ),
+              '',
+            ),
+      );
+
+      for (final helper in ['noise', 'moved']) {
+        final drawn = _functionOf(kotlin, helper);
+        expect(_functionOf(picker, helper), drawn, reason: helper);
+        expect(_functionOf(swift, helper), drawn, reason: helper);
+      }
+      final body = kotlin.split(_kotlinPixel)[1];
+      expect(picker.split(_pickerPixel)[1], body);
+      expect(swift.split(_metalPixel)[1], body);
+    });
+
     test('draw the opening eyes, the spreading ink, the zipper, the burning '
-        'paper, the fogged up glass and the wiped snow alike', () {
+        'paper, the fogged up glass, the wiped snow, the scratch card, the '
+        'balloons and the clouds alike', () {
       // These looks are the last branches before the colour is written.
       String looks(String glsl) => glsl
           .replaceAllMapped(
@@ -186,6 +275,9 @@ void main() {
       expect(drawn, contains('float burnt = '));
       expect(drawn, contains('uStyle > 14.5'));
       expect(drawn, contains('uStyle > 15.5'));
+      expect(drawn, contains('vec3 silver = '));
+      expect(drawn, contains('float knot = '));
+      expect(drawn, contains('vec3 puff = '));
       expect(looks(_fromFlutter(_picker('intro_outro'))), drawn);
       expect(looks(_fromMetal(_swift('IntroOutro'))), drawn);
     });

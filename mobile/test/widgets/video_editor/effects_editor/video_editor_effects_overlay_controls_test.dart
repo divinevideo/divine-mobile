@@ -357,6 +357,11 @@ void main() {
           // The wiper wipes in the intro, and it snows in the outro.
           EditorEffectType.introWiper: l10n.videoEditorEffectShapeWipes,
           EditorEffectType.outroWiper: l10n.videoEditorEffectShapeFlakeSize,
+          EditorEffectType.introScratchCard:
+              l10n.videoEditorEffectShapeCoinSize,
+          EditorEffectType.outroBalloons:
+              l10n.videoEditorEffectShapeBalloonSize,
+          EditorEffectType.introClouds: l10n.videoEditorEffectShapeCloudSize,
         };
         await tester.pumpWidget(buildWidget());
         for (final MapEntry(key: type, value: label) in labels.entries) {

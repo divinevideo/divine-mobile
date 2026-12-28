@@ -11020,6 +11020,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'የበረዶ ቅንጣት መጠን';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'የሳንቲም መጠን';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'የፊኛ መጠን';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'የደመና መጠን';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -11117,6 +11126,51 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'በበረዶ የተሸፈነ';
+
+  @override
+  String get videoEditorEffectDayNight => 'ቀንና ሌሊት';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'አራቱ ወቅቶች';
+
+  @override
+  String get videoEditorEffectCube => 'ኩብ';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'የሚነድ እንቅስቃሴ';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'የኢሞጂ ሞዛይክ';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'የአሸዋ ሥዕል';
+
+  @override
+  String get videoEditorEffectSnowCover => 'የበረዶ ሽፋን';
+
+  @override
+  String get videoEditorEffectSparkler => 'የብልጭታ ሻማ';
+
+  @override
+  String get videoEditorEffectGhosts => 'መናፍስት';
+
+  @override
+  String get videoEditorEffectScratchOff => 'ፍቆ መግለጥ';
+
+  @override
+  String get videoEditorEffectScratchCard => 'የሚፋቅ ካርድ';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'ፊኛዎች ሲወጡ';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'የፊኛ ግድግዳ';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'ደመና ሲገለጥ';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'ደመና ሲዘጋ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
@@ -11491,6 +11545,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'ቅርጽ';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'ጥምዝ';
 
   @override
   String get videoEditorEffectSettingEmoji => 'ኢሞጂ';

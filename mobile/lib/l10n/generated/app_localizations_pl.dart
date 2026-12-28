@@ -11503,6 +11503,15 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'Rozmiar płatków';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'Rozmiar monety';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Rozmiar balonów';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Rozmiar chmur';
+
+  @override
   String get videoEditorEffectFadeIn => 'Pojawianie się';
 
   @override
@@ -11600,6 +11609,51 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'Zasypane śniegiem';
+
+  @override
+  String get videoEditorEffectDayNight => 'Dzień i noc';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Cztery pory roku';
+
+  @override
+  String get videoEditorEffectCube => 'Sześcian';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Płonący ruch';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Mozaika emoji';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Rysunek na piasku';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Pokrywa śnieżna';
+
+  @override
+  String get videoEditorEffectSparkler => 'Zimny ogień';
+
+  @override
+  String get videoEditorEffectGhosts => 'Duchy';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Zdrapywanie';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Zdrapka';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Odlatujące balony';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Ściana balonów';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Chmury się rozchodzą';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Chmury się zamykają';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturalne';
@@ -11977,6 +12031,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'Kształt';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'Nieskończoność';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

@@ -623,6 +623,7 @@ flutter:
     - shaders/blueprint.frag
     - shaders/bricks.frag
     - shaders/broken_screen.frag
+    - shaders/burning_motion.frag
     - shaders/camcorder.frag
     - shaders/cctv.frag
     - shaders/chalkboard.frag
@@ -632,22 +633,26 @@ flutter:
     - shaders/comic.frag
     - shaders/cross_stitch.frag
     - shaders/datamosh.frag
+    - shaders/day_night.frag
     - shaders/deep_fried.frag
     - shaders/digital_rain.frag
     - shaders/disco.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
     - shaders/emboss.frag
+    - shaders/emoji_mosaic.frag
     - shaders/emoji_rain.frag
     - shaders/film_burn.frag
     - shaders/firelight.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
     - shaders/focus_peaking.frag
+    - shaders/four_seasons.frag
     - shaders/frost.frag
     - shaders/frosted_glass.frag
     - shaders/frozen_window.frag
     - shaders/funhouse_mirror.frag
+    - shaders/ghosts.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
     - shaders/heartbeat.frag
@@ -689,10 +694,13 @@ flutter:
     - shaders/ripple.frag
     - shaders/riso.frag
     - shaders/robot_vision.frag
+    - shaders/sand_drawing.frag
     - shaders/sandstorm.frag
     - shaders/scratch_art.frag
     - shaders/shattered_glass.frag
     - shaders/slow_zoom.frag
+    - shaders/snow_cover.frag
+    - shaders/sparkler.frag
     - shaders/speed_lines.frag
     - shaders/spin_blur.frag
     - shaders/spotlight.frag
@@ -713,6 +721,7 @@ flutter:
     - shaders/transition_wave.frag
     - shaders/tunnel.frag
     - shaders/underwater.frag
+    - shaders/video_cube.frag
     - shaders/vinyl.frag
     - shaders/webcam.frag
     - shaders/window_light.frag

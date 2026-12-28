@@ -80,6 +80,29 @@ final Map<String, (String, _Uniforms)> _effects = {
   // Its five turns over the window, and formed as soon as it shows.
   'vinyl': ('vinyl', (t, k) => [k, k, 2, -2 * math.pi * 5 * t / 6.3]),
   'sandstorm': ('sandstorm', (t, k) => [k, 3 * t, 1, 1, 1]),
+  // Once round over a short video that loops, the fastest they go.
+  'day and night': ('day_night', (t, k) => [k, t / _seconds]),
+  'four seasons': ('four_seasons', (t, k) => [k, t / _seconds, 9]),
+  'cube': (
+    'video_cube',
+    (t, k) {
+      final share = t / _seconds;
+      return [
+        2 * math.pi * share,
+        k * 0.32 * math.sin(2 * math.pi * share),
+        k * 2.5 * math.sin(math.pi * share),
+      ];
+    },
+  ),
+  'sand drawing': ('sand_drawing', (t, k) => [k, 3 * t, 2]),
+  'snow cover': ('snow_cover', (t, k) => [k, 3 * t, t / _seconds]),
+  'sparkler': ('sparkler', (t, k) => [k, 3 * t, 2, 0, 0.5, 0.5]),
+  'ghosts': ('ghosts', (t, k) => [k, 3 * t, 2]),
+  // Everything moves all the time, at its highest and fastest flames.
+  'burning motion': (
+    'burning_motion',
+    (t, k) => [k, 2 * t, 0.2, 1.5, 0.05],
+  ),
   'lenticular': (
     'lenticular',
     (t, k) => [k, -math.cos(2 * math.pi * 8 * t / 6.3), 2, 0.02, 3],
@@ -267,6 +290,9 @@ void main() {
       ('paper', 14.0),
       ('fogged up glass', 15.0),
       ('a snowed in windshield', 16.0),
+      ('a scratch card', 17.0),
+      ('a wall of balloons', 18.0),
+      ('a bank of clouds', 19.0),
     ]) {
       testWidgets(
         '$name that opens and closes a short video that loops does not '

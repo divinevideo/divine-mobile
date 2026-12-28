@@ -11315,6 +11315,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'Grootte van de vlokken';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'Grootte van de munt';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Grootte van de ballonnen';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Grootte van de wolken';
+
+  @override
   String get videoEditorEffectFadeIn => 'Infaden';
 
   @override
@@ -11412,6 +11421,51 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'Ingesneeuwd';
+
+  @override
+  String get videoEditorEffectDayNight => 'Dag en nacht';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Vier seizoenen';
+
+  @override
+  String get videoEditorEffectCube => 'Kubus';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Brandende beweging';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Emoji-mozaïek';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Zandtekening';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Sneeuwdek';
+
+  @override
+  String get videoEditorEffectSparkler => 'Sterretje';
+
+  @override
+  String get videoEditorEffectGhosts => 'Spoken';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Openkrassen';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Kraslot';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Ballonnen weg';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Ballonnenmuur';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Wolken open';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Wolken dicht';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';
@@ -11788,6 +11842,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'Vorm';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'Oneindig';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

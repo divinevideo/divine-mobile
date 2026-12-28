@@ -10770,6 +10770,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => '눈송이 크기';
 
   @override
+  String get videoEditorEffectShapeCoinSize => '동전 크기';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => '풍선 크기';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => '구름 크기';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10867,6 +10876,51 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => '눈에 덮임';
+
+  @override
+  String get videoEditorEffectDayNight => '낮과 밤';
+
+  @override
+  String get videoEditorEffectFourSeasons => '사계절';
+
+  @override
+  String get videoEditorEffectCube => '큐브';
+
+  @override
+  String get videoEditorEffectBurningMotion => '불타는 움직임';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => '이모지 모자이크';
+
+  @override
+  String get videoEditorEffectSandDrawing => '모래 그림';
+
+  @override
+  String get videoEditorEffectSnowCover => '쌓이는 눈';
+
+  @override
+  String get videoEditorEffectSparkler => '스파클라';
+
+  @override
+  String get videoEditorEffectGhosts => '유령';
+
+  @override
+  String get videoEditorEffectScratchOff => '긁어서 보기';
+
+  @override
+  String get videoEditorEffectScratchCard => '스크래치 카드';
+
+  @override
+  String get videoEditorEffectBalloonsAway => '날아가는 풍선';
+
+  @override
+  String get videoEditorEffectBalloonWall => '풍선 벽';
+
+  @override
+  String get videoEditorEffectCloudsPart => '걷히는 구름';
+
+  @override
+  String get videoEditorEffectCloudsClose => '덮이는 구름';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';
@@ -11240,6 +11294,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => '모양';
+
+  @override
+  String get videoEditorEffectSettingLoop => '무한대';
 
   @override
   String get videoEditorEffectSettingEmoji => '이모지';

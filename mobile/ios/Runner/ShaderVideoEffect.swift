@@ -42,6 +42,12 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
   /// frame.
   var historyScale: Double { 1 }
 
+  /// Whether the next newer frame stands in for one the clip has not played far
+  /// enough back for yet, rather than the current frame: for an effect that
+  /// looks for movement between the earlier frames, and would find some between
+  /// a small copy and the sharp current frame.
+  var repeatsNewer: Bool { false }
+
   private let function: String
   private let source: String
 
@@ -191,9 +197,9 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
       }
       extras.append(texture)
     }
-    extras += historyOffsetsUs.indices.map { k in
-      (k < frame.history.count ? frame.history[k] : nil) ?? frame.source
-    }
+    extras += Self.boundHistory(
+      frame.history, count: historyOffsetsUs.count, current: frame.source,
+      repeatsNewer: repeatsNewer)
     // The kernel draws in the frame's pixels however small the textures are,
     // as the export does, so it looks the same at the preview's size.
     let width = Int(frame.size.width)
@@ -264,9 +270,24 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
   /// one rendered from it.
   private func earlier(_ image: CIImage, _ history: [CIImage?]) -> [CIImage] {
     let scale = CGFloat(min(1, max(0.05, historyScale)))
-    return historyOffsetsUs.indices.map { k in
-      let frame = (k < history.count ? history[k] : nil) ?? image
-      return scale < 1 ? frame.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) : frame
+    return Self.boundHistory(
+      history, count: historyOffsetsUs.count, current: image, repeatsNewer: repeatsNewer
+    ).map { frame in
+      scale < 1 ? frame.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) : frame
+    }
+  }
+
+  /// What the kernel reads for `count` earlier frames, newest first: the
+  /// `current` frame stands in for a missing one in `history`, or with
+  /// `repeatsNewer` the next newer one there is.
+  static func boundHistory<T>(
+    _ history: [T?], count: Int, current: T, repeatsNewer: Bool
+  ) -> [T] {
+    var standIn = current
+    return (0..<count).map { k in
+      let frame = (k < history.count ? history[k] : nil) ?? standIn
+      if repeatsNewer { standIn = frame }
+      return frame
     }
   }
 }

@@ -83,6 +83,14 @@ abstract class EarlierFramesShaderEffect(
     private val shader = CustomVideoEffectShader(fragmentShader)
 
     /**
+     * Whether the next newer frame stands in for one the clip has not played
+     * far enough back for yet, rather than the current frame: for an effect
+     * that looks for movement between the earlier frames, and would find some
+     * between a small copy and the sharp current frame.
+     */
+    protected open val repeatsNewer: Boolean = false
+
+    /**
      * Sets the shader's uniforms beyond the textures and `uSize`, for a
      * frame [effectTimeUs] after the effect started.
      */
@@ -111,10 +119,8 @@ abstract class EarlierFramesShaderEffect(
     private fun draw(frameTexture: Int, width: Int, height: Int, history: List<Int?>, effectTimeUs: Long) {
         shader.use()
         shader.setTexture("uFrame", frameTexture, 0)
-        historyOffsetsUs.indices.forEach { k ->
-            // A sampler must be bound even when the clip has not played that
-            // far yet; the current frame stands in.
-            shader.setTexture("uEarlier$k", history.getOrNull(k) ?: frameTexture, k + 1)
+        boundHistory(history, historyOffsetsUs.size, frameTexture, repeatsNewer).forEachIndexed { k, texture ->
+            shader.setTexture("uEarlier$k", texture, k + 1)
         }
         shader.setFloats("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
         setUniforms(shader, effectTimeUs)
@@ -126,6 +132,19 @@ abstract class EarlierFramesShaderEffect(
     }
 
     companion object {
+        /**
+         * The textures to bind for [count] earlier frames, newest first: a
+         * sampler must be bound even when the clip has not played that far
+         * yet, so the [current] frame stands in for a missing one in
+         * [history], or with [repeatsNewer] the next newer one there is.
+         */
+        fun boundHistory(history: List<Int?>, count: Int, current: Int, repeatsNewer: Boolean): List<Int> {
+            var standIn = current
+            return List(count) { k ->
+                (history.getOrNull(k) ?: standIn).also { if (repeatsNewer) standIn = it }
+            }
+        }
+
         /**
          * [ShaderVideoEffect.PRELUDE] and a sampler per earlier frame,
          * `uEarlier0` the newest.

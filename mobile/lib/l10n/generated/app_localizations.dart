@@ -18951,6 +18951,24 @@ abstract class AppLocalizations {
   /// **'Flake size'**
   String get videoEditorEffectShapeFlakeSize;
 
+  /// Screen reader label of the slider while the scratch card intro or outro is picked: it sets how wide the coin scratches.
+  ///
+  /// In en, this message translates to:
+  /// **'Coin size'**
+  String get videoEditorEffectShapeCoinSize;
+
+  /// Screen reader label of the slider while the balloon intro or outro is picked: it sets how large the balloons are.
+  ///
+  /// In en, this message translates to:
+  /// **'Balloon size'**
+  String get videoEditorEffectShapeBalloonSize;
+
+  /// Screen reader label of the slider while the cloud intro or outro is picked: it sets how large the clouds are.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud size'**
+  String get videoEditorEffectShapeCloudSize;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -19148,6 +19166,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Snowed In'**
   String get videoEditorEffectSnowedIn;
+
+  /// Name of a video effect in the video effects picker: the light over the picture goes once round the day, from noon through evening into a night with a moon and stars, and back.
+  ///
+  /// In en, this message translates to:
+  /// **'Day and Night'**
+  String get videoEditorEffectDayNight;
+
+  /// Name of a video effect in the video effects picker: a branch over the picture goes through the year, from spring blossoms through summer leaves and autumn leaves to snow.
+  ///
+  /// In en, this message translates to:
+  /// **'Four Seasons'**
+  String get videoEditorEffectFourSeasons;
+
+  /// Name of a video effect in the video effects picker: the picture becomes one side of a cube with the video on every side, which turns once all the way round.
+  ///
+  /// In en, this message translates to:
+  /// **'Cube'**
+  String get videoEditorEffectCube;
+
+  /// Name of a video effect in the video effects picker: flames rise from everything in the picture that moves.
+  ///
+  /// In en, this message translates to:
+  /// **'Burning Motion'**
+  String get videoEditorEffectBurningMotion;
+
+  /// Name of a video effect in the video effects picker: the picture put together from hundreds of small emoji, like a mosaic.
+  ///
+  /// In en, this message translates to:
+  /// **'Emoji Mosaic'**
+  String get videoEditorEffectEmojiMosaic;
+
+  /// Name of a video effect in the video effects picker: the picture drawn into the sand of a beach with a finger, with small waves washing over it.
+  ///
+  /// In en, this message translates to:
+  /// **'Sand Drawing'**
+  String get videoEditorEffectSandDrawing;
+
+  /// Name of a video effect in the video effects picker: it snows, and the snow stays lying and piles up from the bottom of the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Snow Cover'**
+  String get videoEditorEffectSnowCover;
+
+  /// Name of a video effect in the video effects picker: a hand-held sparkler, as on New Year's Eve, draws a glowing heart into the air in front of the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Sparkler'**
+  String get videoEditorEffectSparkler;
+
+  /// Name of a video effect in the video effects picker: small, friendly see-through ghosts float over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Ghosts'**
+  String get videoEditorEffectGhosts;
+
+  /// Name of an intro effect in the video effects picker: the silver coat of a scratch card is scratched off with a coin and shows the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Scratch Off'**
+  String get videoEditorEffectScratchOff;
+
+  /// Name of an outro effect in the video effects picker: the picture disappears under the silver coat of a scratch card.
+  ///
+  /// In en, this message translates to:
+  /// **'Scratch Card'**
+  String get videoEditorEffectScratchCard;
+
+  /// Name of an intro effect in the video effects picker: a wall of balloons rises off the picture and shows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Balloons Away'**
+  String get videoEditorEffectBalloonsAway;
+
+  /// Name of an outro effect in the video effects picker: a wall of balloons rises in front of the picture until it covers it.
+  ///
+  /// In en, this message translates to:
+  /// **'Balloon Wall'**
+  String get videoEditorEffectBalloonWall;
+
+  /// Name of an intro effect in the video effects picker: clouds drift apart and show the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Clouds Part'**
+  String get videoEditorEffectCloudsPart;
+
+  /// Name of an outro effect in the video effects picker: clouds close in front of the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Clouds Close'**
+  String get videoEditorEffectCloudsClose;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -19874,6 +19982,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shape'**
   String get videoEditorEffectSettingShape;
+
+  /// Choice in the sparkler effect's settings, beside a heart and a star, for the shape it draws in light: a loop like a figure eight lying on its side, the infinity sign.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop'**
+  String get videoEditorEffectSettingLoop;
 
   /// Label of a row of emoji in the Emoji rain video effect's settings: which emoji rains down over the picture.
   ///
