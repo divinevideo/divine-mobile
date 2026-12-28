@@ -12740,6 +12740,24 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Sistem tulisan lain';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Parti & Muzik';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Tangan & Wajah';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro & Teknologi';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Sukan & Pelancongan';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Papan Tanda';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Harian & Kecantikan';
+
+  @override
   String get videoEditorNoStickersFound => 'Tiada pelekat ditemui';
 
   @override

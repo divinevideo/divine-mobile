@@ -12979,6 +12979,24 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Alte alfabete';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Petrecere și muzică';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Mâini și fețe';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro și tehnologie';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Sport și călătorii';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Indicatoare';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Cotidian și frumusețe';
+
+  @override
   String get videoEditorNoStickersFound => 'Nu au fost găsite stickere';
 
   @override

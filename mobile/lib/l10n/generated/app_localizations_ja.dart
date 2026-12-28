@@ -12205,6 +12205,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'その他の文字';
 
   @override
+  String get videoEditorStickerCategoryParty => 'パーティーと音楽';
+
+  @override
+  String get videoEditorStickerCategoryHands => '手と顔';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'レトロとテック';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'スポーツと旅行';
+
+  @override
+  String get videoEditorStickerCategorySigns => '標識';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => '日用品とビューティー';
+
+  @override
   String get videoEditorNoStickersFound => 'ステッカーが見つかりません';
 
   @override

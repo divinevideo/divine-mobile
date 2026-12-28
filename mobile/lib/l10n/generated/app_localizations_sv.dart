@@ -12742,6 +12742,24 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Andra skriftsystem';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Fest och musik';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Händer och ansikten';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro och teknik';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Sport och resor';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Skyltar';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Vardag och skönhet';
+
+  @override
   String get videoEditorNoStickersFound => 'Inga stickers hittades';
 
   @override

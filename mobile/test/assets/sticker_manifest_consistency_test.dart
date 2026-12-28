@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart' show StickerCategory;
 import 'package:openvine/l10n/l10n.dart';
 
 void main() {
@@ -55,6 +56,24 @@ void main() {
         equals({
           for (final sticker in DivineStickerName.values) sticker.assetPath,
         }),
+      );
+    });
+
+    test('every sticker is in a category, and every category has some', () {
+      final manifest =
+          json.decode(File(manifestPath).readAsStringSync()) as List<dynamic>;
+      final categories = StickerCategory.values.asNameMap();
+      for (final entry in manifest) {
+        final map = entry as Map<String, dynamic>;
+        expect(
+          categories,
+          contains(map['category']),
+          reason: '${map['assetPath']} needs one, or the picker hides it.',
+        );
+      }
+      expect(
+        {for (final entry in manifest) (entry as Map)['category']},
+        equals(categories.keys.toSet()),
       );
     });
 

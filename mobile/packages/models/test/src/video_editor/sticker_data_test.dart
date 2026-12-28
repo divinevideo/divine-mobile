@@ -96,6 +96,38 @@ void main() {
       });
     });
 
+    group('category', () {
+      const sticker = StickerData(
+        description: description,
+        tags: tags,
+        assetPath: assetPath,
+        animation: StickerAnimation(width: 450, height: 512),
+        category: StickerCategory.party,
+        packData: StickerPackData.fallback,
+      );
+
+      test('is kept by still and copyWith and can be set by it', () {
+        expect(sticker.still.category, StickerCategory.party);
+        expect(sticker.copyWith(tags: const []).category, sticker.category);
+        expect(
+          sticker.copyWith(category: StickerCategory.food).category,
+          StickerCategory.food,
+        );
+      });
+
+      test('tells two stickers apart', () {
+        expect(
+          sticker,
+          isNot(equals(sticker.copyWith(category: StickerCategory.food))),
+        );
+      });
+
+      test('is not written into a draft', () {
+        expect(sticker.toJson(), isNot(contains('category')));
+        expect(StickerData.fromJson(sticker.toJson()).category, isNull);
+      });
+    });
+
     group('StickerData.network', () {
       test('creates instance with networkUrl', () {
         const stickerData = StickerData.network(

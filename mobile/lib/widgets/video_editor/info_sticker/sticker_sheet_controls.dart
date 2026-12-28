@@ -1,11 +1,10 @@
-// ABOUTME: The controls the sticker sheets share: kind tile, note, choice tile
-// ABOUTME: and chips, button and footer, and the width a field's label needs.
+// ABOUTME: The controls the sticker sheets share: note, choice tile and chips,
+// ABOUTME: button and footer, and the width a field's label needs.
 
 import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
-import 'package:openvine/constants/text_scale_limits.dart';
 import 'package:openvine/widgets/whole_word_button_text_scale.dart';
 
 /// The width a filled [DivineTextField] needs to show [label] uncut while
@@ -223,128 +222,6 @@ class StickerChoiceChip extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A kind of sticker in the sticker sheet: a sample of it on a dark ground,
-/// and its [label].
-class StickerKindTile extends StatelessWidget {
-  const StickerKindTile({
-    required this.label,
-    required this.onTap,
-    required this.child,
-    super.key,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-
-  /// The sample, scaled down to fit the tile.
-  final Widget child;
-
-  static const double _width = 104;
-  static const double _sampleHeight = 76;
-  static const double _gap = 8;
-
-  /// The height of a row of tiles while each label fits on one line.
-  static const double _rowHeight = 112;
-
-  /// The height of a sideways row of tiles with these [labels], tall enough
-  /// for the one that takes the most room.
-  static double rowHeightOf(BuildContext context, Iterable<String> labels) {
-    var labelHeight = 0.0;
-    for (final label in labels) {
-      final painter = _labelPainter(context, label)..layout(maxWidth: _width);
-      labelHeight = math.max(labelHeight, painter.height);
-      painter.dispose();
-    }
-    return math.max(_rowHeight, _sampleHeight + _gap + labelHeight.ceil());
-  }
-
-  static TextStyle _labelStyle(BuildContext context) => _withBoldText(
-    context,
-    DefaultTextStyle.of(context).style.merge(
-      VineTheme.bodySmallFont(color: context.vineColors.onSurfaceMuted),
-    ),
-  );
-
-  /// The label's text size: the system's, up to [chipLabelTextScaleLimit] and
-  /// no larger than keeps its widest word on a line, as Flutter would cut a
-  /// wider one wherever it reaches the edge.
-  static TextScaler _labelScaler(BuildContext context, String label) {
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: _labelStyle(context)),
-      textDirection: Directionality.of(context),
-      locale: Localizations.maybeLocaleOf(context),
-    )..layout();
-    final widestWord = painter.minIntrinsicWidth;
-    painter.dispose();
-    final wordFit = widestWord > 0
-        ? (_width - 1) / widestWord
-        : double.infinity;
-    return MediaQuery.textScalerOf(context).clamp(
-      maxScaleFactor: math.max(1, math.min(chipLabelTextScaleLimit, wordFit)),
-    );
-  }
-
-  /// [label] laid out as the tile draws it, up to two lines.
-  static TextPainter _labelPainter(BuildContext context, String label) =>
-      TextPainter(
-        text: TextSpan(text: label, style: _labelStyle(context)),
-        textAlign: .center,
-        textDirection: Directionality.of(context),
-        locale: Localizations.maybeLocaleOf(context),
-        textScaler: _labelScaler(context, label),
-        maxLines: _labelMaxLines,
-        ellipsis: '\u2026',
-      );
-
-  static const int _labelMaxLines = 2;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      button: true,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: .opaque,
-        child: SizedBox(
-          width: _width,
-          child: Column(
-            spacing: _gap,
-            children: [
-              SizedBox(
-                height: _sampleHeight,
-                width: _width,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: VineTheme.surfaceBackground,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Padding(
-                    padding: const .all(10),
-                    child: FittedBox(child: child),
-                  ),
-                ),
-              ),
-              Text(
-                label,
-                maxLines: _labelMaxLines,
-                overflow: .ellipsis,
-                textAlign: .center,
-                textScaler: _labelScaler(context, label),
-                style: VineTheme.bodySmallFont(
-                  color: context.vineColors.onSurfaceMuted,
-                ),
-              ),
-            ],
           ),
         ),
       ),
