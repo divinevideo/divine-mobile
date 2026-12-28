@@ -809,6 +809,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 // load's failure would mark that video errored and clear its
                 // timeout.
                 guard !self.abandonsSetClips(callGeneration, result: result) else { return }
+                // Construction can fail before installation sets the epoch.
+                // The error belongs to the requested source.
+                self.sourceEpoch = callSourceEpoch
                 self.currentStatus = "error"
                 let errorCode = self.errorCode(for: error as NSError)
                 let description = self.playbackFailureDescription(

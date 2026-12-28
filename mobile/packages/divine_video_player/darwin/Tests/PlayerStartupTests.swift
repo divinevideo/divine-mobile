@@ -185,6 +185,18 @@ enum PlayerStartupTests {
             latestEpoch == 2,
             "reused load must echo sourceEpoch=2 in state updates, got \(String(describing: latestEpoch))"
         )
+        _ = await messenger.invoke(channel: channel, method: "resetForReuse", arguments: nil)
+        let failure = await messenger.invoke(
+            channel: channel,
+            method: "setClips",
+            arguments: [
+                "clips": [["uri": mp4.path + ".missing"]],
+                "sourceEpoch": 3,
+            ]
+        )
+        precondition(failure is FlutterError)
+        precondition(emittedEvents.last?["status"] as? String == "error")
+        precondition(emittedEvents.last?["sourceEpoch"] as? Int == 3, "the failed load must report its own epoch")
     }
 
     static func makeTestMP4(at url: URL) throws {
