@@ -4,7 +4,6 @@ import 'package:divine_video_player/divine_video_player.dart'
     hide PlaybackStatus;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, ValueListenable, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -122,34 +121,6 @@ class FeedSurfaceVisibility extends InheritedWidget {
       isVisible != oldWidget.isVisible;
 }
 
-/// Tracks unattended playback for one feed surface, including reloads.
-class FeedPlaybackBudget {
-  /// Starts with a playback hold when the viewer paused a previous player.
-  FeedPlaybackBudget({bool startPaused = false}) : _isPaused = startPaused;
-
-  static const _unattendedPlayLimit = 10;
-
-  int _playsSinceInteraction = 0;
-  bool _isPaused;
-
-  bool get isPaused => _isPaused;
-
-  /// Starts a fresh count without resuming a paused video.
-  void recordInteraction() => _playsSinceInteraction = 0;
-
-  /// Clears both the count and pause for explicit playback or source changes.
-  void reset() {
-    recordInteraction();
-    _isPaused = false;
-  }
-
-  bool _completePlay() {
-    if (++_playsSinceInteraction < _unattendedPlayLimit) return false;
-    _isPaused = true;
-    return true;
-  }
-}
-
 class FeedVideos extends ConsumerStatefulWidget {
   const FeedVideos({
     required this.videos,
@@ -177,7 +148,7 @@ class FeedVideos extends ConsumerStatefulWidget {
     this.sourceDetail,
     this.isAddYoursSeries = false,
     this.feedSessionRevision = 0,
-    this.playbackBudget,
+    this.startPaused = false,
     this.confirmUnavailableMedia = true,
     this.stageStyle,
     this.replaceInPlaceOnAdvance = false,
@@ -264,10 +235,9 @@ class FeedVideos extends ConsumerStatefulWidget {
   /// keeps the same revision so unique-video depth continues across pages.
   final int feedSessionRevision;
 
-  /// Keeps playback state above this widget when the owner replaces it.
-  ///
-  /// Other feeds keep a budget for the lifetime of their mounted widget.
-  final FeedPlaybackBudget? playbackBudget;
+  /// Whether the feed starts paused until the viewer plays or moves on,
+  /// such as when a viewer-paused continuous player hands off to this feed.
+  final bool startPaused;
 
   /// Whether per-item overlays run [deadMediaFeedGuardProvider] confirmation
   /// for broken videos.
@@ -319,9 +289,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// reactions overlay that appears after a video's first loop.
   final _loopCompletions = StreamController<int>.broadcast();
 
-  final _localPlaybackBudget = FeedPlaybackBudget();
-  FeedPlaybackBudget get _playbackBudget =>
-      widget.playbackBudget ?? _localPlaybackBudget;
+  late bool _isStartPaused = widget.startPaused;
 
   /// Last error type reported per video.id to
   /// [VideoPlaybackStatusCubit]. Used to dedupe at the call site so
@@ -405,9 +373,10 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }.toList();
   }
 
-  /// Whether [video] may start after the inactivity and content-warning gates.
+  /// Whether [video] may start after the initial-pause and content-warning
+  /// gates.
   bool _canAutoPlayVideo(VideoEvent video) =>
-      !_playbackBudget.isPaused &&
+      !_isStartPaused &&
       (!shouldShowContentWarningOverlay(
             contentWarningLabels: video.contentWarningLabels,
             warnLabels: _effectiveWarnLabels(video),
@@ -416,7 +385,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   /// Marks [videoId] as revealed and starts playback of the active video.
   void _revealContentWarning(String videoId) {
-    _allowPlaybackAfterInteraction();
+    _isStartPaused = false;
     setState(() {
       _revealedContentWarningVideoIds.add(videoId);
     });
@@ -435,7 +404,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// Advances after an explicit user action, including a tuning swipe or Skip.
   Future<void> advanceFromUserAction(int index) async {
     _failedSeriesEpisodeIds.clear();
-    recordPlaybackInteraction();
+    _isStartPaused = false;
     if (widget.replaceInPlaceOnAdvance) {
       _feedKey.currentState?.jumpToPage(index);
       return;
@@ -493,7 +462,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     if (_feedKey.currentState?.currentIndex != index ||
         widget.videos.elementAtOrNull(index)?.id != videoId ||
         !_autoAdvanceCubit.state.isEffectivelyActive ||
-        _playbackBudget.isPaused ||
+        _isStartPaused ||
         _holdsViewerOnVideo) {
       return;
     }
@@ -612,7 +581,6 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   void showNextVideo() => _showNextVideo();
 
   void _showPreviousVideo() {
-    recordPlaybackInteraction();
     final feed = _feedKey.currentState;
     if (feed == null) return;
     if (widget.replaceInPlaceOnAdvance && !feed.isShowingInterstitial) {
@@ -624,7 +592,6 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   }
 
   void _showNextVideo() {
-    recordPlaybackInteraction();
     final feed = _feedKey.currentState;
     if (feed == null) return;
     if (widget.replaceInPlaceOnAdvance &&
@@ -647,7 +614,6 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   }
 
   void _toggleMute() {
-    recordPlaybackInteraction();
     final volume = context.read<VideoVolumeCubit>();
     final wasMuted = volume.state.isMuted;
     volume.toggleMute();
@@ -659,27 +625,20 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     );
   }
 
-  /// Starts a fresh playback budget after input, including actions in feed
-  /// chrome rendered outside this widget. A paused video remains paused.
-  void recordPlaybackInteraction() => _playbackBudget.recordInteraction();
-
-  void _allowPlaybackAfterInteraction() => _playbackBudget.reset();
-
   void _suppressAutoAdvanceForInteraction() {
-    recordPlaybackInteraction();
     _autoAdvanceCubit.suppressForInteraction();
   }
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
 
-  /// Hands a play tap to the feed after an inactivity pause, so its stopped
-  /// playback monitors restart, and on an [explicitPlayHost], where the feed
-  /// starts its watchdog and resumes the player after a failover only once
-  /// the viewer asked. Returns whether the feed took the tap; other play
-  /// taps use their existing path.
+  /// Hands a play tap to the feed after a paused start, so its playback
+  /// monitors start, and on an [explicitPlayHost], where the feed starts its
+  /// watchdog and resumes the player after a failover only once the viewer
+  /// asked. Returns whether the feed took the tap; other play taps use their
+  /// existing path.
   bool _resumeFromPlaybackTap({required bool explicitPlayHost}) {
-    final wasPaused = _playbackBudget.isPaused;
-    _allowPlaybackAfterInteraction();
+    final wasPaused = _isStartPaused;
+    _isStartPaused = false;
     _resumeAutoAdvanceAfterSwipe();
     if (!wasPaused && !explicitPlayHost) return false;
     _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
@@ -693,10 +652,6 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   bool _onEndSwipe(ScrollNotification notification) {
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
-    }
-    if (notification is ScrollStartNotification &&
-        notification.dragDetails != null) {
-      recordPlaybackInteraction();
     }
     if (!widget.loadMoreOnEndSwipe) return false;
     if (notification is ScrollStartNotification ||
@@ -729,19 +684,11 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           false);
 
   void _handleVideoLoopCompleted(int currentIndex) {
-    if (_playbackBudget.isPaused) return;
+    if (_isStartPaused) return;
     _failedSeriesEpisodeIds.remove(
       widget.videos.elementAtOrNull(currentIndex)?.id,
     );
     _loopCompletions.add(currentIndex);
-    // Count before Auto can advance. The same budget spans automatic page
-    // changes and looping on one clip, so neither can play indefinitely.
-    if (_playbackBudget._completePlay()) {
-      _autoAdvanceCubit.clearPendingPaginationAdvance();
-      context.read<FeedImmersiveCubit?>()?.unpin();
-      _feedKey.currentState?.pauseCurrentPlayback();
-      return;
-    }
 
     if (_holdsViewerOnVideo) return;
     if (widget.replaceInPlaceOnAdvance && !widget.hasMore) {
@@ -863,7 +810,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           listenWhen: (previous, current) =>
               !previous.enabled && current.enabled,
           listener: (_, _) {
-            _allowPlaybackAfterInteraction();
+            _isStartPaused = false;
             _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
           },
         ),
@@ -912,8 +859,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           interstitialBuilder: widget.interstitialBuilder,
           onInterstitialChanged: (visible) {
             if (visible) {
-              // Auto-Advance can open the card without viewer input.
-              _autoAdvanceCubit.suppressForInteraction();
+              _suppressAutoAdvanceForInteraction();
             } else {
               _resumeAutoAdvanceAfterSwipe();
             }
@@ -936,19 +882,18 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                 _consumptionAnalytics.sessionBoundary) {
               _resetSeenVideos();
             }
+            // An animated move also reports the pages it passes.
             final isProgrammaticActivation =
-                index == _activeIndex || index == _programmaticActivationIndex;
+                index == _activeIndex || _programmaticActivationIndex != null;
             if (index == _programmaticActivationIndex) {
               _programmaticActivationIndex = null;
             }
             _activeIndex = index;
             if (!isProgrammaticActivation) _failedSeriesEpisodeIds.clear();
-            if (_playbackBudget.isPaused &&
-                !isProgrammaticActivation &&
-                _programmaticActivationIndex == null) {
+            if (_isStartPaused && !isProgrammaticActivation) {
               // The feed checked its gate before reporting the page change.
               // Open it now that a manual move actually reached another page.
-              _allowPlaybackAfterInteraction();
+              _isStartPaused = false;
               _feedKey.currentState?.resumeCurrentPlayback();
             }
             final source = _trafficSourceFor(video);
@@ -1173,21 +1118,12 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
         ),
       ),
     );
-    return Listener(
-      onPointerDown: (_) => recordPlaybackInteraction(),
-      onPointerPanZoomStart: (_) => recordPlaybackInteraction(),
-      onPointerSignal: (event) {
-        if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
-          recordPlaybackInteraction();
-        }
-      },
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _onEndSwipe,
-        // The posters and sticker buttons below sit where the player does.
-        child: FeedLetterboxAlignment(
-          alignment: letterboxAlignment,
-          child: feed,
-        ),
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onEndSwipe,
+      // The posters and sticker buttons below sit where the player does.
+      child: FeedLetterboxAlignment(
+        alignment: letterboxAlignment,
+        child: feed,
       ),
     );
   }

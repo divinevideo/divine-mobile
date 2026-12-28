@@ -22,14 +22,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// on top of video content. It includes a gradient background
 /// that fades from semi-transparent black to transparent.
 class FeedModeSwitch extends StatelessWidget {
-  const FeedModeSwitch({
-    this.isPreviewMode = false,
-    this.onInteraction,
-    super.key,
-  });
-
-  /// Reports activation of the picker or its settings controls.
-  final VoidCallback? onInteraction;
+  const FeedModeSwitch({this.isPreviewMode = false, super.key});
 
   /// When true, displays a static "For You" label without requiring
   /// [VideoFeedBloc] or feature-flag providers in the widget tree.
@@ -69,10 +62,7 @@ class FeedModeSwitch extends StatelessWidget {
                   ? _FeedModeContent(
                       label: _labelForMode(FeedMode.forYou, context.l10n),
                     )
-                  : FeedModePicker(
-                      onInteraction: onInteraction,
-                      trailing: FeedSettingsMenu(onInteraction: onInteraction),
-                    ),
+                  : const FeedModePicker(trailing: FeedSettingsMenu()),
             ),
           ),
         ),
@@ -90,10 +80,7 @@ class FeedModeSwitch extends StatelessWidget {
 /// layout the sources open in a menu under the label instead of a sheet, and
 /// the video keeps playing.
 class FeedModePicker extends StatefulWidget {
-  const FeedModePicker({this.onInteraction, this.trailing, super.key});
-
-  /// Reports activation of the picker.
-  final VoidCallback? onInteraction;
+  const FeedModePicker({this.trailing, super.key});
 
   /// Laid out at the end of the picker's row.
   final Widget? trailing;
@@ -126,7 +113,6 @@ class _FeedModePickerState extends State<FeedModePicker> {
           } else if (_menu.isOpen) {
             _menu.close();
           } else {
-            widget.onInteraction?.call();
             _menu.open();
           }
         },
@@ -174,7 +160,6 @@ class _FeedModePickerState extends State<FeedModePicker> {
     BuildContext context,
     VideoFeedBlocState state,
   ) async {
-    widget.onInteraction?.call();
     final l10n = context.l10n;
     final sources = _selectableSources(state);
     final selected = await context.showVideoPausingSelectionMenu(
