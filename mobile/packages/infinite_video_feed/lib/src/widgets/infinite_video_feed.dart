@@ -2212,7 +2212,14 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final initGeneration = ++_nextInitGeneration;
     _controllerInitGenerations[index] = initGeneration;
     _sourceReadyIndices.remove(index);
-    _streamingNetworkIndices.remove(index);
+    _loadedFromCache.remove(index);
+    // A retry deliberately ignores any cached file, even while waiting
+    // for a reset or source selection. Retire it like any other cold open.
+    if (skipCache) {
+      _streamingNetworkIndices.add(index);
+    } else {
+      _streamingNetworkIndices.remove(index);
+    }
 
     var playbackSources = _playbackSources(video, index: index);
     var usesBunny = playbackSources.any(isBunnyPlaybackSource);
@@ -2374,6 +2381,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       }
 
       final fromCache = cachedFile != null;
+      // Remember this attempt's decision before player setup can suspend.
+      // A later cache fill cannot turn this open into a local read.
+      if (!fromCache) _streamingNetworkIndices.add(index);
       _log(
         'Init player index $index (${video.id}) — '
         '${fromCache ? 'from cache' : 'from network'}'
@@ -2484,7 +2494,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         if (playbackSources.isEmpty) {
           throw StateError('No playback source for video ${video.id}');
         }
-        _streamingNetworkIndices.add(index);
         // If DiskPrefetcher is currently downloading this exact video while
         // the live player is opening it over the network, cancel the duplicate
         // download immediately so both do not compete for the same bytes.

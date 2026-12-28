@@ -396,6 +396,45 @@ void main() {
       );
     }
 
+    testWidgets('a skipped retry bypassing a cached file stays cancelled', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      when(() => cache.getCachedFileSync('first')).thenReturn(
+        File('/cache/first.mp4'),
+      );
+      final setup = Completer<void>();
+      final harness = _NativePlayerHarness(tester)
+        ..callDelays['player_1:setLooping'] = setup;
+      await harness.install(firstFrameRenderedOnListen: false);
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            keepNextAlive: false,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'setClips'), 1);
+      final retry = key.currentState!.retryAt(0);
+      await tester.pump();
+      expect(harness.countCallsForPlayer(1, 'setLooping'), 1);
+      key.currentState!.debugActivatePage(1);
+      await tester.pump(const Duration(milliseconds: 300));
+      setup.complete();
+      await tester.pump();
+      await retry;
+      expect(harness.countCallsForPlayer(2, 'setClips'), 1);
+      expect(harness.countCallsForPlayer(1, 'setClips'), 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('a native error excludes a player from the reuse pool', (
       tester,
     ) async {
