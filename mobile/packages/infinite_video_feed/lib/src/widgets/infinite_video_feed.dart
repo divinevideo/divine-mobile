@@ -482,6 +482,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // Live controller window — read by build(). Stays on the State because
   // build() needs synchronous access to it.
   final _controllers = <int, DivineVideoPlayerController>{};
+  // The engine can keep the last image for a registered texture even when
+  // the native player clears its pixel buffer. Dimensions alone cannot
+  // prove that a recycled surface has a frame from its new clip.
+  final _reusedPlayers = Expando<bool>();
 
   // Bounded pool of initialized, reset controllers evicted from the live
   // window during active scrolling. Reusing a warm native player skips
@@ -1860,10 +1864,31 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         .forEach((i) => _releaseOrRecycleAt(i, allowRecycle: canRecycle));
 
     // Initialize the current index first for instant playback.
+    Future<bool>? activeInit;
     if (!_controllers.containsKey(index) && !_restoreTerminalErrorAt(index)) {
-      await _initController(index);
+      activeInit = _initController(index);
     }
 
+    // A local next clip needs no link bandwidth. Give it time to decode
+    // even when the active stream is slow or the viewer is swiping rapidly.
+    // A selector or viewer headers may require a different network source.
+    final nextTarget = index + 1 <= lastIndex ? index + 1 : wrapTarget;
+    if (widget.keepNextAlive &&
+        keepNeighbours &&
+        nextTarget != null &&
+        !_controllers.containsKey(nextTarget) &&
+        !_hasTerminalError(nextTarget) &&
+        !_hasViewerHeaders(nextTarget) &&
+        !(widget.bunnyPlaybackSelector != null &&
+            _canSelectBunny(widget.videos[nextTarget])) &&
+        widget.cache.getCachedFileSync(widget.videos[nextTarget].id) != null &&
+        !_bypassesDiskCache(
+          _playbackSources(widget.videos[nextTarget], index: nextTarget),
+        )) {
+      unawaited(_initController(nextTarget).then((_) {}));
+    }
+
+    if (activeInit != null) await activeInit;
     if (_playerWindowGeneration != generation || !mounted) return false;
 
     // If the active controller already existed (preloaded neighbour) but its
@@ -1889,7 +1914,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (_playerWindowGeneration != generation || !mounted) return false;
     }
 
-    final nextTarget = index + 1 <= lastIndex ? index + 1 : wrapTarget;
     if (widget.keepNextAlive &&
         keepNeighbours &&
         nextTarget != null &&
@@ -2188,6 +2212,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           bufferProfile: VideoBufferProfile.feed,
           debugLabel: 'feed[$index]',
         );
+    if (recycled != null) _reusedPlayers[controller] = true;
     _controllers[index] = controller;
 
     bool ownsInit() {
@@ -3267,6 +3292,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         widget.cache.getCachedFileSync(widget.videos[index].id) != null;
     if (!incomingRendered && !incomingCached) {
       _prefetcher.cancelCycle();
+    } else if ((_prefetcher.activeIndex ?? index) < index) {
+      // A jump overtook the old cycle. Let the previous page use its
+      // partial download, but never advance into the new player window.
+      _prefetcher.finishAfterActive();
     }
 
     // The initializer activates a promoted neighbour once setup finishes.
@@ -3389,7 +3418,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
             hasSourceFailure: _loadingSourceFailures.contains(index),
           ),
 
-        if (!hasError && hasVideoSize)
+        if (!hasError &&
+            hasVideoSize &&
+            (_reusedPlayers[controller] != true ||
+                controller.state.isFirstFrameRendered))
           widget.videoBuilder?.call(
                 context,
                 videoItem,

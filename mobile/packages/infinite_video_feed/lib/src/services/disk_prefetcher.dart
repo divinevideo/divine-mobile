@@ -99,6 +99,12 @@ class DiskPrefetcher {
     _activeDownloadedBytes = 0;
   }
 
+  /// Keeps the current transfer available for coalescing, but prevents the
+  /// old loop from starting another download before the next [run].
+  void finishAfterActive() {
+    _cycleEndIndex = _activeIndex ?? -1;
+  }
+
   /// Cancels the in-flight download and halts the running cycle so no further
   /// videos are fetched until the next [run].
   ///

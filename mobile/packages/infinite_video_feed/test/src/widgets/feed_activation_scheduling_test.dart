@@ -615,6 +615,42 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('a jump past prefetch cannot duplicate the next stream', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedLink(bandwidthBytesPerSec: 625000);
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: InfiniteVideoFeed(
+            key: key,
+            videos: _makeVideos(5),
+            cache: _SimMediaCache(
+              link: link,
+              videoSizeBytes: 1500000,
+              preCachedKeys: {'vid_0', 'vid_1', 'vid_3'},
+            ),
+            prefetchCount: 4,
+          ),
+        ),
+      );
+      await players.advanceMs(2500);
+      expect(link.sourcesByVideo['vid_2'], {'prefetch'});
+      key.currentState!.debugActivatePage(3);
+      await players.advanceMs(800);
+      expect(link.sourcesByVideo['vid_4'], {'player'});
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('a timed-out coalesce gives the next player priority', (
       tester,
     ) async {
@@ -1046,6 +1082,54 @@ void main() {
         },
       );
     }
+    testWidgets('a cached next page warms during a rapid network swipe', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedLink(bandwidthBytesPerSec: 375000);
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      final sessions = <FeedPlaybackSessionMetric>[];
+      final sub = FeedFirstFrameMetrics.sessions.listen(sessions.add);
+      addTearDown(sub.cancel);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: InfiniteVideoFeed(
+            key: key,
+            videos: _makeVideos(6),
+            cache: _SimMediaCache(
+              link: link,
+              videoSizeBytes: 1500000,
+              preCachedKeys: {'vid_0', 'vid_1', 'vid_3'},
+            ),
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await players.advanceMs(300);
+      key.currentState!.debugActivatePage(1);
+      await players.advanceMs(200);
+      key.currentState!.debugActivatePage(2);
+      await players.advanceMs(200);
+      expect(link.sourcesByVideo.keys, ['vid_2']);
+      key.currentState!.debugActivatePage(3);
+      await players.advanceMs(150);
+      expect(link.sourcesByVideo['vid_4'], isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      final hit = sessions.singleWhere((sample) => sample.index == 3);
+      expect(hit.loadedFromCache, isTrue);
+      expect(hit.timeToFirstFrame, Duration.zero);
+      expect(players.peakLivePlayers, 3);
+    });
+
     testWidgets(
       'cancels pending rapid-swipe settle timer when another swipe lands '
       'during the settle window',
@@ -1056,7 +1140,7 @@ void main() {
         final cache = _SimMediaCache(
           link: link,
           videoSizeBytes: 1500000,
-          preCachedKeys: videos.map((v) => v.id).toSet(),
+          preCachedKeys: videos.take(5).map((v) => v.id).toSet(),
         );
         final players = _SimNativePlayers(
           tester: tester,
@@ -1076,7 +1160,7 @@ void main() {
                   key: key,
                   videos: videos,
                   cache: cache,
-                  prefetchCount: 4,
+                  prefetchCount: 0,
                 ),
               ),
             ),
@@ -1089,9 +1173,9 @@ void main() {
           await players.advanceMs(100);
           key.currentState!.debugActivatePage(2);
           await players.advanceMs(50);
-          expect(key.currentState!.debugLiveControllerIndices, {1, 2});
+          expect(key.currentState!.debugLiveControllerIndices, {1, 2, 3});
           key.currentState!.debugActivatePage(3);
-          // A cold player needs 45 ms to initialize and 65 ms to decode.
+          // The cached page warms while network work stays deferred.
           // Let the first frame land before interrupting its settle timer.
           await players.advanceMs(125);
           expect(
