@@ -4185,6 +4185,7 @@ class DmRepository {
     // so its post-await continuation bails instead of re-opening the
     // subscription (or completing a publish) after the stop. See #4974.
     _resetGeneration++;
+    _clearPendingLiveGiftWraps();
     _endSessionReads();
     // Keep the persisted cursor and pending in-memory cursors for a restart.
     _resetReadMarkerFlush();
@@ -4330,7 +4331,8 @@ class DmRepository {
               _resetGeneration != gen ||
               _userPubkey != ownerPubkey ||
               ownerPubkey.isEmpty) {
-            _clearPendingLiveGiftWraps();
+            // Reset and stop already cleared the outgoing session. Anything
+            // queued now belongs to a newer listener waiting for this lock.
             return;
           }
           final count = _pendingLiveGiftWraps.length < _liveGiftWrapBatchMax
@@ -4369,10 +4371,23 @@ class DmRepository {
     required String ownerPubkey,
   }) async {
     final ids = {for (final item in batch) item.event.id};
-    final alreadyProcessed = await _alreadyProcessedBatch(
-      ids,
-      ownerPubkey: ownerPubkey,
-    );
+    Set<String> alreadyProcessed;
+    try {
+      alreadyProcessed = await _alreadyProcessedBatch(
+        ids,
+        ownerPubkey: ownerPubkey,
+      );
+    } on Object catch (error, stackTrace) {
+      // This lookup is an optimization. The single-event path checks both
+      // stores itself and keeps its existing per-message retry handling.
+      Log.warning(
+        'Live DM batch lookup failed, checking each gift wrap separately',
+        category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      alreadyProcessed = const <String>{};
+    }
     if (_disposed || _resetGeneration != gen || _userPubkey != ownerPubkey) {
       return;
     }
