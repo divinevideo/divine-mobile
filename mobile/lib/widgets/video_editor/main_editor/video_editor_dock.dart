@@ -210,9 +210,11 @@ class VideoEditorDockButton extends StatelessWidget {
             spacing: 4,
             children: [
               DivineIcon(icon: icon, color: color),
-              Padding(
-                padding: const .symmetric(horizontal: 4),
-                child: _DockLabel(label, color: color),
+              Flexible(
+                child: Padding(
+                  padding: const .symmetric(horizontal: 4),
+                  child: _DockLabel(label, color: color),
+                ),
               ),
             ],
           ),

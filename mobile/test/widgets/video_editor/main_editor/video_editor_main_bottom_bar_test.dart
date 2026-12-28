@@ -102,6 +102,40 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('does not overflow vertically on two-line labels with '
+          'large text', (tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        // Spanish start view has a multi-word side pill ("Línea de tiempo").
+        await tester.pumpWidget(
+          _buildWidget(mainBloc, locale: const Locale('es'), textScale: 2),
+        );
+        expect(tester.takeException(), isNull);
+
+        // Timeline tools with multi-word names wrap onto two lines at 2x scale.
+        for (final tool in const [
+          VideoEditorTool.alignLoop,
+          VideoEditorTool.voiceOver,
+          VideoEditorTool.audioVisualizer,
+        ]) {
+          await tester.pumpWidget(
+            KeyedSubtree(
+              key: UniqueKey(),
+              child: _buildWidget(
+                mainBloc,
+                isTimeline: true,
+                lastTool: tool,
+                textScale: 2,
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '$tool');
+        }
+      });
+
       for (final (name, maxOutputDuration, tools) in [
         (
           'a single video',

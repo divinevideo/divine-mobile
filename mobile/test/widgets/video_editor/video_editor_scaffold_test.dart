@@ -254,6 +254,13 @@ void main() {
       );
     });
 
+    testWidgets('hides the dock while there are no clips', (tester) async {
+      await tester.pumpWidget(buildWidget(isLoading: true));
+
+      expect(find.byType(BrandedLoadingScaffold), findsOneWidget);
+      expect(find.byType(VideoEditorMainBottomBar), findsNothing);
+    });
+
     for (final (name, theme, ink) in [
       ('light', VineTheme.lightTheme, VineTheme.lightColors.onSurface),
       ('dark', VineTheme.theme, VineTheme.whiteText),

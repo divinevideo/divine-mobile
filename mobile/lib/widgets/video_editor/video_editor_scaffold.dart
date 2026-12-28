@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -270,9 +271,12 @@ class _Dock extends StatelessWidget {
         bloc.state.isLayerInteractionActive,
       ),
     );
+    final hasClips = context.select(
+      (ClipEditorBloc bloc) => bloc.state.clips.isNotEmpty,
+    );
     final isTimeline = !context.isEditorQuickView;
     final hasTimelineTools = TimelineControlsBar.offersEditingTools(context);
-    final isShown = !isCovered && (!isTimeline || hasTimelineTools);
+    final isShown = hasClips && !isCovered && (!isTimeline || hasTimelineTools);
     final bottomInset = VideoEditorDock.bottomInsetOf(context);
 
     return IgnorePointer(
