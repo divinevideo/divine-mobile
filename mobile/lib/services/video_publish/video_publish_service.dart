@@ -228,14 +228,15 @@ class VideoPublishService {
         isEpisode: _seriesEpisode.includes(draft),
       );
       if (rejection != null) return rejection;
-      if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
+      final owner = authService.currentPublicKeyHex;
+      if (await draftService.isDraftOwnedByAnotherAccount(draft.id) ||
+          _publishOwnerChanged(owner)) {
         return const PublishError(PublishErrorKind.accountChanged);
       }
       // Out before the rest had a render, so every later result adds it.
       PublishSuccess? resumedEpisode;
       try {
         _backgroundUploadId = null;
-        final owner = authService.currentPublicKeyHex;
         Future<PublishResult> publishPart(DivineVideoDraft part) async {
           _backgroundUploadId = null; // Each part uploads a file of its own.
           // A cut can outlive the account that started it.
@@ -347,6 +348,14 @@ class VideoPublishService {
     }
   }
 
+  // The storage service keeps the account it was created for. Its ownership
+  // query can still succeed after the active account has changed.
+  bool _publishOwnerChanged(String? owner) {
+    final storageOwner = draftService.ownerPubkey;
+    return authService.currentPublicKeyHex != owner ||
+        (owner != null && storageOwner != null && storageOwner != owner);
+  }
+
   Future<PublishResult> _publishVideo({
     required DivineVideoDraft originalDraft,
     required PublishTimeline timeline,
@@ -362,7 +371,9 @@ class VideoPublishService {
     // account's draft reachable from this session. Publishing it would sign the
     // video with the wrong identity, and the `publishing` save below would
     // reassign the draft's owner on the way — so bail out before either.
-    if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
+    final pubkey = authService.currentPublicKeyHex;
+    if (await draftService.isDraftOwnedByAnotherAccount(draft.id) ||
+        _publishOwnerChanged(pubkey)) {
       Log.warning(
         '🚫 Refusing to publish draft ${draft.id}: it belongs to another '
         'account',
@@ -450,7 +461,11 @@ class VideoPublishService {
         _backgroundUploadId = null;
         return const PublishError(PublishErrorKind.notSignedIn);
       }
-      final pubkey = authService.currentPublicKeyHex!;
+      // Saving the publishing draft can outlive the session that started it.
+      if (pubkey == null || authService.currentPublicKeyHex != pubkey) {
+        _backgroundUploadId = null;
+        return const PublishError(.accountChanged);
+      }
       final seriesCoordinate = _seriesEpisode.coordinateFor(draft, pubkey);
       final collaboratorPubkeys = canonicalCollaboratorPubkeys(
         identifiers: draft.collaboratorPubkeys,

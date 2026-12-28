@@ -2937,6 +2937,85 @@ void main() {
       });
     });
 
+    group('publish owner', () {
+      final creator = testPubkeyFromSeed(1);
+      final other = testPubkeyFromSeed(2);
+      late String active;
+
+      setUp(() {
+        _setupSuccessfulPublish(
+          mockAuthService: mockAuthService,
+          mockUploadManager: mockUploadManager,
+          mockDraftService: mockDraftService,
+          mockVideoEventPublisher: mockVideoEventPublisher,
+          readyUpload: _createPendingUpload(
+            status: UploadStatus.readyToPublish,
+          ).copyWith(nostrPubkey: creator),
+        );
+        active = creator;
+        when(() => mockAuthService.currentPublicKeyHex)
+            .thenAnswer((_) => active);
+        when(() => mockDraftService.ownerPubkey).thenReturn(creator);
+      });
+
+      test(
+        'publishes when the storage and active account still match',
+        () async {
+          final result = await service.publishVideo(draft: _createTestDraft());
+
+          expect(result, isA<PublishSuccess>());
+        },
+      );
+
+      test(
+        'rejects a storage service retained from a previous account',
+        () async {
+          active = other;
+
+          final result = await service.publishVideo(draft: _createTestDraft());
+
+          expect(result, const PublishError(PublishErrorKind.accountChanged));
+          verifyNever(() => mockDraftService.saveDraft(any()));
+          verifyZeroInteractions(mockUploadManager);
+          verifyZeroInteractions(mockVideoEventPublisher);
+        },
+      );
+
+      test(
+        'stops before saving if the account changes during the ownership read',
+        () async {
+          when(() => mockDraftService.isDraftOwnedByAnotherAccount(any()))
+              .thenAnswer((_) async {
+                active = other;
+                return false;
+              });
+
+          final result = await service.publishVideo(draft: _createTestDraft());
+
+          expect(result, const PublishError(PublishErrorKind.accountChanged));
+          verifyNever(() => mockDraftService.saveDraft(any()));
+          verifyZeroInteractions(mockUploadManager);
+          verifyZeroInteractions(mockVideoEventPublisher);
+        },
+      );
+
+      test(
+        'stops before upload if the account changes during the draft save',
+        () async {
+          when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {
+            active = other;
+          });
+
+          final result = await service.publishVideo(draft: _createTestDraft());
+
+          expect(result, const PublishError(PublishErrorKind.accountChanged));
+          verify(() => mockDraftService.saveDraft(any())).called(1);
+          verifyZeroInteractions(mockUploadManager);
+          verifyZeroInteractions(mockVideoEventPublisher);
+        },
+      );
+    });
+
     // Switching accounts mid-upload leaves the leaving account's draft
     // reachable from the new session. Publishing it would sign the video with
     // the wrong identity and reassign the draft's owner on the way.
@@ -5092,6 +5171,30 @@ void main() {
             },
           );
         });
+
+        test(
+          'keeps the initial publish owner across the series ownership read',
+          () async {
+            var active = creator;
+            when(() => mockAuthService.currentPublicKeyHex)
+                .thenAnswer((_) => active);
+            when(() => mockDraftService.isDraftOwnedByAnotherAccount(any()))
+                .thenAnswer((_) async {
+                  active = testPubkeyFromSeed(2);
+                  return false;
+                });
+
+            final result = await minuteService.publishVideo(
+              draft: minuteDraft(),
+            );
+
+            expect(result, const PublishError(PublishErrorKind.accountChanged));
+            expect(cuts, isEmpty);
+            expect(steps, isEmpty);
+            verifyNever(() => mockDraftService.saveDraft(any()));
+            verifyZeroInteractions(mockUploadManager);
+          },
+        );
 
         for (final withTag in [false, true]) {
           test(
