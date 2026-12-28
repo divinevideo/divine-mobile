@@ -65,6 +65,25 @@ void main() {
         expect(await silk(3), greaterThan(one * 2));
       });
 
+      testWidgets('keeps odd-indexed high canopies within its reserved reach', (
+        tester,
+      ) async {
+        for (final frame in [6, 7, 8, 9, 10]) {
+          final rendered = await renderLook(
+            tester,
+            look,
+            frame: frame,
+          );
+          final drawn = rendered.drawn;
+          expect(drawn.isEmpty, isFalse);
+          expect(
+            rendered.reserved.inflate(1).expandToInclude(drawn),
+            rendered.reserved.inflate(1),
+            reason: 'frame $frame: $drawn in ${rendered.reserved}',
+          );
+        }
+      });
+
       test('draws a text it cannot take apart whole', () {
         final content = LetterContent('');
 

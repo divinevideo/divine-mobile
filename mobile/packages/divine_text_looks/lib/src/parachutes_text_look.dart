@@ -99,8 +99,9 @@ class ParachutesTextLook extends CustomTextLayerEffect {
     double fontSize, {
     List<Shadow> shadows = const [],
   }) {
-    // On a bent text the letters come from the side too.
-    final way = fall(effect, fontSize) + fontSize * 0.75;
+    // On a bent text the letters come from the side too. Odd-indexed canopies
+    // open higher (_cordShare 0.5), reaching ~0.9*fontSize above the glyphs.
+    final way = fall(effect, fontSize) + fontSize * 0.95;
     return wholePixels(shadowReach(shadows) * 1.2 + Offset(way, way));
   }
 

@@ -78,11 +78,14 @@ class WordTilesTextLook extends CustomTextLayerEffect {
     List<TextLayerEffectLetter> letters,
     double fontSize,
   ) {
-    final sorted = [...letters]
-      ..sort((a, b) {
-        final row = a.baseline.compareTo(b.baseline);
-        return row == 0 ? a.rect.left.compareTo(b.rect.left) : row;
-      });
+    final sorted =
+        [
+          for (final letter in letters)
+            if (letter.text.trim().isNotEmpty) letter,
+        ]..sort((a, b) {
+          final row = a.baseline.compareTo(b.baseline);
+          return row == 0 ? a.rect.left.compareTo(b.rect.left) : row;
+        });
     final words = <List<TextLayerEffectLetter>>[];
     for (final letter in sorted) {
       final before = words.lastOrNull?.last;
@@ -95,7 +98,9 @@ class WordTilesTextLook extends CustomTextLayerEffect {
     final tiles = <int, Rect>{};
     for (final word in words) {
       final left = word.first.rect.left;
-      final room = (word.last.rect.right - left) / word.length;
+      final right = word.map((l) => l.rect.right).reduce(math.max);
+      final room = (right - left) / word.length;
+      final width = math.max(fontSize * 0.1, room - fontSize * 0.035);
       for (final (index, letter) in word.indexed) {
         final height = math.min(
           math.max(room * 1.2, fontSize * 0.82),
@@ -106,7 +111,7 @@ class WordTilesTextLook extends CustomTextLayerEffect {
             left + (index + 0.5) * room,
             letter.baseline - fontSize * 0.32,
           ),
-          width: room - fontSize * 0.035,
+          width: width,
           height: height,
         );
       }
@@ -150,7 +155,7 @@ class WordTilesTextLook extends CustomTextLayerEffect {
       content.paintLetters(canvas, fillColor: ink);
       return;
     }
-    final area = content.bounds.inflate(fontSize);
+    final area = content.bounds.inflate(fontSize * 1.6);
     canvas.layered(
       area,
       Paint()..color = _white.withValues(alpha: opacityAt(frame)),
@@ -167,10 +172,12 @@ class WordTilesTextLook extends CustomTextLayerEffect {
     double fontSize,
     int frame,
   ) {
-    final letters = content.letters;
+    final letters = content.shownLetters;
+    if (letters.isEmpty) return;
     final tiles = tilesFor(letters, fontSize);
+    final total = content.letters.length;
     ({double above, double opacity}) at(TextLayerEffectLetter letter) =>
-        tileAt(frame, letter.index, letters.length);
+        tileAt(frame, letter.index, total);
 
     void place(Canvas canvas, TextLayerEffectLetter letter) {
       final tile = tiles[letter.index]!;
@@ -187,7 +194,7 @@ class WordTilesTextLook extends CustomTextLayerEffect {
     }
 
     void group(bool Function(TextLayerEffectLetter letter) where) {
-      for (final letter in content.shownLetters.where(where)) {
+      for (final letter in letters.where(where)) {
         canvas.onLetter(content, letter, () {
           place(canvas, letter);
           _paintTile(
@@ -203,7 +210,7 @@ class WordTilesTextLook extends CustomTextLayerEffect {
       }
       content.paintLetters(
         canvas,
-        where: where,
+        where: (letter) => tiles.containsKey(letter.index) && where(letter),
         fillColor: ink,
         place: (canvas, letter) {
           place(canvas, letter);

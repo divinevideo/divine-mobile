@@ -111,6 +111,7 @@ class WhirlwindTextLook extends CustomTextLayerEffect {
     required TextLayerEffectContent content,
   }) {
     content.paintBackground(canvas);
+    if (content.lines.isEmpty) return;
     final wind = windAt(frame);
     // The far side of the wind lies behind the letters, the near one before
     // them.
@@ -140,10 +141,14 @@ class WhirlwindTextLook extends CustomTextLayerEffect {
         final around = carried * 2 * math.pi * turnsFor(effect, letter.index);
         final radius =
             aside.abs() + (circle.radius - aside.abs()) * math.sqrt(carried);
+        // Bound the vertical swirl radius to the funnel circle so wide lines
+        // do not swing past [reachFor] vertically.
+        final verticalRadius = math.min(radius, circle.radius);
+        final side = aside < 0 ? -1.0 : 1.0;
         final way = Offset(
-          circle.middle.dx + math.cos(around) * radius * aside.sign - foot.dx,
+          circle.middle.dx + math.cos(around) * radius * side - foot.dx,
           (circle.middle.dy + fontSize * 0.3 - foot.dy) * carried +
-              math.sin(around) * radius * _flat,
+              math.sin(around) * verticalRadius * _flat,
         );
         // On a bent text the letter stands turned, but the wind does not.
         final cos = math.cos(angle);

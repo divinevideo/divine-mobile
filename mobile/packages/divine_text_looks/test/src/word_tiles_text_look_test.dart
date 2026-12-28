@@ -72,6 +72,30 @@ void main() {
         expect(tiles[2]!.width, lessThan(tiles[1]!.width));
         expect(tiles[2]!.center.dx, 67.5);
       });
+
+      test('ignores whitespace pieces and keeps tile widths positive', () {
+        final tiles = WordTilesTextLook.tilesFor([
+          letter(0, 0, 10),
+          const TextLayerEffectLetter(
+            index: 1,
+            text: ' ',
+            rect: Rect.fromLTWH(10, 0, 10, 40),
+            baseline: 30,
+          ),
+          letter(2, 20, 30),
+          // Overlapping right edge where an earlier glyph extends further.
+          letter(3, 80, 20),
+          letter(4, 85, 5),
+          // Standalone ultra-narrow punctuation.
+          letter(5, 130, 0.5),
+        ], 30);
+
+        expect(tiles.containsKey(1), isFalse);
+        expect(tiles[0]!.width, lessThan(tiles[2]!.width));
+        expect(tiles[3]!.width, greaterThan(0));
+        expect(tiles[4]!.width, greaterThan(0));
+        expect(tiles[5]!.width, greaterThan(0));
+      });
     });
 
     group('paintContent', () {

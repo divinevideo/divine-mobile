@@ -69,6 +69,25 @@ void main() {
         expect(letters(gone), 0);
         expect(wind(gone), greaterThan(100));
       });
+
+      testWidgets('keeps wide lines inside its reserved reach', (tester) async {
+        for (final frame in [8, 12, 16, 20]) {
+          final rendered = await renderLook(
+            tester,
+            look,
+            text: 'Twenty four letters here!',
+            fontSize: 24,
+            frame: frame,
+          );
+          final drawn = rendered.drawn;
+          expect(drawn.isEmpty, isFalse);
+          expect(
+            rendered.reserved.inflate(1).expandToInclude(drawn),
+            rendered.reserved.inflate(1),
+            reason: 'frame $frame: $drawn in ${rendered.reserved}',
+          );
+        }
+      });
     });
   });
 }
