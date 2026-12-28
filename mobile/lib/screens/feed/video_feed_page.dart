@@ -1067,6 +1067,11 @@ ClassicFeedSession _homeClassicSession(
   bool isAdaptiveAllowed() =>
       ref.context.mounted && ref.read(adaptiveClassicsEnabledProvider);
   return ClassicFeedSession(
+    highlights: createOnboardingHighlights(
+      videosRepository: () => ref.read(videosRepositoryProvider),
+      preferences: ref.read(sharedPreferencesProvider),
+      viewerPubkey: viewerPubkey,
+    ),
     decoratePage: decoratePage,
     isProtectedPrefix: isProtectedPrefix,
     loadPage: (request) {

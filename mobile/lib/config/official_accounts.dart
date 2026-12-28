@@ -8,6 +8,9 @@ import 'package:openvine/models/moderation_presentation.dart';
 
 export 'package:openvine/models/moderation_presentation.dart';
 
+/// Divine HQ's public One Year Of Divine video list.
+const anniversaryListDTag = 'list_1794339500367';
+
 /// One pinned official account. `pubkeyHex` is the shipped identity; `nip05` is
 /// the canonical identifier whose live resolution must still map back to
 /// `pubkeyHex` for the account to count as reachable (revocation lever).
