@@ -1,5 +1,5 @@
 // ABOUTME: Per-account, device-local opt-ins to block new badge claimants.
-// ABOUTME: Remembers handled claims so an individual unblock survives refresh.
+// ABOUTME: Remembers handled claims, so a later individual unblock sticks.
 
 import 'dart:convert';
 
@@ -7,9 +7,23 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+/// Thrown when the signed-in account changed before a badge rule was saved.
+class BadgeRuleAccountChangedException implements Exception {
+  /// Creates a [BadgeRuleAccountChangedException].
+  const BadgeRuleAccountChangedException();
+
+  @override
+  String toString() =>
+      'BadgeRuleAccountChangedException: the signed-in account changed';
+}
 
 /// A rule is local. Its matches become ordinary blocks via the same batch
 /// operation used on the badge page. Removing a rule never undoes a block.
+///
+/// A rule keeps every pubkey it has handled until it is removed. Dropping one
+/// would block that person again after a manual unblock.
 class BadgeClaimantRules {
   BadgeClaimantRules({
     required this.owner,
@@ -22,22 +36,27 @@ class BadgeClaimantRules {
        _load = loadClaimants,
        _isCurrent = isCurrent {
     final raw = _prefs.get(storageKey(owner));
-    if (raw is! String) return;
+    if (raw == null) return;
     try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return;
+      // An unreadable record cannot authorize automatic blocks.
+      final decoded = raw is String ? jsonDecode(raw) : null;
+      if (decoded is! Map<String, dynamic>) {
+        _logUnreadable();
+        return;
+      }
       for (final entry in decoded.entries) {
         final badge = BadgeCoordinate.parse(entry.key);
         final peers = entry.value;
         if (badge == null ||
             peers is! List ||
             !peers.every((p) => p is String && isBadgePubkey(p))) {
+          _logUnreadable();
           continue;
         }
         _handled[badge] = peers.cast<String>().toSet();
       }
     } on FormatException {
-      // An unreadable record cannot authorize automatic blocks.
+      _logUnreadable();
     }
   }
 
@@ -48,7 +67,10 @@ class BadgeClaimantRules {
       !isCurrentModerationAccount(peer);
 
   static const storagePrefix = 'badge_claimant_rules_v1:';
+
+  /// The preference that holds the rules of [owner].
   static String storageKey(String owner) => '$storagePrefix$owner';
+  static const _logName = 'BadgeClaimantRules';
 
   final String owner;
   final SharedPreferences _prefs;
@@ -60,14 +82,18 @@ class BadgeClaimantRules {
   Future<void>? _refreshing;
   bool _closed = false;
 
+  /// The badges with automatic blocking.
   Set<BadgeCoordinate> get enabled => Set.unmodifiable(_handled.keys);
-  bool get isCurrent => !_closed && owner.isNotEmpty && _isCurrent();
-  // The blocklist exposes its owner-scoped hides only after adopting this
-  // account and draining any durable DM revocations. This works even before
-  // the account has ever published its first kind 10000.
-  bool get _ready =>
-      isCurrent && _blocks.dmHiddenPubkeysForAccount(owner) != null;
 
+  /// Whether [owner] is still signed in and [close] has not been called.
+  bool get isCurrent => !_closed && owner.isNotEmpty && _isCurrent();
+
+  /// Turns on automatic blocking for [badge]. Checks leave out the accounts in
+  /// [alreadyHandled] and those the rule has handled before.
+  ///
+  /// Throws a [BadgeRuleAccountChangedException] when [isCurrent] is false, and
+  /// a [StateError] or the storage's own error when saving fails. Nothing
+  /// changes then.
   Future<void> enable(
     BadgeCoordinate badge, {
     required Set<String> alreadyHandled,
@@ -75,6 +101,7 @@ class BadgeClaimantRules {
     next[badge] = {...?next[badge], ...alreadyHandled.where(isBadgePubkey)};
   });
 
+  /// Turns off automatic blocking for [badge]. Throws like [enable].
   Future<void> stop(BadgeCoordinate badge) =>
       _update((next) => next.remove(badge));
 
@@ -82,7 +109,7 @@ class BadgeClaimantRules {
   /// snapshot captured before its outstanding network read.
   Future<void> _update(void Function(Map<BadgeCoordinate, Set<String>>) edit) {
     final write = _writes.then((_) async {
-      if (!isCurrent) throw StateError('Badge rule owner changed');
+      if (!isCurrent) throw const BadgeRuleAccountChangedException();
       final previous = Map.of(_handled);
       edit(_handled);
       final key = storageKey(owner);
@@ -101,7 +128,7 @@ class BadgeClaimantRules {
         _handled
           ..clear()
           ..addAll(previous);
-        await _prefs.reload();
+        await _dropUnsaved();
         rethrow;
       }
     });
@@ -110,14 +137,41 @@ class BadgeClaimantRules {
     return write;
   }
 
+  /// SharedPreferences caches a value before saving it. Failing to drop that
+  /// value must not replace the save error the caller is about to get.
+  Future<void> _dropUnsaved() async {
+    try {
+      await _prefs.reload();
+    } on Object catch (error, stackTrace) {
+      Log.warning(
+        'Could not reload the badge block rules after a failed save',
+        name: _logName,
+        category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  /// Blocks the new claimants of every badge in [enabled]. Joins a check that
+  /// is already running.
+  ///
+  /// A badge that cannot be loaded waits for the next check. Throws when the
+  /// blocks or the handled claims cannot be saved, and passes on a programming
+  /// error from loading a badge once the other badges are done.
   Future<void> refresh() =>
       _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<void> _refresh() async {
     await _writes;
-    if (_handled.isEmpty || !_ready) return;
+    if (_handled.isEmpty || !isCurrent) return;
+    // The blocklist exposes its owner-scoped hides only after adopting this
+    // account and draining any durable DM revocations. This works even before
+    // the account has ever published its first kind 10000.
+    if (_blocks.dmHiddenPubkeysForAccount(owner) == null) return _logSkipped();
     final snapshot = Map.of(_handled);
     final matches = <BadgeCoordinate, Set<String>>{};
+    (Object, StackTrace)? defect;
     for (final entry in snapshot.entries) {
       if (!isCurrent) return;
       try {
@@ -129,11 +183,28 @@ class BadgeClaimantRules {
             if (canBlock(peer, viewer: owner) && !entry.value.contains(peer))
               peer,
         };
-      } on Exception {
+      } catch (error, stackTrace) {
         // Retry this badge on the next sync. Other rules still run.
-        continue;
+        Log.warning(
+          'Could not check badge ${entry.key.value} for new claimants',
+          name: _logName,
+          category: LogCategory.system,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        if (error is! Exception) defect ??= (error, stackTrace);
       }
     }
+    await _blockMatches(matches, snapshot);
+    if (defect case (final error, final stackTrace)?) {
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  Future<void> _blockMatches(
+    Map<BadgeCoordinate, Set<String>> matches,
+    Map<BadgeCoordinate, Set<String>> snapshot,
+  ) async {
     await _writes;
     if (!isCurrent) return;
     matches.removeWhere(
@@ -142,7 +213,7 @@ class BadgeClaimantRules {
     );
     if (matches.isEmpty) return;
     final hidden = _blocks.dmHiddenPubkeysForAccount(owner);
-    if (hidden == null) return;
+    if (hidden == null) return _logSkipped();
     final fresh = <String>{for (final peers in matches.values) ...peers}
       ..removeAll(hidden);
     // A false result can mean the local block is active and awaiting sync.
@@ -161,6 +232,19 @@ class BadgeClaimantRules {
       }
     });
   }
+
+  static void _logUnreadable() => Log.warning(
+    'Ignored a saved badge block rule that cannot be read',
+    name: _logName,
+    category: LogCategory.system,
+  );
+
+  void _logSkipped() => Log.info(
+    'Skipped the check for new badge claimants: '
+    "this account's block list is not available yet",
+    name: _logName,
+    category: LogCategory.system,
+  );
 
   /// Account erasure drains local writes without waiting on the network.
   Future<void> close() {

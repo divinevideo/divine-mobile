@@ -450,7 +450,8 @@ final badgeClaimantRulesProvider = Provider<BadgeClaimantRules?>((ref) {
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
 /// Refreshes the own mute list at startup, on foreground return, and on
-/// relay reconnect. A settled read also flushes locally pending edits (#6750).
+/// relay reconnect. A settled read also flushes locally pending edits (#6750)
+/// and then checks badges with automatic blocking for new claimants.
 @Riverpod(keepAlive: true)
 void blocklistSyncBridge(Ref ref) {
   final authService = ref.watch(authServiceProvider);
@@ -462,7 +463,7 @@ void blocklistSyncBridge(Ref ref) {
     if (readiness.isReadyForActiveClient &&
         authService.currentIdentity?.pubkey == readiness.pubkey) {
       runProviderDetached(
-        blocklistRepository.refreshOwnMuteList().then((settled) async {
+        blocklistRepository.refreshOwnMuteList().then((settled) {
           if (!settled || !ref.mounted) return;
           final current = ref.read(nostrSessionProvider);
           if (!current.isReadyForActiveClient ||
@@ -470,7 +471,13 @@ void blocklistSyncBridge(Ref ref) {
               !identical(current.client, readiness.client)) {
             return;
           }
-          await ref.read(badgeClaimantRulesProvider)?.refresh();
+          final rules = ref.read(badgeClaimantRulesProvider);
+          if (rules == null) return;
+          runProviderDetached(
+            rules.refresh(),
+            'check badges for new claimants',
+            logName: 'BadgeClaimantRules',
+          );
         }),
         'refresh own mute list',
         logName: 'BlocklistSyncBridge',

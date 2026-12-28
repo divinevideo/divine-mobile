@@ -556,58 +556,65 @@ class _BadgeRuleSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        Text(
-          context.l10n.badgeAutoBlockTitle,
-          style: VineTheme.titleMediumFont(color: context.vineColors.onSurface),
-        ),
-        Text(
-          context.l10n.badgeAutoBlockHelp,
-          style: VineTheme.bodyMediumFont(
-            color: context.vineColors.onSurfaceVariant,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            crossAxisAlignment: .stretch,
+            spacing: 4,
+            children: [
+              Text(
+                context.l10n.badgeAutoBlockTitle,
+                style: VineTheme.titleMediumFont(
+                  color: context.vineColors.onSurface,
+                ),
+              ),
+              Text(
+                context.l10n.badgeAutoBlockHelp,
+                style: VineTheme.bodyMediumFont(
+                  color: context.vineColors.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ),
         for (final badge in rules)
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: .start,
-                  children: [
-                    Text(
-                      badge.identifier,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      NostrKeyUtils.npubOrHex(badge.pubkey),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VineTheme.bodySmallFont(
-                        color: context.vineColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+          ListTile(
+            title: Text(
+              badge.identifier,
+              style: VineTheme.bodyLargeFont(
+                color: context.vineColors.primaryText,
               ),
-              DivineButton(
-                label: context.l10n.badgesActionRemove,
-                type: .secondary,
-                size: .small,
-                onPressed: () async {
-                  final stopped = await context
-                      .read<SafetySettingsCubit>()
-                      .stopBadgeRule(badge);
-                  if (!stopped && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      DivineSnackbarContainer.snackBar(
-                        context.l10n.commonSomethingWentWrong,
-                        error: true,
-                      ),
-                    );
-                  }
-                },
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              NostrKeyUtils.npubOrHex(badge.pubkey),
+              style: VineTheme.bodySmallFont(
+                color: context.vineColors.onSurfaceVariant,
               ),
-            ],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: DivineButton(
+              label: context.l10n.badgesActionRemove,
+              semanticLabel:
+                  '${context.l10n.badgesActionRemove}, ${badge.identifier}',
+              type: .secondary,
+              size: .small,
+              onPressed: () async {
+                final stopped = await context
+                    .read<SafetySettingsCubit>()
+                    .stopBadgeRule(badge);
+                if (!stopped && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    DivineSnackbarContainer.snackBar(
+                      context.l10n.commonSomethingWentWrong,
+                      error: true,
+                    ),
+                  );
+                }
+              },
+            ),
           ),
       ],
     );

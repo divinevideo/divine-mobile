@@ -6,6 +6,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/badges/badge_detail_cubit.dart';
 import 'package:openvine/config/official_accounts.dart';
+import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../helpers/test_pubkeys.dart';
 
 class _MockBadgeRepository extends Mock implements BadgeRepository {}
 
@@ -27,11 +32,13 @@ void main() {
       contentBlocklistRepository = _MockContentBlocklistRepository();
     });
 
-    BadgeDetailCubit buildCubit() => BadgeDetailCubit(
-      repository: repository,
-      contentBlocklistRepository: contentBlocklistRepository,
-      coordinate: _coordinate,
-    );
+    BadgeDetailCubit buildCubit({BadgeClaimantRules? claimantRules}) =>
+        BadgeDetailCubit(
+          repository: repository,
+          contentBlocklistRepository: contentBlocklistRepository,
+          coordinate: _coordinate,
+          claimantRules: claimantRules,
+        );
 
     blocTest<BadgeDetailCubit, BadgeDetailState>(
       'load emits loading then the loaded badge',
@@ -449,6 +456,133 @@ void main() {
       verify: (_) =>
           verifyNever(() => contentBlocklistRepository.blockUsers(any())),
     );
+
+    group('blockClaimants with badge rules', () {
+      final alice = testPubkeyFromSeed(2);
+      final isReportedAsCrash = predicate<Object>(
+        (error) => asReportableError(error, context: 'test') != null,
+        'is reported as a crash',
+      );
+      late bool isCurrent;
+      late BadgeClaimantRules rules;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        isCurrent = true;
+        rules = BadgeClaimantRules(
+          owner: testPubkeyFromSeed(1),
+          preferences: await SharedPreferences.getInstance(),
+          blocks: contentBlocklistRepository,
+          isCurrent: () => isCurrent,
+          loadClaimants: repository.loadClaimantPubkeys,
+        );
+      });
+
+      test(
+        'opting in blocks current claimants and respects an unblock',
+        () async {
+          final bob = testPubkeyFromSeed(3);
+          when(
+            () => contentBlocklistRepository.dmHiddenPubkeysForAccount(any()),
+          ).thenReturn(const <String>{});
+          when(
+            () => contentBlocklistRepository.blockUsers(any()),
+          ).thenAnswer((_) async => true);
+          when(
+            () => repository.loadClaimantPubkeys(any()),
+          ).thenAnswer((_) async => {alice, bob});
+          final cubit = buildCubit(claimantRules: rules);
+          addTearDown(cubit.close);
+
+          await cubit.blockClaimants({alice}, includeFuture: true);
+          verify(() => contentBlocklistRepository.blockUsers({alice}))
+              .called(1);
+          expect(cubit.ruleEnabled, isTrue);
+
+          // Nobody is hidden, as if Alice was unblocked by hand. Bob is new.
+          await rules.refresh();
+          verify(() => contentBlocklistRepository.blockUsers({bob})).called(1);
+        },
+      );
+
+      test(
+        'a rule that is on respects an unblock after a hand block',
+        () async {
+          when(
+            () => contentBlocklistRepository.dmHiddenPubkeysForAccount(any()),
+          ).thenReturn(const <String>{});
+          when(
+            () => contentBlocklistRepository.blockUsers(any()),
+          ).thenAnswer((_) async => true);
+          when(
+            () => repository.loadClaimantPubkeys(any()),
+          ).thenAnswer((_) async => {alice});
+          await rules.enable(_coordinate, alreadyHandled: const {});
+          final cubit = buildCubit(claimantRules: rules);
+          addTearDown(cubit.close);
+
+          await cubit.blockClaimants({alice});
+          await rules.refresh();
+
+          verify(() => contentBlocklistRepository.blockUsers({alice}))
+              .called(1);
+        },
+      );
+
+      test('blocking current claimants alone turns no rule on', () async {
+        when(
+          () => contentBlocklistRepository.blockUsers(any()),
+        ).thenAnswer((_) async => true);
+        final cubit = buildCubit(claimantRules: rules);
+        addTearDown(cubit.close);
+
+        await cubit.blockClaimants({alice});
+
+        verify(() => contentBlocklistRepository.blockUsers({alice})).called(1);
+        expect(rules.enabled, isEmpty);
+      });
+
+      blocTest<BadgeDetailCubit, BadgeDetailState>(
+        'an account change while blocking is not reported as a crash',
+        setUp: () {
+          when(
+            () => contentBlocklistRepository.blockUsers(any()),
+          ).thenAnswer((_) async {
+            isCurrent = false;
+            return false;
+          });
+        },
+        build: () => buildCubit(claimantRules: rules),
+        act: (cubit) => cubit.blockClaimants({alice}, includeFuture: true),
+        skip: 1,
+        expect: () => [
+          isA<BadgeDetailState>().having(
+            (state) => state.actionStatus,
+            'actionStatus',
+            BadgeDetailActionStatus.failure,
+          ),
+        ],
+        errors: () => [isNot(isReportedAsCrash)],
+      );
+
+      blocTest<BadgeDetailCubit, BadgeDetailState>(
+        'blocks nobody after an account change, without reporting a crash',
+        setUp: () => isCurrent = false,
+        build: () => buildCubit(claimantRules: rules),
+        act: (cubit) => cubit.blockClaimants({alice}),
+        skip: 1,
+        expect: () => [
+          isA<BadgeDetailState>().having(
+            (state) => state.actionStatus,
+            'actionStatus',
+            BadgeDetailActionStatus.failure,
+          ),
+        ],
+        errors: () => [isNot(isReportedAsCrash)],
+        verify: (_) =>
+            verifyNever(() => contentBlocklistRepository.blockUsers(any())),
+      );
+    });
 
     test('only eligible claimants count toward a batch block', () async {
       when(

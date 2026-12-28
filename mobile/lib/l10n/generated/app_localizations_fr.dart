@@ -15755,11 +15755,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get badgeAutoBlockTitle => 'Bloquer les futurs titulaires';
+  String get badgeAutoBlockTitle => 'Bloquer les futurs porteurs du badge';
 
   @override
   String get badgeAutoBlockHelp =>
-      'Cet appareil vérifie les nouvelles acceptations à votre retour. Les blocages se synchronisent entre appareils. Les blocages existants restent en place après désactivation dans Sécurité.';
+      'Cet appareil vérifie les nouvelles acceptations à ton retour. Les blocages se synchronisent entre appareils. Les blocages existants restent en place après désactivation dans Sécurité.';
 
   @override
   String get badgeAutoBlockEnabled =>

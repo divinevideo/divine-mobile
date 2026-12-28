@@ -312,7 +312,8 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     );
   }
 
-  /// Stopping a rule leaves individual blocks in the ordinary list.
+  /// Stops blocking later claimants of [badge] and returns whether that was
+  /// saved. The accounts blocked so far stay in the ordinary list.
   Future<bool> stopBadgeRule(BadgeCoordinate badge) async {
     final rules = _claimantRules;
     if (rules == null || isClosed) return false;
@@ -321,7 +322,7 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
       emitIfOpen(state.copyWith(badgeRules: rules.enabled));
       return true;
     } on Object catch (error, stack) {
-      if (!isClosed) addError(error, stack);
+      addError(error, stack);
       return false;
     }
   }

@@ -28,7 +28,10 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
   final BadgeRepository _repository;
   final BadgeClaimantRules? _claimantRules;
 
+  /// Whether the signed-in account can turn on automatic blocking.
   bool get canEnableRule => _claimantRules?.isCurrent ?? false;
+
+  /// Whether later claimants of this badge are already blocked automatically.
   bool get ruleEnabled =>
       _claimantRules?.enabled.contains(state.coordinate) ?? false;
 
@@ -130,7 +133,8 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
     );
   }
 
-  /// Loads the current pubkeys claiming this badge.
+  /// Loads the accounts claiming this badge that can be blocked. Leaves out the
+  /// viewer and the current moderation account.
   Future<Set<String>> loadClaimantPubkeys() async {
     final peers = await _repository.loadClaimantPubkeys(state.coordinate);
     return peers
@@ -142,6 +146,10 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
   }
 
   /// Blocks the provided badge claimants in one blocklist update.
+  ///
+  /// With [includeFuture], also turns on automatic blocking of later claimants.
+  /// A rule that is on remembers [pubkeys], so it never blocks them again after
+  /// an unblock.
   Future<void> blockClaimants(
     Set<String> pubkeys, {
     bool includeFuture = false,
@@ -155,7 +163,7 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
         final rules = _claimantRules;
         if (rules != null && !rules.isCurrent ||
             includeFuture && rules == null) {
-          throw StateError('The account for this badge changed');
+          throw const BadgeRuleAccountChangedException();
         }
         if (pubkeys.isNotEmpty) {
           await _contentBlocklistRepository.blockUsers(pubkeys);

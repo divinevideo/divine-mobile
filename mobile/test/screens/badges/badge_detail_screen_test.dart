@@ -95,6 +95,7 @@ void main() {
       VideosRepository? videosRepository,
       List<Override> overrides = const [],
       ValueChanged<PooledFullscreenVideoFeedArgs>? onFullscreenOpened,
+      Locale? locale,
     }) {
       final router = GoRouter(
         initialLocation: BadgeDetailScreen.pathFor(coordinate),
@@ -156,6 +157,7 @@ void main() {
           ...overrides,
         ],
         child: MaterialApp.router(
+          locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
@@ -698,6 +700,119 @@ void main() {
         await rules.close();
       },
     );
+
+    testWidgets('one confirmation blocks claimants now and in future', (
+      tester,
+    ) async {
+      final claimants = {_pubkey(2), _pubkey(3)};
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(definition: _definition(), isOwner: false),
+      );
+      when(
+        () => repository.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) async => claimants);
+      when(
+        () => contentBlocklistRepository.blockUsers(any()),
+      ).thenAnswer((_) async => true);
+      final rules = BadgeClaimantRules(
+        owner: _pubkey(5),
+        preferences: createMockSharedPreferences(),
+        blocks: contentBlocklistRepository,
+        isCurrent: () => true,
+        loadClaimants: repository.loadClaimantPubkeys,
+      );
+      await tester.pumpWidget(
+        buildSubject(
+          overrides: [badgeClaimantRulesProvider.overrideWithValue(rules)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.badgeDetailBlockClaimantsAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.badgeAutoBlockTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text(l10n.badgeDetailBlockClaimantsConfirm(claimants.length)),
+      );
+      await tester.pumpAndSettle();
+
+      verify(() => contentBlocklistRepository.blockUsers(claimants)).called(1);
+      expect(rules.enabled, {_coordinate});
+    });
+
+    testWidgets('a rule that is already on cannot be turned off here', (
+      tester,
+    ) async {
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(definition: _definition(), isOwner: false),
+      );
+      when(
+        () => repository.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) async => <String>{});
+      final rules = BadgeClaimantRules(
+        owner: _pubkey(5),
+        preferences: createMockSharedPreferences(),
+        blocks: contentBlocklistRepository,
+        isCurrent: () => true,
+        loadClaimants: repository.loadClaimantPubkeys,
+      );
+      await rules.enable(_coordinate, alreadyHandled: const {});
+      await tester.pumpWidget(
+        buildSubject(
+          overrides: [badgeClaimantRulesProvider.overrideWithValue(rules)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.badgeDetailBlockClaimantsAction));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.byType(Switch)),
+        isSemantics(isToggled: true, isEnabled: false, hasTapAction: false),
+      );
+    });
+
+    testWidgets('fits a long opt-in label with larger text', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 780);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const spanish = Locale('es');
+      final es = lookupAppLocalizations(spanish);
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(definition: _definition(), isOwner: false),
+      );
+      when(
+        () => repository.loadClaimantPubkeys(any()),
+      ).thenAnswer((_) async => <String>{});
+      final rules = BadgeClaimantRules(
+        owner: _pubkey(5),
+        preferences: createMockSharedPreferences(),
+        blocks: contentBlocklistRepository,
+        isCurrent: () => true,
+        loadClaimants: repository.loadClaimantPubkeys,
+      );
+      await tester.pumpWidget(
+        buildSubject(
+          locale: spanish,
+          overrides: [badgeClaimantRulesProvider.overrideWithValue(rules)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(es.badgeDetailBlockClaimantsAction));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(es.badgeAutoBlockTitle));
+      await tester.pumpAndSettle();
+
+      final label = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.widgetWithText(DivineButton, es.badgeAutoBlockTitle),
+          matching: find.text(es.badgeAutoBlockTitle),
+        ),
+      );
+      expect(label.didExceedMaxLines, isFalse);
+    });
 
     testWidgets('blocks badge claimants only after confirmation', (
       tester,

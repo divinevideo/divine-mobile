@@ -15640,11 +15640,11 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get badgeAutoBlockTitle => 'I-block ang mga susunod na tatanggap';
+  String get badgeAutoBlockTitle => 'I-block ang mga susunod na claimant';
 
   @override
   String get badgeAutoBlockHelp =>
-      'Tinitingnan ng device na ito ang mga bagong tumanggap pagbalik mo. Nagsi-sync ang mga block sa mga device. Mananatili ang mga kasalukuyang block kapag in-off ito sa Kaligtasan.';
+      'Tinitingnan ng device na ito ang mga bagong claimant pagbalik mo. Nagsi-sync ang mga block sa mga device. Mananatili ang mga kasalukuyang block kapag in-off ito sa Kaligtasan.';
 
   @override
   String get badgeAutoBlockEnabled =>

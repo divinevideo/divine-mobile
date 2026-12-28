@@ -15685,11 +15685,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get badgeAutoBlockTitle =>
-      'Bloquear a quienes la reclamen en el futuro';
+      'Bloquear a quienes lleven la insignia en el futuro';
 
   @override
   String get badgeAutoBlockHelp =>
-      'Este dispositivo busca nuevas aceptaciones cuando vuelves. Los bloqueos se sincronizan entre dispositivos. Desactivar esta opción en Seguridad conserva los bloqueos actuales.';
+      'Este dispositivo busca nuevas aceptaciones cuando volvés. Los bloqueos se sincronizan entre dispositivos. Desactivar esta opción en Seguridad conserva los bloqueos actuales.';
 
   @override
   String get badgeAutoBlockEnabled =>

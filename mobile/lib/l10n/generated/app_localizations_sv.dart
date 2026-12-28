@@ -15544,11 +15544,11 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get badgeAutoBlockHelp =>
-      'Enheten kontrollerar vilka som har tagit emot märket när du återvänder. Blockeringar synkas mellan enheter. Befintliga blockeringar kvarstår om du stänger av detta under Säkerhet.';
+      'Enheten letar efter nya innehavare när du återvänder. Blockeringar synkas mellan enheter. Befintliga blockeringar kvarstår om du stänger av detta under Säkerhet.';
 
   @override
   String get badgeAutoBlockEnabled =>
-      'Automatisk blockering är på för det här märket.';
+      'Automatisk blockering är på för den här badgen.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Konton med badgen blockerade';
