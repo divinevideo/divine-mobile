@@ -144,6 +144,7 @@ void main() {
           kind: any(named: 'kind'),
           content: any(named: 'content'),
           tags: any(named: 'tags'),
+          createdAt: any(named: 'createdAt'),
         ),
       ).thenAnswer((invocation) async {
         capturedTags = invocation.namedArguments[#tags] as List<List<String>>;
@@ -842,6 +843,7 @@ void main() {
             kind: any(named: 'kind'),
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         ).thenAnswer((invocation) async {
           final kind = invocation.namedArguments[#kind] as int;
@@ -946,6 +948,7 @@ void main() {
                       kind: NIP71VideoKinds.getPreferredAddressableKind(),
                       content: any(named: 'content'),
                       tags: captureAny(named: 'tags'),
+                      createdAt: any(named: 'createdAt'),
                     ),
                   ).captured.single
                   as List<List<String>>;
@@ -1008,6 +1011,7 @@ void main() {
               kind: audioEventKind,
               content: captureAny(named: 'content'),
               tags: captureAny(named: 'tags'),
+              createdAt: any(named: 'createdAt'),
             ),
           ).captured;
           final audioContent = captured[0] as String;
@@ -1091,6 +1095,7 @@ void main() {
                       kind: audioEventKind,
                       content: any(named: 'content'),
                       tags: captureAny(named: 'tags'),
+                      createdAt: any(named: 'createdAt'),
                     ),
                   ).captured.single
                   as List<List<String>>;
@@ -1156,6 +1161,7 @@ void main() {
                         kind: audioEventKind,
                         content: any(named: 'content'),
                         tags: captureAny(named: 'tags'),
+                        createdAt: any(named: 'createdAt'),
                       ),
                     ).captured.single
                     as List<List<String>>;
@@ -1177,6 +1183,7 @@ void main() {
             kind: any(named: 'kind'),
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         ).thenAnswer((call) async {
           final event = Event(
@@ -1304,6 +1311,7 @@ void main() {
                   kind: audioEventKind,
                   content: any(named: 'content'),
                   tags: captureAny(named: 'tags'),
+                  createdAt: any(named: 'createdAt'),
                 ),
               ).captured.single
               as List<List<String>>;
@@ -1331,6 +1339,7 @@ void main() {
             kind: any(named: 'kind'),
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         );
       },
@@ -1355,6 +1364,7 @@ void main() {
             kind: audioEventKind,
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         );
       },
@@ -1399,6 +1409,7 @@ void main() {
                   kind: audioEventKind,
                   content: captureAny(named: 'content'),
                   tags: any(named: 'tags'),
+                  createdAt: any(named: 'createdAt'),
                 ),
               ).captured.single
               as String;
@@ -1426,6 +1437,8 @@ void main() {
           savedSoundsService: savedSoundsService,
           soundSyncRepositoryGetter: () => syncRepository,
         );
+
+        when(savedSoundsService.loadSounds).thenReturn(const []);
 
         when(
           () => savedSoundsService.saveSound(any()),

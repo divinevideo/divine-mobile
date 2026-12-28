@@ -538,14 +538,7 @@ class VideoEventPublisher {
       final cached = scheduledAt == null && cachedId != null
           ? _personalEventCache?.getEventById(cachedId)
           : null;
-      final reusedEvent = scheduledAt == null
-          ? await reusableRetryEvent(
-              upload: upload,
-              cached: cached,
-              videoKind: videoKind,
-              contentWarning: contentWarning,
-            )
-          : null;
+      final replacedEvent = signedVideoOf(upload, cached, kind: videoKind);
 
       if (replyContext != null) {
         addVideoReplyTags(tags, replyContext, addReplyToFeed: addReplyToFeed);
@@ -605,6 +598,32 @@ class VideoEventPublisher {
       // Written as true or false, so an edit keeps an explicit decline.
       tags.add(['allow_video_reuse', offersVideoReuse.toString()]);
 
+      // The NIP-27 Inspired By person reference goes last, where readers
+      // expect it.
+      final content = withInspiredByContentReference(
+        withSoundCreditLines(
+          upload.description ?? upload.title ?? '',
+          creditLines,
+        ),
+        inspiredByNpubs,
+      );
+
+      final soundCreditChanged = _audioPublisher.isSoundCreditChanged(
+        signedVideo: replacedEvent,
+        attribution: audioShareAttribution,
+      );
+      final reusedEvent = scheduledAt == null
+          ? await reusableRetryEvent(
+              upload: upload,
+              cached: cached,
+              videoKind: videoKind,
+              tags: tags,
+              content: content,
+              allowAudioReuse: offersAudioReuse,
+              soundCreditChanged: soundCreditChanged,
+            )
+          : null;
+
       // Editor-only provider tracks have no pre-existing Nostr event id, so
       // they cannot be selected by the draft's Nostr-attribution fallback.
       // Give their provenance to the same primary credit bridge used by the
@@ -619,6 +638,7 @@ class VideoEventPublisher {
         videoDTag: dTag,
         allowAudioReuse: offersAudioReuse,
         videoIsSigned: reusedEvent != null,
+        keepSoundOf: soundCreditChanged ? null : replacedEvent,
         selectedAudio: audioForCredit,
         audioShareAttribution: audioShareAttribution,
         selectedAudioEventId: selectedAudioEventId,
@@ -642,16 +662,6 @@ class VideoEventPublisher {
           localVideoPath: upload.localVideoPath,
         );
       }
-
-      // The NIP-27 Inspired By person reference goes last, where readers
-      // expect it.
-      final content = withInspiredByContentReference(
-        withSoundCreditLines(
-          upload.description ?? upload.title ?? '',
-          creditLines,
-        ),
-        inspiredByNpubs,
-      );
 
       if (isNormalVideo) _requireActiveUploadOwner(upload);
       final authService = _authService;
@@ -729,14 +739,9 @@ class VideoEventPublisher {
           _proofModeTagger.clearDeviceAttestationTags(tags, proof: proof);
         }
 
-        final replacementCreatedAt =
-            isNormalVideo &&
-                cached != null &&
-                cached.kind == videoKind &&
-                cached.pubkey == upload.nostrPubkey &&
-                cached.dTagValue == dTag
-            ? nextReplacementCreatedAtAfter(cached.createdAt)
-            : null;
+        final replacementCreatedAt = replacedEvent == null
+            ? null
+            : nextReplacementCreatedAtAfter(replacedEvent.createdAt);
         event = await authService.createAndSignEvent(
           kind: videoKind,
           content: content,
@@ -1065,9 +1070,9 @@ class VideoEventPublisher {
   /// on the trusted relay; the id of its event.
   ///
   /// The poll is stamped with when [upload] began, so an attempt that has to
-  /// sign it again, because the video signed with it was not kept for a
-  /// retry, signs the same event, and the relays keep one poll. An upload that
-  /// starts over, or a change to client attribution, signs another.
+  /// sign it again, because the post was edited or the video signed with it was
+  /// not kept, signs the same event, and the relays keep one poll. An upload
+  /// that starts over, or a change to client attribution, signs another.
   ///
   /// Throws a [PollPublishException] if it could not be signed or no relay
   /// took it, and lets an [AccountRestrictedPublishException] through.
