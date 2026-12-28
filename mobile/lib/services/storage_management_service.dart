@@ -235,14 +235,14 @@ bool _isCameraRecording(String fileName) =>
 /// (recorded/imported videos), drafts, sounds, keys, or preferences — those
 /// live outside the cleared directories.
 ///
-/// What [removeOrphanedFiles] removes: media files directly under the
-/// documents root that no clip row, draft row, or pending upload references —
-/// the abandoned, interrupted, and failed renders that were unreachable from
-/// every other screen. A file younger than [orphanGraceAge] is never swept,
-/// so a render still being written is safe even though its row does not
-/// exist yet. Camera recordings nothing references are left out: only
-/// [removeUnclaimedRecordings] deletes them, because they are original
-/// footage and Clip recovery can restore the takes among them to the library.
+/// What [removeOrphanedFiles] removes: media files directly under the documents
+/// root that no clip row, draft row, or unfinished upload references — the
+/// abandoned, interrupted, and failed renders that were unreachable from every
+/// other screen. A file younger than [orphanGraceAge] is never swept, so a
+/// render still being written is safe even though its row does not exist yet.
+/// Camera recordings nothing references are left out: only
+/// [removeUnclaimedRecordings] deletes them, because they are original footage
+/// and Clip recovery can restore the takes among them to the library.
 ///
 /// `docs/STORAGE_MANAGEMENT.md` lists every Storage action with what it
 /// removes and what it leaves alone.
@@ -255,9 +255,11 @@ class StorageManagementService {
   /// against *every* row, so media belonging to a signed-out account is never
   /// mistaken for junk. The directory providers are injectable for tests and
   /// otherwise resolve the OS temp and documents directories.
-  /// [protectedPaths] supplies upload inputs that must survive both a cache
-  /// clear and an orphan sweep. [refreshMediaCacheBudget] re-sizes the caches
-  /// to the disk whenever the user changes how the video cache is sized.
+  /// [protectedPaths] reads the inputs of every account's unfinished uploads,
+  /// which must survive both a cache clear and an orphan sweep. When it throws,
+  /// neither deletes a file that may be one of them.
+  /// [refreshMediaCacheBudget] re-sizes the caches to the disk whenever the
+  /// user changes how the video cache is sized.
   /// [playerCacheLimitBytes] is the budget the Android player cache was
   /// created with, which [cacheUsage] reports.
   StorageManagementService({
@@ -278,7 +280,7 @@ class StorageManagementService {
     Future<Directory> Function()? applicationCacheDirectoryProvider,
     @visibleForTesting Future<int> Function(File file)? fileLengthProvider,
     @visibleForTesting DateTime Function()? now,
-    Set<String> Function()? protectedPaths,
+    Future<Set<String>> Function()? protectedPaths,
   }) : _videoCache = videoCache,
        _imageCache = imageCache,
        _stickerCache = stickerCache,
@@ -316,7 +318,7 @@ class StorageManagementService {
   final Future<Directory> Function() _applicationCacheDirectoryProvider;
   final Future<int> Function(File file)? _fileLengthProvider;
   final DateTime Function() _now;
-  final Set<String> Function() _protectedPaths;
+  final Future<Set<String>> Function() _protectedPaths;
 
   /// A documents-root file modified more recently than this is never treated
   /// as orphaned, whatever the database says about it.
@@ -373,7 +375,7 @@ class StorageManagementService {
     '.mp3',
   };
 
-  static Set<String> _noProtectedPaths() => const {};
+  static Future<Set<String>> _noProtectedPaths() async => const {};
 
   /// Total bytes currently held by the clearable caches. Best-effort; a
   /// directory that cannot be read contributes zero rather than throwing.
@@ -384,14 +386,13 @@ class StorageManagementService {
     final temp = await _temporaryDirectoryProvider();
     final docs = await _documentsDirectoryProvider();
     final playerCache = await _playerCacheDirectory();
-    final protectedPaths = _normalizedProtectedPaths();
     var transitionBytes = 0;
     for (final dir in documentsCacheDirs) {
       transitionBytes += (await _dirSize(
         Directory(p.join(docs.path, dir)),
       )).bytes;
     }
-    var tempRenderBytes = await _tempRenderBytes(temp, protectedPaths);
+    var tempRenderBytes = await _tempRenderBytes(temp);
     for (final dir in TempRenderDirectories.all) {
       tempRenderBytes += (await _dirSize(
         Directory(p.join(temp.path, dir)),
@@ -454,12 +455,7 @@ class StorageManagementService {
     for (final dir in _imageCacheDirs) {
       await _deleteDirContents(Directory(p.join(temp.path, dir)));
     }
-    final protectedPaths = _normalizedProtectedPaths();
-    await _forEachTempRender(
-      temp,
-      protectedPaths: protectedPaths,
-      action: _deleteQuietly,
-    );
+    await _forEachTempRender(temp, _deleteQuietly);
     for (final dir in TempRenderDirectories.all) {
       await _deleteDirContents(Directory(p.join(temp.path, dir)));
     }
@@ -489,8 +485,8 @@ class StorageManagementService {
   /// voice-overs, extracted audio), and each top-level file is either owned
   /// by a row, protected, too fresh to judge, not media — all content — an
   /// unclaimed camera recording, or an orphan. Throws when the reference
-  /// check itself fails, because a scan that cannot ask the database must not
-  /// report anything as reclaimable.
+  /// check itself fails, because a scan that cannot ask the database or read
+  /// the unfinished uploads must not report anything as reclaimable.
   Future<DocumentsUsage> documentsUsage() async {
     final scan = await _scanDocuments();
     return DocumentsUsage(
@@ -799,7 +795,7 @@ class StorageManagementService {
     // moves the container on every update — so protect by basename, the same
     // way every row reference is matched.
     final protectedNames = {
-      for (final filePath in _protectedPaths()) p.basename(filePath),
+      for (final filePath in await _protectedPaths()) p.basename(filePath),
     };
     final cutoff = _now().subtract(orphanGraceAge);
     var contentBytes = 0;
@@ -938,26 +934,27 @@ class StorageManagementService {
     }
   }
 
-  Future<int> _tempRenderBytes(
-    Directory temp,
-    Set<String> protectedPaths,
-  ) async {
+  Future<int> _tempRenderBytes(Directory temp) async {
     var size = 0;
     await _forEachTempRender(
       temp,
-      protectedPaths: protectedPaths,
-      action: (file) async => size += await _fileLength(file),
+      (file) async => size += await _fileLength(file),
     );
     return size;
   }
 
+  /// Runs [action] on every temp render no unfinished upload needs. Finds none
+  /// when the unfinished uploads cannot be read, because each may be needed.
   Future<void> _forEachTempRender(
-    Directory temp, {
-    required Set<String> protectedPaths,
-    required Future<void> Function(File file) action,
-  }) async {
+    Directory temp,
+    Future<void> Function(File file) action,
+  ) async {
     if (!temp.existsSync()) return;
     try {
+      final protectedPaths = {
+        for (final filePath in await _protectedPaths())
+          _normalizePath(filePath),
+      };
       await for (final entity in temp.list(followLinks: false)) {
         if (entity is File &&
             TempRenderJanitor.isTempRenderName(p.basename(entity.path))) {
@@ -973,10 +970,6 @@ class StorageManagementService {
       );
     }
   }
-
-  Set<String> _normalizedProtectedPaths() => {
-    for (final filePath in _protectedPaths()) _normalizePath(filePath),
-  };
 
   String _normalizePath(String filePath) => p.normalize(p.absolute(filePath));
 

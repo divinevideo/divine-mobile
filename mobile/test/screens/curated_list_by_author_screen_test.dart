@@ -533,6 +533,36 @@ void main() {
           expect(gridVideos(tester), equals([b.id]));
         });
 
+        testWidgets('counts a position in the stored order of a regular list, '
+            'which shows its newest video first', (tester) async {
+          final c = part(3);
+          CuratedList regular(List<VideoEvent> videos, {required int day}) =>
+              revision(videos, day: day).copyWith(preservedTags: const []);
+          final newer = regular([a, b, c], day: 3);
+          when(() => mockService.getListById(newer.id)).thenReturn(newer);
+          when(
+            () => mockService.getOrderedVideoIds(newer.id),
+          ).thenReturn(newer.inPlayOrder(newer.videoEventIds));
+          await tester.pumpWidget(
+            buildSubject(
+              discoveredList: regular([a, b], day: 2),
+              initialListIndex: 2,
+              extraOverrides: [
+                curatedListVideoEventsProvider(
+                  newer.id,
+                ).overrideWith((_) => Stream.value([c, b, a])),
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          final player = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(player.videos[player.activeIndex].id, equals(c.id));
+        });
+
         testWidgets('waits for the opened revision instead of playing the '
             'stored neighbours', (tester) async {
           final openedVideos = StreamController<List<VideoEvent>>();
@@ -629,9 +659,9 @@ void main() {
         );
         final warmed = list.copyWith(videoEventIds: [video.id]);
         final overrides = [
-          videoEventsByIdsProvider(
-            warmed.videoEventIds,
-          ).overrideWith((_) => Stream.value([video])),
+          videoEventsByIdsProvider.overrideWith(
+            (_, _) => Stream.value([video]),
+          ),
         ];
         await tester.pumpWidget(
           buildSubject(discoveredList: warmed, extraOverrides: overrides),

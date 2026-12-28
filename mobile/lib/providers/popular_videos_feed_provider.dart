@@ -46,6 +46,9 @@ final popularVideosLoadedVariantProvider = StateProvider<PopularVideosVariant?>(
 /// - Content filter preferences change
 @Riverpod(keepAlive: true)
 class PopularVideosFeed extends _$PopularVideosFeed {
+  // Only requests from the current build or refresh may publish rows,
+  // update pagination or mark a variant as loaded.
+  int _generation = 0;
   String? _nextCursor;
   PopularVideosVariant? _pendingLoadedVariant;
   void Function()? _removeLoadedVariantListener;
@@ -53,6 +56,8 @@ class PopularVideosFeed extends _$PopularVideosFeed {
 
   @override
   Future<VideoFeedState> build() async {
+    _generation++;
+    _pendingLoadedVariant = null;
     _listenForLoadedVariantState();
     ref.listen(popularVideosVariantProvider, (previous, next) {
       if (previous == next) return;
@@ -95,57 +100,24 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       return const VideoFeedState(videos: [], hasMoreContent: true);
     }
 
-    return _loadFirstPage(variant);
-  }
-
-  Future<VideoFeedState> _loadFirstPage(
-    PopularVideosVariant variant, {
-    bool skipCache = false,
-    bool preserveExistingOnError = false,
-  }) async {
+    final generation = _generation;
     try {
-      final page = await _fetchFirstPage(variant, skipCache: skipCache);
+      final page = await _fetchFirstPageForBuild(variant);
 
-      if (!ref.mounted) {
+      if (!ref.mounted || generation != _generation) {
         return const VideoFeedState(videos: [], hasMoreContent: true);
       }
 
-      if (page.videos.isNotEmpty) {
-        _applyPage(page);
-
-        final filteredVideos = _filterVideos(page.videos, variant);
-        _scheduleEnrichment(filteredVideos);
-
-        Log.info(
-          'PopularVideosFeed: Got ${filteredVideos.length} trending videos',
-          name: 'PopularVideosFeedProvider',
-          category: LogCategory.video,
-        );
-
-        final feedState = VideoFeedState(
-          videos: filteredVideos,
-          hasMoreContent: _pageHasMoreContent(page),
-          lastUpdated: DateTime.now(),
-        );
-        _markLoadedWhenPublished(variant);
-        return feedState;
-      }
-
-      Log.warning(
-        'PopularVideosFeed: No videos returned',
-        name: 'PopularVideosFeedProvider',
-        category: LogCategory.video,
-      );
-
-      _markLoadedWhenPublished(variant);
-      return const VideoFeedState(videos: [], hasMoreContent: false);
+      return _firstPageState(variant, page);
     } catch (e) {
       Log.error(
         'PopularVideosFeed: Error loading videos: $e',
         name: 'PopularVideosFeedProvider',
         category: LogCategory.video,
       );
-      if (preserveExistingOnError) rethrow;
+      if (!ref.mounted || generation != _generation) {
+        return const VideoFeedState(videos: [], hasMoreContent: true);
+      }
       _markLoadedWhenPublished(variant);
       return VideoFeedState(
         videos: const [],
@@ -153,6 +125,40 @@ class PopularVideosFeed extends _$PopularVideosFeed {
         error: e.toString(),
       );
     }
+  }
+
+  VideoFeedState _firstPageState(
+    PopularVideosVariant variant,
+    PopularVideosPage page, {
+    bool refresh = false,
+  }) {
+    final visible = page.videos.isEmpty
+        ? const <VideoEvent>[]
+        : _filterVideos(page.videos, variant);
+    // Only replacing the window invalidates a pending continuation. A failed
+    // refresh still needs that page, whether it arrived before or after it.
+    if (refresh) _generation++;
+    _applyPage(page);
+    _markLoadedWhenPublished(variant);
+    if (page.videos.isEmpty) {
+      Log.warning(
+        'PopularVideosFeed: No videos returned',
+        name: 'PopularVideosFeedProvider',
+        category: LogCategory.video,
+      );
+      return const VideoFeedState(videos: [], hasMoreContent: false);
+    }
+    Log.info(
+      'PopularVideosFeed: Got ${visible.length} trending videos',
+      name: 'PopularVideosFeedProvider',
+      category: LogCategory.video,
+    );
+    _scheduleEnrichment(visible);
+    return VideoFeedState(
+      videos: visible,
+      hasMoreContent: _pageHasMoreContent(page),
+      lastUpdated: DateTime.now(),
+    );
   }
 
   Future<PopularVideosPage> _fetchFirstPage(
@@ -168,6 +174,28 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       preferredLanguages: hints.preferredLanguages,
       viewerCountry: hints.viewerCountry,
     );
+  }
+
+  /// A rebuild discards the refresh it interrupts, so it asks the server
+  /// itself, and falls back to the cached page if that fails.
+  Future<PopularVideosPage> _fetchFirstPageForBuild(
+    PopularVideosVariant variant,
+  ) async {
+    final interruptedRefresh =
+        (state.value?.isRefreshing ?? false) &&
+        ref.read(popularVideosLoadedVariantProvider) == variant;
+    if (interruptedRefresh) {
+      try {
+        return await _fetchFirstPage(variant, skipCache: true);
+      } on FunnelcakeException catch (e) {
+        Log.warning(
+          'PopularVideosFeed: Error refreshing during rebuild: $e',
+          name: 'PopularVideosFeedProvider',
+          category: LogCategory.video,
+        );
+      }
+    }
+    return _fetchFirstPage(variant, skipCache: false);
   }
 
   /// Warms the repository-backed first page for [variant] without changing the
@@ -186,22 +214,41 @@ class PopularVideosFeed extends _$PopularVideosFeed {
 
   /// Load more videos for pagination.
   Future<void> loadMore() async {
-    final currentState = await future;
-
-    if (!ref.mounted || currentState.isLoadingMore) return;
-    if (!currentState.hasMoreContent) return;
+    final generation = _generation;
+    await future;
+    if (!ref.mounted || generation != _generation) return;
+    // Another caller that awaited the same future may have resumed first and
+    // started loading.
+    final currentState = state.value;
+    if (currentState == null ||
+        currentState.isLoadingMore ||
+        currentState.isRefreshing ||
+        !currentState.hasMoreContent) {
+      return;
+    }
 
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
 
     try {
       final variant = ref.read(popularVideosVariantProvider);
-      final newVideos = await _fetchNextPage();
+      final hints = await readFeedViewerPreferenceHints(ref.read);
+      if (!ref.mounted || generation != _generation) return;
+      final newVideos = await ref
+          .read(videosRepositoryProvider)
+          .getPopularVideosPage(
+            limit: AppConstants.paginationBatchSize,
+            cursor: _nextCursor,
+            variant: variant,
+            preferredLanguages: hints.preferredLanguages,
+            viewerCountry: hints.viewerCountry,
+          );
 
-      if (!ref.mounted) return;
+      if (!ref.mounted || generation != _generation) return;
 
+      final active = state.requireValue;
       if (newVideos.videos.isEmpty) {
         state = AsyncData(
-          currentState.copyWith(hasMoreContent: false, isLoadingMore: false),
+          active.copyWith(hasMoreContent: false, isLoadingMore: false),
         );
         return;
       }
@@ -211,21 +258,21 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       // Deduplicate against existing videos by addressable identity.
       final dedupedNew = dedupeByFeedKey(
         newVideos.videos,
-        alreadySeen: currentState.videos.map((v) => v.feedDedupKey),
+        alreadySeen: active.videos.map((v) => v.feedDedupKey),
       );
 
       final filteredNew = _filterVideos(dedupedNew, variant);
 
       if (filteredNew.isEmpty) {
         state = AsyncData(
-          currentState.copyWith(
+          active.copyWith(
             hasMoreContent: _pageHasMoreContent(newVideos),
             isLoadingMore: false,
           ),
         );
         return;
       }
-      final allVideos = [...currentState.videos, ...filteredNew];
+      final allVideos = [...active.videos, ...filteredNew];
 
       Log.info(
         'PopularVideosFeed: Loaded ${filteredNew.length} more videos '
@@ -235,8 +282,10 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       );
 
       state = AsyncData(
-        VideoFeedState(
+        active.copyWith(
           videos: allVideos,
+          isLoadingMore: false,
+          error: null,
           hasMoreContent: _pageHasMoreContent(newVideos),
           lastUpdated: DateTime.now(),
         ),
@@ -250,44 +299,42 @@ class PopularVideosFeed extends _$PopularVideosFeed {
         category: LogCategory.video,
       );
 
-      if (!ref.mounted) return;
+      if (!ref.mounted || generation != _generation) return;
       state = AsyncData(
-        currentState.copyWith(isLoadingMore: false, error: e.toString()),
+        state.requireValue.copyWith(isLoadingMore: false, error: e.toString()),
       );
     }
   }
 
-  Future<PopularVideosPage> _fetchNextPage() async {
-    final videosRepository = ref.read(videosRepositoryProvider);
-    final hints = await readFeedViewerPreferenceHints(ref.read);
-    return videosRepository.getPopularVideosPage(
-      limit: AppConstants.paginationBatchSize,
-      cursor: _nextCursor,
-      variant: ref.read(popularVideosVariantProvider),
-      preferredLanguages: hints.preferredLanguages,
-      viewerCountry: hints.viewerCountry,
-    );
-  }
-
   /// Refresh the feed while preserving visible videos during revalidation.
+  ///
+  /// Does nothing while the feed is loading or already refreshing.
   Future<void> refresh() async {
-    Log.info(
-      'PopularVideosFeed: Refreshing',
-      name: 'PopularVideosFeedProvider',
-      category: LogCategory.video,
-    );
-
+    final current = state.asData?.value;
+    if (current == null || state.isLoading || current.isRefreshing) return;
+    final generation = _generation;
     final variant = ref.read(popularVideosVariantProvider);
-    await staleWhileRevalidate(
-      getCurrentState: () => state,
-      isMounted: () => ref.mounted,
-      setState: (s) => state = s,
-      fetchFresh: () => _loadFirstPage(
-        variant,
-        skipCache: true,
-        preserveExistingOnError: true,
-      ),
-    );
+    state = AsyncData(current.copyWith(isRefreshing: true, error: null));
+    try {
+      final page = await _fetchFirstPage(variant, skipCache: true);
+      if (!ref.mounted || generation != _generation) return;
+      state = AsyncData(_firstPageState(variant, page, refresh: true));
+    } catch (error) {
+      Log.error(
+        'PopularVideosFeed: Error refreshing videos: $error',
+        name: 'PopularVideosFeedProvider',
+        category: LogCategory.video,
+      );
+      if (!ref.mounted || generation != _generation) return;
+      // A continuation may already have added rows while refresh was pending.
+      // Keep its latest state and cursor together.
+      state = AsyncData(
+        state.requireValue.copyWith(
+          isRefreshing: false,
+          error: error.toString(),
+        ),
+      );
+    }
   }
 
   /// Keeps the videos this platform plays, this variant lists and the viewer
@@ -343,13 +390,16 @@ class PopularVideosFeed extends _$PopularVideosFeed {
   void _scheduleEnrichment(List<VideoEvent> videos) {
     if (videos.isEmpty) return;
 
+    final generation = _generation;
     enrichVideosInBackground(
       videos,
       nostrService: ref.read(nostrServiceProvider),
       callerName: 'PopularVideosFeedProvider',
       attemptTracker: _enrichmentAttemptTracker,
       onEnriched: (enrichedVideos) {
-        if (!ref.mounted || !state.hasValue) return;
+        if (!ref.mounted || generation != _generation || !state.hasValue) {
+          return;
+        }
 
         final currentState = state.value;
         if (currentState == null || currentState.videos.isEmpty) return;

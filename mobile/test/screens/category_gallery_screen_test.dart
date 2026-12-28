@@ -21,6 +21,7 @@ import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/og_diviner_eligibility_provider.dart';
 import 'package:openvine/screens/category_gallery_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/widgets/categories/category_glyph.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,6 +35,8 @@ class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
+
+class _MockContentFilterService extends Mock implements ContentFilterService {}
 
 class _TestContentFilterVersion extends ContentFilterVersion {
   @override
@@ -656,10 +659,15 @@ void main() {
           contentBlocklistRepositoryProvider.overrideWithValue(
             blocklistRepository,
           ),
-          authServiceProvider.overrideWithValue(authService),
+          ...getStandardTestOverrides(mockAuthService: authService),
           subscribedListVideoCacheProvider.overrideWithValue(null),
           ogDivinerEligibilityProvider.overrideWith(
             (ref, pubkey) async => false,
+          ),
+          // Keep the grid from triggering an age-verification reload while
+          // these tests drive the two preference versions explicitly.
+          contentFilterServiceProvider.overrideWithValue(
+            _MockContentFilterService(),
           ),
           contentFilterVersionProvider.overrideWith(
             _TestContentFilterVersion.new,

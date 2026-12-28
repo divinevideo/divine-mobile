@@ -249,8 +249,8 @@ extension _CuratedListCreation on CuratedListService {
     const equality = DeepCollectionEquality();
     return event.kind == 30005 &&
         event.createdAt == createdAt &&
-        // The content signList writes for a public list.
-        event.content == (series.description ?? '') &&
+        // The content signList writes for a public list (empty per NIP-51).
+        event.content.isEmpty &&
         (equality.equals(event.tags, tags) ||
             equality.equals(event.tags, [...tags, Nip89ClientTag.tag])) &&
         event.isValid &&

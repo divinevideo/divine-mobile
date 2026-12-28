@@ -241,6 +241,17 @@ class UploadRepository {
   /// unscoped view unless they pass [scopeUploadsToCurrentUser].
   List<PendingUpload> get pendingUploads => _store.pendingUploads;
 
+  /// The uploads of every account that are not published yet, whichever account
+  /// is signed in. A cleanup that deletes files must spare their videos.
+  ///
+  /// Opens the storage when needed: an account switch builds a new repository,
+  /// whose [pendingUploads] stays empty until it is initialized.
+  ///
+  /// Throws [UploadStorageUnavailableException] when the stored uploads cannot
+  /// be read.
+  Future<List<PendingUpload>> unfinishedUploadsOfAllOwners() =>
+      _store.unfinishedUploadsOfAllOwners();
+
   /// Get a specific upload by ID
   PendingUpload? getUpload(String id) => _store.getUpload(id);
 
@@ -1152,13 +1163,13 @@ class UploadRepository {
   ///
   /// For uploads left in [UploadStatus.uploading] or
   /// [UploadStatus.retrying] after an app restart. Delegates to
-  /// [UploadRetryPolicy.resumeInterruptedUpload].
-  void resumeInterruptedUpload(String uploadId) {
-    _retryPolicy.resumeInterruptedUpload(
-      uploadId,
-      performUpload: _performUpload,
-    );
-  }
+  /// [UploadRetryPolicy.resumeInterruptedUpload], and completes when the upload
+  /// ends.
+  Future<void> resumeInterruptedUpload(String uploadId) =>
+      _retryPolicy.resumeInterruptedUpload(
+        uploadId,
+        performUpload: _performUpload,
+      );
 
   // ============================================================
   // Background recovery
@@ -1225,7 +1236,22 @@ class UploadRepository {
           continue;
         }
 
-        resumeInterruptedUpload(upload.id);
+        // Not awaited: the sweep must not last as long as the uploads.
+        unawaited(
+          resumeInterruptedUpload(upload.id).catchError((
+            Object error,
+            StackTrace stackTrace,
+          ) {
+            Log.error(
+              'Recovered upload ${upload.id} ended without a saved result: '
+              '$error',
+              name: 'UploadManager',
+              category: LogCategory.video,
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }),
+        );
         recovered++;
       }
 

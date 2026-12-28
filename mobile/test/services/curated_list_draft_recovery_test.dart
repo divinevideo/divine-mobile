@@ -737,7 +737,7 @@ void main() {
             () async => (events: [remote], timedOut: false, noRelays: false),
           );
           expect(await service.retryListSync(cached.id), isTrue);
-          expect(published.single.content, generated);
+          expect(published.single.content, isEmpty);
           expect(
             published.single.tags,
             contains(equals(['description', generated])),
@@ -810,7 +810,7 @@ void main() {
             published.single.tags,
             contains(equals(['title', 'Final name'])),
           );
-          expect(published.single.content, expected ?? '');
+          expect(published.single.content, isEmpty);
           expect(
             published.single.tags.where((tag) => tag.first == 'description'),
             expected == null
@@ -887,7 +887,7 @@ void main() {
               published.single.tags,
               contains(equals(['title', 'Renamed'])),
             );
-            expect(published.single.content, tagged ? text : '');
+            expect(published.single.content, isEmpty);
             expect(
               published.single.tags.where((tag) => tag.first == 'description'),
               tagged

@@ -11,7 +11,7 @@ enum ModerationPresentation {
   /// Not a moderation key: present it like any other account.
   ordinary,
 
-  /// Divine's official name and bundled wordmark: the current key, or a
+  /// Divine's official name and bundled brand mark: the current key, or a
   /// retired key nobody can sign as.
   official,
 

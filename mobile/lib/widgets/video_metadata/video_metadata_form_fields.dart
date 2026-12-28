@@ -28,6 +28,7 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   const VideoMetadataFormFields({
     super.key,
     this.enableIdeas = false,
+    this.enableAudience = true,
     this.enableTags = true,
     this.enableExpiration = true,
     this.enableSchedule = true,
@@ -41,6 +42,9 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   });
 
   final bool enableIdeas;
+
+  /// Published videos cannot be made local by editing their metadata.
+  final bool enableAudience;
   final bool enableTags;
   final bool enableExpiration;
 
@@ -227,11 +231,20 @@ class _VideoMetadataFormFieldsState
     final hasPostTime = ref.watch(
       videoEditorProvider.select((state) => state.scheduledAt != null),
     );
+    final showAudience =
+        widget.enableAudience &&
+        isStandalonePost &&
+        ref.watch(videoEditorProvider.select((s) => s.canChooseAudience));
+    final localOnly =
+        showAudience &&
+        ref.watch(videoEditorProvider.select((s) => s.localOnly));
     final showSchedule =
+        !localOnly &&
         widget.enableSchedule &&
         isStandalonePost &&
         (hasPostTime || !postsAsSeries);
     final showSeries =
+        !localOnly &&
         widget.enableSeries &&
         isStandalonePost &&
         ref.watch(canPostIntoSeriesProvider);
@@ -243,6 +256,7 @@ class _VideoMetadataFormFieldsState
         crossAxisAlignment: .stretch,
         spacing: 16,
         children: [
+          if (showAudience) const _AudienceSelector(),
           const VideoMetadataLimitWarningBanner(),
 
           // Title input field
@@ -271,7 +285,7 @@ class _VideoMetadataFormFieldsState
             ),
           ),
 
-          if (showIdeas) PublishingIdeas(onApply: _applyIdea),
+          if (showIdeas && !localOnly) PublishingIdeas(onApply: _applyIdea),
 
           if (showSeries)
             _InputWrapper(
@@ -283,13 +297,13 @@ class _VideoMetadataFormFieldsState
           if (widget.enableTags)
             const _InputWrapper(child: VideoMetadataTagsSelector()),
 
-          if (widget.enableExpiration)
+          if (!localOnly && widget.enableExpiration)
             const _InputWrapper(child: VideoMetadataExpirationSelector()),
 
           if (showSchedule)
             const _InputWrapper(child: VideoMetadataScheduleSelector()),
 
-          if (widget.enableCollaborators)
+          if (!localOnly && widget.enableCollaborators)
             const _InputWrapper(child: VideoMetadataCollaboratorsInput()),
 
           if (widget.enableInspiredBy)
@@ -301,10 +315,11 @@ class _VideoMetadataFormFieldsState
           if (widget.enableContentWarning)
             const _InputWrapper(child: VideoMetadataContentWarningSelector()),
 
-          if (widget.enableAudioReuse && !reusesExternalAudio)
+          if (!localOnly && widget.enableAudioReuse && !reusesExternalAudio)
             const _InputWrapper(child: VideoMetadataAudioSharingSection()),
 
-          const _InputWrapper(child: VideoMetadataVideoReuseToggle()),
+          if (!localOnly)
+            const _InputWrapper(child: VideoMetadataVideoReuseToggle()),
 
           if (widget.enableVideoReply && isReply)
             const _InputWrapper(child: _VideoReplyVisibilityToggle()),
@@ -357,6 +372,50 @@ class _InputWrapper extends StatelessWidget {
         ),
         child: child,
       ),
+    );
+  }
+}
+
+class _AudienceSelector extends ConsumerWidget {
+  const _AudienceSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (local, busy) = ref.watch(
+      videoEditorProvider.select(
+        (s) => (s.localOnly, s.isSavingDraft || s.isPosting),
+      ),
+    );
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 8,
+      children: [
+        Text(
+          l10n.videoAudienceLabel,
+          style: VineTheme.titleSmallFont(color: context.vineColors.onSurface),
+        ),
+        DivineSegmentedControl<bool>(
+          semanticLabel: l10n.videoAudienceLabel,
+          segments: [
+            DivineSegment(value: false, label: l10n.videoAudienceEveryone),
+            DivineSegment(value: true, label: l10n.videoAudienceOnlyMe),
+          ],
+          selected: local,
+          onChanged: busy
+              ? null
+              : (value) => ref
+                    .read(videoEditorProvider.notifier)
+                    .setLocalOnly(value: value),
+        ),
+        if (local)
+          Text(
+            l10n.videoAudienceLocalHelp,
+            style: VineTheme.bodySmallFont(
+              color: context.vineColors.onSurfaceVariant,
+            ),
+          ),
+      ],
     );
   }
 }

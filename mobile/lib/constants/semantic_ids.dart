@@ -176,13 +176,12 @@ abstract class SemanticIds {
   /// disambiguated by position.
   static const String authCreateAccountButton = 'create_account_button';
   static const String authSignInButton = 'sign_in_button';
-  static const String authContinueWithNostrButton =
-      'continue_with_nostr_button';
   static const String authContinueAsButton = 'continue_as_button';
   static const String authUseAnotherAccountButton =
       'use_another_account_button';
   static const String authUseWithoutBackupButton = 'use_without_backup_button';
   static const String authUseDeviceOnlyButton = 'use_device_only_button';
+  static const String authHostedSignInButton = 'hosted_sign_in_button';
   static const String authContinueWithAppleButton =
       'continue_with_apple_button';
   static const String authContinueWithGoogleButton =

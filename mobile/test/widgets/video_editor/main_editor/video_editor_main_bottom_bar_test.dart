@@ -17,8 +17,18 @@ void main() {
 
       expect(find.text(l10n.videoEditorLibraryLabel), findsOneWidget);
       expect(find.text(l10n.videoEditorTextLabel), findsOneWidget);
-      expect(find.text(l10n.videoEditorDrawLabel), findsOneWidget);
+      expect(find.text(l10n.videoEditorDrawLabel), findsNothing);
+      expect(find.text(l10n.videoEditorTuneLabel), findsNothing);
+      expect(find.text(l10n.videoEditorStickers), findsOneWidget);
+      expect(find.text('Timeline'), findsOneWidget);
       expect(find.text(l10n.videoEditorFilterLabel), findsOneWidget);
+    });
+
+    testWidgets('tapping Stickers opens the sticker picker', (tester) async {
+      var opened = false;
+      await tester.pumpWidget(_buildWidget(onAddStickers: () => opened = true));
+      await tester.tap(find.text(l10n.videoEditorStickers));
+      expect(opened, isTrue);
     });
 
     testWidgets('tapping Clips calls onOpenClipsEditor', (tester) async {
@@ -37,6 +47,7 @@ void main() {
 }
 
 Widget _buildWidget({
+  VoidCallback? onAddStickers,
   VoidCallback? onOpenClipsEditor,
 }) {
   final editorKey = GlobalKey<ProImageEditorState>();
@@ -49,7 +60,7 @@ Widget _buildWidget({
       editorKey: editorKey,
       removeAreaKey: removeAreaKey,
       onOpenCamera: () {},
-      onAddStickers: () {},
+      onAddStickers: onAddStickers ?? () {},
       onOpenClipsEditor: onOpenClipsEditor ?? () {},
       onAddEditTextLayer: ([layer]) async => null,
       onOpenMusicLibrary: () {},

@@ -128,6 +128,44 @@ void main() {
       expect(find.byType(VideoMetadataFormFields), findsOneWidget);
     });
 
+    testWidgets('Only me hides posting options until Everyone is chosen', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.pumpWidget(buildWidget(videoSeriesEnabled: true));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.videoAudienceLocalHelp), findsNothing);
+      expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+
+      final local = find.text(l10n.videoAudienceOnlyMe);
+      await tester.ensureVisible(local);
+      await tester.pumpAndSettle();
+      await tester.tap(local);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.videoAudienceLocalHelp), findsOneWidget);
+      expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
+      expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+
+      await tester.tap(find.text(l10n.videoAudienceEveryone));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.videoAudienceLocalHelp), findsNothing);
+      expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+    });
+
+    testWidgets('cannot offer local-only for a partly published series', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(seriesPartsPublished: 1),
+          sixtySecondRecording: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.videoAudienceOnlyMe), findsNothing);
+    });
+
     testWidgets('renders Title text field', (tester) async {
       await tester.pumpWidget(buildWidget());
       await tester.pumpAndSettle();

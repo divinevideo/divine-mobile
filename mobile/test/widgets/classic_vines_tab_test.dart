@@ -30,6 +30,7 @@ import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
+import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -106,9 +107,17 @@ VideoEvent _classic(String id) => VideoEvent(
 );
 
 class _LoadedClassicVinesFeed extends ClassicVinesFeed {
+  _LoadedClassicVinesFeed({this.warnFirst = false});
+
+  final bool warnFirst;
+
   @override
   Future<VideoFeedState> build() async => VideoFeedState(
-    videos: [_classic(_firstClassicId), _classic(_secondClassicId)],
+    videos: [
+      _classic(_firstClassicId)
+          .copyWith(warnLabels: warnFirst ? ['violence'] : []),
+      _classic(_secondClassicId),
+    ],
     hasMoreContent: false,
   );
 }
@@ -129,6 +138,40 @@ Widget _host() => ProviderScope(
 
 void main() {
   group(ClassicVinesTab, () {
+    testWidgets('shows ranked Viners while the video feed is loading', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            classicVinesAvailableProvider.overrideWith((ref) async => true),
+            visibleClassicVinesFeedProvider.overrideWithValue(
+              const AsyncLoading(),
+            ),
+            topClassicVinersProvider.overrideWith(
+              (ref) async => const [
+                ClassicViner(
+                  pubkey: _classicPubkey,
+                  authorName: 'Archive creator',
+                  totalLoops: 100,
+                  videoCount: 2,
+                ),
+              ],
+            ),
+            userProfileReactiveProvider.overrideWith(
+              (ref, pubkey) => Stream.value(null),
+            ),
+          ],
+          home: const Scaffold(body: ClassicVinesTab()),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Archive creator'), findsOneWidget);
+      expect(find.byType(VideoThumbnailWidget), findsNothing);
+    });
+
     testWidgets(
       'ClassicVinesTab does not throw when disposed mid-refresh (#6157)',
       (tester) async {
@@ -196,13 +239,16 @@ void main() {
         await logCapture.clearAllLogs();
       });
 
-      Future<void> pumpLoadedTab(WidgetTester tester) async {
+      Future<void> pumpLoadedTab(
+        WidgetTester tester, {
+        bool warnFirst = false,
+      }) async {
         await tester.pumpWidget(
           testMaterialApp(
             additionalOverrides: [
               classicVinesAvailableProvider.overrideWith((ref) async => true),
               classicVinesFeedProvider.overrideWith(
-                _LoadedClassicVinesFeed.new,
+                () => _LoadedClassicVinesFeed(warnFirst: warnFirst),
               ),
               feedRepositoryProvider.overrideWithValue(feedRepository),
             ],
@@ -214,6 +260,17 @@ void main() {
         );
         await tester.pumpAndSettle();
       }
+
+      testWidgets('covers warned thumbnails in Classics', (tester) async {
+        await pumpLoadedTab(tester, warnFirst: true);
+        expect(
+          tester
+              .widget<VideoThumbnailWidget>(find.byType(VideoThumbnailWidget))
+              .video
+              .id,
+          _secondClassicId,
+        );
+      });
 
       testWidgets('opens the tapped classic in the fullscreen feed', (
         tester,

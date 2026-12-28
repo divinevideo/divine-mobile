@@ -11,8 +11,8 @@ import 'package:openvine/services/background_activity_manager.dart';
 /// Account-scoped, deliberately — unlike `crashReportingServiceProvider` and
 /// `startupPerformanceServiceProvider`, which `DeviceScope` pins. All three
 /// registrants (`AuthService`, `UploadManager`, `AnalyticsService`) are
-/// account-scoped, and `ContainerSwapHost` remounts the subtree under a
-/// `KeyedSubtree` on a swap, so `AppLifecycleHandler` re-reads this provider
+/// account-scoped, and `ContainerSwapHost` remounts the subtree under a new
+/// scope on a swap, so `AppLifecycleHandler` re-reads this provider
 /// and driver and registrants stay on one instance.
 ///
 /// Pinning it device-wide would be worse: a registrant whose `dispose()` skips

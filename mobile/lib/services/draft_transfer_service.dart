@@ -208,6 +208,7 @@ class DraftTransferService {
     DivineVideoDraft draft, {
     required Directory temporaryDirectory,
   }) async {
+    if (draft.isLocalOnly) throw const FormatException('Device-only draft');
     if (draft.clips.isEmpty) throw const FormatException('Empty draft');
     final canonicalDocumentsPath = Directory(
       documentsPath,

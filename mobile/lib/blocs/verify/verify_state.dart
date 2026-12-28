@@ -19,6 +19,7 @@ const verifyPlatformOrder = <String>[
   'twitter',
   'bluesky',
   'tiktok',
+  'instagram',
   'youtube',
   // Proof post only.
   'discord',

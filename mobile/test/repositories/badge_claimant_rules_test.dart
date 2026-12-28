@@ -1,0 +1,195 @@
+// ABOUTME: Covers opt-in badge rules, manual unblocks and account boundaries.
+// ABOUTME: Uses only synthetic claimant sets and a fake blocklist.
+
+import 'dart:async';
+
+import 'package:badge_repository/badge_repository.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:openvine/config/official_accounts.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Blocks extends Mock implements ContentBlocklistRepository {}
+
+void main() {
+  final owner = 'a' * 64;
+  final old = 'b' * 64;
+  final next = 'c' * 64;
+  final first = BadgeCoordinate(pubkey: 'd' * 64, identifier: 'same:badge');
+  final second = BadgeCoordinate(pubkey: 'e' * 64, identifier: 'same:badge');
+
+  group('BadgeClaimantRules', () {
+    late SharedPreferences prefs;
+    late _Blocks blocks;
+    late bool current;
+    late Map<BadgeCoordinate, Set<String>> claims;
+    late List<Set<String>> batches;
+    late Set<String> hidden;
+
+    BadgeClaimantRules rules({
+      String? account,
+      Future<Set<String>> Function(BadgeCoordinate)? load,
+    }) => BadgeClaimantRules(
+      owner: account ?? owner,
+      preferences: prefs,
+      blocks: blocks,
+      isCurrent: () => current,
+      loadClaimants: load ?? (badge) async => claims[badge]!,
+    );
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      blocks = _Blocks();
+      current = true;
+      claims = {
+        first: {owner, old, next, kModerationPubkeyHex, ''},
+        second: {next},
+      };
+      batches = [];
+      hidden = {};
+      when(() => blocks.dmHiddenPubkeysForAccount(owner)).thenReturn(hidden);
+      when(() => blocks.blockUsers(any())).thenAnswer((i) async {
+        final peers = (i.positionalArguments.single as Iterable<String>)
+            .toSet();
+        batches.add(peers);
+        hidden.addAll(peers);
+        return false; // The local block stands while relay delivery is pending.
+      });
+    });
+
+    test(
+      'does no work until enabled and scopes the rule by owner and coordinate',
+      () async {
+        final store = rules();
+        await store.refresh();
+        expect(batches, isEmpty);
+        await store.enable(first, alreadyHandled: {old});
+        expect(rules(account: old).enabled, isEmpty);
+        final reloaded = rules();
+        expect(reloaded.enabled, {first});
+        await reloaded.refresh();
+        expect(batches, [
+          {next},
+        ]);
+        hidden.clear();
+        await rules().refresh();
+        expect(batches, hasLength(1), reason: 'respect individual unblocks');
+      },
+    );
+
+    test(
+      'overlapping rules publish one batch and never target the viewer',
+      () async {
+        final store = rules();
+        await store.enable(first, alreadyHandled: {});
+        await store.enable(second, alreadyHandled: {});
+        await Future.wait([store.refresh(), store.refresh()]);
+        expect(batches, [
+          {old, next},
+        ]);
+        await store.stop(first);
+        expect(rules().enabled, {second});
+        expect(hidden, {old, next});
+        await store.stop(second);
+        expect(
+          prefs.containsKey(BadgeClaimantRules.storageKey(owner)),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'forgets neither a hidden claimant nor a later explicit unblock',
+      () async {
+        hidden.add(next);
+        final store = rules();
+        await store.enable(first, alreadyHandled: {old});
+        await store.refresh();
+        expect(batches, isEmpty);
+        hidden.clear();
+        await rules().refresh();
+        expect(batches, isEmpty);
+      },
+    );
+
+    test('invalid persisted data never enables a rule', () async {
+      final key = BadgeClaimantRules.storageKey(owner);
+      for (final data in ['{', '{"invalid":[]}', '{"${first.value}":[0]}']) {
+        await prefs.setString(key, data);
+        expect(rules().enabled, isEmpty);
+        await rules().refresh();
+      }
+      expect(batches, isEmpty);
+    });
+
+    test('a disabled rule ignores a pending claimant response', () async {
+      final response = Completer<Set<String>>();
+      final started = Completer<void>();
+      final store = rules(
+        load: (_) {
+          started.complete();
+          return response.future;
+        },
+      );
+      await store.enable(first, alreadyHandled: {});
+      final pending = store.refresh();
+      await started.future;
+      await store.stop(first);
+      response.complete({next});
+      await pending;
+      expect(batches, isEmpty);
+      expect(rules().enabled, isEmpty);
+    });
+
+    test('account change or erasure during a read prevents a block', () async {
+      final store = rules(
+        load: (_) async {
+          current = false;
+          return {next};
+        },
+      );
+      await store.enable(first, alreadyHandled: {});
+      await store.refresh();
+      expect(batches, isEmpty);
+      current = true;
+      await store.close();
+      await store.refresh();
+      expect(batches, isEmpty);
+      await expectLater(
+        store.enable(second, alreadyHandled: {}),
+        throwsStateError,
+      );
+    });
+
+    test(
+      'waits for the owning blocklist and retries an unanswered badge',
+      () async {
+        var attempts = 0;
+        final store = rules(
+          load: (badge) async {
+            if (badge == first && attempts++ == 0) throw Exception('offline');
+            return badge == first ? {old} : {next};
+          },
+        );
+        await store.enable(first, alreadyHandled: {});
+        await store.enable(second, alreadyHandled: {});
+        when(() => blocks.dmHiddenPubkeysForAccount(owner)).thenReturn(null);
+        await store.refresh();
+        expect(batches, isEmpty);
+        when(() => blocks.dmHiddenPubkeysForAccount(owner)).thenReturn(hidden);
+        await store.refresh();
+        expect(batches, [
+          {next},
+        ]);
+        await store.refresh();
+        expect(batches, [
+          {next},
+          {old},
+        ]);
+      },
+    );
+  });
+}

@@ -309,11 +309,41 @@ void main() {
           expect(tags, contains(equals(['description', text])));
           final event = _makeEvent(
             tags: tags,
-            content: isPublic ? cached.description! : _sealedPayload,
+            content: isPublic ? '' : _sealedPayload,
           );
           final restored = CuratedListConverter.fromEvent(event)!;
           expect(restored.isPublic, isPublic);
           expect(restored.description, text);
+        });
+      }
+
+      for (final (encoding, payload) in [
+        ('NIP-44', _sealedPayload),
+        ('NIP-04', 'Y2lwaGVydGV4dA==?iv=aW5pdGlhbGl6YXRpb252ZWN0b3I='),
+      ]) {
+        test('does not expose $encoding content as name or description on a '
+            'mixed public and private list', () {
+          const videoId =
+              '11111111111111111111111111111111'
+              '11111111111111111111111111111111';
+          final event = _makeEvent(
+            tags: [
+              ['d', 'mixed-list'],
+              ['e', videoId],
+            ],
+            content: payload,
+          );
+
+          final list = CuratedListConverter.fromEvent(event)!;
+
+          expect(list.isPublic, isTrue);
+          expect(list.videoEventIds, equals([videoId]));
+          expect(list.name, equals('Untitled List'));
+          expect(list.description, isNull);
+          expect(
+            CuratedListConverter.legacyPublicDescriptionSource(event),
+            isEmpty,
+          );
         });
       }
 
@@ -910,7 +940,8 @@ void main() {
       });
 
       test(
-        'fromEvent still reads content as a description for public lists',
+        'fromEvent still reads plain text content as a description for public '
+        'lists',
         () {
           final event = _makeEvent(
             tags: [

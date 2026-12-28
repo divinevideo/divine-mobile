@@ -243,6 +243,9 @@ List<Override> _screenTestOverrides({
   final grantsReuse = grants ?? (sound) => sound.allowsReuse;
   final videoEvents = videoEventService ?? _NoopVideoEventService();
   return [
+    moderationLabelServiceProvider.overrideWithValue(
+      createMockModerationLabelService(),
+    ),
     vanishedProfilePubkeysProvider.overrideWith(
       (ref) => Stream.value(const <String>{}),
     ),
@@ -978,6 +981,9 @@ void main() {
           createTestWidget(
             child: SoundDetailScreen(sound: testSound, sourceVideo: video),
             overrides: [
+              sharedPreferencesProvider.overrideWithValue(
+                createMockSharedPreferences(),
+              ),
               soundUsageCountProvider(
                 testSound.id,
               ).overrideWith((ref) => Future.value(0)),
@@ -2574,6 +2580,9 @@ void main() {
           createTestWidget(
             child: SoundDetailScreen(sound: testSound, sourceVideo: video),
             overrides: [
+              sharedPreferencesProvider.overrideWithValue(
+                createMockSharedPreferences(),
+              ),
               soundUsageCountProvider(
                 testSound.id,
               ).overrideWith((ref) => Future.value(0)),
@@ -3460,6 +3469,9 @@ void main() {
           await tester.pumpWidget(
             ProviderScope(
               overrides: [
+                moderationLabelServiceProvider.overrideWithValue(
+                  createMockModerationLabelService(),
+                ),
                 vanishedProfilePubkeysProvider.overrideWith(
                   (ref) => Stream.value(const <String>{}),
                 ),
@@ -3639,6 +3651,9 @@ void main() {
               child: SoundDetailScreen(sound: testSound, sourceVideo: video),
               videoEventService: mockVideoEventService,
               overrides: [
+                sharedPreferencesProvider.overrideWithValue(
+                  createMockSharedPreferences(),
+                ),
                 soundUsageCountProvider(
                   testSound.id,
                 ).overrideWith((ref) => Future.value(1)),

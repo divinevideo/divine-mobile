@@ -1682,6 +1682,18 @@ class DivineVideoPlayerInstanceTest {
     }
 
     @Test
+    fun `an HLS clip loaded after looping was turned on is not repeated by the player`() {
+        instance.onMethodCall(loopingCall(looping = true), mockk(relaxed = true))
+        clearMocks(mockPlayer, answers = false, recordedCalls = true)
+
+        // The feed turns looping on before it loads the clip.
+        instance.onMethodCall(hlsSetClipsCall(), mockk(relaxed = true))
+
+        verify(exactly = 0) { mockPlayer.repeatMode = Player.REPEAT_MODE_ONE }
+        verify { mockPlayer.repeatMode = Player.REPEAT_MODE_OFF }
+    }
+
+    @Test
     fun `a looping Divine-hosted HLS clip keeps the player's repeat`() {
         val hash = "a".repeat(64)
         instance.onMethodCall(

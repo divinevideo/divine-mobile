@@ -4860,6 +4860,10 @@ class VideosRepository {
   /// This path is Funnelcake-only because relays do not expose the
   /// server-controlled `platform` / `exclude_platform` filters used by
   /// native/classic Popular.
+  ///
+  /// Throws [FunnelcakeNotConfiguredException] when the API is unavailable,
+  /// and propagates [FunnelcakeException] on API failures so callers can
+  /// distinguish a failed request from an empty feed.
   Future<PopularVideosPage> getPopularVideosPage({
     required PopularVideosVariant variant,
     int limit = _defaultLimit,
@@ -4889,119 +4893,115 @@ class VideosRepository {
     }
 
     if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
-      return const PopularVideosPage(videos: [], hasMore: false);
+      throw const FunnelcakeNotConfiguredException();
     }
 
-    try {
-      final legacyBeforeCursor = _decodePopularLegacyBeforeCursor(cursor);
-      var pageCursor = legacyBeforeCursor == null ? cursor : null;
-      var before = legacyBeforeCursor ?? (cursor == null ? until : null);
-      final visible = <VideoEvent>[];
-      final seenVideoKeys = <String>{};
-      String? nextPageCursor;
-      var pagesWithoutVisible = 0;
+    final legacyBeforeCursor = _decodePopularLegacyBeforeCursor(cursor);
+    var pageCursor = legacyBeforeCursor == null ? cursor : null;
+    var before = legacyBeforeCursor ?? (cursor == null ? until : null);
+    final visible = <VideoEvent>[];
+    final seenVideoKeys = <String>{};
+    String? nextPageCursor;
+    var pagesWithoutVisible = 0;
 
-      while (visible.length < limit) {
-        final response = await _funnelcakeApiClient.getV2PopularVideosPage(
-          variant: variant,
-          limit: limit,
-          cursor: pageCursor,
-          before: before,
-          preferredLanguages: preferredLanguages,
-          viewerCountry: viewerCountry,
-        );
-        final stats = response.videos;
-        if (stats.isEmpty) {
-          final page = PopularVideosPage(videos: visible, hasMore: false);
-          if (!skipCache && until == null && cursor == null) {
-            _inMemoryFeedCache?.set(
-              cacheKey,
-              HomeFeedResult(
-                videos: page.videos,
-                paginationCursor: page.nextCursor,
-                hasMore: page.hasMore,
-              ),
-            );
-          }
-          return page;
-        }
-
-        final pageVideos = _filterPopularVideosForVariant(
-          await _hydrateVideosWithBulkStats(
-            _transformVideoStats(stats, sortByCreatedAt: false),
-            replaceInteractionCounts: true,
-          ),
-          variant,
-        );
-        final visibleBefore = visible.length;
-        _appendUniqueVideos(visible, pageVideos, seenVideoKeys: seenVideoKeys);
-        pagesWithoutVisible = visible.length > visibleBefore
-            ? 0
-            : pagesWithoutVisible + 1;
-
-        final fallbackBefore = _cursorBeforeOldestStats(stats);
-        final fallbackCursor = fallbackBefore == null
-            ? null
-            : _encodePopularLegacyBeforeCursor(fallbackBefore);
-        nextPageCursor = response.nextCursor ?? fallbackCursor;
-        final serverHasMore = response.hasMore;
-        final sourceExhausted =
-            serverHasMore == false ||
-            (serverHasMore == null && stats.length < limit) ||
-            nextPageCursor == null ||
-            (pageCursor != null && nextPageCursor == pageCursor) ||
-            (pageCursor == null &&
-                before != null &&
-                nextPageCursor == _encodePopularLegacyBeforeCursor(before)) ||
-            // Pages the filters hid entirely, the content filter in
-            // particular: stop rather than walk the whole ranking.
-            (visible.isEmpty && pagesWithoutVisible >= maxSeenOnlyFeedPages);
-        if (pagesWithoutVisible >= maxSeenOnlyFeedPages) {
-          _logHiddenPageBudgetStop('Popular');
-        }
-        if (sourceExhausted) {
-          final page = PopularVideosPage(
-            videos: visible.take(limit).toList(),
-            hasMore: false,
-          );
-          if (!skipCache && until == null && cursor == null) {
-            _inMemoryFeedCache?.set(
-              cacheKey,
-              HomeFeedResult(
-                videos: page.videos,
-                paginationCursor: page.nextCursor,
-                hasMore: page.hasMore,
-              ),
-            );
-          }
-          return page;
-        }
-
-        // Something to show: hand it over with the cursor to resume from.
-        if (pagesWithoutVisible >= maxSeenOnlyFeedPages) break;
-        pageCursor = response.nextCursor;
-        before = response.nextCursor == null ? fallbackBefore : null;
-      }
-
-      final page = PopularVideosPage(
-        videos: visible.take(limit).toList(),
-        hasMore: true,
-        nextCursor: nextPageCursor,
+    while (visible.length < limit) {
+      final response = await _funnelcakeApiClient.getV2PopularVideosPage(
+        variant: variant,
+        limit: limit,
+        cursor: pageCursor,
+        before: before,
+        preferredLanguages: preferredLanguages,
+        viewerCountry: viewerCountry,
       );
-      if (!skipCache && until == null && cursor == null) {
-        _inMemoryFeedCache?.set(
-          cacheKey,
-          HomeFeedResult(
-            videos: page.videos,
-            paginationCursor: page.nextCursor,
-            hasMore: page.hasMore,
-          ),
-        );
+      final stats = response.videos;
+      if (stats.isEmpty) {
+        final page = PopularVideosPage(videos: visible, hasMore: false);
+        if (!skipCache && until == null && cursor == null) {
+          _inMemoryFeedCache?.set(
+            cacheKey,
+            HomeFeedResult(
+              videos: page.videos,
+              paginationCursor: page.nextCursor,
+              hasMore: page.hasMore,
+            ),
+          );
+        }
+        return page;
       }
-      return page;
-    } on FunnelcakeException {
-      return const PopularVideosPage(videos: [], hasMore: false);
+
+      final pageVideos = _filterPopularVideosForVariant(
+        await _hydrateVideosWithBulkStats(
+          _transformVideoStats(stats, sortByCreatedAt: false),
+          replaceInteractionCounts: true,
+        ),
+        variant,
+      );
+      final visibleBefore = visible.length;
+      _appendUniqueVideos(visible, pageVideos, seenVideoKeys: seenVideoKeys);
+      pagesWithoutVisible = visible.length > visibleBefore
+          ? 0
+          : pagesWithoutVisible + 1;
+
+      final fallbackBefore = _cursorBeforeOldestStats(stats);
+      final fallbackCursor = fallbackBefore == null
+          ? null
+          : _encodePopularLegacyBeforeCursor(fallbackBefore);
+      nextPageCursor = response.nextCursor ?? fallbackCursor;
+      final serverHasMore = response.hasMore;
+      final sourceExhausted =
+          serverHasMore == false ||
+          (serverHasMore == null && stats.length < limit) ||
+          nextPageCursor == null ||
+          (pageCursor != null && nextPageCursor == pageCursor) ||
+          (pageCursor == null &&
+              before != null &&
+              nextPageCursor == _encodePopularLegacyBeforeCursor(before)) ||
+          // Pages the filters hid entirely, the content filter in
+          // particular: stop rather than walk the whole ranking.
+          (visible.isEmpty && pagesWithoutVisible >= maxSeenOnlyFeedPages);
+      if (pagesWithoutVisible >= maxSeenOnlyFeedPages) {
+        _logHiddenPageBudgetStop('Popular');
+      }
+      if (sourceExhausted) {
+        final page = PopularVideosPage(
+          videos: visible.take(limit).toList(),
+          hasMore: false,
+        );
+        if (!skipCache && until == null && cursor == null) {
+          _inMemoryFeedCache?.set(
+            cacheKey,
+            HomeFeedResult(
+              videos: page.videos,
+              paginationCursor: page.nextCursor,
+              hasMore: page.hasMore,
+            ),
+          );
+        }
+        return page;
+      }
+
+      // Something to show: hand it over with the cursor to resume from.
+      if (pagesWithoutVisible >= maxSeenOnlyFeedPages) break;
+      pageCursor = response.nextCursor;
+      before = response.nextCursor == null ? fallbackBefore : null;
     }
+
+    final page = PopularVideosPage(
+      videos: visible.take(limit).toList(),
+      hasMore: true,
+      nextCursor: nextPageCursor,
+    );
+    if (!skipCache && until == null && cursor == null) {
+      _inMemoryFeedCache?.set(
+        cacheKey,
+        HomeFeedResult(
+          videos: page.videos,
+          paginationCursor: page.nextCursor,
+          hasMore: page.hasMore,
+        ),
+      );
+    }
+    return page;
   }
 
   /// Fetches popular videos sorted by engagement score.
@@ -5061,15 +5061,19 @@ class VideosRepository {
     // v2 platform-filtered popular feed path. Funnelcake-only: no relay
     // fallback because relays do not expose server-controlled platform fields.
     if (variant != null) {
-      final page = await getPopularVideosPage(
-        variant: variant,
-        limit: limit,
-        until: until,
-        skipCache: skipCache,
-        preferredLanguages: preferredLanguages,
-        viewerCountry: viewerCountry,
-      );
-      return page.videos;
+      try {
+        final page = await getPopularVideosPage(
+          variant: variant,
+          limit: limit,
+          until: until,
+          skipCache: skipCache,
+          preferredLanguages: preferredLanguages,
+          viewerCountry: viewerCountry,
+        );
+        return page.videos;
+      } on FunnelcakeException {
+        return const [];
+      }
     }
 
     // Period-windowed leaderboard path. Funnelcake-only — no NIP-50 fallback,
@@ -8012,6 +8016,8 @@ class VideosRepository {
   ///   keeps the current recommendation session seed, so session-start
   ///   revalidation refetches the first page without reshuffling the
   ///   session.
+  /// - If a refresh or revalidation fails and the fallback has no videos or
+  ///   continuation, the original [FunnelcakeException] reaches the caller.
   /// - [readFirstPageRestInBackground]: Pass `false` where more videos load
   ///   only on scroll, so a short first page would stay short. The first page
   ///   then reads on until half of it is unseen, and a short first page left
@@ -8022,6 +8028,7 @@ class VideosRepository {
     int? until,
     String? cursor,
     String? seedVideoId,
+    String? sessionTopics,
     bool skipCache = false,
     bool revalidate = false,
     List<String> preferredLanguages = const [],
@@ -8033,6 +8040,7 @@ class VideosRepository {
     until: until,
     cursor: cursor,
     seedVideoId: seedVideoId,
+    sessionTopics: sessionTopics,
     skipCache: skipCache,
     revalidate: revalidate,
     preferredLanguages: preferredLanguages,
@@ -8057,6 +8065,7 @@ class VideosRepository {
     int? until,
     String? cursor,
     String? seedVideoId,
+    String? sessionTopics,
   }) async {
     final effectiveUserPubkey =
         userPubkey ??
@@ -8125,7 +8134,7 @@ class VideosRepository {
         ? null
         : (cursor ?? until?.toString());
     _RecommendationPageKey pageKey(String? pageCursor) => (
-      cacheKey: cacheKey,
+      cacheKey: sessionTopics == null ? cacheKey : '$cacheKey:$sessionTopics',
       cursor: pageCursor,
       limit: limit,
       seed: requestSeed,
@@ -8142,6 +8151,7 @@ class VideosRepository {
       required bool readsRestInBackground,
     }) async {
       final response = await _fetchRecommendationsPage(
+        sessionTopics: sessionTopics,
         pubkey: effectiveUserPubkey,
         limit: requestLimit,
         cursor: pageCursor,
@@ -8232,11 +8242,11 @@ class VideosRepository {
             recommendationCursor != null && !isInvalidCursor,
         seedVideoId: effectiveSeedVideoId,
       );
-      // When a paginated request fails while offline, popular fallback also
-      // comes up empty (with hasMore: false). Rethrow instead of replacing the
-      // still-valid server cursor with end-of-feed so the viewer can retry
-      // once connectivity returns.
-      if (recommendationCursor != null &&
+      // A failed refresh with no fallback would replace the visible feed
+      // and its cursor with an empty page. As with pagination, let callers
+      // retain their last good page and retry when connectivity returns.
+      final refreshing = isFirstPage && (skipCache || revalidate);
+      if ((recommendationCursor != null || refreshing) &&
           !isInvalidCursor &&
           fallback.videos.isEmpty &&
           fallback.hasMore != true) {
@@ -8456,12 +8466,14 @@ class VideosRepository {
     required List<String> preferredLanguages,
     required String? viewerCountry,
     String? seedVideoId,
+    String? sessionTopics,
   }) => _funnelcakeApiClient!.getRecommendations(
     pubkey: pubkey,
     limit: limit,
     cursor: cursor,
     seed: seed,
     seedVideoId: seedVideoId,
+    sessionTopics: sessionTopics,
     preferredLanguages: preferredLanguages,
     viewerCountry: viewerCountry,
   );

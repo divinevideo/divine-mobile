@@ -4,7 +4,12 @@
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, listEquals;
+    show
+        TargetPlatform,
+        ValueListenable,
+        defaultTargetPlatform,
+        kIsWeb,
+        listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -43,17 +48,19 @@ import 'package:openvine/widgets/list_action_buttons.dart';
 import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_sheet.dart';
 import 'package:openvine/widgets/list_owner_action_tile.dart';
+import 'package:openvine/widgets/list_playback_layers.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/rounded_grid_viewport.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
 import 'package:openvine/widgets/series/series_notify_bell_scope.dart';
+import 'package:openvine/widgets/series/series_video_save_sheet.dart';
 import 'package:openvine/widgets/share_list_button.dart';
 import 'package:openvine/widgets/video_feed_item/series_chip.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Owner actions offered by the `...` bottom sheet.
-enum _CuratedListAction { editInfo, delete, report }
+enum _CuratedListAction { editInfo, saveVideo, delete, report }
 
 class CuratedListFeedScreen extends ConsumerStatefulWidget {
   /// Route name for this screen.
@@ -99,10 +106,11 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
   /// The position in the list to start playback at, as a link's `play`
   /// parameter asks; null opens the grid.
   ///
-  /// It is a position in the list, not in the videos that resolved, so it
-  /// waits for that video. The screen stays on the grid rather than playing
-  /// another one when that video, or that position, does not exist, or when
-  /// the list is a series and that video is not one of its episodes.
+  /// It is a position in the list as stored, not in the order shown or in the
+  /// videos that resolved, so it waits for that video. The screen stays on the
+  /// grid rather than playing another one when that video, or that position,
+  /// does not exist, or when the list is a series and that video is not one of
+  /// its episodes.
   final int? initialListIndex;
 
   @override
@@ -120,9 +128,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   bool _isTogglingSubscription = false;
 
-  /// The videos playing while a video is open. Switching video sources during
-  /// playback keeps these up while the next source is loading instead of
-  /// closing and restarting the episode.
+  /// The videos the open player plays. While the next source loads they stay
+  /// up, so switching sources neither restarts the episode nor, once the
+  /// player closes, empties the grid it returns to.
   List<VideoEvent>? _playingVideos;
 
   /// Keeps a discovered list on its navigation-time ids while fullscreen
@@ -131,22 +139,26 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
   /// the grid shows the stored list if there is one.
   bool _pinFrozenSourceWhilePlaying = false;
 
+  /// The video the player moved on to, for the grid behind it to follow.
+  final _revealedVideo = ValueNotifier<VideoEvent?>(null);
+
   /// Live while manage-posts mode is active; each entry into the mode gets a
   /// fresh cubit so the captured service never outlives its auth session.
   CuratedListManagePostsCubit? _manageCubit;
 
   bool get _managing => _manageCubit != null;
 
-  /// The navigation-time ids to read: a series' episodes only, as
-  /// [curatedListVideoEventsProvider] reads for a stored list. Kept per
+  /// The navigation-time ids to read, in the order and with the episode filter
+  /// that [curatedListVideoEventsProvider] applies to a stored list. Kept per
   /// widget, because [videoEventsByIdsProvider] is keyed by the list instance.
   late List<String>? _frozenIdsToLoad = _idsToLoad(widget);
 
   static List<String>? _idsToLoad(CuratedListFeedScreen widget) {
     final ids = widget.videoIds;
     final list = widget.discoveredList;
-    if (ids == null || list == null || !list.isSeries) return ids;
-    return ListVideoOrder.episodeReferencesOf(list, ids);
+    if (ids == null || list == null) return ids;
+    if (list.isSeries) return ListVideoOrder.episodeReferencesOf(list, ids);
+    return list.inPlayOrder(ids);
   }
 
   @override
@@ -163,6 +175,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     if (_manageCubit case final cubit?) {
       _closeManageCubit(cubit);
     }
+    _revealedVideo.dispose();
     super.dispose();
   }
 
@@ -218,12 +231,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         : localList ?? widget.discoveredList;
     final activeVideoId = _activeVideoId;
     final playingVideos = _playingVideos;
-    final keepsPlaying =
-        activeVideoId != null &&
-        playingVideos != null &&
-        !videosAsync.hasValue &&
-        !videosAsync.hasError;
-    final videos = keepsPlaying
+    final keepsPlayingVideos =
+        playingVideos != null && !videosAsync.hasValue && !videosAsync.hasError;
+    final videos = keepsPlayingVideos
         ? playingVideos
         : videosAsync.hasError
         ? null
@@ -242,7 +252,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     final activeVideoIndex = activeVideoId == null
         ? pendingIndex
         : videos?.indexWhere((video) => video.id == activeVideoId);
-    _playingVideos = activeVideoIndex == null ? null : videos;
+    _playingVideos = activeVideoIndex != null || keepsPlayingVideos
+        ? videos
+        : null;
 
     final serviceAsync = ref.watch(curatedListsStateProvider);
     final service = ref.read(curatedListsStateProvider.notifier).service;
@@ -280,10 +292,8 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       isOwnedKnown: serviceAsync.hasValue && !isOwned,
     );
 
-    final PreferredSizeWidget? appBar;
-    if (activeVideoIndex != null) {
-      appBar = null;
-    } else if (_managing) {
+    final PreferredSizeWidget appBar;
+    if (_managing) {
       appBar = DiVineAppBar(
         titleWidget: Text(
           list?.name ?? widget.listName,
@@ -356,69 +366,84 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       if (isShareable) ShareListButton(onPressed: _shareList),
     ];
 
-    final scaffold = Scaffold(
-      // One surface for app bar, hero, and grid — the design renders the
-      // whole list page on bg/surface (the nav token), not the black
-      // screen background.
-      backgroundColor: context.vineColors.nav,
-      appBar: appBar,
-      // A series' own episodes play here without a chip opening it again.
-      body: PlayingListScope(
-        authorPubkey: list?.pubkey ?? widget.authorPubkey,
-        listId: widget.listId,
-        child: SeriesNotifyBellScope(
-          series: series,
-          builder: (seriesFollow) => _ListBody(
-            videosAsync: keepsPlaying ? AsyncData(playingVideos) : videosAsync,
-            activeVideoIndex: activeVideoIndex,
-            manageCubit: _manageCubit,
-            listName: widget.listName,
-            series: series,
-            offersSeriesStart: !isViewersOwn,
-            seriesFollow: seriesFollow,
-            header: _ListHeroHeader(
-              name: list?.name ?? widget.listName,
-              videoCount:
-                  series?.seriesEpisodes.length ??
-                  list?.videoEventIds.length ??
-                  widget.videoIds?.length ??
-                  0,
-              description: list?.description,
-              authorPubkey: isOwned
-                  ? null
-                  : widget.authorPubkey ?? list?.pubkey,
-              isPublic: list?.isPublic,
-              onAuthorTap: _openAuthorProfile,
-              actions: headerButtons,
+    // A series' own episodes play here without a chip opening it again.
+    final page = PlayingListScope(
+      authorPubkey: list?.pubkey ?? widget.authorPubkey,
+      listId: widget.listId,
+      child: SeriesNotifyBellScope(
+        series: series,
+        builder: (seriesFollow) => ListPlaybackLayers(
+          list: Scaffold(
+            // One surface for app bar, hero, and grid — the design renders the
+            // whole list page on bg/surface (the nav token), not the black
+            // screen background.
+            backgroundColor: context.vineColors.nav,
+            appBar: appBar,
+            body: _ListBody(
+              videosAsync: keepsPlayingVideos
+                  ? AsyncData(playingVideos)
+                  : videosAsync,
+              manageCubit: _manageCubit,
+              series: series,
+              header: _ListHeroHeader(
+                name: list?.name ?? widget.listName,
+                videoCount:
+                    series?.seriesEpisodes.length ??
+                    list?.videoEventIds.length ??
+                    widget.videoIds?.length ??
+                    0,
+                description: list?.description,
+                authorPubkey: isOwned
+                    ? null
+                    : widget.authorPubkey ?? list?.pubkey,
+                isPublic: list?.isPublic,
+                onAuthorTap: _openAuthorProfile,
+                actions: headerButtons,
+              ),
+              revealedVideo: _revealedVideo,
+              onVideoTap: (videoList, index) {
+                final selected = videoList[index];
+                Log.info(
+                  'Tapped video in curated list: ${selected.id}',
+                  category: LogCategory.ui,
+                );
+                setState(() {
+                  // A relay can insert a video before the next frame opens playback.
+                  _activeVideoId = selected.id;
+                  _pendingListIndex = null;
+                });
+              },
+              onRefresh: _refreshListVideos,
             ),
-            onExitVideoMode: _exitVideoMode,
-            onVideoTap: (videoList, index) {
-              final selected = videoList[index];
-              Log.info(
-                'Tapped video in curated list: ${selected.id}',
-                category: LogCategory.ui,
-              );
-              setState(() {
-                // A relay can insert a video before the next frame opens playback.
-                _activeVideoId = selected.id;
-                _pendingListIndex = null;
-              });
-            },
-            onRefresh: _refreshListVideos,
+            bottomNavigationBar: _manageCubit == null
+                ? null
+                : _ManageBar(
+                    cubit: _manageCubit!,
+                    onAddEpisodes: canAddEpisodes ? _addEpisodes : null,
+                  ),
           ),
+          player: activeVideoIndex == null || videos == null
+              ? null
+              : Scaffold(
+                  backgroundColor: context.vineColors.nav,
+                  body: _ListPlayback(
+                    videos: videos,
+                    activeVideoIndex: activeVideoIndex,
+                    listName: widget.listName,
+                    series: series,
+                    offersSeriesStart: !isViewersOwn,
+                    seriesFollow: seriesFollow,
+                    onExit: _exitVideoMode,
+                    onVideoShown: (video) => _revealedVideo.value = video,
+                  ),
+                ),
         ),
       ),
-      bottomNavigationBar: _manageCubit == null
-          ? null
-          : _ManageBar(
-              cubit: _manageCubit!,
-              onAddEpisodes: canAddEpisodes ? _addEpisodes : null,
-            ),
     );
 
     final cubit = _manageCubit;
     if (cubit == null) {
-      return scaffold;
+      return page;
     }
 
     return PopScope(
@@ -438,7 +463,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
                 (current.status == CuratedListManagePostsStatus.success ||
                     current.status == CuratedListManagePostsStatus.failure),
             listener: _onRemovalFinished,
-            child: scaffold,
+            child: page,
           ),
     );
   }
@@ -446,18 +471,16 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
   /// The video waiting to open, or null when none is or the list has no such
   /// position.
   ///
-  /// The position counts in the list that was opened, whatever order or videos
-  /// the stored one has. The stored list decides only when it may know better:
-  /// nothing was opened, or that list is older and too short.
+  /// The position counts in the order the list is stored in, not the one it
+  /// shows, and in the list that was opened, whatever the stored one has. The
+  /// stored list decides only when it may know better: nothing was opened, or
+  /// that list is older and too short.
   String? _requestedReference({required bool canUseStoredPosition}) {
     final position = _pendingListIndex;
     if (_activeVideoId != null || position == null || position < 0) return null;
     final opened = widget.videoIds?.elementAtOrNull(position);
     if (opened != null || !canUseStoredPosition) return opened;
-    return ref
-        .watch(curatedListVideosProvider(_cacheListId))
-        .value
-        ?.elementAtOrNull(position);
+    return _localList()?.videoEventIds.elementAtOrNull(position);
   }
 
   bool _openedNewerRevisionThan(CuratedList? localList) {
@@ -471,6 +494,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
   }
 
   void _exitVideoMode() {
+    _revealedVideo.value = null;
     setState(() {
       _activeVideoId = null;
       _pendingListIndex = null;
@@ -739,6 +763,11 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       ?.getListById(_cacheListId);
 
   Future<void> _showOwnerActions() async {
+    final list = _localList();
+    final isSeries = list?.isSeries ?? false;
+    // One episode is a single video, which its own share menu saves. The web
+    // has neither the renderer nor a gallery.
+    final canSaveVideo = isSeries && !kIsWeb && list!.seriesEpisodes.length > 1;
     final action = await VineBottomSheet.show<_CuratedListAction>(
       context: context,
       expanded: false,
@@ -746,15 +775,22 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       children: [
         ListOwnerActionTile(
           identifier: 'list_edit_info_option',
-          label: (_localList()?.isSeries ?? false)
+          label: isSeries
               ? context.l10n.seriesEditInfoAction
               : context.l10n.listEditInfoAction,
           icon: DivineIconName.info,
           action: _CuratedListAction.editInfo,
         ),
+        if (canSaveVideo)
+          ListOwnerActionTile(
+            identifier: 'series_save_as_one_video_option',
+            label: context.l10n.seriesSaveVideoAction,
+            icon: DivineIconName.downloadSimple,
+            action: _CuratedListAction.saveVideo,
+          ),
         ListOwnerActionTile(
           identifier: 'list_delete_option',
-          label: (_localList()?.isSeries ?? false)
+          label: isSeries
               ? context.l10n.seriesDeleteAction
               : context.l10n.listDeleteAction,
           icon: DivineIconName.trash,
@@ -770,6 +806,12 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     switch (action) {
       case _CuratedListAction.editInfo:
         await _editList();
+      case _CuratedListAction.saveVideo:
+        await showSeriesVideoSaveSheet(
+          context,
+          series: list!,
+          listId: _cacheListId,
+        );
       case _CuratedListAction.delete:
         await _confirmDeleteList();
       case _CuratedListAction.report:
@@ -977,8 +1019,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
   }
 }
 
-/// The list page below the app bar: the grid with the hero header, or
-/// fullscreen playback once a video is tapped.
+/// The list page below the app bar: the grid with the hero header.
 ///
 /// The header stays mounted whatever state the videos are in, so Follow and
 /// Share remain usable while they load or after they fail; only the area
@@ -986,38 +1027,25 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 class _ListBody extends ConsumerWidget {
   const _ListBody({
     required this.videosAsync,
-    required this.activeVideoIndex,
     required this.manageCubit,
-    required this.listName,
     required this.series,
-    required this.offersSeriesStart,
-    required this.seriesFollow,
     required this.header,
-    required this.onExitVideoMode,
+    required this.revealedVideo,
     required this.onVideoTap,
     required this.onRefresh,
   });
 
   final AsyncValue<List<VideoEvent>> videosAsync;
-  final int? activeVideoIndex;
   final CuratedListManagePostsCubit? manageCubit;
-  final String listName;
 
   /// The list when it is a series, so its tiles show their episode numbers;
   /// null for any other list.
   final CuratedList? series;
 
-  /// Whether the player may offer to start [series] from its first episode:
-  /// not on the viewer's own series, whose earlier episodes they need not
-  /// have watched on this device.
-  final bool offersSeriesStart;
-
-  /// Following [series] from its episode strip, or null where the viewer
-  /// cannot follow it.
-  final SeriesFollowControl? seriesFollow;
-
   final Widget header;
-  final VoidCallback onExitVideoMode;
+
+  /// See [ComposableVideoGrid.revealedVideo].
+  final ValueListenable<VideoEvent?> revealedVideo;
   final void Function(List<VideoEvent> videoList, int index) onVideoTap;
   final VoidCallback onRefresh;
 
@@ -1034,89 +1062,6 @@ class _ListBody extends ConsumerWidget {
             PageLoadObserver.screenNameOf(context),
             dataMetrics: {'video_count': videos.length},
           );
-    }
-
-    final activeVideoIndex = this.activeVideoIndex;
-    if (activeVideoIndex != null && videos != null) {
-      final series = this.series;
-      final playsSeries =
-          series != null &&
-          ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer));
-      if (!playsSeries) {
-        return ListVideoPlayerMode(
-          videos: videos,
-          activeIndex: activeVideoIndex,
-          listName: listName,
-          onExit: onExitVideoMode,
-          unavailableMessage: context.l10n.curatedListVideoNotAvailable,
-          trafficSource: ViewTrafficSource.search,
-          followListUpdates: true,
-        );
-      }
-      // Only the series player reads these, so any other list does not
-      // rebuild its player when they change.
-      final communityWarningsEnabled = ref.watch(
-        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
-      );
-      final communityLabels = communityWarningsEnabled
-          ? ref.watch(communityContentLabelServiceProvider)
-          : null;
-      ref.watch(contentFilterVersionProvider);
-      final contentFilter = ref.watch(contentFilterServiceProvider);
-      final reactionsEnabled = context.select<FeedReactionsCubit?, bool>(
-        (cubit) => cubit?.state ?? false,
-      );
-      final videosRepository = ref.watch(videosRepositoryProvider);
-      final brokenVideos = ref.watch(brokenVideoTrackerProvider);
-      bool isEpisodeUnavailable(VideoEvent video) =>
-          videosRepository.isVideoKnownDeleted(video) ||
-          videosRepository.isBlockedOrSourceHidden(video) ||
-          (brokenVideos.value?.isVideoBroken(video.id) ?? false);
-      // Windows reports only global time for playlists, which cannot position
-      // captions within an episode. Single-clip playback has a local clock.
-      final needsWindowsCaptionTiming =
-          defaultTargetPlatform == TargetPlatform.windows &&
-          videos.length > 1 &&
-          videos.any((video) => video.hasSubtitles);
-      return ListVideoPlayerMode(
-        videos: videos,
-        activeIndex: activeVideoIndex,
-        listName: listName,
-        onExit: onExitVideoMode,
-        unavailableMessage: context.l10n.curatedListVideoNotAvailable,
-        trafficSource: ViewTrafficSource.search,
-        followListUpdates: true,
-        series: series,
-        lastSeenAt: ref.watch(seenVideosServiceProvider).lastSeenAt,
-        startNudges: offersSeriesStart
-            ? ref.watch(seriesStartNudgesProvider)
-            : null,
-        seriesFollow: seriesFollow,
-        isThumbnailWarned: (video) =>
-            video.warnLabels.isNotEmpty ||
-            (communityLabels != null &&
-                communityLabels.warnLabelsFor(video).isNotEmpty) ||
-            contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
-                ContentFilterPreference.show,
-        // The web player holds only one clip, and Linux cannot trim to
-        // common track ends. Keep the feed's per-episode lookup while
-        // any community warning result is missing or expired.
-        continuousPlaybackEnabled:
-            hasNativeVideoPlayer &&
-            !reactionsEnabled &&
-            !needsWindowsCaptionTiming &&
-            !brokenVideos.isLoading &&
-            !videos.any(isEpisodeUnavailable) &&
-            ref.watch(
-              isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
-            ),
-        isEpisodeUnavailable: isEpisodeUnavailable,
-        communityWarningValidity: communityLabels == null
-            ? null
-            : (video) => communityLabels.hasCompleteResultFor(video)
-                  ? communityLabels.remainingValidity(video)
-                  : null,
-      );
     }
 
     final episodeNumberOf = series == null ? null : _episodeNumberOf;
@@ -1168,6 +1113,7 @@ class _ListBody extends ConsumerWidget {
         topOuterRadius: VineTheme.shellInnerCornerRadius,
         backgroundColor: context.vineColors.surfaceContainerHigh,
         headerSlivers: [SliverToBoxAdapter(child: header)],
+        revealedVideo: revealedVideo,
         episodeNumberOf: episodeNumberOf,
         onVideoTap: (videoList, index, _) => onVideoTap(videoList, index),
         onRefresh: () async => onRefresh(),
@@ -1192,6 +1138,128 @@ class _ListBody extends ConsumerWidget {
     return series == null
         ? null
         : ListVideoOrder.episodeNumberOf(series, video);
+  }
+}
+
+/// Fullscreen playback of the list, from the video tapped in its grid or the
+/// one a link's position names.
+class _ListPlayback extends ConsumerWidget {
+  const _ListPlayback({
+    required this.videos,
+    required this.activeVideoIndex,
+    required this.listName,
+    required this.series,
+    required this.offersSeriesStart,
+    required this.seriesFollow,
+    required this.onExit,
+    required this.onVideoShown,
+  });
+
+  final List<VideoEvent> videos;
+  final int activeVideoIndex;
+  final String listName;
+
+  /// The list when it is a series, which has a player of its own while
+  /// [FeatureFlag.seriesPlayer] is on; null for any other list.
+  final CuratedList? series;
+
+  /// Whether the player may offer to start [series] from its first episode:
+  /// not on the viewer's own series, whose earlier episodes they need not
+  /// have watched on this device.
+  final bool offersSeriesStart;
+
+  /// Following [series] from its episode strip, or null where the viewer
+  /// cannot follow it.
+  final SeriesFollowControl? seriesFollow;
+
+  final VoidCallback onExit;
+
+  /// See [ListVideoPlayerMode.onVideoShown].
+  final ValueChanged<VideoEvent> onVideoShown;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final series = this.series;
+    final playsSeries =
+        series != null &&
+        ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer));
+    if (!playsSeries) {
+      return ListVideoPlayerMode(
+        videos: videos,
+        activeIndex: activeVideoIndex,
+        listName: listName,
+        onExit: onExit,
+        onVideoShown: onVideoShown,
+        unavailableMessage: context.l10n.curatedListVideoNotAvailable,
+        trafficSource: ViewTrafficSource.search,
+        followListUpdates: true,
+      );
+    }
+    // Only the series player reads these, so any other list does not
+    // rebuild its player when they change.
+    final communityWarningsEnabled = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+    );
+    final communityLabels = communityWarningsEnabled
+        ? ref.watch(communityContentLabelServiceProvider)
+        : null;
+    ref.watch(contentFilterVersionProvider);
+    final contentFilter = ref.watch(contentFilterServiceProvider);
+    final reactionsEnabled = context.select<FeedReactionsCubit?, bool>(
+      (cubit) => cubit?.state ?? false,
+    );
+    final videosRepository = ref.watch(videosRepositoryProvider);
+    final brokenVideos = ref.watch(brokenVideoTrackerProvider);
+    bool isEpisodeUnavailable(VideoEvent video) =>
+        videosRepository.isVideoKnownDeleted(video) ||
+        videosRepository.isBlockedOrSourceHidden(video) ||
+        (brokenVideos.value?.isVideoBroken(video.id) ?? false);
+    // Windows reports only global time for playlists, which cannot position
+    // captions within an episode. Single-clip playback has a local clock.
+    final needsWindowsCaptionTiming =
+        defaultTargetPlatform == TargetPlatform.windows &&
+        videos.length > 1 &&
+        videos.any((video) => video.hasSubtitles);
+    return ListVideoPlayerMode(
+      videos: videos,
+      activeIndex: activeVideoIndex,
+      listName: listName,
+      onExit: onExit,
+      onVideoShown: onVideoShown,
+      unavailableMessage: context.l10n.curatedListVideoNotAvailable,
+      trafficSource: ViewTrafficSource.search,
+      followListUpdates: true,
+      series: series,
+      lastSeenAt: ref.watch(seenVideosServiceProvider).lastSeenAt,
+      startNudges: offersSeriesStart
+          ? ref.watch(seriesStartNudgesProvider)
+          : null,
+      seriesFollow: seriesFollow,
+      isThumbnailWarned: (video) =>
+          video.warnLabels.isNotEmpty ||
+          (communityLabels != null &&
+              communityLabels.warnLabelsFor(video).isNotEmpty) ||
+          contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
+              ContentFilterPreference.show,
+      // The web player holds only one clip, and Linux cannot trim to
+      // common track ends. Keep the feed's per-episode lookup while
+      // any community warning result is missing or expired.
+      continuousPlaybackEnabled:
+          hasNativeVideoPlayer &&
+          !reactionsEnabled &&
+          !needsWindowsCaptionTiming &&
+          !brokenVideos.isLoading &&
+          !videos.any(isEpisodeUnavailable) &&
+          ref.watch(
+            isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
+          ),
+      isEpisodeUnavailable: isEpisodeUnavailable,
+      communityWarningValidity: communityLabels == null
+          ? null
+          : (video) => communityLabels.hasCompleteResultFor(video)
+                ? communityLabels.remainingValidity(video)
+                : null,
+    );
   }
 }
 

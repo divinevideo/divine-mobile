@@ -88,7 +88,56 @@ void main() {
       return MockGoRouterProvider(goRouter: goRouter, child: scoped);
     }
 
+    const bottomInset = 34.0;
+    void useCompactViewport(WidgetTester tester) {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.padding = const FakeViewPadding(bottom: bottomInset);
+      tester.view.viewPadding = const FakeViewPadding(bottom: bottomInset);
+      addTearDown(tester.view.reset);
+    }
+
     group('presentation', () {
+      for (final action in [
+        ProfileActionType.completeProfile,
+        ProfileActionType.addEmail,
+        ProfileActionType.secureAccount,
+        ProfileActionType.recoverAccount,
+        ProfileActionType.accountRestricted,
+      ]) {
+        testWidgets(
+          '${action.name} keeps Maybe Later in reach on a small screen',
+          (tester) async {
+            useCompactViewport(tester);
+            final dismissed = <ProfileActionType>[];
+            await tester.pumpWidget(
+              buildApp(
+                actions: [action],
+                onMaybeLater: dismissed.add,
+                textScaler: const TextScaler.linear(2),
+              ),
+            );
+            await tester.tap(find.text('Open'));
+            await tester.pumpAndSettle();
+
+            final button = find.widgetWithText(
+              DivineButton,
+              lookupAppLocalizations(const Locale('en')).profileMaybeLaterLabel,
+            );
+            expect(
+              tester.getRect(button).bottom,
+              lessThanOrEqualTo(568 - bottomInset),
+            );
+            expect(button.hitTestable(), findsOneWidget);
+
+            await tester.tap(button);
+            await tester.pumpAndSettle();
+            expect(dismissed, [action]);
+            expect(find.byType(ProfileActionsSheetContent), findsNothing);
+          },
+        );
+      }
+
       testWidgets('opens on the root navigator, above the tab shell', (
         tester,
       ) async {
@@ -178,6 +227,42 @@ void main() {
           route: const ChangeEmailRouteData().location,
         ),
       ];
+
+      testWidgets('can still scroll to the primary action with large text', (
+        tester,
+      ) async {
+        useCompactViewport(tester);
+        await tester.pumpWidget(
+          buildApp(
+            actions: [ProfileActionType.completeProfile],
+            goRouter: goRouter,
+            textScaler: const TextScaler.linear(2),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        final primary = find.widgetWithText(
+          DivineButton,
+          l10n.profileCompletePrimaryButton,
+        );
+        final later = find.widgetWithText(
+          DivineButton,
+          l10n.profileMaybeLaterLabel,
+        );
+        final footer = tester.getRect(later);
+        expect(later.hitTestable(), findsOneWidget);
+        await tester.ensureVisible(primary);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(later), footer);
+        expect(tester.getRect(primary).bottom, lessThanOrEqualTo(footer.top));
+        await tester.tap(primary);
+        await tester.pumpAndSettle();
+
+        verify(() => goRouter.push<void>(ProfileSetupScreen.setupPath))
+            .called(1);
+        expect(find.byType(ProfileActionsSheetContent), findsNothing);
+      });
 
       for (final destination in destinations) {
         testWidgets('${destination.action.name} closes the sheet and opens '
@@ -664,12 +749,7 @@ void main() {
         'keeps Maybe Later visible above the bottom inset on a compact '
         'viewport with scaled text',
         (tester) async {
-          const bottomInset = 34.0;
-          tester.view.physicalSize = const Size(320, 568);
-          tester.view.devicePixelRatio = 1.0;
-          tester.view.padding = const FakeViewPadding(bottom: bottomInset);
-          tester.view.viewPadding = const FakeViewPadding(bottom: bottomInset);
-          addTearDown(tester.view.reset);
+          useCompactViewport(tester);
 
           final dismissed = <ProfileActionType>[];
           await tester.pumpWidget(

@@ -24,6 +24,15 @@ if [ -n "${FAKE_GH_LOG:-}" ]; then
 fi
 
 case "$*" in
+  *"/compare/"*)
+    if [ "${FAKE_COMPARE_FAIL:-0}" = "1" ]; then
+      echo "simulated compare api error" >&2
+      exit 1
+    fi
+    if [ -n "${FAKE_CHANGED_FILES:-}" ]; then
+      printf '%s\n' "$FAKE_CHANGED_FILES"
+    fi
+    ;;
   *"/files"*)
     if [ "${FAKE_FILES_FAIL:-0}" = "1" ]; then
       echo "simulated files api error" >&2
@@ -81,7 +90,22 @@ class DesktopCiWorkflowContractTest(unittest.TestCase):
         self.assertEqual(push["branches"], ["main"])
         self.assertIn("mobile/**", push["paths"])
         self.assertIn(".github/workflows/desktop_ci.yaml", push["paths"])
+        for script in ("install_apt_packages.sh", "use_ubuntu_archive_mirror.py"):
+            self.assertIn(f".github/scripts/{script}", pr["paths"])
+            self.assertIn(f".github/scripts/{script}", push["paths"])
         self.assertIn("workflow_dispatch", triggers)
+        self.assertEqual(triggers["schedule"], [{"cron": "47 7 * * *"}])
+        self.assertEqual(
+            wf["concurrency"],
+            {
+                "group": (
+                    "${{ github.workflow }}-${{ github.event_name }}"
+                    "-${{ github.ref }}-"
+                    "${{ github.event_name == 'push' && github.sha || '' }}"
+                ),
+                "cancel-in-progress": True,
+            },
+        )
 
         scope_job = wf["jobs"]["scope"]
         self.assertEqual(scope_job["runs-on"], "ubuntu-24.04")
@@ -91,6 +115,17 @@ class DesktopCiWorkflowContractTest(unittest.TestCase):
         )
         self.assertIn("run_macos_windows", scope_job["outputs"])
         self.assertIn("matrix", scope_job["outputs"])
+        (detect_step,) = [
+            step for step in scope_job["steps"] if step.get("id") == "scope"
+        ]
+        self.assertEqual(
+            detect_step["env"]["PUSH_BEFORE_SHA"],
+            "${{ github.event.before }}",
+        )
+        self.assertEqual(
+            detect_step["env"]["PUSH_AFTER_SHA"],
+            "${{ github.sha }}",
+        )
 
         build_job = wf["jobs"]["build"]
         self.assertEqual(build_job["needs"], "scope")
@@ -120,11 +155,14 @@ class DesktopCiScopeDetectorTest(unittest.TestCase):
         event: str,
         pr_number: str = "12491",
         pr_has_label: str = "false",
+        push_before_sha: str = "1111111111111111111111111111111111111111",
+        push_after_sha: str = "2222222222222222222222222222222222222222",
         changed_files: list[str] | None = None,
         changed_total: str | int | None = None,
         api_has_label: str = "false",
         meta_fail: bool = False,
         files_fail: bool = False,
+        compare_fail: bool = False,
     ):
         output_file = self.sandbox / "github-output"
         if output_file.exists():
@@ -144,12 +182,15 @@ class DesktopCiScopeDetectorTest(unittest.TestCase):
                 "GITHUB_OUTPUT": str(output_file),
                 "PR_NUMBER": pr_number,
                 "PR_HAS_DESKTOP_LABEL": pr_has_label,
+                "PUSH_BEFORE_SHA": push_before_sha,
+                "PUSH_AFTER_SHA": push_after_sha,
                 "FAKE_GH_LOG": str(gh_log),
                 "FAKE_CHANGED_FILES": "\n".join(files),
                 "FAKE_CHANGED_TOTAL": str(total),
                 "FAKE_API_HAS_LABEL": api_has_label,
                 "FAKE_META_FAIL": "1" if meta_fail else "0",
                 "FAKE_FILES_FAIL": "1" if files_fail else "0",
+                "FAKE_COMPARE_FAIL": "1" if compare_fail else "0",
             }
         )
         proc = subprocess.run(
@@ -171,13 +212,42 @@ class DesktopCiScopeDetectorTest(unittest.TestCase):
         )
         return outputs["run_macos_windows"], platforms, gh_calls, proc.stdout
 
-    def test_push_and_workflow_dispatch_always_run_full_matrix(self):
-        for event in ("push", "workflow_dispatch"):
+    def test_schedule_and_workflow_dispatch_always_run_full_matrix(self):
+        for event in ("schedule", "workflow_dispatch"):
             with self.subTest(event=event):
                 run_mw, platforms, gh_calls, _ = self._run(event=event)
                 self.assertEqual(run_mw, "true")
                 self.assertEqual(platforms, ["linux", "windows", "macos"])
                 self.assertEqual(gh_calls, [])
+
+    def test_non_desktop_push_runs_linux_only(self):
+        run_mw, platforms, gh_calls, _ = self._run(
+            event="push",
+            changed_files=[
+                "mobile/lib/screens/feed/feed_screen.dart\t",
+                "mobile/test/screens/feed/feed_screen_test.dart\t",
+                "mobile/android/app/build.gradle.kts\t",
+                "mobile/ios/Runner/Info.plist\t",
+            ],
+        )
+        self.assertEqual(run_mw, "false")
+        self.assertEqual(platforms, ["linux"])
+        self.assertEqual(len(gh_calls), 1)
+        self.assertIn("/compare/", gh_calls[0])
+
+    def test_desktop_push_and_rename_run_full_matrix(self):
+        for label, files in (
+            ("direct_desktop_path", ["mobile/macos/Runner/Info.plist\t"]),
+            ("renamed_desktop_path", ["docs/archived.txt\tmobile/windows/runner/main.cpp"]),
+        ):
+            with self.subTest(case=label):
+                run_mw, platforms, gh_calls, _ = self._run(
+                    event="push",
+                    changed_files=files,
+                )
+                self.assertEqual(run_mw, "true")
+                self.assertEqual(platforms, ["linux", "windows", "macos"])
+                self.assertEqual(len(gh_calls), 1)
 
     def test_pr_with_ci_desktop_label_runs_full_matrix(self):
         run_mw, platforms, gh_calls, _ = self._run(
@@ -305,6 +375,37 @@ class DesktopCiScopeDetectorTest(unittest.TestCase):
                 },
             ),
             ("unknown_event", {"event": "merge_group"}),
+            (
+                "push_missing_before_sha",
+                {"event": "push", "push_before_sha": "", "changed_files": ["mobile/lib/a.dart\t"]},
+            ),
+            (
+                "push_zero_before_sha",
+                {
+                    "event": "push",
+                    "push_before_sha": "0" * 40,
+                    "changed_files": ["mobile/lib/a.dart\t"],
+                },
+            ),
+            (
+                "push_missing_after_sha",
+                {"event": "push", "push_after_sha": "", "changed_files": ["mobile/lib/a.dart\t"]},
+            ),
+            (
+                "push_compare_api_failure",
+                {"event": "push", "compare_fail": True, "changed_files": ["mobile/lib/a.dart\t"]},
+            ),
+            (
+                "push_zero_changed_files",
+                {"event": "push", "changed_files": []},
+            ),
+            (
+                "push_at_300_file_cap",
+                {
+                    "event": "push",
+                    "changed_files": [f"mobile/lib/f{i}.dart\t" for i in range(300)],
+                },
+            ),
         ]
         for label, kwargs in cases:
             with self.subTest(case=label):

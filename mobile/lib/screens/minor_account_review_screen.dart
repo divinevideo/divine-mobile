@@ -363,6 +363,7 @@ class _LoadedView extends ConsumerWidget {
           _AppealSupportButton(
             key: const ValueKey('appealSupport'),
             path: appealPath,
+            caseId: caseId,
             openSupportMessages: openSupportMessages,
             composeEmail: composeEmail,
           ),
@@ -546,11 +547,15 @@ Future<void> _openExternalPage(
 /// contact, not the child.
 class _AppealSupportButton extends StatelessWidget {
   const _AppealSupportButton({
+    required this.caseId,
     this.path,
     this.openSupportMessages,
     this.composeEmail,
     super.key,
   });
+
+  /// The same reference shown on the review screen, when available.
+  final String? caseId;
 
   /// The screen the appeal opens, or null to open private support.
   final String? path;
@@ -569,7 +574,15 @@ class _AppealSupportButton extends StatelessWidget {
         ),
       );
     }
+    final l10n = context.l10n;
+    final reference = caseId?.trim();
     return SupportContactAction(
+      emailSubject: l10n.supportAppealEmailSubject,
+      emailBody: [
+        if (reference != null && reference.isNotEmpty)
+          l10n.minorAccountReviewCaseId(reference),
+        l10n.supportAppealEmailBody,
+      ].join('\n\n'),
       openSupportMessages: openSupportMessages,
       composeEmail: composeEmail,
       builder: (context, isOpening, openSupport) =>

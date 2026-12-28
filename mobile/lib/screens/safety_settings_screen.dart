@@ -43,6 +43,7 @@ class SafetySettingsScreen extends ConsumerWidget {
     final divineHostFilterService = ref.watch(divineHostFilterServiceProvider);
     final moderationLabelService = ref.watch(moderationLabelServiceProvider);
     final followRepository = ref.watch(followRepositoryProvider);
+    final claimantRules = ref.watch(badgeClaimantRulesProvider);
     final contentBlocklistRepository = ref.watch(
       contentBlocklistRepositoryProvider,
     );
@@ -64,6 +65,7 @@ class SafetySettingsScreen extends ConsumerWidget {
         provenanceFilterService,
         moderationLabelService,
         followRepository,
+        claimantRules,
         contentBlocklistRepository,
         isAdultContentLocked,
         dmVideoBlurPreferenceService,
@@ -77,6 +79,7 @@ class SafetySettingsScreen extends ConsumerWidget {
           provenanceFilterService: provenanceFilterService,
           moderationLabelService: moderationLabelService,
           followRepository: followRepository,
+          claimantRules: claimantRules,
           contentBlocklistRepository: contentBlocklistRepository,
           isAdultContentLocked: isAdultContentLocked,
           dmVideoBlurPreferenceService: dmVideoBlurPreferenceService,
@@ -157,6 +160,7 @@ class SafetySettingsView extends StatelessWidget {
                         context.l10n.safetySettingsBlockedUsers,
                       ),
                     ),
+                    const _BadgeRuleSection(),
                     const _BlockedUsersSection(),
                   ],
                 );
@@ -536,6 +540,76 @@ class _AddLabelerSheetState extends State<_AddLabelerSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BadgeRuleSection extends StatelessWidget {
+  const _BadgeRuleSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final rules = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.badgeRules,
+    );
+    if (rules.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        Text(
+          context.l10n.badgeAutoBlockTitle,
+          style: VineTheme.titleMediumFont(color: context.vineColors.onSurface),
+        ),
+        Text(
+          context.l10n.badgeAutoBlockHelp,
+          style: VineTheme.bodyMediumFont(
+            color: context.vineColors.onSurfaceVariant,
+          ),
+        ),
+        for (final badge in rules)
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: .start,
+                  children: [
+                    Text(
+                      badge.identifier,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      NostrKeyUtils.npubOrHex(badge.pubkey),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VineTheme.bodySmallFont(
+                        color: context.vineColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              DivineButton(
+                label: context.l10n.badgesActionRemove,
+                type: .secondary,
+                size: .small,
+                onPressed: () async {
+                  final stopped = await context
+                      .read<SafetySettingsCubit>()
+                      .stopBadgeRule(badge);
+                  if (!stopped && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      DivineSnackbarContainer.snackBar(
+                        context.l10n.commonSomethingWentWrong,
+                        error: true,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+      ],
     );
   }
 }

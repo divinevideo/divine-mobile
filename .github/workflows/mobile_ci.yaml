@@ -235,8 +235,15 @@ jobs:
       - name: 🛡️ Run guards
         run: bash scripts/ci/run_guards.sh --native "${{ needs.changes.outputs.native }}"
 
-  format:
-    name: Format
+  static-checks:
+    name: Static Checks
+    # Runs VGV tag checks, dart format, and flutter analyze on one VM (one
+    # checkout and one `flutter pub get` instead of four separate runners).
+    # The native jobs below start only once this passes, so a PR that fails
+    # format or analyze does not pay for a 35-minute macOS build. The Dart test
+    # shards and goldens are deliberately not gated: they are the critical path
+    # of most runs, and waiting ~2.5 minutes for Analyze would add that to
+    # every merge.
     needs: changes
     if: ${{ needs.changes.outputs.app == 'true' }}
     runs-on: ubuntu-24.04
@@ -245,6 +252,62 @@ jobs:
         working-directory: mobile/
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: 🏷️ Verify skip_very_good_optimization tag count does not increase
+        # Guards #3137. The tag set drifts silently: a feature PR can add a
+        # new `@Tags(['skip_very_good_optimization'])` opt-out without anyone
+        # noticing, growing the CI debt. This step fails the PR when the
+        # count exceeds `test/vgv_tag_baseline.txt`. Decreases are always
+        # allowed; untag PRs may (but don't have to) lower the baseline to
+        # ratchet progress — lowering makes the gate tighter for future PRs.
+        run: |
+          baseline=$(cat test/vgv_tag_baseline.txt | tr -d '[:space:]')
+          current=$(grep -rln "skip_very_good_optimization" test | wc -l | tr -d '[:space:]')
+          if [ "$current" -gt "$baseline" ]; then
+            echo "❌ VGV tag count increased: baseline=$baseline, current=$current"
+            echo ""
+            echo "A new '@Tags([\"skip_very_good_optimization\"])' was added."
+            echo "Either:"
+            echo "  (a) fix the underlying test-isolation issue so the file"
+            echo "      passes under the VGV optimizer without the tag, or"
+            echo "  (b) if the tag is genuinely permanent (e.g. the file uses"
+            echo "      IntegrationTestWidgetsFlutterBinding), add an inline"
+            echo "      '// Permanent: <reason>' comment next to the tag AND"
+            echo "      update mobile/test/vgv_tag_baseline.txt to $current."
+            exit 1
+          fi
+          echo "✅ VGV tag count OK: current=$current, baseline=$baseline"
+      - name: 🏷️ Verify no integration-only file-level @Tags
+        # Guards the #5340 regression class (#5738). The generated
+        # .test_optimizer.dart drops file-level @Tags, so
+        # `--exclude-tags integration` CANNOT exclude a bundled file — an
+        # 'integration'-only file tag is a dead letter that silently runs
+        # inside the merged CI suite. A file-level integration tag is only
+        # meaningful together with skip_very_good_optimization (run as a
+        # separate suite, which -x integration then excludes).
+        # Matching is whitespace-normalized so a dart-format-wrapped
+        # multi-line @Tags([...]) cannot slip past as a false negative.
+        run: |
+          violations=""
+          while IFS= read -r f; do
+            flat=$(tr -d '[:space:]' < "$f")
+            if grep -qE "@Tags\(\[[^]]*['\"]integration['\"]" <<<"$flat" \
+              && ! grep -qE "@Tags\(\[[^]]*['\"]skip_very_good_optimization['\"]" <<<"$flat"; then
+              violations="$violations  $f"$'\n'
+            fi
+          done < <(grep -rl "@Tags(" test --include='*.dart' || true)
+          if [ -n "$violations" ]; then
+            echo "❌ File-level @Tags(['integration']) without skip_very_good_optimization:"
+            printf '%s' "$violations"
+            echo ""
+            echo "File-level @Tags are dropped inside the merged VGV bundle, so these"
+            echo "files RUN in CI despite --exclude-tags integration. Either:"
+            echo "  (a) remove the dead-letter 'integration' tag, or"
+            echo "  (b) add 'skip_very_good_optimization' to the same @Tags annotation"
+            echo "      (with a '// Permanent: <reason>' comment) and bump"
+            echo "      mobile/test/vgv_tag_baseline.txt."
+            exit 1
+          fi
+          echo "✅ No integration-only file-level @Tags"
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -259,53 +322,8 @@ jobs:
         run: flutter pub get
       - name: ✨ Check formatting
         run: dart format --output=none --set-exit-if-changed lib test integration_test tools
-  analyze:
-    name: Analyze
-    needs: changes
-    if: ${{ needs.changes.outputs.app == 'true' }}
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: mobile/
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - name: 🐦 Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.50.3"
-          channel: "stable"
-          cache: true
-      - name: 📦 Install dependencies
-        run: flutter pub get
       - name: 🕵️ Analyze code
         run: flutter analyze lib test integration_test tools
-  static-checks:
-    name: Static Checks
-    # One verdict over the cheap static jobs, so the native jobs below, which
-    # cost the most, start only once the change formats and analyzes. A macOS
-    # minute costs ten Linux minutes, and a PR that fails analyze used to pay
-    # for a 35-minute iOS build anyway. The Dart test shards and goldens are
-    # deliberately not gated: they are the critical path of most runs, and
-    # waiting about three minutes for Analyze would add that to every merge.
-    needs: [changes, format, analyze, vgv-tag-gate]
-    if: ${{ !cancelled() && needs.changes.outputs.app == 'true' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Verify static checks
-        env:
-          FORMAT_RESULT: ${{ needs.format.result }}
-          ANALYZE_RESULT: ${{ needs.analyze.result }}
-          VGV_TAG_GATE_RESULT: ${{ needs.vgv-tag-gate.result }}
-        run: |
-          echo "format: ${FORMAT_RESULT}"
-          echo "analyze: ${ANALYZE_RESULT}"
-          echo "vgv-tag-gate: ${VGV_TAG_GATE_RESULT}"
-          for result in "${FORMAT_RESULT}" "${ANALYZE_RESULT}" "${VGV_TAG_GATE_RESULT}"; do
-            if [ "${result}" != "success" ]; then
-              echo "A static check did not pass; the native jobs will not start."
-              exit 1
-            fi
-          done
   tests:
     name: Tests (shard ${{ strategy.job-index }}/${{ strategy.job-total }})
     needs: changes
@@ -458,72 +476,6 @@ jobs:
             echo
             echo "> If the failing test is outside your diff, check whether it is one of the known cross-file pollution mechanisms in #6880 before assuming your branch caused it."
           } >> "$GITHUB_STEP_SUMMARY"
-  vgv-tag-gate:
-    name: VGV Tag Gate
-    needs: changes
-    if: ${{ needs.changes.outputs.app == 'true' }}
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: mobile/
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - name: 🏷️ Verify skip_very_good_optimization tag count does not increase
-        # Guards #3137. The tag set drifts silently: a feature PR can add a
-        # new `@Tags(['skip_very_good_optimization'])` opt-out without anyone
-        # noticing, growing the CI debt. This step fails the PR when the
-        # count exceeds `test/vgv_tag_baseline.txt`. Decreases are always
-        # allowed; untag PRs may (but don't have to) lower the baseline to
-        # ratchet progress — lowering makes the gate tighter for future PRs.
-        run: |
-          baseline=$(cat test/vgv_tag_baseline.txt | tr -d '[:space:]')
-          current=$(grep -rln "skip_very_good_optimization" test | wc -l | tr -d '[:space:]')
-          if [ "$current" -gt "$baseline" ]; then
-            echo "❌ VGV tag count increased: baseline=$baseline, current=$current"
-            echo ""
-            echo "A new '@Tags([\"skip_very_good_optimization\"])' was added."
-            echo "Either:"
-            echo "  (a) fix the underlying test-isolation issue so the file"
-            echo "      passes under the VGV optimizer without the tag, or"
-            echo "  (b) if the tag is genuinely permanent (e.g. the file uses"
-            echo "      IntegrationTestWidgetsFlutterBinding), add an inline"
-            echo "      '// Permanent: <reason>' comment next to the tag AND"
-            echo "      update mobile/test/vgv_tag_baseline.txt to $current."
-            exit 1
-          fi
-          echo "✅ VGV tag count OK: current=$current, baseline=$baseline"
-      - name: 🏷️ Verify no integration-only file-level @Tags
-        # Guards the #5340 regression class (#5738). The generated
-        # .test_optimizer.dart drops file-level @Tags, so
-        # `--exclude-tags integration` CANNOT exclude a bundled file — an
-        # 'integration'-only file tag is a dead letter that silently runs
-        # inside the merged CI suite. A file-level integration tag is only
-        # meaningful together with skip_very_good_optimization (run as a
-        # separate suite, which -x integration then excludes).
-        # Matching is whitespace-normalized so a dart-format-wrapped
-        # multi-line @Tags([...]) cannot slip past as a false negative.
-        run: |
-          violations=""
-          while IFS= read -r f; do
-            flat=$(tr -d '[:space:]' < "$f")
-            if grep -qE "@Tags\(\[[^]]*['\"]integration['\"]" <<<"$flat" \
-              && ! grep -qE "@Tags\(\[[^]]*['\"]skip_very_good_optimization['\"]" <<<"$flat"; then
-              violations="$violations  $f"$'\n'
-            fi
-          done < <(grep -rl "@Tags(" test --include='*.dart' || true)
-          if [ -n "$violations" ]; then
-            echo "❌ File-level @Tags(['integration']) without skip_very_good_optimization:"
-            printf '%s' "$violations"
-            echo ""
-            echo "File-level @Tags are dropped inside the merged VGV bundle, so these"
-            echo "files RUN in CI despite --exclude-tags integration. Either:"
-            echo "  (a) remove the dead-letter 'integration' tag, or"
-            echo "  (b) add 'skip_very_good_optimization' to the same @Tags annotation"
-            echo "      (with a '// Permanent: <reason>' comment) and bump"
-            echo "      mobile/test/vgv_tag_baseline.txt."
-            exit 1
-          fi
-          echo "✅ No integration-only file-level @Tags"
   goldens:
     name: Goldens
     needs: changes
@@ -930,11 +882,8 @@ jobs:
       - ci-config-tests
       - generated-files
       - guards
-      - format
-      - analyze
       - static-checks
       - tests
-      - vgv-tag-gate
       - goldens
       - web-bundle-size
       - ios-native-tests
@@ -947,11 +896,8 @@ jobs:
           GENERATED_FILES_RESULT: ${{ needs.generated-files.result }}
           GUARDS_RESULT: ${{ needs.guards.result }}
           CI_CONFIG_TESTS_RESULT: ${{ needs.ci-config-tests.result }}
-          FORMAT_RESULT: ${{ needs.format.result }}
-          ANALYZE_RESULT: ${{ needs.analyze.result }}
           STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
           TESTS_RESULT: ${{ needs.tests.result }}
-          VGV_TAG_GATE_RESULT: ${{ needs.vgv-tag-gate.result }}
           GOLDENS_RESULT: ${{ needs.goldens.result }}
           WEB_BUNDLE_SIZE_RESULT: ${{ needs.web-bundle-size.result }}
           IOS_NATIVE_TESTS_RESULT: ${{ needs.ios-native-tests.result }}
@@ -968,11 +914,8 @@ jobs:
           echo "generated-files: ${GENERATED_FILES_RESULT}"
           echo "guards: ${GUARDS_RESULT}"
           echo "ci-config-tests: ${CI_CONFIG_TESTS_RESULT}"
-          echo "format: ${FORMAT_RESULT}"
-          echo "analyze: ${ANALYZE_RESULT}"
           echo "static-checks: ${STATIC_CHECKS_RESULT}"
           echo "tests: ${TESTS_RESULT}"
-          echo "vgv-tag-gate: ${VGV_TAG_GATE_RESULT}"
           echo "goldens: ${GOLDENS_RESULT}"
           echo "web-bundle-size: ${WEB_BUNDLE_SIZE_RESULT}"
           echo "ios-native-required: ${IOS_NATIVE_REQUIRED}"
@@ -1016,10 +959,7 @@ jobs:
             "${CI_CONFIG_TESTS_RESULT}"
             "${GENERATED_FILES_RESULT}"
             "${GUARDS_RESULT}"
-            "${FORMAT_RESULT}"
-            "${ANALYZE_RESULT}"
             "${TESTS_RESULT}"
-            "${VGV_TAG_GATE_RESULT}"
           )
 
           # Goldens follow the app scope. Their transitive dependency graph is

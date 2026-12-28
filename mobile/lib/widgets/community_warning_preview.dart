@@ -20,6 +20,8 @@ class CommunityWarningPreview extends ConsumerWidget {
     required this.video,
     required this.placeholder,
     required this.child,
+    this.warningBuilder,
+    this.resolvedWarnings,
     super.key,
   });
 
@@ -27,14 +29,30 @@ class CommunityWarningPreview extends ConsumerWidget {
   final Widget placeholder;
   final Widget child;
 
+  /// The full feed decision for grids that also check trusted labels and
+  /// hashtags. Other callers may have only raw creator labels.
+  final List<String>? resolvedWarnings;
+
+  /// Supplies the effective warning labels when a warning is known. An
+  /// unresolved community lookup always uses the neutral [placeholder].
+  final Widget Function(List<String> labels)? warningBuilder;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (video.warnLabels.isNotEmpty) return placeholder;
-    ref.watch(contentFilterVersionProvider);
-    final filters = ref.watch(contentFilterServiceProvider);
-    if (filters.getPreferenceForLabels(video.contentWarningLabels) !=
-        ContentFilterPreference.show) {
-      return placeholder;
+    final warnings = video.warnLabels.isNotEmpty
+        ? video.warnLabels
+        : resolvedWarnings;
+    if (warnings != null) {
+      if (warnings.isNotEmpty) {
+        return warningBuilder?.call(warnings) ?? placeholder;
+      }
+    } else {
+      ref.watch(contentFilterVersionProvider);
+      final filters = ref.watch(contentFilterServiceProvider);
+      if (filters.getPreferenceForLabels(video.contentWarningLabels) !=
+          ContentFilterPreference.show) {
+        return warningBuilder?.call(video.contentWarningLabels) ?? placeholder;
+      }
     }
 
     final enabled = ref.watch(
@@ -48,6 +66,7 @@ class CommunityWarningPreview extends ConsumerWidget {
       key: ValueKey((video.id, labels)),
       video: video,
       placeholder: placeholder,
+      warningBuilder: warningBuilder,
       child: child,
     );
   }
@@ -58,12 +77,14 @@ class _CheckedPreview extends ConsumerStatefulWidget {
     required this.video,
     required this.placeholder,
     required this.child,
+    required this.warningBuilder,
     required super.key,
   });
 
   final VideoEvent video;
   final Widget placeholder;
   final Widget child;
+  final Widget Function(List<String> labels)? warningBuilder;
 
   @override
   ConsumerState<_CheckedPreview> createState() => _CheckedPreviewState();
@@ -124,10 +145,12 @@ class _CheckedPreviewState extends ConsumerState<_CheckedPreview> {
   @override
   Widget build(BuildContext context) {
     final labels = ref.watch(communityContentLabelServiceProvider);
-    if (labels.warnLabelsFor(widget.video).isNotEmpty ||
-        !labels.hasCompleteResultFor(widget.video)) {
-      return widget.placeholder;
+    final warnings = labels.warnLabelsFor(widget.video);
+    if (warnings.isNotEmpty) {
+      return widget.warningBuilder?.call(warnings.toList()) ??
+          widget.placeholder;
     }
+    if (!labels.hasCompleteResultFor(widget.video)) return widget.placeholder;
     return widget.child;
   }
 }

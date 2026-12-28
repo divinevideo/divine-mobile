@@ -17,21 +17,39 @@ enum VoiceEffectStatus {
   done,
 }
 
+/// Whether the picked setting can be heard.
+enum VoiceEffectAudition {
+  /// It is not: it is still changing, or it could not be played.
+  none,
+
+  /// It is being rendered or loaded.
+  preparing,
+
+  /// It is looping.
+  playing,
+}
+
 /// State of the voice-effect sheet for one timeline sound, [track].
 class VoiceEffectState extends Equatable {
   /// Creates the state.
   const VoiceEffectState({
     required this.track,
+    required this.preset,
     required this.effect,
     required this.noiseReduction,
     required this.playbackSpeed,
     this.status = VoiceEffectStatus.editing,
+    this.audition = VoiceEffectAudition.none,
     this.auditionPath,
     this.result,
   });
 
   /// The sound as it is on the timeline.
   final AudioEvent track;
+
+  /// The picked preset. The sliders can have changed its setting since, as
+  /// long as it still says what [effect] sounds like.
+  final VoiceEffectPreset preset;
 
   /// The picked voice effect.
   final VoiceEffect effect;
@@ -46,6 +64,9 @@ class VoiceEffectState extends Equatable {
   /// Lifecycle of the sheet.
   final VoiceEffectStatus status;
 
+  /// Whether the picked setting can be heard.
+  final VoiceEffectAudition audition;
+
   /// The file or address looping as the audition of the setting heard last.
   final String? auditionPath;
 
@@ -55,27 +76,23 @@ class VoiceEffectState extends Equatable {
   /// Whether the picked setting is being baked into the sound.
   bool get isApplying => status == VoiceEffectStatus.applying;
 
-  /// The preset to show as picked: the one whose setting and speed are
-  /// picked, else the one whose filter the setting keeps, since no slider
-  /// shows a filter; `null` for any other setting made with the sliders.
-  VoiceEffectPreset? get preset =>
-      VoiceEffectPreset.matching(effect, playbackSpeed: playbackSpeed) ??
-      switch (effect.filter) {
-        VoiceFilter.none => null,
-        VoiceFilter.telephone => VoiceEffectPreset.telephone,
-        VoiceFilter.megaphone => VoiceEffectPreset.megaphone,
-        VoiceFilter.underwater => VoiceEffectPreset.underwater,
-      };
+  /// How strong the picked preset is, from 0 to 1, or `null` when it is
+  /// either on or off.
+  double? get strength => preset.strengthIn(effect);
+
+  /// Whether the setting changes more than the picked preset at its
+  /// [strength] does.
+  bool get isFineTuned => !preset.isOnly(effect);
 
   /// The speed a preset without a speed of its own plays the sound at:
   /// [track]'s, unless [track] already plays a preset's speed, which picking
   /// another preset undoes.
   double get speedWithoutPreset {
-    final current = VoiceEffectPreset.matching(
+    final current = VoiceEffectPreset.closestTo(
       track.voiceEffect,
       playbackSpeed: track.playbackSpeed,
     );
-    return current?.playbackSpeed == null ? track.playbackSpeed : 1;
+    return current.playbackSpeed == null ? track.playbackSpeed : 1;
   }
 
   /// Whether the sound keeps playing along [track]'s speed ramp: no preset
@@ -91,19 +108,23 @@ class VoiceEffectState extends Equatable {
 
   /// Creates a copy with the given fields replaced.
   VoiceEffectState copyWith({
+    VoiceEffectPreset? preset,
     VoiceEffect? effect,
     bool? noiseReduction,
     double? playbackSpeed,
     VoiceEffectStatus? status,
+    VoiceEffectAudition? audition,
     String? auditionPath,
     AudioEvent? result,
   }) {
     return VoiceEffectState(
       track: track,
+      preset: preset ?? this.preset,
       effect: effect ?? this.effect,
       noiseReduction: noiseReduction ?? this.noiseReduction,
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
       status: status ?? this.status,
+      audition: audition ?? this.audition,
       auditionPath: auditionPath ?? this.auditionPath,
       result: result ?? this.result,
     );
@@ -112,10 +133,12 @@ class VoiceEffectState extends Equatable {
   @override
   List<Object?> get props => [
     track,
+    preset,
     effect,
     noiseReduction,
     playbackSpeed,
     status,
+    audition,
     auditionPath,
     result,
   ];

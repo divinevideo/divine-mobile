@@ -292,14 +292,19 @@ class _VerifyConnectViewState extends State<VerifyConnectView> {
         VerifyConnectError.signInNotConfirmed =>
           l10n.verifyErrorSignInNotConfirmed,
         VerifyConnectError.notSigned => l10n.verifyErrorNotSigned,
-        VerifyConnectError.oauthUnavailable => l10n.verifyErrorOauthUnavailable,
+        VerifyConnectError.oauthUnavailable =>
+          state.platform.supportsProofPost
+              ? l10n.verifyErrorOauthUnavailable
+              : l10n.connectedSignInUnavailable,
         VerifyConnectError.telegramNotPublic =>
           l10n.verifyErrorTelegramNotPublic,
         VerifyConnectError.handleRequired => l10n.verifyErrorHandleRequired,
         VerifyConnectError.publishFailed => l10n.verifyErrorPublishFailed,
         VerifyConnectError.linksUnreadable => l10n.verifyErrorLinksUnreadable,
         VerifyConnectError.confirmationRequired =>
-          l10n.verifyErrorConfirmationRequired,
+          state.platform.supportsProofPost
+              ? l10n.verifyErrorConfirmationRequired
+              : l10n.verifyConfirmationSheetTitle,
         VerifyConnectError.confirmationUnavailable =>
           l10n.verifyErrorConfirmationUnavailable,
         VerifyConnectError.confirmationPending =>
@@ -314,21 +319,27 @@ class _VerifyConnectViewState extends State<VerifyConnectView> {
     final cubit = context.read<VerifyConnectCubit>();
     final l10n = context.l10n;
     final canBuy = widget.canBuy;
+    final supportsProof = cubit.state.platform.supportsProofPost;
     // VineBottomSheet shows on the root navigator, so it is closed there.
     final navigator = Navigator.of(context, rootNavigator: true);
     final choice = await VineBottomSheetPrompt.show<_ConfirmationRefusalChoice>(
       context: context,
       sticker: DivineStickerName.verified,
       title: l10n.verifyConfirmationSheetTitle,
-      subtitle: l10n.verifyConfirmationSheetSubtitle,
+      subtitle: supportsProof
+          ? l10n.verifyConfirmationSheetSubtitle
+          : l10n.verifyConfirmationCardBody,
       additionalText: canBuy ? null : l10n.verifyConfirmationStoreOnly,
       primaryButtonText: canBuy ? l10n.verifyGetConfirmation : null,
       onPrimaryPressed: canBuy
           ? () => navigator.pop(_ConfirmationRefusalChoice.getConfirmation)
           : null,
-      secondaryButtonText: l10n.verifyConfirmationSheetUseProof,
-      onSecondaryPressed: () =>
-          navigator.pop(_ConfirmationRefusalChoice.useProof),
+      secondaryButtonText: supportsProof
+          ? l10n.verifyConfirmationSheetUseProof
+          : l10n.verifyConnectSignedInCancel,
+      onSecondaryPressed: () => navigator.pop(
+        supportsProof ? _ConfirmationRefusalChoice.useProof : null,
+      ),
     );
     if (!mounted || cubit.isClosed) return;
     switch (choice) {
@@ -443,7 +454,9 @@ class _ConnectForm extends StatelessWidget {
     // it. Kept when sign-in cannot run here (iOS below 17.4, a platform
     // without it, the list still loading, or a sign-in that failed to
     // start), else the page leaves nothing that can work.
-    final showProof = !(state.renewsBySignInOnly && showOAuth);
+    final showProof =
+        state.platform.supportsProofPost &&
+        !(state.renewsBySignInOnly && showOAuth);
     // A renewal's proof post is made for the renewed handle, so while it is
     // on offer the field shows that handle and cannot be changed: a post
     // under another handle would add a second link beside the lapsed one.
@@ -452,6 +465,22 @@ class _ConnectForm extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
+        if (!state.platform.supportsProofPost && !showOAuth && !upsell)
+          Text(
+            l10n.connectedSignInUnavailable,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.mutedText,
+            ),
+          ),
+        if (state.platform.key == 'instagram' && (showOAuth || upsell)) ...[
+          Text(
+            l10n.connectedProfessionalOnly,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         if (upsell) ...[
           DivineInfoCard(
             title: l10n.verifyConfirmationCardTitle,
@@ -707,14 +736,25 @@ class _IdentityFieldState extends State<_IdentityField> {
   }
 }
 
-class _NpubCard extends StatelessWidget {
+class _NpubCard extends StatefulWidget {
   const _NpubCard({required this.npub});
 
   final String npub;
 
   @override
+  State<_NpubCard> createState() => _NpubCardState();
+}
+
+class _NpubCardState extends State<_NpubCard> {
+  bool _preview = false;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final npub = widget.npub;
+    final text = _preview
+        ? l10n.verifyPostTemplate('https://divine.video/profile/$npub', npub)
+        : npub;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: context.vineColors.surface,
@@ -722,39 +762,58 @@ class _NpubCard extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        child: Row(
-          spacing: 12,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Text(
-                    l10n.verifyNpubLabel,
-                    style: VineTheme.labelMediumFont(
-                      color: context.vineColors.mutedText,
-                    ),
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        _preview
+                            ? l10n.verifyPreviewPost
+                            : l10n.verifyNpubLabel,
+                        style: VineTheme.labelMediumFont(
+                          color: context.vineColors.mutedText,
+                        ),
+                      ),
+                      Text(
+                        text,
+                        style: VineTheme.bodySmallFont(
+                          color: context.vineColors.primaryText,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    npub,
-                    style: VineTheme.bodySmallFont(
-                      color: context.vineColors.primaryText,
-                    ),
+                ),
+                DivineIconButton(
+                  icon: DivineIconName.copy,
+                  type: .secondary,
+                  size: .small,
+                  semanticLabel: _preview
+                      ? l10n.verifyCopyPost
+                      : l10n.verifyCopyNpubSemanticLabel,
+                  onPressed: () => ClipboardUtils.copyVerified(
+                    context,
+                    text,
+                    message: _preview
+                        ? l10n.verifyPostCopied
+                        : l10n.verifyNpubCopied,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            DivineIconButton(
-              icon: DivineIconName.copy,
-              type: .secondary,
+            DivineButton(
+              type: .quiet,
               size: .small,
-              semanticLabel: l10n.verifyCopyNpubSemanticLabel,
-              onPressed: () => ClipboardUtils.copyVerified(
-                context,
-                npub,
-                message: l10n.verifyNpubCopied,
-              ),
+              label: _preview
+                  ? l10n.verifyShowOnlyNpub
+                  : l10n.verifyPreviewPost,
+              onPressed: () => setState(() => _preview = !_preview),
             ),
           ],
         ),

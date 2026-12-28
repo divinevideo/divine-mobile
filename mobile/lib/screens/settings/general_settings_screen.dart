@@ -14,16 +14,14 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/settings/account/change_email_screen.dart';
 import 'package:openvine/screens/settings/account/change_password_screen.dart';
 import 'package:openvine/screens/settings/app_language_screen.dart';
 import 'package:openvine/screens/settings/appearance_settings_screen.dart';
 import 'package:openvine/screens/settings/bluesky_settings_screen.dart';
-import 'package:openvine/screens/settings/crossposting_settings_screen.dart';
+import 'package:openvine/screens/settings/connected_accounts_section.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
@@ -42,9 +40,6 @@ class GeneralSettingsScreen extends ConsumerWidget {
     final showBluesky = ref.watch(
       isFeatureEnabledProvider(FeatureFlag.blueskyPublishing),
     );
-    final showCrossposting =
-        ref.watch(crosspostingAvailabilityProvider) !=
-        CrosspostingAvailability.unavailable;
     // Only a Divine-login account has an email and password to change; every
     // other identity signs with a key and has no credentials on file.
     final showAccountCredentials =
@@ -65,10 +60,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
             constraints: const BoxConstraints(maxWidth: 600),
             child: ListView(
               children: [
-                if (showBluesky || showCrossposting)
-                  DivineSectionHeader(
-                    context.l10n.generalSettingsSectionIntegrations,
-                  ),
+                const ConnectedAccountsSection(),
                 if (showBluesky)
                   DivineListItem(
                     title: SettingsSearchItem.settingsBlueskyPublishing.title(
@@ -84,22 +76,6 @@ class GeneralSettingsScreen extends ConsumerWidget {
                       color: context.vineColors.accentBrand,
                     ),
                     onTap: () => context.push(BlueskySettingsScreen.path),
-                  ),
-                if (showCrossposting)
-                  DivineListItem(
-                    title: SettingsSearchItem.settingsCrosspostingTitle.title(
-                      context.l10n,
-                    ),
-                    subtitle: context.l10n.settingsCrosspostingSubtitle,
-                    leading: DivineIcon(
-                      icon: DivineIconName.shareNetwork,
-                      color: context.vineColors.onSurfaceVariant,
-                    ),
-                    trailing: DivineIcon(
-                      icon: DivineIconName.caretRight,
-                      color: context.vineColors.accentBrand,
-                    ),
-                    onTap: () => context.push(CrosspostingSettingsScreen.path),
                   ),
                 DivineSectionHeader(context.l10n.generalSettingsSectionViewing),
                 const ClosedCaptionsSetting(),
@@ -141,10 +117,10 @@ class GeneralSettingsScreen extends ConsumerWidget {
                   ),
                   onTap: () => context.push(StorageManagementPage.path),
                 ),
-                DivineSectionHeader(
-                  context.l10n.generalSettingsSectionIdentity,
-                ),
                 if (showAccountCredentials) ...[
+                  DivineSectionHeader(
+                    context.l10n.generalSettingsSectionIdentity,
+                  ),
                   DivineListItem(
                     title: SettingsSearchItem.accountSettingsChangeEmail.title(
                       context.l10n,
@@ -178,19 +154,6 @@ class GeneralSettingsScreen extends ConsumerWidget {
                     onTap: () => context.push(ChangePasswordScreen.path),
                   ),
                 ],
-                DivineListItem(
-                  title: SettingsSearchItem.verifyTitle.title(context.l10n),
-                  subtitle: context.l10n.verifyIntro,
-                  leading: DivineIcon(
-                    icon: DivineIconName.sealCheck,
-                    color: context.vineColors.onSurfaceVariant,
-                  ),
-                  trailing: DivineIcon(
-                    icon: DivineIconName.caretRight,
-                    color: context.vineColors.accentBrand,
-                  ),
-                  onTap: () => const VerifyRouteData().push<void>(context),
-                ),
               ],
             ),
           ),

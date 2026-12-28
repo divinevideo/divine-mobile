@@ -4,8 +4,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:upload_repository/upload_repository.dart'
-    show PendingUpload, UploadStatus;
+import 'package:upload_repository/upload_repository.dart' show PendingUpload;
 
 /// Filename pattern for a regenerable temp render.
 class TempRenderPattern {
@@ -37,6 +36,12 @@ abstract final class TempRenderPatterns {
   /// Watermarked render for a gallery save or a share.
   static const watermarkedVideo = TempRenderPattern(
     prefix: 'watermarked_',
+    extension: '.mp4',
+  );
+
+  /// A series' episodes joined into one video for a gallery save.
+  static const seriesVideo = TempRenderPattern(
+    prefix: 'series_video_',
     extension: '.mp4',
   );
 
@@ -100,6 +105,7 @@ abstract final class TempRenderPatterns {
   /// fraction of what it could reclaim.
   static const List<TempRenderPattern> all = [
     watermarkedVideo,
+    seriesVideo,
     mergedVideo,
     mergedAudio,
     trimmedVideo,
@@ -194,16 +200,16 @@ abstract final class TempRenderJanitor {
     }
   }
 
-  /// Deletes stale upload merge renders while preserving unpublished uploads.
+  /// Deletes stale upload merge renders while preserving the videos of
+  /// [unfinishedUploads], which must cover every account on the device.
   static void deleteStaleMergedUploadRenders(
     Directory tempDir,
-    Iterable<PendingUpload> pendingUploads,
+    Iterable<PendingUpload> unfinishedUploads,
   ) => deleteStaleTempRenders(
     tempDir,
     patterns: const [TempRenderPatterns.mergedVideo],
     protectedPaths: {
-      for (final upload in pendingUploads)
-        if (upload.status != UploadStatus.published) upload.localVideoPath,
+      for (final upload in unfinishedUploads) upload.localVideoPath,
     },
   );
 

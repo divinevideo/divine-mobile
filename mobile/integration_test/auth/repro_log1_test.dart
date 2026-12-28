@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/main.dart' as app;
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -40,7 +41,9 @@ void main() {
 
           await navigateToCreateAccount(tester);
 
-          final skipButton = find.text('Use Divine with no backup');
+          final skipButton = find.bySemanticsIdentifier(
+            SemanticIds.authUseWithoutBackupButton,
+          );
           expect(skipButton, findsOneWidget);
           await tester.tap(skipButton);
           await tester.pumpAndSettle(const Duration(seconds: 1));

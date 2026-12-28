@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_state.dart';
+import 'package:openvine/models/tiktok_review.dart';
 import 'package:openvine/repositories/crossposting_repository.dart';
 import 'package:openvine/services/crossposting_api_client.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -45,10 +46,7 @@ class VideoCrosspostCubit extends Cubit<VideoCrosspostState> {
   Future<void> loadConnections() async {
     emit(state.copyWith(status: VideoCrosspostStatus.loadingConnections));
     try {
-      final connections = [
-        for (final connection in await _repository.getConnections())
-          if (connection.platform.isVisibleInApp) connection,
-      ];
+      final connections = await _repository.getConnections();
       if (isClosed) return;
       emit(
         state.copyWith(
@@ -80,9 +78,33 @@ class VideoCrosspostCubit extends Cubit<VideoCrosspostState> {
     emit(state.copyWith(selectedPlatforms: selected));
   }
 
+  void confirmYouTube(YouTubeAudience audience) {
+    final channel = state.youtubeChannel;
+    final id = channel?.externalAccountId;
+    if (state.status != VideoCrosspostStatus.ready ||
+        channel == null ||
+        id == null ||
+        id.trim().isEmpty) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        youtube: (
+          eventId: _eventId,
+          connectionId: channel.id,
+          channelId: id,
+          audience: audience,
+        ),
+      ),
+    );
+  }
+
   /// Fires the crosspost request and starts polling; returns before polling
   /// ends. Safe to call again after a failure.
-  Future<void> submit() async {
+  Future<void> submit({
+    TikTokConfirmation? confirmation,
+    YouTubeConfirmation? youtube,
+  }) async {
     if (isClosed ||
         (state.status != VideoCrosspostStatus.ready &&
             state.status != VideoCrosspostStatus.submitFailed)) {
@@ -90,11 +112,29 @@ class VideoCrosspostCubit extends Cubit<VideoCrosspostState> {
     }
     final platforms = state.selectedPlatforms.toList();
     if (platforms.isEmpty) return;
+    final reviewed = youtube ?? state.youtube;
+    final channel = state.youtubeChannel;
+    if (platforms.contains('youtube') &&
+        (reviewed == null ||
+            channel == null ||
+            reviewed.eventId != _eventId ||
+            reviewed.connectionId != channel.id ||
+            reviewed.channelId != channel.externalAccountId)) {
+      emit(
+        state.copyWith(
+          status: VideoCrosspostStatus.submitFailed,
+          submitError: VideoCrosspostSubmitError.reviewAgain,
+        ),
+      );
+      return;
+    }
     emit(state.copyWith(status: VideoCrosspostStatus.submitting));
     try {
       final jobs = await _repository.createCrossposts(
         eventId: _eventId,
         platforms: platforms,
+        confirmation: confirmation,
+        youtube: reviewed,
         cancelled: _submissionCancelled.future,
       );
       if (isClosed || jobs == null) return;
@@ -202,6 +242,8 @@ class VideoCrosspostCubit extends Cubit<VideoCrosspostState> {
       };
 
   VideoCrosspostSubmitError _submitErrorForCode(String? code) => switch (code) {
+    'youtube_channel_changed' ||
+    'tiktok_confirmation_changed' => VideoCrosspostSubmitError.reviewAgain,
     'not_owner' => VideoCrosspostSubmitError.notOwner,
     'not_eligible' => VideoCrosspostSubmitError.notEligible,
     'not_connected' => VideoCrosspostSubmitError.notConnected,

@@ -211,9 +211,7 @@ class _ClipsBody extends StatelessWidget {
         }
         final content = _FilterContent(
           state: state,
-          clips: tabScope == null
-              ? state.sortedClips
-              : state.sortedClipsFor(tabScope),
+          scope: tabScope ?? state.scope,
           selectionEnabled: selectionEnabled,
           showRecordButton: showRecordButton,
           backgroundColor: backgroundColor,
@@ -257,7 +255,7 @@ class _ClipsBody extends StatelessWidget {
 class _FilterContent extends ConsumerWidget {
   const _FilterContent({
     required this.state,
-    required this.clips,
+    required this.scope,
     required this.selectionEnabled,
     required this.showRecordButton,
     required this.backgroundColor,
@@ -271,8 +269,8 @@ class _FilterContent extends ConsumerWidget {
   /// keeps rendering the filter it belongs to until the fade ends.
   final ClipsLibraryState state;
 
-  /// The clips of the scope this tab stands for.
-  final List<DivineVideoClip> clips;
+  /// The tab's scope can differ from the active scope during a swipe.
+  final ClipOwnershipScope? scope;
   final bool selectionEnabled;
   final bool showRecordButton;
   final Color backgroundColor;
@@ -289,7 +287,10 @@ class _FilterContent extends ConsumerWidget {
       return TrashedClipsList(scrollController: scrollController);
     }
 
-    final visibleClips = clips;
+    final tabScope = scope;
+    final visibleClips = tabScope == null
+        ? state.sortedClips
+        : state.sortedClipsFor(tabScope);
 
     if (state.isLoading) {
       return const Center(child: BrandedLoadingIndicator(size: 60));
@@ -302,6 +303,7 @@ class _FilterContent extends ConsumerWidget {
     if (visibleClips.isEmpty) {
       return _FilterEmptyState(
         filter: state.filter,
+        scope: tabScope,
         showRecordButton: showRecordButton,
         scrollController: scrollController,
       );
@@ -433,11 +435,13 @@ class _FilterContent extends ConsumerWidget {
 class _FilterEmptyState extends StatelessWidget {
   const _FilterEmptyState({
     required this.filter,
+    required this.scope,
     required this.showRecordButton,
     required this.scrollController,
   });
 
   final ClipLibraryFilter filter;
+  final ClipOwnershipScope? scope;
   final bool showRecordButton;
 
   /// Handed to the empty state so it drives the sheet the grid would have.
@@ -460,6 +464,14 @@ class _FilterEmptyState extends StatelessWidget {
         showRecordButton: false,
         scrollController: scrollController,
       ),
+      ClipLibraryAllFilter() when scope == ClipOwnershipScope.fromOthers =>
+        EmptyLibraryState(
+          icon: DivineIconName.filmSlate,
+          title: context.l10n.libraryNoSavedClipsTitle,
+          subtitle: context.l10n.libraryNoSavedClipsSubtitle,
+          showRecordButton: false,
+          scrollController: scrollController,
+        ),
       // The trash filter never reaches here: it renders TrashedClipsList,
       // which brings its own empty state.
       ClipLibraryAllFilter() || ClipLibraryTrashFilter() => EmptyLibraryState(

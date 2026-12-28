@@ -17,6 +17,8 @@ import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:upload_repository/upload_repository.dart'
+    show UploadStorageUnavailableException;
 
 import '../../helpers/test_helpers.dart';
 import '../../mocks/mock_path_provider_platform.dart';
@@ -31,10 +33,109 @@ Future<ThumbnailResult?> _noThumbnail({
   required int quality,
 }) async => null;
 
+/// Renders at once, writing a placeholder where the merge should go.
+class _InstantVideoEditor extends ProVideoEditor {
+  @override
+  Stream<dynamic> initializeStream() => const Stream.empty();
+
+  @override
+  Future<String> renderVideoToFile(
+    String filePath,
+    VideoRenderData value, {
+    NativeLogLevel? nativeLogLevel,
+  }) async {
+    await File(filePath).writeAsBytes([0, 1, 2, 3]);
+    return filePath;
+  }
+}
+
 void main() {
   setUpAll(() async {
     await initializeServiceTestEnvironment();
     registerFallbackValue(File(''));
+  });
+
+  group('merging a draft whose final render is missing', () {
+    late Directory tempDir;
+    late PathProviderPlatform originalPathProvider;
+    late ProVideoEditor originalVideoEditor;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('merge_render_test_');
+      originalPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = MockPathProviderPlatform()
+        ..setTemporaryPath(tempDir.path);
+      originalVideoEditor = ProVideoEditor.instance;
+      ProVideoEditor.instance = _InstantVideoEditor();
+    });
+
+    tearDown(() async {
+      ProVideoEditor.instance = originalVideoEditor;
+      PathProviderPlatform.instance = originalPathProvider;
+      if (tempDir.existsSync()) await tempDir.delete(recursive: true);
+    });
+
+    File staleRender(String name) => File('${tempDir.path}/$name')
+      ..writeAsBytesSync([0, 1, 2, 3])
+      ..setLastModifiedSync(DateTime.now().subtract(const Duration(hours: 2)));
+
+    Future<File> merge({
+      required Future<List<PendingUpload>> Function() unfinishedUploads,
+    }) async {
+      final materialized = await const DraftUploadMaterializer().materialize(
+        draft: DivineVideoDraft.create(
+          clips: [
+            for (final id in ['clip_1', 'clip_2'])
+              DivineVideoClip(
+                id: id,
+                video: EditorVideo.file('${tempDir.path}/$id.mp4'),
+                duration: const Duration(seconds: 3),
+                recordedAt: DateTime(2026),
+                targetAspectRatio: AspectRatio.square,
+                originalAspectRatio: 9 / 16,
+              ),
+          ],
+          title: 'Two clips',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'native',
+        ),
+        unfinishedUploads: unfinishedUploads,
+      );
+      return materialized.videoFile;
+    }
+
+    test('deletes stale merges but keeps the video of an unfinished '
+        'upload', () async {
+      final leftover = staleRender('merged_1.mp4');
+      final uploading = staleRender('merged_2.mp4');
+
+      final merged = await merge(
+        unfinishedUploads: () async => [
+          PendingUpload.create(
+            localVideoPath: uploading.path,
+            nostrPubkey: 'other-account',
+          ),
+        ],
+      );
+
+      expect(merged.existsSync(), isTrue);
+      expect(uploading.existsSync(), isTrue);
+      expect(leftover.existsSync(), isFalse);
+    });
+
+    test('still merges, and keeps every stale merge, when the unfinished '
+        'uploads cannot be read', () async {
+      final stale = staleRender('merged_1.mp4');
+
+      final merged = await merge(
+        unfinishedUploads: () async =>
+            throw const UploadStorageUnavailableException(),
+      );
+
+      expect(merged.existsSync(), isTrue);
+      expect(stale.existsSync(), isTrue);
+    });
   });
 
   group('draft -> upload path', () {
@@ -50,7 +151,7 @@ void main() {
     }) async {
       final materialized = await const DraftUploadMaterializer().materialize(
         draft: draft,
-        pendingUploads: uploadManager.pendingUploads,
+        unfinishedUploads: uploadManager.unfinishedUploadsOfAllOwners,
         videoDuration: videoDuration,
       );
       final upload = await uploadManager.startUpload(

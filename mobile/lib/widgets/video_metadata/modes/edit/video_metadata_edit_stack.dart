@@ -173,6 +173,7 @@ class _VideoMetadataEditStackContentState
           // Editing is post-publish; expiration cannot be changed
           // and there is no post time left to pick.
           VideoMetadataFormFields(
+            enableAudience: false,
             enableExpiration: false,
             enableSchedule: false,
             enableSeries: false,

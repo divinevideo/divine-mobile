@@ -8,6 +8,22 @@ sealed class VideoFeedEvent extends Equatable {
   const VideoFeedEvent();
 }
 
+final class VideoFeedSwipeMeasured extends VideoFeedEvent {
+  const VideoFeedSwipeMeasured(
+    this.id,
+    this.index,
+    this.watched, {
+    required this.liked,
+  });
+  final bool liked;
+  final String id;
+  final int index;
+  final Duration watched;
+
+  @override
+  List<Object?> get props => [id, index, watched, liked];
+}
+
 final class _VideoFeedClassicsWarmupProgressed extends VideoFeedEvent {
   const _VideoFeedClassicsWarmupProgressed();
 

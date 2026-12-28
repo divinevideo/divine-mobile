@@ -1,92 +1,85 @@
-// ABOUTME: Bottom toolbar for the video editor with sub-editor buttons.
-// ABOUTME: Provides access to clips, text, draw, filter, and tune editors.
+// ABOUTME: Common actions below the clip strip when the editor opens.
+// ABOUTME: Timeline reveals the full tracks and advanced editing tools.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
-import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
+import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/open_filter_editor.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
-import 'package:openvine/widgets/video_editor/tune_editor/open_tune_editor.dart';
 
-/// Bottom action bar for the video editor.
-///
-/// Displays buttons to open sub-editors (library, text, draw, filter, tune)
-/// through the [VideoEditorScope] callbacks and the editor state.
+/// Primary tools in the editor's initial clip view.
 class VideoEditorMainBottomBar extends StatelessWidget {
   const VideoEditorMainBottomBar({super.key});
 
   @override
   Widget build(BuildContext context) {
     final scope = VideoEditorScope.of(context);
-    final textScaler = MediaQuery.textScalerOf(
-      context,
-    ).clamp(maxScaleFactor: 1.25);
-
-    return MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-      child: SizedBox(
-        height: VideoEditorConstants.bottomBarHeight,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              scrollDirection: Axis.horizontal,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minWidth: constraints.maxWidth - 32,
+    final l10n = context.l10n;
+    return SafeArea(
+      top: false,
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.25,
+        child: SizedBox(
+          height: VideoEditorConstants.bottomBarHeight,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep all five actions in view on phones. Only scroll if even
+              // five minimum tap targets cannot fit in a split window.
+              final width = constraints.maxWidth.clamp(5 * 48.0, 500.0);
+              return Center(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: width,
+                    child: Row(
+                      children: [
+                        _ActionButton(
+                          label: l10n.videoEditorLibraryLabel,
+                          icon: .images,
+                          onTap: scope.onOpenClipsEditor,
+                        ),
+                        _ActionButton(
+                          label: l10n.videoEditorTextLabel,
+                          icon: .textAa,
+                          onTap: () => scope.editor?.openTextEditor(),
+                        ),
+                        _ActionButton(
+                          label: l10n.videoEditorFilterLabel,
+                          icon: .circlesThree,
+                          onTap: () => openFilterEditor(
+                            context.read<VideoEditorFilterBloc>(),
+                            scope,
+                          ),
+                        ),
+                        _ActionButton(
+                          label: l10n.videoEditorStickers,
+                          icon: .sticker,
+                          onTap: scope.onAddStickers,
+                        ),
+                        _ActionButton(
+                          label: l10n.videoEditorTimelineLabel,
+                          icon: .stackSimple,
+                          onTap: () => context.read<VideoEditorMainBloc>().add(
+                            const VideoEditorTimelineOpened(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                child: Row(
-                  spacing: 32,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    _ActionButton(
-                      label: context.l10n.videoEditorLibraryLabel,
-                      icon: .images,
-                      onTap: scope.onOpenClipsEditor,
-                    ),
-                    _ActionButton(
-                      label: context.l10n.videoEditorTextLabel,
-                      icon: .textAa,
-                      onTap: () => scope.editor?.openTextEditor(),
-                    ),
-                    _ActionButton(
-                      label: context.l10n.videoEditorDrawLabel,
-                      icon: .scribble,
-                      onTap: () => scope.editor?.openPaintEditor(),
-                    ),
-                    _ActionButton(
-                      label: context.l10n.videoEditorFilterLabel,
-                      icon: .fadersHorizontal,
-                      onTap: () => openFilterEditor(
-                        context.read<VideoEditorFilterBloc>(),
-                        scope,
-                      ),
-                    ),
-                    _ActionButton(
-                      label: context.l10n.videoEditorTuneLabel,
-                      icon: .slidersHorizontal,
-                      onTap: () => openTuneEditor(
-                        context.read<VideoEditorTuneBloc>(),
-                        scope,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
   }
 }
 
-/// A styled action button with icon and label for the bottom bar.
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.label,
@@ -94,50 +87,45 @@ class _ActionButton extends StatelessWidget {
     required this.onTap,
   });
 
-  /// The text label displayed below the icon.
   final String label;
-
-  /// The icon displayed above of the text.
   final DivineIconName icon;
-
-  /// Callback when the button is tapped.
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: .min,
-      spacing: 8,
-      children: [
-        Semantics(
-          label: label,
-          button: true,
-          child: GestureDetector(
-            onTap: onTap,
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: context.vineColors.surfaceContainer,
-                border: .all(width: 2, color: context.vineColors.outlineMuted),
-                borderRadius: .circular(16),
+    return Expanded(
+      child: Semantics(
+        label: label,
+        button: true,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: .circular(16),
+          child: Column(
+            mainAxisAlignment: .center,
+            crossAxisAlignment: .stretch,
+            spacing: 6,
+            children: [
+              Center(
+                child: DivineIcon(
+                  icon: icon,
+                  color: context.vineColors.accentPositive,
+                ),
               ),
-              child: DivineIcon(
-                icon: icon,
-                color: context.vineColors.accentPositive,
+              Text(
+                label,
+                maxLines: 2,
+                overflow: .ellipsis,
+                style: VineTheme.bodySmallFont(
+                  color: context.vineColors.primaryText,
+                ),
+                textAlign: .center,
               ),
-            ),
+            ],
           ),
         ),
-        ExcludeSemantics(
-          child: Text(
-            label,
-            style: VineTheme.bodySmallFont(
-              color: context.vineColors.primaryText,
-            ),
-            textAlign: .center,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

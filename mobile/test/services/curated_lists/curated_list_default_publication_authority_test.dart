@@ -659,7 +659,7 @@ void main() {
           row.copyWith(description: text),
           signer,
         );
-        expect(revision.content, text);
+        expect(revision.content, isEmpty);
         expect(revision.tags, contains(equals(['description', text])));
         h.close();
         SharedPreferences.setMockInitialValues({

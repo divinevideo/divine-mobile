@@ -1,8 +1,35 @@
-import 'dart:ui' show Rect;
-
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/support_email_composer.dart';
+
+/// An intent on an Android phone with or without an email app.
+///
+/// Without one, Android rejects a direct launch, but still opens an empty
+/// chooser and reports nothing back (#12655).
+class _FakeAndroidIntent extends Fake implements AndroidIntent {
+  _FakeAndroidIntent({required this.hasEmailApp});
+
+  final bool hasEmailApp;
+  bool launched = false;
+
+  @override
+  Future<void> launch() async {
+    if (!hasEmailApp) {
+      throw PlatformException(
+        code: 'error',
+        message: 'No Activity found to handle Intent',
+      );
+    }
+    launched = true;
+  }
+
+  // Not called, but needed: without it, `Fake` throws like a refused launch,
+  // and going back to the chooser would still reach the share sheet here.
+  @override
+  Future<void> launchChooser(String title) async => launched = true;
+}
 
 void main() {
   const toEmail = 'support@divine.video';
@@ -14,18 +41,20 @@ void main() {
   });
 
   group('compose', () {
-    test('uses Android chooser on Android', () async {
+    test('opens the draft in an email app on Android', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
+      final intent = _FakeAndroidIntent(hasEmailApp: true);
+      String? launchedAction;
       Uri? launchedUri;
-      String? chooserTitle;
       var externalLaunchCalled = false;
       var shareCalled = false;
 
       final composer = SupportEmailComposer(
-        androidChooserLauncher: (uri, title) async {
-          launchedUri = uri;
-          chooserTitle = title;
+        androidIntentFactory: ({required action, required data}) {
+          launchedAction = action;
+          launchedUri = Uri.parse(data);
+          return intent;
         },
         externalUriLauncher: (_) async {
           externalLaunchCalled = true;
@@ -38,13 +67,14 @@ void main() {
 
       await composer.compose(toEmail: toEmail, subject: subject, body: body);
 
+      expect(intent.launched, isTrue);
+      expect(launchedAction, 'android.intent.action.SENDTO');
       expect(launchedUri, isNotNull);
       expect(launchedUri!.scheme, 'mailto');
       expect(launchedUri!.path, toEmail);
       expect(launchedUri!.queryParameters['subject'], subject);
       expect(launchedUri!.queryParameters['body'], body);
       expect(launchedUri.toString(), isNot(contains('+')));
-      expect(chooserTitle, 'Choose email app');
       expect(externalLaunchCalled, isFalse);
       expect(shareCalled, isFalse);
     });
@@ -110,15 +140,14 @@ void main() {
       },
     );
 
-    test('falls back to share sheet when Android chooser throws', () async {
+    test('falls back to share sheet when no Android app takes email', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
       String? sharedText;
 
       final composer = SupportEmailComposer(
-        androidChooserLauncher: (uri, title) {
-          throw Exception('$title: $uri');
-        },
+        androidIntentFactory: ({required action, required data}) =>
+            _FakeAndroidIntent(hasEmailApp: false),
         shareTextLauncher: (text, {subject, sharePositionOrigin}) async {
           sharedText = text;
         },

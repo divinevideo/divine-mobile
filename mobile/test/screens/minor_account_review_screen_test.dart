@@ -1185,10 +1185,50 @@ void main() {
         (
           tester,
         ) async {
+          String? emailSubject;
           String? emailBody;
           await _pumpAppeal(
             tester,
             ageBand: SuspectedAgeBand.age13To15,
+            openSupportMessages: () async => false,
+            composeEmail:
+                ({
+                  required toEmail,
+                  required subject,
+                  required body,
+                  sharePositionOrigin,
+                }) async {
+                  emailSubject = subject;
+                  emailBody = body;
+                },
+          );
+          await tester.tap(find.text(l10n.supportContactSupport));
+          await tester.pumpAndSettle();
+
+          expect(emailSubject, l10n.supportAppealEmailSubject);
+          expect(
+            emailBody,
+            '${l10n.supportCouldNotOpenMessages}\n\n'
+            '${l10n.minorAccountReviewCaseId('case-navigation')}\n\n'
+            '${l10n.supportAppealEmailBody}',
+          );
+        },
+      );
+
+      // The app stores an empty ID when the server sends a case without one.
+      for (final (situation, noCase) in [
+        ('with no review case', true),
+        ('for a case without an ID', false),
+      ]) {
+        testWidgets('an appeal email $situation has no case line', (
+          tester,
+        ) async {
+          String? emailBody;
+          await _pumpAppeal(
+            tester,
+            ageBand: SuspectedAgeBand.unknown,
+            noCase: noCase,
+            caseId: '',
             openSupportMessages: () async => false,
             composeEmail:
                 ({
@@ -1203,9 +1243,13 @@ void main() {
           await tester.tap(find.text(l10n.supportContactSupport));
           await tester.pumpAndSettle();
 
-          expect(emailBody, contains(l10n.supportCouldNotOpenMessages));
-        },
-      );
+          expect(
+            emailBody,
+            '${l10n.supportCouldNotOpenMessages}\n\n'
+            '${l10n.supportAppealEmailBody}',
+          );
+        });
+      }
 
       testWidgets('a teen appeal shows progress and ignores a repeated tap', (
         tester,
@@ -1539,13 +1583,14 @@ void main() {
 MinorReviewCase _reviewCase({
   required SuspectedAgeBand ageBand,
   required MinorReviewResolutionType resolution,
+  String? id,
   MinorReviewCaseState state =
       MinorReviewCaseState.restrictedPendingUserResponse,
   String? moderationConversationPubkey,
   String? moderationConversationId,
 }) {
   return MinorReviewCase(
-    id: 'case-navigation',
+    id: id ?? 'case-navigation',
     state: state,
     suspectedAgeBand: ageBand,
     allowedResolution: resolution,
@@ -1628,8 +1673,8 @@ Future<void> _pumpRestrictedReview(
 
 /// Pumps a restricted case, by default one awaiting moderator review, which
 /// renders no primary action. [noCase] pumps a restriction with no case, in
-/// which [ageBand], [state] and [allowedResolution] are ignored. Every fetch
-/// after the first returns [stateAfterRefresh] when it is given.
+/// which [ageBand], [caseId], [state] and [allowedResolution] are ignored.
+/// Every fetch after the first returns [stateAfterRefresh] when it is given.
 /// [caseArrivesOnRefresh] makes only the first fetch a restriction with no
 /// case.
 Future<void> _pumpAppeal(
@@ -1638,6 +1683,7 @@ Future<void> _pumpAppeal(
   MinorReviewCaseState state = MinorReviewCaseState.submittedForReview,
   MinorReviewCaseState? stateAfterRefresh,
   MinorReviewResolutionType? allowedResolution,
+  String? caseId,
   bool noCase = false,
   bool caseArrivesOnRefresh = false,
   MockGoRouter? goRouter,
@@ -1671,6 +1717,7 @@ Future<void> _pumpAppeal(
             currentCase: noCase || (caseArrivesOnRefresh && isFirstFetch)
                 ? null
                 : _reviewCase(
+                    id: caseId,
                     ageBand: ageBand,
                     resolution:
                         allowedResolution ?? _serverResolutionFor(ageBand),

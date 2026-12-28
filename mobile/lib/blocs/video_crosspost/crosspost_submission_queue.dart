@@ -4,6 +4,7 @@
 import 'package:openvine/blocs/video_crosspost/video_crosspost_cubit.dart';
 import 'package:openvine/blocs/video_crosspost/video_crosspost_state.dart';
 import 'package:openvine/models/crosspost_models.dart';
+import 'package:openvine/models/tiktok_review.dart';
 import 'package:openvine/repositories/crossposting_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -23,6 +24,8 @@ class CrosspostSubmissionQueue {
     required String eventId,
     required List<CrosspostingConnection> connections,
     void Function(VideoCrosspostState)? onUpdate,
+    TikTokConfirmation? confirmation,
+    YouTubeConfirmation? youtube,
   }) async {
     if (_closed) {
       _log(eventId, 'not started: the account changed');
@@ -44,7 +47,7 @@ class CrosspostSubmissionQueue {
             if (!_closed) onUpdate(state);
           });
     try {
-      await cubit.submit();
+      await cubit.submit(confirmation: confirmation, youtube: youtube);
       if (!cubit.isClosed && cubit.state.hasPendingJobs) {
         await cubit.stream.firstWhere(
           (state) => state.status == VideoCrosspostStatus.finished,

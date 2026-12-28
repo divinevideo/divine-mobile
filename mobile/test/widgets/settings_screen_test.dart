@@ -26,6 +26,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
@@ -166,6 +167,7 @@ void main() {
       List<KnownAccount> knownAccounts = const [],
       _MockBackgroundPublishBloc? publishBloc,
       bool developerMode = false,
+      CrosspostingAvailability sharing = CrosspostingAvailability.unavailable,
       AccountEnforcementKind? enforcement,
       Widget? child,
       RegisteredKeyConflict? registeredKeyConflict,
@@ -200,6 +202,7 @@ void main() {
             mockDraftStorageService,
           ),
           currentAuthStateProvider.overrideWithValue(authState),
+          crosspostingAvailabilityProvider.overrideWithValue(sharing),
           registeredKeyConflictProvider.overrideWithValue(
             registeredKeyConflict,
           ),
@@ -637,6 +640,48 @@ void main() {
       await tester.pump();
     });
 
+    testWidgets(
+      'Account exposes separate sharing, verification and login actions',
+      (tester) async {
+        stubAccountDestinationAuth(source: AuthenticationSource.divineOAuth);
+        final router = MockGoRouter();
+        when(() => router.push<void>(any())).thenAnswer((_) async {});
+        when(() => router.push(any())).thenAnswer((_) async => null);
+        final original = UrlLauncherPlatform.instance;
+        final launcher = UrlLauncherTestDouble();
+        UrlLauncherPlatform.instance = launcher;
+        addTearDown(() => UrlLauncherPlatform.instance = original);
+
+        await tester.pumpWidget(
+          buildSubject(
+            goRouter: router,
+            child: const SettingsScreen(accountOnly: true),
+            sharing: CrosspostingAvailability.native,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.connectedShareDetail), findsOneWidget);
+        expect(find.text(l10n.connectedVerifyDetail), findsOneWidget);
+        expect(find.text(l10n.verifyTitle), findsOneWidget);
+        for (final title in [
+          l10n.settingsCrosspostingTitle,
+          l10n.verifyTitle,
+          l10n.connectedLoginTitle,
+        ]) {
+          await tester.ensureVisible(find.text(title));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(title));
+          await tester.pumpAndSettle();
+        }
+        verify(() => router.push(RoutePaths.crosspostingSettings)).called(1);
+        verify(() => router.push<void>('/verify')).called(1);
+        expect(
+          launcher.launched.single.url,
+          'https://login.divine.video/settings/security',
+        );
+      },
+    );
+
     testWidgets('Account shows credentials only for Divine sign-in', (
       tester,
     ) async {
@@ -654,6 +699,9 @@ void main() {
         buildSubject(child: const SettingsScreen(accountOnly: true)),
       );
       await tester.pumpAndSettle();
+      expect(find.text(l10n.connectedLoginTitle), findsNothing);
+      expect(find.text(l10n.settingsCrosspostingTitle), findsNothing);
+      expect(find.text(l10n.connectedVerifyDetail), findsOneWidget);
       expect(find.text(l10n.accountSettingsChangeEmail), findsNothing);
       expect(find.text(l10n.accountSettingsChangePassword), findsNothing);
     });
@@ -670,6 +718,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(l10n.authSignInTitle), findsOneWidget);
+      expect(find.text(l10n.connectedVerifyDetail), findsNothing);
       expect(find.text(l10n.nostrSettingsDeleteAccount), findsNothing);
     });
 
@@ -800,6 +849,22 @@ void main() {
         find.text(l10n.settingsBadgesTitle),
         200,
         scrollable: scrollable,
+      );
+      final tile = find.widgetWithText(
+        DivineListTile,
+        l10n.settingsBadgesTitle,
+      );
+      final medal = find.descendant(
+        of: tile,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is DivineIcon && widget.icon == DivineIconName.medal,
+        ),
+      );
+      expect(medal, findsOneWidget);
+      expect(
+        tester.widget<DivineIcon>(medal).color,
+        tester.element(tile).vineColors.onSurfaceVariant,
       );
       await tester.tap(find.text(l10n.settingsBadgesTitle));
       await tester.pumpAndSettle();

@@ -182,12 +182,10 @@ String dmPeerDisplayName(
 /// without the picture step, which is exactly how #8421's send-target pickers
 /// diverged.
 ///
-/// [contentOverride] carries the bundled moderation wordmark because the
-/// account's kind-0 `picture` is a hosted SVG whose `<style>` block
-/// `vector_graphics_compiler` discards — see [ModerationAvatar]. Pass the
-/// record straight into [UserAvatar]'s matching parameters.
+/// [contentOverride] carries the local [ModerationAvatar] brand mark. Pass
+/// the record straight into [UserAvatar]'s matching parameters.
 ///
-/// A [ModerationPresentation.former] key gets neither the wordmark nor its own
+/// A [ModerationPresentation.former] key gets neither the mark nor its own
 /// picture: the avatar falls back to the default placeholder. Its holder
 /// chooses what a kind-0 `picture` shows, and for a compromised key that is
 /// exactly what an attacker would set to look official (#9963).

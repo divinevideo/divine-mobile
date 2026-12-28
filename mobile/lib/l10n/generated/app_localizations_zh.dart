@@ -10,6 +10,136 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get homeNewCreator => '新创作者';
+
+  @override
+  String get crosspostingUnavailable =>
+      'Crossposting is unavailable right now.';
+
+  @override
+  String crosspostYouTubeChannel(String channel) {
+    return 'Choose who can see this video on $channel';
+  }
+
+  @override
+  String get crosspostPrivate => 'Private';
+
+  @override
+  String get crosspostUnlisted => 'Unlisted';
+
+  @override
+  String get crosspostPublic => 'Public';
+
+  @override
+  String get crosspostAudienceMismatch =>
+      'This upload may use an earlier audience. Check visibility in YouTube before sharing.';
+
+  @override
+  String get crosspostReviewAgain =>
+      'Your account or sharing options changed. Open Crosspost again to review them.';
+
+  @override
+  String get crosspostUnknownResult =>
+      'Check your account before trying again. This video may already be posted.';
+
+  @override
+  String get crosspostProviderBilling =>
+      'Posting is paused until Divine resolves a billing issue.';
+
+  @override
+  String get tiktokReview => 'Review TikTok post';
+
+  @override
+  String get tiktokPreviewError =>
+      'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.';
+
+  @override
+  String get tiktokCaption => 'Caption';
+
+  @override
+  String get tiktokVisibility => 'Who can view this video?';
+
+  @override
+  String get tiktokEveryone => 'Everyone';
+
+  @override
+  String get tiktokFriends => 'Friends';
+
+  @override
+  String get tiktokFollowers => 'Followers';
+
+  @override
+  String get tiktokOnlyMe => 'Only me';
+
+  @override
+  String get tiktokComments => 'Allow comments';
+
+  @override
+  String get tiktokDuet => 'Allow Duet';
+
+  @override
+  String get tiktokStitch => 'Allow Stitch';
+
+  @override
+  String get tiktokCommercial => 'Disclose commercial content';
+
+  @override
+  String get tiktokDisclosure =>
+      'Choose whether you’re promoting your own brand, another brand, or both.';
+
+  @override
+  String get tiktokOwnBrand => 'Your brand';
+
+  @override
+  String get tiktokOtherBrand => 'Branded content';
+
+  @override
+  String get tiktokPromotion =>
+      'Your video will be labeled “Promotional content”.';
+
+  @override
+  String get tiktokPartnership =>
+      'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.';
+
+  @override
+  String get tiktokBrandedVisibility =>
+      'Branded content can only be shared with Everyone or Friends.';
+
+  @override
+  String get tiktokProcessing =>
+      'Posting started. TikTok may take a few minutes to process your video and show it on your profile.';
+
+  @override
+  String get tiktokMusic => 'Music Usage Confirmation';
+
+  @override
+  String get tiktokPolicy => 'Branded Content Policy';
+
+  @override
+  String get tiktokAgree =>
+      'By posting, I agree to TikTok’s Music Usage Confirmation.';
+
+  @override
+  String get tiktokAgreeBranded =>
+      'By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.';
+
+  @override
+  String get tiktokSave => 'Save caption on this device';
+
+  @override
+  String get tiktokDiscard => 'Discard saved caption';
+
+  @override
+  String get tiktokSaved =>
+      'Caption saved. Review your settings again before posting.';
+
+  @override
+  String get tiktokPost => 'Post to TikTok';
+
+  @override
+  String get tiktokPostOthers => 'Post to all selected accounts';
+
+  @override
   String dmNotificationSwitchAccountPrompt(String account) {
     return '切换到 $account 以打开这条消息吗？';
   }
@@ -512,6 +642,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileShareFailed => '分享主页失败，请重试。';
+
+  @override
+  String get profileShowLessForYou => '在“为你推荐”中减少这位创作者的视频';
+
+  @override
+  String get profileRestoreForYou => '在“为你推荐”中恢复这位创作者的视频推荐频率';
 
   @override
   String get profileCopyPublicKey => '复制公钥（npub）';
@@ -3896,6 +4032,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authContinueWithApple => '通过 Apple 继续';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
+  String get authContinueWithGoogleOrApple => '通过 Google 或 Apple 继续';
+
+  @override
   String get authContinueWithGoogle => '通过 Google 继续';
 
   @override
@@ -3945,20 +4087,17 @@ class AppLocalizationsZh extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => '不备份，直接用 Divine';
+  String get authContinueWithEmail => '使用邮箱继续';
 
   @override
-  String get authSkipConfirmTitle => '最后一件事...';
-
-  @override
-  String get authSkipConfirmKeyCreated => '你进来了！我们会生成一把安全密钥，为你的 Divine 账号保驾护航。';
-
-  @override
-  String get authSkipConfirmKeyOnly => '没有邮箱，密钥就是 Divine 识别这个账号的唯一方式。';
+  String get authSkipConfirmTitle => '账号无备份';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      '你可以在应用里查看你的密钥，但如果你不是技术玩家，我们建议现在添加邮箱和密码。这样登录更方便，设备丢失或重置后也能找回账号。';
+      '如果丢失此设备或清除应用或浏览器数据，你可能会永久失去此账号的访问权限。';
+
+  @override
+  String get authRecoveryReminder => '你可以趁还能使用此设备时，在设置中添加邮箱和密码。';
 
   @override
   String get authAddEmailPassword => '添加邮箱和密码';
@@ -5415,6 +5554,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get supportContactSupport => '联系客服';
 
   @override
+  String get supportAppealEmailSubject => '账号申诉';
+
+  @override
+  String get supportAppealEmailBody => '请重新审核对我账号的处理决定。\n\n我的用户名（可选）\n\n事情经过';
+
+  @override
   String get supportContactSupportSubtitle => '开始咨询或查看历史消息';
 
   @override
@@ -5732,6 +5877,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => '让其他人看到此系列';
+
+  @override
+  String get seriesSaveVideoAction => '保存为一个视频';
+
+  @override
+  String get seriesSaveVideoBody => '你的所有剧集依次播放，合成一个视频。';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '目前 $total 集中只有 $available 集可用。其余的不会出现在视频中。';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return '正在下载剧集：$done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => '正在合并你的剧集';
+
+  @override
+  String get seriesSaveVideoKeepOpen => '完成前请保持 Divine 打开。';
+
+  @override
+  String get seriesSaveVideoDownloadFailed => '无法下载全部剧集。请检查网络连接后重试。';
+
+  @override
+  String get seriesSaveVideoFailed => '无法将你的系列保存为一个视频。请重试。';
 
   @override
   String get seriesDeleteAction => '删除系列';
@@ -7467,6 +7640,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryNoDraftsYetSubtitle => '存为草稿的视频会显示在这里';
+
+  @override
+  String get libraryNoSavedClipsTitle => '还没有保存的片段';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '你保存的其他人的片段会显示在这里。';
 
   @override
   String get libraryNoClipsYetTitle => '还没有片段';
@@ -11244,7 +11423,34 @@ class AppLocalizationsZh extends AppLocalizations {
       '已经使用此样式的文字会保持原样。';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => '已保存的特效样式';
+  String get videoEditorEffectStylesTitle => '特效样式';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => '现成样式';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => '家庭录像';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => '默片';
+
+  @override
+  String get videoEditorEffectStyleDaydream => '白日梦';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => '夏日傍晚';
+
+  @override
+  String get videoEditorEffectStyleClubNight => '夜店之夜';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => '霓虹雨夜';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => '幽灵之夜';
+
+  @override
+  String get videoEditorEffectStyleComicAction => '漫画动作';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => '保存此视频的特效';
@@ -12550,7 +12756,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => '音调';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => '降低背景噪音';
+  String get videoEditorVoiceEffectOriginalDescription => '保持录制时的样子';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => '又高又尖';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => '低沉有力';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => '平直的金属声';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => '一遍又一遍地回弹';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription => '像在大厅里一样回响';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription => '单薄，像老式电话';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => '响亮又沙哑';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => '沉闷又摇晃';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription => '缓慢、低沉、如梦似幻';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => '减少噪音';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle => '去除嘶嘶声、风扇声和室内噪音';
@@ -12858,6 +13094,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => '起始缩放';
 
   @override
+  String get videoEditorLayerAnimationZoom => '放大';
+
+  @override
   String get videoEditorLayerAnimationLoop => '循环';
 
   @override
@@ -12986,6 +13225,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorDrawToolCalligraphySemanticLabel => '书法工具';
+
+  @override
+  String get videoEditorTimelineLabel => '时间线';
 
   @override
   String get videoEditorShowTimelineSemanticLabel => '显示时间线';
@@ -13913,6 +14155,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => '可见范围';
+
+  @override
+  String get videoAudienceEveryone => '所有人';
+
+  @override
+  String get videoAudienceOnlyMe => '仅自己';
+
+  @override
+  String get videoAudienceLocalHelp => '仅保存在此设备的草稿中。要发布，请选择“所有人”。';
+
+  @override
   String get videoMetadataTitleLabel => '标题';
 
   @override
@@ -14288,6 +14542,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get badgeDetailMadeBy => '创建者';
 
   @override
+  String get badgeDetailWatchSeriesAction => '观看精彩集锦系列';
+
+  @override
   String get badgeDetailRecipientsTitle => '已颁发给';
 
   @override
@@ -14374,6 +14631,16 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => '屏蔽今后认领此徽章的人';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      '你返回时，此设备会检查新认领徽章的人。屏蔽记录会在各设备间同步。在“安全”中关闭此功能后，现有的屏蔽仍然有效。';
+
+  @override
+  String get badgeAutoBlockEnabled => '已为此徽章开启自动屏蔽。';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => '已屏蔽佩戴该徽章的人';
@@ -15930,6 +16197,32 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get connectedAccountsTitle => 'Connected accounts';
+
+  @override
+  String get connectedShareDetail =>
+      'Share your videos for free. No subscription or verified profile link required.';
+
+  @override
+  String get connectedVerifyDetail =>
+      'Show which profiles you own with Divine Confirmation or a free proof post where supported.';
+
+  @override
+  String get connectedLoginTitle => 'Manage Divine sign-in';
+
+  @override
+  String get connectedLoginDetail =>
+      'Review sign-in and recovery options in your browser.';
+
+  @override
+  String get connectedSignInUnavailable =>
+      'Sign-in is unavailable here. Try again in a supported browser.';
+
+  @override
+  String get connectedProfessionalOnly =>
+      'Use an Instagram creator or business account.';
+
+  @override
   String get verifyTitle => '已验证账号';
 
   @override
@@ -16146,6 +16439,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get verifyConnectProofExplainer => '在你的账号上发布你的 npub，然后把那条帖子的链接贴进来。';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => '你的 npub';
@@ -17551,6 +17861,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get listRetrySync => '立即同步';
+
+  @override
+  String get listRelayBlocked => '中继拒绝了这次更改。你的修改已保存在此设备上。';
 
   @override
   String get listConflictNotice => '此列表已在其他地方更改。你在此设备上的编辑仍保存在这里。';

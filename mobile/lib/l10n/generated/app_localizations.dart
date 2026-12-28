@@ -136,6 +136,234 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// Badge on a recent upload by a new creator in For You.
+  ///
+  /// In en, this message translates to:
+  /// **'New creator'**
+  String get homeNewCreator;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Crossposting is unavailable right now.'**
+  String get crosspostingUnavailable;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose who can see this video on {channel}'**
+  String crosspostYouTubeChannel(String channel);
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get crosspostPrivate;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlisted'**
+  String get crosspostUnlisted;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get crosspostPublic;
+
+  /// Warn that a previous upload did not use the requested visibility.
+  ///
+  /// In en, this message translates to:
+  /// **'This upload may use an earlier audience. Check visibility in YouTube before sharing.'**
+  String get crosspostAudienceMismatch;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account or sharing options changed. Open Crosspost again to review them.'**
+  String get crosspostReviewAgain;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your account before trying again. This video may already be posted.'**
+  String get crosspostUnknownResult;
+
+  /// Crossposting destination status or audience control.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting is paused until Divine resolves a billing issue.'**
+  String get crosspostProviderBilling;
+
+  /// Manual TikTok video review. Review control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Review TikTok post'**
+  String get tiktokReview;
+
+  /// Manual TikTok video review. PreviewError control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.'**
+  String get tiktokPreviewError;
+
+  /// Manual TikTok video review. Caption control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption'**
+  String get tiktokCaption;
+
+  /// Manual TikTok video review. Visibility control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can view this video?'**
+  String get tiktokVisibility;
+
+  /// Manual TikTok video review. Everyone control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get tiktokEveryone;
+
+  /// Manual TikTok video review. Friends control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends'**
+  String get tiktokFriends;
+
+  /// Manual TikTok video review. Followers control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Followers'**
+  String get tiktokFollowers;
+
+  /// Manual TikTok video review. OnlyMe control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Only me'**
+  String get tiktokOnlyMe;
+
+  /// Manual TikTok video review. Comments control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow comments'**
+  String get tiktokComments;
+
+  /// Manual TikTok video review. Duet control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Duet'**
+  String get tiktokDuet;
+
+  /// Manual TikTok video review. Stitch control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Stitch'**
+  String get tiktokStitch;
+
+  /// Manual TikTok video review. Commercial control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Disclose commercial content'**
+  String get tiktokCommercial;
+
+  /// Manual TikTok video review. Disclosure control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose whether you’re promoting your own brand, another brand, or both.'**
+  String get tiktokDisclosure;
+
+  /// Manual TikTok video review. OwnBrand control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Your brand'**
+  String get tiktokOwnBrand;
+
+  /// Manual TikTok video review. OtherBrand control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Branded content'**
+  String get tiktokOtherBrand;
+
+  /// Manual TikTok video review. Promotion control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video will be labeled “Promotional content”.'**
+  String get tiktokPromotion;
+
+  /// Manual TikTok video review. Partnership control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.'**
+  String get tiktokPartnership;
+
+  /// Explains why private visibility and branded content cannot be combined.
+  ///
+  /// In en, this message translates to:
+  /// **'Branded content can only be shared with Everyone or Friends.'**
+  String get tiktokBrandedVisibility;
+
+  /// Notice after submitting a TikTok crosspost for processing.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting started. TikTok may take a few minutes to process your video and show it on your profile.'**
+  String get tiktokProcessing;
+
+  /// Manual TikTok video review. Music control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Music Usage Confirmation'**
+  String get tiktokMusic;
+
+  /// Manual TikTok video review. Policy control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Branded Content Policy'**
+  String get tiktokPolicy;
+
+  /// Manual TikTok video review. Agree control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'By posting, I agree to TikTok’s Music Usage Confirmation.'**
+  String get tiktokAgree;
+
+  /// Manual TikTok video review. AgreeBranded control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.'**
+  String get tiktokAgreeBranded;
+
+  /// Manual TikTok video review. Save control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Save caption on this device'**
+  String get tiktokSave;
+
+  /// Manual TikTok video review. Discard control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard saved caption'**
+  String get tiktokDiscard;
+
+  /// Manual TikTok video review. Saved control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption saved. Review your settings again before posting.'**
+  String get tiktokSaved;
+
+  /// Manual TikTok video review. Post control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Post to TikTok'**
+  String get tiktokPost;
+
+  /// Manual TikTok video review. PostOthers control or message.
+  ///
+  /// In en, this message translates to:
+  /// **'Post to all selected accounts'**
+  String get tiktokPostOthers;
+
   /// Asks before switching to a known account to open its direct message.
   ///
   /// In en, this message translates to:
@@ -981,6 +1209,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to share profile. Please try again.'**
   String get profileShareFailed;
+
+  /// Profile menu action to see fewer recommendations from this creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less from this creator in For You'**
+  String get profileShowLessForYou;
+
+  /// Undo the local For You preference and restore the usual frequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this creator in For You'**
+  String get profileRestoreForYou;
 
   /// No description provided for @profileCopyPublicKey.
   ///
@@ -6836,13 +7076,25 @@ abstract class AppLocalizations {
   /// **'Continue with Apple'**
   String get authContinueWithApple;
 
+  /// Opens the Divine sign-in page in a browser to choose a linked TikTok account or another provider.
+  ///
+  /// In en, this message translates to:
+  /// **'TikTok and other sign-in options'**
+  String get authHostedOptions;
+
+  /// Web button opening the hosted sign-in page where the person chooses a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google or Apple'**
+  String get authContinueWithGoogleOrApple;
+
   /// Sign in with Google button label.
   ///
   /// In en, this message translates to:
   /// **'Continue with Google'**
   String get authContinueWithGoogle;
 
-  /// Welcome button and sign-in heading for people using an existing Nostr identity
+  /// Sign-in heading for people using an existing Nostr identity
   ///
   /// In en, this message translates to:
   /// **'Continue with Nostr'**
@@ -6926,35 +7178,29 @@ abstract class AppLocalizations {
   /// **'Get Divine app updates and news'**
   String get authCreateAccountMarketingOptIn;
 
-  /// No description provided for @authUseDivineNoBackup.
+  /// No description provided for @authContinueWithEmail.
   ///
   /// In en, this message translates to:
-  /// **'Use Divine with no backup'**
-  String get authUseDivineNoBackup;
+  /// **'Continue with email'**
+  String get authContinueWithEmail;
 
   /// No description provided for @authSkipConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'One last thing...'**
+  /// **'No account backup'**
   String get authSkipConfirmTitle;
-
-  /// No description provided for @authSkipConfirmKeyCreated.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re in! We\'ll create a secure key that powers your Divine account.'**
-  String get authSkipConfirmKeyCreated;
-
-  /// No description provided for @authSkipConfirmKeyOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Without an email, your key is the only way Divine knows this account is yours.'**
-  String get authSkipConfirmKeyOnly;
 
   /// No description provided for @authSkipConfirmRecommendEmail.
   ///
   /// In en, this message translates to:
-  /// **'You can access your key in the app, but, if you\'re not technical we recommend adding an email and password now. It makes it easier to sign in and restore your account if you lose or reset this device.'**
+  /// **'If you lose this device or clear your app or browser data, you could lose access to your account for good.'**
   String get authSkipConfirmRecommendEmail;
+
+  /// No description provided for @authRecoveryReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add an email and password in Settings while you still have access to this device.'**
+  String get authRecoveryReminder;
 
   /// No description provided for @authAddEmailPassword.
   ///
@@ -9590,6 +9836,18 @@ abstract class AppLocalizations {
   /// **'Contact Support'**
   String get supportContactSupport;
 
+  /// Subject of an editable email appeal when support messages cannot open.
+  ///
+  /// In en, this message translates to:
+  /// **'Account appeal'**
+  String get supportAppealEmailSubject;
+
+  /// Account appeal email draft. The sender can fill in a username and describe what happened.
+  ///
+  /// In en, this message translates to:
+  /// **'Please review the decision on my account.\n\nMy username (optional)\n\nWhat happened'**
+  String get supportAppealEmailBody;
+
   /// No description provided for @supportContactSupportSubtitle.
   ///
   /// In en, this message translates to:
@@ -10195,6 +10453,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Let others see this series'**
   String get seriesMakePublicSubtitle;
+
+  /// Owner menu action on a creator's own series: saves all its episodes to the phone's gallery as one video. Also the title of the sheet it opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as one video'**
+  String get seriesSaveVideoAction;
+
+  /// In the sheet that saves a series as one video, under its title, when every episode is available.
+  ///
+  /// In en, this message translates to:
+  /// **'All your episodes back to back, in one video.'**
+  String get seriesSaveVideoBody;
+
+  /// In the sheet that saves a series as one video, when some episodes did not load or were removed. available and total are already formatted numbers; total is at least 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {available} of {total} episodes are available right now. The others won\'t be in the video.'**
+  String seriesSaveVideoMissingEpisodes(String available, String total);
+
+  /// Progress title while the episodes of a series are downloaded before they are joined into one video. done and total are already formatted numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading episodes: {done} of {total}'**
+  String seriesSaveVideoDownloading(String done, String total);
+
+  /// Progress title while the episodes of a series are joined into one video.
+  ///
+  /// In en, this message translates to:
+  /// **'Putting your episodes together'**
+  String get seriesSaveVideoJoining;
+
+  /// Under the progress title while a series is saved as one video, which stops when the app is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Divine open until it\'s done.'**
+  String get seriesSaveVideoKeepOpen;
+
+  /// Shown when a series could not be saved as one video because an episode could not be downloaded. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download all episodes. Check your connection and try again.'**
+  String get seriesSaveVideoDownloadFailed;
+
+  /// Shown when the episodes of a series could not be joined into one video, or that video could not be saved. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your series as one video. Try again.'**
+  String get seriesSaveVideoFailed;
 
   /// Owner menu action that deletes a series.
   ///
@@ -13255,6 +13561,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Videos you save as draft will appear here'**
   String get libraryNoDraftsYetSubtitle;
+
+  /// Title for the empty From others tab in My Library.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved clips yet'**
+  String get libraryNoSavedClipsTitle;
+
+  /// Explains that this tab contains only clips the viewer saves from other creators.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips you save from other people will appear here.'**
+  String get libraryNoSavedClipsSubtitle;
 
   /// No description provided for @libraryNoClipsYetTitle.
   ///
@@ -18951,7 +19269,7 @@ abstract class AppLocalizations {
   /// **'Number'**
   String get videoEditorDropsCountLabel;
 
-  /// Slider label in the Drops effect settings: how large the glass drops are.
+  /// Slider label in the Drops effect settings: how large the glass drops are. Also the label above the slider that sets how large the Zoom layer animation has the layer where it is fully faded, in percent of its size.
   ///
   /// In en, this message translates to:
   /// **'Size'**
@@ -20151,31 +20469,85 @@ abstract class AppLocalizations {
   /// **'Text already using this style keeps its look.'**
   String get videoEditorTitleSavedStyleDeleteConfirmMessage;
 
-  /// Tooltip and screen reader label of the effects editor button that opens the sheet of saved effect styles: combinations of video effects saved to reuse on other videos.
+  /// Title of the sheet of effect styles, and the tooltip and screen reader label of the button in the video effects editor that opens it. An effect style is a combination of video effects that goes on a video in one tap: some come with the app, others the user saved.
   ///
   /// In en, this message translates to:
-  /// **'Saved effect styles'**
-  String get videoEditorEffectStylesButtonSemanticLabel;
+  /// **'Effect styles'**
+  String get videoEditorEffectStylesTitle;
 
-  /// Button in the saved effect styles sheet that saves every effect of the video being edited as a new style.
+  /// Heading in the effect styles sheet over the styles that come with the app, as opposed to the ones the user saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready-made'**
+  String get videoEditorEffectStylesReadyMade;
+
+  /// Name of an effect style that comes with the app: a home video taped with an old camcorder. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Home Video'**
+  String get videoEditorEffectStyleHomeVideo;
+
+  /// Name of an effect style that comes with the app: a grainy, flickering silent film from the early days of cinema, in warm gray. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent Movie'**
+  String get videoEditorEffectStyleSilentMovie;
+
+  /// Name of an effect style that comes with the app: faded colors with a soft glow and discs of light. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Daydream'**
+  String get videoEditorEffectStyleDaydream;
+
+  /// Name of an effect style that comes with the app: warm late sun with fireflies. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Summer Evening'**
+  String get videoEditorEffectStyleSummerEvening;
+
+  /// Name of an effect style that comes with the app: the spots of a mirror ball and laser beams in a nightclub. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Club Night'**
+  String get videoEditorEffectStyleClubNight;
+
+  /// Name of an effect style that comes with the app: a neon city at night in the rain. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon Rain'**
+  String get videoEditorEffectStyleNeonRain;
+
+  /// Name of an effect style that comes with the app: dark and sickly green, with fog and bats. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Haunted Night'**
+  String get videoEditorEffectStyleHauntedNight;
+
+  /// Name of an effect style that comes with the app: a comic panel with speed lines. Shown under a small preview, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Comic Action'**
+  String get videoEditorEffectStyleComicAction;
+
+  /// Button in the effect styles sheet that saves every effect of the video being edited as a new style.
   ///
   /// In en, this message translates to:
   /// **'Save this video\'s effects'**
   String get videoEditorEffectStylesSaveCurrent;
 
-  /// Note under the save button of the saved effect styles sheet, shown while the video has effects: tapping a saved style replaces all of them, and the editor's Undo restores them.
+  /// Note under the save button of the effect styles sheet, shown while the video has effects: tapping a style replaces all of them, and the editor's Undo restores them.
   ///
   /// In en, this message translates to:
   /// **'Applying a style replaces this video\'s effects. Undo brings them back.'**
   String get videoEditorEffectStylesApplyReplaces;
 
-  /// Note under the disabled save button of the saved effect styles sheet, shown while the video has no effects to save.
+  /// Note under the disabled save button of the effect styles sheet, shown while the video has no effects to save.
   ///
   /// In en, this message translates to:
   /// **'Add an effect to this video first, then save the look here.'**
   String get videoEditorEffectStylesNothingToSave;
 
-  /// Empty state of the saved effect styles sheet, before any combination of effects was saved.
+  /// Note in the effect styles sheet where the saved styles will be listed, shown before any combination of effects was saved.
   ///
   /// In en, this message translates to:
   /// **'Nothing saved yet. Save your mix of effects here and give your next video the same look in one tap.'**
@@ -22677,13 +23049,73 @@ abstract class AppLocalizations {
   /// **'Pitch'**
   String get videoEditorVoiceEffectPitch;
 
-  /// Title of the switch that filters steady background noise out of the selected sound.
+  /// A few words on how the sound changes, on one line under the name of the Original option, which changes nothing.
   ///
   /// In en, this message translates to:
-  /// **'Reduce background noise'**
-  String get videoEditorVoiceEffectNoiseReduction;
+  /// **'Just as it was recorded'**
+  String get videoEditorVoiceEffectOriginalDescription;
 
-  /// Supporting text under the noise reduction switch, naming the kinds of noise it removes.
+  /// A few words on how the sound changes, on one line under the name of the Chipmunk option, which makes the voice higher.
+  ///
+  /// In en, this message translates to:
+  /// **'High and squeaky'**
+  String get videoEditorVoiceEffectHighPitchDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Deep option, which makes the voice lower, like a movie-trailer narrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Low and mighty'**
+  String get videoEditorVoiceEffectLowPitchDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Robot option, which makes the voice monotone.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat and metallic'**
+  String get videoEditorVoiceEffectRobotDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Echo option, which repeats the voice.
+  ///
+  /// In en, this message translates to:
+  /// **'Bounces back, again and again'**
+  String get videoEditorVoiceEffectEchoDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Reverb option, which makes the sound ring on as in a hall.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings out like in a big hall'**
+  String get videoEditorVoiceEffectReverbDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Phone option, which makes the voice thin.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin, like on an old phone'**
+  String get videoEditorVoiceEffectTelephoneDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Megaphone option, which makes the voice narrow and distorted.
+  ///
+  /// In en, this message translates to:
+  /// **'Loud and scratchy'**
+  String get videoEditorVoiceEffectMegaphoneDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Underwater option, which muffles the voice and lets its pitch drift.
+  ///
+  /// In en, this message translates to:
+  /// **'Muffled and wobbly'**
+  String get videoEditorVoiceEffectUnderwaterDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Slowed + reverb option, which plays the sound slower and lower in a big hall.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow, low and dreamy'**
+  String get videoEditorVoiceEffectSlowedReverbDescription;
+
+  /// Button that filters steady background noise out of the selected sound, on or off. It takes half the width of a phone, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Less noise'**
+  String get videoEditorVoiceEffectLessNoise;
+
+  /// What a screen reader says about the Less noise button, naming the kinds of noise it removes.
   ///
   /// In en, this message translates to:
   /// **'Cuts hiss, fans and room noise'**
@@ -23253,6 +23685,12 @@ abstract class AppLocalizations {
   /// **'Scale from'**
   String get videoEditorLayerAnimationScaleFrom;
 
+  /// Layer animation type next to Scale, and the opposite of it: the layer grows past its own size and fades out as if flying towards the viewer (Leave), or comes from there, large and see-through, and shrinks into place (Enter).
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get videoEditorLayerAnimationZoom;
+
   /// Tab/segment label for the animations a layer repeats for as long as it is visible, next to Enter and Leave.
   ///
   /// In en, this message translates to:
@@ -23498,6 +23936,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Calligraphy tool'**
   String get videoEditorDrawToolCalligraphySemanticLabel;
+
+  /// Quick editor button that opens the full timeline with all editing tools.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get videoEditorTimelineLabel;
 
   /// No description provided for @videoEditorShowTimelineSemanticLabel.
   ///
@@ -25078,6 +25522,30 @@ abstract class AppLocalizations {
   /// **'Schedules this video for {time}'**
   String videoMetadataScheduleVideoHint(String time);
 
+  /// Heading and accessible name of the video audience selector.
+  ///
+  /// In en, this message translates to:
+  /// **'Audience'**
+  String get videoAudienceLabel;
+
+  /// Public posting audience for a new recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get videoAudienceEveryone;
+
+  /// Device-only recording option and Library status.
+  ///
+  /// In en, this message translates to:
+  /// **'Only me'**
+  String get videoAudienceOnlyMe;
+
+  /// Explains device-only storage and the choice required to publish.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Drafts on this device only. Choose Everyone to post.'**
+  String get videoAudienceLocalHelp;
+
   /// No description provided for @videoMetadataTitleLabel.
   ///
   /// In en, this message translates to:
@@ -25762,6 +26230,12 @@ abstract class AppLocalizations {
   /// **'Made by'**
   String get badgeDetailMadeBy;
 
+  /// Button on a badge detail page that opens the badge's linked curated video playlist.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch highlight series'**
+  String get badgeDetailWatchSeriesAction;
+
   /// No description provided for @badgeDetailRecipientsTitle.
   ///
   /// In en, this message translates to:
@@ -25881,6 +26355,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Block 1 account} other{Block {count} accounts}}'**
   String badgeDetailBlockClaimantsConfirm(int count);
+
+  /// Opt-in switch and Safety heading for blocking future claimants of a badge.
+  ///
+  /// In en, this message translates to:
+  /// **'Block future claimants'**
+  String get badgeAutoBlockTitle;
+
+  /// Explain that rules are local and removal keeps individual blocks.
+  ///
+  /// In en, this message translates to:
+  /// **'This device checks for new claims when you return. Blocks sync across devices. Turning this off in Safety keeps existing blocks.'**
+  String get badgeAutoBlockHelp;
+
+  /// Confirmation after opting into a badge blocking rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic blocking is on for this badge.'**
+  String get badgeAutoBlockEnabled;
 
   /// No description provided for @badgeDetailBlockClaimantsSuccess.
   ///
@@ -28528,6 +29020,48 @@ abstract class AppLocalizations {
   /// **'{picker}, {color}'**
   String videoEditorColorPickerSwatchSemanticLabel(String picker, String color);
 
+  /// Connected account settings and verification. Connected accounts
+  ///
+  /// In en, this message translates to:
+  /// **'Connected accounts'**
+  String get connectedAccountsTitle;
+
+  /// Connected account settings and verification. Share your videos for free. No subscription or verified profile link required.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your videos for free. No subscription or verified profile link required.'**
+  String get connectedShareDetail;
+
+  /// Connected account settings and verification. Show which profiles you own with Divine Confirmation or a free proof post where supported.
+  ///
+  /// In en, this message translates to:
+  /// **'Show which profiles you own with Divine Confirmation or a free proof post where supported.'**
+  String get connectedVerifyDetail;
+
+  /// Connected account settings and verification. Manage Divine sign-in
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Divine sign-in'**
+  String get connectedLoginTitle;
+
+  /// Connected account settings and verification. Review sign-in and recovery options in your browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Review sign-in and recovery options in your browser.'**
+  String get connectedLoginDetail;
+
+  /// Connected account settings and verification. Sign-in is unavailable here. Try again in a supported browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in is unavailable here. Try again in a supported browser.'**
+  String get connectedSignInUnavailable;
+
+  /// Connected account settings and verification. Use an Instagram creator or business account.
+  ///
+  /// In en, this message translates to:
+  /// **'Use an Instagram creator or business account.'**
+  String get connectedProfessionalOnly;
+
   /// Title of the screen listing the accounts a user has linked to their Nostr identity (NIP-39).
   ///
   /// In en, this message translates to:
@@ -28869,6 +29403,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Post your npub on your account, then paste the link to that post.'**
   String get verifyConnectProofExplainer;
+
+  /// Show a suggested public post with the profile link and public key.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview proof post'**
+  String get verifyPreviewPost;
+
+  /// Return to copying just the public key.
+  ///
+  /// In en, this message translates to:
+  /// **'Show only my npub'**
+  String get verifyShowOnlyNpub;
+
+  /// Copy the previewed proof post to the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy proof post'**
+  String get verifyCopyPost;
+
+  /// Confirmation after copying a proof post.
+  ///
+  /// In en, this message translates to:
+  /// **'Proof post copied'**
+  String get verifyPostCopied;
+
+  /// Optional public verification post. Keep the full public key outside the link so sites that shorten links still show the key.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m on Divine, bringing back six-second loops made by real people.\n\n{profileUrl}\n\nMy Divine public key is {npub}'**
+  String verifyPostTemplate(String profileUrl, String npub);
 
   /// Caption above the user's own npub, shown so it can be copied into a proof post.
   ///
@@ -31203,6 +31767,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sync now'**
   String get listRetrySync;
+
+  /// A relay refused a list or series edit. The draft remains available locally without automatic retries.
+  ///
+  /// In en, this message translates to:
+  /// **'The relay rejected this change. Your edits are saved on this device.'**
+  String get listRelayBlocked;
 
   /// Curated list conflict recovery: listConflictNotice
   ///

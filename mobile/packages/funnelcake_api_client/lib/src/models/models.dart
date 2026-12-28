@@ -13,6 +13,7 @@ export 'recent_videos_response.dart';
 export 'relay_notification.dart';
 export 'sound_search_response.dart';
 export 'sound_stats.dart';
+export 'top_creator.dart';
 export 'user_badge.dart';
 export 'user_video_stats.dart';
 export 'v2_popular_videos_response.dart';

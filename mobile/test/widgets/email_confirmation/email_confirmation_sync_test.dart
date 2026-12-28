@@ -14,6 +14,7 @@ import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/container_swap_host.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/widgets/email_confirmation/email_confirmation_sync.dart';
 
@@ -118,5 +119,50 @@ void main() {
 
       verify(() => cubit.loadFor(null)).called(1);
     });
+
+    testWidgets('survives a sign-out after an account switch', (tester) async {
+      when(() => authService.authState).thenReturn(AuthState.authenticated);
+      when(
+        () => authService.authenticationSource,
+      ).thenReturn(AuthenticationSource.divineOAuth);
+      ProviderContainer buildContainer() => ProviderContainer(
+        overrides: [authServiceProvider.overrideWithValue(authService)],
+      );
+      final controller = AccountSwitchController();
+      await tester.pumpWidget(
+        ContainerSwapHost(
+          initialContainer: buildContainer(),
+          controller: controller,
+          child: BlocProvider<EmailConfirmationCubit>.value(
+            value: cubit,
+            child: const _AccountKeyedSync(),
+          ),
+        ),
+      );
+      await controller.swapTo(buildContainer());
+      await tester.pump(Duration.zero);
+      clearInteractions(cubit);
+
+      when(() => authService.authState).thenReturn(AuthState.unauthenticated);
+      authStates.add(AuthState.unauthenticated);
+      await tester.pump();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      verify(() => cubit.loadFor(null)).called(greaterThan(0));
+      verifyNever(() => cubit.loadFor(_account));
+    });
   });
+}
+
+/// Remounts [EmailConfirmationSync] when the session changes, as the app does
+/// through `SavedSoundsScope`.
+class _AccountKeyedSync extends ConsumerWidget {
+  const _AccountKeyedSync();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => EmailConfirmationSync(
+    key: ValueKey(ref.watch(currentAuthStateProvider)),
+    child: const SizedBox(),
+  );
 }

@@ -31,10 +31,20 @@ extension CommentSyntheticVideoEventX on Comment {
       duration: videoDuration,
       dimensions: videoDimensions,
       blurhash: videoBlurhash,
+      sha256: videoSha256,
+      hashtags: [
+        for (final tag in contentWarningTags)
+          if (tag case ['t', final hashtag, ...]) hashtag,
+      ],
+      contentWarningLabels: contentWarningTags
+          .map(creatorContentWarningForTag)
+          .whereType<String>()
+          .toSet()
+          .toList(),
       // The video reply's own stickers, so a viewer can tap them here too.
       stickerRegions: VideoStickerRegion.fromTags(stickerTags),
-      // Synthetic tags for navigation only. Thread semantics still come from
-      // the comment model, not from these placeholder kind values.
+      // The comment model only sets replyToEventId for a nested reply.
+      // Keep that distinction when the player opens the parent link.
       rawTags: {
         'E': rootEventId,
         'K': videoKind,
@@ -45,7 +55,7 @@ extension CommentSyntheticVideoEventX on Comment {
         },
         if (replyToEventId case final replyToEventId?) ...{
           'e': replyToEventId,
-          'k': videoKind,
+          'k': EventKind.comment.toString(),
         },
         if (replyToAuthorPubkey case final replyToAuthorPubkey?) ...{
           'p': replyToAuthorPubkey,

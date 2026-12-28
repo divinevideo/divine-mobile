@@ -44,3 +44,7 @@
 
 /*.wasm
   Cache-Control: public, max-age=31536000, immutable
+
+/callback
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer

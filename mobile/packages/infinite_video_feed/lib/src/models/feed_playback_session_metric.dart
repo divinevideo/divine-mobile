@@ -82,8 +82,8 @@ class FeedPlaybackSessionMetric {
   /// Time the player reported playing after the first frame, when it played.
   final Duration? watched;
 
-  /// Buffering episodes after playback started, or `null` where the player
-  /// does not report a wait for data as buffering.
+  /// Buffering episodes after playback started. `null` when no frame rendered,
+  /// or on a platform where the feed does not count stalls.
   final int? stallCount;
 
   /// Time spent in those episodes, `null` where [stallCount] is.

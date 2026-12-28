@@ -123,7 +123,11 @@ class DraftListTile extends StatelessWidget {
         ],
       ),
       subtitle: Text(
-        series == null ? date : '$series · $date',
+        draft.isLocalOnly
+            ? '${context.l10n.videoAudienceOnlyMe} · $date'
+            : series == null
+            ? date
+            : '$series · $date',
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: VineTheme.bodySmallFont(color: context.vineColors.primaryText),
