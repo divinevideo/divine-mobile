@@ -919,6 +919,38 @@ void main() {
     });
 
     group('accessibility', () {
+      for (final titleMode in [
+        DiVineAppBarTitleMode.tappable,
+        DiVineAppBarTitleMode.dropdown,
+      ]) {
+        testWidgets('${titleMode.name} title is announced as a button', (
+          tester,
+        ) async {
+          final handle = tester.ensureSemantics();
+          await tester.pumpWidget(
+            buildTestWidget(
+              title: 'Feed',
+              titleMode: titleMode,
+              onTitleTap: () {},
+            ),
+          );
+
+          // Material wraps the title in a header node. The role has to land
+          // on that node, or a screen reader reaches a header with no name.
+          expect(
+            tester.getSemantics(find.text('Feed')),
+            isSemantics(
+              label: 'Feed',
+              isButton: true,
+              isHeader: true,
+              hasTapAction: true,
+              children: const [],
+            ),
+          );
+          handle.dispose();
+        });
+      }
+
       testWidgets('expandLeadingHitArea leaves no unlabeled tappable node', (
         tester,
       ) async {

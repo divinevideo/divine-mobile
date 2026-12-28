@@ -316,6 +316,12 @@ abstract class SemanticIds {
 
   static String shareContact(int index) => 'share_contact_$index';
 
+  /// The buttons under the edit-video form.
+  static const String editVideoAddToListButton = 'add_to_list_button';
+  static const String editVideoSubtitlesButton = 'edit_subtitles_button';
+  static const String editVideoDeleteButton = 'delete_button';
+  static const String editVideoUpdateButton = 'update_button';
+
   /// New message sheet, group mode. The row switches the people picker to
   /// multi-select, each chip is one picked recipient and removes them when
   /// tapped, and the button opens the conversation. Chips are indexed in the

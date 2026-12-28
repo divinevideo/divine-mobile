@@ -1618,15 +1618,8 @@ class _ClosedThreadNotice extends StatelessWidget {
               color: context.vineColors.onSurfaceVariant,
             ),
           ),
-          // `semanticLabel` is what makes this announce as a button:
-          // `DivineButton` only wires `Semantics(button: true)` when it is
-          // given one. The composer is gone here, so this is the screen's
-          // only control and the only route to a moderation account that
-          // reads — without the flag a screen reader gets a third line of
-          // prose after the title and body, naming no way out.
           DivineButton(
             label: l10n.dmRetiredThreadOpenSupport,
-            semanticLabel: l10n.dmRetiredThreadOpenSupport,
             type: DivineButtonType.secondary,
             expanded: true,
             onPressed: currentPubkey.isEmpty
@@ -1721,7 +1714,6 @@ class _BlockedMembersBanner extends ConsumerWidget {
     final l10n = context.l10n;
     // Picks one person or several in languages that tell them apart.
     final blockedCount = blockedPubkeys.length;
-    final startChatLabel = l10n.dmStartChatWithoutBlockedAction(blockedCount);
     // No bottom safe-area inset: the composer sits below and carries it.
     return Container(
       color: context.vineColors.surface,
@@ -1742,11 +1734,8 @@ class _BlockedMembersBanner extends ConsumerWidget {
               color: context.vineColors.onSurfaceVariant,
             ),
           ),
-          // `semanticLabel` makes it announce as a button; see
-          // [_ClosedThreadNotice].
           DivineButton(
-            label: startChatLabel,
-            semanticLabel: startChatLabel,
+            label: l10n.dmStartChatWithoutBlockedAction(blockedCount),
             type: DivineButtonType.secondary,
             size: DivineButtonSize.small,
             // A long translation wraps instead of losing "without them".
@@ -3076,13 +3065,10 @@ class _HiddenMessageGateState extends State<_HiddenMessageGate> {
                   ),
                 ),
               ),
-              // `semanticLabel` makes it announce as a button; see
-              // [_ClosedThreadNotice].
               DivineButton(
                 type: DivineButtonType.link,
                 size: DivineButtonSize.small,
                 label: l10n.dmHiddenMessageShowAction,
-                semanticLabel: l10n.dmHiddenMessageShowAction,
                 onPressed: () => setState(() => _isRevealed = true),
               ),
             ],

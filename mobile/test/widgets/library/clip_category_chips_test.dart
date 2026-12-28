@@ -124,6 +124,38 @@ void main() {
       );
     });
 
+    testWidgets('announces each category chip as a button that says whether '
+        'it is selected', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildWidget(
+          categories: [travel, food],
+          selected: ClipLibraryCategoryFilter(travel.id),
+        ),
+      );
+
+      expect(
+        tester.getSemantics(find.text('Travel')),
+        isSemantics(
+          label: 'Travel',
+          isButton: true,
+          isSelected: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Food')),
+        isSemantics(
+          label: 'Food',
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: false,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+
     testWidgets('the new-category chip triggers onCreateCategory', (
       tester,
     ) async {
@@ -184,6 +216,23 @@ void main() {
         node.hintOverrides?.onLongPressHint,
         en.libraryCategoryManageSemanticLabel,
       );
+      handle.dispose();
+    });
+
+    testWidgets('offers the manage shortcut on the named chip only', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildWidget(categories: [travel], onManageCategory: (_) {}),
+      );
+
+      final labels = find.semantics
+          .byAction(SemanticsAction.longPress)
+          .evaluate()
+          .map((node) => node.getSemanticsData().label);
+
+      expect(labels, ['Travel']);
       handle.dispose();
     });
 

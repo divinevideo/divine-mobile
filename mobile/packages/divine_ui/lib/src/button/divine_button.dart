@@ -122,6 +122,11 @@ enum DivineButtonSize {
 ///   onPressed: () => continueWithEmail(),
 /// )
 /// ```
+///
+/// Screen readers get the button as one element of its own: its name, its role
+/// and whether it is enabled. State from outside, such as `selected`, only
+/// joins that element through `MergeSemantics(child: Semantics(...))`; a plain
+/// [Semantics] around the button puts it on an unnamed parent instead.
 class DivineButton extends StatelessWidget {
   /// Creates a Divine design system button.
   const DivineButton({
@@ -440,20 +445,26 @@ class _DivineButtonContent extends StatelessWidget {
       // 8px between children when we have a label alongside icon(s); no gap
       // in icon-only mode so the button stays tight.
       spacing: _noLabel ? 0 : 8,
+      // The label names the button. An icon would add "image" to it for screen
+      // readers and the spinner a loading role, so both are excluded.
       children: [
         if (isLoading)
-          SizedBox.square(
-            dimension: DivineIcon.scaleSize(context, _iconSize),
-            child: DivineCircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(foregroundColor),
+          ExcludeSemantics(
+            child: SizedBox.square(
+              dimension: DivineIcon.scaleSize(context, _iconSize),
+              child: DivineCircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(foregroundColor),
+              ),
             ),
           )
         else if (leadingIcon != null)
-          DivineIcon(
-            icon: leadingIcon!,
-            color: tintLeadingIcon ? foregroundColor : null,
-            size: _iconSize,
+          ExcludeSemantics(
+            child: DivineIcon(
+              icon: leadingIcon!,
+              color: tintLeadingIcon ? foregroundColor : null,
+              size: _iconSize,
+            ),
           ),
         if (!_noLabel)
           Flexible(
@@ -466,10 +477,12 @@ class _DivineButtonContent extends StatelessWidget {
             ),
           ),
         if (trailingIcon != null)
-          DivineIcon(
-            icon: trailingIcon!,
-            color: foregroundColor,
-            size: _iconSize,
+          ExcludeSemantics(
+            child: DivineIcon(
+              icon: trailingIcon!,
+              color: foregroundColor,
+              size: _iconSize,
+            ),
           ),
       ],
     );
@@ -532,29 +545,20 @@ class _DivineButtonContent extends StatelessWidget {
       );
     }
 
-    // Give an icon-only button an accessible name. A labelled button already
-    // exposes one via its Text child, so this is only wired when provided.
-    // Expose the enabled state too, so assistive tech doesn't announce a
-    // disabled labelled button as actionable (matches DivineIconButton).
-    if (semanticLabel != null) {
-      button = Semantics(
-        button: true,
-        enabled: _isEnabled,
-        label: semanticLabel,
-        identifier: semanticIdentifier,
-        onTap: _isEnabled ? onPressed : null,
-        excludeSemantics: true,
-        child: button,
-      );
-    } else if (semanticIdentifier != null) {
-      // Identifier only: annotate the node the label already lives on rather
-      // than adding an actionable one above it. Declaring `button`/`onTap`
-      // here forces a second node that carries the identifier and no name,
-      // so assistive tech announces an unnamed button ahead of the real one.
-      button = Semantics(identifier: semanticIdentifier, child: button);
-    }
-
-    return button;
+    // Its own node, so the text beside it in a row does not join its name. The
+    // child already declares the tap, and a second one splits off an unnamed
+    // button, so onTap is set only when semanticLabel replaces the child's.
+    final hasSemanticLabel = semanticLabel != null;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: _isEnabled,
+      label: semanticLabel,
+      identifier: semanticIdentifier,
+      onTap: hasSemanticLabel && _isEnabled ? onPressed : null,
+      excludeSemantics: hasSemanticLabel,
+      child: button,
+    );
   }
 }
 
