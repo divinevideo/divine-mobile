@@ -206,6 +206,7 @@ void main() {
           () => mockVideosRepository.searchVideos(
             query: 'archive',
             sort: any(named: 'sort'),
+            onApiSettled: any(named: 'onApiSettled'),
           ),
         ).thenAnswer((_) => resultBatches ?? Stream.value(videos));
         when(
@@ -602,6 +603,7 @@ void main() {
           () => mockVideosRepository.searchVideos(
             query: any(named: 'query'),
             sort: any(named: 'sort'),
+            onApiSettled: any(named: 'onApiSettled'),
           ),
         ).thenAnswer((_) => Stream.value(const <VideoEvent>[]));
         when(
@@ -793,6 +795,7 @@ void main() {
           () => mockVideosRepository.searchVideos(
             query: any(named: 'query'),
             sort: any(named: 'sort'),
+            onApiSettled: any(named: 'onApiSettled'),
           ),
         ).thenAnswer((_) => Stream.value(const <VideoEvent>[]));
         when(
@@ -978,6 +981,7 @@ void main() {
           () => mockVideosRepository.searchVideos(
             query: any(named: 'query'),
             sort: any(named: 'sort'),
+            onApiSettled: any(named: 'onApiSettled'),
           ),
         ).thenAnswer((_) => Stream.value(const <VideoEvent>[]));
         when(
@@ -1417,6 +1421,7 @@ void main() {
         () => mockVideosRepository.searchVideos(
           query: any(named: 'query'),
           sort: any(named: 'sort'),
+          onApiSettled: any(named: 'onApiSettled'),
         ),
       ).thenAnswer((_) => Stream.value(const <VideoEvent>[]));
       when(
@@ -1455,6 +1460,7 @@ void main() {
         () => mockVideosRepository.searchVideos(
           query: 'andy',
           sort: any(named: 'sort'),
+          onApiSettled: any(named: 'onApiSettled'),
         ),
       ).called(1);
 
@@ -1472,6 +1478,7 @@ void main() {
         () => mockVideosRepository.searchVideos(
           query: 'andy',
           sort: any(named: 'sort'),
+          onApiSettled: any(named: 'onApiSettled'),
         ),
       ).called(1);
       verify(
@@ -1501,6 +1508,7 @@ void main() {
         () => mockVideosRepository.searchVideos(
           query: any(named: 'query'),
           sort: any(named: 'sort'),
+          onApiSettled: any(named: 'onApiSettled'),
         ),
       ).thenAnswer((_) => videos.stream);
       when(

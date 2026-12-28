@@ -154,12 +154,13 @@ const String _authorFeedCacheKeyPrefix = 'author:';
 /// user-configured personal relays.
 const Duration _relaySearchTimeout = Duration(seconds: 15);
 
-/// How long a video search gives relays once the API has answered it, counted
-/// from the start of the search.
+/// How long [VideosRepository.searchVideos] waits for Funnelcake before
+/// falling back to NIP-50 relays.
 ///
-/// The API searches the same videos as the Divine relay and answers sooner,
-/// so only other relays can still add some.
-const Duration _relaySearchTimeoutAfterApi = Duration(seconds: 5);
+/// Shorter than [FunnelcakeApiClient]'s 15-second request timeout, which also
+/// spans its retries, so a stalled backend falls back to relays within seconds
+/// — matching people search and list search.
+const Duration _apiSearchTimeout = Duration(seconds: 5);
 
 /// Timeout for the Funnelcake bulk-stats hydration phase inside
 /// [VideosRepository.fetchVideoWithStats].
@@ -6566,35 +6567,44 @@ class VideosRepository {
     }).toList();
   }
 
-  /// Searches the local cache, REST API and NIP-50 relays concurrently.
+  /// Searches the local cache and REST API concurrently, falling back to
+  /// NIP-50 relays only when the API cannot answer.
   ///
   /// The local cache and the API emit the full result set available so far
-  /// when they complete, and relays each time one sends a video. API
-  /// results retain server order and take precedence over matching local or
-  /// relay videos, which also stay out when the viewer's preferences hide the
-  /// API result; local results are ranked by popularity, with relay-only
-  /// results appended. Slow sources and operational exceptions do not hold
-  /// up the others; programming errors are forwarded with their stack trace.
+  /// when they complete. API results retain server order and take precedence
+  /// over matching local videos, which also stay out when the viewer's
+  /// preferences hide the API result; local results are ranked by popularity.
   ///
-  /// The stream closes when all sources are done. Once the API has answered,
-  /// relays have until [_relaySearchTimeoutAfterApi]; if it can't answer, they
-  /// have the full [_relaySearchTimeout].
+  /// When the API answers (even with an empty list), relays are not queried
+  /// and the stream closes once the local cache and API settle. When the API
+  /// is unconfigured, unavailable, exceeds [_apiSearchTimeout], or fails with
+  /// an operational exception, relays run as a fallback until all relays
+  /// answer or [_relaySearchTimeout] passes without a result, appending
+  /// relay-only results as they arrive. Programming errors are forwarded with
+  /// their stack trace without starting relay fallback.
   ///
   /// Blank queries emit nothing. Cancelling the subscription stops emissions
-  /// immediately and releases the relay subscription; outstanding source
-  /// futures are still observed for errors.
+  /// immediately and releases any active relay subscription; outstanding
+  /// source futures are still observed for errors.
   /// An operational local failure emits the accumulated snapshot, including an
   /// empty list when no source has results, so a previous query is cleared.
+  ///
+  /// When provided, [onApiSettled] is called once the API phase settles
+  /// (unless cancelled) with `answered: true` if Funnelcake returned a page
+  /// within [_apiSearchTimeout], or `answered: false` if the API was
+  /// unconfigured, unavailable, timed out, or failed.
   Stream<List<VideoEvent>> searchVideos({
     required String query,
     int limit = 50,
     VideoSearchSort sort = defaultVideoSearchSort,
+    void Function({required bool answered})? onApiSettled,
   }) {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const Stream.empty();
 
     final cancelled = Completer<void>();
-    final apiAnswered = Completer<void>();
+    var apiAnswered = false;
+    var apiThrewError = false;
     var local = <VideoEvent>[];
     var api = <VideoEvent>[];
     var relay = <VideoEvent>[];
@@ -6619,14 +6629,55 @@ class VideosRepository {
     }
 
     Future<void> searchApi() async {
-      final page = await _searchApi(
+      final outcome =
+          Completer<
+            ({List<VideoEvent> videos, int totalCount, bool hasMore})?
+          >();
+      final apiFuture = _searchApi(
         query: trimmed,
         limit: limit,
         sort: sort,
-        onContentFiltered: (video) => hiddenApiIds.add(video.id),
+        onContentFiltered: (video) {
+          if (!outcome.isCompleted && !cancelled.isCompleted) {
+            hiddenApiIds.add(video.id);
+          }
+        },
       );
+      final timer = Timer(_apiSearchTimeout, () {
+        if (!outcome.isCompleted) {
+          outcome.completeError(
+            TimeoutException(
+              'Funnelcake video search timed out',
+              _apiSearchTimeout,
+            ),
+          );
+        }
+      });
+      unawaited(
+        cancelled.future.then((_) {
+          if (!outcome.isCompleted) outcome.complete(null);
+        }),
+      );
+      unawaited(
+        apiFuture.then(
+          (page) {
+            if (!outcome.isCompleted) outcome.complete(page);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!outcome.isCompleted) {
+              outcome.completeError(error, stackTrace);
+            }
+          },
+        ),
+      );
+      final ({List<VideoEvent> videos, int totalCount, bool hasMore})? page;
+      try {
+        page = await outcome.future;
+      } finally {
+        timer.cancel();
+      }
       if (page == null || cancelled.isCompleted) return;
-      apiAnswered.complete();
+      apiAnswered = true;
       api = page.videos;
       if (api.isNotEmpty || hiddenApiIds.isNotEmpty) emitSnapshot();
     }
@@ -6634,20 +6685,17 @@ class VideosRepository {
     Future<void> searchRelays() async {
       final results = searchVideosOnRelays(query: trimmed, limit: limit).listen(
         (videos) {
+          if (cancelled.isCompleted) return;
           relay = videos;
           emitSnapshot();
         },
       );
-      final timeUp = Completer<void>();
-      final timer = Timer(_relaySearchTimeoutAfterApi, timeUp.complete);
       try {
         await Future.any([
           results.asFuture<void>(),
-          Future.wait([apiAnswered.future, timeUp.future]),
           cancelled.future,
         ]);
       } finally {
-        timer.cancel();
         unawaited(results.cancel());
       }
     }
@@ -6656,6 +6704,7 @@ class VideosRepository {
       String source,
       Future<void> Function() search, {
       bool emitOnFailure = false,
+      void Function()? onError,
     }) async {
       try {
         await search();
@@ -6669,15 +6718,29 @@ class VideosRepository {
         );
         if (emitOnFailure && !cancelled.isCompleted) emitSnapshot();
       } on Object catch (error, stackTrace) {
+        onError?.call();
         if (!cancelled.isCompleted) controller.addError(error, stackTrace);
+      }
+    }
+
+    Future<void> searchRemote() async {
+      await collect(
+        'API',
+        searchApi,
+        onError: () => apiThrewError = true,
+      );
+      if (!cancelled.isCompleted) {
+        onApiSettled?.call(answered: apiAnswered);
+      }
+      if (!apiAnswered && !apiThrewError && !cancelled.isCompleted) {
+        await collect('relay', searchRelays);
       }
     }
 
     Future<void> searchAll() async {
       await Future.wait([
         collect('local', searchLocal, emitOnFailure: true),
-        collect('API', searchApi),
-        collect('relay', searchRelays),
+        searchRemote(),
       ]);
       if (!cancelled.isCompleted) await controller.close();
     }

@@ -71,6 +71,7 @@ void main() {
         () => mockVideosRepository.searchVideos(
           query: any(named: 'query'),
           sort: any(named: 'sort'),
+          onApiSettled: any(named: 'onApiSettled'),
         ),
       ).thenAnswer((_) => Stream.value(const <VideoEvent>[]));
       when(
