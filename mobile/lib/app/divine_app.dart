@@ -28,10 +28,10 @@ import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
 import 'package:openvine/providers/media_cache_budget_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
-import 'package:openvine/router/deep_link_coordinator.dart';
 import 'package:openvine/router/providers/deep_link_listeners.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/router/routes/video_routes.dart';
+import 'package:openvine/router/sign_in_link_keeper.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/services/back_button_handler.dart';
@@ -652,12 +652,9 @@ class _DivineAppState extends ConsumerState<DivineApp>
     // Set up deep link listener (must be in build method per Riverpod rules)
     // Deep links that arrive while the app is running. GoRouter's redirect
     // resolves the same URL independently; both paths are idempotent and both
-    // are required — see DeepLinkCoordinator.
+    // are required — see SignInLinkKeeper.
     ref.listen<AsyncValue<DeepLink>>(deepLinksProvider, (previous, next) {
-      DeepLinkCoordinator(
-        router: ref.read(goRouterProvider),
-        authService: ref.read(authServiceProvider),
-      ).handle(next);
+      ref.read(signInLinkKeeperProvider).handle(next);
     });
 
     const bool crashProbe = bool.fromEnvironment('CRASHLYTICS_PROBE');
