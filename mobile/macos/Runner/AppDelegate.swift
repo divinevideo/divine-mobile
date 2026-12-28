@@ -106,6 +106,15 @@ class AppDelegate: FlutterAppDelegate {
     ScratchArtVideoEffect.register()
     VinylVideoEffect.register()
     SandstormVideoEffect.register()
+    DayNightVideoEffect.register()
+    FourSeasonsVideoEffect.register()
+    VideoCubeVideoEffect.register()
+    BurningMotionVideoEffect.register()
+    EmojiMosaicVideoEffect.register()
+    SandDrawingVideoEffect.register()
+    SnowCoverVideoEffect.register()
+    SparklerVideoEffect.register()
+    GhostsVideoEffect.register()
     DivineClipTransition.register()
     // CameraMacOSPlugin removed - Flutter now has native macOS camera support
   }

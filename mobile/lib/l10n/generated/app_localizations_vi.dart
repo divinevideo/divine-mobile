@@ -11214,6 +11214,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'Kích thước bông tuyết';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'Kích thước đồng xu';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Kích thước bóng bay';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Kích thước đám mây';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -11311,6 +11320,51 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'Tuyết phủ kín';
+
+  @override
+  String get videoEditorEffectDayNight => 'Ngày và đêm';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Bốn mùa';
+
+  @override
+  String get videoEditorEffectCube => 'Khối lập phương';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Chuyển động rực lửa';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Tranh ghép emoji';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Vẽ trên cát';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Tuyết phủ dày';
+
+  @override
+  String get videoEditorEffectSparkler => 'Pháo bông que';
+
+  @override
+  String get videoEditorEffectGhosts => 'Những con ma';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Cào mở';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Thẻ cào';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Bóng bay lên';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Tường bóng bay';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Mây tan';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Mây che kín';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -11687,6 +11741,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'Hình dạng';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'Vô cực';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

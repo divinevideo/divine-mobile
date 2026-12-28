@@ -11348,6 +11348,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'Flake size';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'Coin size';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Balloon size';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Cloud size';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -11445,6 +11454,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'Snowed In';
+
+  @override
+  String get videoEditorEffectDayNight => 'Day and Night';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Four Seasons';
+
+  @override
+  String get videoEditorEffectCube => 'Cube';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Burning Motion';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Emoji Mosaic';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Sand Drawing';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Snow Cover';
+
+  @override
+  String get videoEditorEffectSparkler => 'Sparkler';
+
+  @override
+  String get videoEditorEffectGhosts => 'Ghosts';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Scratch Off';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Scratch Card';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Balloons Away';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Balloon Wall';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Clouds Part';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Clouds Close';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -11822,6 +11876,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'Shape';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'Loop';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

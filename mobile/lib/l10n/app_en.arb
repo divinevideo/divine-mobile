@@ -9373,6 +9373,18 @@
   "@videoEditorEffectShapeFlakeSize": {
     "description": "Screen reader label of the slider while the outro in which the picture snows shut is picked: it sets how large the snowflakes are."
   },
+  "videoEditorEffectShapeCoinSize": "Coin size",
+  "@videoEditorEffectShapeCoinSize": {
+    "description": "Screen reader label of the slider while the scratch card intro or outro is picked: it sets how wide the coin scratches."
+  },
+  "videoEditorEffectShapeBalloonSize": "Balloon size",
+  "@videoEditorEffectShapeBalloonSize": {
+    "description": "Screen reader label of the slider while the balloon intro or outro is picked: it sets how large the balloons are."
+  },
+  "videoEditorEffectShapeCloudSize": "Cloud size",
+  "@videoEditorEffectShapeCloudSize": {
+    "description": "Screen reader label of the slider while the cloud intro or outro is picked: it sets how large the clouds are."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -9504,6 +9516,66 @@
   "videoEditorEffectSnowedIn": "Snowed In",
   "@videoEditorEffectSnowedIn": {
     "description": "Name of an outro effect in the video effects picker: snowflakes land on the picture until snow covers it."
+  },
+  "videoEditorEffectDayNight": "Day and Night",
+  "@videoEditorEffectDayNight": {
+    "description": "Name of a video effect in the video effects picker: the light over the picture goes once round the day, from noon through evening into a night with a moon and stars, and back."
+  },
+  "videoEditorEffectFourSeasons": "Four Seasons",
+  "@videoEditorEffectFourSeasons": {
+    "description": "Name of a video effect in the video effects picker: a branch over the picture goes through the year, from spring blossoms through summer leaves and autumn leaves to snow."
+  },
+  "videoEditorEffectCube": "Cube",
+  "@videoEditorEffectCube": {
+    "description": "Name of a video effect in the video effects picker: the picture becomes one side of a cube with the video on every side, which turns once all the way round."
+  },
+  "videoEditorEffectBurningMotion": "Burning Motion",
+  "@videoEditorEffectBurningMotion": {
+    "description": "Name of a video effect in the video effects picker: flames rise from everything in the picture that moves."
+  },
+  "videoEditorEffectEmojiMosaic": "Emoji Mosaic",
+  "@videoEditorEffectEmojiMosaic": {
+    "description": "Name of a video effect in the video effects picker: the picture put together from hundreds of small emoji, like a mosaic."
+  },
+  "videoEditorEffectSandDrawing": "Sand Drawing",
+  "@videoEditorEffectSandDrawing": {
+    "description": "Name of a video effect in the video effects picker: the picture drawn into the sand of a beach with a finger, with small waves washing over it."
+  },
+  "videoEditorEffectSnowCover": "Snow Cover",
+  "@videoEditorEffectSnowCover": {
+    "description": "Name of a video effect in the video effects picker: it snows, and the snow stays lying and piles up from the bottom of the picture."
+  },
+  "videoEditorEffectSparkler": "Sparkler",
+  "@videoEditorEffectSparkler": {
+    "description": "Name of a video effect in the video effects picker: a hand-held sparkler, as on New Year's Eve, draws a glowing heart into the air in front of the picture."
+  },
+  "videoEditorEffectGhosts": "Ghosts",
+  "@videoEditorEffectGhosts": {
+    "description": "Name of a video effect in the video effects picker: small, friendly see-through ghosts float over the picture."
+  },
+  "videoEditorEffectScratchOff": "Scratch Off",
+  "@videoEditorEffectScratchOff": {
+    "description": "Name of an intro effect in the video effects picker: the silver coat of a scratch card is scratched off with a coin and shows the picture."
+  },
+  "videoEditorEffectScratchCard": "Scratch Card",
+  "@videoEditorEffectScratchCard": {
+    "description": "Name of an outro effect in the video effects picker: the picture disappears under the silver coat of a scratch card."
+  },
+  "videoEditorEffectBalloonsAway": "Balloons Away",
+  "@videoEditorEffectBalloonsAway": {
+    "description": "Name of an intro effect in the video effects picker: a wall of balloons rises off the picture and shows it."
+  },
+  "videoEditorEffectBalloonWall": "Balloon Wall",
+  "@videoEditorEffectBalloonWall": {
+    "description": "Name of an outro effect in the video effects picker: a wall of balloons rises in front of the picture until it covers it."
+  },
+  "videoEditorEffectCloudsPart": "Clouds Part",
+  "@videoEditorEffectCloudsPart": {
+    "description": "Name of an intro effect in the video effects picker: clouds drift apart and show the picture."
+  },
+  "videoEditorEffectCloudsClose": "Clouds Close",
+  "@videoEditorEffectCloudsClose": {
+    "description": "Name of an outro effect in the video effects picker: clouds close in front of the picture."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {
@@ -10008,6 +10080,10 @@
   "videoEditorEffectSettingShape": "Shape",
   "@videoEditorEffectSettingShape": {
     "description": "Setting label in the circle intro and outro's settings: which shape the picture opens or closes in, such as a circle, a heart or a star."
+  },
+  "videoEditorEffectSettingLoop": "Loop",
+  "@videoEditorEffectSettingLoop": {
+    "description": "Choice in the sparkler effect's settings, beside a heart and a star, for the shape it draws in light: a loop like a figure eight lying on its side, the infinity sign."
   },
   "videoEditorEffectSettingEmoji": "Emoji",
   "@videoEditorEffectSettingEmoji": {

@@ -11268,6 +11268,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'برف کے گالوں کا سائز';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'سکے کا سائز';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'غباروں کا سائز';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'بادلوں کا سائز';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -11365,6 +11374,51 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'برف سے ڈھکا';
+
+  @override
+  String get videoEditorEffectDayNight => 'دن اور رات';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'چار موسم';
+
+  @override
+  String get videoEditorEffectCube => 'مکعب';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'جلتی حرکت';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'ایموجی موزائیک';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'ریت پر تصویر';
+
+  @override
+  String get videoEditorEffectSnowCover => 'برف کی چادر';
+
+  @override
+  String get videoEditorEffectSparkler => 'پھلجھڑی';
+
+  @override
+  String get videoEditorEffectGhosts => 'بھوت';
+
+  @override
+  String get videoEditorEffectScratchOff => 'کھرچ کر کھولیں';
+
+  @override
+  String get videoEditorEffectScratchCard => 'اسکریچ کارڈ';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'اڑتے غبارے';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'غباروں کی دیوار';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'بادل چھٹنا';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'بادل چھانا';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -11742,6 +11796,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'شکل';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'لامحدود';
 
   @override
   String get videoEditorEffectSettingEmoji => 'ایموجی';

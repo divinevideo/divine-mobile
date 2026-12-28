@@ -10758,6 +10758,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => '雪の大きさ';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'コインの大きさ';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => '風船の大きさ';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => '雲の大きさ';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10855,6 +10864,51 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => '雪に埋もれる';
+
+  @override
+  String get videoEditorEffectDayNight => '昼と夜';
+
+  @override
+  String get videoEditorEffectFourSeasons => '四季';
+
+  @override
+  String get videoEditorEffectCube => 'キューブ';
+
+  @override
+  String get videoEditorEffectBurningMotion => '燃える動き';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => '絵文字モザイク';
+
+  @override
+  String get videoEditorEffectSandDrawing => '砂の絵';
+
+  @override
+  String get videoEditorEffectSnowCover => '雪景色';
+
+  @override
+  String get videoEditorEffectSparkler => '手持ち花火';
+
+  @override
+  String get videoEditorEffectGhosts => 'おばけ';
+
+  @override
+  String get videoEditorEffectScratchOff => 'スクラッチで削る';
+
+  @override
+  String get videoEditorEffectScratchCard => 'スクラッチカード';
+
+  @override
+  String get videoEditorEffectBalloonsAway => '風船が飛んでいく';
+
+  @override
+  String get videoEditorEffectBalloonWall => '風船の壁';
+
+  @override
+  String get videoEditorEffectCloudsPart => '雲が晴れる';
+
+  @override
+  String get videoEditorEffectCloudsClose => '雲に包まれる';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -11227,6 +11281,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => '図形';
+
+  @override
+  String get videoEditorEffectSettingLoop => '無限大';
 
   @override
   String get videoEditorEffectSettingEmoji => '絵文字';

@@ -121,6 +121,7 @@ enum EffectSettingLabel {
   triangle,
   diamond,
   hexagon,
+  loop,
 
   /// The options of the time warp's [direction]: which way across the picture
   /// leads further back in time.

@@ -11267,6 +11267,15 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'Flingornas storlek';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'Myntets storlek';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Ballongernas storlek';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Molnens storlek';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -11364,6 +11373,51 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'Insnöad';
+
+  @override
+  String get videoEditorEffectDayNight => 'Dag och natt';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Fyra årstider';
+
+  @override
+  String get videoEditorEffectCube => 'Kub';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Brinnande rörelse';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Emojimosaik';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Sandteckning';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Snötäcke';
+
+  @override
+  String get videoEditorEffectSparkler => 'Tomtebloss';
+
+  @override
+  String get videoEditorEffectGhosts => 'Spöken';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Skrapa fram';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Skraplott';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Ballonger lyfter';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Ballongvägg';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Molnen skingras';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Molnen sluts';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';
@@ -11741,6 +11795,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'Form';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'Oändlighet';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

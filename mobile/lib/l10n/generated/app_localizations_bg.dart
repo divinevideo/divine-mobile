@@ -11355,6 +11355,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'Размер на снежинките';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'Размер на монетата';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Размер на балоните';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Размер на облаците';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -11452,6 +11461,51 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'Затрупано от сняг';
+
+  @override
+  String get videoEditorEffectDayNight => 'Ден и нощ';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Четирите сезона';
+
+  @override
+  String get videoEditorEffectCube => 'Куб';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Горящо движение';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Емоджи мозайка';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Рисунка в пясъка';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Снежна покривка';
+
+  @override
+  String get videoEditorEffectSparkler => 'Бенгалски огън';
+
+  @override
+  String get videoEditorEffectGhosts => 'Призраци';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Изтриване';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Скреч карта';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Балоните отлитат';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Стена от балони';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Облаците се разтварят';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Облаците се затварят';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -11829,6 +11883,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'Форма';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'Безкрайност';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Емоджи';

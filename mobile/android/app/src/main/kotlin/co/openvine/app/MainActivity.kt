@@ -28,12 +28,14 @@ import co.openvine.app.videoeffects.BlastVideoEffect
 import co.openvine.app.videoeffects.BlueprintVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
 import co.openvine.app.videoeffects.BrokenScreenVideoEffect
+import co.openvine.app.videoeffects.BurningMotionVideoEffect
 import co.openvine.app.videoeffects.CamcorderVideoEffect
 import co.openvine.app.videoeffects.CctvVideoEffect
 import co.openvine.app.videoeffects.ChalkboardVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
+import co.openvine.app.videoeffects.DayNightVideoEffect
 import co.openvine.app.videoeffects.DeepFriedVideoEffect
 import co.openvine.app.videoeffects.DigitalRainVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
@@ -43,15 +45,18 @@ import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EffectShapeMasks
 import co.openvine.app.videoeffects.EightBitVideoEffect
 import co.openvine.app.videoeffects.EmbossVideoEffect
+import co.openvine.app.videoeffects.EmojiMosaicVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
 import co.openvine.app.videoeffects.FilmBurnVideoEffect
 import co.openvine.app.videoeffects.FirelightVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
+import co.openvine.app.videoeffects.FourSeasonsVideoEffect
 import co.openvine.app.videoeffects.FrostVideoEffect
 import co.openvine.app.videoeffects.FrostedGlassVideoEffect
 import co.openvine.app.videoeffects.FrozenWindowVideoEffect
 import co.openvine.app.videoeffects.FunhouseMirrorVideoEffect
+import co.openvine.app.videoeffects.GhostsVideoEffect
 import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
 import co.openvine.app.videoeffects.HeartbeatVideoEffect
@@ -89,10 +94,13 @@ import co.openvine.app.videoeffects.RainbowCycleVideoEffect
 import co.openvine.app.videoeffects.RippleVideoEffect
 import co.openvine.app.videoeffects.RisoVideoEffect
 import co.openvine.app.videoeffects.RobotVisionVideoEffect
+import co.openvine.app.videoeffects.SandDrawingVideoEffect
 import co.openvine.app.videoeffects.SandstormVideoEffect
 import co.openvine.app.videoeffects.ScratchArtVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
 import co.openvine.app.videoeffects.SlowZoomVideoEffect
+import co.openvine.app.videoeffects.SnowCoverVideoEffect
+import co.openvine.app.videoeffects.SparklerVideoEffect
 import co.openvine.app.videoeffects.SpeedLinesVideoEffect
 import co.openvine.app.videoeffects.SpinBlurVideoEffect
 import co.openvine.app.videoeffects.SpotlightVideoEffect
@@ -107,6 +115,7 @@ import co.openvine.app.videoeffects.TimeVideoEffects
 import co.openvine.app.videoeffects.TinyPlanetVideoEffect
 import co.openvine.app.videoeffects.TunnelVideoEffect
 import co.openvine.app.videoeffects.UnderwaterVideoEffect
+import co.openvine.app.videoeffects.VideoCubeVideoEffect
 import co.openvine.app.videoeffects.VinylVideoEffect
 import co.openvine.app.videoeffects.WebcamVideoEffect
 import co.openvine.app.videoeffects.WindowLightVideoEffect
@@ -334,6 +343,15 @@ class MainActivity : FlutterFragmentActivity() {
         ScratchArtVideoEffect.register()
         VinylVideoEffect.register()
         SandstormVideoEffect.register()
+        DayNightVideoEffect.register()
+        FourSeasonsVideoEffect.register()
+        VideoCubeVideoEffect.register()
+        BurningMotionVideoEffect.register()
+        EmojiMosaicVideoEffect.register()
+        SandDrawingVideoEffect.register()
+        SnowCoverVideoEffect.register()
+        SparklerVideoEffect.register()
+        GhostsVideoEffect.register()
         DivineClipTransitions.register()
 
         // Set up Nostr bridge frame attestation channel. Must run after

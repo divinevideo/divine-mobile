@@ -3,7 +3,7 @@
 //
 // The renderers draw the effects natively, with `IntroOutroVideoEffect` on
 // Android, iOS and macOS. This is the same shader: the picture is covered by
-// `uAmount` in one of seventeen looks, whose structure `uShape` sets. 0 fades it
+// `uAmount` in one of twenty looks, whose structure `uShape` sets. 0 fades it
 // to a colour from black to white, 1 closes a shape on it (a circle, a heart,
 // a star, a triangle, a diamond or a hexagon, `uIris`) with an edge from hard
 // to soft, 2 closes black bars over it in one to eight bands, 3 draws red stage
@@ -18,9 +18,13 @@
 // to seven shrinking blots of it on white paper, 13 closes a zipper in denim
 // over it, with fine to chunky teeth, 14 burns it like paper, with a thin to
 // wide glow, 15 fogs it up like a cold window, thinly to densely, which a hand
-// wipes free, and 16 covers it with snow, in small to large flakes, which a
-// windshield wiper takes off in one to three passes. The native effect works out
-// the amount from the time since the effect started; the tile animates it.
+// wipes free, 16 covers it with snow, in small to large flakes, which a
+// windshield wiper takes off in one to three passes, 17 hides it under the
+// silver of a scratch card, which a coin scratches off in nine fine to four
+// broad strokes, 18 lets a wall of small to large balloons rise in front of it,
+// or off it, and 19 closes small to large clouds over it, which drift apart
+// from the middle. The native effect works out the amount from the time since
+// the effect started; the tile animates it.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
@@ -130,7 +134,8 @@ uniform float uShape;
 
 // The look: 0 fade, 1 circle, 2 cinema bars, 3 curtain, 4 focus, 5 TV,
 // 6 countdown, 7 glitch, 8 pixelate, 9 shutter, 10 blinds, 11 eyes, 12 ink,
-// 13 zipper, 14 burn, 15 fog, 16 wiper.
+// 13 zipper, 14 burn, 15 fog, 16 wiper, 17 scratch card, 18 balloons,
+// 19 clouds.
 uniform float uStyle;
 
 // How far the bottom of a moving curtain, or of the blinds, trails behind its
@@ -691,7 +696,7 @@ void main() {
     // Water the hand pushed aside stands along its edge.
     float rim = exp(-abs(away - hand) / (0.006 * s)) * (1.0 - ends) * left * min(8.0 * (1.0 - k), 1.0);
     color = mix(color, color * 0.6 + 0.4 * step(0.0, trail) * vec3(0.8), 0.7 * rim);
-  } else if (uStyle > 15.5) {
+  } else if (uStyle > 15.5 && uStyle < 16.5) {
     // Whether it snows shut, at the end of a video, or is wiped free, at its
     // start.
     float ends = step(0.0, (k - 0.5) * (uProgress - 0.5) + 0.001 * uSwing);
@@ -741,6 +746,135 @@ void main() {
     float wiper = clamp(0.5 - blade, 0.0, 1.0) * (1.0 - ends);
     color *= 1.0 - 0.4 * exp(-max(blade, 0.0) / (0.008 * s)) * (1.0 - ends) * step(ahead, 0.0);
     color = mix(color, vec3(0.05, 0.05, 0.06) + 0.12 * exp(-abs(ahead - 0.002 * s) / (0.0018 * s)), wiper);
+  }
+  if (uStyle > 16.5 && uStyle < 17.5) {
+    // The coat of a scratch card: silver with a fine print and a sheen.
+    vec2 x = p / s;
+    vec2 g = vec2(0.94 * x.x + 0.34 * x.y, 0.94 * x.y - 0.34 * x.x);
+    float grain = noise(p / (0.0032 * s)) - 0.5;
+    float sheen = 0.5 + 0.5 * sin(3.4 * g.x + 1.7 * sin(2.1 * g.y) + 1.2);
+    vec3 silver = mix(vec3(0.55, 0.57, 0.61), vec3(0.88, 0.9, 0.93), sheen) * (1.0 + 0.13 * grain);
+    vec2 tile = vec2(g.x / 0.13 + fract(0.5 * floor(g.y / 0.13)), g.y / 0.13);
+    vec2 inTile = fract(tile) - 0.5;
+    silver *= 1.0 - 0.15 * clamp(-star(inTile / 0.3) * 30.0 + 0.5, 0.0, 1.0);
+    // The coin goes to and fro down the card, in one stroke that turns back at
+    // every side; `away` is how far a pixel lies from its path so far.
+    float count = 4.0 + floor(5.0 * (1.0 - uShape) + 0.5);
+    float coin = 0.8 * uSize.y / count;
+    float drawn = count * min((1.0 - k) / 0.86, 1.0);
+    float away = 10.0 * uSize.y;
+    float along0 = 0.0;
+    vec2 a = vec2(c.x - 0.66 * uSize.x, uSize.y * 1.04);
+    for (int i = 0; i < 9; i++) {
+      float n = float(i);
+      if (n >= count || n >= drawn) break;
+      float side = fract(0.5 * n) < 0.25 ? 1.0 : -1.0;
+      vec2 b = vec2(c.x + side * (0.54 + 0.14 * hash1(vec2(n, 3.0))) * uSize.x, uSize.y * (1.02 - 1.06 * (n + 1.0) / count + 0.03 * (hash1(vec2(n, 8.0)) - 0.5)));
+      vec2 d = b - a;
+      float along = clamp(dot(p - a, d) / dot(d, d), 0.0, clamp(drawn - n, 0.0, 1.0));
+      float far = length(p - a - d * along);
+      if (far < away) {
+        away = far;
+        along0 = dot(p, vec2(-d.y, d.x)) / length(d);
+      }
+      a = b;
+    }
+    // The coin leaves fine lines along its way and a torn edge.
+    float lines = noise(vec2(along0 / (0.0065 * s), 3.0 * x.x + 2.0 * x.y));
+    float torn = 0.5 * noise(17.0 * x) + 0.3 * noise(43.0 * x) + 0.2 * noise(110.0 * x);
+    float edge = away - coin * (0.98 - 0.5 * torn + 1.3 * smoothstep(0.62, 1.0, 1.0 - k));
+    float bare = 1.0 - smoothstep(-0.004 * s, 0.003 * s, edge);
+    float rest = smoothstep(0.62, 0.74, lines + 0.32 * smoothstep(-0.7 * coin, 0.0, edge) - 0.12 - 0.7 * smoothstep(0.4, 0.95, 1.0 - k));
+    float coat = 1.0 - bare * (1.0 - rest);
+    coat *= 1.0 - smoothstep(0.96, 1.0, 1.0 - k);
+    // What is left stands proud of the card, and crumbs lie along its edge.
+    vec3 seen = tap(p) * (1.0 - 0.42 * exp(-max(-edge, 0.0) / (0.007 * s)) * step(0.02, coat + 0.02) * min(8.0 * k, 1.0));
+    color = mix(seen, silver, coat);
+    color += 0.3 * exp(-abs(edge - 0.003 * s) / (0.0022 * s)) * coat;
+    vec2 cell = p / (0.017 * s);
+    float lot = hash1(floor(cell) + 5.0);
+    vec2 crumb = fract(cell) - 0.3 - 0.4 * vec2(hash1(floor(cell) + 13.0), hash1(floor(cell) + 29.0));
+    float bit = (1.0 - smoothstep(0.13, 0.2, length(crumb * vec2(1.0, 1.0 + lot)))) * step(1.0 - 0.6 * exp(edge / (0.035 * s)), lot) * step(edge, 0.0) * min(5.0 * k, 1.0);
+    color = mix(color, vec3(0.6, 0.62, 0.66) * (0.7 + 0.5 * lot), bit);
+  } else if (uStyle > 17.5 && uStyle < 18.5) {
+    // A wall of balloons, which rises in front of the picture at the end of a
+    // video, or off it at its start.
+    float ends = step(0.0, (k - 0.5) * (uProgress - 0.5) + 0.001 * uSwing);
+    vec2 x = p / s;
+    float high = uSize.y / s;
+    float cell = mix(0.2, 0.34, uShape);
+    color = mix(tap(p), vec3(0.75, 0.2, 0.42), smoothstep(0.86, 1.0, k));
+    for (int n = 0; n < 4; n++) {
+      float l = float(n);
+      float size = cell * (0.88 + 0.1 * l);
+      float tall = 1.12 * size;
+      float col0 = floor(x.x / size + 0.37 * l);
+      for (int i = 0; i < 3; i++) {
+        float col = col0 + float(i) - 1.0;
+        vec3 lot = hash3(vec2(col + 9.0, 61.0 + l));
+        float late = 0.12 * (3.0 - l) + 0.14 * lot.x;
+        float there = clamp((k - late) / (1.0 - late), 0.0, 1.0);
+        float off = (1.0 - there) * (high + 0.7) * (ends > 0.5 ? -1.0 : 1.0);
+        float shift = fract(0.5 * col) + 0.3 * lot.y;
+        float row0 = floor((x.y - off) / tall + shift);
+        for (int j = 0; j < 3; j++) {
+          float row = row0 + 1.0 - float(j);
+          vec3 h = hash3(vec2(col + 3.0, row + 19.0 + 31.0 * l));
+          vec2 rest = vec2((col - 0.37 * l + 0.5 + 0.2 * (h.x - 0.5)) * size, (row - shift + 0.5 + 0.16 * (h.y - 0.5)) * tall);
+          if (rest.y > high + 0.24 || rest.y < -0.24) continue;
+          vec2 at = rest + vec2(0.012 * sin(1.6 * uTime + 6.28 * h.z), off);
+          vec2 q = (x - at) / (0.66 * size * (0.88 + 0.24 * h.z));
+          q.y /= 1.17;
+          q.x *= 1.0 + 0.2 * max(-q.y, 0.0) - 0.03 * q.y;
+          float r = length(q);
+          float knot = max(abs(q.x) - 0.09 - 0.6 * max(-1.0 - q.y, 0.0), max(q.y + 0.95, -1.13 - q.y));
+          color *= 1.0 - 0.3 * exp(-max(length(q + vec2(-0.05, 0.1)) - 1.0, 0.0) / 0.09);
+          float hue0 = floor(7.0 * fract((3.0 * col + 2.0 * row + 4.0 * l + floor(2.0 * h.z) + 0.5) / 7.0));
+          vec3 hue = hue0 < 1.0 ? vec3(0.96, 0.2, 0.3) : hue0 < 2.0 ? vec3(1.0, 0.72, 0.12) : hue0 < 3.0 ? vec3(0.14, 0.62, 0.95) : hue0 < 4.0 ? vec3(0.98, 0.42, 0.68) : hue0 < 5.0 ? vec3(0.2, 0.76, 0.52) : hue0 < 6.0 ? vec3(0.5, 0.33, 0.9) : vec3(0.98, 0.5, 0.18);
+          float grain = 1.0 / (0.66 * size * s);
+          color = mix(color, hue * 0.62, clamp(0.5 - knot / grain, 0.0, 1.0));
+          if (r > 1.0 + grain) continue;
+          vec3 b = vec3(q, sqrt(max(1.0 - r * r, 0.0)));
+          float lit = clamp(dot(b, vec3(-0.42, 0.56, 0.71)), 0.0, 1.0);
+          vec3 skin = hue * (0.46 + 0.62 * lit) + 0.16 * hue * smoothstep(0.55, 1.0, r) * smoothstep(-0.2, 0.9, q.x - q.y);
+          vec2 g = q - vec2(-0.36, 0.44);
+          g = vec2(0.8 * g.x + 0.6 * g.y, 0.8 * g.y - 0.6 * g.x);
+          skin = 1.0 - (1.0 - clamp(skin, 0.0, 1.0)) * (1.0 - 0.85 * exp(-dot(g * vec2(1.0, 2.0), g * vec2(1.0, 2.0)) / 0.022));
+          skin *= 0.72 + 0.09 * l + 0.05;
+          color = mix(color, skin, clamp(0.5 + (1.0 - r) / grain, 0.0, 1.0));
+        }
+      }
+    }
+  } else if (uStyle > 18.5) {
+    float w = 1.0 - k;
+    vec2 x = (p - c) / s;
+    float far = length(x * vec2(1.0, 0.62));
+    // The banks drift apart from the middle, where they thin out first.
+    float thin = clamp(2.1 * w - 0.62 - 0.62 * far, 0.0, 1.0);
+    vec3 seen = tap(p);
+    color = mix(seen, vec3(0.86, 0.92, 0.99), (1.0 - smoothstep(0.0, 0.3, thin)));
+    float ragged = 0.55 * noise(9.0 * x + 4.0) + 0.3 * noise(21.0 * x) + 0.15 * noise(47.0 * x);
+    for (int n = 0; n < 4; n++) {
+      float l = float(n);
+      float cell = mix(0.2, 0.42, uShape) * (1.0 - 0.13 * l);
+      vec2 at = x / (1.0 + (0.5 + 0.22 * l) * w * w) + vec2(0.07 * uSwing * (l + 1.0), 0.0);
+      vec2 g = at / cell + 7.7 * l;
+      vec2 id = floor(g);
+      for (int j = 0; j < 9; j++) {
+        float up0 = floor(float(j) / 3.0);
+        vec2 other = id + vec2(float(j) - 3.0 * up0, 2.0 - up0) - 1.0;
+        vec3 h = hash3(other + 13.0 + 29.0 * l);
+        vec2 d = (g - other - 0.5 - 0.6 * (h.xy - 0.5)) * vec2(0.86, 1.05);
+        float big = (0.62 + 0.3 * h.z) * (1.0 - 1.25 * thin);
+        float in0 = big - length(d) - 0.34 * (ragged - 0.42);
+        if (in0 <= 0.0) continue;
+        // Each puff is a ball lit from above, blue in its own shadow.
+        float up = clamp(0.5 + 0.62 * d.y / max(big, 0.1) - 0.12 * d.x + 0.5 * (ragged - 0.5), 0.0, 1.0);
+        vec3 puff = mix(vec3(0.7, 0.785, 0.91), vec3(1.0, 1.0, 1.0), up);
+        color = mix(color, puff, smoothstep(0.0, 0.2, in0) * (0.72 + 0.09 * l) * smoothstep(0.12, 0.42, big));
+      }
+    }
+    color = mix(color, seen, smoothstep(0.9, 1.0, w));
   }
   fragColor = vec4(color, 1.0);
 }

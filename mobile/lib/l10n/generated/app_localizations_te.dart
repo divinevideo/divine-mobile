@@ -11531,6 +11531,15 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'మంచు రేకుల పరిమాణం';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'నాణెం పరిమాణం';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'బెలూన్ల పరిమాణం';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'మేఘాల పరిమాణం';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -11628,6 +11637,51 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'మంచుతో కప్పబడింది';
+
+  @override
+  String get videoEditorEffectDayNight => 'పగలు రాత్రి';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'నాలుగు రుతువులు';
+
+  @override
+  String get videoEditorEffectCube => 'క్యూబ్';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'మండే కదలిక';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'ఎమోజీ మొజాయిక్';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'ఇసుక చిత్రం';
+
+  @override
+  String get videoEditorEffectSnowCover => 'మంచు దుప్పటి';
+
+  @override
+  String get videoEditorEffectSparkler => 'కాకరపువ్వొత్తి';
+
+  @override
+  String get videoEditorEffectGhosts => 'దెయ్యాలు';
+
+  @override
+  String get videoEditorEffectScratchOff => 'గీకి చూడటం';
+
+  @override
+  String get videoEditorEffectScratchCard => 'స్క్రాచ్ కార్డ్';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'ఎగిరిపోయే బెలూన్లు';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'బెలూన్ల గోడ';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'మేఘాలు విడిపోవడం';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'మేఘాలు మూసుకోవడం';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';
@@ -12004,6 +12058,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'ఆకారం';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'అనంతం';
 
   @override
   String get videoEditorEffectSettingEmoji => 'ఎమోజీ';

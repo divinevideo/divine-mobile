@@ -28,6 +28,7 @@ import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
 import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/emoji_atlas.dart';
 import 'package:openvine/utils/local_search.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/favorite_feedback.dart';
@@ -1405,6 +1406,56 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.color]),
     ],
   ),
+  // Early in the night, with the moon still up.
+  dayNightVideoEffectId => (
+    asset: 'shaders/day_night.frag',
+    values: const [1.0, 0.42],
+  ),
+  // In autumn, the season a branch over a small picture shows best in.
+  fourSeasonsVideoEffectId => (
+    asset: 'shaders/four_seasons.frag',
+    values: const [1.0, 0.5, 6.0],
+  ),
+  // Turned so two of its sides show.
+  videoCubeVideoEffectId => (
+    asset: 'shaders/video_cube.frag',
+    values: const [0.7, 0.2, 1.5],
+  ),
+  burningMotionVideoEffectId => (
+    asset: 'shaders/burning_motion.frag',
+    values: const [1.0, 1.2, 0.3, 1.0, 0.03],
+  ),
+  // Emoji twice as large as by default, which would be specks on a tile.
+  emojiMosaicVideoEffectId => (
+    asset: 'shaders/emoji_mosaic.frag',
+    values: const [1.0, 2.0],
+  ),
+  sandDrawingVideoEffectId => (
+    asset: 'shaders/sand_drawing.frag',
+    values: const [1.0, 1.4, 2.0],
+  ),
+  snowCoverVideoEffectId => (
+    asset: 'shaders/snow_cover.frag',
+    values: const [1.0, 3.0, 0.9],
+  ),
+  // When two of them float in the middle of it.
+  ghostsVideoEffectId => (
+    asset: 'shaders/ghosts.frag',
+    values: const [1.0, 5.5, 1.6],
+  ),
+  sparklerVideoEffectId => (
+    asset: 'shaders/sparkler.frag',
+    values: [
+      1.0,
+      2.4,
+      1.2,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.figure,
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+      ]),
+    ],
+  ),
   snowVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 0.0, ..._particleDefaults(type)],
@@ -2069,15 +2120,20 @@ class _IntroOutroTileState extends State<IntroOutroTile>
 }
 
 /// The asset [type]'s tile shader reads as its second texture, after the
-/// thumbnail: a look's table, the ASCII glyphs or the camcorder's. `null` for
-/// the others.
+/// thumbnail: a look's table, the ASCII glyphs or the camcorder's, or
+/// [_emojiAtlasTexture] for the emoji mosaic. `null` for the others.
 @visibleForTesting
 String? shaderTileTextureOf(EditorEffectType type) => switch (type.customId) {
   asciiVideoEffectId => asciiGlyphsAsset,
   camcorderVideoEffectId || cctvVideoEffectId => dateStampGlyphsAsset,
+  emojiMosaicVideoEffectId => _emojiAtlasTexture,
   final id? => lookTableAssets[id],
   null => null,
 };
+
+/// Stands for the atlas [drawEmojiAtlas] draws, where a tile names the asset of
+/// its second texture.
+const _emojiAtlasTexture = 'emoji atlas';
 
 /// The drops' tile values: the intensity, the scale, the frost, the fringes
 /// and each drop, seven seconds in.
@@ -2137,7 +2193,8 @@ class _ShaderFiltered extends StatefulWidget {
   final ShaderTile tile;
 
   /// The asset bound as the shader's second texture: a look's lookup table,
-  /// or the ASCII or camcorder glyphs; `null` for the other effects.
+  /// or the ASCII or camcorder glyphs, or [_emojiAtlasTexture]; `null` for the
+  /// other effects.
   final String? texture;
 
   /// The picture bound as the shader's second texture instead of [texture]:
@@ -2221,6 +2278,7 @@ class _ShaderFilteredState extends State<_ShaderFiltered> {
   /// no colour profile, so the shader reads exactly the values the native
   /// renderers do.
   static Future<ui.Image> _decodeTexture(String asset) async {
+    if (asset == _emojiAtlasTexture) return drawEmojiAtlas();
     final data = await rootBundle.load(asset);
     final codec = await ui.instantiateImageCodec(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
@@ -2387,6 +2445,15 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     scratchArtVideoEffectId => context.l10n.videoEditorEffectScratchArt,
     vinylVideoEffectId => context.l10n.videoEditorEffectVinyl,
     sandstormVideoEffectId => context.l10n.videoEditorEffectSandstorm,
+    dayNightVideoEffectId => context.l10n.videoEditorEffectDayNight,
+    fourSeasonsVideoEffectId => context.l10n.videoEditorEffectFourSeasons,
+    videoCubeVideoEffectId => context.l10n.videoEditorEffectCube,
+    burningMotionVideoEffectId => context.l10n.videoEditorEffectBurningMotion,
+    emojiMosaicVideoEffectId => context.l10n.videoEditorEffectEmojiMosaic,
+    sandDrawingVideoEffectId => context.l10n.videoEditorEffectSandDrawing,
+    snowCoverVideoEffectId => context.l10n.videoEditorEffectSnowCover,
+    sparklerVideoEffectId => context.l10n.videoEditorEffectSparkler,
+    ghostsVideoEffectId => context.l10n.videoEditorEffectGhosts,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,
@@ -2509,6 +2576,12 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroFogVideoEffectId => context.l10n.videoEditorEffectFoggedUp,
     introWiperVideoEffectId => context.l10n.videoEditorEffectSnowWiper,
     outroWiperVideoEffectId => context.l10n.videoEditorEffectSnowedIn,
+    introScratchCardVideoEffectId => context.l10n.videoEditorEffectScratchOff,
+    outroScratchCardVideoEffectId => context.l10n.videoEditorEffectScratchCard,
+    introBalloonsVideoEffectId => context.l10n.videoEditorEffectBalloonsAway,
+    outroBalloonsVideoEffectId => context.l10n.videoEditorEffectBalloonWall,
+    introCloudsVideoEffectId => context.l10n.videoEditorEffectCloudsPart,
+    outroCloudsVideoEffectId => context.l10n.videoEditorEffectCloudsClose,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

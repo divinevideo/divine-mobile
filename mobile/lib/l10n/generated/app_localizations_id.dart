@@ -11174,6 +11174,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShapeFlakeSize => 'Ukuran Kepingan Salju';
 
   @override
+  String get videoEditorEffectShapeCoinSize => 'Ukuran koin';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Ukuran balon';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Ukuran awan';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -11271,6 +11280,51 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSnowedIn => 'Tertutup Salju';
+
+  @override
+  String get videoEditorEffectDayNight => 'Siang dan Malam';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Empat Musim';
+
+  @override
+  String get videoEditorEffectCube => 'Kubus';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Gerakan Membara';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Mozaik Emoji';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Gambar di Pasir';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Selimut Salju';
+
+  @override
+  String get videoEditorEffectSparkler => 'Kembang Api Tangan';
+
+  @override
+  String get videoEditorEffectGhosts => 'Hantu';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Gosok';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Kartu Gosok';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Balon Terbang';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Dinding Balon';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Awan Terbuka';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Awan Tertutup';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Alami';
@@ -11647,6 +11701,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'Bentuk';
+
+  @override
+  String get videoEditorEffectSettingLoop => 'Tak Terhingga';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

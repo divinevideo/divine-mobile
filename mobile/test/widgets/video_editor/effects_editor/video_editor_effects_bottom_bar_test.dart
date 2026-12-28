@@ -1072,7 +1072,9 @@ void main() {
         );
       }
       // The ASCII, camcorder and security cam tiles read the glyphs their
-      // native effects draw from; no other effect reads a second texture.
+      // native effects draw from, and the emoji mosaic an atlas of emoji the
+      // tile draws itself; no other effect reads a second texture.
+      expect(shaderTileTextureOf(EditorEffectType.emojiMosaic), isNotNull);
       expect(shaderTileTextureOf(EditorEffectType.ascii), asciiGlyphsAsset);
       expect(
         shaderTileTextureOf(EditorEffectType.camcorder),
@@ -1083,6 +1085,7 @@ void main() {
         if (type == EditorEffectType.ascii ||
             type == EditorEffectType.camcorder ||
             type == EditorEffectType.cctv ||
+            type == EditorEffectType.emojiMosaic ||
             lookTableAssets.containsKey(type.customId)) {
           continue;
         }
