@@ -2829,12 +2829,17 @@ class BadgeRepository {
     // awards inside the grace window so an immediate revoke, retry, or badge
     // delete still sees them, without reviving awards already deleted on this
     // or another device.
-    final recentSavedEvents = (await _readSavedEvents(filter))
-        .where(
-          (event) =>
-              !relayAwardIds.contains(event.id) && _mayNotBeServedYet(event),
-        )
-        .toList(growable: false);
+    final recentSavedEvents =
+        (await _readAllSavedEvents(
+              filter,
+              failureMessage: 'Saved badge awards could not be loaded',
+            ))
+            .where(
+              (event) =>
+                  !relayAwardIds.contains(event.id) &&
+                  _mayNotBeServedYet(event),
+            )
+            .toList(growable: false);
     final recentSavedAwards = _parseAwardsForCoordinate(
       coordinate,
       recentSavedEvents,
@@ -2883,14 +2888,10 @@ class BadgeRepository {
           'Badge revocations could not be fully loaded',
         );
       }
-      final List<Event> savedDeletions;
-      try {
-        savedDeletions = await _nostrClient.readCachedEvents(deletionFilter);
-      } on Exception {
-        throw const BadgeReadIncompleteException(
-          'Saved badge revocations could not be loaded',
-        );
-      }
+      final savedDeletions = await _readAllSavedEvents(
+        deletionFilter,
+        failureMessage: 'Saved badge revocations could not be loaded',
+      );
       // NIP-09 honors a deletion only from the original author.
       for (final deletion in [...relayDeletions.events, ...savedDeletions]) {
         if (deletion.kind != EventKind.eventDeletion ||
@@ -2903,6 +2904,63 @@ class BadgeRepository {
       }
     }
     return deletedIds;
+  }
+
+  /// Reads every locally saved event matching [filter], paging with [pageSize]
+  /// so `NostrEventsDao`'s default 100-row cap cannot silently drop rows.
+  ///
+  /// Throws [BadgeReadIncompleteException] if storage fails or if a single
+  /// timestamp holds at least [pageSize] rows and cannot be paged cleanly.
+  Future<List<Event>> _readAllSavedEvents(
+    Filter filter, {
+    required String failureMessage,
+    int pageSize = 500,
+    int maxPages = 20,
+  }) async {
+    final collected = <Event>[];
+    final seenIds = <String>{};
+    var until = filter.until;
+    for (var page = 0; page < maxPages; page++) {
+      final pageFilter = Filter(
+        ids: filter.ids,
+        authors: filter.authors,
+        kinds: filter.kinds,
+        e: filter.e,
+        p: filter.p,
+        a: filter.a,
+        d: filter.d,
+        t: filter.t,
+        h: filter.h,
+        since: filter.since,
+        until: until,
+        limit: pageSize,
+      );
+      final List<Event> rows;
+      try {
+        rows = await _nostrClient.readCachedEvents(pageFilter);
+      } on Exception {
+        throw BadgeReadIncompleteException(failureMessage);
+      }
+      var added = 0;
+      int? oldestCreatedAt;
+      for (final event in rows) {
+        if (seenIds.add(event.id)) {
+          collected.add(event);
+          added++;
+        }
+        if (oldestCreatedAt == null || event.createdAt < oldestCreatedAt) {
+          oldestCreatedAt = event.createdAt;
+        }
+      }
+      if (rows.length < pageSize) return collected;
+      if (added == 0 ||
+          oldestCreatedAt == null ||
+          (until != null && oldestCreatedAt >= until)) {
+        throw BadgeReadIncompleteException(failureMessage);
+      }
+      until = oldestCreatedAt;
+    }
+    throw BadgeReadIncompleteException(failureMessage);
   }
 
   static List<Nip58BadgeAward> _parseAwardsForCoordinate(
