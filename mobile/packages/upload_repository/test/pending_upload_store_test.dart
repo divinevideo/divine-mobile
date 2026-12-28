@@ -351,9 +351,7 @@ void main() {
           );
           expect(store.queuedCount, equals(1));
 
-          // The drain retries the save; it re-fails and re-enqueues. Because the
-          // queue is keyed by id, the count stays 1 — a raw List would grow to 2
-          // (save()'s own re-queue + the drain loop's re-queue).
+          // A failed retry leaves the original entry in place.
           await store.drainPendingSaves();
           expect(store.queuedCount, equals(1));
         },
@@ -451,20 +449,15 @@ void main() {
           );
           expect(store.queuedCount, equals(1));
 
-          // Start a drain; it suspends on the still-failing save().
+          // Start a drain while storage is still unavailable.
           final inFlight = store.drainPendingSaves();
           expect(store.isDraining, isTrue);
 
-          // Tear the store down mid-drain. disposeStore() cancels the timer and
-          // clears the queue, but the drain is still parked on `await save()`.
+          // Dispose while the retry is waiting for storage.
           store.disposeStore();
           expect(store.isDisposed, isTrue);
 
-          // The drain resumes and re-fails. Pre-fix it would re-queue the upload
-          // (via save()'s _queueUploadForLater and the loop catch) and arm a
-          // fresh 30 s timer that disposeStore() can no longer cancel — a
-          // self-perpetuating retry surviving disposal. The disposed latch makes
-          // the resumed drain inert.
+          // The failure must not recreate the entry or arm another timer.
           await inFlight;
 
           expect(
@@ -507,7 +500,7 @@ void main() {
           store.disposeStore();
           expect(store.isReady, isFalse);
 
-          // A zombie drain resumes through save()'s slow path -> ensureOpen()
+          // A drain can resume through _persist()'s slow path -> ensureOpen()
           // with storage now healthy. ensureOpen() must stay inert: reviving the
           // box would leave a disposed store reporting isReady == true (a live,
           // open box behind a disposed latch). Only open() re-inits.
@@ -700,6 +693,83 @@ void main() {
           stored.localVideoPath,
           '${tempDir.path}/$_pubkeyA.mp4',
         ]);
+      });
+
+      for (final reopenSucceeds in [true, false]) {
+        test(
+          'owner cleanup sees and retires a retry while its reopen '
+          '${reopenSucceeds ? 'succeeds' : 'fails'}',
+          () async {
+            final gate = Completer<Box<PendingUpload>>();
+            var attempts = 0;
+            final store = _newStore(
+              scopeUploadsToCurrentUser: false,
+              currentNostrPubkey: null,
+              openBox: ({bool forceReinit = false}) => switch (++attempts) {
+                1 || 2 || 3 => _failingBox(),
+                4 => gate.future,
+                _ => _openUploadsBox(),
+              },
+            );
+            addTearDown(store.disposeStore);
+            final departing = PendingUpload.create(
+              localVideoPath: '${tempDir.path}/departing.mp4',
+              nostrPubkey: _pubkeyA,
+            );
+            final retained = PendingUpload.create(
+              localVideoPath: '${tempDir.path}/retained.mp4',
+              nostrPubkey: _pubkeyB,
+            );
+            final later = PendingUpload.create(
+              localVideoPath: '${tempDir.path}/later.mp4',
+              nostrPubkey: _pubkeyA,
+            );
+            for (final upload in [departing, retained, later]) {
+              await expectLater(store.save(upload), throwsException);
+            }
+
+            final drain = store.drainPendingSaves();
+            expect(attempts, 4);
+            final owned = await store.uploadsForOwner(_pubkeyA);
+            await store.deleteAllForOwner(_pubkeyA);
+            if (reopenSucceeds) {
+              gate.complete(await _openUploadsBox());
+            } else {
+              gate.completeError(Exception('storage unavailable'));
+            }
+            await drain;
+
+            expect(store.getUpload(departing.id), isNull);
+            expect(store.getUpload(later.id), isNull);
+            expect(store.getUpload(retained.id), isNotNull);
+            expect(store.queuedCount, 0);
+            expect(store.hasScheduledRetry, isFalse);
+            expect(owned.map((upload) => upload.id), [departing.id, later.id]);
+          },
+        );
+      }
+
+      test('uploadsForOwner counts a persisted retry only once', () async {
+        var available = false;
+        final store = _newStore(
+          scopeUploadsToCurrentUser: false,
+          currentNostrPubkey: null,
+          openBox: ({bool forceReinit = false}) =>
+              available ? _openUploadsBox() : _failingBox(),
+        );
+        addTearDown(store.disposeStore);
+        final upload = PendingUpload.create(
+          localVideoPath: '${tempDir.path}/pending.mp4',
+          nostrPubkey: _pubkeyA,
+        );
+        await expectLater(store.save(upload), throwsException);
+        await (await _openUploadsBox()).put(upload.id, upload);
+        available = true;
+
+        expect(store.queuedCount, 1);
+        final owned = await store.uploadsForOwner(_pubkeyA);
+        expect(store.getUpload(upload.id), isNotNull);
+        expect(owned.map((item) => item.id), [upload.id]);
       });
 
       test('unfinishedUploadsOfAllOwners opens the box and returns every '
