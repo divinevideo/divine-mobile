@@ -759,6 +759,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Claimed by [_beginClipLoad] so a superseded `setClips` cannot publish its
   /// stale readiness in [_endClipLoad].
   int _clipLoadGeneration = 0;
+
+  /// Whether the latest clip load failed, which leaves the player with nothing
+  /// to play until the clips are loaded again.
+  bool _hasClipLoadFailed = false;
+
+  /// Whether playback starts once the clip load in progress succeeds. Asked for
+  /// by [_reloadFailedPlayerAndPlay], and handed on to a newer load when an
+  /// edit supersedes that one.
+  bool _playsAfterClipLoad = false;
   DivineVideoPlayerController? _videoPlayer;
   StreamSubscription<DivineVideoPlayerState>? _videoPlayerSubscription;
 
@@ -1431,11 +1440,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       .whereType<String>()
       .toList();
 
-  void _setPlayerReady(bool isReady) {
+  void _setPlayerReady(bool isReady, {bool hasLoadFailed = false}) {
     if (!mounted) return;
+    _hasClipLoadFailed = hasLoadFailed;
     _isPlayerReadyNotifier.value = isReady;
     context.read<VideoEditorMainBloc>().add(
-      VideoEditorPlayerReady(isReady: isReady),
+      VideoEditorPlayerReady(isReady: isReady, hasLoadFailed: hasLoadFailed),
     );
   }
 
@@ -1460,8 +1470,11 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     )) {
       return;
     }
-    _setPlayerReady(isReady);
+    _setPlayerReady(isReady, hasLoadFailed: !isReady);
     _reportClipLoad(isReady: isReady);
+    final plays = isReady && _playsAfterClipLoad;
+    _playsAfterClipLoad = false;
+    if (plays) _playReloadedClips();
   }
 
   /// Tells the editor's readiness trace how a clip load ended, until that
@@ -1599,6 +1612,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       _toggleStopMotionPlayback();
       return;
     }
+    if (_hasPlayerFailed) {
+      _runDetached(_reloadFailedPlayerAndPlay(), 'reload the failed player');
+      return;
+    }
     if (!_canUseVideoPlayerForUserAction('playback toggle')) return;
 
     final isPlaying = _videoPlayer?.state.isPlaying ?? false;
@@ -1620,6 +1637,88 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         _runDetached(player.play(), 'resume playback');
       }
     }
+  }
+
+  /// Whether the player cannot play until its clips are loaded again: it broke
+  /// down after loading them, or could not load them at all.
+  ///
+  /// A load in progress is neither, even while the player still reports the
+  /// error that load is about to clear.
+  bool get _hasPlayerFailed =>
+      _hasClipLoadFailed ||
+      (_isPlayerReadyNotifier.value && (_videoPlayer?.state.hasError ?? false));
+
+  /// Loads the clips into the failed player again where the playhead stands,
+  /// and plays.
+  ///
+  /// `play()` alone does nothing on a player in its error state, so without
+  /// this Play stayed dead until an edit happened to reload the clips (#12709).
+  ///
+  /// The player itself is kept, as an edit keeps it: an edit made during this
+  /// reload still finds a player to go to, and the preview keeps its texture.
+  Future<void> _reloadFailedPlayerAndPlay() async {
+    final clips = context.read<ClipEditorBloc>().state.clips;
+    if (clips.isEmpty) return;
+    final player = _videoPlayer;
+    // A scrub on the failed player moved the playhead, but no report took its
+    // position to the bloc.
+    final position =
+        _pendingSeekTarget ??
+        context.read<VideoEditorMainBloc>().state.currentPosition;
+    Log.info(
+      'Play found a failed player (${player?.state.errorCode}): '
+      'reloading its clips',
+      name: 'VideoEditorCanvas',
+      category: LogCategory.video,
+    );
+
+    // A seek the failed player never answered must not hold the reloaded one.
+    _seekEpoch++;
+    _pendingSeekPosition = null;
+    _pendingSeekPlayTime = null;
+    _isSeeking = false;
+    _pendingSeekTarget = position;
+    // From here on the player counts as loading rather than failed, so a
+    // second quick tap on Play is ignored.
+    final generation = _beginClipLoad();
+    _playsAfterClipLoad = true;
+
+    if (player == null || !player.isInitialized) {
+      // The native player was never created, so there is none to load into.
+      await _initializePlayer(clips, startPosition: position);
+      return;
+    }
+
+    _isSeeking = true;
+    final ownerEpoch = _seekEpoch;
+    try {
+      final loaded = await _setClipsSafely(player, [
+        ..._composition.buildPlayerClips(clips),
+      ], startPosition: _composition.timelineToPlayer(position));
+      if (!mounted || !identical(_videoPlayer, player)) return;
+      if (loaded && _videoPlayerSubscription == null) {
+        // Its first load failed, which ended the setup there.
+        await _finishPlayerSetup(player, clips, generation: generation);
+      } else {
+        _endClipLoad(generation, isReady: loaded);
+      }
+    } catch (_) {
+      _endClipLoad(generation, isReady: false);
+      rethrow;
+    } finally {
+      if (_seekEpoch == ownerEpoch) _isSeeking = false;
+    }
+  }
+
+  /// Plays what [_reloadFailedPlayerAndPlay] asked for, unless something paused
+  /// the editor while the clips were loading.
+  void _playReloadedClips() {
+    if (!mounted || !_mayStartPlayback) return;
+    if (context.read<VideoEditorMainBloc>().state.isExternalPauseRequested) {
+      return;
+    }
+    final player = _videoPlayer;
+    if (player != null) _runDetached(player.play(), 'play reloaded clips');
   }
 
   /// Handles external pause requests from BLoC.
@@ -2400,6 +2499,16 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     }
 
     if (clips.isEmpty) return;
+    await _finishPlayerSetup(player, clips, generation: generation);
+  }
+
+  /// Readies [player] once its first [clips] have loaded, and follows it from
+  /// then on.
+  Future<void> _finishPlayerSetup(
+    DivineVideoPlayerController player,
+    List<DivineVideoClip> clips, {
+    required int generation,
+  }) async {
     _composition.ensureSeamsRendered(clips);
     _composition.ensureSpeedClipsRendered(clips);
     await player.setLooping(looping: true);
@@ -2435,6 +2544,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// dispose so the canvas drops to its thumbnail placeholder, and the player
   /// is rebuilt via [_initializePlayer] when the editor regains focus.
   Future<void> _releasePlayer() async {
+    _playsAfterClipLoad = false;
     final player = _videoPlayer;
     if (player == null) return;
     // Claim ownership immediately so a concurrent init / dispose sees null and

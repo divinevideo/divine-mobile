@@ -76,13 +76,20 @@ class VideoEditorPlaybackChanged extends VideoEditorMainEvent {
 
 /// Triggered when the video player readiness state changes.
 class VideoEditorPlayerReady extends VideoEditorMainEvent {
-  const VideoEditorPlayerReady({this.isReady = true});
+  const VideoEditorPlayerReady({
+    this.isReady = true,
+    this.hasLoadFailed = false,
+  });
 
   /// Whether the player is ready for playback.
   final bool isReady;
 
+  /// Whether the player is not ready because it could not load its clips,
+  /// rather than because it is still loading them.
+  final bool hasLoadFailed;
+
   @override
-  List<Object?> get props => [isReady];
+  List<Object?> get props => [isReady, hasLoadFailed];
 }
 
 /// Triggered when an external component requests playback pause/resume.

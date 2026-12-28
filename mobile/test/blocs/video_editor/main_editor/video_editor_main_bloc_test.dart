@@ -244,6 +244,20 @@ void main() {
           ),
         ],
       );
+
+      blocTest<VideoEditorMainBloc, VideoEditorMainState>(
+        'tells a failed load from one in progress, until the next load',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(
+            const VideoEditorPlayerReady(isReady: false, hasLoadFailed: true),
+          )
+          ..add(const VideoEditorPlayerReady(isReady: false)),
+        expect: () => const [
+          VideoEditorMainState(hasPlayerLoadFailed: true),
+          VideoEditorMainState(),
+        ],
+      );
     });
 
     group(VideoEditorExternalPauseRequested, () {

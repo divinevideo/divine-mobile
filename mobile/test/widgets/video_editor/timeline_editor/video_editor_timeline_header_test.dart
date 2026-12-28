@@ -205,6 +205,23 @@ void main() {
         expect(playButton.onPressed, isNull);
       });
 
+      testWidgets('keeps play button enabled after the clips failed to load', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            mainState: const VideoEditorMainState(hasPlayerLoadFailed: true),
+          ),
+        );
+
+        await tester.tap(find.bySemanticsLabel('Play'));
+        await tester.pump();
+
+        verify(
+          () => mockMainBloc.add(const VideoEditorPlaybackToggleRequested()),
+        ).called(1);
+      });
+
       // A frames-only composition never creates a native player, so
       // isPlayerReady stays false for its whole lifetime — gating the button
       // on it alone would make stop-motion preview permanently unplayable.
