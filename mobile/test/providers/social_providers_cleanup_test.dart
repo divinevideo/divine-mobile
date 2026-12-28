@@ -20,6 +20,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:openvine/constants/hive_box_names.dart';
@@ -236,6 +237,232 @@ void main() {
       }
     });
 
+    Future<Box<dynamic>> seedPeopleLists(Iterable<String> owners) async {
+      final box = await Hive.openBox<dynamic>(HiveBoxNames.peopleLists);
+      final cache = LocalPeopleListsCache(openBox: () async => box);
+      final stamp = DateTime.utc(2020);
+      for (final owner in owners) {
+        await cache.putList(
+          ownerPubkey: owner,
+          list: model.UserList(
+            id: 'crew:local',
+            name: 'Crew',
+            pubkeys: const [_pubkeyQ],
+            createdAt: stamp,
+            updatedAt: stamp,
+          ),
+          receivedAt: stamp,
+        );
+        await cache.markDeleted(
+          ownerPubkey: owner,
+          listId: 'gone:local',
+          deletedAt: stamp,
+        );
+      }
+      expect(box.length, 2 * owners.length);
+      return box;
+    }
+
+    test('a pending owner sync cannot restore a list after removal', () async {
+      registerFallbackValue(<Filter>[]);
+      registerFallbackValue(Duration.zero);
+      final box = await seedPeopleLists([_pubkeyA, _pubkeyB]);
+      final started = Completer<void>();
+      final reply = Completer<void>();
+      final client = _MockNostrClient();
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer((_) async {
+        if (!started.isCompleted) started.complete();
+        await reply.future;
+        return (
+          events: [
+            Event(_pubkeyA, Nip51PeopleListCodec.kind, const [
+              ['d', 'late'],
+              ['title', 'Late'],
+              ['p', _pubkeyB],
+            ], ''),
+          ],
+          timedOut: false,
+          noRelays: false,
+        );
+      });
+      final previous = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      final repository = PeopleListsRepositoryImpl(
+        nostrClient: client,
+        cache: LocalPeopleListsCache(openBox: () async => box),
+        followedListsStore: previous.read(followedPeopleListsStoreProvider),
+        followedListsWriteCoordinator: previous.read(
+          followedPeopleListsWriteCoordinatorProvider,
+        ),
+      );
+      final writes = <bool>[];
+      final listener = box
+          .watch(key: 'list:$_pubkeyA:late')
+          .listen(
+            (event) => writes.add(event.deleted),
+          );
+      addTearDown(listener.cancel);
+      final sync = repository.syncOwner(ownerPubkey: _pubkeyA);
+      await started.future;
+      previous.dispose();
+
+      // Removal completes without waiting for the in-flight relay read.
+      await clearOwnedPeopleLists(
+        container.read(followedPeopleListsWriteCoordinatorProvider),
+        _pubkeyA,
+      );
+      reply.complete();
+      await sync;
+      // A picker may dispatch another edit on the departing repository
+      // as soon as its previous operation finishes.
+      final next = await repository.addPubkey(
+        ownerPubkey: _pubkeyA,
+        listId: 'late',
+        pubkey: _pubkeyB,
+      );
+      expect(next.status, PeopleListPublishStatus.failed);
+      await expectLater(
+        repository.syncOwner(ownerPubkey: _pubkeyA),
+        throwsA(isA<PublicPeopleListReadUnavailableException>()),
+      );
+      await pumpEventQueue();
+
+      expect(writes, isEmpty);
+      expect(
+        box.keys,
+        unorderedEquals([
+          'list:$_pubkeyB:crew:local',
+          'deleted:$_pubkeyB:gone:local',
+        ]),
+      );
+
+      final returning = PeopleListsRepositoryImpl(
+        nostrClient: client,
+        cache: LocalPeopleListsCache(openBox: () async => box),
+        followedListsStore: container.read(followedPeopleListsStoreProvider),
+        followedListsWriteCoordinator: container.read(
+          followedPeopleListsWriteCoordinatorProvider,
+        ),
+      );
+      await returning.syncOwner(ownerPubkey: _pubkeyA);
+      expect(box.containsKey('list:$_pubkeyA:late'), isTrue);
+    });
+
+    test(
+      'removal finishes without waiting for a stuck publish and blocks late '
+      'cache writes',
+      () async {
+        registerFallbackValue(
+          Event(_pubkeyA, Nip51PeopleListCodec.kind, const [], ''),
+        );
+        final box = await seedPeopleLists([_pubkeyA, _pubkeyB]);
+        final publishStarted = Completer<void>();
+        final publishReply = Completer<PublishOutcome>();
+        final client = _MockNostrClient();
+        when(() => client.publishEventAwaitOk(any())).thenAnswer((invocation) {
+          publishStarted.complete();
+          return publishReply.future;
+        });
+        final previous = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        final repository = PeopleListsRepositoryImpl(
+          nostrClient: client,
+          cache: LocalPeopleListsCache(openBox: () async => box),
+          followedListsStore: previous.read(followedPeopleListsStoreProvider),
+          followedListsWriteCoordinator: previous.read(
+            followedPeopleListsWriteCoordinatorProvider,
+          ),
+        );
+
+        // Simulate an unanswered external signer during a list mutation.
+        final create = repository.createList(
+          ownerPubkey: _pubkeyA,
+          name: 'Late',
+        );
+        await publishStarted.future;
+        previous.dispose();
+
+        // Account removal must complete immediately without waiting for signing.
+        await clearOwnedPeopleLists(
+          container.read(followedPeopleListsWriteCoordinatorProvider),
+          _pubkeyA,
+        );
+        expect(
+          box.keys,
+          unorderedEquals([
+            'list:$_pubkeyB:crew:local',
+            'deleted:$_pubkeyB:gone:local',
+          ]),
+        );
+
+        // Even if the signer/relay responds later, no cache row is restored.
+        publishReply.complete(
+          const PublishOutcome(
+            eventId: 'late-event-id',
+            acceptedBy: ['wss://relay.example'],
+            rejectedBy: {},
+            noResponseFrom: [],
+          ),
+        );
+        await create;
+        await pumpEventQueue();
+
+        expect(
+          box.keys,
+          unorderedEquals([
+            'list:$_pubkeyB:crew:local',
+            'deleted:$_pubkeyB:gone:local',
+          ]),
+        );
+      },
+    );
+
+    test('sweeps people lists only for accounts no longer on device', () async {
+      final box = await seedPeopleLists([_pubkeyA, _pubkeyB, _pubkeyQ]);
+      final subscription = container.listen(
+        userDataCleanupServiceProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final cleanup = subscription.read();
+      await cleanup.sweepRowsOfUnknownAccounts();
+      expect(box.length, 6);
+      await prefs.setString(kKnownAccountsKey, 'unreadable');
+      await cleanup.sweepRowsOfUnknownAccounts();
+      expect(box.length, 6);
+      await prefs.setString(
+        kKnownAccountsKey,
+        jsonEncode([
+          KnownAccount(
+            pubkeyHex: _pubkeyA,
+            authSource: AuthenticationSource.importedKeys,
+            addedAt: DateTime.utc(2026),
+            lastUsedAt: DateTime.utc(2026),
+          ).toJson(),
+        ]),
+      );
+      await prefs.setString('current_user_pubkey_hex', _pubkeyB);
+      await cleanup.sweepRowsOfUnknownAccounts();
+      expect(
+        box.keys,
+        unorderedEquals([
+          for (final owner in [_pubkeyA, _pubkeyB]) ...[
+            'list:$owner:crew:local',
+            'deleted:$owner:gone:local',
+          ],
+        ]),
+      );
+    });
+
     for (final removal in ['switch', 'erase', 'forget']) {
       test('DM push tickets respect owner during $removal', () async {
         for (final owner in [_pubkeyA, _pubkeyB]) {
@@ -267,6 +494,31 @@ void main() {
           removal == 'switch' ? hasLength(1) : isEmpty,
         );
         expect(await ticketsOf(_pubkeyB), hasLength(1));
+      });
+
+      test('owned lists and tombstones respect $removal', () async {
+        final box = await seedPeopleLists([_pubkeyA, _pubkeyB]);
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await subscription.read().onDatabaseCleanup!(
+          userPubkey: _pubkeyA,
+          deleteUserData: removal == 'erase',
+          forgetAccount: removal == 'forget',
+        );
+        expect(
+          box.keys,
+          unorderedEquals([
+            if (removal == 'switch') ...[
+              'list:$_pubkeyA:crew:local',
+              'deleted:$_pubkeyA:gone:local',
+            ],
+            'list:$_pubkeyB:crew:local',
+            'deleted:$_pubkeyB:gone:local',
+          ]),
+        );
       });
 
       test('profile visits respect owner during $removal', () async {
