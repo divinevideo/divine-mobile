@@ -684,6 +684,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // Per-index generation token used by _initController to cancel stale
   // async work when ownership changes while awaits are in flight.
   final _controllerInitGenerations = <int, int>{};
+  int _nextInitGeneration = 0;
 
   // Pending automatic-retry timers and per-index attempt counters for the
   // active errored video. Only the visible index is auto-retried; the
@@ -2142,7 +2143,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     final video = widget.videos[index];
 
-    final initGeneration = (_controllerInitGenerations[index] ?? 0) + 1;
+    // A pooled player can return to the same index before an earlier
+    // operation finishes. Removing a slot must not reset its generation.
+    final initGeneration = ++_nextInitGeneration;
     _controllerInitGenerations[index] = initGeneration;
     _sourceReadyIndices.remove(index);
     _streamingNetworkIndices.remove(index);
@@ -2215,10 +2218,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       // production, but not reproducible in package widget tests without
       // microsecond-precise control over native platform-channel timing.
       _log('Abort stale init at index $index (${video.id}) during $step');
-      _streamingNetworkIndices.remove(index);
-      if (identical(_controllers[index], controller)) {
-        _controllers.remove(index);
-      }
+      // The slot may already belong to a new load, even on the same player.
+      // Its owner is responsible for the slot's network and readiness flags.
       if (!_recycledControllers.containsKey(controller) &&
           !_controllers.values.contains(controller)) {
         unawaited(controller.dispose());
@@ -2372,6 +2373,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
             );
           }
         } on Object catch (cacheError, cacheStackTrace) {
+          if (!guardInitOwnership('cache error')) return false;
           // The cached file is unreadable at init time — evict it from the
           // cache so future loads don't replay the corrupt bytes, then
           // fall through to the network path.

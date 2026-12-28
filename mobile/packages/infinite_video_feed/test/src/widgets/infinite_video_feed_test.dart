@@ -310,6 +310,43 @@ void main() {
   });
 
   group('source activation', () {
+    testWidgets('retiring a pending cache load keeps the cached file', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      addTearDown(harness.dispose);
+      final opening = Completer<void>();
+      harness.setClipsDelays[0] = opening;
+      when(
+        () => cache.getCachedFileSync('first'),
+      ).thenReturn(File('/cache/first.mp4'));
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [
+              _makeVideo('first'),
+              _makeVideo('second'),
+              _makeVideo('third'),
+            ],
+            cache: cache,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'setClips'), 1);
+      key.currentState!.debugActivatePage(2);
+      await tester.pump();
+      opening.completeError(PlatformException(code: 'decoder_error'));
+      await tester.pump();
+      verifyNever(() => cache.removeCachedFile('first'));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('swiping during volume setup starts the neighbour once', (
       tester,
     ) async {
