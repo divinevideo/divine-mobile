@@ -463,6 +463,16 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         observations[dataTask.taskIdentifier]?.headers()
         if let proxy = proxied[dataTask.taskIdentifier] {
             if let http = response as? HTTPURLResponse {
+                // A speculative probe can fail even though the kept GET is
+                // healthy. Preserve actual HTTP denials and proxy-only errors.
+                if http.statusCode == 200 || http.statusCode == 416 || (500...599).contains(http.statusCode),
+                   !proxying, !proxiesPastReceived {
+                    proxied[dataTask.taskIdentifier] = nil
+                    cancelTask(dataTask)
+                    completionHandler(.cancel)
+                    resumeKeptDownload(for: proxy.request)
+                    return
+                }
                 if (!keepsDownload && http.statusCode == 202) || !(200..<300).contains(http.statusCode) {
                     proxied[dataTask.taskIdentifier] = nil
                     proxy.request.finishLoading(with: recordHTTPFailure(http))
@@ -470,20 +480,6 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
                     return
                 }
                 if http.statusCode == 200 {
-                    // An origin that ignores Range is sending the entire clip.
-                    // Rejoin the kept download before consuming that second body.
-                    // A dropped download or a proxy-only asset has no such fallback.
-                    if !proxying && !proxiesPastReceived {
-                        supportsRangeProbes = false
-                        proxied[dataTask.taskIdentifier] = nil
-                        cancelTask(dataTask)
-                        completionHandler(.cancel)
-                        if !proxy.request.isCancelled {
-                            pending.append(proxy.request)
-                            serve()
-                        }
-                        return
-                    }
                     proxied[dataTask.taskIdentifier]?.fullBodyOffset = 0
                 }
             }
@@ -563,7 +559,11 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         observations.removeValue(forKey: task.taskIdentifier)?.finish(outcome: outcome)
         if let entry = proxied.removeValue(forKey: task.taskIdentifier) {
             if let error {
-                entry.request.finishLoading(with: error)
+                if !proxying && !proxiesPastReceived {
+                    resumeKeptDownload(for: entry.request)
+                } else {
+                    entry.request.finishLoading(with: error)
+                }
             } else if entry.cappedProbe,
                 !cancelled,
                 !entry.request.isCancelled,
@@ -607,6 +607,13 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     }
 
     // MARK: - Serving the kept download
+
+    private func resumeKeptDownload(for request: AVAssetResourceLoadingRequest) {
+        supportsRangeProbes = false
+        guard !cancelled, !request.isCancelled else { return }
+        pending.append(request)
+        serve()
+    }
 
     private func startIfNeeded() {
         guard download == nil, !finished, failure == nil, !cancelled, !proxying,

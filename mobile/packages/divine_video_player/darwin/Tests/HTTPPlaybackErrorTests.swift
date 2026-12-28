@@ -150,6 +150,8 @@ enum HTTPPlaybackErrorTests {
         try await checkDroppedSuspendedDownloadRecovers(supportsRanges: false)
         try await checkTailProbe(supportsRanges: true)
         try await checkTailProbe(supportsRanges: false)
+        try await checkTailProbe(supportsRanges: true, probeFailure: 416)
+        try await checkTailProbe(supportsRanges: true, probeFailure: 503)
 
         print("HTTP playback error tests passed")
     }
@@ -290,6 +292,7 @@ private func checkIdleFeedDownloadDemand() {
 
 private func withFixtureServer(
     fixture: URL, supportsRanges: Bool, dropDownload: Bool,
+    probeFailure: Int = 0,
     test: (URL) async throws -> Void
 ) async throws {
     let server = Process()
@@ -302,6 +305,7 @@ private func withFixtureServer(
         body = open(sys.argv[1], "rb").read()
         supports_ranges = sys.argv[2] == "true"
         drop_download = sys.argv[3] == "true"
+        probe_failure = int(sys.argv[4])
         # The moov atom ends at byte 1840, so the duration loads from this.
         cut = 2400
 
@@ -334,6 +338,9 @@ private func withFixtureServer(
                     self.connection.shutdown(socket.SHUT_RDWR)
                     return
                 start = int(match.group(1))
+                if probe_failure:
+                    self.send_error(probe_failure)
+                    return
                 end = int(match.group(2)) if match.group(2) else len(body) - 1
                 self.send_response(206)
                 self.send_header("Content-Type", "video/mp4")
@@ -345,7 +352,7 @@ private func withFixtureServer(
         with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as http:
             print(http.server_port)
             http.serve_forever()
-        """, fixture.path, String(supportsRanges), String(dropDownload)]
+        """, fixture.path, String(supportsRanges), String(dropDownload), String(probeFailure)]
     server.standardOutput = stdout
     try server.run()
     defer {
@@ -360,7 +367,7 @@ private func withFixtureServer(
 
 /// The tail metadata must load without consuming a second full response
 /// when the server ignores Range. Count bytes received by the loader.
-private func checkTailProbe(supportsRanges: Bool) async throws {
+private func checkTailProbe(supportsRanges: Bool, probeFailure: Int = 0) async throws {
     let directory = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
         .appendingPathComponent("../../../../assets/seed_media/videos")
@@ -372,7 +379,9 @@ private func checkTailProbe(supportsRanges: Bool) async throws {
         return (data.range(of: Data("moov".utf8))?.lowerBound ?? 0) > 512 * 1024
     }!
     let size = try Data(contentsOf: fixture).count
-    try await withFixtureServer(fixture: fixture, supportsRanges: supportsRanges, dropDownload: false) { url in
+    try await withFixtureServer(
+        fixture: fixture, supportsRanges: supportsRanges, dropDownload: false, probeFailure: probeFailure
+    ) { url in
         let (samples, continuation) = AsyncStream<Int>.makeStream()
         let loader = CachingAssetLoader(
             remoteURL: url,
