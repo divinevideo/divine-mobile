@@ -449,9 +449,10 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
         profile.pubkey,
         claims,
         authoritative: true,
-        isConfirmed: claims.isEmpty
-            ? false
-            : repo.profileConfirmed(profile.pubkey),
+        // A successful resolve supersedes the rendered badge even when the
+        // verifier could only confirm the links, not the paid status.
+        isConfirmed:
+            claims.isNotEmpty && repo.profileConfirmed(profile.pubkey) == true,
       );
     } on Exception catch (e, stackTrace) {
       // Verifier failures are expected (network/4xx/5xx/timeout). Per
