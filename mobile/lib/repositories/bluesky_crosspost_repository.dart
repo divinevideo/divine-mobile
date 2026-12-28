@@ -43,6 +43,11 @@ class BlueskyCrosspostAccountStatus extends Equatable {
 }
 
 /// Coordinates keycast ATProto status with Divine username ownership lookup.
+///
+/// The divine-name-server lookup is intentional permanent redundancy alongside
+/// keycast's server-side reconciliation: if keycast returns a null username or
+/// fails transiently, app-claimed accounts still retain their username claim
+/// state instead of routing back to username setup.
 class BlueskyCrosspostRepository {
   const BlueskyCrosspostRepository({
     required CrosspostApiClient apiClient,
