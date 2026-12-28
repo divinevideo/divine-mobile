@@ -1210,8 +1210,38 @@ void main() {
         expect(sent, isNot(contains('state')));
         expect(sent, isNot(contains('mailbox_proof')));
         expect(sent, isNot(contains('mailbox_code')));
+        expect(sent, isNot(contains('marketing_consent')));
+        expect(sent, isNot(contains('app_version')));
         expect(sent['provider'], 'google');
       });
+
+      test(
+        'includes marketing_consent and app_version when provided',
+        () async {
+          late Map<String, dynamic> sent;
+          final oauth = KeycastOAuth(
+            config: config,
+            httpClient: MockClient((request) async {
+              sent = jsonDecode(request.body) as Map<String, dynamic>;
+              return http.Response(
+                jsonEncode({'success': true, 'code': 'auth_code'}),
+                200,
+              );
+            }),
+          );
+
+          await oauth.headlessSocialLogin(
+            provider: SocialProvider.google,
+            idToken: 'id.token.value',
+            rawNonce: 'raw-nonce',
+            marketingConsent: true,
+            appVersion: '1.0.48',
+          );
+
+          expect(sent['marketing_consent'], isTrue);
+          expect(sent['app_version'], '1.0.48');
+        },
+      );
 
       test('repeats the PKCE challenge of the given verifier with the '
           'emailed mailbox code', () async {
@@ -3109,6 +3139,79 @@ void main() {
           expect(result.errorCode, ResendVerificationError.network);
         },
       );
+    });
+
+    group('recordEmailMarketingConsent', () {
+      test(
+        'posts consent choice with bearer token and returns true on 200',
+        () async {
+          late Uri sentTo;
+          late String? authHeader;
+          late Map<String, dynamic> sentBody;
+          final oauth = KeycastOAuth(
+            config: config,
+            httpClient: MockClient((request) async {
+              sentTo = request.url;
+              authHeader = request.headers['Authorization'];
+              sentBody = jsonDecode(request.body) as Map<String, dynamic>;
+              return http.Response(
+                jsonEncode({
+                  'recorded': true,
+                  'email_marketing_consent': 'opted_in',
+                }),
+                200,
+              );
+            }),
+          );
+
+          final ok = await oauth.recordEmailMarketingConsent(
+            accessToken: 'jwt-token',
+            marketingConsent: true,
+            appVersion: '1.0.48',
+          );
+
+          expect(ok, isTrue);
+          expect(sentTo.path, '/api/user/email-marketing-consent');
+          expect(authHeader, 'Bearer jwt-token');
+          expect(sentBody, {
+            'marketing_consent': true,
+            'app_version': '1.0.48',
+          });
+        },
+      );
+
+      test('returns false on 409 already recorded without throwing', () async {
+        final oauth = KeycastOAuth(
+          config: config,
+          httpClient: MockClient(
+            (_) async => http.Response(
+              jsonEncode({'code': 'ALREADY_RECORDED'}),
+              409,
+            ),
+          ),
+        );
+
+        final ok = await oauth.recordEmailMarketingConsent(
+          accessToken: 'jwt-token',
+          marketingConsent: false,
+        );
+
+        expect(ok, isFalse);
+      });
+
+      test('returns false on network error without throwing', () async {
+        final oauth = KeycastOAuth(
+          config: config,
+          httpClient: MockClient((_) async => throw const SocketException('x')),
+        );
+
+        final ok = await oauth.recordEmailMarketingConsent(
+          accessToken: 'jwt-token',
+          marketingConsent: true,
+        );
+
+        expect(ok, isFalse);
+      });
     });
 
     group('close', () {

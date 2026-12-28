@@ -51,28 +51,35 @@ class DmReadStateWriter {
   }
 
   /// Persists captured read boundaries before changing disposable cache rows.
+  ///
+  /// The boundary of a row that [ignoreOwnMessages] accepts ends at the newest
+  /// message from someone else.
   Future<Map<String, int>> remember(
     DmReadWriteLease lease,
     Set<String> ids,
-    String? Function(String) tupleKey,
-  ) async {
+    String? Function(String) tupleKey, {
+    required bool Function(ConversationRow) ignoreOwnMessages,
+  }) async {
     final sync = syncState;
     if (sync == null || !lease.isCurrent) return {};
-    final rows = await conversations.getAllConversations(
-      ownerPubkey: lease.owner,
-    );
     final cursors = <String, int>{};
     final boundaries = <String, int>{};
     final knownIds = <String, Set<String>>{};
-    for (final row in rows) {
-      if (!lease.isCurrent) return {};
-      if (!ids.contains(row.id)) continue;
+    final rows = await conversations.getConversationsByIds(
+      ids,
+      ownerPubkey: lease.owner,
+    );
+    if (!lease.isCurrent) return {};
+    for (final id in ids) {
+      final row = rows[id];
+      if (row == null) continue;
       final tuple = tupleKey(row.participantPubkeys);
       if (tuple == null) continue;
       final read = row.lastReadTimestamp ?? 0;
       final captured = await conversations.captureDismissalBoundary(
         row.id,
         ownerPubkey: lease.owner,
+        ignoreOwnMessages: ignoreOwnMessages(row),
       );
       if (!lease.isCurrent) return {};
       if (captured == null) continue;

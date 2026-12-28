@@ -29,6 +29,37 @@ class _BytesBundle extends CachingAssetBundle {
 
 void main() {
   group('classifyRecoverableFlutterError', () {
+    group('malformed text', () {
+      FlutterErrorDetails malformed({
+        bool silent = true,
+        String library = 'painting library',
+      }) => FlutterErrorDetails(
+        exception: ArgumentError('string is not well-formed UTF-16'),
+        library: library,
+        silent: silent,
+      );
+
+      test('is recoverable where Flutter replaced it', () {
+        expect(classifyRecoverableFlutterError(malformed()), (
+          reason: 'Recoverable malformed text',
+          report: true,
+        ));
+      });
+
+      test('stays fatal where it broke the layout', () {
+        expect(
+          classifyRecoverableFlutterError(
+            malformed(silent: false, library: 'rendering library'),
+          ),
+          isNull,
+        );
+        expect(
+          classifyRecoverableFlutterError(malformed(silent: false)),
+          isNull,
+        );
+      });
+    });
+
     group('image TLS interruptions', () {
       Future<FlutterErrorDetails> reportedCodecFailure(Object error) {
         final reported = Completer<FlutterErrorDetails>();

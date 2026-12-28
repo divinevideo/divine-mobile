@@ -156,9 +156,6 @@ internal class DivineVideoPlayerInstance(
     private val dartAppliesCrop: Boolean
         get() = surfaceProducer?.handlesCropAndRotation() == false && !routesThroughGl
 
-    /** The codec output format [decoderCrop] was read from. Playback thread only. */
-    private var decoderOutputFormat: MediaFormat? = null
-
     /** Where the picture sits in the decoder's buffers, when they are larger. */
     private var decoderCrop: DecoderCrop? = null
 
@@ -199,8 +196,9 @@ internal class DivineVideoPlayerInstance(
     /**
      * The clips last handed over.
      *
-     * Dart sends `setLooping` as its own call *after* `setClips`, so whether
-     * this player loops is not yet known while the clips are applied.
+     * Dart sends `setLooping` as its own call, and most callers send it
+     * *after* `setClips`, so whether this player loops may not yet be known
+     * while the clips are applied.
      */
     private var lastClipsRaw: List<Map<String, Any?>> = emptyList()
 
@@ -211,6 +209,13 @@ internal class DivineVideoPlayerInstance(
      * player without frame effects plays exactly as before.
      */
     private var frameEffectsState: FrameEffectsState? = null
+
+    /**
+     * Whether the frame effects changed while the video played. The next frame
+     * then shows the change, but a pause can come before it and keep the frame
+     * drawn with the effects from before; see [handlePause].
+     */
+    private var frameEffectsChangedWhilePlaying = false
 
     /**
      * The display size of the clip playing, which the frame-effect stage
@@ -275,8 +280,14 @@ internal class DivineVideoPlayerInstance(
     /** The buffer size the output surface was set to for frame effects. */
     private var frameEffectSurfaceSize: Size? = null
 
-    /** Decodes the earlier frames frame effects need after a seek. */
-    private val frameEffectsFillExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    /** Allocate the seek executor only for players using frame effects. */
+    private var frameEffectsFillExecutor: ExecutorService? = null
+
+    private fun ensureFrameEffectsFillExecutor(): ExecutorService =
+        frameEffectsFillExecutor
+            ?: java.util.concurrent.Executors.newSingleThreadExecutor().also {
+                frameEffectsFillExecutor = it
+            }
 
     /**
      * The display size of each clip, read from its file. With the effect
@@ -317,6 +328,7 @@ internal class DivineVideoPlayerInstance(
     private var volume = 1.0
     private var speed = 1.0
     private var firstFrameRendered = false
+    private var sourceEpoch = 0
 
     /**
      * Consecutive re-prepare attempts made after a transient decoder error,
@@ -341,9 +353,6 @@ internal class DivineVideoPlayerInstance(
      * ahead.
      */
     private var renderedRotationDegrees = 0
-
-    /** [renderedRotationDegrees] as the playback thread last posted it. */
-    private var renderedFrameRotation = 0
 
     /**
      * True only during the synchronous stop→clearMediaItems→setMediaItems→prepare
@@ -454,19 +463,22 @@ internal class DivineVideoPlayerInstance(
     @Volatile
     private var seekFrameGeneration = 0
 
-    /**
-     * The presentation time of the frame last handed to the surface. Written
-     * on the playback thread.
-     */
-    @Volatile
-    private var lastRenderedPtsUs = C.TIME_UNSET
+    // Swap the whole record on reuse. A frame callback already running on
+    // the playback thread can then update only the outgoing record.
+    private class RenderedFrameState {
+        // Playback-thread comparisons must start fresh for each clip.
+        var decoderOutputFormat: MediaFormat? = null
+        var rotation = 0
 
-    /**
-     * When that frame goes on screen, in [System.nanoTime]: the release time
-     * Media3 scheduled for it. Written on the playback thread.
-     */
+        @Volatile
+        var ptsUs = C.TIME_UNSET
+
+        @Volatile
+        var releaseNs = 0L
+    }
+
     @Volatile
-    private var lastRenderedReleaseNs = 0L
+    private var renderedFrame = RenderedFrameState()
 
     /**
      * The frame the picture rested on when playback started, while no later
@@ -494,22 +506,23 @@ internal class DivineVideoPlayerInstance(
      * task per frame.
      */
     private val renderedFrameListener = VideoFrameMetadataListener { presentationTimeUs, releaseTimeNs, format, mediaFormat ->
-        lastRenderedReleaseNs = releaseTimeNs
-        lastRenderedPtsUs = presentationTimeUs
+        val frame = renderedFrame
+        frame.releaseNs = releaseTimeNs
+        frame.ptsUs = presentationTimeUs
         val restPts = pictureRestPtsUs
         if (restPts != PICTURE_NOT_WAITING && presentationTimeUs != restPts) {
             pictureRestPtsUs = PICTURE_NOT_WAITING
-            mainHandler.post { onPictureAdvancing() }
+            mainHandler.post { if (frame === renderedFrame) onPictureAdvancing() }
         }
-        if (format.rotationDegrees != renderedFrameRotation) {
+        if (format.rotationDegrees != frame.rotation) {
             val rotation = format.rotationDegrees
-            renderedFrameRotation = rotation
-            mainHandler.post { onRenderedRotationChanged(rotation) }
+            frame.rotation = rotation
+            mainHandler.post { if (frame === renderedFrame) onRenderedRotationChanged(rotation) }
         }
-        if (mediaFormat != null && mediaFormat !== decoderOutputFormat) {
-            decoderOutputFormat = mediaFormat
+        if (mediaFormat != null && mediaFormat !== frame.decoderOutputFormat) {
+            frame.decoderOutputFormat = mediaFormat
             val crop = DecoderCrop.of(mediaFormat)
-            mainHandler.post { onDecoderCropChanged(crop) }
+            mainHandler.post { if (frame === renderedFrame) onDecoderCropChanged(crop) }
         }
         val armed = armedSeekGeneration
         if (!seekAwaitsFrame || armed == NO_ARMED_SEEK) return@VideoFrameMetadataListener
@@ -808,6 +821,7 @@ internal class DivineVideoPlayerInstance(
             "play" -> handlePlay(result)
             "pause" -> handlePause(result)
             "stop" -> handleStop(result)
+            "resetForReuse" -> handleResetForReuse(result)
             "seekTo" -> handleSeekTo(call, result)
             "setVolume" -> handleSetVolume(call, result)
             "setClipVolumes" -> handleSetClipVolumes(call, result)
@@ -942,6 +956,7 @@ internal class DivineVideoPlayerInstance(
         httpHeadersByUri = headersByUri
         httpHeadersByHash = headersByHash
         firstFrameRendered = false
+        sourceEpoch = (call.argument<Number>("sourceEpoch"))?.toInt() ?: sourceEpoch
         // New media gets the full retry budget — exhaustion belonged to the
         // previous clip list.
         cancelDecoderRetry()
@@ -983,6 +998,7 @@ internal class DivineVideoPlayerInstance(
         // Published before the playlist swap below, because that swap disables
         // the audio renderer and flushes the pipeline on the playback thread.
         declickProcessor.enabled = clipCount == 1
+        declickProcessor.series = clipCount > 1 && clipsRaw.all { it["trimToCommonTrackEnd"] == true }
         declickProcessor.videoDurationUs = LoopDeclickAudioProcessor.DURATION_UNKNOWN
         declickProcessor.nextStreamStartUs = startLocalMs * 1000L
 
@@ -1898,6 +1914,8 @@ internal class DivineVideoPlayerInstance(
                 // effects and publish what they need decoded. Installing
                 // prepares the player, which draws one anyway.
                 if (existing != null) redrawPausedFrame(index, positionMs)
+            } else {
+                frameEffectsChangedWhilePlaying = true
             }
         }
         result.success(null)
@@ -2222,9 +2240,10 @@ internal class DivineVideoPlayerInstance(
             .map { offsetUs -> seekUs - (offsetUs * speed).toLong() }
             .filter { it >= clipStartUs }
         if (targets.isEmpty()) return
-        if (frameEffectsFillExecutor.isShutdown) return
+        val fillExecutor = ensureFrameEffectsFillExecutor()
+        if (fillExecutor.isShutdown) return
         frameEffectsFillRunning = request
-        frameEffectsFillExecutor.execute {
+        fillExecutor.execute {
             val isCancelled = {
                 val newer = frameEffectsFillRequest
                 frameEffectsState !== state || (newer != null &&
@@ -2292,8 +2311,76 @@ internal class DivineVideoPlayerInstance(
     }
 
     private fun handlePause(result: MethodChannel.Result) {
-        ensurePlayer().pause()
+        val exoPlayer = ensurePlayer()
+        exoPlayer.pause()
         audioOverlayManager.pauseAll()
+        if (frameEffectsChangedWhilePlaying) {
+            frameEffectsChangedWhilePlaying = false
+            val index = exoPlayer.currentMediaItemIndex
+            val positionMs = exoPlayer.currentPosition
+            onFrameEffectsSeek(index, positionMs)
+            redrawPausedFrame(index, positionMs)
+        }
+        result.success(null)
+    }
+
+    /**
+     * Releases media, audio loop, timers, and transient state so this player
+     * can be pooled and reused for another feed item without calling
+     * [ExoPlayer.stop] (which triggers a full MediaCodec teardown on OEM
+     * decoders). [ExoPlayer.clearMediaItems] halts network loading immediately
+     * while keeping the decoder and output surface warm for the next
+     * [handleSetClips].
+     */
+    private fun handleResetForReuse(result: MethodChannel.Result) {
+        finishForegroundFrame()
+        seekFrameGeneration++
+        armedSeekGeneration = NO_ARMED_SEEK
+        seekAwaitsFrame = false
+        mainHandler.removeCallbacks(positionUpdater)
+        mainHandler.removeCallbacks(seekTimeoutRunnable)
+        mainHandler.removeCallbacks(setClipsTimeoutRunnable)
+        mainHandler.removeCallbacks(bufferingWatchdogRunnable)
+        mainHandler.removeCallbacks(pictureAdvanceTimeoutRunnable)
+        cancelDecoderRetry()
+        decoderRetryCount = 0
+        bufferingStallReported = false
+        restartingLap = false
+        pendingGlobalStartMs = 0L
+        seekCompletionResult?.success(null)
+        seekCompletionResult = null
+        pendingSetClipsResult?.error("CANCELLED", "Reset for reuse", null)
+        pendingSetClipsResult = null
+        audioOverlayManager.stopAndDeactivateAll()
+        releaseClipAudioLoop()
+        player?.let { exoPlayer ->
+            isResettingPlayer = true
+            exoPlayer.pause()
+            exoPlayer.clearMediaItems()
+            isResettingPlayer = false
+        }
+        clipOffsets = listOf()
+        clipVolumes = listOf()
+        clipSpeeds = listOf()
+        clipEqualizers = listOf()
+        lastClipsRaw = emptyList()
+        httpHeadersByUri = emptyMap()
+        httpHeadersByHash = emptyMap()
+        clipCount = 0
+        firstFrameRendered = false
+        videoWidth = 0
+        videoHeight = 0
+        pixelWidthHeightRatio = 1.0
+        rotationDegrees = 0
+        renderedRotationDegrees = 0
+        decoderCrop = null
+        preEffectLayout = null
+        frameEffectOutputSize = null
+        strideCopySizedByTracks = false
+        renderedFrame = RenderedFrameState()
+        pictureRestPtsUs = PICTURE_NOT_WAITING
+        pictureAdvancing = false
+        frameEffectsChangedWhilePlaying = false
         result.success(null)
     }
 
@@ -2459,6 +2546,7 @@ internal class DivineVideoPlayerInstance(
             "volume" to volume,
             "playbackSpeed" to speed,
             "isFirstFrameRendered" to firstFrameRendered,
+            "sourceEpoch" to sourceEpoch,
             "isPictureAdvancing" to (exoPlayer.isPlaying && pictureAdvancing),
             "videoWidth" to layout.width,
             "videoHeight" to layout.height,
@@ -2480,7 +2568,7 @@ internal class DivineVideoPlayerInstance(
             // up to 50 ms early. With the moment the frame went up, Dart can
             // follow the picture rather than the clock.
             shownGlobalPlaybackMs(exoPlayer)?.let {
-                val sinceShownMs = (System.nanoTime() - lastRenderedReleaseNs) / 1_000_000L
+                val sinceShownMs = (System.nanoTime() - renderedFrame.releaseNs) / 1_000_000L
                 map["shownPositionMs"] = it
                 map["shownAtEpochMs"] = System.currentTimeMillis() - sinceShownMs
             }
@@ -2677,7 +2765,7 @@ internal class DivineVideoPlayerInstance(
      * frame of the current clip can be placed.
      */
     private fun shownGlobalPlaybackMs(exoPlayer: ExoPlayer): Long? {
-        val ptsUs = lastRenderedPtsUs
+        val ptsUs = renderedFrame.ptsUs
         val timeline = exoPlayer.currentTimeline
         if (ptsUs == C.TIME_UNSET || timeline.isEmpty) return null
         val clockMs = currentGlobalPlaybackMs(exoPlayer)
@@ -2851,7 +2939,7 @@ internal class DivineVideoPlayerInstance(
             pictureAdvancing = false
             mainHandler.removeCallbacks(pictureAdvanceTimeoutRunnable)
             if (isPlaying) {
-                pictureRestPtsUs = lastRenderedPtsUs
+                pictureRestPtsUs = renderedFrame.ptsUs
                 mainHandler.postDelayed(pictureAdvanceTimeoutRunnable, PICTURE_ADVANCE_TIMEOUT_MS)
             } else {
                 pictureRestPtsUs = PICTURE_NOT_WAITING
@@ -3243,7 +3331,8 @@ internal class DivineVideoPlayerInstance(
         frameEffectsState = null
         frameEffectsFillRequest = null
         mainHandler.removeCallbacks(frameEffectsRedraw)
-        frameEffectsFillExecutor.shutdownNow()
+        frameEffectsFillExecutor?.shutdownNow()
+        frameEffectsFillExecutor = null
         seekCompletionResult?.success(null)
         seekCompletionResult = null
         pendingSetClipsResult?.success(null)

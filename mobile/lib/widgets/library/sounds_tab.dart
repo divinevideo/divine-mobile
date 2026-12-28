@@ -35,7 +35,7 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// User-saved sounds tab for the Library screen.
 ///
-/// Shows sounds saved through the out-of-flow "Use Sound" actions plus files
+/// Shows sounds saved with the Save button on a sound's page plus files
 /// the user added directly with the Add sound action, privately or shared.
 /// Editor selection remains inside the recording/editor flow.
 class SoundsTab extends ConsumerStatefulWidget {

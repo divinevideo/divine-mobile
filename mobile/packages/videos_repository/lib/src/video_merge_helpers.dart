@@ -9,7 +9,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:models/models.dart'
-    show NostrHexUtils, ProofVerificationSummary, VideoEvent;
+    show NostrHexUtils, ProofVerdict, ProofVerificationSummary, VideoEvent;
 
 /// Merges raw video tags with primary-wins semantics on duplicate keys
 /// (`{...secondary, ...primary}`), except `views` and distinct viewers: the
@@ -86,14 +86,46 @@ ProofVerificationSummary? mergeProofSummary(
   final own = primary.proofSummary;
   final other = secondary.proofSummary;
   if (primary.id != secondary.id) {
-    return own ?? (_hasSameMedia(primary, secondary) ? other : null);
+    return own ?? (hasSameMedia(primary, secondary) ? other : null);
   }
-  if (own == null || other == null) return own ?? other;
-  final ownCheck = own.checkedAt;
-  final otherCheck = other.checkedAt;
-  if (otherCheck == null) return own;
-  return ownCheck == null || otherCheck.isAfter(ownCheck) ? other : own;
+  return laterProofSummary(own, other);
 }
+
+/// The later of two backend answers about the proof of one event.
+///
+/// A verdict wins over none, however old it is. Where the check times do not
+/// tell, a rejection wins over an acceptance, whichever copy was met first.
+///
+/// So an undated rejection wins over every acceptance and an undated
+/// acceptance over no rejection. Of two equal verdicts the harder one to
+/// overturn is kept, so the order the copies were met in does not matter.
+ProofVerificationSummary? laterProofSummary(
+  ProofVerificationSummary? own,
+  ProofVerificationSummary? other,
+) {
+  if (own == null || other == null) return own ?? other;
+  if (_isVerdict(own) != _isVerdict(other)) {
+    return _isVerdict(own) ? own : other;
+  }
+  final (ownCheck, otherCheck) = (own.checkedAt, other.checkedAt);
+  if (ownCheck != null &&
+      otherCheck != null &&
+      !ownCheck.isAtSameMomentAs(otherCheck)) {
+    return otherCheck.isAfter(ownCheck) ? other : own;
+  }
+  if (own.verdict != other.verdict) {
+    return other.verdict == ProofVerdict.rejected ? other : own;
+  }
+  return switch (own.verdict) {
+    ProofVerdict.rejected when otherCheck == null => other,
+    ProofVerdict.verified when ownCheck == null => other,
+    _ => own,
+  };
+}
+
+/// Whether [answer] accepts or rejects the proof.
+bool _isVerdict(ProofVerificationSummary answer) =>
+    answer.verdict != ProofVerdict.undecided;
 
 /// [primary] with the backend's match in the Vine archive from [secondary],
 /// another copy of the same event. Relay copies carry none.
@@ -115,15 +147,50 @@ VideoEvent mergeArchiveAnswer(VideoEvent primary, VideoEvent secondary) {
 
 /// Whether both events name the same file: by digest, or by URL when [video]
 /// is a legacy event without a digest.
-bool _hasSameMedia(VideoEvent video, VideoEvent other) => video.sha256 != null
+bool hasSameMedia(VideoEvent video, VideoEvent other) => video.sha256 != null
     ? video.sha256 == other.sha256
     : video.videoUrl != null && video.videoUrl == other.videoUrl;
+
+/// Whether an [edit] still counts as the Vine that [older] counts as while its
+/// archive check could not be made: the file is the same and [older] already
+/// carried the `platform` tag itself.
+///
+/// For deciding whether [edit] takes [older] off the screen. The edit shown or
+/// stored must not gain the mark: see [mergeRepublishedVideo].
+bool keepsUncheckedArchive(VideoEvent older, VideoEvent edit) =>
+    older.isArchiveVerificationUnknown &&
+    older.isOriginalVine &&
+    hasSameMedia(edit, older);
+
+/// [video] with the viewer's warnings for [revision], another revision of it,
+/// added to its own.
+///
+/// An older revision can stay on screen after an edit in which the creator
+/// warns of what the same video shows.
+VideoEvent withWarningsOf(VideoEvent video, VideoEvent revision) {
+  final warnings = {...video.warnLabels, ...revision.warnLabels};
+  return warnings.length == video.warnLabels.length
+      ? video
+      : video.copyWith(warnLabels: warnings.toList());
+}
 
 /// Whether [candidate] wins over [previous] at their shared address per NIP-01.
 bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
     candidate.nostrCreatedAt > previous.nostrCreatedAt ||
     (candidate.nostrCreatedAt == previous.nostrCreatedAt &&
         candidate.id.compareTo(previous.id) < 0);
+
+/// The newest of [revisions] that is newer than [video], or null.
+VideoEvent? newestRevisionAfter(
+  VideoEvent video,
+  Iterable<VideoEvent> revisions,
+) {
+  VideoEvent? newest;
+  for (final revision in revisions) {
+    if (isNewerVideoRevision(revision, newest ?? video)) newest = revision;
+  }
+  return newest;
+}
 
 /// [republished] as it should replace [existing] in a feed or cache after
 /// its owner republished the video (an edit, new subtitles, a sound).
@@ -135,11 +202,12 @@ bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
 ///
 /// Keep server-derived feed metadata when swapping in the signed revision.
 /// Proof and archive status describe the media, so carry them only when its
-/// digest (or its URL on legacy events without a digest) is unchanged.
+/// digest (or its URL on legacy events without a digest) is unchanged. The
+/// archive's "could not check" is carried within one event only.
 VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
   final preserveTimestamp =
       existing.publishedAt == null && republished.publishedAt == null;
-  final sameMedia = _hasSameMedia(republished, existing);
+  final sameMedia = hasSameMedia(republished, existing);
   final captionRef = republished.textTrackRef;
   final captionUrl = Uri.tryParse(captionRef ?? '');
   // An unchanged content-addressed file can still use the indexed fallback.
@@ -182,7 +250,9 @@ VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
     isVerifiedArchive: sameMedia
         ? republished.isVerifiedArchive || existing.isVerifiedArchive
         : null,
-    isArchiveVerificationUnknown: sameMedia
+    // "Could not check" counts with the event's own `platform` tag, which an
+    // edit can change, so it stays with the event it was said of.
+    isArchiveVerificationUnknown: republished.id == existing.id
         ? republished.isArchiveVerificationUnknown ||
               existing.isArchiveVerificationUnknown
         : null,

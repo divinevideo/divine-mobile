@@ -116,6 +116,7 @@ void main() {
     NostrSigner Function()? getSigner,
     Map<String, AccountStateMergeRule> rules = const {},
     bool perFieldSnapshots = false,
+    String? primaryRelayUrl,
   }) {
     // Subscription cancellation and the repository's local drain must share
     // their lifecycle zone, including tests driven by fakeAsync.
@@ -132,6 +133,7 @@ void main() {
       namespace: 'divine:test-settings',
       mergeRules: rules,
       perFieldSnapshots: perFieldSnapshots,
+      primaryRelayUrl: primaryRelayUrl,
     );
     repositories.add(repository);
     if (activeClock != null) lifecycleClocks[repository] = activeClock!;
@@ -864,6 +866,383 @@ void main() {
         expect(relay, isEmpty);
       },
     );
+
+    group('hasReadAccount', () {
+      const primary = 'wss://primary.example';
+      const other = 'wss://other.example';
+      late QueryResult answer;
+      late int reads;
+
+      setUp(() {
+        reads = 0;
+        when(() => client.configuredRelays).thenReturn([primary, other]);
+        when(
+          () => client.readEvents(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((_) async {
+          reads++;
+          return answer;
+        });
+      });
+
+      test('is true once the primary relay answered, even though another '
+          'relay did not', () async {
+        answer = QueryResult(
+          events: [
+            await snapshot({
+              'choice': {'value': false, 'updated_at': 5},
+            }),
+          ],
+          endedBy: QueryEnd.deadline,
+          answeredRelays: const ['$primary/'],
+        );
+        final phone = device(primaryRelayUrl: primary);
+        expect(phone.hasReadAccount, isFalse);
+        final heard = <(Object?, bool)>[];
+        final changes = phone.changes.listen(
+          (values) => heard.add((values['choice'], phone.hasReadAccount)),
+        );
+
+        await expectLater(
+          phone.synchronize(),
+          throwsA(
+            isA<AccountStateException>().having(
+              (error) => error.retryable,
+              'retryable',
+              isTrue,
+            ),
+          ),
+        );
+
+        await pumpEventQueue();
+        expect(heard, equals([(false, true)]));
+        await changes.cancel();
+      });
+
+      for (final MapEntry(key: reason, value: read) in const {
+        'has not answered': QueryResult(
+          events: [],
+          endedBy: QueryEnd.deadline,
+          answeredRelays: [other],
+        ),
+        'was not connected for a read the others completed': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [other],
+          unsentNetworkRelayCount: 1,
+        ),
+        'holds events back until login': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary, other],
+          authRestrictedRelays: [primary],
+        ),
+        'returned a capped answer without usable events': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary, other],
+          cappedWithoutEvents: [primary],
+        ),
+      }.entries) {
+        test('is false while the primary relay $reason', () async {
+          answer = read;
+          final phone = device(primaryRelayUrl: primary);
+
+          await phone.synchronize().catchError((Object _) {});
+
+          expect(reads, equals(1));
+          expect(phone.hasReadAccount, isFalse);
+        });
+      }
+
+      for (final MapEntry(key: reason, value: read) in const {
+        'withholding events': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary, other],
+          authRestrictedRelays: [other],
+        ),
+        'reporting more events': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary, other],
+          moreRelays: [other],
+        ),
+        'capped without events': QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary, other],
+          cappedWithoutEvents: [other],
+        ),
+        'failing to finish a read it took': QueryResult(
+          events: [],
+          endedBy: QueryEnd.deadline,
+          answeredRelays: [primary],
+        ),
+      }.entries) {
+        test('the primary unlocks push but cannot replace the account while '
+            'the secondary is $reason', () async {
+          answer = read;
+          final phone = device(primaryRelayUrl: primary);
+          await phone.seed({'choice': false});
+
+          await expectLater(
+            phone.synchronize(),
+            throwsA(isA<AccountStateException>()),
+          );
+          expect(phone.hasReadAccount, isTrue);
+          expect(relay, isEmpty);
+          expect(phone.hasPendingChanges, isTrue);
+
+          answer = const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredRelays: [primary, other],
+          );
+          await phone.synchronize();
+          expect(relay, hasLength(1));
+          expect(phone.hasPendingChanges, isFalse);
+        });
+      }
+
+      test('publishes to the primary relay while an unreachable secondary '
+          'never took the read', () async {
+        answer = const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [primary],
+          unsentNetworkRelayCount: 1,
+        );
+        final phone = device(primaryRelayUrl: primary);
+        await phone.seed({'choice': false});
+
+        await phone.synchronize();
+
+        expect(phone.hasReadAccount, isTrue);
+        expect(relay, hasLength(1));
+        expect(phone.hasPendingChanges, isFalse);
+      });
+
+      test('an auth-restricted first read retries without replacing the '
+          'account with a local edit', () {
+        withFakeClock((clock) {
+          answer = const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredRelays: [primary, other],
+            authRestrictedRelays: [primary],
+          );
+          final phone = device(primaryRelayUrl: primary);
+          unawaited(phone.setValue('choice', false));
+          clock.flushMicrotasks();
+          unawaited(phone.start());
+          clock.flushMicrotasks();
+          expect(reads, equals(1));
+          expect(relay, isEmpty);
+          expect(phone.hasPendingChanges, isTrue);
+
+          answer = const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredRelays: [primary, other],
+          );
+          clock
+            ..elapse(const Duration(seconds: 1))
+            ..flushMicrotasks();
+          expect(reads, equals(2));
+          expect(phone.hasReadAccount, isTrue);
+          expect(relay, hasLength(1));
+          expect(phone.hasPendingChanges, isFalse);
+          unawaited(phone.close());
+          clock.flushMicrotasks();
+        });
+      });
+
+      test(
+        'first read waits for a snapshot received during decryption',
+        () async {
+          final gate = Completer<void>();
+          final controlled = _Signer()..decryptGate = gate.future;
+          answer = QueryResult(
+            events: [
+              await snapshot({
+                'choice': {'value': true, 'updated_at': 1},
+              }),
+            ],
+            endedBy: QueryEnd.complete,
+            answeredRelays: const [primary, other],
+          );
+          final phone = device(
+            primaryRelayUrl: primary,
+            getSigner: () => controlled,
+          );
+          final observed = <Object?>[];
+          final changes = phone.changes.listen((values) {
+            if (phone.hasReadAccount) observed.add(values['choice']);
+          });
+          addTearDown(changes.cancel);
+          await phone.start();
+          await pumpEventQueue();
+          expect(controlled.decryptCalls, equals(1));
+          incoming.add(
+            await snapshot({
+              'choice': {'value': false, 'updated_at': 2},
+            }, createdAt: 1001),
+          );
+          await pumpEventQueue();
+          gate.complete();
+          await pumpEventQueue();
+
+          expect(observed, isNotEmpty);
+          expect(observed, everyElement(isFalse));
+          expect(phone.keysAtFirstRead, equals({'choice'}));
+        },
+      );
+
+      test('keysAtFirstRead names what the account held, not what this device '
+          'changed', () async {
+        final held = await snapshot({
+          'reset': {'value': null, 'updated_at': 5},
+        });
+        answer = QueryResult(
+          events: [held],
+          endedBy: QueryEnd.complete,
+          answeredRelays: const [primary, other],
+        );
+        final phone = device(primaryRelayUrl: primary);
+        await phone.setValue('changed', true);
+        expect(phone.keysAtFirstRead, isEmpty);
+
+        await phone.synchronize().catchError((Object _) {});
+
+        expect(phone.contains('changed'), isTrue);
+        expect(phone.keysAtFirstRead, equals({'reset'}));
+
+        answer = QueryResult(
+          events: [
+            held,
+            await snapshot({
+              'later': {'value': true, 'updated_at': 9},
+            }),
+          ],
+          endedBy: QueryEnd.complete,
+          answeredRelays: const [primary, other],
+        );
+        await phone.synchronize().catchError((Object _) {});
+
+        expect(phone.contains('later'), isTrue);
+        expect(phone.keysAtFirstRead, equals({'reset'}));
+      });
+
+      test('is false when the stored state cannot be decrypted', () async {
+        answer = QueryResult(
+          events: [
+            await snapshot({
+              'choice': {'value': false, 'updated_at': 5},
+            }),
+          ],
+          endedBy: QueryEnd.complete,
+          answeredRelays: const [primary, other],
+        );
+        final locked = _Signer()..decryptFails = true;
+        final phone = device(
+          primaryRelayUrl: primary,
+          getSigner: () => locked,
+        );
+
+        await expectLater(
+          phone.synchronize(),
+          throwsA(isA<AccountStateException>()),
+        );
+
+        expect(locked.decryptCalls, equals(1));
+        expect(phone.hasReadAccount, isFalse);
+      });
+
+      test('accountReads counts only reads that the primary relay '
+          'answered', () async {
+        const answered = QueryResult(
+          events: [],
+          endedBy: QueryEnd.deadline,
+          answeredRelays: [primary],
+        );
+        const silent = QueryResult(events: [], endedBy: QueryEnd.deadline);
+        final phone = device(primaryRelayUrl: primary);
+        final counts = <int>[];
+
+        for (final read in [silent, answered, silent, answered]) {
+          answer = read;
+          await phone.synchronize().catchError((Object _) {});
+          counts.add(phone.accountReads);
+        }
+
+        expect(counts, equals([0, 1, 1, 2]));
+      });
+
+      test('needs every relay once the user removed the primary one', () async {
+        when(() => client.configuredRelays).thenReturn([other]);
+        answer = const QueryResult(events: [], endedBy: QueryEnd.deadline);
+        final phone = device(primaryRelayUrl: primary);
+        await phone.synchronize().catchError((Object _) {});
+        expect(phone.hasReadAccount, isFalse);
+
+        answer = const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredRelays: [other],
+        );
+        await phone.synchronize();
+
+        expect(phone.hasReadAccount, isTrue);
+      });
+
+      test('needs every relay when no primary relay is named', () async {
+        incomplete = true;
+        final phone = device();
+        await phone.synchronize().catchError((Object _) {});
+        expect(phone.hasReadAccount, isFalse);
+
+        incomplete = false;
+        await phone.synchronize();
+
+        expect(phone.hasReadAccount, isTrue);
+      });
+
+      test('a new device asks again until the primary relay answers', () {
+        withFakeClock((clock) {
+          answer = const QueryResult(
+            events: [],
+            endedBy: QueryEnd.deadline,
+            answeredRelays: [other],
+          );
+          final phone = device(primaryRelayUrl: primary);
+          unawaited(phone.start());
+          clock.flushMicrotasks();
+          expect(reads, equals(1));
+
+          answer = const QueryResult(
+            events: [],
+            endedBy: QueryEnd.deadline,
+            answeredRelays: [primary],
+          );
+          clock
+            ..elapse(const Duration(seconds: 1))
+            ..flushMicrotasks();
+          expect(reads, equals(2));
+          expect(phone.hasReadAccount, isTrue);
+
+          clock
+            ..elapse(const Duration(minutes: 5))
+            ..flushMicrotasks();
+          expect(reads, equals(2));
+          unawaited(phone.close());
+          clock.flushMicrotasks();
+        });
+      });
+    });
 
     group('durable outbox retry', () {
       test('rejected publish retries without reconnect or another edit', () {

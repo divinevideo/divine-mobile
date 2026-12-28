@@ -438,5 +438,216 @@ void main() {
         expect(await isDismissed(account: peer), isTrue);
       },
     );
+
+    group('ignoring your own messages (#12038)', () {
+      Future<void> store(
+        String messageId, {
+        required int at,
+        bool isOwn = false,
+        bool ignoreOwnMessages = true,
+      }) async {
+        await message(messageId, timestamp: at, sender: isOwn ? owner : peer);
+        await database.conversationsDao.upsertConversation(
+          id: id,
+          participantPubkeys: '["$owner","$peer"]',
+          isGroup: false,
+          createdAt: 100,
+          lastMessageId: messageId,
+          lastMessageTimestamp: at,
+          lastMessageSenderPubkey: isOwn ? owner : peer,
+          isRead: false,
+          isNewMessage: true,
+          ownerPubkey: owner,
+          ignoreOwnMessages: ignoreOwnMessages,
+        );
+      }
+
+      Future<({int timestamp, Set<String> knownMessageIds})> capture() async =>
+          (await database.conversationsDao.captureDismissalBoundary(
+            id,
+            ownerPubkey: owner,
+            ignoreOwnMessages: true,
+          ))!;
+
+      Future<void> apply(int through, Set<String> known) =>
+          database.conversationsDao.applySyncedDismissal(
+            id,
+            ownerPubkey: owner,
+            dismissed: true,
+            boundaryTimestamp: through,
+            knownMessageIds: known,
+            ignoreOwnMessages: true,
+          );
+
+      test('the newest message from someone else sets the boundary', () async {
+        await store('earlier', at: 90);
+        await store('notice', at: 100);
+        await store('report', at: 200, isOwn: true);
+
+        final boundary = await capture();
+
+        expect(boundary.timestamp, equals(100));
+        expect(boundary.knownMessageIds, equals({'notice', 'report'}));
+      });
+
+      test('nothing left from someone else puts the boundary at the '
+          'start', () async {
+        await store('report', at: 200, isOwn: true);
+        expect((await capture()).timestamp, isZero);
+
+        await store('notice', at: 100);
+        expect((await capture()).timestamp, equals(100));
+        await database.directMessagesDao.markMessageDeleted(
+          'notice',
+          ownerPubkey: owner,
+        );
+
+        final boundary = await capture();
+
+        expect(boundary.timestamp, isZero);
+        expect(boundary.knownMessageIds, equals({'notice', 'report'}));
+      });
+
+      test('a chat kept across an account switch ends where it was '
+          'read', () async {
+        await store('notice', at: 100);
+        await store('report', at: 200, isOwn: true);
+        await database.conversationsDao.markAsRead(id, ownerPubkey: owner);
+        await database.conversationsDao.retainMessageIdsForAccountSwitch(owner);
+        await database.directMessagesDao.clearForAccountSwitch(owner);
+
+        final boundary = await capture();
+
+        expect(boundary.timestamp, equals(200));
+        expect(boundary.knownMessageIds, equals({'report'}));
+      });
+
+      test('your own message still waiting to be sent does not set the '
+          'boundary', () async {
+        await database.conversationsDao.upsertConversation(
+          id: id,
+          participantPubkeys: '["$owner","$peer"]',
+          isGroup: false,
+          createdAt: 200,
+          lastMessageId: 'report',
+          lastMessageTimestamp: 200,
+          lastMessageSenderPubkey: owner,
+          ownerPubkey: owner,
+        );
+
+        final boundary = await capture();
+
+        expect(boundary.timestamp, isZero);
+        expect(boundary.knownMessageIds, equals({'report'}));
+        await apply(boundary.timestamp, boundary.knownMessageIds);
+        expect(await isDismissed(), isTrue);
+        await store('report', at: 200, isOwn: true);
+        expect(await isDismissed(), isTrue);
+      });
+
+      test('more of your own messages than a dismissal lists stay '
+          'covered', () async {
+        const listed = ConversationsDao.maxKnownOwnMessages;
+        await store('notice', at: 100);
+        for (var i = 1; i <= listed + 5; i++) {
+          await store('report-$i', at: 100 + i, isOwn: true);
+        }
+
+        final boundary = await capture();
+
+        expect(
+          boundary.knownMessageIds,
+          equals({
+            'notice',
+            for (var i = 6; i <= listed + 5; i++) 'report-$i',
+          }),
+        );
+        await apply(boundary.timestamp, boundary.knownMessageIds);
+        expect(await isDismissed(), isTrue);
+      });
+
+      test('the same messages elsewhere are dismissed and read', () async {
+        await store('notice', at: 100);
+        await store('report', at: 200, isOwn: true);
+
+        await apply(100, {'notice', 'report'});
+
+        final row = (await database.conversationsDao.getConversation(
+          id,
+          ownerPubkey: owner,
+        ))!;
+        expect(row.isDismissed, isTrue);
+        expect(row.isRead, isTrue);
+        expect(row.lastReadTimestamp, equals(100));
+      });
+
+      for (final (name, at, isOwn, staysDismissed) in [
+        ('from someone else', 150, false, false),
+        ('of your own from before the last known one', 150, true, true),
+        ('of your own from the same second', 200, true, false),
+        ('of your own from after it', 250, true, false),
+      ]) {
+        test(
+          'an unknown message $name '
+          '${staysDismissed ? 'leaves it dismissed' : 'brings it back'}',
+          () async {
+            await store('notice', at: 100);
+            await store('report', at: 200, isOwn: true);
+            await apply(100, {'notice', 'report'});
+            expect(await isDismissed(), isTrue);
+
+            await store('unknown', at: at, isOwn: isOwn);
+            expect(await isDismissed(), equals(staysDismissed));
+
+            await apply(100, {'notice', 'report'});
+            expect(await isDismissed(), equals(staysDismissed));
+          },
+        );
+      }
+
+      test('without it, one of your own from before the last known one '
+          'brings it back', () async {
+        await store('notice', at: 100);
+        await store('report', at: 200, isOwn: true);
+        await apply(100, {'notice', 'report'});
+        expect(await isDismissed(), isTrue);
+
+        await store('unknown', at: 150, isOwn: true, ignoreOwnMessages: false);
+
+        expect(await isDismissed(), isFalse);
+      });
+
+      test('an unknown message someone else took back leaves it dismissed '
+          'and read', () async {
+        await store('notice', at: 100);
+        await store('unknown', at: 150);
+        await store('report', at: 200, isOwn: true);
+        await database.directMessagesDao.markMessageDeleted(
+          'unknown',
+          ownerPubkey: owner,
+        );
+
+        await apply(100, {'notice', 'report'});
+
+        final row = (await database.conversationsDao.getConversation(
+          id,
+          ownerPubkey: owner,
+        ))!;
+        expect(row.isDismissed, isTrue);
+        expect(row.isRead, isTrue);
+      });
+
+      test('a row whose unknown latest message is not stored stays in '
+          'view', () async {
+        await store('report', at: 200, isOwn: true);
+        await database.directMessagesDao.clearForAccountSwitch(owner);
+
+        await apply(100, {'notice'});
+        expect(await isDismissed(), isFalse);
+
+        await apply(100, {'notice', 'report'});
+        expect(await isDismissed(), isTrue);
+      });
+    });
   });
 }

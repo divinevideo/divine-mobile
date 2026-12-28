@@ -73,12 +73,13 @@ NostrCreatorBindingAssertion _assertion(
   pubkey: pubkey,
 );
 
-Map<String, dynamic> _reportWith(String hash) => {
+Map<String, dynamic> _reportWith(String hash, {String? when}) => {
   'active_manifest': 'urn:c2pa:layout',
   'manifests': {
     'urn:c2pa:layout': {
       'assertion_store': {
         'c2pa.hash.bmff.v3': {'alg': 'sha256', 'hash': hash},
+        if (when != null) 'c2pa.actions.v2': {'when': when},
       },
     },
   },
@@ -179,10 +180,11 @@ void main() {
 
     Future<BoundCreatorBinding?> bind(
       C2paCreatorBindingSigner signer,
-      PendingCreatorBinding binding,
-    ) => signer.bind(
+      PendingCreatorBinding binding, {
+      String sourcePath = '/clips/take.mp4',
+    }) => signer.bind(
       binding,
-      sourcePath: '/clips/take.mp4',
+      sourcePath: sourcePath,
       signer: _signer,
       manifestJson: (binding) => 'manifest with ${binding.signature}',
       configure: (_) async => events.add('configure'),
@@ -413,6 +415,95 @@ void main() {
             contains(layoutDigest),
             isNot(contains(_pubkey)),
             isNot(contains('/clips/')),
+          ),
+        );
+      });
+
+      group('says what changed since the layout pass', () {
+        late Directory directory;
+        late File source;
+
+        setUp(() {
+          directory = Directory.systemTemp.createTempSync('c2pa_mismatch_');
+          source = File('${directory.path}/take.mp4')
+            ..writeAsStringSync('footage');
+        });
+
+        tearDown(() => directory.deleteSync(recursive: true));
+
+        /// Binds a layout holding [layoutWhen], then reports a signed file
+        /// that holds [signedWhen] instead.
+        Future<String> report({
+          required String layoutWhen,
+          required String signedWhen,
+          void Function()? betweenPasses,
+        }) async {
+          final signedFile = File('${directory.path}/signed.mp4')
+            ..writeAsStringSync('layout and more');
+          final signer = buildSigner(
+            readReport: (path) async => jsonEncode(
+              path == signedFile.path
+                  ? _reportWith('changed', when: signedWhen)
+                  : _reportWith('layout', when: layoutWhen),
+            ),
+          );
+          final made = await bind(
+            signer,
+            pending(result: signed),
+            sourcePath: source.path,
+          );
+          betweenPasses?.call();
+          await signer.reportIfUnbound(signedFile.path, made!);
+          return '${reporter.errors.single}';
+        }
+
+        test('names the part whose size moved, and quotes none of '
+            'it', () async {
+          final message = await report(
+            layoutWhen: '2026-12-25T21:45:01.123Z',
+            signedWhen: '2026-12-25T21:45:01.123456Z',
+          );
+
+          expect(
+            message,
+            allOf(
+              contains('assertion_store/c2pa.actions.v2/when 24 -> 27'),
+              contains('hard binding differs in c2pa.hash.bmff.v3/hash'),
+              contains('file size 6 -> 15'),
+              contains('source file unchanged'),
+            ),
+          );
+          expect(
+            message,
+            allOf(
+              isNot(contains('2026-12-25')),
+              isNot(contains(directory.path)),
+              isNot(contains(_pubkey)),
+            ),
+          );
+        });
+
+        test('says so when the source file was written to', () async {
+          final message = await report(
+            layoutWhen: 'same',
+            signedWhen: 'same',
+            betweenPasses: () => source.writeAsStringSync('other footage'),
+          );
+
+          expect(message, contains('source file changed (7 -> 13 bytes)'));
+        });
+      });
+
+      test('still reports when there is no layout to compare', () async {
+        await buildSigner(
+          readReport: (_) async => jsonEncode(_reportWith('uncompared')),
+        ).reportIfUnbound('/clips/signed.mp4', bound);
+
+        expect(
+          '${reporter.errors.single}',
+          allOf(
+            contains('the two manifests could not be compared'),
+            contains('source file not compared'),
           ),
         );
       });

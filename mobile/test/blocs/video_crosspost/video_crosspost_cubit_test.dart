@@ -75,6 +75,19 @@ void main() {
     });
 
     group('loadConnections', () {
+      setUp(() {
+        when(client.getPlatforms).thenAnswer(
+          (_) async => [
+            for (final platform in CrosspostingPlatform.values)
+              CrosspostingPlatformInfo(
+                platform: platform,
+                enabled: platform != CrosspostingPlatform.youtube,
+                supportsAutomatic: true,
+              ),
+          ],
+        );
+      });
+
       blocTest<VideoCrosspostCubit, VideoCrosspostState>(
         'emits ready with connections and preselects connected platforms',
         build: () {
@@ -117,13 +130,18 @@ void main() {
       );
 
       blocTest<VideoCrosspostCubit, VideoCrosspostState>(
-        'drops connections for platforms that are not visible in the app',
+        'offers a connected X account alongside Instagram',
         build: () {
           when(client.getConnections).thenAnswer(
             (_) async => const [
               CrosspostingConnection(
                 id: 'ig',
                 platform: CrosspostingPlatform.instagram,
+                status: CrosspostingConnectionStatus.connected,
+              ),
+              CrosspostingConnection(
+                id: 'disabled',
+                platform: CrosspostingPlatform.youtube,
                 status: CrosspostingConnectionStatus.connected,
               ),
               CrosspostingConnection(
@@ -139,7 +157,7 @@ void main() {
         verify: (cubit) {
           expect(
             cubit.state.connections.map((c) => c.platform),
-            equals([CrosspostingPlatform.instagram]),
+            equals([CrosspostingPlatform.instagram, CrosspostingPlatform.x]),
           );
         },
       );
@@ -499,6 +517,8 @@ void main() {
 
       for (final (code, expected) in [
         ('not_owner', VideoCrosspostSubmitError.notOwner),
+        ('youtube_channel_changed', VideoCrosspostSubmitError.reviewAgain),
+        ('tiktok_confirmation_changed', VideoCrosspostSubmitError.reviewAgain),
         ('not_eligible', VideoCrosspostSubmitError.notEligible),
         ('not_connected', VideoCrosspostSubmitError.notConnected),
         ('unauthorized', VideoCrosspostSubmitError.unauthorized),
@@ -523,6 +543,50 @@ void main() {
           expect(cubit.state.submitError, equals(expected));
         });
       }
+
+      test(
+        'emits reviewAgain without calling the API when YouTube confirmation '
+        'is missing or stale',
+        () async {
+          const youtubeConnection = CrosspostingConnection(
+            id: 'yt-1',
+            platform: CrosspostingPlatform.youtube,
+            status: CrosspostingConnectionStatus.connected,
+            externalAccountId: 'channel-1',
+            externalAccountName: 'My Channel',
+          );
+          final cubit = buildCubit(initialConnections: [youtubeConnection]);
+          addTearDown(cubit.close);
+
+          await cubit.submit();
+          expect(cubit.state.status, equals(VideoCrosspostStatus.submitFailed));
+          expect(
+            cubit.state.submitError,
+            equals(VideoCrosspostSubmitError.reviewAgain),
+          );
+
+          await cubit.submit(
+            youtube: (
+              eventId: eventId,
+              connectionId: 'yt-other',
+              channelId: 'channel-1',
+              audience: YouTubeAudience.unlisted,
+            ),
+          );
+          expect(cubit.state.status, equals(VideoCrosspostStatus.submitFailed));
+          expect(
+            cubit.state.submitError,
+            equals(VideoCrosspostSubmitError.reviewAgain),
+          );
+          verifyNever(
+            () => client.createCrossposts(
+              eventId: any(named: 'eventId'),
+              platforms: any(named: 'platforms'),
+              youtube: any(named: 'youtube'),
+            ),
+          );
+        },
+      );
 
       test('does nothing when no platform is selected', () async {
         final cubit = buildCubit(initialConnections: [disconnectedTiktok]);

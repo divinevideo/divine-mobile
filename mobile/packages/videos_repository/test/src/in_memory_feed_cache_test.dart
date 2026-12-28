@@ -79,6 +79,20 @@ void main() {
       });
     });
 
+    group('updateVideo', () {
+      test('keeps the expiry of the page it rewrites', () {
+        var now = DateTime(2026, 8, 11, 12);
+        cache = InMemoryFeedCache(now: () => now)
+          ..set('classics', createResult(), ttl: const Duration(minutes: 15))
+          ..updateVideo('id_0', (video) => video.copyWith(nostrLikeCount: 3));
+        expect(cache.get('classics')!.videos.single.nostrLikeCount, equals(3));
+
+        now = now.add(const Duration(minutes: 15));
+
+        expect(cache.get('classics'), isNull);
+      });
+    });
+
     group('remove', () {
       test('removes entry for given key', () {
         cache

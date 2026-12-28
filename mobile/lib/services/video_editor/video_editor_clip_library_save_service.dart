@@ -101,6 +101,7 @@ class VideoEditorClipLibrarySaveService {
       taskId: renderId,
       maxOutputDuration: null,
       parameters: parameters,
+      purpose: .saveClip,
     );
 
     if (outputPath == null) return null;

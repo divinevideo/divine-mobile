@@ -426,5 +426,40 @@ void main() {
         verifyNoMoreInteractions(oauthClient);
       });
     });
+
+    group('recordEmailMarketingConsent', () {
+      test(
+        'forwards accessToken, marketingConsent, and appVersion to Keycast',
+        () async {
+          final versionedRepository = SocialSignInRepository(
+            identityService: identityService,
+            oauthClient: oauthClient,
+            preferences: preferences,
+            appVersion: '1.0.48',
+          );
+          when(
+            () => oauthClient.recordEmailMarketingConsent(
+              accessToken: 'jwt-token',
+              marketingConsent: true,
+              appVersion: '1.0.48',
+            ),
+          ).thenAnswer((_) async => true);
+
+          final ok = await versionedRepository.recordEmailMarketingConsent(
+            accessToken: 'jwt-token',
+            marketingConsent: true,
+          );
+
+          expect(ok, isTrue);
+          verify(
+            () => oauthClient.recordEmailMarketingConsent(
+              accessToken: 'jwt-token',
+              marketingConsent: true,
+              appVersion: '1.0.48',
+            ),
+          ).called(1);
+        },
+      );
+    });
   });
 }

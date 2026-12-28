@@ -24,7 +24,7 @@ import 'package:openvine/widgets/user_avatar.dart';
 /// names them; the viewer is not drawn. A tile shows its member's picture
 /// only when a one-to-one row would: never for a vanished account or someone
 /// the viewer hides. A moderation key gets the plain placeholder, not
-/// Divine's wordmark: a room's members are whoever its author listed, so a
+/// Divine's brand mark: a room's members are whoever its author listed, so a
 /// room is never pictured for the moderation account in it (#10151). A
 /// withheld picture counts as none when choosing which of two members
 /// leads.

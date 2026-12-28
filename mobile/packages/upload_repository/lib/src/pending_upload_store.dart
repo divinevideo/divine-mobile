@@ -43,11 +43,11 @@ class PendingUploadStore {
   bool _isDraining = false;
 
   /// Latched true by [disposeStore]; gates every queue mutation, timer-arm, and
-  /// box revival so a drain suspended on `await save()` at disposal cannot
+  /// box revival so a drain suspended on a write at disposal cannot
   /// repopulate the queue, schedule a retry that outlives the store, or reopen
   /// the box via [ensureOpen]. Cleared only by [open] — the deliberate
   /// re-initialization entrypoint, which is never reached from the drain's own
-  /// `save() -> ensureOpen()` path, so a storage recovery mid-drain can't
+  /// `_persist() -> ensureOpen()` path, so a storage recovery mid-drain can't
   /// silently revive a disposed store.
   bool _disposed = false;
   int _lifecycleGeneration = 0;
@@ -92,8 +92,8 @@ class PendingUploadStore {
 
   /// Force-reopen the box (called from re-init-when-closed paths).
   Future<void> ensureOpen() async {
-    // Stay inert once disposed. A drain suspended on `await save()` resumes into
-    // this via save()'s slow path; reviving _box here would leave a disposed
+    // Stay inert once disposed. A drain suspended on a write resumes into
+    // this via _persist()'s slow path; reviving _box here would leave a disposed
     // store with a live, open box (isReady → true while _disposed). open() — the
     // deliberate re-init entrypoint — clears the latch and is the only revival.
     final generation = _lifecycleGeneration;
@@ -111,7 +111,7 @@ class PendingUploadStore {
   /// Does NOT close the box – closing is Hive's responsibility and closing
   /// here causes "File closed" errors in tests that share the box instance.
   void disposeStore() {
-    // Latch disposed first: a drain may be suspended on `await save()` right
+    // Latch disposed first: a drain may be suspended on a write right
     // now, and must see this the instant it resumes so it can't re-enqueue or
     // re-arm a timer past disposal.
     _lifecycleGeneration++;
@@ -132,7 +132,12 @@ class PendingUploadStore {
   ///
   /// If the box is unavailable, falls back to robust re-init; on failure
   /// the upload is queued for a deferred retry (5 s / 30 s schedule).
-  Future<void> save(PendingUpload upload) async {
+  Future<void> save(PendingUpload upload) => _persist(upload, retry: false);
+
+  bool _stillQueued(PendingUpload upload) =>
+      identical(_pendingSaveQueue[upload.id], upload);
+
+  Future<void> _persist(PendingUpload upload, {required bool retry}) async {
     // Fast path – box is already open.
     if (_box != null && _box!.isOpen) {
       try {
@@ -162,6 +167,8 @@ class PendingUploadStore {
     try {
       await ensureOpen();
 
+      // Cleanup can retire this retry while storage is reopening.
+      if (retry && !_stillQueued(upload)) return;
       if (!isReady) {
         throw Exception('Failed to initialize box for saving upload');
       }
@@ -179,8 +186,8 @@ class PendingUploadStore {
         category: LogCategory.video,
       );
 
-      // Last resort – queue for a later retry attempt.
-      _queueUploadForLater(upload);
+      // A retry stays queued until it succeeds or cleanup removes it.
+      if (!retry) _queueUploadForLater(upload);
 
       throw Exception(
         'Unable to save upload: Storage initialization failed after multiple attempts',
@@ -188,10 +195,15 @@ class PendingUploadStore {
     }
   }
 
-  /// Overwrite an existing [upload] record (no-op when box is not ready).
+  /// Update only a record that still belongs to this upload's owner.
   Future<void> update(PendingUpload upload) async {
-    if (_box == null) return;
-    await _box!.put(upload.id, upload);
+    final box = _box;
+    if (box == null) return;
+
+    // Account cleanup can finish while a callback waits for the OS. Hive's
+    // put also inserts, so check the current owner without yielding first.
+    if (box.get(upload.id)?.nostrPubkey != upload.nostrPubkey) return;
+    await box.put(upload.id, upload);
   }
 
   /// Delete the record with [id] from the box (no-op when box is not ready).
@@ -200,15 +212,16 @@ class PendingUploadStore {
     await _box!.delete(id);
   }
 
-  /// Opens the box if needed, because an account cleanup replayed at launch can
-  /// run before the upload manager has opened it.
-  Future<bool> _openForOwnerCleanup() async {
+  /// Opens the box if needed, because a cleanup can run before the upload
+  /// manager has opened it: an account cleanup replayed at launch, or freeing
+  /// up space after an account switch.
+  Future<bool> _openForCleanup() async {
     if (isReady) return true;
     try {
       await ensureOpen();
     } catch (e) {
       Log.warning(
-        'Unable to open pending uploads box for owner cleanup: $e',
+        'Unable to open pending uploads box for cleanup: $e',
         name: 'UploadManager',
         category: LogCategory.video,
       );
@@ -232,7 +245,7 @@ class PendingUploadStore {
       _saveQueueTimer = null;
     }
 
-    if (!await _openForOwnerCleanup()) return 0;
+    if (!await _openForCleanup()) return 0;
 
     final uploadIds = _allUploads
         .where((upload) => upload.nostrPubkey == ownerPubkey)
@@ -249,9 +262,7 @@ class PendingUploadStore {
   // ---------------------------------------------------------------------------
 
   void _queueUploadForLater(PendingUpload upload) {
-    // A disposed store must not requeue or re-arm a timer — this runs from the
-    // failure slow path of save(), which a zombie drain re-enters after
-    // disposeStore() nulls the box.
+    // A save that failed after disposal must not start a new retry timer.
     if (_disposed) return;
 
     Log.warning(
@@ -271,11 +282,11 @@ class PendingUploadStore {
     // A disposed store never drains — defends the @visibleForTesting drain hook
     // and any retry that races disposal.
     if (_disposed) return;
-    // A retry timer can fire while a drain is still awaiting save() (which can
-    // take seconds during a storage outage). Don't start a second drain.
+    // A retry timer can fire while a drain is still awaiting storage.
     if (_isDraining) return;
     if (_pendingSaveQueue.isEmpty) return;
 
+    _saveQueueTimer?.cancel();
     _isDraining = true;
     try {
       Log.info(
@@ -284,36 +295,27 @@ class PendingUploadStore {
         category: LogCategory.video,
       );
 
-      final queue = _pendingSaveQueue.values.toList();
-      _pendingSaveQueue.clear();
-
-      for (final upload in queue) {
+      // Snapshot the work, but keep every entry visible to owner cleanup.
+      // A previous save can suspend long enough for an account to be removed
+      // or for a newer entry to replace this one.
+      for (final upload in _pendingSaveQueue.values.toList()) {
+        if (!_stillQueued(upload)) continue;
         try {
-          await save(upload);
-          Log.info(
-            'Successfully saved queued upload: ${upload.id}',
-            name: 'UploadManager',
-            category: LogCategory.video,
-          );
+          await _persist(upload, retry: true);
+          if (_stillQueued(upload)) _pendingSaveQueue.remove(upload.id);
         } catch (e) {
           Log.error(
             'Failed to save queued upload ${upload.id}: $e',
             name: 'UploadManager',
             category: LogCategory.video,
           );
-          // Re-queue for another attempt. Keyed by id, so this is idempotent
-          // with save()'s own _queueUploadForLater enqueue of the same upload.
-          // Skip once disposed so a drain that resumes after disposeStore()
-          // leaves the queue empty.
-          if (!_disposed) _pendingSaveQueue[upload.id] = upload;
         }
       }
     } finally {
       _isDraining = false;
     }
 
-    // If items remain, schedule a further retry in 30 seconds. Cancel first so
-    // the 5 s timer set during this drain (via _queueUploadForLater) can't leak.
+    // A new save may have armed a timer while this drain was in flight.
     // Never re-arm once disposed: a drain that resumed after disposeStore()
     // must not schedule a retry that outlives the store.
     if (!_disposed && _pendingSaveQueue.isNotEmpty) {
@@ -369,13 +371,39 @@ class PendingUploadStore {
   /// an incomplete list would let the cleanup delete the only record of a file
   /// that it missed.
   Future<List<PendingUpload>> uploadsForOwner(String ownerPubkey) async {
-    if (!await _openForOwnerCleanup()) {
+    final uploads = await _readUploadsOfAllOwners();
+    // Hive exposes a put immediately, before its future completes and the
+    // drain removes the queued copy. Report each file's upload only once.
+    final seen = <String>{};
+    return uploads
+        .where(
+          (upload) => upload.nostrPubkey == ownerPubkey && seen.add(upload.id),
+        )
+        .toList();
+  }
+
+  /// The uploads of every account that are not published yet, also those still
+  /// waiting to be saved, ignoring current-user scoping.
+  ///
+  /// For cleanups that delete files, which must spare the video of an
+  /// unfinished upload whichever account is signed in. A failed upload counts
+  /// as unfinished, because trying again may read the same video.
+  ///
+  /// Throws [UploadStorageUnavailableException] when the box cannot be opened:
+  /// an incomplete list would let the cleanup delete a video that is still
+  /// needed.
+  Future<List<PendingUpload>> unfinishedUploadsOfAllOwners() async {
+    final uploads = await _readUploadsOfAllOwners();
+    return uploads
+        .where((upload) => upload.status != UploadStatus.published)
+        .toList();
+  }
+
+  Future<List<PendingUpload>> _readUploadsOfAllOwners() async {
+    if (!await _openForCleanup()) {
       throw const UploadStorageUnavailableException();
     }
-    return [
-      ..._allUploads,
-      ..._pendingSaveQueue.values,
-    ].where((upload) => upload.nostrPubkey == ownerPubkey).toList();
+    return [..._allUploads, ..._pendingSaveQueue.values];
   }
 
   bool _isVisibleToCurrentOwner(PendingUpload upload) {
@@ -416,7 +444,7 @@ class PendingUploadStore {
         continue;
       }
       if (upload.status == UploadStatus.failed &&
-          upload.resumableSession == null) {
+          (!upload.canRetry || upload.resumableSession == null)) {
         continue;
       }
       return upload;

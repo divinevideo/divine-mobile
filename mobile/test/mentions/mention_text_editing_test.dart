@@ -4,6 +4,17 @@ import 'package:openvine/models/caption_mention.dart';
 
 void main() {
   group('activeMentionQuery', () {
+    test('never queries with half an emoji at the caret', () {
+      expect(activeMentionQuery('@a😀b', 3), isNull);
+      expect(activeMentionQuery('@a😀b', 4), 'a😀');
+    });
+
+    test('never queries with part of a joined emoji at the caret', () {
+      // A screen reader moving by character stops here, after the woman.
+      expect(activeMentionQuery('@a👩‍👧b', 4), isNull);
+      expect(activeMentionQuery('@a👩‍👧b', 7), equals('a👩‍👧'));
+    });
+
     test('returns the token being typed after the caret-nearest @', () {
       const text = 'hi @ali';
       expect(activeMentionQuery(text, text.length), equals('ali'));
@@ -40,6 +51,26 @@ void main() {
   });
 
   group('applyMentionSelection', () {
+    test('a late suggestion cannot split a character after a cursor move', () {
+      expect(
+        applyMentionSelection(text: '@a😀b', cursor: 3, display: 'Alex'),
+        isNull,
+      );
+      final insertion = applyMentionSelection(
+        text: '@a😀b',
+        cursor: 2,
+        display: 'Alex',
+      );
+      expect(insertion?.text, '@Alex 😀b');
+    });
+
+    test('a pick never keeps part of a joined emoji', () {
+      expect(
+        applyMentionSelection(text: '@a👩‍👧b', cursor: 4, display: 'Alex'),
+        isNull,
+      );
+    });
+
     test('replaces the typed token and reports the inserted range', () {
       final insertion = applyMentionSelection(
         text: 'hi @ali',

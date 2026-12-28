@@ -157,7 +157,7 @@ final class OutgoingDmRetryServiceProvider
 }
 
 String _$outgoingDmRetryServiceHash() =>
-    r'eb99b1638edd02d8355f75f74e1257b9dd520fdc';
+    r'72fd09a1d1652fc312619a45c8f7e7db89b7291c';
 
 /// Auto-sweep service that re-drives undelivered DM reactions and removals
 /// via [DmReactionsRepository.retry] and [DmReactionsRepository.retryDeletion]
@@ -249,7 +249,7 @@ final class DmReactionRetryServiceProvider
 }
 
 String _$dmReactionRetryServiceHash() =>
-    r'd65f535fbdcf8ccf4502f051719dbac188694f3f';
+    r'efed18c9805d6c146716c10e56cbd452aeb116d2';
 
 /// Auto-sweep service for the durable `pending_view_events` queue.
 
@@ -562,7 +562,7 @@ final class UserDataCleanupServiceProvider
 }
 
 String _$userDataCleanupServiceHash() =>
-    r'39635fa6e4d8d5fb269fbb728271fffe1874d585';
+    r'187a0e94a8d511944c2d7e91b87f66fb017b1a2c';
 
 /// Hashtag service depends on Video event service
 

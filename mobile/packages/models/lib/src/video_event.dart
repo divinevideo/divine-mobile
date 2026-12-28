@@ -10,6 +10,7 @@ import 'package:meta/meta.dart';
 import 'package:models/src/caption_text_track.dart';
 import 'package:models/src/content_warning_tag.dart';
 import 'package:models/src/nip71_video_kinds.dart';
+import 'package:models/src/nostr_hex_utils.dart';
 import 'package:models/src/sound_credit.dart';
 import 'package:models/src/video_attribution.dart';
 import 'package:models/src/video_sticker_region.dart';
@@ -131,8 +132,7 @@ class ProofVerificationSummary {
   ///
   /// `present` and `unknown` leave it open, unless a single check failed. Any
   /// other status than `verified` is a rejection, including one this version
-  /// does not know: the backend turns clients strict by no longer answering
-  /// `present`, without an app release.
+  /// does not know.
   ProofVerdict get verdict {
     if (isVerified) return ProofVerdict.verified;
     final isOpen = (isPresent || isUnknown) && !hasFailedCheck;
@@ -282,6 +282,7 @@ class VideoEvent {
     this.fileSize,
     List<String> hashtags = const [],
     this.categories = const [],
+    this.homePlacement,
     this.publishedAt,
     this.rawTags = const {},
     this.vineId,
@@ -911,6 +912,10 @@ class VideoEvent {
   // categories. Currently always empty for relay-sourced events.
   final List<String> categories;
 
+  /// Request-scoped Home attribution. Never serialized into an event or
+  /// persisted in a feed resume snapshot.
+  final ({bool runway, bool cold})? homePlacement;
+
   final DateTime timestamp;
   final String? publishedAt;
   final Map<String, String> rawTags;
@@ -1459,6 +1464,32 @@ class VideoEvent {
     return replyRootAddressableId ?? replyRootEventId;
   }
 
+  /// The NIP-22 comment this video answers, if it isn't a direct reply
+  /// to the root video. A sound can have its own lowercase `e` tag.
+  String? get replyParentCommentId {
+    if (_firstNostrTagValue('k') != EventKind.comment.toString() ||
+        !isVideoReply) {
+      return null;
+    }
+
+    final root = replyRootEventId;
+    bool isParent(String? id) =>
+        NostrHexUtils.isValidEventId(id) && id != root && id != audioEventId;
+
+    // audioEventId stores only the first sound. Inspect every reference
+    // while its marker is available, before falling back to a snapshot.
+    var hasReferences = false;
+    for (final tag in nostrEventTags) {
+      if (tag.length < 2 || tag.first != 'e') continue;
+      hasReferences = true;
+      if (videoAudioReferenceFromTags([tag]) != null) continue;
+      if (isParent(tag[1])) return tag[1];
+    }
+    if (hasReferences) return null;
+    final cached = rawTags['e'];
+    return isParent(cached) ? cached : null;
+  }
+
   /// Total likes combining original Vine likes and live Nostr reactions.
   int get totalLikes => (originalLikes ?? 0) + (nostrLikeCount ?? 0);
 
@@ -1695,14 +1726,9 @@ class VideoEvent {
   /// Whether trust decisions (the "verified only" preference, the Not Divine
   /// and Human-Made badges) accept this video's proof.
   ///
-  /// The backend's verdict decides it, whatever the video's own tags say.
-  /// Only while the backend has not judged the proof, or sent no answer, does
-  /// [hasProofMode] stand in.
-  bool get hasAcceptedProof => switch (proofSummary?.verdict) {
-    ProofVerdict.verified => true,
-    ProofVerdict.rejected => false,
-    ProofVerdict.undecided || null => hasProofMode,
-  };
+  /// Only a positive backend verdict grants trust. [hasProofMode] describes
+  /// the metadata available for inspection, even before verification.
+  bool get hasAcceptedProof => proofSummary?.verdict == ProofVerdict.verified;
 
   /// ProofMode: Check if video is verified mobile (highest level)
   bool get isVerifiedMobile {
@@ -2122,6 +2148,7 @@ class VideoEvent {
     fileSize: fileSize ?? this.fileSize,
     hashtags: hashtags ?? this.hashtags,
     categories: categories ?? this.categories,
+    homePlacement: homePlacement,
     timestamp: timestamp ?? this.timestamp,
     eventCreatedAt: eventCreatedAt ?? this.eventCreatedAt,
     publishedAt: publishedAt ?? this.publishedAt,
@@ -2211,6 +2238,19 @@ class VideoEvent {
       'createdAt: $createdAt'
       ')';
 
+  // The snapshot drops nostrEventTags. Its single 'e' slot would otherwise
+  // keep a later sound reference, which already has its own audioEventId.
+  Map<String, String> get _rawTagsForCache {
+    if (rawTags['k'] != EventKind.comment.toString() || !isVideoReply) {
+      return rawTags;
+    }
+    final parent = replyParentCommentId;
+    if (parent == rawTags['e']) return rawTags;
+    // A marker is lost on disk, so never leave a sound in the parent slot.
+    if (parent == null) return {...rawTags}..remove('e');
+    return {...rawTags, 'e': parent};
+  }
+
   /// Serialize VideoEvent to a JSON-encodable map.
   ///
   /// Explicit allow-list of declared persisted fields. Computed getters,
@@ -2236,7 +2276,7 @@ class VideoEvent {
     'timestamp': timestamp.toIso8601String(),
     'eventCreatedAt': eventCreatedAt,
     'publishedAt': publishedAt,
-    'rawTags': rawTags,
+    'rawTags': _rawTagsForCache,
     'vineId': vineId,
     'addressableDTag': addressableDTag,
     'group': group,

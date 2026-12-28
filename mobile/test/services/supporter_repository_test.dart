@@ -54,7 +54,11 @@ class _FakeValidator implements EntitlementValidator {
     SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
+    bool Function()? canOpenStore,
   }) async {
+    if (canOpenStore != null && !canOpenStore()) {
+      throw const PurchaseFailedException('cancelled', 'Never opened.');
+    }
     purchaseCallCount++;
     lastQuotedTier = quotedTier;
     if (purchaseError != null) throw purchaseError!;
@@ -80,7 +84,8 @@ class _FakeValidator implements EntitlementValidator {
   Stream<SupporterEntitlement> get entitlementChanges => _controller.stream;
 
   @override
-  Stream<EntitlementLifecycle> get lifecycleChanges => const Stream.empty();
+  Stream<EntitlementLifecycleChange> get lifecycleChanges =>
+      const Stream.empty();
 
   @override
   Stream<SupporterPurchaseProof> get purchaseProofChanges =>
@@ -1322,6 +1327,7 @@ void main() {
       late List<Completer<void>> heldClaims;
       late SupporterRepository repo;
       late List<SupporterEntitlement> settled;
+      late List<String> restored;
 
       http.Response snapshotResponse(String status) => http.Response(
         jsonEncode({
@@ -1336,16 +1342,19 @@ void main() {
         200,
       );
 
-      SupporterPurchaseProof proof(String attemptId, {bool silent = false}) =>
-          SupporterPurchaseProof(
-            attemptId: attemptId,
-            store: 'apple',
-            productId: productId,
-            serverVerificationData: 'opaque-proof',
-            localVerificationData: '',
-            capturedPubkey: pubkeyA,
-            silent: silent,
-          );
+      SupporterPurchaseProof proof(
+        String attemptId, {
+        bool silent = false,
+        String product = productId,
+      }) => SupporterPurchaseProof(
+        attemptId: attemptId,
+        store: 'apple',
+        productId: product,
+        serverVerificationData: 'opaque-proof',
+        localVerificationData: '',
+        capturedPubkey: pubkeyA,
+        silent: silent,
+      );
 
       /// Holds the next claim until the returned completer completes.
       Completer<void> holdNextClaim() {
@@ -1384,6 +1393,9 @@ void main() {
         settled = [];
         final subscription = repo.settledPurchases.listen(settled.add);
         addTearDown(subscription.cancel);
+        restored = [];
+        final restores = repo.claimedRestores.listen(restored.add);
+        addTearDown(restores.cancel);
       });
 
       test('a routine refresh does not settle an open checkout', () async {
@@ -1420,6 +1432,82 @@ void main() {
         expect(settled, hasLength(1));
         expect(settled.single.isSupporter, isTrue);
       });
+
+      for (final (open, late) in [
+        (productId, confirmationProductIds.first),
+        (confirmationProductIds.first, productId),
+      ]) {
+        test('a late $late does not settle a checkout for $open', () async {
+          await repo.purchase(late);
+          await repo.purchase(open);
+
+          validator.proofController.add(proof('late', product: late));
+          await pumpEventQueue();
+          expect(settled, isEmpty);
+          expect(restored, [late]);
+
+          validator.proofController.add(proof('checkout', product: open));
+          await pumpEventQueue();
+          expect(settled, hasLength(1));
+          expect(restored, [late]);
+        });
+      }
+
+      test(
+        'reports a claim the user restored, but not a background one',
+        () async {
+          validator.proofController.add(proof('background', silent: true));
+          await pumpEventQueue();
+          expect(restored, isEmpty);
+
+          await repo.restorePurchases();
+          validator.proofController.add(proof('restored'));
+          await pumpEventQueue();
+          expect(restored, [productId]);
+          expect(settled, isEmpty);
+        },
+      );
+
+      test(
+        'tracks hasClaimInFlight while a foreground claim is pending and '
+        'clears it on success or failure',
+        () async {
+          await repo.purchase(productId);
+          final gate = holdNextClaim();
+          validator.proofController.add(proof('in-flight-ok'));
+          await pumpEventQueue();
+
+          expect(repo.hasClaimInFlight(productId), isTrue);
+          expect(
+            repo.hasClaimInFlight(confirmationProductIds.first),
+            isFalse,
+          );
+
+          gate.complete();
+          await pumpEventQueue();
+          expect(repo.hasClaimInFlight(productId), isFalse);
+
+          // Failure path also clears hasClaimInFlight.
+          final errors = <Object>[];
+          final errSub = repo.changes.listen((_) {}, onError: errors.add);
+          addTearDown(errSub.cancel);
+          await repo.purchase(productId);
+          final failGate = holdNextClaim();
+          validator.proofController.add(proof('in-flight-fail'));
+          await pumpEventQueue();
+          expect(repo.hasClaimInFlight(productId), isTrue);
+
+          failGate.completeError(
+            const SupporterApiException(
+              SupporterApiFailureKind.ownershipConflict,
+              'Owned by another account.',
+            ),
+          );
+          await pumpEventQueue();
+          expect(repo.hasClaimInFlight(productId), isFalse);
+          expect(errors, isNotEmpty);
+        },
+      );
 
       test('settles a checkout only once', () async {
         await repo.purchase(productId);
@@ -1802,6 +1890,77 @@ void main() {
         throwsA(isA<SupporterApiException>()),
       );
       expect(validator.purchaseCallCount, 0);
+    });
+
+    test('a checkout that ended before the store opened leaves no '
+        'unfinished purchase', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final apiClient = buildApiClient();
+      addTearDown(apiClient.dispose);
+      final repo = SupporterRepository(
+        pubkey: pubkeyA,
+        validator: validator,
+        prefs: prefs,
+        apiClient: apiClient,
+      );
+      addTearDown(repo.dispose);
+
+      await expectLater(
+        repo.purchase('divine.confirmation.annual', canOpenStore: () => false),
+        throwsA(isA<PurchaseFailedException>()),
+      );
+
+      expect(validator.purchaseCallCount, 0);
+      expect(repo.hasUnfinishedPurchase(confirmationProductIds), isFalse);
+    });
+
+    test('a checkout that ended early leaves a newer one its marker', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final apiClient = buildApiClient();
+      addTearDown(apiClient.dispose);
+      final repo = SupporterRepository(
+        pubkey: pubkeyA,
+        validator: validator,
+        prefs: prefs,
+        apiClient: apiClient,
+      );
+      addTearDown(repo.dispose);
+      final product = confirmationProductIds.first;
+
+      // Both start before either reaches the store.
+      final ended = expectLater(
+        repo.purchase(product, canOpenStore: () => false),
+        throwsA(isA<PurchaseFailedException>()),
+      );
+      await repo.purchase(product);
+      await ended;
+
+      expect(validator.purchaseCallCount, 1);
+      expect(repo.hasUnfinishedPurchase(confirmationProductIds), isTrue);
+    });
+
+    test('knows its own unfinished purchase of a product', () async {
+      SharedPreferences.setMockInitialValues({
+        'divine_supporter_pending_owner:divine.confirmation.annual': pubkeyA,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      SupporterRepository repoFor(String pubkey) {
+        final repo = SupporterRepository(
+          pubkey: pubkey,
+          validator: validator,
+          prefs: prefs,
+        );
+        addTearDown(repo.dispose);
+        return repo;
+      }
+
+      final own = repoFor(pubkeyA);
+      expect(own.hasUnfinishedPurchase(confirmationProductIds), isTrue);
+      expect(own.hasUnfinishedPurchase(supporterProductIds), isFalse);
+      expect(
+        repoFor(pubkeyB).hasUnfinishedPurchase(confirmationProductIds),
+        isFalse,
+      );
     });
 
     test('hands the plan on screen to the store', () async {

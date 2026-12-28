@@ -23,6 +23,8 @@ import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:path/path.dart' as path;
 import 'package:pro_video_editor/pro_video_editor.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 DivineVideoClip _clip(String id, String path, Duration duration) =>
     DivineVideoClip(
       id: id,
@@ -90,7 +92,7 @@ void main() {
           ),
           render: (outputPath, task) async {
             File(outputPath).writeAsStringSync('cut');
-            current = 'b' * 64;
+            current = testPubkeyFromSeed(2);
           },
           prove: ({
             required clip,

@@ -14,13 +14,16 @@ class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 
 class _MockKeycastRpc extends Mock implements KeycastRpc {}
 
-KeycastSession _session({String? userPubkey, String accessToken = 'token'}) =>
-    KeycastSession(
-      bunkerUrl: 'bunker://test',
-      accessToken: accessToken,
-      expiresAt: DateTime(2999),
-      userPubkey: userPubkey,
-    );
+KeycastSession _session({
+  String? userPubkey,
+  String accessToken = 'token',
+  DateTime? expiresAt,
+}) => KeycastSession(
+  bunkerUrl: 'bunker://test',
+  accessToken: accessToken,
+  expiresAt: expiresAt ?? DateTime(2999),
+  userPubkey: userPubkey,
+);
 
 void main() {
   const oauthTimeout = Duration(milliseconds: 200);
@@ -918,11 +921,13 @@ void main() {
 
           final first = coordinator.accessTokenForOwner(
             expectedOwnerPubkey: 'owner',
-            storedSessionReader: () async => _session(userPubkey: 'owner'),
+            storedSessionReader: () async =>
+                _session(userPubkey: 'owner', expiresAt: DateTime(2000)),
           );
           final second = coordinator.accessTokenForOwner(
             expectedOwnerPubkey: 'owner',
-            storedSessionReader: () async => _session(userPubkey: 'owner'),
+            storedSessionReader: () async =>
+                _session(userPubkey: 'owner', expiresAt: DateTime(2000)),
           );
           refresh.complete(
             _session(userPubkey: 'owner', accessToken: 'refreshed'),
@@ -937,6 +942,24 @@ void main() {
           ).called(1);
         },
       );
+
+      test('uses a session refreshed since the first read instead of '
+          'refreshing it again', () async {
+        when(oauthClient.getSession).thenAnswer((_) async => null);
+
+        final token = await build().accessTokenForOwner(
+          expectedOwnerPubkey: 'owner',
+          storedSessionReader: () async =>
+              _session(userPubkey: 'owner', accessToken: 'refreshed'),
+        );
+
+        expect(token, equals('refreshed'));
+        verifyNever(
+          () => oauthClient.refreshSession(
+            userPubkey: any(named: 'userPubkey'),
+          ),
+        );
+      });
     });
   });
 }

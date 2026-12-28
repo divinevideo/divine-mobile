@@ -28,6 +28,8 @@ void main() {
     late MockFunnelcakeApiClient mockFunnelcakeApiClient;
     late CommentsRepository repository;
 
+    const replyVideoHash =
+        'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
     const testRootEventId =
         'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     const testRootAuthorPubkey =
@@ -290,8 +292,10 @@ void main() {
                     'image https://media.divine.video/reply/12345.jpg',
                     'dim 720x1280',
                     'duration 6',
+                    'x $replyVideoHash',
                     'blurhash LKO2?U%2Tw=w]~RBVZRi};RPxuwH',
                   ],
+                  ['content-warning'],
                   [
                     'sticker',
                     'reply',
@@ -322,6 +326,10 @@ void main() {
 
         expect(result.comments, hasLength(1));
         expect(result.comments.first.hasVideo, isTrue);
+        expect(result.comments.first.videoSha256, replyVideoHash);
+        expect(result.comments.first.contentWarningTags, [
+          ['content-warning'],
+        ]);
         expect(
           result.comments.first.stickerTags,
           equals([
@@ -635,6 +643,46 @@ void main() {
         expect(result.comments.first.addressableId, isNull);
       });
 
+      for (final nested in [false, true]) {
+        final parent = nested ? 'comment' : 'video';
+        test('a sound leaves the $parent parent intact', () async {
+          final parentId = 'd' * 64;
+          final parentAuthor = '1' * 64;
+          final soundId = 'e' * 64;
+          final reply = _createCommentEvent(
+            id: 'f' * 64,
+            kind: EventKind.videoVertical,
+            content: 'Video reply',
+            pubkey: testUserPubkey,
+            rootEventId: testRootEventId,
+            rootAuthorPubkey: testRootAuthorPubkey,
+            rootEventKind: _testRootEventKind,
+            replyToEventId: nested ? parentId : null,
+            replyToAuthorPubkey: nested ? parentAuthor : null,
+            extraTags: [
+              ['imeta', 'url https://example.com/reply.mp4'],
+              ['e', soundId, '', 'audio'],
+            ],
+          );
+          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+            (_) async => [reply],
+          );
+
+          final result = await repository.loadComments(
+            rootEventId: testRootEventId,
+            rootEventKind: _testRootEventKind,
+            includeVideoReplies: true,
+          );
+
+          final comment = result.comments.single;
+          expect(comment.replyToEventId, nested ? parentId : null);
+          expect(
+            comment.replyToAuthorPubkey,
+            nested ? parentAuthor : null,
+          );
+        });
+      }
+
       test('loads NIP-71 video reply events in the comments thread', () async {
         const rootAddressableId = '34236:$testRootAuthorPubkey:video-dtag';
         final videoReplyEvent = _createCommentEvent(
@@ -650,6 +698,12 @@ void main() {
             ['a', rootAddressableId, ''],
             ['d', 'video_reply_d'],
             ['imeta', 'url https://media.divine.video/video.mp4'],
+            ['l', 'violence', 'content-warning'],
+            ['t', 'adult'],
+            [
+              'x',
+              replyVideoHash,
+            ],
             ['title', 'Reply title'],
             ['summary', 'Video reply summary'],
             ['sticker', 'countdown', '1794391200', '0.5 0.2 0.6 0.1', '0'],
@@ -670,6 +724,11 @@ void main() {
         expect(result.comments.first.id, equals('video_reply'));
         expect(result.comments.first.rootAddressableId, rootAddressableId);
         expect(result.comments.first.hasVideo, isTrue);
+        expect(result.comments.first.videoSha256, replyVideoHash);
+        expect(result.comments.first.contentWarningTags, [
+          ['l', 'violence', 'content-warning'],
+          ['t', 'adult'],
+        ]);
         expect(
           result.comments.first.stickerTags,
           equals([

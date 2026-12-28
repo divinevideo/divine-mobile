@@ -182,5 +182,55 @@ void main() {
       await Future.wait([old, joined]);
       expect(newQueries, 0);
     });
+
+    test(
+      'clearOwned retires stale owner cache writes and serializes with '
+      'in-progress local writes',
+      () async {
+        final coordinator = FollowedPeopleListsWriteCoordinator();
+        const owner = 'owner-a';
+        final staleGen = coordinator.ownedGeneration(owner);
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        final events = <String>[];
+
+        final inFlightWrite = coordinator.writeOwnedIfCurrent(
+          ownerPubkey: owner,
+          generation: staleGen,
+          operation: () async {
+            entered.complete();
+            await release.future;
+            events.add('in-flight-write');
+          },
+        );
+        await entered.future;
+
+        final clear = coordinator.clearOwned(
+          ownerPubkey: owner,
+          operation: () async => events.add('clear'),
+        );
+        release.complete();
+        await Future.wait([inFlightWrite, clear]);
+
+        expect(events, ['in-flight-write', 'clear']);
+        expect(coordinator.ownedGeneration(owner), staleGen + 1);
+
+        final wroteStale = await coordinator.writeOwnedIfCurrent(
+          ownerPubkey: owner,
+          generation: staleGen,
+          operation: () async => events.add('stale-write'),
+        );
+        expect(wroteStale, isFalse);
+
+        final freshGen = coordinator.ownedGeneration(owner);
+        final wroteFresh = await coordinator.writeOwnedIfCurrent(
+          ownerPubkey: owner,
+          generation: freshGen,
+          operation: () async => events.add('fresh-write'),
+        );
+        expect(wroteFresh, isTrue);
+        expect(events, ['in-flight-write', 'clear', 'fresh-write']);
+      },
+    );
   });
 }

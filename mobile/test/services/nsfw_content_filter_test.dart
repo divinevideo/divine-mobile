@@ -154,7 +154,7 @@ void main() {
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _testPubkey.toUpperCase(),
         );
-        final resolver = createNsfwWarnLabels(
+        final resolver = createContentFilterDecision(
           contentFilterService,
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _testPubkey.toUpperCase(),
@@ -164,7 +164,7 @@ void main() {
         );
 
         expect(filter(cached), isFalse);
-        expect(resolver(cached), ['profanity']);
+        expect(resolver(cached).warnLabels, ['profanity']);
       });
 
       test('keeps owner adult content and drug use hidden before adult '
@@ -174,7 +174,7 @@ void main() {
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _testPubkey,
         );
-        final resolver = createNsfwWarnLabels(
+        final resolver = createContentFilterDecision(
           contentFilterService,
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _testPubkey,
@@ -189,7 +189,7 @@ void main() {
           final video = _createVideo(contentWarningLabels: [label]);
 
           expect(filter(video), isTrue);
-          expect(resolver(video), isEmpty);
+          expect(resolver(video).warnLabels, isEmpty);
         }
       });
 
@@ -201,7 +201,7 @@ void main() {
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _testPubkey,
         );
-        final ownerResolver = createNsfwWarnLabels(
+        final ownerResolver = createContentFilterDecision(
           contentFilterService,
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _testPubkey,
@@ -211,7 +211,7 @@ void main() {
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _otherPubkey,
         );
-        final otherResolver = createNsfwWarnLabels(
+        final otherResolver = createContentFilterDecision(
           contentFilterService,
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _otherPubkey,
@@ -221,9 +221,9 @@ void main() {
           final video = _createVideo(contentWarningLabels: [label]);
 
           expect(ownerFilter(video), isFalse, reason: label);
-          expect(ownerResolver(video), [label], reason: label);
+          expect(ownerResolver(video).warnLabels, [label], reason: label);
           expect(otherFilter(video), isTrue, reason: label);
-          expect(otherResolver(video), isEmpty, reason: label);
+          expect(otherResolver(video).warnLabels, isEmpty, reason: label);
         }
       });
 
@@ -385,7 +385,7 @@ void main() {
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _testPubkey,
         );
-        final resolver = createNsfwWarnLabels(
+        final resolver = createContentFilterDecision(
           contentFilterService,
           moderationLabelService: moderationLabelService,
           viewerPubkey: () => _testPubkey,
@@ -395,7 +395,7 @@ void main() {
         );
 
         expect(filter(video), isTrue);
-        expect(resolver(video), isEmpty);
+        expect(resolver(video).warnLabels, isEmpty);
       });
 
       test('still hides an own video when only a trusted labeler applied an '
@@ -709,7 +709,7 @@ void main() {
       });
     });
 
-    group('createNsfwWarnLabels', () {
+    group('createContentFilterDecision', () {
       test('returns trusted hash-based warn labels', () async {
         await seedModerationLabels([
           ['L', 'content-warning'],
@@ -717,11 +717,12 @@ void main() {
           ['x', 'trusted-warning-hash'],
         ]);
 
-        final resolver = createNsfwWarnLabels(
+        final resolver = createContentFilterDecision(
           contentFilterService,
           moderationLabelService: moderationLabelService,
         );
-        final labels = resolver(_createVideo(sha256: 'trusted-warning-hash'));
+        final labels = resolver(_createVideo(sha256: 'trusted-warning-hash'))
+            .warnLabels;
 
         expect(labels, equals(['flashing-lights']));
       });

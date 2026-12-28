@@ -93,6 +93,7 @@ class FunnelcakeCreatorHighlightsRepository
         pubkey: owner,
         limit: pageSize,
         offset: offset,
+        compact: true,
       );
       for (final raw in result.videos) {
         if (raw.pubkey != owner ||

@@ -12,7 +12,7 @@ What `.git/hooks` holds is a **thin shim**, not the checks. The hooks directory 
 
 - Each worktree runs the checks its own branch carries, and no worktree rewrites the hooks another is using.
 - An edit to `scripts/hooks/*` takes effect on the next commit or push, with no re-install. Only a change to the shim itself in `scripts/install-hooks.sh` needs `mise run setup_hooks` again; say so in that PR's description.
-- A worktree whose branch has no `scripts/hooks/<name>` (a branch older than #9447) gets a warning and the commit or push goes ahead unchecked — it fails open rather than making old branches uncommittable. Rebase onto `origin/main` to get the checks back.
+- A worktree whose branch has no `scripts/hooks/<name>` (a branch older than #9447) gets a warning and the commit or push goes ahead unchecked — it fails open rather than making old branches uncommittable. Bring the branch up to date with `origin/main`, by a rebase or a merge as `agent_workflow.md` §2 describes, to get the checks back.
 
 Most recent change: the hooks became shims that run each worktree's tracked `scripts/hooks/` (#9447). Hooks installed before that are full generated copies that never update, so re-run `mise run setup_hooks` once.
 

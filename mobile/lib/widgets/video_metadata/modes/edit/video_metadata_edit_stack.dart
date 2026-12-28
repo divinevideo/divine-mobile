@@ -173,6 +173,7 @@ class _VideoMetadataEditStackContentState
           // Editing is post-publish; expiration cannot be changed
           // and there is no post time left to pick.
           VideoMetadataFormFields(
+            enableAudience: false,
             enableExpiration: false,
             enableSchedule: false,
             enableSeries: false,
@@ -180,6 +181,9 @@ class _VideoMetadataEditStackContentState
         ],
         bottomBar: VideoMetadataEditBottomBar(
           video: widget.video,
+          // Read above Scaffold, which consumes the keyboard inset. A third
+          // pinned row can leave no room for the form on compact phones.
+          showListAction: MediaQuery.viewInsetsOf(context).bottom == 0,
           editorBaseline: widget.editorBaseline,
           initialCollaboratorPubkeys: widget.initialCollaboratorPubkeys,
           pendingThumbnailPath: _pendingThumbnailPath,

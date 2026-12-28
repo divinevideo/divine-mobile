@@ -1,6 +1,7 @@
 // ABOUTME: Widget tests for SafetySettingsScreen UI and functionality.
 // ABOUTME: Covers the content-safety shell, moderation toggles, and blocked users list.
 
+import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -15,6 +16,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/age_verification_service.dart';
@@ -30,6 +32,7 @@ import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/scroll.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {
@@ -187,11 +190,13 @@ void main() {
     });
 
     Widget createTestWidget({
+      BadgeClaimantRules? badgeRules,
       bool isProtectedMinor = false,
       Map<String, UserProfile?> profiles = const {},
     }) {
       final container = ProviderContainer(
         overrides: [
+          badgeClaimantRulesProvider.overrideWithValue(badgeRules),
           contentBlocklistRepositoryProvider.overrideWithValue(
             mockBlocklistRepository,
           ),
@@ -253,6 +258,158 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.settingsContentSafetyTitle), findsOneWidget);
+    });
+
+    testWidgets(
+      'stopping automatic blocking keeps previous individual blocks',
+      (tester) async {
+        final badge = BadgeCoordinate(pubkey: 'd' * 64, identifier: 'badge');
+        await mockBlocklistRepository.blockUser(blockedPubkey);
+        final rules = BadgeClaimantRules(
+          owner: 'a' * 64,
+          preferences: await SharedPreferences.getInstance(),
+          blocks: mockBlocklistRepository,
+          isCurrent: () => true,
+          loadClaimants: (_) async => <String>{},
+        );
+        await rules.enable(badge, alreadyHandled: {blockedPubkey});
+        await tester.pumpWidget(createTestWidget(badgeRules: rules));
+        await tester.pumpAndSettle();
+        final remove = find.text(l10n.badgesActionRemove);
+        await scrollUntilTappable(tester, remove, 180);
+        expect(find.text(badge.identifier), findsOneWidget);
+        expect(
+          find.text(NostrKeyUtils.npubOrHex(badge.pubkey)),
+          findsOneWidget,
+        );
+        await tester.tap(remove);
+        await tester.pumpAndSettle();
+        expect(rules.enabled, isEmpty);
+        expect(find.text(badge.identifier), findsNothing);
+        await rules.close();
+        expect(
+          mockBlocklistRepository.runtimeBlockedUsers,
+          contains(blockedPubkey),
+        );
+      },
+    );
+
+    Future<BadgeClaimantRules> enableRules(List<String> identifiers) async {
+      final rules = BadgeClaimantRules(
+        owner: testPubkeyFromSeed(1),
+        preferences: await SharedPreferences.getInstance(),
+        blocks: mockBlocklistRepository,
+        isCurrent: () => true,
+        loadClaimants: (_) async => <String>{},
+      );
+      for (final identifier in identifiers) {
+        await rules.enable(
+          BadgeCoordinate(
+            pubkey: testPubkeyFromSeed(2),
+            identifier: identifier,
+          ),
+          alreadyHandled: const {},
+        );
+      }
+      return rules;
+    }
+
+    testWidgets('leaves the badge section out when no rule is on', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        createTestWidget(badgeRules: await enableRules([])),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(l10n.safetySettingsNoBlockedUsers),
+        200,
+      );
+
+      expect(find.text(l10n.badgeAutoBlockTitle), findsNothing);
+      expect(find.text(l10n.badgeAutoBlockHelp), findsNothing);
+    });
+
+    testWidgets('keeps the text of a single badge rule out of its button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final rules = await enableRules(['night-owl']);
+      await tester.pumpWidget(createTestWidget(badgeRules: rules));
+      await tester.pumpAndSettle();
+      final help = find.text(l10n.badgeAutoBlockHelp);
+      await scrollUntilTappable(tester, help, 180);
+
+      expect(
+        tester.getSemantics(help),
+        isSemantics(isButton: false, hasTapAction: false),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('names the badge on each remove button for screen readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final rules = await enableRules(['night-owl', 'early-bird']);
+      await tester.pumpWidget(createTestWidget(badgeRules: rules));
+      await tester.pumpAndSettle();
+      final remove = find.bySemanticsLabel(
+        '${l10n.badgesActionRemove}, early-bird',
+      );
+      await scrollUntilTappable(tester, remove, 180);
+
+      expect(
+        tester.getSemantics(remove),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      tester.semantics.tap(
+        find.semantics.byLabel('${l10n.badgesActionRemove}, early-bird'),
+      );
+      await tester.pumpAndSettle();
+      expect(rules.enabled.map((badge) => badge.identifier), ['night-owl']);
+      semantics.dispose();
+    });
+
+    testWidgets('says so when a badge rule could not be removed', (
+      tester,
+    ) async {
+      final rules = await enableRules(['night-owl']);
+      await tester.pumpWidget(createTestWidget(badgeRules: rules));
+      await tester.pumpAndSettle();
+      final remove = find.text(l10n.badgesActionRemove);
+      await scrollUntilTappable(tester, remove, 180);
+      await rules.close();
+
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.commonSomethingWentWrong), findsOneWidget);
+      expect(find.text('night-owl'), findsOneWidget);
+    });
+
+    testWidgets('lines badge rules up with the rest of the list', (
+      tester,
+    ) async {
+      final rules = await enableRules(['night-owl']);
+      await tester.pumpWidget(createTestWidget(badgeRules: rules));
+      await tester.pumpAndSettle();
+      final name = find.text('night-owl');
+      await scrollUntilTappable(tester, name, 180);
+
+      final header = tester.getTopLeft(
+        find.descendant(
+          of: _sectionHeader(l10n.safetySettingsBlockedUsers),
+          matching: find.byType(Text),
+        ),
+      );
+      for (final text in [
+        find.text(l10n.badgeAutoBlockTitle),
+        find.text(l10n.badgeAutoBlockHelp),
+        name,
+      ]) {
+        expect(tester.getTopLeft(text).dx, header.dx);
+      }
     });
 
     testWidgets('should display the blocked users section header', (

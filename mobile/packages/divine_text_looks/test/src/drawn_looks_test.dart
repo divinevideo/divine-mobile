@@ -50,11 +50,20 @@ void main() {
     DivineTextLooks.googlyEyes,
     DivineTextLooks.littleLegs,
     DivineTextLooks.redacted,
+    DivineTextLooks.clouds,
+    DivineTextLooks.wordTiles,
+    DivineTextLooks.sparkler,
+    DivineTextLooks.contourLines,
+    DivineTextLooks.slotMachine,
+    DivineTextLooks.popcorn,
+    DivineTextLooks.whirlwind,
+    DivineTextLooks.parachutes,
   ];
 
   /// The looks whose color the user picks, the ones that only add a shadow or
   /// an outline included. The square letters of the test font hide the legs of
-  /// [DivineTextLooks.littleLegs], so its own test checks their color.
+  /// [DivineTextLooks.littleLegs] and the puffs of [DivineTextLooks.popcorn],
+  /// so their own tests check their color.
   const colored = <CustomTextLayerEffect>[
     DivineTextLooks.hollow,
     DivineTextLooks.echo,
@@ -82,6 +91,13 @@ void main() {
     DivineTextLooks.discoBall,
     DivineTextLooks.sprayPaint,
     DivineTextLooks.redacted,
+    DivineTextLooks.clouds,
+    DivineTextLooks.wordTiles,
+    DivineTextLooks.sparkler,
+    DivineTextLooks.contourLines,
+    DivineTextLooks.slotMachine,
+    DivineTextLooks.whirlwind,
+    DivineTextLooks.parachutes,
   ];
 
   group('color', () {

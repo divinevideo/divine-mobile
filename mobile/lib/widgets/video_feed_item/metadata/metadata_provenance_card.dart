@@ -1,5 +1,5 @@
 // ABOUTME: Provenance card at the foot of the panel beside the video: that a
-// ABOUTME: person made it, and which of the checks behind that it carries
+// ABOUTME: person made it, and which component checks passed
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,13 +11,9 @@ import 'package:openvine/widgets/video_feed_item/metadata/metadata_verification_
 
 /// The panel's version of the sheet's verification section.
 ///
-/// Says what the video proves and no more: "Verified" and the sentence about
-/// the Divine camera show only for a proof the backend verified, never on
-/// the word of the video's own `verification` tag, and a check the video
-/// lacks is listed as missing.
-///
-/// Draws nothing for a video with no proof data at all, or whose proof the
-/// backend rejected.
+/// Shows the verified proof and the component checks that passed. The
+/// backend's verified level determines whether to mention the Divine camera.
+/// Stays hidden until the backend verifies the proof.
 class MetadataProvenanceCard extends StatelessWidget {
   const MetadataProvenanceCard({required this.video, super.key});
 
@@ -27,6 +23,7 @@ class MetadataProvenanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!video.hasAcceptedProof) return const SizedBox.shrink();
 
+    final summary = video.proofSummary;
     final l10n = context.l10n;
     final colors = context.vineColors;
     final isHumanMade = video.shouldShowProofModeBadge;
@@ -78,19 +75,19 @@ class MetadataProvenanceCard extends StatelessWidget {
                 children: [
                   _ProvenanceCheck(
                     label: l10n.metadataDeviceAttestation,
-                    passed: video.hasProofModeDeviceAttestation,
+                    passed: summary?.deviceAttestationValid == true,
                   ),
                   _ProvenanceCheck(
                     label: l10n.metadataPgpSignature,
-                    passed: video.hasProofModePgpFingerprint,
+                    passed: summary?.pgpSignatureValid == true,
                   ),
                   _ProvenanceCheck(
                     label: l10n.metadataC2paCredentials,
-                    passed: video.hasProofModeC2paManifestId,
+                    passed: summary?.c2paManifestValid == true,
                   ),
                   _ProvenanceCheck(
                     label: l10n.metadataProofManifest,
-                    passed: video.hasProofModeManifest,
+                    passed: summary?.proofmodeParseOk == true,
                   ),
                 ],
               ),
@@ -122,8 +119,8 @@ class _VerifiedPill extends StatelessWidget {
   );
 }
 
-/// One check: a green tick when the video carries it, a muted cross when it
-/// does not, which a screen reader says as checked or not.
+/// A green tick marks a passed check. A muted cross means unconfirmed.
+/// A screen reader hears the row as one label that says which it is.
 class _ProvenanceCheck extends StatelessWidget {
   const _ProvenanceCheck({required this.label, required this.passed});
 
@@ -133,9 +130,13 @@ class _ProvenanceCheck extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
+    final l10n = context.l10n;
     return Semantics(
       container: true,
-      checked: passed,
+      label: passed
+          ? l10n.metadataVerificationCheckPassedSemanticsLabel(label)
+          : l10n.metadataVerificationCheckUnconfirmedSemanticsLabel(label),
+      excludeSemantics: true,
       child: Row(
         spacing: 8,
         children: [

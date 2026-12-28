@@ -3,6 +3,7 @@
 
 import 'package:models/models.dart';
 import 'package:openvine/config/official_accounts.dart';
+import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -58,16 +59,12 @@ TutorialFeedMixer createOnboardingTutorialFeed({
   required VideosRepository Function() videosRepository,
   required SharedPreferences preferences,
   required String? viewerPubkey,
-  bool Function(String videoId)? isUnavailable,
   bool Function(VideoEvent)? isStarterClassic,
 }) => TutorialFeedMixer(
   isEnabled: () => ClassicsWarmup.startsInClassics(preferences, viewerPubkey),
   isTutorial: _isTutorial,
   isStarterClassic: isStarterClassic,
-  filterVideos: (videos) => videosRepository()
-      .applyContentPreferences(videos)
-      .where((video) => isUnavailable?.call(video.id) != true)
-      .toList(),
+  filterVideos: (videos) => videosRepository().applyContentPreferences(videos),
   loadTutorials: () async {
     final repository = videosRepository();
     final page = await repository.getAuthorFeed(
@@ -90,14 +87,12 @@ StarterClassicsFeedMixer createOnboardingStarterFeed({
   required VideosRepository Function() videosRepository,
   required SharedPreferences preferences,
   required String? viewerPubkey,
-  bool Function(String videoId)? isUnavailable,
 }) {
   late final StarterClassicsFeedMixer starter;
   final tutorials = createOnboardingTutorialFeed(
     videosRepository: videosRepository,
     preferences: preferences,
     viewerPubkey: viewerPubkey,
-    isUnavailable: isUnavailable,
     isStarterClassic: (video) => starter.isStarterClassic(video),
   );
   return starter = StarterClassicsFeedMixer(
@@ -106,10 +101,8 @@ StarterClassicsFeedMixer createOnboardingStarterFeed({
       final watched = ClassicsWarmup.activeViews(preferences, viewerPubkey);
       return watched == null || watched.contains(video.feedDedupKey);
     },
-    filterVideos: (videos) => videosRepository()
-        .applyContentPreferences(videos)
-        .where((video) => isUnavailable?.call(video.id) != true)
-        .toList(),
+    filterVideos: (videos) =>
+        videosRepository().applyContentPreferences(videos),
     loadStarterClassics: () async {
       final repository = videosRepository();
       final videos = await repository.getCuratedListVideos(
@@ -121,3 +114,28 @@ StarterClassicsFeedMixer createOnboardingStarterFeed({
     tutorialMixer: tutorials,
   );
 }
+
+/// Only Home's adaptive Classics session gets the anniversary list. Nothing
+/// here changes the archive fallback, a grid, or a viewer's selected feed.
+ClassicFeedHighlights createOnboardingHighlights({
+  required VideosRepository Function() videosRepository,
+  required SharedPreferences preferences,
+  required String? viewerPubkey,
+}) => ClassicFeedHighlights(
+  warmupViews: () => ClassicsWarmup.activeViews(preferences, viewerPubkey),
+  load: () async {
+    final repository = videosRepository();
+    final picks = await repository.getCuratedListVideos(
+      pubkey: kHqPubkeyHex,
+      dTag: anniversaryListDTag,
+    );
+    final allowed = await repository.applyHomeFeedPreferences(picks);
+    return allowed
+        .where(
+          (v) =>
+              v.pubkey != onboardingTutorialAuthor &&
+              v.isSupportedOnCurrentPlatform,
+        )
+        .toList();
+  },
+);

@@ -10,6 +10,136 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Yeni içerik üreticisi';
+
+  @override
+  String get crosspostingUnavailable =>
+      'Crossposting is unavailable right now.';
+
+  @override
+  String crosspostYouTubeChannel(String channel) {
+    return 'Choose who can see this video on $channel';
+  }
+
+  @override
+  String get crosspostPrivate => 'Private';
+
+  @override
+  String get crosspostUnlisted => 'Unlisted';
+
+  @override
+  String get crosspostPublic => 'Public';
+
+  @override
+  String get crosspostAudienceMismatch =>
+      'This upload may use an earlier audience. Check visibility in YouTube before sharing.';
+
+  @override
+  String get crosspostReviewAgain =>
+      'Your account or sharing options changed. Open Crosspost again to review them.';
+
+  @override
+  String get crosspostUnknownResult =>
+      'Check your account before trying again. This video may already be posted.';
+
+  @override
+  String get crosspostProviderBilling =>
+      'Posting is paused until Divine resolves a billing issue.';
+
+  @override
+  String get tiktokReview => 'Review TikTok post';
+
+  @override
+  String get tiktokPreviewError =>
+      'Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.';
+
+  @override
+  String get tiktokCaption => 'Caption';
+
+  @override
+  String get tiktokVisibility => 'Who can view this video?';
+
+  @override
+  String get tiktokEveryone => 'Everyone';
+
+  @override
+  String get tiktokFriends => 'Friends';
+
+  @override
+  String get tiktokFollowers => 'Followers';
+
+  @override
+  String get tiktokOnlyMe => 'Only me';
+
+  @override
+  String get tiktokComments => 'Allow comments';
+
+  @override
+  String get tiktokDuet => 'Allow Duet';
+
+  @override
+  String get tiktokStitch => 'Allow Stitch';
+
+  @override
+  String get tiktokCommercial => 'Disclose commercial content';
+
+  @override
+  String get tiktokDisclosure =>
+      'Choose whether you’re promoting your own brand, another brand, or both.';
+
+  @override
+  String get tiktokOwnBrand => 'Your brand';
+
+  @override
+  String get tiktokOtherBrand => 'Branded content';
+
+  @override
+  String get tiktokPromotion =>
+      'Your video will be labeled “Promotional content”.';
+
+  @override
+  String get tiktokPartnership =>
+      'Your video will be labeled “Paid partnership”. Choose Everyone or Friends.';
+
+  @override
+  String get tiktokBrandedVisibility =>
+      'Branded content can only be shared with Everyone or Friends.';
+
+  @override
+  String get tiktokProcessing =>
+      'Posting started. TikTok may take a few minutes to process your video and show it on your profile.';
+
+  @override
+  String get tiktokMusic => 'Music Usage Confirmation';
+
+  @override
+  String get tiktokPolicy => 'Branded Content Policy';
+
+  @override
+  String get tiktokAgree =>
+      'By posting, I agree to TikTok’s Music Usage Confirmation.';
+
+  @override
+  String get tiktokAgreeBranded =>
+      'By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.';
+
+  @override
+  String get tiktokSave => 'Save caption on this device';
+
+  @override
+  String get tiktokDiscard => 'Discard saved caption';
+
+  @override
+  String get tiktokSaved =>
+      'Caption saved. Review your settings again before posting.';
+
+  @override
+  String get tiktokPost => 'Post to TikTok';
+
+  @override
+  String get tiktokPostOthers => 'Post to all selected accounts';
+
+  @override
   String dmNotificationSwitchAccountPrompt(String account) {
     return 'Bu mesajı açmak için $account hesabına geçilsin mi?';
   }
@@ -508,6 +638,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileShareFailed => 'Profil paylaşılamadı. Lütfen tekrar dene.';
+
+  @override
+  String get profileShowLessForYou =>
+      'Senin için akışında bu hesaptan daha az göster';
+
+  @override
+  String get profileRestoreForYou =>
+      'Senin için akışında bu hesabı eskisi gibi göster';
 
   @override
   String get profileCopyPublicKey => 'Açık anahtarı (npub) kopyala';
@@ -2717,7 +2855,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Onay işaretleri hangi kanıtların mevcut olduğunu gösterir. Tek başına bir onay işareti, kanıtın doğrulandığı anlamına gelmez.';
+      'Onay işareti, kanıtın o bölümünün kontrolden geçtiğini gösterir.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2737,11 +2875,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Eksik bir kontrol videoyu sahte yapmaz. Bu, o kanıtın eksik olduğu anlamına gelir.';
+      'İşaret yoksa o bölümü doğrulayamadık demektir. Bu, videonun sahte olduğu anlamına gelmez.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Daha fazla bilgi: $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: doğrulandı';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: doğrulanamadı';
   }
 
   @override
@@ -4083,6 +4231,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authContinueWithApple => 'Apple ile devam et';
 
   @override
+  String get authHostedOptions => 'TikTok and other sign-in options';
+
+  @override
+  String get authContinueWithGoogleOrApple => 'Google veya Apple ile devam et';
+
+  @override
   String get authContinueWithGoogle => 'Google ile devam et';
 
   @override
@@ -4136,22 +4290,31 @@ class AppLocalizationsTr extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
-  String get authUseDivineNoBackup => 'Yedek olmadan Divine kullan';
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
 
   @override
-  String get authSkipConfirmTitle => 'Son bir şey...';
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
 
   @override
-  String get authSkipConfirmKeyCreated =>
-      'İçerisin! Divine hesabını güçlendirecek güvenli bir anahtar oluşturalım.';
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
 
   @override
-  String get authSkipConfirmKeyOnly =>
-      'E-posta olmadan, anahtarın Divine\'ın bu hesabın sana ait olduğunu anlayabileceği tek yoldur.';
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
+  String get authContinueWithEmail => 'E-posta ile devam et';
+
+  @override
+  String get authSkipConfirmTitle => 'Yedeksiz hesap';
 
   @override
   String get authSkipConfirmRecommendEmail =>
-      'Anahtarına uygulama içinden ulaşabilirsin, ancak teknik değilsen şimdi bir e-posta ve parola eklemeni öneririz. Bu cihazı kaybeder veya sıfırlarsan hesabına giriş yapmayı ve geri yüklemeyi kolaylaştırır.';
+      'Bu cihazı kaybedersen veya uygulama ya da tarayıcı verilerini silersen hesabına erişimini kalıcı olarak kaybedebilirsin.';
+
+  @override
+  String get authRecoveryReminder =>
+      'Bu cihaza erişimin varken Ayarlar’dan e-posta adresi ve şifre ekleyebilirsin.';
 
   @override
   String get authAddEmailPassword => 'E-posta ve parola ekle';
@@ -5206,7 +5369,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Bir videoda Sesi Kullan\'a dokunarak burada kaydedin.';
+      'Bir videonun sesini aç ve burada saklamak için Kaydet\'e dokun.';
 
   @override
   String get soundsAddSound => 'Ses ekle';
@@ -5715,6 +5878,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get supportContactSupport => 'Destekle İletişime Geç';
 
   @override
+  String get supportAppealEmailSubject => 'Hesap kararına itiraz';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Hesabımla ilgili kararı yeniden değerlendirmenizi rica ediyorum.\n\nKullanıcı adım (isteğe bağlı)\n\nNe oldu';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Bir sohbet başlat veya geçmiş mesajları gör';
 
@@ -6059,6 +6229,36 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'Başkaları bu seriyi görebilsin';
+
+  @override
+  String get seriesSaveVideoAction => 'Tek video olarak kaydet';
+
+  @override
+  String get seriesSaveVideoBody => 'Tüm bölümlerin art arda, tek bir videoda.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Şu anda $total bölümden yalnızca $available tanesi kullanılabilir. Diğerleri videoda olmayacak.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Bölümler indiriliyor: $done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Bölümlerin birleştiriliyor';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Bitene kadar Divine\'ı açık tut.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Bölümlerin hepsi indirilemedi. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Serin tek video olarak kaydedilemedi. Tekrar dene.';
 
   @override
   String get seriesDeleteAction => 'Seriyi sil';
@@ -7856,6 +8056,13 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Taslak olarak kaydettiğin videolar burada görünür';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Henüz kayıtlı klip yok';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Diğer kişilere ait klipleri kaydettiğinde burada görebilirsin.';
 
   @override
   String get libraryNoClipsYetTitle => 'Henüz klip yok';
@@ -10442,6 +10649,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Zaman Aynası';
 
   @override
+  String get videoEditorEffectLenticular => 'Lentiküler Kart';
+
+  @override
   String get videoEditorEffectLongExposure => 'Uzun Pozlama';
 
   @override
@@ -10581,6 +10791,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Geçen Araba';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Fotoğraf Yağmuru';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Kazıma Resim';
+
+  @override
+  String get videoEditorEffectVinyl => 'Plak';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Kum Fırtınası';
 
   @override
   String get videoEditorEffectSnow => 'Kar';
@@ -10886,6 +11108,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favoriler';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'Bu videoda';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Son kullanılanlar';
 
   @override
@@ -10950,6 +11175,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectShapeZipperTeeth => 'Diş Boyutu';
+
+  @override
+  String get videoEditorEffectShapeFogDensity => 'Buğu Yoğunluğu';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Silme Sayısı';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Kar Tanesi Boyutu';
+
+  @override
+  String get videoEditorEffectShapeCoinSize => 'Bozuk Para Boyutu';
+
+  @override
+  String get videoEditorEffectShapeBalloonSize => 'Balon Boyutu';
+
+  @override
+  String get videoEditorEffectShapeCloudSize => 'Bulut Boyutu';
 
   @override
   String get videoEditorEffectFadeIn => 'Belirme';
@@ -11037,6 +11280,63 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Yanma Kapanış';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Buğulu Cam';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Buğulanan Cam';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Kar Sileceği';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Karla Kaplı';
+
+  @override
+  String get videoEditorEffectDayNight => 'Gece ve Gündüz';
+
+  @override
+  String get videoEditorEffectFourSeasons => 'Dört Mevsim';
+
+  @override
+  String get videoEditorEffectCube => 'Küp';
+
+  @override
+  String get videoEditorEffectBurningMotion => 'Alevli Hareket';
+
+  @override
+  String get videoEditorEffectEmojiMosaic => 'Emoji Mozaiği';
+
+  @override
+  String get videoEditorEffectSandDrawing => 'Kum Çizimi';
+
+  @override
+  String get videoEditorEffectSnowCover => 'Kar Örtüsü';
+
+  @override
+  String get videoEditorEffectSparkler => 'Maytap';
+
+  @override
+  String get videoEditorEffectGhosts => 'Hayaletler';
+
+  @override
+  String get videoEditorEffectScratchOff => 'Kazıyarak Aç';
+
+  @override
+  String get videoEditorEffectScratchCard => 'Kazı Kazan';
+
+  @override
+  String get videoEditorEffectBalloonsAway => 'Uçup Giden Balonlar';
+
+  @override
+  String get videoEditorEffectBalloonWall => 'Balon Duvarı';
+
+  @override
+  String get videoEditorEffectCloudsPart => 'Bulutlar Açılıyor';
+
+  @override
+  String get videoEditorEffectCloudsClose => 'Bulutlar Kapanıyor';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -11415,6 +11715,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectSettingShape => 'Şekil';
 
   @override
+  String get videoEditorEffectSettingLoop => 'Sonsuzluk';
+
+  @override
   String get videoEditorEffectSettingEmoji => 'Emoji';
 
   @override
@@ -11759,8 +12062,34 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu stili zaten kullanan metinler görünümünü korur.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Kaydedilmiş efekt stilleri';
+  String get videoEditorEffectStylesTitle => 'Efekt stilleri';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Hazır';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Ev Videosu';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Sessiz Film';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Hayal';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Yaz Akşamı';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Kulüp Gecesi';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neon Yağmur';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Perili Gece';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Çizgi Roman Aksiyonu';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -12178,6 +12507,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Sansürlü';
 
   @override
+  String get videoEditorTextLookClouds => 'Bulutlar';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Harf taşları';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Maytap';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Eş yükselti';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Slot makinesi';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Patlamış mısır';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Hortum';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Paraşütler';
+
+  @override
   String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
 
   @override
@@ -12306,6 +12659,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorFontCategoryOtherScripts => 'Diğer alfabeler';
+
+  @override
+  String get videoEditorStickerCategoryParty => 'Parti ve Müzik';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Eller ve Yüzler';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro ve Teknoloji';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Spor ve Seyahat';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Levhalar';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Günlük ve Güzellik';
 
   @override
   String get videoEditorNoStickersFound => 'Çıkartma bulunamadı';
@@ -13155,8 +13526,42 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Perde';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction =>
-      'Arka plan gürültüsünü azalt';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Tam kaydedildiği gibi';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'İnce ve cırtlak';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Kalın ve güçlü';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Tekdüze ve metalik';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Tekrar tekrar geri döner';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Büyük bir salondaki gibi çınlar';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Cılız, eski bir telefondaki gibi';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Gür ve cızırtılı';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'Boğuk ve dalgalı';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Yavaş, kalın ve rüya gibi';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Daha az gürültü';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>
@@ -13291,6 +13696,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Küp';
+
+  @override
+  String get videoEditorTransitionInk => 'Mürekkep';
+
+  @override
+  String get videoEditorTransitionGlass => 'Kırık Cam';
+
+  @override
+  String get videoEditorTransitionWave => 'Su Dalgası';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Geçişi düzenle';
@@ -13474,6 +13888,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Ölçek başlangıcı';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Döngü';
 
   @override
@@ -13610,10 +14027,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Kaligrafi aracı';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Zaman çizelgesini göster';
+  String get videoEditorTimelineLabel => 'Zaman çizelgesi';
 
   @override
-  String get videoEditorHideTimelineSemanticLabel => 'Zaman çizelgesini gizle';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>
@@ -14600,6 +15017,19 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Hedef kitle';
+
+  @override
+  String get videoAudienceEveryone => 'Herkes';
+
+  @override
+  String get videoAudienceOnlyMe => 'Yalnızca ben';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Yalnızca bu cihazdaki Taslaklar bölümüne kaydedilir. Paylaşmak için Herkes seçeneğini belirle.';
+
+  @override
   String get videoMetadataTitleLabel => 'Başlık';
 
   @override
@@ -15009,6 +15439,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get badgeDetailMadeBy => 'Yapan';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Öne çıkan anlar serisini izle';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Verildiği kişiler';
 
   @override
@@ -15099,6 +15532,16 @@ class AppLocalizationsTr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Gelecekte rozeti kabul edenleri engelle';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Geri döndüğünde bu cihaz rozeti yeni kabul edenleri kontrol eder. Engeller cihazlar arasında eşitlenir. Güvenlik bölümünde bu seçeneği kapattığında mevcut engeller korunur.';
+
+  @override
+  String get badgeAutoBlockEnabled => 'Bu rozet için otomatik engelleme açık.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Rozeti taşıyanlar engellendi';
@@ -16599,6 +17042,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Planlar, iptal edene kadar gösterilen fiyattan otomatik olarak yenilenir. İstediğin zaman Google Play abonelik ayarlarından, bir sonraki yenilemeden en az 24 saat önce iptal edebilirsin.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Destekçi aboneliğine Divine Confirmation dahildir. Destekçi olduktan sonra iki abonelik için de ücret ödememek için ayrı Divine Confirmation aboneliğini App Store ayarlarından iptal et.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Destekçi aboneliğine Divine Confirmation dahildir. Destekçi olduktan sonra iki abonelik için de ücret ödememek için ayrı Divine Confirmation aboneliğini Google Play ayarlarından iptal et.';
+
+  @override
   String get supporterDismissError => 'Hatayı kapat';
 
   @override
@@ -16782,6 +17233,32 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get connectedAccountsTitle => 'Connected accounts';
+
+  @override
+  String get connectedShareDetail =>
+      'Share your videos for free. No subscription or verified profile link required.';
+
+  @override
+  String get connectedVerifyDetail =>
+      'Show which profiles you own with Divine Confirmation or a free proof post where supported.';
+
+  @override
+  String get connectedLoginTitle => 'Manage Divine sign-in';
+
+  @override
+  String get connectedLoginDetail =>
+      'Review sign-in and recovery options in your browser.';
+
+  @override
+  String get connectedSignInUnavailable =>
+      'Sign-in is unavailable here. Try again in a supported browser.';
+
+  @override
+  String get connectedProfessionalOnly =>
+      'Use an Instagram creator or business account.';
+
+  @override
   String get verifyTitle => 'Doğrulanmış hesaplar';
 
   @override
@@ -16830,13 +17307,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Profilinde bağlı hesaplarını gösteren bir onay işareti al. Hesaplarına giriş yaparak onları bağla.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Neler dahil?';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark => 'Profilinde onay işareti';
+
+  @override
+  String get verifyConfirmationIncludedSignIn => 'Giriş yaparak hesap bağlama';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -16879,6 +17359,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
 
   @override
+  String get verifyConfirmationUnfinishedPurchase =>
+      'Already paid for Divine Confirmation? Tap Restore purchases to finish setting it up.';
+
+  @override
   String get verifyConfirmationStoreOnly =>
       'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
 
@@ -16890,7 +17374,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Divine Confirmation al';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';
@@ -16997,6 +17481,23 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get verifyConnectProofExplainer =>
       'npub\'ını hesabında paylaş, sonra o gönderinin bağlantısını yapıştır.';
+
+  @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
 
   @override
   String get verifyNpubLabel => 'npub\'ın';
@@ -17553,7 +18054,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17567,7 +18068,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';
@@ -18480,6 +18981,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Şimdi eşitle';
+
+  @override
+  String get listRelayBlocked =>
+      'Röle bu değişikliği reddetti. Düzenlemelerin bu cihazda kayıtlı.';
 
   @override
   String get listConflictNotice =>
@@ -20170,4 +20675,30 @@ class AppLocalizationsTr extends AppLocalizations {
   ) {
     return '$first, $second ve $count kişi daha takip ediyor';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Onaylanmış profil';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Bu profilin nasıl onaylandığını gör';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Bu profil aşağıdaki hesapların kontrolünü onayladı.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation, yasal kimliği değil bağlı hesapların kontrolünü onaylar.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity için $platform profilini aç';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Bağlı hesaplar';
 }

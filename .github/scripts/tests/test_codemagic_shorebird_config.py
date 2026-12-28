@@ -1411,6 +1411,9 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
 
         self.assertIn("flutter build web", job)
         self.assertIn("check_web_bundle_file_size.sh build/web", job)
+        # The queue's run is the verdict; Mobile PR Preview Build checks the
+        # same limit on a pull request.
+        self.assertIn("github.event_name == 'merge_group'", job)
         self.assertIn("      - web-bundle-size", self.mobile_ci_contents)
         self.assertIn(
             "WEB_BUNDLE_SIZE_RESULT: ${{ needs.web-bundle-size.result }}",
@@ -2206,6 +2209,62 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             self.assertNotEqual(0, fail_expired.returncode)
             self.assertIn("Missing active iOS App Store provisioning profile(s)", fail_expired.stderr)
             self.assertIn("co.openvine.app", fail_expired.stderr)
+
+    def test_apple_testflight_workflows_archive_dsyms_to_private_provenance(self) -> None:
+        workflows = self._resolved_config()["workflows"]
+        for name in ("ios-build", "ios-scheduled-build"):
+            with self.subTest(workflow=name):
+                wf = workflows[name]
+                step_names = [step["name"] for step in wf["scripts"]]
+                self.assertIn("Archive iOS dSYMs to private provenance", step_names)
+                self.assertLess(
+                    step_names.index("Record private Shorebird release provenance"),
+                    step_names.index("Archive iOS dSYMs to private provenance"),
+                )
+                self.assertLess(
+                    step_names.index("Upload dSYMs to Firebase Crashlytics"),
+                    step_names.index("Archive iOS dSYMs to private provenance"),
+                )
+                archive_step = next(
+                    step
+                    for step in wf["scripts"]
+                    if step["name"] == "Archive iOS dSYMs to private provenance"
+                )
+                self.assertTrue(archive_step.get("ignore_failure"))
+                self.assertIn(
+                    "python3 scripts/apple_dsyms.py archive --platform ios",
+                    archive_step["script"],
+                )
+                self.assertIn("build/ios/dsyms/*", wf["artifacts"])
+                self.assertEqual(
+                    "store_release_credentials",
+                    wf["environment"]["groups"][-1],
+                )
+
+        for name in ("macos-build", "macos-scheduled-build"):
+            with self.subTest(workflow=name):
+                wf = workflows[name]
+                step_names = [step["name"] for step in wf["scripts"]]
+                self.assertIn("Archive macOS dSYMs to private provenance", step_names)
+                self.assertLess(
+                    step_names.index("Record macOS release provenance"),
+                    step_names.index("Archive macOS dSYMs to private provenance"),
+                )
+                archive_step = next(
+                    step
+                    for step in wf["scripts"]
+                    if step["name"] == "Archive macOS dSYMs to private provenance"
+                )
+                self.assertTrue(archive_step.get("ignore_failure"))
+                self.assertIn(
+                    "python3 scripts/apple_dsyms.py archive --platform macos",
+                    archive_step["script"],
+                )
+                self.assertIn("build/macos/dsyms/*", wf["artifacts"])
+                self.assertEqual(
+                    "store_release_credentials",
+                    wf["environment"]["groups"][-1],
+                )
 
     def _resolved_config(self) -> dict[str, object]:
         return json.loads(

@@ -127,17 +127,19 @@ void main() {
       });*/
     });
 
-    // A group thread passes no `onTitleTap`: its title names the room, and
-    // there is no single profile for it to open.
     group('accessibility', () {
-      testWidgets('offers the name and handle as one tap target when '
+      testWidgets('offers the name and handle as one button when '
           'onTitleTap is set', (tester) async {
         final semantics = tester.ensureSemantics();
         await tester.pumpWidget(buildSubject(onTitleTap: () {}));
 
         expect(
           tester.getSemantics(find.text('Alice')),
-          isSemantics(label: 'Alice\n@alice', hasTapAction: true),
+          isSemantics(
+            label: 'Alice\n@alice',
+            hasTapAction: true,
+            isButton: true,
+          ),
         );
         semantics.dispose();
       });

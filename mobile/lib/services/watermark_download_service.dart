@@ -6,13 +6,12 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart';
-import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/services/temp_render_janitor.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_file_fetcher.dart';
 import 'package:openvine/services/watermark_image_generator.dart';
-import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -68,11 +67,6 @@ class WatermarkDownloadPermissionDenied extends WatermarkDownloadResult {
   const WatermarkDownloadPermissionDenied();
 }
 
-/// File extensions recognised as playable video files when validating a
-/// previously cached download. Anything else (e.g. a `.bin` file from an
-/// interrupted download) is evicted and re-fetched.
-const _videoExtensions = <String>{'.mp4', '.mov', '.webm', '.mkv', '.m4v'};
-
 /// Frame-rate ceiling for the watermark render.
 ///
 /// iOS Photos tags an import above ~60 fps as high-frame-rate and plays it back
@@ -85,9 +79,6 @@ const _videoExtensions = <String>{'.mp4', '.mov', '.webm', '.mkv', '.m4v'};
 /// without re-encoding, so there is nothing to cap there.
 const _maxWatermarkFrameRate = 60;
 
-String _redownloadCacheKey(String videoId) =>
-    '$videoId-redownload-${DateTime.now().microsecondsSinceEpoch}';
-
 /// Service that downloads a video and applies a Divine watermark, saving the
 /// result to the device gallery or rendering a temporary copy to hand on.
 class WatermarkDownloadService {
@@ -95,15 +86,15 @@ class WatermarkDownloadService {
   ///
   /// [c2paSigningService] carries an embedded C2PA manifest forward onto the
   /// watermarked output, which the render step would otherwise strip.
-  const WatermarkDownloadService({
+  WatermarkDownloadService({
     required MediaCacheManager mediaCache,
     required GallerySaveService gallerySaveService,
     required C2paSigningService c2paSigningService,
-  }) : _mediaCache = mediaCache,
+  }) : _videoFiles = VideoFileFetcher(mediaCache: mediaCache),
        _gallerySaveService = gallerySaveService,
        _c2paSigningService = c2paSigningService;
 
-  final MediaCacheManager _mediaCache;
+  final VideoFileFetcher _videoFiles;
   final GallerySaveService _gallerySaveService;
   final C2paSigningService _c2paSigningService;
 
@@ -261,11 +252,11 @@ class WatermarkDownloadService {
     // Stage 1: Download / cache the video file
     onProgress(WatermarkDownloadStage.downloading);
 
-    final videoFile = await _getVideoFile(video);
+    final videoFile = await _videoFiles.fetch(video);
     if (videoFile == null) {
       Log.warning(
         '$operation failed at stage=downloading: '
-        '_getVideoFile returned null for videoId=${video.id}',
+        'no video file for videoId=${video.id}',
         name: _logName,
         category: LogCategory.video,
       );
@@ -372,11 +363,11 @@ class WatermarkDownloadService {
       // Stage 1: Download / cache the video file
       onProgress(OriginalSaveStage.downloading);
 
-      final videoFile = await _getVideoFile(video);
+      final videoFile = await _videoFiles.fetch(video);
       if (videoFile == null) {
         Log.warning(
           'downloadOriginal failed at stage=downloading: '
-          '_getVideoFile returned null for videoId=${video.id}',
+          'no video file for videoId=${video.id}',
           name: _logName,
           category: LogCategory.video,
         );
@@ -431,78 +422,6 @@ class WatermarkDownloadService {
     }
   }
 
-  /// Downloads or retrieves the cached video file.
-  Future<File?> _getVideoFile(VideoEvent video) async {
-    Log.info(
-      '_getVideoFile started: videoId=${video.id} videoUrl=${video.videoUrl}',
-      name: _logName,
-      category: LogCategory.video,
-    );
-    var cacheKey = video.id;
-
-    // Check cache first — only use it when the file has a recognised video
-    // extension.  Stale entries from older app versions (or interrupted
-    // downloads) can leave a `.bin` file on disk that ProVideoEditor cannot
-    // read.  Evicting the bad entry lets the next cacheFile() call perform a
-    // clean network download.
-    final cachedFile = _mediaCache.getCachedFileSync(video.id);
-    if (cachedFile != null && cachedFile.existsSync()) {
-      final ext = p.extension(cachedFile.path).toLowerCase();
-      if (_videoExtensions.contains(ext)) {
-        Log.debug(
-          'Using cached video file',
-          name: _logName,
-          category: LogCategory.video,
-        );
-        return cachedFile;
-      }
-
-      Log.warning(
-        'Cached file has invalid extension "$ext", evicting and re-downloading',
-        name: _logName,
-        category: LogCategory.video,
-      );
-      try {
-        await _mediaCache.removeCachedFile(video.id);
-      } catch (e) {
-        Log.warning(
-          'Failed to evict invalid cached video file: $e',
-          name: _logName,
-          category: LogCategory.video,
-        );
-        cacheKey = _redownloadCacheKey(video.id);
-      }
-    }
-
-    // Resolve the playable URL and download
-    final videoUrl = await video.getPlayableUrl();
-    if (videoUrl == null || videoUrl.isEmpty) {
-      Log.warning(
-        'No video URL available',
-        name: _logName,
-        category: LogCategory.video,
-      );
-      return null;
-    }
-    Log.info(
-      '_getVideoFile resolved playable URL: $videoUrl',
-      name: _logName,
-      category: LogCategory.video,
-    );
-
-    final file = await _mediaCache.cacheFile(videoUrl, key: cacheKey);
-
-    Log.info(
-      '_getVideoFile cacheFile returned: '
-      '${file == null ? "null" : "${file.path} (exists=${file.existsSync()}, "
-                "size=${file.existsSync() ? file.lengthSync() : -1})"}',
-      name: _logName,
-      category: LogCategory.video,
-    );
-
-    return file;
-  }
-
   /// Renders the video with the watermark overlay.
   Future<String?> _renderWithWatermark({
     required Directory tempDir,
@@ -527,7 +446,11 @@ class WatermarkDownloadService {
         ],
       );
 
-      await VideoEditorRenderService.renderNativeVideoToFile(outputPath, task);
+      await VideoEditorRenderService.renderNativeVideoToFile(
+        outputPath,
+        task,
+        purpose: .watermark,
+      );
 
       Log.debug(
         'Watermarked video rendered to: $outputPath',

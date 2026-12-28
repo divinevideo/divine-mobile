@@ -25,6 +25,7 @@ class VideoEditorMainState extends Equatable {
     this.isLayerOverRemoveArea = false,
     this.isPlaying = false,
     this.isPlayerReady = false,
+    this.hasPlayerLoadFailed = false,
     this.isExternalPauseRequested = false,
     this.playbackRestartCounter = 0,
     this.playbackToggleCounter = 0,
@@ -35,8 +36,7 @@ class VideoEditorMainState extends Equatable {
     this.isShortLoop = false,
     this.isVolumeEditMode = false,
     this.isReordering = false,
-    this.isTimelineHiddenByUser = false,
-    this.isMarkerMode = false,
+    this.isQuickEdit = false,
     this.isPlacingSlidePoint = false,
     this.isEditingMask = false,
     this.isEditingClipMotion = false,
@@ -75,6 +75,9 @@ class VideoEditorMainState extends Equatable {
   /// Whether the video player is ready for playback.
   final bool isPlayerReady;
 
+  /// Whether the video player could not load its clips. Play loads them again.
+  final bool hasPlayerLoadFailed;
+
   /// Whether an external component has requested playback pause.
   final bool isExternalPauseRequested;
 
@@ -111,14 +114,8 @@ class VideoEditorMainState extends Equatable {
   /// Whether the timeline is in clip reorder mode.
   final bool isReordering;
 
-  /// Whether timeline visibility was manually toggled off by the user.
-  final bool isTimelineHiddenByUser;
-
-  /// Whether the timeline is in marker-placement mode.
-  ///
-  /// While active, the bottom controls bar shows add/delete-marker actions so
-  /// the user can drop markers repeatedly while playback runs.
-  final bool isMarkerMode;
+  /// Show only the video and the common actions until the timeline is opened.
+  final bool isQuickEdit;
 
   /// Whether a layer's custom slide point is being placed on the canvas.
   ///
@@ -227,6 +224,7 @@ class VideoEditorMainState extends Equatable {
     bool? isVolumeEditMode,
     bool? isPlaying,
     bool? isPlayerReady,
+    bool? hasPlayerLoadFailed,
     bool? isExternalPauseRequested,
     int? playbackRestartCounter,
     int? playbackToggleCounter,
@@ -236,8 +234,7 @@ class VideoEditorMainState extends Equatable {
     Duration? totalDuration,
     bool? isShortLoop,
     bool? isReordering,
-    bool? isTimelineHiddenByUser,
-    bool? isMarkerMode,
+    bool? isQuickEdit,
     bool? isPlacingSlidePoint,
     bool? isEditingMask,
     bool? isEditingClipMotion,
@@ -265,6 +262,7 @@ class VideoEditorMainState extends Equatable {
           isLayerOverRemoveArea ?? this.isLayerOverRemoveArea,
       isPlaying: isPlaying ?? this.isPlaying,
       isPlayerReady: isPlayerReady ?? this.isPlayerReady,
+      hasPlayerLoadFailed: hasPlayerLoadFailed ?? this.hasPlayerLoadFailed,
       isExternalPauseRequested:
           isExternalPauseRequested ?? this.isExternalPauseRequested,
       playbackRestartCounter:
@@ -278,9 +276,7 @@ class VideoEditorMainState extends Equatable {
       isShortLoop: isShortLoop ?? this.isShortLoop,
       isVolumeEditMode: isVolumeEditMode ?? this.isVolumeEditMode,
       isReordering: isReordering ?? this.isReordering,
-      isTimelineHiddenByUser:
-          isTimelineHiddenByUser ?? this.isTimelineHiddenByUser,
-      isMarkerMode: isMarkerMode ?? this.isMarkerMode,
+      isQuickEdit: isQuickEdit ?? this.isQuickEdit,
       isPlacingSlidePoint: isPlacingSlidePoint ?? this.isPlacingSlidePoint,
       isEditingMask: isEditingMask ?? this.isEditingMask,
       isEditingClipMotion: isEditingClipMotion ?? this.isEditingClipMotion,
@@ -312,6 +308,7 @@ class VideoEditorMainState extends Equatable {
     isLayerOverRemoveArea,
     isPlaying,
     isPlayerReady,
+    hasPlayerLoadFailed,
     isExternalPauseRequested,
     playbackRestartCounter,
     playbackToggleCounter,
@@ -322,8 +319,7 @@ class VideoEditorMainState extends Equatable {
     isShortLoop,
     isVolumeEditMode,
     isReordering,
-    isTimelineHiddenByUser,
-    isMarkerMode,
+    isQuickEdit,
     isPlacingSlidePoint,
     isEditingMask,
     isEditingClipMotion,

@@ -13,6 +13,7 @@ import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/observability/divine_bloc_observer.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/hosted_sign_in_repository.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/account_storage_exception.dart';
@@ -21,6 +22,10 @@ import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/social_identity_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:unified_logger/unified_logger.dart';
+
+class _MockHosted extends Mock implements HostedSignInRepository {}
+
+class _MockWindow extends Mock implements SignInWindow {}
 
 class _MockRepository extends Mock implements SocialSignInRepository {}
 
@@ -101,16 +106,104 @@ void main() {
     });
 
     SocialSignInCubit buildCubit({
+      HostedSignInRepository? hosted,
       List<SocialProvider> displayOrder = const [
         SocialProvider.apple,
         SocialProvider.google,
       ],
     }) => SocialSignInCubit(
       repository: repository,
+      hostedRepository: hosted,
       authService: authService,
       displayOrder: displayOrder,
       analyticsTracker: const AuthAnalyticsTracker.noop(),
     );
+
+    group('hosted chooser', () {
+      late _MockWindow window;
+      late _MockHosted hosted;
+      late SocialSignInCubit cubit;
+      late Completer<KeycastSession?> reply;
+
+      setUp(() {
+        window = _MockWindow();
+        hosted = _MockHosted();
+        reply = Completer<KeycastSession?>();
+        when(hosted.openWindow).thenReturn(window);
+        when(
+          () =>
+              hosted.signIn(window, ensureCurrent: any(named: 'ensureCurrent')),
+        ).thenAnswer((_) => reply.future);
+        cubit = buildCubit(hosted: hosted, displayOrder: []);
+        addTearDown(cubit.close);
+      });
+
+      test(
+        'opens during the tap, accepts terms and activates only once',
+        () async {
+          final pending = cubit.signInHosted();
+          verify(hosted.openWindow).called(1);
+          expect(cubit.state.isBusy, isTrue);
+          await cubit.signInHosted();
+          reply.complete(session);
+          await pending;
+          verify(authService.acceptTerms).called(1);
+          verify(
+            () => authService.signInWithDivineOAuth(
+              session,
+              pendingAttempt: attempt,
+            ),
+          ).called(1);
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+          verify(window.close).called(1);
+        },
+      );
+
+      test('hosted sign-in clears the last native provider', () async {
+        final mobile = buildCubit(hosted: hosted);
+        addTearDown(mobile.close);
+        when(
+          () => repository.signIn(
+            SocialProvider.apple,
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenThrow(
+          const SocialIdentityException(
+            SocialProvider.apple,
+            SocialIdentityFailure.cancelled,
+          ),
+        );
+        await mobile.signIn(SocialProvider.apple);
+        expect(mobile.state.status, SocialSignInStatus.idle);
+
+        final pending = mobile.signInHosted();
+        expect(mobile.state.isBusy, isTrue);
+        expect(mobile.state.activeProvider, isNull);
+        expect(mobile.state.availableProviders, contains(SocialProvider.apple));
+        reply.complete(null);
+        await pending;
+      });
+
+      test('closing the chooser re-enables other sign-in options', () async {
+        reply.complete(null);
+        await cubit.signInHosted();
+        expect(cubit.state.status, SocialSignInStatus.idle);
+        verifyNever(activateAny);
+      });
+
+      test(
+        'leaving the screen closes the chooser and drops a late session',
+        () async {
+          final pending = cubit.signInHosted();
+          await pumpEventQueue();
+          await cubit.close();
+          verify(window.close).called(1);
+          reply.complete(session);
+          await pending;
+          verifyNever(activateAny);
+        },
+      );
+    });
 
     const inProgressApple = SocialSignInState(
       availableProviders: [SocialProvider.apple, SocialProvider.google],
@@ -1386,6 +1479,196 @@ void main() {
               },
             },
           ]);
+        },
+      );
+    });
+
+    group('email marketing consent', () {
+      const createdSession = KeycastSession(
+        bunkerUrl: 'bunker://new-user',
+        accessToken: 'new-user-jwt',
+      );
+      const createdResult = SocialSignInResult(createdSession, created: true);
+      const returningSession = KeycastSession(
+        bunkerUrl: 'bunker://returning-user',
+        accessToken: 'returning-user-jwt',
+      );
+      const returningResult = SocialSignInResult(
+        returningSession,
+        created: false,
+      );
+
+      setUp(() {
+        when(
+          () => repository.recordEmailMarketingConsent(
+            accessToken: any(named: 'accessToken'),
+            marketingConsent: any(named: 'marketingConsent'),
+          ),
+        ).thenAnswer((_) async => true);
+      });
+
+      test(
+        'pauses at awaitingMarketingConsent for newly created accounts with an access token and activates on opt-in',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => createdResult);
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.google);
+
+          expect(
+            cubit.state.status,
+            SocialSignInStatus.awaitingMarketingConsent,
+          );
+          expect(cubit.state.needsMarketingConsent, isTrue);
+          verifyNever(activateAny);
+
+          await cubit.submitMarketingConsent(true);
+
+          verify(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: 'new-user-jwt',
+              marketingConsent: true,
+            ),
+          ).called(1);
+          verify(
+            () => authService.signInWithDivineOAuth(
+              createdSession,
+              newlyRegistered: true,
+              pendingAttempt: attempt,
+            ),
+          ).called(1);
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+        },
+      );
+
+      test(
+        'records explicit decline and still activates the new account',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.apple,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => createdResult);
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.apple);
+          await cubit.submitMarketingConsent(false);
+
+          verify(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: 'new-user-jwt',
+              marketingConsent: false,
+            ),
+          ).called(1);
+          verify(
+            () => authService.signInWithDivineOAuth(
+              createdSession,
+              newlyRegistered: true,
+              pendingAttempt: attempt,
+            ),
+          ).called(1);
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+        },
+      );
+
+      test(
+        'activates the new account when the sheet is dismissed without choosing',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => createdResult);
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.google);
+          await cubit.skipMarketingConsent();
+
+          verifyNever(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: any(named: 'accessToken'),
+              marketingConsent: any(named: 'marketingConsent'),
+            ),
+          );
+          verify(
+            () => authService.signInWithDivineOAuth(
+              createdSession,
+              newlyRegistered: true,
+              pendingAttempt: attempt,
+            ),
+          ).called(1);
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+        },
+      );
+
+      test(
+        'never blocks sign-in if recording consent throws',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => createdResult);
+          when(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: any(named: 'accessToken'),
+              marketingConsent: any(named: 'marketingConsent'),
+            ),
+          ).thenThrow(Exception('offline'));
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.google);
+          await cubit.submitMarketingConsent(true);
+
+          verify(
+            () => authService.signInWithDivineOAuth(
+              createdSession,
+              newlyRegistered: true,
+              pendingAttempt: attempt,
+            ),
+          ).called(1);
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+        },
+      );
+
+      test(
+        'skips the consent prompt for returning social logins',
+        () async {
+          when(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((_) async => returningResult);
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.signIn(SocialProvider.google);
+
+          expect(cubit.state.status, SocialSignInStatus.signedIn);
+          verifyNever(
+            () => repository.recordEmailMarketingConsent(
+              accessToken: any(named: 'accessToken'),
+              marketingConsent: any(named: 'marketingConsent'),
+            ),
+          );
         },
       );
     });

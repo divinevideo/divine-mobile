@@ -1,4 +1,4 @@
-// ABOUTME: Whether the viewer's settings or a block hide a video, and why.
+// ABOUTME: Whether the viewer's settings hide a video, and why.
 // ABOUTME: Lets a screen explain a hidden video without reading filter services.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +6,9 @@ import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/models/video_visibility.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/proof_verdict_providers.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
-import 'package:openvine/services/video_block_policy.dart';
+import 'package:openvine/services/video_source_visibility_policy.dart';
 
 /// Resolves what the viewer's settings say about a video, the way the feeds
 /// decide it. The age gate and the categories Divine always filters come
@@ -38,13 +39,19 @@ final Provider<VideoVisibility Function(VideoEvent)> videoVisibilityProvider =
         moderationLabelService: labels,
         viewerPubkey: () => viewer,
       );
-      final videoEventService = ref.watch(videoEventServiceProvider);
+      final hostFilter = ref.watch(divineHostFilterServiceProvider);
       final provenanceFilter = ref.watch(videoProvenanceFilterServiceProvider);
+      final proofVerdicts = ref.watch(proofVerdictGateProvider);
 
       Set<HiddenVideoReason> hiddenSources(VideoEvent video) => {
-        if (videoEventService.isHiddenByHostingPreference(video))
+        if (VideoSourceVisibilityPolicy.isHiddenByHostingPreference(
+          video,
+          divineHostedOnly: hostFilter.showDivineHostedOnly,
+          viewerPubkey: viewer,
+        ))
           HiddenVideoReason.divineHostedOnly,
-        if (!video.hasAcceptedProof &&
+        // A relay copy is judged by the verdict the backend gave another copy.
+        if (!proofVerdicts.withKnownVerdict(video).hasAcceptedProof &&
             !video.countsAsArchiveVine &&
             provenanceFilter.showVerifiedOnly)
           HiddenVideoReason.verifiedOnly,
@@ -73,11 +80,3 @@ final Provider<VideoVisibility Function(VideoEvent)> videoVisibilityProvider =
         );
       };
     });
-
-/// Whether a block or mute hides a video, leaving out the viewer's other
-/// filters: the one check that still applies to a video they chose to see
-/// past those.
-final blockedVideoFilterProvider = Provider<bool Function(VideoEvent)>((ref) {
-  final blocklist = ref.watch(contentBlocklistRepositoryProvider);
-  return (video) => VideoBlockPolicy.isHiddenByBlocklist(video, blocklist);
-});

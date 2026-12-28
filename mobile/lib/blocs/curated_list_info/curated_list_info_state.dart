@@ -50,6 +50,7 @@ class CuratedListInfoState extends Equatable {
     this.wasPublic,
     this.needsSync = false,
     this.hasRelayConflict = false,
+    this.relayBlocked = false,
     this.confirmDiscardDraft = false,
     this.permissionRecoveryPending = false,
     this.permissionDraftPending = false,
@@ -97,6 +98,9 @@ class CuratedListInfoState extends Equatable {
 
   /// Local edits and a retained relay revision cannot be reconciled safely.
   final bool hasRelayConflict;
+
+  /// The saved draft was explicitly blocked by a relay.
+  final bool relayBlocked;
 
   /// The owner is considering an explicit, destructive local recovery choice.
   final bool confirmDiscardDraft;
@@ -207,6 +211,7 @@ class CuratedListInfoState extends Equatable {
     bool? wasPublic,
     bool? needsSync,
     bool? hasRelayConflict,
+    bool? relayBlocked,
     bool? confirmDiscardDraft,
     bool? permissionRecoveryPending,
     bool? permissionDraftPending,
@@ -234,6 +239,7 @@ class CuratedListInfoState extends Equatable {
       wasPublic: wasPublic ?? this.wasPublic,
       needsSync: needsSync ?? this.needsSync,
       hasRelayConflict: hasRelayConflict ?? this.hasRelayConflict,
+      relayBlocked: relayBlocked ?? this.relayBlocked,
       confirmDiscardDraft: confirmDiscardDraft ?? this.confirmDiscardDraft,
       permissionRecoveryPending:
           permissionRecoveryPending ?? this.permissionRecoveryPending,
@@ -267,6 +273,7 @@ class CuratedListInfoState extends Equatable {
     wasPublic,
     needsSync,
     hasRelayConflict,
+    relayBlocked,
     confirmDiscardDraft,
     permissionRecoveryPending,
     permissionDraftPending,

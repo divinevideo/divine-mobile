@@ -218,6 +218,48 @@ enum TextLookType {
   redacted(
     custom: DivineTextLooks.redacted,
     defaultColor: VineTheme.backgroundColor,
+  ),
+
+  /// Letters made of clouds in the look's color.
+  clouds(custom: DivineTextLooks.clouds),
+
+  /// Letter tiles of wood in the look's color, laid one by one.
+  wordTiles(
+    custom: DivineTextLooks.wordTiles,
+    defaultColor: WordTilesTextLook.wood,
+  ),
+
+  /// A sparkler writing the text in light of the look's color.
+  sparkler(
+    custom: DivineTextLooks.sparkler,
+    defaultColor: VineTheme.accentYellow,
+  ),
+
+  /// The height lines of a map, in the look's color, across the letters.
+  contourLines(
+    custom: DivineTextLooks.contourLines,
+    defaultColor: VineTheme.vineGreen,
+  ),
+
+  /// Reels of a slot machine with letters in the look's color.
+  slotMachine(
+    custom: DivineTextLooks.slotMachine,
+    defaultColor: VineTheme.likeRed,
+  ),
+
+  /// Kernels bursting into the letters, in puffs of the look's color.
+  popcorn(
+    custom: DivineTextLooks.popcorn,
+    defaultColor: PopcornTextLook.butter,
+  ),
+
+  /// A whirlwind in the look's color carrying the letters off and back.
+  whirlwind(custom: DivineTextLooks.whirlwind),
+
+  /// Letters floating down on parachutes striped in the look's color.
+  parachutes(
+    custom: DivineTextLooks.parachutes,
+    defaultColor: VineTheme.accentPink,
   );
 
   const TextLookType({

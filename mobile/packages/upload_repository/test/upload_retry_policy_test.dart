@@ -2,6 +2,7 @@
 // ABOUTME: retryUpload, resumeInterruptedUpload, and enqueueSessionPersist.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:fake_async/fake_async.dart';
@@ -481,15 +482,13 @@ void main() {
       when(() => store.update(any())).thenAnswer((_) async {});
 
       var called = false;
-      policy.resumeInterruptedUpload(
+      await policy.resumeInterruptedUpload(
         'upload-1',
         performUpload: (_) async {
           called = true;
         },
       );
 
-      // Fire microtasks from unawaited calls
-      await pumpEventQueue(times: 1);
       expect(called, isTrue);
     });
 
@@ -499,14 +498,13 @@ void main() {
       when(() => store.update(any())).thenAnswer((_) async {});
 
       var called = false;
-      policy.resumeInterruptedUpload(
+      await policy.resumeInterruptedUpload(
         'upload-1',
         performUpload: (_) async {
           called = true;
         },
       );
 
-      await pumpEventQueue(times: 1);
       expect(called, isTrue);
     });
 
@@ -514,14 +512,13 @@ void main() {
       when(() => store.getUpload('upload-1')).thenReturn(null);
 
       var called = false;
-      policy.resumeInterruptedUpload(
+      await policy.resumeInterruptedUpload(
         'upload-1',
         performUpload: (_) async {
           called = true;
         },
       );
 
-      await pumpEventQueue(times: 1);
       expect(called, isFalse);
     });
 
@@ -530,14 +527,51 @@ void main() {
       when(() => store.getUpload('upload-1')).thenReturn(upload);
 
       var called = false;
-      policy.resumeInterruptedUpload(
+      await policy.resumeInterruptedUpload(
         'upload-1',
         performUpload: (_) async {
           called = true;
         },
       );
 
-      await pumpEventQueue(times: 1);
+      expect(called, isFalse);
+    });
+
+    test('ends with the upload, and with its error', () async {
+      when(() => store.getUpload('upload-1')).thenReturn(_makeUpload());
+      when(() => store.update(any())).thenAnswer((_) async {});
+
+      final upload = Completer<void>();
+      var ended = false;
+      final resumed = policy
+          .resumeInterruptedUpload(
+            'upload-1',
+            performUpload: (_) => upload.future,
+          )
+          .whenComplete(() => ended = true);
+
+      await pumpEventQueue();
+      expect(ended, isFalse);
+
+      upload.completeError(const FileSystemException('disk full'));
+      await expectLater(resumed, throwsA(isA<FileSystemException>()));
+    });
+
+    test('throws without uploading when the upload cannot be saved', () async {
+      when(() => store.getUpload('upload-1')).thenReturn(_makeUpload());
+      when(
+        () => store.update(any()),
+      ).thenAnswer((_) async => throw const FileSystemException('disk full'));
+
+      var called = false;
+      await expectLater(
+        policy.resumeInterruptedUpload(
+          'upload-1',
+          performUpload: (_) async => called = true,
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+
       expect(called, isFalse);
     });
   });

@@ -22,6 +22,8 @@ void main() {
     /// IDs asked for, one entry per request.
     late List<List<String>> requests;
 
+    setUpAll(() => registerFallbackValue(_video('any')));
+
     setUp(() {
       seenVideosService = _MockSeenVideosService();
       videosRepository = _MockVideosRepository();
@@ -65,6 +67,14 @@ void main() {
           requests.add(ids);
           return answer(ids);
         });
+
+    /// The only videos the repository now calls blocked.
+    void block(Set<String> ids) =>
+        when(() => videosRepository.isBlocked(any())).thenAnswer(
+          (call) => ids.contains(
+            (call.positionalArguments.single as VideoEvent).id,
+          ),
+        );
 
     List<String> shownIds(WatchHistoryCubit cubit) => [
       for (final video in cubit.state.videos) video.id,
@@ -293,9 +303,9 @@ void main() {
           ];
         });
 
-        final applying = cubit.applyBlocklist(
-          isBlocked: (video) => blocked.contains(video.id),
-        );
+        block(blocked);
+
+        final applying = cubit.applyBlocklist();
         final visible = ids.take(2 * WatchHistoryCubit.pageSize).skip(30);
         expect(shownIds(cubit), visible);
         reread.complete();
@@ -316,11 +326,13 @@ void main() {
         // Blocking announces the creator's cached videos as removed.
         answerWith((ids) => ids.skip(1).map(_video).toList());
         removedVideoIds.add(ids[0]);
-        await cubit.applyBlocklist(isBlocked: (video) => video.id == ids[0]);
+        block({ids[0]});
+        await cubit.applyBlocklist();
         expect(shownIds(cubit), ids.skip(1));
         answerWith((ids) => ids.map(_video).toList());
+        block({});
 
-        await cubit.applyBlocklist(isBlocked: (_) => false);
+        await cubit.applyBlocklist();
 
         expect(shownIds(cubit), ids);
       });

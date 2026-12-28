@@ -133,6 +133,14 @@ class VideoRecorderRoute extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // On the web the gate always answers "not supported". Leaving the recorder
+    // out there keeps it, and the editor behind it, out of the web bundle.
+    if (kIsWeb) {
+      return const _VideoRecorderBlocScope(
+        child: CameraPermissionGate(child: SizedBox.shrink()),
+      );
+    }
+
     final part = ref.watch(collabRoomPartProvider);
     final collabPart = part != null && part.roomId == collabRoomId
         ? part

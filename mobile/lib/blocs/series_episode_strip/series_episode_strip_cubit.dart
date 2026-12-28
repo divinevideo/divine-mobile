@@ -72,6 +72,15 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
     };
     final lastVisit = _latest(seenWhenOpened.values);
 
+    final playingVideoId = currentIndex >= 0 && currentIndex < videos.length
+        ? videos[currentIndex].id
+        : null;
+    final watchedInSession =
+        playingVideoId == null ||
+            state.watchedInSession.contains(playingVideoId)
+        ? state.watchedInSession
+        : {...state.watchedInSession, playingVideoId};
+
     final slots = <SeriesEpisodeSlot>[];
     for (final (index, address) in series.seriesEpisodes.indexed) {
       final playerIndex = ListVideoOrder.indexOfReference(address, videos);
@@ -87,7 +96,7 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
       final video = videos[playerIndex];
       final progress = playerIndex == currentIndex
           ? SeriesEpisodeProgress.playing
-          : _lastSeenAt(video.id) != null
+          : watchedInSession.contains(video.id) || _lastSeenAt(video.id) != null
           ? SeriesEpisodeProgress.watched
           : SeriesEpisodeProgress.unwatched;
       slots.add(
@@ -140,6 +149,7 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
       SeriesEpisodeStripState(
         slots: slots,
         seenWhenOpened: seenWhenOpened,
+        watchedInSession: watchedInSession,
         startNudgeEpisode: startNudgeEpisode,
         startNudgeDecided: startNudgeDecided,
         landingEpisode: landingEpisode,
@@ -158,6 +168,7 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
       SeriesEpisodeStripState(
         slots: state.slots,
         seenWhenOpened: state.seenWhenOpened,
+        watchedInSession: state.watchedInSession,
         startNudgeDecided: true,
         landingEpisode: state.landingEpisode,
       ),

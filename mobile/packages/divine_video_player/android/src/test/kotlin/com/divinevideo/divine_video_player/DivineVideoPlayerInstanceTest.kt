@@ -602,6 +602,31 @@ class DivineVideoPlayerInstanceTest {
     }
 
     @Test
+    fun `reused texture drops outgoing crop and rotation before the next frame`() {
+        every { mockProducer.surface } returns mockSurface
+        instance.enableTextureOutput(mockRegistry)
+        val playerListener = slot<Player.Listener>()
+        every { mockPlayer.addListener(capture(playerListener)) } just runs
+        val (frames, states) = listenForFrames()
+        val format = paddedFormat()
+        playerListener.captured.onVideoSizeChanged(VideoSize(720, 1280))
+        frames.render(format, 90)
+        assertEquals(paddedCrop, states.last()["textureCrop"])
+        assertEquals(90, states.last()["rotationDegrees"])
+
+        instance.onMethodCall(MethodCall("resetForReuse", null), mockk(relaxed = true))
+        instance.onMethodCall(setClipsCall(), mockk(relaxed = true))
+        playerListener.captured.onVideoSizeChanged(VideoSize(1280, 720))
+        assertEquals(false, states.last().containsKey("textureCrop"))
+        assertEquals(0, states.last()["rotationDegrees"])
+
+        // The same format object can occur again on a warm decoder.
+        frames.render(format, 90)
+        assertEquals(paddedCrop, states.last()["textureCrop"])
+        assertEquals(90, states.last()["rotationDegrees"])
+    }
+
+    @Test
     fun `decoder crop is read once per output format`() {
         every { mockProducer.surface } returns mockSurface
         instance.enableTextureOutput(mockRegistry)
@@ -900,6 +925,39 @@ class DivineVideoPlayerInstanceTest {
         assertEquals(1920, states.last()["videoHeight"])
     }
 
+    private fun setFrameEffects(vararg ids: String) = instance.onMethodCall(
+        MethodCall("setFrameEffects", mapOf("effects" to ids.map { mapOf("id" to it) })),
+        mockk(relaxed = true),
+    )
+
+    private fun pause() = instance.onMethodCall(MethodCall("pause", null), mockk(relaxed = true))
+
+    @Test
+    fun `a pause right after the frame effects changed redraws the frame once`() {
+        var playWhenReady = true
+        every { mockPlayer.playWhenReady } answers { playWhenReady }
+        every { mockPlayer.pause() } answers { playWhenReady = false }
+        every { mockPlayer.currentPosition } returns 500L
+        materializePlayer()
+        setFrameEffects("comic")
+        // Playing, the next frame would show it.
+        setFrameEffects()
+        clearMocks(mockPlayer, answers = false, recordedCalls = true)
+
+        pause()
+
+        verifyOrder {
+            mockPlayer.pause()
+            mockPlayer.seekTo(0, 499L)
+            mockPlayer.seekTo(0, 500L)
+        }
+
+        clearMocks(mockPlayer, answers = false, recordedCalls = true)
+        pause()
+
+        verify(exactly = 0) { mockPlayer.seekTo(any(), any()) }
+    }
+
     @Test
     fun `MEDIA_ITEM_TRANSITION_REASON_AUTO forces surface detach then reattach`() {
         every { mockProducer.surface } returns mockSurface
@@ -945,6 +1003,40 @@ class DivineVideoPlayerInstanceTest {
                 ),
             ),
         )
+
+    @Test
+    fun `resetForReuse clears the old frame and reports the new source epoch`() {
+        val listener = capturePlayerListener()
+        val sink = mockk<EventChannel.EventSink>(relaxed = true)
+        val state = slot<Any>()
+        every { sink.success(capture(state)) } just runs
+        instance.onListen(null, sink)
+
+        fun load(epoch: Int) {
+            val clip = mapOf("uri" to "file:///tmp/$epoch.mp4", "startMs" to 0, "endMs" to 1000)
+            val args = mapOf("clips" to listOf(clip), "sourceEpoch" to epoch)
+            instance.onMethodCall(MethodCall("setClips", args), mockk(relaxed = true))
+            listener.onPlaybackStateChanged(Player.STATE_READY)
+        }
+
+        load(1)
+        listener.onRenderedFirstFrame()
+        val first = state.captured as Map<*, *>
+        assertEquals(1, first["sourceEpoch"])
+        assertEquals(true, first["isFirstFrameRendered"])
+
+        instance.onMethodCall(MethodCall("resetForReuse", null), mockk(relaxed = true))
+        verify { mockPlayer.clearMediaItems() }
+        load(2)
+        val next = state.captured as Map<*, *>
+        assertEquals(2, next["sourceEpoch"])
+        assertEquals(false, next["isFirstFrameRendered"])
+
+        listener.onRenderedFirstFrame()
+        val rendered = state.captured as Map<*, *>
+        assertEquals(2, rendered["sourceEpoch"])
+        assertEquals(true, rendered["isFirstFrameRendered"])
+    }
 
     @Test
     fun `setClips keeps a clip above 100 percent at full player volume`() {
@@ -1677,6 +1769,18 @@ class DivineVideoPlayerInstanceTest {
         // Under a repeat mode ExoPlayer prepares laps ahead without bound,
         // each downloading a segment outside the load control's budget, until
         // the Java heap runs out.
+        verify(exactly = 0) { mockPlayer.repeatMode = Player.REPEAT_MODE_ONE }
+        verify { mockPlayer.repeatMode = Player.REPEAT_MODE_OFF }
+    }
+
+    @Test
+    fun `an HLS clip loaded after looping was turned on is not repeated by the player`() {
+        instance.onMethodCall(loopingCall(looping = true), mockk(relaxed = true))
+        clearMocks(mockPlayer, answers = false, recordedCalls = true)
+
+        // The feed turns looping on before it loads the clip.
+        instance.onMethodCall(hlsSetClipsCall(), mockk(relaxed = true))
+
         verify(exactly = 0) { mockPlayer.repeatMode = Player.REPEAT_MODE_ONE }
         verify { mockPlayer.repeatMode = Player.REPEAT_MODE_OFF }
     }

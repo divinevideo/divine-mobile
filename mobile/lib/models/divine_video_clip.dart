@@ -21,6 +21,7 @@ import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/clip_loop_alignment.dart';
 import 'package:openvine/models/video_editor/clip_placeholder_fill.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
+import 'package:openvine/models/video_editor/divine_clip_transition.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/utils/path_resolver.dart';
@@ -1498,11 +1499,23 @@ class DivineVideoClip {
   /// corruption. `ClipTransition.fromMap` resolves enums via `byName`, which
   /// throws on an unknown name; since a draft deserializes every clip through
   /// `fromJson`, an unguarded throw here would abort the *whole* draft load.
+  /// One of Divine's own that this version does not know goes the same way: a
+  /// render that names it would fail.
   /// Mirrors the `targetAspectRatio` `orElse` fallback above.
   static ClipTransition? _transitionFromJson(Object? raw) {
     if (raw is! Map) return null;
     try {
-      return ClipTransition.fromMap(raw.cast<String, dynamic>());
+      final transition = ClipTransition.fromMap(raw.cast<String, dynamic>());
+      if (transition.type == ClipTransitionType.custom &&
+          DivineClipTransition.of(transition) == null) {
+        Log.warning(
+          'Dropping the unknown clip transition ${transition.id}; falling back '
+          'to a hard cut',
+          name: 'DivineVideoClip',
+        );
+        return null;
+      }
+      return transition;
     } catch (error, stackTrace) {
       Log.error(
         'Dropping unparseable clip transition; falling back to a hard cut',

@@ -20,6 +20,7 @@ import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/user_name.dart';
+import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:rxdart/rxdart.dart';
@@ -228,8 +229,8 @@ class SearchVideoTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           child: Stack(
             children: [
-              VideoTileThumbnailBoundary(
-                key: ValueKey(video.id),
+              VideoGridPreview(
+                video: video,
                 child: VideoThumbnailWidget(video: video),
               ),
               Positioned(

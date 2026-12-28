@@ -375,16 +375,16 @@ The newer kinds:
   a NIP-88 poll (see [Polls](#polls)). A video carries one. The editor offers
   them in only the solid `light` look, a white card, so the copy the Divine
   player draws can show the votes over the answers in the frames.
-  The player reads the poll and its votes only once the video is the one
-  playing, and shows the votes after the viewer voted; the creator sees them
-  straight away and does not vote.
+  The player reads the poll and its votes as soon as the feed builds the
+  video, and shows the votes on the current video after the viewer voted; the
+  creator sees them straight away and does not vote.
 
 - `question`, `prompt`, `replies` and `rsvp` are cards viewers act on, drawn
   like a poll on one white card, and like a poll a video carries one of all
   these: a poll, quiz, slider, question, Add yours, replies or RSVP sticker. The editor
   keeps it inside the part of the video the feed leaves clear and above every
-  other layer. The player reads who joined or replied only once the video is
-  the one playing, and draws the count, avatars and thumbnails over the card,
+  other layer. The player reads who joined or replied as soon as the feed
+  builds the video, and draws the count, avatars and thumbnails over the card,
   since a number drawn into the frames freezes at posting. See
   [Question, Add yours and replies](#question-add-yours-and-replies).
 
@@ -465,8 +465,8 @@ with its `audience` and no `style` (see above). Nostr cannot stop anyone from
 publishing an answer, so the Divine player holds to it:
 
 - It shows the sticker to whoever may answer straight away, and to everyone
-  else only once someone who may has answered. Until the video plays and that
-  is read, it shows nothing.
+  else only once someone who may has answered. Until that is read, it shows
+  nothing.
 - It counts and shows only the answers of whoever may answer, and from those
   read only: the count is then a floor.
 - Only whoever may answer gets the Add yours button. Anyone else sees the

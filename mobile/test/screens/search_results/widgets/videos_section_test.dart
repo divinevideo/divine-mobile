@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,19 +9,28 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_search/video_search_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/generated/app_localizations_en.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
+import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/search_results/widgets/search_section_empty_state.dart';
 import 'package:openvine/screens/search_results/widgets/search_section_error_state.dart';
 import 'package:openvine/screens/search_results/widgets/section_header.dart';
 import 'package:openvine/screens/search_results/widgets/videos_section.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../helpers/go_router.dart';
 import '../../../helpers/large_screen_layout.dart';
+import '../../../helpers/test_provider_overrides.dart';
+
+class _MockCommunityLabels extends Mock
+    implements CommunityContentLabelRepository {}
 
 class _MockVideoSearchBloc extends MockBloc<VideoSearchEvent, VideoSearchState>
     implements VideoSearchBloc {}
@@ -50,8 +58,20 @@ void main() {
       await mockBloc.close();
     });
 
-    Widget buildSubject({bool showAll = false}) {
-      return ProviderScope(
+    Widget buildSubject({
+      bool showAll = false,
+      CommunityContentLabelRepository? communityLabels,
+    }) {
+      return testProviderScope(
+        additionalOverrides: [
+          if (communityLabels != null) ...[
+            isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+                .overrideWithValue(true),
+            communityContentLabelRepositoryProvider.overrideWithValue(
+              communityLabels,
+            ),
+          ],
+        ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -66,6 +86,64 @@ void main() {
         ),
       );
     }
+
+    testWidgets('covers warned thumbnails without a transition snapshot', (
+      tester,
+    ) async {
+      when(() => mockBloc.state).thenReturn(
+        VideoSearchState(
+          status: VideoSearchStatus.success,
+          query: 'test',
+          videos: [
+            testVideo.copyWith(warnLabels: ['violence']),
+          ],
+        ),
+      );
+      await tester.pumpWidget(buildSubject(showAll: true));
+      expect(find.byType(VideoThumbnailWidget), findsNothing);
+      expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
+      expect(find.byType(VideoTileScrimBoundary), findsOneWidget);
+    });
+
+    testWidgets('only reveals cleared thumbnails after community checks', (
+      tester,
+    ) async {
+      final labels = _MockCommunityLabels();
+      final batch = Completer<Map<String, CommunityLabelLookupOutcome>>();
+      final second = testVideo.copyWith(id: 'v2');
+      when(() => labels.communityLabelsForVideos(any()))
+          .thenAnswer((_) => batch.future);
+      when(() => mockBloc.state).thenReturn(
+        VideoSearchState(
+          status: VideoSearchStatus.success,
+          query: 'test',
+          videos: [testVideo, second],
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildSubject(showAll: true, communityLabels: labels),
+      );
+      expect(find.byType(VideoTileScrimBoundary), findsNWidgets(2));
+      expect(find.byType(VideoThumbnailWidget), findsNothing);
+      expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
+
+      final warning = find.bySemanticsLabel(
+        RegExp(AppLocalizationsEn().contentWarningProfanity),
+      );
+      expect(warning, findsNothing);
+      batch.complete({
+        testVideo.id: const CommunityLabelLookupOutcome.complete({}),
+        second.id: const CommunityLabelLookupOutcome.complete({'profanity'}),
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(VideoTileThumbnailBoundary), findsOneWidget);
+      expect(find.byKey(ValueKey(testVideo.id)), findsOneWidget);
+      expect(warning, findsOneWidget);
+      verify(
+        () => labels.communityLabelsForVideos([testVideo, second]),
+      ).called(1);
+    });
 
     group('opens a search result', () {
       for (final showAll in [false, true]) {
@@ -111,7 +189,7 @@ void main() {
               );
               addTearDown(router.dispose);
               await tester.pumpWidget(
-                ProviderScope(
+                testProviderScope(
                   child: MaterialApp.router(
                     routerConfig: router,
                     localizationsDelegates: appLocalizationsDelegates,

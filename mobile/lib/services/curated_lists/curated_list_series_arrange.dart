@@ -94,8 +94,9 @@ extension _CuratedListSeriesArrange on CuratedListService {
           after: after,
           removedAliases: removedAliases,
         );
-        // What this device durably saved is sent by the next sync, so it
-        // counts; a save that threw may be in memory alone.
+        // An offline save counts only once durable. An explicit refusal
+        // cannot become a success just because the local order matches.
+        if (current.localEditDraft?.relayBlocked == true) return false;
         bool isStored() => const ListEquality<String>().equals(
           items,
           _cacheStore.acknowledgedList(current.authorScopedId)?.videoEventIds,
@@ -104,11 +105,13 @@ extension _CuratedListSeriesArrange on CuratedListService {
             isStored()) {
           return true;
         }
+        var rejected = false;
         try {
           if (await _commitListMutation(
             current.copyWith(videoEventIds: items, updatedAt: clock.now()),
             confirmed: true,
             rollbackOnStorageError: true,
+            onPublicationRejected: ({required blocked}) => rejected = true,
           )) {
             return true;
           }
@@ -123,7 +126,7 @@ extension _CuratedListSeriesArrange on CuratedListService {
           // The initial save may already have succeeded before a later
           // publish or pending-republish write threw.
         }
-        return savedLocally = _isCurrent(owner) && isStored();
+        return savedLocally = !rejected && _isCurrent(owner) && isStored();
       },
       allowOfflineDraft: true,
       cancelled: false,

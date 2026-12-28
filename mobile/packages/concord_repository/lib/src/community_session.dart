@@ -15,8 +15,10 @@ class ConcordCommunitySession {
     required this.linkSigner,
     required this.fragment,
     required this.account,
+    this.runWork = inlineConcordWork,
     int Function()? nowMs,
   }) : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch);
+  final ConcordWork runWork;
   final RelayGateway relay;
   final AccountScopedStore store;
   final String linkSigner;
@@ -40,6 +42,8 @@ class ConcordCommunitySession {
   bool _loaded = false;
   bool _reportedTerminalHistoryLimit = false;
   final _terminalAuthors = <String>{};
+  final _controlKeys = <int, GroupKey>{};
+  late final String _controlAuthor;
   int _pending = 0;
   bool get canPublish =>
       ready &&
@@ -126,12 +130,7 @@ class ConcordCommunitySession {
                 return;
               }
               _enqueue(() async {
-                final refreshed = await openInviteBundle(
-                  event: event,
-                  expectedSigner: linkSigner,
-                  token: fragment.token,
-                  nowMs: _nowMs(),
-                );
+                final refreshed = await _openInvite(event);
                 if (refreshed.communityId != bundle!.communityId ||
                     refreshed.communityRoot != bundle!.communityRoot ||
                     refreshed.rootEpoch != bundle!.rootEpoch ||
@@ -159,12 +158,7 @@ class ConcordCommunitySession {
             ? (a['id'] as String).compareTo(b['id'] as String)
             : timestamp;
       });
-      bundle = await openInviteBundle(
-        event: candidates.first,
-        expectedSigner: linkSigner,
-        token: fragment.token,
-        nowMs: _nowMs(),
-      );
+      bundle = await _openInvite(candidates.first);
       if (_closed) {
         throw StateError('Community session closed during bootstrap');
       }
@@ -205,6 +199,7 @@ class ConcordCommunitySession {
       final saved = await store.get('community-control-wraps');
       if (saved != null) {
         for (final raw in jsonDecode(saved) as List) {
+          if (_closed) return;
           final record = Map<String, dynamic>.from(raw as Map);
           if (record['epoch'] is! int ||
               record['wrap'] is! Map ||
@@ -229,11 +224,10 @@ class ConcordCommunitySession {
         }
         _refold();
       }
-      final read = controlReadKey(
-        bundle!.communityRoot,
-        bundle!.communityId,
-        bundle!.rootEpoch,
-      );
+      final current = bundle!;
+      final read = await _readKey(current);
+      _controlAuthor = current.controlPubkey ?? read.pubkey;
+      final signals = await _signalKeys(current);
       if (_closed) {
         throw StateError('Community session closed during bootstrap');
       }
@@ -241,7 +235,7 @@ class ConcordCommunitySession {
         relay
             .subscribe({
               'kinds': [1059],
-              'authors': [bundle!.controlPubkey ?? read.pubkey],
+              'authors': [_controlAuthor],
               'limit': 10000,
             })
             .listen(
@@ -249,7 +243,7 @@ class ConcordCommunitySession {
               onError: _fail,
             ),
       );
-      _watchTerminalSignals();
+      _watchTerminalSignals(signals);
       await (relay as RelayHistoryStatus).historyReady;
       await _work;
       if (_controlHistoryLimited) {
@@ -289,20 +283,24 @@ class ConcordCommunitySession {
   }
 
   final _signals = <Map<String, dynamic>>[];
-  void _watchTerminalSignals() {
-    final held = bundle!;
-    final dissolved = groupKey(
-      'concord/dissolved',
-      held.communityId,
-      '00' * 32,
-    );
-    final rekey = groupKey(
-      'concord/base-rekey-pseudonym',
-      held.communityRoot,
-      held.communityId,
-      epoch: held.rootEpoch + 1,
-    );
-    for (final group in [dissolved, rekey]) {
+  Future<List<GroupKey>> _signalKeys(ConcordInviteBundle held) =>
+      runWork(() async {
+        final dissolved = groupKey(
+          'concord/dissolved',
+          held.communityId,
+          '00' * 32,
+        );
+        final rekey = groupKey(
+          'concord/base-rekey-pseudonym',
+          held.communityRoot,
+          held.communityId,
+          epoch: held.rootEpoch + 1,
+        );
+        return [dissolved, rekey];
+      });
+
+  void _watchTerminalSignals(List<GroupKey> signals) {
+    for (final group in signals) {
       _terminalAuthors.add(group.pubkey);
       _subscriptions.add(
         relay
@@ -324,11 +322,7 @@ class ConcordCommunitySession {
                 _enqueue(() async {
                   try {
                     _signals.add(
-                      await openVerifiedStreamWrap(
-                        wrap: wrap,
-                        readKey: group,
-                        streamPubkey: group.pubkey,
-                      ),
+                      await _openSignal(wrap, group),
                     );
                   } on FormatException {
                     return;
@@ -344,12 +338,7 @@ class ConcordCommunitySession {
 
   bool get _controlHistoryLimited => switch (relay) {
     final RelayScopedHistoryStatus status => status.historyLimitedForAuthor(
-      bundle!.controlPubkey ??
-          controlReadKey(
-            bundle!.communityRoot,
-            bundle!.communityId,
-            bundle!.rootEpoch,
-          ).pubkey,
+      _controlAuthor,
     ),
     final RelayHistoryStatus status => status.historyLimited,
     _ => true,
@@ -516,23 +505,73 @@ class ConcordCommunitySession {
     }
   }
 
+  // Only capture plain input data in worker closures. The session also owns
+  // sockets, listeners and a store that cannot travel between isolates.
+  Future<ConcordInviteBundle> _openInvite(Map<String, dynamic> event) {
+    final signer = linkSigner;
+    final token = fragment.token;
+    final now = _nowMs();
+    return runWork(
+      () => openInviteBundle(
+        event: event,
+        expectedSigner: signer,
+        token: token,
+        nowMs: now,
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> _openSignal(
+    Map<String, dynamic> wrap,
+    GroupKey group,
+  ) => runWork(
+    () => openVerifiedStreamWrap(
+      wrap: wrap,
+      readKey: group,
+      streamPubkey: group.pubkey,
+    ),
+  );
+
+  // Held roots are fixed for this session. Reuse the same read key for all
+  // events in an epoch and for the corresponding relay subscription.
+  Future<GroupKey> _readKey(ConcordInviteBundle held) async {
+    final cached = _controlKeys[held.rootEpoch];
+    if (cached != null) return cached;
+    final key = await runWork(
+      () async => controlReadKey(
+        held.communityRoot,
+        held.communityId,
+        held.rootEpoch,
+      ),
+    );
+    return _controlKeys[held.rootEpoch] = key;
+  }
+
   Future<void> _acceptControl(
     Map<String, dynamic> wrap, {
     bool persist = true,
     int? rootEpoch,
   }) async {
     final held = _heldRoots[rootEpoch ?? bundle!.rootEpoch]!;
-    final read = controlReadKey(
-      held.communityRoot,
-      held.communityId,
-      held.rootEpoch,
-    );
+    final prior = _wraps[wrap['id']];
+    if (prior != null &&
+        prior['epoch'] == held.rootEpoch &&
+        jsonEncode(prior['wrap']) == jsonEncode(wrap)) {
+      // A replay can change the relay's history-limit status. Preserve the
+      // ordered readiness notification without refolding or rewriting data.
+      if (_loaded) _notify();
+      return;
+    }
     ConcordEdition edition;
     try {
-      final opened = await openControlWrap(
-        wrap: wrap,
-        readKey: read,
-        streamPubkey: held.controlPubkey ?? read.pubkey,
+      final read = await _readKey(held);
+      final author = held.controlPubkey ?? read.pubkey;
+      final opened = await runWork(
+        () => openControlWrap(
+          wrap: wrap,
+          readKey: read,
+          streamPubkey: author,
+        ),
       );
       edition = ConcordEdition.parse(opened);
     } on FormatException {

@@ -153,6 +153,9 @@ void main() {
         final tags = <List<String>>[
           ['d', stableId],
           ['title', 'Plants'],
+          ['alt', 'Plants'],
+          ['allow_video_reuse', 'false'],
+          ['allow_audio_reuse', 'false'],
           if (attributed) Nip89ClientTag.tag,
         ];
         return Event(
@@ -190,6 +193,9 @@ void main() {
               ['content-warning', 'sensitive'],
               ['L', 'content-warning'],
               ['l', 'sensitive', 'content-warning'],
+              ['alt', 'Plants'],
+              ['allow_video_reuse', 'false'],
+              ['allow_audio_reuse', 'false'],
             ],
             'Plants',
             createdAt:

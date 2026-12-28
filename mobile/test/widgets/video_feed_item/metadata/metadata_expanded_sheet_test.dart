@@ -189,6 +189,12 @@ UserProfile _makeProfile(String pubkey, String name) => UserProfile(
   eventId: 'evt_$pubkey',
 );
 
+const _verifiedMobile = ProofVerificationSummary(
+  status: 'verified',
+  level: 'verified_mobile',
+  version: 1,
+);
+
 VideoEvent _makeVideo({
   String id =
       'test_video_id_00000000000000000000000000000000000000000000000000',
@@ -1133,10 +1139,26 @@ void main() {
       );
     });
 
-    testWidgetsWithSurfaceSize('renders Human-Made badge when hasProofMode', (
+    testWidgetsWithSurfaceSize('shows Human-Made only after verification', (
       tester,
     ) async {
-      final video = _makeVideo(rawTags: {'verification': 'verified_mobile'});
+      final tagged = _makeVideo(rawTags: {'verification': 'verified_mobile'});
+      for (final summary in [
+        null,
+        const ProofVerificationSummary(status: 'present', version: 1),
+      ]) {
+        await tester.pumpWidget(
+          buildSubject(
+            child: MetadataBadgesRow(
+              video: tagged.copyWith(proofSummary: summary),
+            ),
+          ),
+        );
+        final label = _l10n(tester).metadataBadgeHumanMade;
+        expect(find.textContaining(label), findsNothing);
+        expect(find.bySemanticsLabel(RegExp(label)), findsNothing);
+      }
+      final video = tagged.copyWith(proofSummary: _verifiedMobile);
       await tester.pumpWidget(
         buildSubject(child: MetadataBadgesRow(video: video)),
       );
@@ -1148,7 +1170,7 @@ void main() {
     testWidgetsWithSurfaceSize(
       'renders the divine-mark icon next to the Human-Made label',
       (tester) async {
-        final video = _makeVideo(rawTags: {'verification': 'verified_mobile'});
+        final video = _makeVideo(proofSummary: _verifiedMobile);
         await tester.pumpWidget(
           buildSubject(child: MetadataBadgesRow(video: video)),
         );
@@ -1176,17 +1198,20 @@ void main() {
       expect(find.text(l10n.metadataBadgeNotDivine), findsOneWidget);
     });
 
-    testWidgetsWithSurfaceSize('renders both badges with dot separator', (
+    testWidgetsWithSurfaceSize('verified web proof suppresses Not Divine', (
       tester,
     ) async {
-      // hasProofMode but not Divine hosted
-      final video = _makeVideo(rawTags: {'verification': 'verified_web'});
+      final video = _makeVideo(
+        proofSummary: const ProofVerificationSummary(
+          status: 'verified',
+          level: 'verified_web',
+          version: 1,
+        ),
+      );
       await tester.pumpWidget(
         buildSubject(child: MetadataBadgesRow(video: video)),
       );
 
-      // ProofMode badge shows but shouldShowNotDivineBadge is false
-      // (hasProofMode suppresses Not Divine badge)
       final l10n = _l10n(tester);
       expect(find.textContaining(l10n.metadataBadgeHumanMade), findsOneWidget);
       expect(find.text(l10n.metadataBadgeNotDivine), findsNothing);
@@ -2706,6 +2731,16 @@ void main() {
       tester,
     ) async {
       final video = _makeVideo(
+        proofSummary: const ProofVerificationSummary(
+          status: 'verified',
+          version: 1,
+          checks: {
+            'device_attestation_valid': true,
+            'c2pa_manifest_valid': true,
+            'pgp_signature_present': true,
+            'proofmode_parse_ok': true,
+          },
+        ),
         rawTags: {
           'verification': 'verified_mobile',
           'device_attestation': 'token_abc',
@@ -2722,17 +2757,65 @@ void main() {
       expect(find.text(l10n.metadataPgpSignature), findsOneWidget);
       expect(find.text(l10n.metadataC2paCredentials), findsOneWidget);
       expect(find.text(l10n.metadataProofManifest), findsOneWidget);
-      // Three passed (device attestation, PGP via manifest, proof manifest),
-      // one failed (C2PA). DivineIcon renders SVGs — find by widget type
-      // and icon enum value.
-      final checkIcons = tester
-          .widgetList<DivineIcon>(find.byType(DivineIcon))
-          .where((w) => w.icon == DivineIconName.check);
-      final failIcons = tester
-          .widgetList<DivineIcon>(find.byType(DivineIcon))
-          .where((w) => w.icon == DivineIconName.x);
-      expect(checkIcons.length, 3);
-      expect(failIcons.length, 1);
+      // PGP presence alone must not earn a check. C2PA can pass on
+      // the backend even when the compact event has no manifest tag.
+      DivineIconName iconFor(String label) {
+        final row = find
+            .ancestor(of: find.text(label), matching: find.byType(Row))
+            .first;
+        return tester
+            .widget<DivineIcon>(
+              find.descendant(of: row, matching: find.byType(DivineIcon)),
+            )
+            .icon;
+      }
+
+      expect(iconFor(l10n.metadataDeviceAttestation), DivineIconName.check);
+      expect(iconFor(l10n.metadataPgpSignature), DivineIconName.x);
+      expect(iconFor(l10n.metadataC2paCredentials), DivineIconName.check);
+      expect(iconFor(l10n.metadataProofManifest), DivineIconName.check);
+    });
+
+    testWidgetsWithSurfaceSize('tells a screen reader which checks passed', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final video = _makeVideo(
+        proofSummary: const ProofVerificationSummary(
+          status: 'verified',
+          version: 1,
+          checks: {
+            'device_attestation_valid': true,
+            'pgp_signature_present': true,
+          },
+        ),
+        rawTags: {
+          'verification': 'verified_mobile',
+          'device_attestation': 'token_abc',
+        },
+      );
+      await tester.pumpWidget(
+        buildSubject(child: MetadataVerificationSection(video: video)),
+      );
+
+      final l10n = _l10n(tester);
+      expect(
+        find.bySemanticsLabel(
+          l10n.metadataVerificationCheckPassedSemanticsLabel(
+            l10n.metadataDeviceAttestation,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          l10n.metadataVerificationCheckUnconfirmedSemanticsLabel(
+            l10n.metadataPgpSignature,
+          ),
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
     });
 
     testWidgetsWithSurfaceSize('hides when the backend rejected the proof', (
@@ -2767,7 +2850,7 @@ void main() {
     testWidgetsWithSurfaceSize(
       'tapping the header explains every check and the missing-check caveat',
       (tester) async {
-        final video = _makeVideo(rawTags: {'verification': 'verified_mobile'});
+        final video = _makeVideo(proofSummary: _verifiedMobile);
         await tester.pumpWidget(
           buildSubject(child: MetadataVerificationSection(video: video)),
         );
@@ -2826,7 +2909,7 @@ void main() {
     testWidgetsWithSurfaceSize(
       'learn-more tap opens proofmode URL externally',
       (tester) async {
-        final video = _makeVideo(rawTags: {'verification': 'verified_mobile'});
+        final video = _makeVideo(proofSummary: _verifiedMobile);
         await tester.pumpWidget(
           buildSubject(child: MetadataVerificationSection(video: video)),
         );
@@ -2851,7 +2934,7 @@ void main() {
     testWidgetsWithSurfaceSize(
       'dismissing nested explainer preserves parent metadata sheet hold',
       (tester) async {
-        final video = _makeVideo(rawTags: {'verification': 'verified_mobile'});
+        final video = _makeVideo(proofSummary: _verifiedMobile);
         await tester.pumpWidget(
           buildSubject(child: MetadataVerificationSection(video: video)),
         );
@@ -2898,7 +2981,7 @@ void main() {
     testWidgetsWithSurfaceSize('header info affordance is a labeled button', (
       tester,
     ) async {
-      final video = _makeVideo(rawTags: {'verification': 'verified_mobile'});
+      final video = _makeVideo(proofSummary: _verifiedMobile);
       await tester.pumpWidget(
         buildSubject(child: MetadataVerificationSection(video: video)),
       );
@@ -2924,7 +3007,7 @@ void main() {
     testWidgetsWithSurfaceSize(
       'header tap target clears 48 dp without moving the label',
       (tester) async {
-        final video = _makeVideo(rawTags: {'verification': 'verified_mobile'});
+        final video = _makeVideo(proofSummary: _verifiedMobile);
         await tester.pumpWidget(
           buildSubject(child: MetadataVerificationSection(video: video)),
         );
@@ -3026,7 +3109,7 @@ void main() {
             addressableId: '34236:$_inspiredByPubkey:some-dtag',
           ),
           audioEventId: _audioEventId,
-          rawTags: {'verification': 'verified_mobile'},
+          proofSummary: _verifiedMobile,
           addressableDTag: 'who-knew',
         );
 
@@ -3202,11 +3285,11 @@ void main() {
       when(
         () => videoEventService.removedVideoIds,
       ).thenAnswer((_) => const Stream.empty());
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
         () => mockVideosRepository.applyContentPreferences(
           any(),
           includeFeedShape: any(named: 'includeFeedShape'),
+          includeReplyOnly: any(named: 'includeReplyOnly'),
         ),
       ).thenAnswer(
         (invocation) =>
@@ -3519,20 +3602,16 @@ void main() {
         final warned = remix('7', 'Warned remix');
         final plain = remix('8', 'Plain remix');
         answerRemixes(video, [blocked, deleted, warned, plain]);
-        // Blocks and deletions both hide a video for the viewer.
-        when(
-          () => videoEventService.shouldHideVideo(
-            any(that: isIn([blocked, deleted])),
-          ),
-        ).thenReturn(true);
         when(
           () => mockVideosRepository.applyContentPreferences(
             any(),
             includeFeedShape: false,
+            includeReplyOnly: true,
           ),
         ).thenAnswer(
           (invocation) =>
               (invocation.positionalArguments.single as List<VideoEvent>)
+                  .where((remix) => remix != blocked && remix != deleted)
                   .map(
                     (remix) => remix == warned
                         ? remix.copyWith(warnLabels: const ['nudity'])
@@ -4076,7 +4155,6 @@ void main() {
       when(
         () => videoEventService.removedVideoIds,
       ).thenAnswer((_) => const Stream.empty());
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       repostsRepository = _MockRepostsRepository();
       when(
         () => repostsRepository.fetchEventReposters(
@@ -4167,7 +4245,7 @@ void main() {
           tester,
           _makeVideo(
             title: 'Proven',
-            rawTags: const {'verification': 'verified_mobile'},
+            proofSummary: _verifiedMobile,
           ),
         );
 

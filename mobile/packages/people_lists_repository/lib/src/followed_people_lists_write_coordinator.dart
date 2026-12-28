@@ -1,13 +1,17 @@
 import 'dart:async';
 
-/// Serializes followed-list writes and account cleanup for each viewer.
+/// Serializes people-list cache writes and account cleanup across repositories.
 ///
 /// Repositories and the account-clear port share one coordinator so cleanup
-/// cannot finish while an earlier refresh can still write a followed copy.
-/// Relay reads happen outside the queue; their apply step rechecks follows
-/// inside it. Different viewers do not block each other.
+/// cannot finish while an earlier refresh or owner operation can still write
+/// a cached row. Followed-list refreshes read outside the queue and recheck
+/// follows when applying. Owned-list operations keep relay reads and signing
+/// outside this coordinator and recheck their owner generation inside the
+/// local cache queue, so account removal never waits on network or signer I/O.
 class FollowedPeopleListsWriteCoordinator {
-  final Map<String, Future<void>> _tails = {};
+  final _followed = _AccountQueue();
+  final _ownedCache = _AccountQueue();
+  final Map<String, int> _ownedGenerations = {};
   final Map<String, _FollowedListsRefresh> _refreshes = {};
 
   /// Shares a relay refresh while at least one caller remains active.
@@ -77,18 +81,58 @@ class FollowedPeopleListsWriteCoordinator {
   Future<T> run<T>({
     required String viewerPubkey,
     required Future<T> Function() operation,
-  }) async {
-    final previous = _tails[viewerPubkey] ?? Future<void>.value();
+  }) => _followed.run(viewerPubkey, operation);
+
+  /// Snapshot for a newly constructed repository. An old repository must
+  /// never adopt the next session's generation on a later call.
+  Map<String, int> snapshotOwnedGenerations() =>
+      Map.unmodifiable(_ownedGenerations);
+
+  /// Current owner cache generation, incremented whenever [clearOwned] runs.
+  int ownedGeneration(String ownerPubkey) =>
+      _ownedGenerations[ownerPubkey] ?? 0;
+
+  /// Runs a local owned-list cache write only if [ownerPubkey] has not been
+  /// cleared since [generation] was captured.
+  ///
+  /// Returns `true` when [operation] ran and `false` when it was skipped.
+  Future<bool> writeOwnedIfCurrent({
+    required String ownerPubkey,
+    required int generation,
+    required Future<void> Function() operation,
+  }) => _ownedCache.run(ownerPubkey, () async {
+    if (ownedGeneration(ownerPubkey) != generation) return false;
+    await operation();
+    return true;
+  });
+
+  /// Invalidates in-flight owned-list cache writes for [ownerPubkey] and runs
+  /// [operation] on the owner's local cache queue without waiting for relay
+  /// reads or external signing.
+  Future<T> clearOwned<T>({
+    required String ownerPubkey,
+    required Future<T> Function() operation,
+  }) => _ownedCache.run(ownerPubkey, () {
+    _ownedGenerations[ownerPubkey] = ownedGeneration(ownerPubkey) + 1;
+    return operation();
+  });
+}
+
+class _AccountQueue {
+  final Map<String, Future<void>> _tails = {};
+
+  Future<T> run<T>(String account, Future<T> Function() operation) async {
+    final previous = _tails[account];
     final completed = Completer<void>();
     final tail = completed.future;
-    _tails[viewerPubkey] = tail;
-    await previous;
+    _tails[account] = tail;
+    if (previous != null) await previous;
     try {
       return await operation();
     } finally {
       completed.complete();
-      if (identical(_tails[viewerPubkey], tail)) {
-        final _ = _tails.remove(viewerPubkey);
+      if (identical(_tails[account], tail)) {
+        final _ = _tails.remove(account);
       }
     }
   }

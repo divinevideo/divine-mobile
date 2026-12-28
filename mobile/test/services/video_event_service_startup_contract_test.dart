@@ -15,6 +15,8 @@ import 'package:openvine/services/relay_capability_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_filter_builder.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -161,6 +163,7 @@ void main() {
       videoEventService = VideoEventService(
         mockNostrService,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
         profileRepository: mockProfileRepository,
         eventRouter: EventRouter(mockDatabase),
         performanceMonitor: performanceMonitor,

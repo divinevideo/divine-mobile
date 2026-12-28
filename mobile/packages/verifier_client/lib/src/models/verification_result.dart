@@ -13,6 +13,7 @@ class VerificationResult extends Equatable {
     required this.verified,
     required this.checkedAt,
     required this.cached,
+    this.confirmed,
     this.error,
     this.code,
     this.canonicalProof,
@@ -27,6 +28,7 @@ class VerificationResult extends Equatable {
       verified: json['verified'] as bool,
       checkedAt: json['checked_at'] as int,
       cached: json['cached'] as bool? ?? false,
+      confirmed: json['confirmed'] is bool ? json['confirmed'] as bool : null,
       error: json['error'] as String?,
       code: json['code'] as String?,
       canonicalProof: _nonEmptyString(json['canonical_proof']),
@@ -42,6 +44,13 @@ class VerificationResult extends Equatable {
 
   /// Whether the verifier confirmed the claim.
   final bool verified;
+
+  /// Whether this verified claim's owner currently holds Divine Confirmation
+  /// (standalone or via Supporter).
+  ///
+  /// Null when [verified] is false, when Confirmation access could not be
+  /// checked, or from deployments older than the field.
+  final bool? confirmed;
 
   /// Unix epoch seconds when the verifier last checked the claim.
   final int checkedAt;
@@ -96,6 +105,7 @@ class VerificationResult extends Equatable {
     platform,
     identity,
     verified,
+    confirmed,
     checkedAt,
     cached,
     error,

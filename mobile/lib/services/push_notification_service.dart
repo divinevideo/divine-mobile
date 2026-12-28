@@ -556,7 +556,7 @@ class PushNotificationService {
   }
 
   /// How many kind [pushPreferencesKind] events one page of
-  /// [fetchPublishedTicketState] asks for.
+  /// [fetchPublishedTicketState] or [fetchPublishedPreferences] asks for.
   @visibleForTesting
   static const ticketReadLimit = 10;
 
@@ -606,57 +606,27 @@ class PushNotificationService {
     );
     int? until;
     for (var page = 0; page < ticketReadMaxPages; page++) {
-      final ({List<Event> events, bool timedOut, bool noRelays}) result;
-      try {
-        result = await _nostrClient.queryEventsDetailed(
-          [
-            Filter(
-              authors: [identity.pubkey],
-              kinds: const [pushPreferencesKind],
-              p: [pushServicePubkey],
-              limit: ticketReadLimit,
-              until: until,
-            ),
-          ],
-          // The relay the preferences are published to, and only that one:
-          // another pool relay never holds them, so waiting on it could only
-          // turn a readable answer into a timeout.
-          tempRelays: [_environmentConfig.relayUrl],
-          relayTypes: const [RelayType.temp],
-          useCache: false,
-          requireAllRelaysSettled: true,
-        );
-      } on Object catch (error) {
-        Log.warning(
-          'Could not read published push preferences: ${error.runtimeType}',
-          name: 'PushNotificationService',
-          category: LogCategory.system,
-        );
-        return null;
-      }
-      if (!await _isIdentityCurrent(identity, null)) return null;
-      if (result.noRelays || result.timedOut) return null;
-      final fullPage = result.events.length >= ticketReadLimit;
+      final events = await _queryPublished(
+        identity,
+        pushServicePubkey,
+        untils: [until],
+      );
+      if (events == null) return null;
+      final fullPage = events.length >= ticketReadLimit;
       // A full page may omit a lower-ID event at its oldest second. Only
       // newer seconds are complete; defer that boundary without marking its
       // IDs seen until an inclusive page also reaches an older second or ends.
       final boundary = fullPage
-          ? result.events.map((event) => event.createdAt).reduce(math.min)
+          ? events.map((event) => event.createdAt).reduce(math.min)
           : null;
-      final own =
-          [
-            for (final event in result.events)
-              if (event.pubkey == identity.pubkey &&
-                  event.kind == pushPreferencesKind &&
-                  !seen.contains(event.id) &&
-                  (boundary == null || event.createdAt > boundary))
-                event,
-          ]..sort((a, b) {
-            final timeOrder = b.createdAt.compareTo(a.createdAt);
-            // Match the push service's per-field stamp: lower full event ID wins
-            // when two snapshots share a second.
-            return timeOrder != 0 ? timeOrder : a.id.compareTo(b.id);
-          });
+      final own = _ownNewestFirst(
+        identity,
+        events.where(
+          (event) =>
+              !seen.contains(event.id) &&
+              (boundary == null || event.createdAt > boundary),
+        ),
+      );
       // A full bucket with no safe events cannot establish its winning
       // snapshot. Never decrement until and silently skip a possible clear.
       if (fullPage && (own.isEmpty || (until != null && boundary! >= until))) {
@@ -666,26 +636,12 @@ class PushNotificationService {
         seen.add(event.id);
         var fields = _ticketFieldsByEventId[event.id];
         if (fields == null) {
-          final Map<String, dynamic> decoded;
-          try {
-            final plaintext = await identity.nip44Decrypt(
-              pushServicePubkey,
-              event.content,
-            );
-            if (plaintext == null) return null;
-            final json = jsonDecode(plaintext);
-            if (json is! Map<String, dynamic>) return null;
-            decoded = json;
-          } on Object catch (error) {
-            Log.warning(
-              'Could not decrypt published push preferences: '
-              '${error.runtimeType}',
-              name: 'PushNotificationService',
-              category: LogCategory.system,
-            );
-            return null;
-          }
-          if (!await _isIdentityCurrent(identity, null)) return null;
+          final decoded = await _decryptPublished(
+            identity,
+            pushServicePubkey,
+            event,
+          );
+          if (decoded == null) return null;
           fields = (
             active: _hashList(decoded['dmTicketHashes']),
             revoked: _hashList(decoded['dmTicketRevokedHashes']),
@@ -705,6 +661,151 @@ class PushNotificationService {
       until = boundary;
     }
     return null;
+  }
+
+  /// The choices in the newest record an app without account sync may have
+  /// sent: the defaults when there is none, `null` when the relay did not
+  /// answer or the account changed.
+  ///
+  /// For an account that holds no synced choice but those this device added.
+  /// A record with a `deliveryMode` then has nothing to add, because apps that
+  /// send one sync choices. Versions 1.0.27 to 1.0.39 synced too, but their
+  /// records look like older ones and count as a choice. A choice sent after
+  /// [_deliveryModeIntroducedAt] is missed behind a full page of newer records.
+  ///
+  /// Throws a [FormatException] when a record could not be decrypted.
+  Future<NotificationPreferences?> fetchPublishedPreferences() async {
+    final identity = _authService.currentIdentity;
+    final pushServicePubkey = _configuredPushServicePubkey();
+    if (identity == null || pushServicePubkey == null) return null;
+    // Those apps add a record at every launch, so also look where none of them
+    // existed yet.
+    final events = await _queryPublished(
+      identity,
+      pushServicePubkey,
+      untils: [null, _deliveryModeIntroducedAt],
+    );
+    if (events == null) return null;
+    for (final event in _ownNewestFirst(identity, events)) {
+      final record = await _decryptPublished(
+        identity,
+        pushServicePubkey,
+        event,
+      );
+      if (record == null) {
+        if (!await _isIdentityCurrent(identity, null)) return null;
+        throw const FormatException('Undecryptable push preferences');
+      }
+      final kinds = record['kinds'];
+      if (kinds is! List || record.containsKey('deliveryMode')) continue;
+      final preferences = NotificationPreferences.fromKindsList(
+        kinds.whereType<int>().toList(),
+      );
+      return preferences.copyWith(
+        campaignsEnabled: record['campaignsEnabled'] == true,
+        // Apps from before the switch existed left new posts out. Only the date
+        // hints at them: one that was updated late counts as a choice.
+        newPostsEnabled:
+            preferences.newPostsEnabled ||
+            event.createdAt < _newPostsSwitchIntroducedAt,
+      );
+    }
+    return const NotificationPreferences();
+  }
+
+  /// When the first app that could switch new posts off was built (#6517).
+  static final int _newPostsSwitchIntroducedAt =
+      DateTime.utc(2026, 8, 8, 4, 36).millisecondsSinceEpoch ~/ 1000;
+
+  /// When the first app that sends a `deliveryMode` was built (#11983).
+  static final int _deliveryModeIntroducedAt =
+      DateTime.utc(2026, 12, 11, 14, 42).millisecondsSinceEpoch ~/ 1000;
+
+  /// The account's kind [pushPreferencesKind] events: for each of [untils] the
+  /// newest [ticketReadLimit] at or before it. `null` when the relay could not
+  /// answer or the account changed.
+  Future<List<Event>?> _queryPublished(
+    NostrIdentity identity,
+    String pushServicePubkey, {
+    required List<int?> untils,
+  }) async {
+    final QueryResult result;
+    try {
+      result = await _nostrClient.readEvents(
+        [
+          for (final until in untils)
+            Filter(
+              authors: [identity.pubkey],
+              kinds: const [pushPreferencesKind],
+              p: [pushServicePubkey],
+              limit: ticketReadLimit,
+              until: until,
+            ),
+        ],
+        // The relay the preferences are published to, and only that one:
+        // another pool relay never holds them, so waiting on it could only
+        // turn a readable answer into a timeout.
+        tempRelays: [_environmentConfig.relayUrl],
+        relayTypes: const [RelayType.temp],
+        useCache: false,
+        requireAllRelaysSettled: true,
+      );
+    } on Object catch (error) {
+      Log.warning(
+        'Could not read published push preferences: ${error.runtimeType}',
+        name: 'PushNotificationService',
+        category: LogCategory.system,
+      );
+      return null;
+    }
+    if (!await _isIdentityCurrent(identity, null)) return null;
+    // An EOSE can still withhold events. Treat that as an unknown state,
+    // especially when an empty answer would otherwise import defaults.
+    if (!result.isComplete ||
+        result.authRestrictedRelays.isNotEmpty ||
+        result.cappedWithoutEvents.isNotEmpty) {
+      return null;
+    }
+    return result.events;
+  }
+
+  List<Event> _ownNewestFirst(NostrIdentity identity, Iterable<Event> events) =>
+      [
+        for (final event in events)
+          if (event.pubkey == identity.pubkey &&
+              event.kind == pushPreferencesKind)
+            event,
+      ]..sort((a, b) {
+        final timeOrder = b.createdAt.compareTo(a.createdAt);
+        // Match the push service's per-field stamp: lower full event ID wins
+        // when two snapshots share a second.
+        return timeOrder != 0 ? timeOrder : a.id.compareTo(b.id);
+      });
+
+  /// What [event] told the push service. `null` when it could not be
+  /// decrypted or the account changed.
+  Future<Map<String, dynamic>?> _decryptPublished(
+    NostrIdentity identity,
+    String pushServicePubkey,
+    Event event,
+  ) async {
+    final Object? decoded;
+    try {
+      final plaintext = await identity.nip44Decrypt(
+        pushServicePubkey,
+        event.content,
+      );
+      decoded = plaintext == null ? null : jsonDecode(plaintext);
+    } on Object catch (error) {
+      Log.warning(
+        'Could not decrypt published push preferences: ${error.runtimeType}',
+        name: 'PushNotificationService',
+        category: LogCategory.system,
+      );
+      return null;
+    }
+    if (!await _isIdentityCurrent(identity, null)) return null;
+    return decoded is Map<String, dynamic> ? decoded : null;
   }
 
   /// The ticket fields of kind [pushPreferencesKind] events already

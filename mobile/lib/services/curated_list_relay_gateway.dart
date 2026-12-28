@@ -636,7 +636,9 @@ class CuratedListRelayGateway {
     final String content;
     final List<List<String>> tags;
     if (list.isPublic) {
-      content = list.description ?? '';
+      // NIP-51 reserves `.content` for the encrypted private-item array;
+      // the description is published in the `description` tag by toEventTags.
+      content = '';
       tags = CuratedListConverter.toEventTags(list);
     } else {
       final sealed = await sealItemTags(list);

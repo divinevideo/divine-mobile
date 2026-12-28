@@ -51,12 +51,12 @@ typedef ConfirmVideoUnavailable = Future<FeedUnavailability> Function({
   String? explicitSha256,
 });
 
-/// Returns `true` when [video] must be hidden (blocked / muted / blocked-us /
-/// muted-us authors or reposters, plus shared feed policy). Injected so the
-/// BLoC stays free of Riverpod and repository dependencies — the launching
-/// `ConsumerWidget` resolves it from `VideoEventService.shouldHideVideo`. The
-/// bound method reads live filter state on every call, so a captured reference
-/// stays correct across mutations.
+/// Returns `true` when [video] must be hidden: a block or a mute, or the
+/// viewer's source settings. Injected so the BLoC stays free of Riverpod and
+/// repository dependencies — the launching `ConsumerWidget` resolves it from
+/// `VideosRepository.isBlockedOrSourceHidden`. The bound method reads live
+/// filter state on every call, so a captured reference stays correct across
+/// mutations.
 typedef VideoHideFilter = bool Function(VideoEvent video);
 
 /// Returns `true` when [videoId] has been confirmed unavailable and persisted.

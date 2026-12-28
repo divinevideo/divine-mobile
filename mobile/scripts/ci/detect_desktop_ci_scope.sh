@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ABOUTME: Decides whether Desktop CI runs macOS and Windows builds alongside Linux.
-# ABOUTME: Runs the full 3-OS matrix on push, dispatch, ci:desktop label, desktop paths, or API uncertainty.
+# ABOUTME: Runs the full 3-OS matrix on schedule, dispatch, ci:desktop label, desktop paths, or API uncertainty.
 
 set -euo pipefail
 
@@ -65,12 +65,43 @@ matches_desktop_path() {
   esac
 }
 
+classify_changed_files() {
+  local label="$1"
+  local file_count="$2"
+  echo "Changed ${label} files (${file_count}):"
+  while IFS=$'\t' read -r current_path previous_path || [ -n "${current_path:-}" ]; do
+    echo "  ${current_path}${previous_path:+ (from ${previous_path})}"
+    if matches_desktop_path "$current_path"; then
+      emit_scope "true" "Matched desktop-affecting path (${current_path}); running full desktop matrix."
+    fi
+    if [ -n "$previous_path" ] && matches_desktop_path "$previous_path"; then
+      emit_scope "true" "Matched renamed desktop-affecting path (${previous_path}); running full desktop matrix."
+    fi
+  done < "$changed_files"
+  emit_scope "false" "No desktop-affecting paths changed; running Linux desktop build only."
+}
+
 case "${GITHUB_EVENT_NAME:-}" in
-  push)
-    emit_scope "true" "Push event; running full desktop matrix (Linux, Windows, macOS)."
+  schedule)
+    emit_scope "true" "Scheduled run; running full desktop matrix (Linux, Windows, macOS)."
     ;;
   workflow_dispatch)
     emit_scope "true" "Manual dispatch; running full desktop matrix (Linux, Windows, macOS)."
+    ;;
+  push)
+    if [ -z "${PUSH_BEFORE_SHA:-}" ] || [ -z "${PUSH_AFTER_SHA:-}" ] || [[ "${PUSH_BEFORE_SHA}" =~ ^0+$ ]]; then
+      emit_scope "true" "Push is missing a comparable before/after SHA; failing closed to full desktop matrix."
+    fi
+    if ! gh api --method GET --paginate -F per_page=100 \
+      "/repos/${GITHUB_REPOSITORY}/compare/${PUSH_BEFORE_SHA}...${PUSH_AFTER_SHA}" \
+      --jq '.files[]? | [.filename, (.previous_filename // "")] | @tsv' > "$changed_files"; then
+      emit_scope "true" "Push compare API call failed; failing closed to full desktop matrix."
+    fi
+    file_count=$(( $(wc -l < "$changed_files") ))
+    if [ "$file_count" -eq 0 ] || [ "$file_count" -ge 300 ]; then
+      emit_scope "true" "Push compare returned ${file_count} files (empty or >= 300 API cap); failing closed to full desktop matrix."
+    fi
+    classify_changed_files "push" "$file_count"
     ;;
   pull_request)
     if [ "${PR_HAS_DESKTOP_LABEL:-false}" = "true" ]; then
@@ -102,17 +133,7 @@ case "${GITHUB_EVENT_NAME:-}" in
     if [ "$file_count" -eq 0 ] || [ "$file_count" -ne "$changed_total" ] || [ "$file_count" -ge 300 ]; then
       emit_scope "true" "PR files list returned ${file_count} entries (expected ${changed_total}, cap 300); failing closed to full desktop matrix."
     fi
-    echo "Changed PR files (${file_count}):"
-    while IFS=$'\t' read -r current_path previous_path || [ -n "${current_path:-}" ]; do
-      echo "  ${current_path}${previous_path:+ (from ${previous_path})}"
-      if matches_desktop_path "$current_path"; then
-        emit_scope "true" "Matched desktop-affecting path (${current_path}); running full desktop matrix."
-      fi
-      if [ -n "$previous_path" ] && matches_desktop_path "$previous_path"; then
-        emit_scope "true" "Matched renamed desktop-affecting path (${previous_path}); running full desktop matrix."
-      fi
-    done < "$changed_files"
-    emit_scope "false" "No desktop-affecting paths changed; running Linux desktop build only."
+    classify_changed_files "PR" "$file_count"
     ;;
   *)
     emit_scope "true" "Unsupported event ${GITHUB_EVENT_NAME:-<empty>}; failing closed to full desktop matrix."

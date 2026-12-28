@@ -311,6 +311,41 @@ void main() {
 
   group('NostrClient.readEvents', () {
     test(
+      'ranks a later relay answer before applying the filter limit',
+      () async {
+        final nostr = _newNostr();
+        final first = _ScriptedRelay('wss://first.example');
+        final second = _ScriptedRelay('wss://second.example');
+        await nostr.relayPool.add(first);
+        await nostr.relayPool.add(second);
+        final client = _clientOver(
+          nostr,
+          connectedRelays: [first.url, second.url],
+        );
+        addTearDown(client.dispose);
+        final [newest, older, oldest] = await _signedNotes(nostr, 3);
+        final pending = client.readEvents(
+          [
+            Filter(kinds: [EventKind.textNote], limit: 2),
+          ],
+          useCache: false,
+          requireAllRelaysSettled: true,
+        );
+        final firstId = await first.awaitReq(0);
+        final secondId = await second.awaitReq(0);
+        await first.deliver(['EVENT', firstId, older.toJson()]);
+        await first.deliver(['EVENT', firstId, oldest.toJson()]);
+        await first.deliver(['EOSE', firstId]);
+        await second.deliver(['EVENT', secondId, newest.toJson()]);
+        await second.deliver(['EOSE', secondId]);
+
+        final result = await pending;
+        expect(result.isComplete, isTrue);
+        expect(result.events.map((event) => event.id), [newest.id, older.id]);
+      },
+    );
+
+    test(
       'preserves all page rows and relay evidence only when requested',
       () async {
         final source = _newNostr();
@@ -1350,6 +1385,23 @@ void main() {
         expect(nostr.seenTempRelays, ['wss://relay.example']);
       },
     );
+
+    test('preserves a missed readable relay on a settled walk', () async {
+      final nostr = _StubPagerNostr(
+        const PagedQueryResult(
+          events: [],
+          isComplete: true,
+          pages: 1,
+          missedReadableRelay: true,
+        ),
+      );
+      final client = _clientOver(nostr, connectedRelays: []);
+
+      final result = await client.readAllEvents(_textNotes());
+
+      expect(result.isComplete, isTrue);
+      expect(result.missedReadableRelay, isTrue);
+    });
 
     test('drops a public relay outside the environment', () async {
       final nostr = _StubPagerNostr(

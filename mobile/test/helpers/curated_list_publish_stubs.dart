@@ -40,7 +40,7 @@ String sealForTest(String plaintext) => base64Encode([
 ]);
 
 /// The inverse of [sealForTest]; `null` when [ciphertext] was never sealed,
-/// which is how a public list's plain description reads.
+/// like the plain description older builds put in a public list's content.
 String? unsealForTest(String ciphertext) {
   try {
     return NIP44V2.unpad(NIP44V2.decodePayload(ciphertext)['ciphertext']!);

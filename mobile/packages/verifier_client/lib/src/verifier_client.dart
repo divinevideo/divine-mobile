@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:equatable/equatable.dart';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
 import 'package:verifier_client/src/exceptions.dart';
@@ -12,6 +13,28 @@ import 'package:verifier_client/src/models/identity_claim.dart';
 import 'package:verifier_client/src/models/verification_result.dart';
 import 'package:verifier_client/src/models/verifier_platform.dart';
 import 'package:verifier_client/src/signin_confirmation.dart';
+
+/// Answer from `GET /auth/confirmation-access` for the signed-in account.
+@immutable
+class ConfirmationAccessStatus extends Equatable {
+  /// Creates a [ConfirmationAccessStatus].
+  const ConfirmationAccessStatus({
+    required this.hasAccess,
+    this.signinRequires,
+  });
+
+  /// `true` for `"yes"`, `false` for `"no"`, and `null` for `"unavailable"`
+  /// or older verifier deployments (404).
+  final bool? hasAccess;
+
+  /// Per-account sign-in requirement (`"confirmation"`) when the verifier
+  /// requires Divine Confirmation for this account (either because the global
+  /// gate is on or because this account is listed in `CONFIRMATION_REQUIRED`).
+  final SigninRequirement? signinRequires;
+
+  @override
+  List<Object?> get props => [hasAccess, signinRequires];
+}
 
 /// HTTP client for `https://verifier.divine.video`.
 ///
@@ -39,14 +62,9 @@ class VerifierClient {
   /// Keep this in sync if the service raises it.
   static const int maxBatchSize = 10;
 
-  /// Path of the OAuth revoke endpoint, shared by [revokeOAuth] and
-  /// [oauthRevokeUrl] so the request and the string it is signed against
-  /// cannot drift apart.
-  static const String _oauthRevokePath = '/auth/oauth/revoke';
-
   /// Path of the Confirmation access endpoint, shared by
-  /// [fetchConfirmationAccess] and [confirmationAccessUrl] for the same
-  /// reason.
+  /// [fetchConfirmationAccess] and [confirmationAccessUrl] so the request and
+  /// the string it is signed against cannot drift apart.
   static const String _confirmationAccessPath = '/auth/confirmation-access';
 
   final String _baseUrl;
@@ -233,59 +251,54 @@ class VerifierClient {
     );
   }
 
-  /// Drops the verifier's cached OAuth verification for a claim.
+  /// Drops the verifier's sign-in record for a claim the owner has unlinked.
   ///
-  /// [nip98Event] must be a signed NIP-98 (kind 27235) event whose `u` tag is
-  /// this endpoint's URL — available as [oauthRevokeUrl] — and whose `method`
-  /// tag is `POST`. The verifier validates it through `login.divine.video`
-  /// before honouring the revoke.
+  /// [list] is the owner's signed kind 10011 linked-accounts list, already
+  /// published without the claim, as the JSON of the event. It is the proof:
+  /// the verifier checks its signature against [pubkey], that it is no more
+  /// than a minute old and newer than the sign-in link, and that it no longer
+  /// names the claim under any form the link was saved by. No other signature
+  /// is needed, and none is sent: the verifier reads a NIP-98 header first and
+  /// never falls back to the list.
   ///
-  /// Removing the claim's `i` tag is a separate step: the tag lives in the
-  /// user's own identity event, which only they can rewrite.
+  /// Removing the claim's `i` tag is the caller's step, and comes first: the
+  /// tag lives in the owner's own list, which only they can rewrite.
   ///
   /// Throws the same exceptions as [verifyBatch].
   Future<void> revokeOAuth({
     required String platform,
     required String identity,
     required String pubkey,
-    required Map<String, dynamic> nip98Event,
+    required Map<String, dynamic> list,
   }) async {
     final body = jsonEncode(<String, dynamic>{
       'platform': platform,
       'identity': identity,
       'pubkey': pubkey,
-      'event': nip98Event,
+      'list': list,
     });
-    await _post(_oauthRevokePath, body);
+    await _post('/auth/oauth/revoke', body);
   }
 
-  /// Absolute URL of the OAuth revoke endpoint.
-  ///
-  /// The NIP-98 event passed to [revokeOAuth] must carry this exact string in
-  /// its `u` tag, so it is exposed rather than rebuilt at the call site.
-  ///
-  /// Built through [_uriFor], the same builder the request goes through, so
-  /// what is signed is what reaches the wire. Composing it from [_baseUrl]
-  /// directly would skip the normalization `Uri.parse` applies, and the
-  /// verifier compares the `u` tag to the request URL exactly.
-  String get oauthRevokeUrl => _uriFor(_oauthRevokePath).toString();
-
   /// Asks the verifier whether the signer of [nip98Event] holds Divine
-  /// Confirmation.
+  /// Confirmation and whether linking by signing in requires it for this
+  /// account.
   ///
   /// [nip98Event] must be a signed NIP-98 (kind 27235) event whose `u` tag is
   /// [confirmationAccessUrl] and whose `method` tag is `GET`. It travels as
   /// `Authorization: Nostr <base64 of its JSON>`.
   ///
-  /// Returns true for `200 {"access":"yes"}`, false for
-  /// `200 {"access":"no"}`, and null when the verifier says it could not tell
-  /// (`"unavailable"`) or is an older deployment without this endpoint (404).
+  /// Returns [ConfirmationAccessStatus.hasAccess] as true for
+  /// `200 {"access":"yes"}`, false for `200 {"access":"no"}`, and null when
+  /// the verifier says `"unavailable"` or is an older deployment (404).
+  /// Reads `signin_requires: "confirmation"` when present and ignores any
+  /// unknown value.
   ///
   /// Throws [VerifierApiException] when the verifier refuses the request or
   /// fails, or answers 200 with anything else, so the caller can log why.
   /// None of those is a "no". Throws [VerifierTimeoutException] and
   /// [VerifierNetworkException] as [verifyBatch] does.
-  Future<bool?> fetchConfirmationAccess({
+  Future<ConfirmationAccessStatus> fetchConfirmationAccessStatus({
     required Map<String, dynamic> nip98Event,
   }) async {
     final uri = _uriFor(_confirmationAccessPath);
@@ -294,7 +307,9 @@ class VerifierClient {
     final res = await _fetch(
       () => _httpClient.get(uri, headers: {'Authorization': authorization}),
     );
-    if (res.statusCode == 404) return null;
+    if (res.statusCode == 404) {
+      return const ConfirmationAccessStatus(hasAccess: null);
+    }
     if (res.statusCode != 200) {
       throw VerifierApiException(
         res.statusCode,
@@ -307,8 +322,9 @@ class VerifierClient {
     } on FormatException {
       json = null;
     }
-    final access = json is Map<String, dynamic> ? json['access'] : null;
-    return switch (access) {
+    final map = json is Map<String, dynamic> ? json : null;
+    final access = map?['access'];
+    final hasAccess = switch (access) {
       'yes' => true,
       'no' => false,
       'unavailable' => null,
@@ -317,19 +333,39 @@ class VerifierClient {
         'verifier answered the Confirmation access check without an answer',
       ),
     };
+    final signinRequires = switch (map?['signin_requires']) {
+      'confirmation' => SigninRequirement.confirmation,
+      _ => null,
+    };
+    return ConfirmationAccessStatus(
+      hasAccess: hasAccess,
+      signinRequires: signinRequires,
+    );
+  }
+
+  /// Convenience wrapper over [fetchConfirmationAccessStatus] returning only
+  /// [ConfirmationAccessStatus.hasAccess].
+  Future<bool?> fetchConfirmationAccess({
+    required Map<String, dynamic> nip98Event,
+  }) async {
+    final status = await fetchConfirmationAccessStatus(nip98Event: nip98Event);
+    return status.hasAccess;
   }
 
   /// Absolute URL of the Confirmation access endpoint, for the `u` tag of the
   /// NIP-98 event passed to [fetchConfirmationAccess].
   ///
-  /// Built through [_uriFor] for the same reason as [oauthRevokeUrl].
+  /// Built through [_uriFor], the same builder the request goes through, so
+  /// what is signed is what reaches the wire. Composing it from [_baseUrl]
+  /// directly would skip the normalization `Uri.parse` applies, and the
+  /// verifier compares the `u` tag to the request URL exactly.
   String get confirmationAccessUrl =>
       _uriFor(_confirmationAccessPath).toString();
 
   /// The one place a request URL is built.
   ///
-  /// Every caller — including [oauthRevokeUrl] — goes through here, which is
-  /// what keeps a signed URL and the URL it is sent to identical by
+  /// Every caller, [confirmationAccessUrl] included, goes through here, which
+  /// is what keeps a signed URL and the URL it is sent to identical by
   /// construction rather than by convention.
   Uri _uriFor(String path) => Uri.parse('$_baseUrl$path');
 

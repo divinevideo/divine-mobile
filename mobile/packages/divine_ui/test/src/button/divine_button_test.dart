@@ -1,4 +1,4 @@
-import 'dart:ui' show SemanticsAction;
+import 'dart:ui' show SemanticsAction, SemanticsRole;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/gestures.dart';
@@ -94,6 +94,163 @@ void main() {
     });
 
     group('semantics', () {
+      for (final size in DivineButtonSize.values) {
+        testWidgets('${size.name} announces its label as a button', (
+          tester,
+        ) async {
+          final semanticsHandle = tester.ensureSemantics();
+          try {
+            await tester.pumpWidget(
+              buildTestWidget(label: 'Follow', size: size, onPressed: _noop),
+            );
+
+            expect(
+              tester.getSemantics(find.text('Follow')),
+              isSemantics(
+                label: 'Follow',
+                isButton: true,
+                hasEnabledState: true,
+                isEnabled: true,
+                hasTapAction: true,
+                children: const [],
+              ),
+            );
+          } finally {
+            semanticsHandle.dispose();
+          }
+        });
+
+        testWidgets('${size.name} announces that it is disabled', (
+          tester,
+        ) async {
+          final semanticsHandle = tester.ensureSemantics();
+          try {
+            await tester.pumpWidget(
+              buildTestWidget(label: 'Follow', size: size),
+            );
+
+            expect(
+              tester.getSemantics(find.text('Follow')),
+              isSemantics(
+                label: 'Follow',
+                isButton: true,
+                hasEnabledState: true,
+                isEnabled: false,
+                hasTapAction: false,
+              ),
+            );
+          } finally {
+            semanticsHandle.dispose();
+          }
+        });
+
+        for (final semanticLabel in [null, 'Follow Alice']) {
+          final name = semanticLabel ?? 'Follow';
+          testWidgets('${size.name} "$name" keeps its name and hides the '
+              'spinner while loading', (tester) async {
+            final semanticsHandle = tester.ensureSemantics();
+            try {
+              await tester.pumpWidget(
+                buildTestWidget(
+                  label: 'Follow',
+                  semanticLabel: semanticLabel,
+                  size: size,
+                  isLoading: true,
+                  onPressed: _noop,
+                ),
+              );
+
+              expect(find.byType(DivineCircularProgressIndicator), findsOne);
+              expect(
+                tester.getSemantics(find.text('Follow')),
+                isSemantics(
+                  label: name,
+                  role: SemanticsRole.none,
+                  isButton: true,
+                  hasEnabledState: true,
+                  isEnabled: false,
+                  hasTapAction: false,
+                  children: const [],
+                ),
+              );
+            } finally {
+              semanticsHandle.dispose();
+            }
+          });
+        }
+      }
+
+      testWidgets('icons beside the label are not announced as images', (
+        tester,
+      ) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildTestWidget(
+              label: 'Share',
+              leadingIcon: DivineIconName.envelope,
+              trailingIcon: DivineIconName.caretDown,
+              onPressed: _noop,
+            ),
+          );
+
+          expect(find.byType(DivineIcon), findsNWidgets(2));
+          expect(
+            tester.getSemantics(find.text('Share')),
+            isSemantics(
+              label: 'Share',
+              isButton: true,
+              isImage: false,
+              children: const [],
+            ),
+          );
+        } finally {
+          semanticsHandle.dispose();
+        }
+      });
+
+      for (final semanticLabel in [null, 'Follow Alice']) {
+        final name = semanticLabel ?? 'Follow';
+        testWidgets('"$name" is announced apart from the text in its row', (
+          tester,
+        ) async {
+          final semanticsHandle = tester.ensureSemantics();
+          try {
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: ListView(
+                    children: [
+                      Row(
+                        children: [
+                          const Text('Alice'),
+                          DivineButton(
+                            label: 'Follow',
+                            semanticLabel: semanticLabel,
+                            onPressed: _noop,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+
+            expect(
+              tester.getSemantics(find.text('Alice')),
+              isSemantics(label: 'Alice', isButton: false, hasTapAction: false),
+            );
+            expect(
+              tester.getSemantics(find.text('Follow')),
+              isSemantics(label: name, isButton: true, hasTapAction: true),
+            );
+          } finally {
+            semanticsHandle.dispose();
+          }
+        });
+      }
+
       testWidgets('semanticLabel replaces the visible label', (tester) async {
         final semanticsHandle = tester.ensureSemantics();
         try {
@@ -132,19 +289,15 @@ void main() {
             ),
           );
 
-          // The anchor and the accessible name have to land on the same
-          // node. Declaring button/onTap on the wrapper splits them in two
-          // and assistive tech reads an unnamed button ahead of the real
-          // one, so assert the identified node itself carries the label
-          // rather than that both exist somewhere in the tree.
+          // The anchor, the accessible name and the role have to land on the
+          // same node. Declaring onTap on the wrapper splits them in two and
+          // assistive tech reads an unnamed button ahead of the real one, so
+          // assert the identified node itself carries them rather than that
+          // each exists somewhere in the tree.
           expect(find.bySemanticsLabel('Sign in'), findsOneWidget);
-          final node = tester.getSemantics(
-            find.bySemanticsIdentifier('sign_in_button'),
-          );
-          expect(node.label, equals('Sign in'));
           expect(
-            node.getSemanticsData().hasAction(SemanticsAction.tap),
-            isTrue,
+            tester.getSemantics(find.bySemanticsIdentifier('sign_in_button')),
+            isSemantics(label: 'Sign in', isButton: true, hasTapAction: true),
           );
         } finally {
           semanticsHandle.dispose();

@@ -19,10 +19,11 @@ import 'package:unified_logger/unified_logger.dart';
 /// so a BLoC cannot hold either directly: the tracker may not have resolved by the
 /// feed's first build, and an account switch replaces both. The gate is the
 /// one stable object in between. The provider graph keeps the tracker and
-/// guard current through `ref.listen` — the way `videoEventServiceProvider`
-/// reattaches the tracker — so a bound method captured once in
-/// `BlocProvider.create` reads live state on every call and never touches
-/// the launching widget's `ref` after that screen is gone (#9341).
+/// guard current through `ref.listen` — the way
+/// `videoVisibilityPolicyProvider` reattaches the tracker — so a bound method
+/// captured once in `BlocProvider.create` reads live state on every call and
+/// never touches the launching widget's `ref` after that screen is gone
+/// (#9341).
 ///
 /// While a dependency has not resolved, or when its initialization failed,
 /// the gate answers conservatively: nothing is filtered and nothing is pruned.

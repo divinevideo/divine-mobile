@@ -18,6 +18,7 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/profile/profile_video_feed_view.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../../helpers/stub_video_visibility.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -118,10 +119,7 @@ void main() {
       when(
         () => videoEventService.authorVideos(any()),
       ).thenReturn(const <VideoEvent>[]);
-      when(
-        () => videoEventService.filterVideoList(any(), includeFeedShape: false),
-      ).thenAnswer((i) => i.positionalArguments.first as List<VideoEvent>);
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
+      stubVideoVisibility(videosRepository);
       when(
         () => videoEventService.isVideoEventKnownDeleted(any()),
       ).thenReturn(false);

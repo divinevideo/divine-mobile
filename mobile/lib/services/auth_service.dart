@@ -741,12 +741,17 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         return;
       }
 
+      // The load above waits for a refresh already running, so it can return
+      // the session that refresh just stored; another would spend its token.
+      //
       // The shared refresh future is internally bounded by
       // [_oauthRefreshTimeout] (see [OAuthSessionCoordinator]), so this await
       // cannot block startup indefinitely.
-      final refreshed = await _oauthCoordinator.refreshSession(
-        expectedOwnerPubkey: expectedOwnerPubkey ?? session?.userPubkey,
-      );
+      final refreshed = storedSession != null && storedSession.hasRpcAccess
+          ? storedSession
+          : await _oauthCoordinator.refreshSession(
+              expectedOwnerPubkey: expectedOwnerPubkey ?? session?.userPubkey,
+            );
 
       if (!upgradeContextStillCurrent()) {
         Log.warning(

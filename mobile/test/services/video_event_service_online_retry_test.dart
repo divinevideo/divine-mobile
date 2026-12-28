@@ -13,6 +13,8 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -98,6 +100,7 @@ void main() {
       service = VideoEventService(
         mockNostrService,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
         performanceMonitor: mockPerformanceMonitor,
         connectionService: connectionService,
       );

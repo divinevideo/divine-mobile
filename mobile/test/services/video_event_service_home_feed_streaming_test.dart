@@ -10,6 +10,8 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -35,6 +37,7 @@ void main() {
       service = VideoEventService(
         mockNostrService,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
       );
     });
 

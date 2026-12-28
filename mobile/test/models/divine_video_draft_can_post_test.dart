@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/draft_summary.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 DivineVideoClip _createTestClip([String id = 'clip_1']) => DivineVideoClip(
@@ -35,6 +36,33 @@ DivineVideoDraft _draft({
 void main() {
   group(DivineVideoDraft, () {
     group('canPost', () {
+      test(
+        'a local-only recording and its duplicate stay off all delivery paths',
+        () {
+          final stored = _draft().toJson()..['publishStatus'] = 'localOnly';
+          final restored = DivineVideoDraft.fromJson(stored, '/tmp');
+          for (final kept in [
+            restored,
+            restored.copyWith(title: 'Updated'),
+            restored.duplicate(),
+          ]) {
+            expect(kept.toJson()['publishStatus'], 'localOnly');
+            expect(kept.canPost, isFalse);
+            expect(kept.hasBeenEdited, isTrue);
+            final summary = DraftSummary.fromDraft(kept);
+            expect(summary.canPost, isFalse);
+            expect(summary.canAddToSeries, isFalse);
+          }
+        },
+      );
+
+      test('old recordings still default to a regular draft', () {
+        final stored = _draft().toJson()..remove('publishStatus');
+        final restored = DivineVideoDraft.fromJson(stored, '/tmp');
+        expect(restored.publishStatus, PublishStatus.draft);
+        expect(restored.canPost, isTrue);
+      });
+
       test(
         'successful-video recovery is never offered as another video post',
         () {

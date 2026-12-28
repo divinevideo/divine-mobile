@@ -30,7 +30,7 @@ void main() {
       expect(video.isVerifiedWeb, isFalse);
       expect(video.hasBasicProof, isFalse);
       expect(video.hasProofMode, isTrue);
-      expect(video.shouldShowProofModeBadge, isTrue);
+      expect(video.shouldShowProofModeBadge, isFalse);
     });
 
     test('detects verified_web level correctly', () {
@@ -51,7 +51,7 @@ void main() {
       expect(video.isVerifiedWeb, isTrue);
       expect(video.hasBasicProof, isFalse);
       expect(video.hasProofMode, isTrue);
-      expect(video.shouldShowProofModeBadge, isTrue);
+      expect(video.shouldShowProofModeBadge, isFalse);
     });
 
     test('detects basic_proof level correctly', () {
@@ -72,7 +72,7 @@ void main() {
       expect(video.isVerifiedWeb, isFalse);
       expect(video.hasBasicProof, isTrue);
       expect(video.hasProofMode, isTrue);
-      expect(video.shouldShowProofModeBadge, isTrue);
+      expect(video.shouldShowProofModeBadge, isFalse);
     });
 
     test('detects unverified when no proof tags present', () {
@@ -331,9 +331,9 @@ void main() {
         tagged: false,
         bare: false,
       ),
-      (name: 'present', summary: answer('present'), tagged: true, bare: false),
-      (name: 'unknown', summary: answer('unknown'), tagged: true, bare: false),
-      (name: 'no answer', summary: null, tagged: true, bare: false),
+      (name: 'present', summary: answer('present'), tagged: false, bare: false),
+      (name: 'unknown', summary: answer('unknown'), tagged: false, bare: false),
+      (name: 'no answer', summary: null, tagged: false, bare: false),
     ];
 
     for (final (:name, :summary, tagged: withTags, bare: withoutTags)
@@ -467,6 +467,11 @@ void main() {
     test('hides the ProofMode badge on verified archive Vines', () {
       final video = VideoEvent(
         id: 'combo1',
+        proofSummary: const ProofVerificationSummary(
+          status: 'verified',
+          level: 'verified_mobile',
+          version: 1,
+        ),
         pubkey: 'pubkey1',
         createdAt: DateTime.now().millisecondsSinceEpoch,
         content: 'verified original vine',
@@ -486,6 +491,11 @@ void main() {
       () {
         final video = VideoEvent(
           id: 'combo1b',
+          proofSummary: const ProofVerificationSummary(
+            status: 'verified',
+            level: 'verified_mobile',
+            version: 1,
+          ),
           pubkey: 'pubkey1',
           createdAt: DateTime.now().millisecondsSinceEpoch,
           content: 'self-tagged upload with proof',
@@ -506,6 +516,11 @@ void main() {
       () {
         final video = VideoEvent(
           id: 'combo1c',
+          proofSummary: const ProofVerificationSummary(
+            status: 'verified',
+            level: 'verified_mobile',
+            version: 1,
+          ),
           pubkey: 'pubkey1',
           createdAt: DateTime.now().millisecondsSinceEpoch,
           content: 'tagged Vine the archive could not check',
@@ -524,6 +539,11 @@ void main() {
     test('shows only ProofMode badge for new verified videos', () {
       final video = VideoEvent(
         id: 'combo2',
+        proofSummary: const ProofVerificationSummary(
+          status: 'verified',
+          level: 'verified_web',
+          version: 1,
+        ),
         pubkey: 'pubkey2',
         createdAt: DateTime.now().millisecondsSinceEpoch,
         content: 'new verified vine',

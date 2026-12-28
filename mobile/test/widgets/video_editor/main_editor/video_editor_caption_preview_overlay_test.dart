@@ -14,6 +14,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/widgets/caption_pill.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_caption_preview_overlay.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -72,52 +73,63 @@ void main() {
       liveTrack.dispose();
     });
 
-    Widget buildWidget({Size? previewSize, double textScale = 1}) =>
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(textScale)),
-            child: child!,
-          ),
-          home: VideoEditorScope(
-            editorKey: GlobalKey<ProImageEditorState>(),
-            removeAreaKey: GlobalKey(),
-            originalClipAspectRatio: 9 / 16,
-            bodySizeNotifier: ValueNotifier(const Size(400, 600)),
-            zoomMatrixNotifier: ValueNotifier(Matrix4.identity()),
-            playTimeNotifier: playTime,
-            playheadAdvancingNotifier: ValueNotifier<bool>(false),
-            liveCaptionTrackNotifier: liveTrack,
-            fromLibrary: false,
-            onOpenCamera: () {},
-            onOpenClipsEditor: () {},
-            onAddStickers: () {},
-            onOpenMusicLibrary: () {},
-            onOpenVoiceOver: () {},
-            onOpenCaptions: () {},
-            onOpenEffects: () {},
-            onAddEditTextLayer: ([layer]) async => null,
-            child: MultiBlocProvider(
-              providers: [
-                BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
-                BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
-              ],
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox.fromSize(
-                  size: previewSize,
-                  child: const Stack(
-                    fit: StackFit.expand,
-                    children: [VideoEditorCaptionPreviewOverlay()],
-                  ),
-                ),
+    Widget buildWidget({
+      Size? previewSize,
+      double textScale = 1,
+      double? canvasInset,
+    }) => MaterialApp(
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: VideoEditorScope(
+        editorKey: GlobalKey<ProImageEditorState>(),
+        removeAreaKey: GlobalKey(),
+        originalClipAspectRatio: 9 / 16,
+        bodySizeNotifier: ValueNotifier(const Size(400, 600)),
+        zoomMatrixNotifier: ValueNotifier(Matrix4.identity()),
+        playTimeNotifier: playTime,
+        playheadAdvancingNotifier: ValueNotifier<bool>(false),
+        liveCaptionTrackNotifier: liveTrack,
+        fromLibrary: false,
+        onOpenCamera: () {},
+        onOpenClipsEditor: () {},
+        onAddStickers: () {},
+        onOpenMusicLibrary: () {},
+        onOpenVoiceOver: () {},
+        onOpenCaptions: () {},
+        onOpenEffects: () {},
+        onAddEditTextLayer: ([layer]) async => null,
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
+            BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
+          ],
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox.fromSize(
+              size: previewSize,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (canvasInset == null)
+                    const VideoEditorCaptionPreviewOverlay()
+                  else
+                    VideoEditorCanvasInset(
+                      top: canvasInset,
+                      child: const VideoEditorCaptionPreviewOverlay(),
+                    ),
+                ],
               ),
             ),
           ),
-        );
+        ),
+      ),
+    );
 
     group('renders', () {
       // The preview above the timeline is about this short on an iPhone SE
@@ -161,6 +173,28 @@ void main() {
         final pill = tester.getRect(find.byType(CaptionPill));
         expect(pill.left, greaterThanOrEqualTo(video.left));
         expect(pill.right, lessThanOrEqualTo(video.right));
+      });
+
+      testWidgets('keeps the cue on a video that reaches up behind the status '
+          'bar', (tester) async {
+        const statusBar = 40.0;
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(800, 600);
+        tester.view.viewPadding = const FakeViewPadding(top: statusBar);
+        addTearDown(tester.view.reset);
+        const previewSize = Size(270, 600);
+        await tester.pumpWidget(buildWidget(previewSize: previewSize));
+        final belowStatusBar = tester.getRect(find.byType(CaptionPill));
+
+        await tester.pumpWidget(
+          buildWidget(previewSize: previewSize, canvasInset: 0),
+        );
+
+        // The video, centered in the canvas, moved up by half the inset.
+        expect(
+          tester.getRect(find.byType(CaptionPill)),
+          rectMoreOrLessEquals(belowStatusBar.translate(0, -statusBar / 2)),
+        );
       });
 
       testWidgets('the cue active at the play time', (tester) async {

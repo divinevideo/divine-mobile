@@ -5,6 +5,8 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
@@ -44,7 +46,9 @@ void main() {
       repository = VideosRepository(
         nostrClient: nostrClient,
         funnelcakeApiClient: apiClient,
-        blockFilter: (pubkey) => pubkey == _id(9999),
+        visibilityPolicy: testVisibilityPolicy(
+          blocks: (pubkey) => pubkey == _id(9999),
+        ),
       );
     });
 

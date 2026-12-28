@@ -4,12 +4,14 @@
 
 import 'dart:async';
 
+import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/safety_settings/safety_settings_state.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
@@ -45,6 +47,7 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     required ModerationLabelService moderationLabelService,
     required FollowRepository followRepository,
     required ContentBlocklistRepository contentBlocklistRepository,
+    BadgeClaimantRules? claimantRules,
     bool isAdultContentLocked = false,
     DmVideoBlurPreferenceService? dmVideoBlurPreferenceService,
   }) : _isAdultContentLocked = isAdultContentLocked,
@@ -55,6 +58,7 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
        _provenanceFilterService = provenanceFilterService,
        _moderationLabelService = moderationLabelService,
        _followRepository = followRepository,
+       _claimantRules = claimantRules,
        _contentBlocklistRepository = contentBlocklistRepository,
        _dmVideoBlurPreferenceService = dmVideoBlurPreferenceService,
        super(const SafetySettingsState()) {
@@ -82,6 +86,7 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
   final VideoProvenanceFilterService _provenanceFilterService;
   final ModerationLabelService _moderationLabelService;
   final FollowRepository _followRepository;
+  final BadgeClaimantRules? _claimantRules;
   final ContentBlocklistRepository _contentBlocklistRepository;
   final bool _isAdultContentLocked;
 
@@ -119,6 +124,7 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
         showVerifiedOnly: _provenanceFilterService.showVerifiedOnly,
         blurDmVideoPreviews:
             _dmVideoBlurPreferenceService?.blurVideoPreviews ?? false,
+        badgeRules: _claimantRules?.enabled,
         customLabelers: _moderationLabelService.customLabelers,
         blockedUsers: _contentBlocklistRepository.runtimeBlockedUsers,
       ),
@@ -304,6 +310,21 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     emitIfOpen(
       state.copyWith(customLabelers: _moderationLabelService.customLabelers),
     );
+  }
+
+  /// Stops blocking later claimants of [badge] and returns whether that was
+  /// saved. The accounts blocked so far stay in the ordinary list.
+  Future<bool> stopBadgeRule(BadgeCoordinate badge) async {
+    final rules = _claimantRules;
+    if (rules == null || isClosed) return false;
+    try {
+      await rules.stop(badge);
+      emitIfOpen(state.copyWith(badgeRules: rules.enabled));
+      return true;
+    } on Object catch (error, stack) {
+      addError(error, stack);
+      return false;
+    }
   }
 
   /// Unblocks [pubkey] and returns whether the updated mute list was sent to

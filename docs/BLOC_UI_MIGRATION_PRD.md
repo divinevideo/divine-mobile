@@ -179,7 +179,7 @@ Tracking issue: **#3339**.
 | `relayStatisticsBridgeProvider` | Records relay connection events for analytics | Remove when relay management moves to a dedicated cubit/service |
 | `relaySetChangeBridgeProvider` | Refreshes feeds when the relay set changes | Remove when feed refresh is driven by a relay event stream in a cubit |
 | `notificationPreferencesDirtySyncBridgeProvider` | Syncs notification preferences on auth change | Remove when `NotificationPreferencesCubit` owns this lifecycle |
-| `blocklistSyncBridgeProvider` | Syncs block/mute list after login | Remove when `BlocklistCubit` owns post-login sync |
+| `blocklistSyncBridgeProvider` | Syncs block/mute list after login, then checks badges with automatic blocking for new claimants | Remove when `BlocklistCubit` owns post-login sync |
 
 ## Migration Model
 ### Principles

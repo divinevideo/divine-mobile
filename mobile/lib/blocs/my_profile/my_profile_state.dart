@@ -32,6 +32,7 @@ final class MyProfileLoading extends MyProfileState {
     this.extractedUsername,
     this.externalNip05,
     this.verifiedClaims = const [],
+    this.isConfirmed = false,
   });
 
   /// Cached profile to display while loading fresh data.
@@ -50,12 +51,16 @@ final class MyProfileLoading extends MyProfileState {
   /// verifier revalidates.
   final List<IdentityClaim> verifiedClaims;
 
+  /// Whether this profile holds Divine Confirmation and verified links.
+  final bool isConfirmed;
+
   @override
   List<Object?> get props => [
     profile,
     extractedUsername,
     externalNip05,
     verifiedClaims,
+    isConfirmed,
   ];
 }
 
@@ -67,6 +72,7 @@ final class MyProfileLoaded extends MyProfileState {
     this.extractedUsername,
     this.externalNip05,
     this.verifiedClaims = const [],
+    this.isConfirmed = false,
   });
 
   /// The loaded user profile.
@@ -94,15 +100,22 @@ final class MyProfileLoaded extends MyProfileState {
   /// removal.
   final List<IdentityClaim> verifiedClaims;
 
+  /// Whether this profile holds Divine Confirmation (standalone or Supporter)
+  /// backed by at least one verified external link.
+  final bool isConfirmed;
+
   /// Returns a copy of this state with the given fields replaced.
-  MyProfileLoaded copyWith({List<IdentityClaim>? verifiedClaims}) =>
-      MyProfileLoaded(
-        profile: profile,
-        isFresh: isFresh,
-        extractedUsername: extractedUsername,
-        externalNip05: externalNip05,
-        verifiedClaims: verifiedClaims ?? this.verifiedClaims,
-      );
+  MyProfileLoaded copyWith({
+    List<IdentityClaim>? verifiedClaims,
+    bool? isConfirmed,
+  }) => MyProfileLoaded(
+    profile: profile,
+    isFresh: isFresh,
+    extractedUsername: extractedUsername,
+    externalNip05: externalNip05,
+    verifiedClaims: verifiedClaims ?? this.verifiedClaims,
+    isConfirmed: isConfirmed ?? this.isConfirmed,
+  );
 
   @override
   List<Object?> get props => [
@@ -111,6 +124,7 @@ final class MyProfileLoaded extends MyProfileState {
     extractedUsername,
     externalNip05,
     verifiedClaims,
+    isConfirmed,
   ];
 }
 
@@ -125,6 +139,7 @@ final class MyProfileUpdated extends MyProfileState {
     this.extractedUsername,
     this.externalNip05,
     this.verifiedClaims = const [],
+    this.isConfirmed = false,
   });
 
   /// The current user profile from the local database.
@@ -139,14 +154,21 @@ final class MyProfileUpdated extends MyProfileState {
   /// Verifier-confirmed NIP-39 identity claims for this profile.
   final List<IdentityClaim> verifiedClaims;
 
+  /// Whether this profile holds Divine Confirmation (standalone or Supporter)
+  /// backed by at least one verified external link.
+  final bool isConfirmed;
+
   /// Returns a copy of this state with the given fields replaced.
-  MyProfileUpdated copyWith({List<IdentityClaim>? verifiedClaims}) =>
-      MyProfileUpdated(
-        profile: profile,
-        extractedUsername: extractedUsername,
-        externalNip05: externalNip05,
-        verifiedClaims: verifiedClaims ?? this.verifiedClaims,
-      );
+  MyProfileUpdated copyWith({
+    List<IdentityClaim>? verifiedClaims,
+    bool? isConfirmed,
+  }) => MyProfileUpdated(
+    profile: profile,
+    extractedUsername: extractedUsername,
+    externalNip05: externalNip05,
+    verifiedClaims: verifiedClaims ?? this.verifiedClaims,
+    isConfirmed: isConfirmed ?? this.isConfirmed,
+  );
 
   @override
   List<Object?> get props => [
@@ -154,6 +176,7 @@ final class MyProfileUpdated extends MyProfileState {
     extractedUsername,
     externalNip05,
     verifiedClaims,
+    isConfirmed,
   ];
 }
 

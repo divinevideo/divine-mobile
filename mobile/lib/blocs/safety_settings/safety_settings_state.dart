@@ -1,6 +1,7 @@
 // ABOUTME: State for SafetySettingsCubit — toggle prefs + reactive blocklist
 // ABOUTME: and labeler lists for the safety settings moderation hub.
 
+import 'package:badge_repository/badge_repository.dart';
 import 'package:equatable/equatable.dart';
 
 /// Load lifecycle of the safety settings screen.
@@ -12,7 +13,8 @@ enum SafetySettingsStatus { loading, ready }
 /// [isPeopleIFollowEnabled], [showDivineHostedOnly], [showVerifiedOnly],
 /// [blurDmVideoPreviews]) plus two reactive lists
 /// ([customLabelers], [blockedUsers]) that the cubit refreshes from streams
-/// and after every mutation (label add/remove, block/unblock). The previous
+/// and after every mutation (label add/remove, block/unblock), and
+/// [badgeRules], which it reads on load and after removing one. The previous
 /// `_buildBlockedUsersSection` `ref.watch(blocklistVersionProvider)` rebuild
 /// hook is replaced by a `stateStream` subscription on
 /// `ContentBlocklistRepository` so the UI no longer needs to read the
@@ -30,6 +32,7 @@ class SafetySettingsState extends Equatable {
     this.showVerifiedOnly = false,
     this.blurDmVideoPreviews = false,
     this.customLabelers = const <String>{},
+    this.badgeRules = const <BadgeCoordinate>{},
     this.blockedUsers = const <String>{},
   });
 
@@ -54,7 +57,8 @@ class SafetySettingsState extends Equatable {
   final bool isPeopleIFollowEnabled;
   final bool showDivineHostedOnly;
 
-  /// Whether to hide videos with no capture chain (archive exempt).
+  /// Whether to hide videos the backend has not verified as human-made,
+  /// including ones it has not checked yet (archive exempt).
   final bool showVerifiedOnly;
 
   /// Whether video DM previews from trusted senders stay blurred until the
@@ -68,6 +72,9 @@ class SafetySettingsState extends Equatable {
   /// (from `ContentBlocklistRepository.runtimeBlockedUsers`).
   final Set<String> blockedUsers;
 
+  /// Badges this device checks for new claimants.
+  final Set<BadgeCoordinate> badgeRules;
+
   SafetySettingsState copyWith({
     SafetySettingsStatus? status,
     bool? isAgeVerified,
@@ -80,6 +87,7 @@ class SafetySettingsState extends Equatable {
     bool? showVerifiedOnly,
     bool? blurDmVideoPreviews,
     Set<String>? customLabelers,
+    Set<BadgeCoordinate>? badgeRules,
     Set<String>? blockedUsers,
   }) {
     return SafetySettingsState(
@@ -98,6 +106,7 @@ class SafetySettingsState extends Equatable {
       showVerifiedOnly: showVerifiedOnly ?? this.showVerifiedOnly,
       blurDmVideoPreviews: blurDmVideoPreviews ?? this.blurDmVideoPreviews,
       customLabelers: customLabelers ?? this.customLabelers,
+      badgeRules: badgeRules ?? this.badgeRules,
       blockedUsers: blockedUsers ?? this.blockedUsers,
     );
   }
@@ -115,6 +124,7 @@ class SafetySettingsState extends Equatable {
     showVerifiedOnly,
     blurDmVideoPreviews,
     customLabelers,
+    badgeRules,
     blockedUsers,
   ];
 }

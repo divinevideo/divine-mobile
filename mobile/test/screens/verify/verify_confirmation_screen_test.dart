@@ -33,7 +33,7 @@ const _product = SupporterTier(
 class _FakeValidator extends Fake implements EntitlementValidator {
   List<SupporterTier> products = const [_product];
   int fetchCalls = 0;
-  final lifecycle = StreamController<EntitlementLifecycle>.broadcast();
+  final lifecycle = StreamController<EntitlementLifecycleChange>.broadcast();
 
   @override
   Future<List<SupporterTier>> fetchConfirmationProducts() async {
@@ -42,7 +42,7 @@ class _FakeValidator extends Fake implements EntitlementValidator {
   }
 
   @override
-  Stream<EntitlementLifecycle> get lifecycleChanges => lifecycle.stream;
+  Stream<EntitlementLifecycleChange> get lifecycleChanges => lifecycle.stream;
 }
 
 class _FakeRepository extends Fake implements SupporterRepository {
@@ -51,9 +51,20 @@ class _FakeRepository extends Fake implements SupporterRepository {
 
   final changesController = StreamController<SupporterEntitlement>.broadcast();
   final settledController = StreamController<SupporterEntitlement>.broadcast();
+  final restoredController = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get claimedRestores => restoredController.stream;
   Completer<SupporterEntitlement>? purchaseCompleter;
   Object? purchaseError;
   SupporterEntitlement purchaseResult = SupporterEntitlement.inactive;
+  bool unfinishedPurchase = false;
+
+  @override
+  bool hasUnfinishedPurchase(Set<String> productIds) => unfinishedPurchase;
+
+  @override
+  bool hasClaimInFlight(String productId) => false;
 
   @override
   Stream<SupporterEntitlement> get changes => changesController.stream;
@@ -65,7 +76,12 @@ class _FakeRepository extends Fake implements SupporterRepository {
   Future<SupporterEntitlement> purchase(
     String productId, {
     SupporterTier? quotedTier,
+    bool Function()? canOpenStore,
   }) async {
+    if (purchaseResult.isSupporter) return purchaseResult;
+    if (canOpenStore != null && !canOpenStore()) {
+      throw const PurchaseFailedException('cancelled', 'Never opened.');
+    }
     if (purchaseError != null) throw purchaseError!;
     return purchaseCompleter?.future ?? purchaseResult;
   }
@@ -77,6 +93,7 @@ class _FakeRepository extends Fake implements SupporterRepository {
   Future<void> closeStreams() async {
     await changesController.close();
     await settledController.close();
+    await restoredController.close();
     await validator.lifecycle.close();
   }
 }
@@ -174,6 +191,10 @@ void main() {
         expect(find.text(l10n.verifyConfirmationHeroBody), findsOneWidget);
         expect(find.text(l10n.verifyConfirmationIncludedTitle), findsOneWidget);
         expect(
+          find.text(l10n.verifyConfirmationIncludedCheckmark),
+          findsOneWidget,
+        );
+        expect(
           find.text(l10n.verifyConfirmationIncludedSignIn),
           findsOneWidget,
         );
@@ -214,6 +235,36 @@ void main() {
         expect(find.byType(SubscriptionTerms), findsNothing);
         // The pitch still renders; only the offer is gated.
         expect(inBody(l10n.verifyConfirmationTitle), findsOneWidget);
+      });
+
+      for (final (name, products) in [
+        ('beside the offer', const [_product]),
+        ('without a product to sell', const <SupporterTier>[]),
+      ]) {
+        testWidgets('a pointer to restore for an unfinished purchase, '
+            '$name', (tester) async {
+          repository
+            ..unfinishedPurchase = true
+            ..validator.products = products;
+
+          await pumpPage(tester);
+
+          expect(
+            find.text(l10n.verifyConfirmationUnfinishedPurchase),
+            findsOneWidget,
+          );
+        });
+      }
+
+      testWidgets('no pointer to restore without an unfinished purchase', (
+        tester,
+      ) async {
+        await pumpPage(tester);
+
+        expect(
+          find.text(l10n.verifyConfirmationUnfinishedPurchase),
+          findsNothing,
+        );
       });
 
       testWidgets('the store note on a build no store can bill [P1]', (
@@ -267,7 +318,10 @@ void main() {
         await tester.tap(find.text(buyLabel));
         await tester.pump();
 
-        repository.validator.lifecycle.add(EntitlementLifecycle.pending);
+        repository.validator.lifecycle.add((
+          lifecycle: EntitlementLifecycle.pending,
+          productId: _product.productId,
+        ));
         await tester.pump();
 
         expect(find.text(l10n.supporterPurchasePending), findsOneWidget);
@@ -304,6 +358,30 @@ void main() {
 
         expect(find.text(l10n.supporterPreparingCheckout), findsOneWidget);
         expect(find.text(l10n.verifyConfirmationAlreadyHave), findsNothing);
+      });
+
+      testWidgets('restoring Confirmation refreshes the open profile', (
+        tester,
+      ) async {
+        await pumpPage(tester);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VerifyConfirmationPage)),
+          listen: false,
+        );
+        final profile = container.listen(
+          ownConfirmationAccessProvider,
+          (_, _) {},
+        );
+        addTearDown(profile.close);
+        await tester.pumpAndSettle();
+        expect(profile.read().value, ConfirmationAccess.hasNot);
+
+        access = ConfirmationAccess.has;
+        await tester.tap(find.text(l10n.supporterRestorePurchases));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.verifyConfirmationAlreadyHave), findsOneWidget);
+        expect(profile.read().value, ConfirmationAccess.has);
       });
 
       testWidgets('a purchase the verifier confirms goes back to the screen '
@@ -362,6 +440,30 @@ void main() {
         expect(find.widgetWithText(DivineButton, l10n.commonBack), findsOne);
       });
 
+      testWidgets('checking again on a received purchase goes back once the '
+          'verifier confirms it', (tester) async {
+        await pushPage(tester);
+        await tester.tap(find.text(buyLabel));
+        await tester.pump();
+        await tester.pump();
+        repository.settledController.add(SupporterEntitlement.inactive);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.profileSetupCheckAgain));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.verifyConfirmationReceivedNotActive),
+          findsOneWidget,
+        );
+
+        checkedAccess = ConfirmationAccess.has;
+        await tester.tap(find.text(l10n.profileSetupCheckAgain));
+        await tester.pumpAndSettle();
+
+        expect(find.text('offering screen'), findsOneWidget);
+        expect(find.text(l10n.verifyConfirmationPurchased), findsOneWidget);
+      });
+
       testWidgets('buying when Confirmation turns out to be held says so', (
         tester,
       ) async {
@@ -417,7 +519,10 @@ void main() {
         expect(find.text(l10n.supporterErrorPurchaseFailed), findsOneWidget);
         expect(button(tester, buyLabel).onPressed, isNotNull);
 
-        await tester.tap(find.bySemanticsLabel(l10n.supporterDismissError));
+        final dismiss = find.bySemanticsLabel(l10n.supporterDismissError);
+        await tester.ensureVisible(dismiss);
+        await tester.pumpAndSettle();
+        await tester.tap(dismiss);
         await tester.pumpAndSettle();
         expect(find.text(l10n.supporterErrorPurchaseFailed), findsNothing);
       });
@@ -454,6 +559,19 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.text(message), findsOneWidget);
+          expect(find.text(buyLabel), findsNothing);
+          expect(
+            button(tester, l10n.supporterRestorePurchases).onPressed,
+            isNotNull,
+          );
+
+          await tester.tap(find.bySemanticsLabel(l10n.supporterDismissError));
+          await tester.pumpAndSettle();
+          expect(find.text(buyLabel), findsNothing);
+          expect(
+            find.text(l10n.verifyConfirmationUnfinishedPurchase),
+            findsOneWidget,
+          );
         });
       }
 

@@ -1,7 +1,7 @@
 # divine_camera
 
 Status: Current
-Validated against: `pubspec.yaml` and the native sources on 2026-10-28.
+Validated against: `pubspec.yaml` and the native sources on 2026-12-26.
 
 Purpose: Flutter camera plugin used by Divine for recording video on Android, iOS and macOS.
 
@@ -20,6 +20,23 @@ with Swift Package Manager. Platform differences sit behind `#if os(iOS)` /
 `#if os(macOS)`: the Mac has no `AVAudioSession`, no lens array, zoom or
 stabilization, no flash, and keeps its camera's landscape orientation instead
 of rotating frames to portrait.
+
+## Optional capabilities
+
+Not every camera can do these, so ask the camera state before offering one.
+None of them exist on macOS.
+
+| Capability | Dart API | Native side |
+|---|---|---|
+| Two cameras at once | `setDualCameraEnabled`, `VideoRecordingResult.secondary` | `AVCaptureMultiCamSession` on iOS, CameraX concurrent cameras on Android |
+| Slow motion at 60, 120 or 240 fps, saved at 30 fps without sound | `setSlowMotionFrameRate` | `SlowMotion.swift`; `SlowMotion.kt` and `HighSpeedCamera.kt` |
+| Exposure, focus and white balance, held or by hand | `setPictureSettings`, `CameraPictureCapabilities` | Manual temperature and tint on iOS only |
+| Low-light boost | `setLowLightBoostEnabled` | iOS devices that report it, and Android 15 phones with the low-light boost exposure mode; never with two cameras |
+| Choosing the microphone | `getAudioInputs`, `setAudioInput` | Without a choice, Android prefers an attached USB microphone (`AudioInputSource.kt`), and an iPhone records its built-in microphones in stereo with one camera (`StereoAudioInput.swift`) |
+| Level | `gravityUpdates` | `GravityStreamHandler` |
+| Watch remotes | `updateRemoteRecorderState`, `RemoteRecordTrigger.watchStart` / `watchStop` | `WatchRemoteLink.swift` and `WearRemoteLink.kt`; the protocol is in the [Wear OS README](../../android/wear/README.md) |
+
+## Android native tests
 
 Run Android native unit tests with JDK 17, as in `.github/workflows/divine_camera.yaml`.
 The current Mockito dependency cannot create mocks on JDK 21. Follow the

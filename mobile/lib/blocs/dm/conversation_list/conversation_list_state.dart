@@ -51,8 +51,8 @@ class ConversationNavigationTarget extends Equatable {
 /// pin staying reachable is the point of #7850.
 ///
 /// Once the viewer dismisses the row there is no pin either: the chat is in
-/// [ConversationListState.conversations], where the Dismissed filter lists it
-/// (#12038).
+/// [ConversationListState.conversations], where the Dismissed filter lists it.
+/// A restricted minor keeps the pin (#12038).
 class PinnedSupport extends Equatable {
   const PinnedSupport({
     required this.conversation,

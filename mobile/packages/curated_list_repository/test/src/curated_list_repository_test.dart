@@ -607,14 +607,14 @@ void main() {
         expect(repository.getOrderedVideoIds('unknown'), isEmpty);
       });
 
-      test('returns chronological order', () {
+      test('returns the video added last first by default', () {
         repository.setSubscribedLists([
           createList(id: 'list', videoEventIds: ['v1', 'v2', 'v3']),
         ]);
 
         expect(
           repository.getOrderedVideoIds('list'),
-          equals(['v1', 'v2', 'v3']),
+          equals(['v3', 'v2', 'v1']),
         );
       });
 

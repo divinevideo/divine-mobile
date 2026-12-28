@@ -30,16 +30,18 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
-import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
+
+import '../helpers/test_video_visibility_policy.dart';
 
 const _viewer =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -68,6 +70,12 @@ class _CommunityLabels extends Mock
 
 class _Video extends Fake implements VideoEvent {}
 
+/// This device looked for the media of [_event] and found it gone.
+class _MissingMedia extends Fake implements BrokenVideoTracker {
+  @override
+  bool isVideoBroken(String videoId) => videoId == _event;
+}
+
 class _AuthState extends CurrentAuthState {
   @override
   AuthState build() => AuthState.authenticated;
@@ -90,6 +98,7 @@ class _Fixture {
     bool squareOnly = false,
     bool verifiedOnly = false,
     bool archivedVine = false,
+    bool missing = false,
     String? hidden,
     String restThumbnail = _thumbnail,
     List<String>? relayLabels,
@@ -212,27 +221,25 @@ class _Fixture {
     ).thenAnswer(
       (_) async => (events: [relayVideo], timedOut: false, noRelays: false),
     );
-    final videoService =
-        VideoEventService(
-            client,
-            crashReporter: const SilentCrashReporter(),
-          )
-          ..setBlocklistRepository(blocks)
-          ..setDivineHostFilterService(fixture.host)
-          ..setProvenanceFilterService(provenance);
-    final nsfw = createNsfwFilter(fixture.content, viewerPubkey: () => _viewer);
+    final videoService = VideoEventService(
+      client,
+      crashReporter: const SilentCrashReporter(),
+      visibilityPolicy: const VideoVisibilityPolicy(),
+    );
     final videos = VideosRepository(
       nostrClient: client,
       localStorage: _Storage(),
-      blockFilter: blocks.shouldFilterFromFeeds,
-      deletedFilter: videoService.isVideoEventKnownDeleted,
-      removedVideoIds: videoService.removedVideoIds,
-      contentFilter: nsfw,
-      feedShapeFilter: aspect.shouldHideVideo,
-      warningLabelsResolver: createNsfwWarnLabels(
-        fixture.content,
+      visibilityPolicy: testVideoVisibilityPolicy(
+        blocklistRepository: blocks,
+        contentFilterService: fixture.content,
+        divineHostFilterService: fixture.host,
+        provenanceFilterService: provenance,
+        feedAspectRatioPreferenceService: aspect,
+        brokenVideoTracker: () => missing ? _MissingMedia() : null,
         viewerPubkey: () => _viewer,
       ),
+      deletedFilter: videoService.isVideoEventKnownDeleted,
+      removedVideoIds: videoService.removedVideoIds,
     );
     final row = CuratedList(
       id: 'dance',
@@ -584,17 +591,11 @@ void main() {
         () async {
           final fixture = await _Fixture.open(relay: relay, squareOnly: true);
           final video = fixture.stats.toVideoEvent();
+          final videos = fixture.container.read(videosRepositoryProvider);
+          expect(videos.applyContentPreferences([video]), isEmpty);
           expect(
-            fixture.container
-                .read(videosRepositoryProvider)
-                .applyContentPreferences([video]),
-            isEmpty,
-          );
-          expect(
-            fixture.container
-                .read(videoEventServiceProvider)
-                .shouldHideVideo(video),
-            isFalse,
+            videos.applyContentPreferences([video], includeFeedShape: false),
+            hasLength(1),
           );
           expect((await fixture.read()).single.thumbnailUrls, [_thumbnail]);
           final repository = fixture.container.read(
@@ -863,6 +864,25 @@ void main() {
         );
       },
     );
+
+    test('a reply kept in its thread may cover a list that holds it', () async {
+      final fixture = await _Fixture.open();
+      final reply = fixture.stats.toVideoEvent().copyWith(
+        rawTags: {'E': _event, 'e': _event},
+      );
+
+      final hides = fixture.container.read(curatedListThumbnailFilterProvider);
+
+      expect(hides(reply), isFalse);
+    });
+
+    test('a video this device found gone covers no list', () async {
+      final fixture = await _Fixture.open(missing: true);
+
+      final hides = fixture.container.read(curatedListThumbnailFilterProvider);
+
+      expect(hides(fixture.stats.toVideoEvent()), isTrue);
+    });
 
     test('a disposed repository cannot expose late previews', () async {
       final fixture = await _Fixture.open();

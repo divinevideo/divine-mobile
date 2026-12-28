@@ -10,6 +10,9 @@ const _sqliteCorrupt = 11;
 /// SQLITE_NOTADB — the key cannot decrypt the file.
 const _sqliteNotADb = 26;
 
+/// SQLITE_FULL — a write ran out of space.
+const _sqliteFull = 13;
+
 /// The `SqliteException(<extendedResultCode>)` header that sqlite3 writes ahead
 /// of the message, the causing statement and its bound parameters.
 final _sqliteExceptionHeader = RegExp(r'SqliteException\((\d+)\)');
@@ -27,12 +30,32 @@ final _sqliteExceptionHeader = RegExp(r'SqliteException\((\d+)\)');
 /// and those carry user content: a Nostr event whose text quotes SQLite's
 /// corruption message must never convince us to salvage a healthy database.
 bool indicatesDatabaseCorruption(Object error) {
-  final header = error.toString().split('\n').first;
-  final extendedCode = int.tryParse(
-    _sqliteExceptionHeader.firstMatch(header)?.group(1) ?? '',
-  );
+  final extendedCode = _extendedResultCodeOf(error);
   if (extendedCode == null) return false;
   return _isCorruptionResultCode(extendedCode);
+}
+
+/// Whether [error] is a write that failed because the device has no storage
+/// left, including when drift wraps it after a failed transaction rollback.
+///
+/// Only SQLITE_FULL says so. SQLITE_CANTOPEN does not: a missing folder or a
+/// refused permission gives it too, and freeing space would not help.
+///
+/// Classifies the header line only, for the reasons given on
+/// [indicatesDatabaseCorruption].
+bool indicatesFullStorage(Object error) {
+  if (error is CouldNotRollBackException) {
+    return indicatesFullStorage(error.cause);
+  }
+  final extendedCode = _extendedResultCodeOf(error);
+  return extendedCode != null && extendedCode & 0xFF == _sqliteFull;
+}
+
+int? _extendedResultCodeOf(Object error) {
+  final header = error.toString().split('\n').first;
+  return int.tryParse(
+    _sqliteExceptionHeader.firstMatch(header)?.group(1) ?? '',
+  );
 }
 
 /// Whether [error] represents on-disk corruption, including when drift wraps

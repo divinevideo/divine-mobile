@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:openvine/models/caption_mention.dart';
 
 /// The result of inserting a picked mention into a text field.
@@ -15,14 +16,22 @@ typedef MentionInsertion = ({
   int end,
 });
 
+// Caret offsets are UTF-16 code units. When one bisects a character, neither
+// the query prefix nor the suffix kept after a pick is safe to cut there.
+bool _isCharacterBoundary(String text, int cursor) =>
+    cursor >= 0 &&
+    cursor <= text.length &&
+    (cursor == text.length || CharacterRange.at(text, cursor).isEmpty);
+
 /// The mention being typed immediately before [cursor], without the `@`.
 ///
-/// Returns null when the caret is not inside a mention. A query is active from
-/// the nearest `@` before the caret up to the caret itself, and ends at the
-/// first space or newline — the same rule the comment composer has always
-/// used, so a token like `OG-AB` or `st.allison` stays one query.
+/// Returns null when the caret splits a character or is not inside a mention.
+/// A query is active from the nearest `@` before the caret up to the caret
+/// itself, and ends at the first space or newline — the same rule the comment
+/// composer has always used, so a token like `OG-AB` or `st.allison` stays one
+/// query.
 String? activeMentionQuery(String text, int cursor) {
-  if (cursor < 0 || cursor > text.length) return null;
+  if (!_isCharacterBoundary(text, cursor)) return null;
 
   final beforeCursor = text.substring(0, cursor);
   final atIndex = beforeCursor.lastIndexOf('@');
@@ -36,13 +45,14 @@ String? activeMentionQuery(String text, int cursor) {
 
 /// Replaces the mention being typed before [cursor] with `@display `.
 ///
-/// Returns null when there is no `@` before the caret to replace.
+/// Returns null when the caret splits a character or has no `@` before it to
+/// replace.
 MentionInsertion? applyMentionSelection({
   required String text,
   required int cursor,
   required String display,
 }) {
-  if (cursor < 0 || cursor > text.length) return null;
+  if (!_isCharacterBoundary(text, cursor)) return null;
 
   final beforeCursor = text.substring(0, cursor);
   final atIndex = beforeCursor.lastIndexOf('@');

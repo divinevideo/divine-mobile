@@ -8,6 +8,58 @@ part of 'video_clip_import_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Share and info sheets only need the published-video import operations.
+
+@ProviderFor(publishedClipRepository)
+final publishedClipRepositoryProvider = PublishedClipRepositoryProvider._();
+
+/// Share and info sheets only need the published-video import operations.
+
+final class PublishedClipRepositoryProvider
+    extends
+        $FunctionalProvider<
+          PublishedClipRepository,
+          PublishedClipRepository,
+          PublishedClipRepository
+        >
+    with $Provider<PublishedClipRepository> {
+  /// Share and info sheets only need the published-video import operations.
+  PublishedClipRepositoryProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'publishedClipRepositoryProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$publishedClipRepositoryHash();
+
+  @$internal
+  @override
+  $ProviderElement<PublishedClipRepository> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  PublishedClipRepository create(Ref ref) {
+    return publishedClipRepository(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PublishedClipRepository value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PublishedClipRepository>(value),
+    );
+  }
+}
+
+String _$publishedClipRepositoryHash() =>
+    r'674a75a2f4d2797cb78c27f72c9578c8ff3c3b31';
 
 @ProviderFor(videoClipImportService)
 final videoClipImportServiceProvider = VideoClipImportServiceProvider._();

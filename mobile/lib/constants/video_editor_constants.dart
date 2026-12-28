@@ -206,6 +206,16 @@ class VideoEditorConstants {
   /// rather than to nothing.
   static const loopPulseScaleFrom = 0.8;
 
+  /// How large a zoom has a layer when first picked, where it is fully faded:
+  /// three times its size.
+  static const defaultZoomFrom = 3.0;
+
+  /// Bounds and snap step of the zoom size slider, in percent of the layer's
+  /// size. It starts above 100 %, as anything smaller is a scale.
+  static const minZoomPercent = 110;
+  static const maxZoomPercent = 500;
+  static const zoomStepPercent = 10;
+
   /// Bounds of the wiggle tilt slider, in whole degrees.
   static const minWiggleDegrees = 2;
   static const maxWiggleDegrees = 30;
@@ -927,7 +937,9 @@ class VideoEditorConstants {
   /// are inset behind a [SafeArea], so the status bar sits on the screen's own
   /// background rather than on content — light icons there would be invisible
   /// once that background goes light. The Android system navigation bar sits
-  /// under the screen's chrome for the same reason.
+  /// under the screen's chrome for the same reason. The editor's start view is
+  /// the exception on a short phone: its video lies under the status bar, whose
+  /// icons it keeps light.
   static SystemUiOverlayStyle uiOverlayStyleFor(VineThemeColors colors) {
     final isLight = colors.isLight;
     return SystemUiOverlayStyle(

@@ -30,6 +30,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/router/app_router.dart'
     show profileOwnerRedirectTarget;
 import 'package:openvine/router/widgets/other_profile_screen_router.dart';
@@ -38,6 +39,8 @@ import 'package:openvine/services/auth_service.dart' show AuthState;
 import 'package:openvine/services/official_accounts_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
+import 'package:openvine/widgets/profile/verified_account_chip.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:reposts_repository/reposts_repository.dart';
@@ -45,6 +48,7 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -174,10 +178,6 @@ void main() {
     when(
       repostsRepository.watchRepostedAddressableIds,
     ).thenAnswer((_) => const Stream<Set<String>>.empty());
-    when(
-      () => videosRepository.removedVideoIds,
-    ).thenAnswer((_) => const Stream<String>.empty());
-    when(() => videosRepository.isVideoKnownDeleted(any())).thenReturn(false);
 
     when(
       () => videoEventService.authorVideos(any()),
@@ -185,11 +185,7 @@ void main() {
     when(
       () => videoEventService.removedVideoIds,
     ).thenAnswer((_) => const Stream<String>.empty());
-    when(
-      () => videoEventService.filterVideoList(any(), includeFeedShape: false),
-    ).thenAnswer(
-      (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
-    );
+    stubVideoVisibility(videosRepository);
     when(
       () => videoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);
@@ -267,6 +263,7 @@ void main() {
     bool isVanished = false,
     UserProfile? sharedProfile,
     UserProfile? heldProfile,
+    MockSharedPreferences? preferences,
     Nip05VerificationStatus verificationStatus =
         Nip05VerificationStatus.verified,
   }) {
@@ -283,6 +280,7 @@ void main() {
       overrides: [
         ...getStandardTestOverrides(
           mockAuthService: authService,
+          mockSharedPreferences: preferences,
           mockProfileRepository: profileRepository,
           mockNostrService: nostrClient,
           nostrSession: const NostrSessionReadiness.identityKnown(
@@ -840,6 +838,85 @@ void main() {
       verifyNever(() => followRepository.follow(targetPubkey));
       verifyNever(() => followRepository.followWithResult(targetPubkey));
       verify(() => followRepository.unfollow(targetPubkey)).called(1);
+    });
+
+    testWidgets('shows a refused For You choice on the open More menu', (
+      tester,
+    ) async {
+      final preferences = createMockSharedPreferences();
+      when(
+        () => preferences.setStringList(
+          ForYouCreatorPreferences.storageKey(viewerPubkey),
+          any(),
+        ),
+      ).thenAnswer((_) async => false);
+      final container = createContainer(
+        StateProvider<bool>((ref) => false),
+        preferences: preferences,
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(buildSubject(container: container));
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.bySemanticsLabel(l10n.profileMoreTooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text(l10n.profileShowLessForYou));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // On the page under the menu it would be found too, but not be visible.
+      final message = find.text(l10n.commonSomethingWentWrong);
+      expect(message, findsOneWidget);
+      expect(ModalRoute.of(tester.element(message))!.isCurrent, isTrue);
+      // A screen reader must not hear the choice that was not saved.
+      expect(tester.takeAnnouncements(), isEmpty);
+    });
+
+    testWidgets('offers no For You choice about a deleted account', (
+      tester,
+    ) async {
+      final container = createContainer(
+        StateProvider<bool>((ref) => false),
+        isVanished: true,
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(buildSubject(container: container));
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.bySemanticsLabel(l10n.profileMoreTooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(MoreSheetMenu), findsOneWidget);
+      expect(find.text(l10n.profileShowLessForYou), findsNothing);
+    });
+
+    testWidgets('offers no For You choice about someone who blocked the '
+        'viewer', (tester) async {
+      when(() => blocklistRepository.currentState).thenReturn(
+        const ContentPolicyState(
+          currentUserPubkey: viewerPubkey,
+          mutedPubkeys: {},
+          blockedPubkeys: {},
+          pubkeysBlockingUs: {targetPubkey},
+          pubkeysMutingUs: {},
+        ),
+      );
+      final container = createContainer(StateProvider<bool>((ref) => false));
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(buildSubject(container: container));
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.bySemanticsLabel(l10n.profileMoreTooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(MoreSheetMenu), findsOneWidget);
+      expect(find.text(l10n.profileShowLessForYou), findsNothing);
     });
 
     testWidgets('reports pending sync for an unconfirmed profile unblock', (
@@ -1455,7 +1532,11 @@ void main() {
         // Profile A is displayed.
         expect(find.text('Alice Alpha'), findsOneWidget);
         expect(find.text('@alice'), findsWidgets);
-        expect(find.text('twitter/alice_claim'), findsWidgets);
+        final aliceChip = find.widgetWithText(
+          VerifiedAccountChip,
+          'alice_claim',
+        );
+        expect(aliceChip, findsWidgets);
         expect(find.textContaining('Alice bio text'), findsOneWidget);
         expect(
           find.byWidgetPredicate(
@@ -1474,7 +1555,7 @@ void main() {
         expect(find.text('Alice Alpha'), findsNothing);
         expect(find.textContaining('Alice bio text'), findsNothing);
         expect(find.text('@alice'), findsNothing);
-        expect(find.text('twitter/alice_claim'), findsNothing);
+        expect(aliceChip, findsNothing);
         expect(find.text('Bob Bravo'), findsNothing);
         expect(
           find.byWidgetPredicate(
@@ -1490,8 +1571,11 @@ void main() {
 
         expect(find.text('Bob Bravo'), findsOneWidget);
         expect(find.text('@bob'), findsWidgets);
-        expect(find.text('twitter/bob_claim'), findsWidgets);
-        expect(find.text('twitter/alice_claim'), findsNothing);
+        expect(
+          find.widgetWithText(VerifiedAccountChip, 'bob_claim'),
+          findsWidgets,
+        );
+        expect(aliceChip, findsNothing);
         expect(find.textContaining('Bob bio text'), findsOneWidget);
         expect(
           find.byWidgetPredicate(

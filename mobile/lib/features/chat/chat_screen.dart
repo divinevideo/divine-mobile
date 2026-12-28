@@ -16,7 +16,6 @@ import 'package:openvine/blocs/chat/chat_cubit.dart';
 import 'package:openvine/features/chat/chat_draft_cache.dart';
 import 'package:openvine/features/chat/chat_message_tile.dart';
 import 'package:openvine/features/chat/concord_reports_provider.dart';
-import 'package:openvine/features/chat/public_room_notice.dart';
 import 'package:openvine/l10n/content_filter_reason_localizations.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
@@ -302,7 +301,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen>
             constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               children: [
-                PublicRoomNotice(isTest: state.isTestCommunity),
                 if (state.loading) const DivineLinearProgressIndicator(),
                 if (state.loadFailed)
                   _LoadFailureNotice(

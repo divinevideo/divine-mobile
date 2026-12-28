@@ -1,0 +1,207 @@
+# Loading video effects from the backend
+
+**Status:** Proposed, not scheduled. Nothing in this plan is built yet. The code references describe `main` on 2026-12-26.
+
+## Goal
+
+Ship new color looks in the video editor without an app release, and without a new backend service. A signed catalog and the color tables sit as static files on `static.divine.video`, where the app already gets the animated stickers (#12145).
+
+- **Stage 1:** color looks. They are pure data, about 18 KB per look.
+- **Stage 2:** simple shader effects. They use the same catalog, but start only once the Apple question under [Risks](#risks) is settled.
+- **Stays in the app:** everything that needs earlier frames, several passes or its own logic.
+
+```mermaid
+flowchart LR
+  subgraph Publishing
+    A[New look: .cube file, names] --> B[Check: pull request, CI] --> C[Sign: account in Keycast] --> D[Upload: static.divine.video]
+  end
+  subgraph In the app
+    E[Open the effects picker] --> F[Load the catalog in the background] --> G{Valid?}
+    G -- yes --> H[Look can be picked, file stays on the device]
+    G -- no --> I[Previous catalog stays]
+  end
+  D --> F
+```
+
+## Scope
+
+Every effect the app has today stays in the app, including the 12 built-in looks.
+
+| Type | Examples | Loaded | Why |
+| --- | --- | --- | --- |
+| Color looks | Teal & Orange, Warm Film | Stage 1 | Pure data: one PNG color table |
+| Simple shaders | Fisheye, Ripple | Stage 2 | Android and iOS already compile the shader text on the device |
+| Effects that read earlier frames | Echo, Datamosh | No | Need extra video tracks and memory |
+| Effects with their own logic | Lightning, Countdown | No | Dart or native code works out the timing |
+
+User-made effects and the web editor are out of scope. Shorebird does not cover this either: patches carry Dart code only, no assets and no native code.
+
+## Format
+
+The catalog is one JSON file, and every color table is named after its SHA-256 hash. So a file never changes; a changed look gets a new file.
+
+```text
+static.divine.video/effects/v1/catalog.json
+static.divine.video/effects/v1/files/<sha256>.png
+```
+
+Catalog content, here with one look:
+
+```json
+{
+  "revision": 12,
+  "effects": [
+    {
+      "id": "divine.remoteLook.sunset",
+      "version": 1,
+      "kind": "lut33",
+      "state": "listed",
+      "name": { "en": "Sunset", "de": "Sonnenuntergang" },
+      "file": { "sha256": "<64 characters>", "bytes": 21302 }
+    }
+  ]
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `revision` | Goes up every time the catalog is published |
+| `effects` | List order is the order in the picker |
+| `id` | Never changes and is never reused. The prefix `divine.remoteLook.` tells the app that this is a look, even without the catalog |
+| `version` | Goes up when the look changes visually |
+| `kind` | Selects the renderer. The app skips a value it does not know, so no minimum app version is needed |
+| `state` | `listed`: in the picker. `retired`: only in existing drafts. `blocked`: no longer drawn anywhere |
+| `name` | English is required and fills in for a missing language |
+| `file` | If hash or size do not match, the app discards the file |
+
+The color table stays today's PNG of 1089 × 33 pixels. `mobile/tools/generate_looks.dart` already creates it from 33-point `.cube` files, as Resolve, Lightroom and Photoshop export them.
+
+Stage 2 adds `kind: "shader1"` with a GLSL and a Metal file, settings, a flash warning and a preview image. The preview has to be an image because Flutter loads shaders from the app's assets only. The number stands for the helper functions the app puts in front of the shader. If those change, the next kind is `shader2`.
+
+## Loading and caching
+
+The app asks for the catalog only when someone opens the effects picker, and keeps every color table it has loaded. App start is not affected.
+
+| What | When it loads | Where it is stored | How long |
+| --- | --- | --- | --- |
+| Catalog | When the picker opens, at most every 6 hours | `cache_sync`, shared by all accounts | Until a new valid catalog arrives |
+| Color table | When its tile becomes visible | Own folder in the app support directory, file name = hash | Permanently |
+| Preview image (stage 2) | When the tile becomes visible | Image cache | Can be deleted at any time |
+
+Keeping the tables works because they are small: today's 12 looks take 221 KB together, and 200 looks would be about 3.7 MB. So no draft has to own its files, as the 83 MB of animated stickers require.
+
+- **Display:** The picker shows the stored catalog at once and refreshes it in the background.
+- **Download:** The app loads into a temporary file, checks size and hash, and only then renames it.
+- **Offline without a catalog:** Only the built-in looks appear, with no error message.
+- **Color table fails to load:** The tile shows the unchanged picture, and a tap tries again.
+- **Memory:** One decoded table takes 575 KB on iOS and 144 KB on Android. The app keeps only the most recently used ones in memory, for example eight.
+
+## Drafts
+
+A draft stores the look's ID, version and hash, but no file path. The path changes with app updates on iOS, the hash never does.
+
+**Needed in stage 1:** Today the app skips an unknown effect without saying so (`videoEffectEntriesFromMeta`). As soon as someone changes the effects in that draft, the list is written back without it, and it is gone for good. The app has to keep such entries from stage 1 on, so that it does not lose stage 2 effects later.
+
+| Case | Behavior |
+| --- | --- |
+| Look is no longer in the picker (`retired`) | The draft stays as it is |
+| Look has a new version | The draft keeps the old one until someone picks the look again |
+| File is missing on the device | The app downloads it again by its hash |
+| File is missing and there is no network | The preview plays without the look and says so. Export asks: try again, or export without the look |
+| App does not know the effect | The entry stays saved, and the app points it out |
+| Look is blocked (`blocked`) | It is not drawn, and the app points it out |
+
+Animated stickers already ask this question at export (`AnimatedStickerRenderPrompt`). The same rules apply to saved effect styles and clips in the library.
+
+Published videos are not affected: the look is rendered into the video, and viewers need no file.
+
+Device sync already has a place for drafts (`SyncItemKind.draft`), but only syncs sounds today. Once it covers drafts, different app versions will meet the same draft more often.
+
+## Signature and checks
+
+The catalog is a signed Nostr event, and the hashes inside it cover every file as well. The app checks event ID and signature with code it already has in `nostr_sdk` (`Event.isValid` and `Event.isSigned`; both are needed).
+
+`catalog.json` holds an event of kind 30078 (NIP-78) with the `d` tag `divine:effects:v1`. The JSON from [Format](#format) is its `content`. It is a file on the server and does not need to be on any relay.
+
+The app accepts a catalog only if all three points hold. Otherwise it keeps the previous one and logs the reason.
+
+1. The public key is on the fixed list in the app.
+2. Event ID and signature are valid.
+3. The `revision` is not lower than the last accepted one.
+
+- **Key:** a separate account for this purpose only, managed in Keycast. No new signing service is needed.
+- **Backup key:** The app knows two public keys, one active and one in reserve. If we lose the active key, we go on publishing with the second. If it is stolen, only the next app release locks it out.
+- **Rolling back:** The old content is published again with a higher `revision`.
+- **Staging:** its own folder and its own key. Production builds reject the staging key.
+
+For color tables alone, HTTPS and the hash would be enough. We sign from the start anyway, because stage 2 loads shader text that runs on the device. That way, stolen write access to the bucket is not enough to replace it.
+
+## Backend needs
+
+We need a folder, a key and a script. There is no new service, no database and no API endpoint.
+
+| Part | What exists | What is missing |
+| --- | --- | --- |
+| Hosting | `static.divine.video`, used for the animated stickers today | Folders `effects/v1` and `effects/staging` |
+| Cache headers | Sticker files: one year, `immutable` | Same for color tables, only 5 minutes for `catalog.json` |
+| Write access | To be clarified | A token for the script, ideally for `effects/` only |
+| Signing | Keycast | An account for the effect catalog |
+| Script | `mobile/tools/generate_looks.dart` turns `.cube` into a PNG | Check, hash, sign, upload |
+
+How a new look goes live:
+
+1. A pull request adds the `.cube` file, the ID and the names.
+2. CI checks size, ID and names, and attaches sample images.
+3. After the merge, the script uploads the files first and then the signed catalog for staging. So the catalog never points to a file that is not there yet.
+4. Someone checks the look on Android and iOS and releases it to production by hand.
+
+Files are never deleted, because drafts refer to them. A new look costs each person one download of about 18 KB.
+
+## Building stage 1
+
+### Order
+
+1. Keep unknown effects in drafts and saved styles instead of dropping them. This is useful on its own and can ship first.
+2. Teach the app the prefix `divine.remoteLook.` and add one renderer per platform that draws any color table from a file.
+3. Add the catalog: download, checks, storage, and the tiles in the picker.
+4. Add the publish script, the staging folder and the staging key, and test one look end to end.
+5. Set up the production key and publish the first look.
+
+### Where to start in the code
+
+All paths are under `mobile/`.
+
+| Topic | Place | Note |
+| --- | --- | --- |
+| Effect types | `EditorEffectType` in `lib/models/video_editor/editor_video_effect.dart` | `byName` only knows the fixed `values` list. It has to accept the prefix without the catalog |
+| Render order | `customVideoEffectsInRenderOrder`, same file | Looks go last. This relies on the category, so the prefix must map to `EditorEffectCategory.looks` |
+| Export | `customVideoEffectsOnOutput`, called from `lib/services/video_editor/video_editor_render_service.dart` | Here the hash becomes a file path |
+| Preview | `customVideoEffectRenderParams`, called from `lib/widgets/video_editor/main_editor/video_editor_canvas.dart` | A second path to the renderer that needs the same step |
+| Renderer on iOS and macOS | `ios/Runner/LookVideoEffect.swift`, shared by both | Registered in each `AppDelegate.swift`. Reads its table from the Flutter assets today |
+| Renderer on Android | `LookVideoEffect.kt` in `android/app/src/main/kotlin/co/openvine/app/videoeffects/` | Registered in `MainActivity.kt`. Reads its table from the Flutter assets today |
+| Picker tile | `lib/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart` | `shaders/look.frag` already draws any table, so stage 1 needs no preview images |
+| Reading drafts | `videoEffectEntriesFromMeta` in `lib/extensions/video_editor_history_extensions.dart` | Drops unknown effects. `EffectStyle.fromJson` does the same for saved styles |
+| Model for downloads | `lib/utils/animated_sticker.dart` | Shows the retry, stall and app-resume handling |
+
+Draw every loaded look through one native ID and pass the file path as a parameter at render time. A render that names an ID nobody registered fails, so registering each look on its own would tie rendering to the catalog.
+
+## Risks
+
+The biggest risk only concerns stage 2: Apple could treat loaded shader text as downloaded code.
+
+- **Apple:** [Guideline 2.5.2](https://developer.apple.com/app-store/review/guidelines/#software-requirements) forbids downloading code that introduces or changes features. Color tables are data, shader text is a gray area.
+- **Google:** [The Play policy](https://support.google.com/googleplay/android-developer/answer/9888379?hl=en) names DEX, JAR and native libraries as examples. The page does not mention shaders.
+- **Faulty shader:** It can abort the export or block the GPU. So stage 2 needs a test run on the device before an effect can be picked, and `blocked` as an emergency stop.
+
+## Open questions
+
+Before stage 1:
+
+- Who approves new looks?
+- Who manages write access to the bucket?
+- Is an English name enough, or do we need every app language? Proposal: English is enough to start, the rest follows in the catalog.
+- Where do the `.cube` files and the script live? Proposal: in a small repo of their own, because a new look has nothing to do with an app release.
+
+Before stage 2:
+
+- Do we ask Apple in advance, or do shaders stay in app releases?

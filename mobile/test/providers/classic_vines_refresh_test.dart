@@ -25,6 +25,8 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_video_visibility.dart';
+
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
@@ -85,6 +87,13 @@ class _LoadingFunnelcakeAvailable extends FunnelcakeAvailable {
   Future<bool> build() async => _loadingAvailabilityCompleter!.future;
 }
 
+/// A repository whose viewer hides nothing.
+_MockVideosRepository _repositoryHidingNothing() {
+  final repository = _MockVideosRepository();
+  stubVideoVisibility(repository);
+  return repository;
+}
+
 void main() {
   group(ClassicVinesFeed, () {
     late _MockVideosRepository mockVideosRepository;
@@ -103,7 +112,7 @@ void main() {
       when(() => analytics.privacyChanges)
           .thenAnswer((_) => privacyChanges.stream);
       addTearDown(privacyChanges.close);
-      mockVideosRepository = _MockVideosRepository();
+      mockVideosRepository = _repositoryHidingNothing();
       mockVideoEventService = _MockVideoEventService();
       mockBlocklistRepository = _MockContentBlocklistRepository();
 
@@ -121,11 +130,6 @@ void main() {
         ),
       );
       when(() => mockVideoEventService.discoveryVideos).thenReturn(const []);
-      when(() => mockVideoEventService.filterVideoList(any())).thenAnswer((
-        invocation,
-      ) {
-        return invocation.positionalArguments.first as List<VideoEvent>;
-      });
       when(
         () => mockBlocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);
@@ -282,7 +286,7 @@ void main() {
         // The recommendation server rejects a cursor from another repository's
         // browsing session.
         VideosRepository repositoryWith(String name) {
-          final repository = _MockVideosRepository();
+          final repository = _repositoryHidingNothing();
           when(
             () => repository.getClassicVideos(
               limit: any(named: 'limit'),
@@ -752,7 +756,9 @@ void main() {
         ),
       );
       final filteredIds = <List<String>>[];
-      when(() => mockVideoEventService.filterVideoList(any())).thenAnswer((
+      when(
+        () => mockVideosRepository.applyContentPreferences(any()),
+      ).thenAnswer((
         invocation,
       ) {
         final videos = invocation.positionalArguments.first as List<VideoEvent>;
@@ -848,7 +854,7 @@ void main() {
     );
 
     test('retries the first page on the current repository', () async {
-      final replacement = _MockVideosRepository();
+      final replacement = _repositoryHidingNothing();
       when(
         () => replacement.getClassicVideos(
           limit: any(named: 'limit'),

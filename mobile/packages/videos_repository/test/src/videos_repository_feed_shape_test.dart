@@ -6,6 +6,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class _Nostr extends Mock implements NostrClient {}
 
 class _Api extends Mock implements FunnelcakeApiClient {}
@@ -62,9 +64,11 @@ void main() {
       nostrClient: nostr,
       funnelcakeApiClient: api,
       localStorage: storage,
-      feedShapeFilter: (video) => video.width != video.height,
-      contentFilter: (_) => contentHidden,
-      warningLabelsResolver: (_) => const ['violence'],
+      visibilityPolicy: testVisibilityPolicy(
+        hidesShape: (video) => video.width != video.height,
+        hides: (_) => contentHidden,
+        warns: (_) => const ['violence'],
+      ),
     );
 
     for (final source in [
@@ -170,6 +174,36 @@ void main() {
         },
       );
     }
+
+    test('profile pin lookup still ignores shape with statistics', () async {
+      when(() => api.isAvailable).thenReturn(true);
+      when(
+        () => api.getVideosByAuthor(pubkey: _author),
+      ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
+      when(
+        () => nostr.queryEvents(any()),
+      ).thenAnswer((_) async => [_portrait()]);
+      when(() => api.getBulkVideoStats(any())).thenAnswer(
+        (_) async => const BulkVideoStatsResponse(
+          stats: {
+            _id: BulkVideoStatsEntry(
+              eventId: _id,
+              reactions: 3,
+              comments: 0,
+              reposts: 0,
+              loops: 7,
+            ),
+          },
+        ),
+      );
+
+      final pins = await build().getVideosByAddressableIds([
+        _coordinate,
+      ], includeFeedShape: false);
+
+      expect(pins.map((v) => v.id), [_id]);
+      expect(pins.single.liveLoops, 7);
+    });
 
     for (final cached in [false, true]) {
       test('fetchVideoWithStats ignores shape (cached=$cached)', () async {

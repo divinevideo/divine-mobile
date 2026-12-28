@@ -304,16 +304,18 @@ class _CategoryChips extends StatelessWidget {
         spacing: 8,
         children: [
           for (final (index, section) in editorFontSections.indexed)
-            Semantics(
-              key: chipKeys[index],
-              selected: index == activeSection,
-              child: DivineButton(
-                label: section.category.localizedName(l10n),
-                type: index == activeSection
-                    ? DivineButtonType.secondary
-                    : DivineButtonType.ghostSecondary,
-                size: DivineButtonSize.tiny,
-                onPressed: () => onSelected(index),
+            MergeSemantics(
+              child: Semantics(
+                key: chipKeys[index],
+                selected: index == activeSection,
+                child: DivineButton(
+                  label: section.category.localizedName(l10n),
+                  type: index == activeSection
+                      ? DivineButtonType.secondary
+                      : DivineButtonType.ghostSecondary,
+                  size: DivineButtonSize.tiny,
+                  onPressed: () => onSelected(index),
+                ),
               ),
             ),
         ],

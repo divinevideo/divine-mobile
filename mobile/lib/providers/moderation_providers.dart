@@ -24,6 +24,7 @@ import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/blocklist_content_filter.dart';
@@ -407,6 +408,36 @@ class BlocklistVersion extends _$BlocklistVersion {
   void increment() => state++;
 }
 
+/// Device-local opt-ins. Resolve the badge repository only for accounts with
+/// rules, and keep pending claimant reads outside the account erasure barrier.
+final badgeClaimantRulesProvider = Provider<BadgeClaimantRules?>((ref) {
+  final owner = ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey));
+  if (owner == null || owner.isEmpty) return null;
+  final auth = ref.watch(authServiceProvider);
+  final rules = BadgeClaimantRules(
+    owner: owner,
+    preferences: ref.watch(sharedPreferencesProvider),
+    blocks: ref.watch(contentBlocklistRepositoryProvider),
+    isCurrent: () =>
+        ref.mounted &&
+        auth.currentPublicKeyHex == owner &&
+        ref.read(nostrSessionProvider).signedInPubkey == owner,
+    loadClaimants: (badge) =>
+        ref.read(badgeRepositoryProvider).loadClaimantPubkeys(badge),
+  );
+  final close = ref
+      .read(accountStateWriteBarrierProvider)
+      .register(owner, rules.close);
+  ref.onDispose(
+    () => runProviderDetached(
+      close(),
+      'close badge block rules',
+      logName: 'BadgeClaimantRules',
+    ),
+  );
+  return rules;
+});
+
 /// Bridge that starts blocklist sync when the Nostr session becomes ready.
 ///
 /// Activated by `AppShellSideEffects`. It listens to [nostrSessionProvider] and
@@ -419,7 +450,8 @@ class BlocklistVersion extends _$BlocklistVersion {
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
 /// Refreshes the own mute list at startup, on foreground return, and on
-/// relay reconnect. A settled read also flushes locally pending edits (#6750).
+/// relay reconnect. A settled read also flushes locally pending edits (#6750)
+/// and then checks badges with automatic blocking for new claimants.
 @Riverpod(keepAlive: true)
 void blocklistSyncBridge(Ref ref) {
   final authService = ref.watch(authServiceProvider);
@@ -431,7 +463,22 @@ void blocklistSyncBridge(Ref ref) {
     if (readiness.isReadyForActiveClient &&
         authService.currentIdentity?.pubkey == readiness.pubkey) {
       runProviderDetached(
-        blocklistRepository.refreshOwnMuteList(),
+        blocklistRepository.refreshOwnMuteList().then((settled) {
+          if (!settled || !ref.mounted) return;
+          final current = ref.read(nostrSessionProvider);
+          if (!current.isReadyForActiveClient ||
+              current.pubkey != readiness.pubkey ||
+              !identical(current.client, readiness.client)) {
+            return;
+          }
+          final rules = ref.read(badgeClaimantRulesProvider);
+          if (rules == null) return;
+          runProviderDetached(
+            rules.refresh(),
+            'check badges for new claimants',
+            logName: 'BadgeClaimantRules',
+          );
+        }),
         'refresh own mute list',
         logName: 'BlocklistSyncBridge',
       );

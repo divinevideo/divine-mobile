@@ -9,7 +9,6 @@ import androidx.media3.common.util.GlProgram
 import androidx.media3.common.util.GlUtil
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
 import java.util.concurrent.ConcurrentHashMap
@@ -298,8 +297,7 @@ internal class FrameEffectsGlEffect(private val state: FrameEffectsState) : GlEf
      * after the seek ties to the presentation times.
      */
     @UnstableApi
-    private class Program(private val state: FrameEffectsState) :
-        BaseGlShaderProgram(/* useHighPrecisionColorComponents= */ false, /* texturePoolCapacity= */ 1) {
+    private class Program(private val state: FrameEffectsState) : SingleTextureShaderProgram(useHdr = false) {
 
         private data class Entry(val timeUs: Long, val slot: Int)
 

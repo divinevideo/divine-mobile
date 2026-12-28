@@ -53,7 +53,7 @@ class SupporterCubit extends Cubit<SupporterState> {
   final SupporterAnalyticsSink _trackEvent;
 
   StreamSubscription<SupporterEntitlement>? _entitlementSub;
-  StreamSubscription<EntitlementLifecycle>? _lifecycleSub;
+  StreamSubscription<EntitlementLifecycleChange>? _lifecycleSub;
   StreamSubscription<SupporterEntitlement>? _settledPurchaseSub;
   int _foregroundOperationRevision = 0;
 
@@ -82,14 +82,19 @@ class SupporterCubit extends Cubit<SupporterState> {
       onError: _handleEntitlementError,
     );
     _lifecycleSub ??= _repository.validator.lifecycleChanges.listen(
-      (lifecycle) => _emit(
-        state.copyWith(
-          status: lifecycle == EntitlementLifecycle.pending
-              ? SupporterStatus.pending
-              : SupporterStatus.confirming,
-          clearFailure: true,
-        ),
-      ),
+      (change) {
+        // Divine Confirmation makes nobody a Supporter, so nothing would end
+        // the wait here.
+        if (confirmationProductIds.contains(change.productId)) return;
+        _emit(
+          state.copyWith(
+            status: change.lifecycle == EntitlementLifecycle.pending
+                ? SupporterStatus.pending
+                : SupporterStatus.confirming,
+            clearFailure: true,
+          ),
+        );
+      },
     );
     _settledPurchaseSub ??= _repository.settledPurchases.listen(
       _handleSettledPurchase,

@@ -241,6 +241,17 @@ class UploadRepository {
   /// unscoped view unless they pass [scopeUploadsToCurrentUser].
   List<PendingUpload> get pendingUploads => _store.pendingUploads;
 
+  /// The uploads of every account that are not published yet, whichever account
+  /// is signed in. A cleanup that deletes files must spare their videos.
+  ///
+  /// Opens the storage when needed: an account switch builds a new repository,
+  /// whose [pendingUploads] stays empty until it is initialized.
+  ///
+  /// Throws [UploadStorageUnavailableException] when the stored uploads cannot
+  /// be read.
+  Future<List<PendingUpload>> unfinishedUploadsOfAllOwners() =>
+      _store.unfinishedUploadsOfAllOwners();
+
   /// Get a specific upload by ID
   PendingUpload? getUpload(String id) => _store.getUpload(id);
 
@@ -299,12 +310,20 @@ class UploadRepository {
   bool _isPurgedOwnerUpload(PendingUpload upload) =>
       _purgedUploadOwners.contains(upload.nostrPubkey);
 
+  void _throwIfOwnerPurged(PendingUpload upload) {
+    if (_isPurgedOwnerUpload(upload)) {
+      throw StateError(
+        'Upload was purged during account cleanup: ${upload.id}',
+      );
+    }
+  }
+
   /// Finds a reusable upload for the given video file path.
   ///
   /// Returns the most recent upload matching [filePath] that is in a
   /// resumable state (uploading, retrying, processing, readyToPublish,
-  /// or failed with a resumable session). Skips published, pending, and
-  /// paused uploads.
+  /// or failed with a resumable session and retries left). Skips published,
+  /// pending, and paused uploads.
   ///
   /// Relies on [pendingUploads] being sorted newest-first (by
   /// [PendingUpload.createdAt] descending) so the first match is the
@@ -521,6 +540,8 @@ class UploadRepository {
       name: 'UploadManager',
       category: LogCategory.video,
     );
+    // Cleanup may have finished while lazy initialization opened storage.
+    _throwIfOwnerPurged(upload);
     await _store.save(upload);
     Log.info(
       '✅ Upload saved to storage',
@@ -540,11 +561,7 @@ class UploadRepository {
     try {
       await _performUpload(upload, onProgress: onProgress);
 
-      if (_isPurgedOwnerUpload(upload)) {
-        throw StateError(
-          'Upload was purged during account cleanup: ${upload.id}',
-        );
-      }
+      _throwIfOwnerPurged(upload);
 
       // Fetch the updated upload with videoId and cdnUrl populated
       final completedUpload = getUpload(upload.id);
@@ -1152,13 +1169,13 @@ class UploadRepository {
   ///
   /// For uploads left in [UploadStatus.uploading] or
   /// [UploadStatus.retrying] after an app restart. Delegates to
-  /// [UploadRetryPolicy.resumeInterruptedUpload].
-  void resumeInterruptedUpload(String uploadId) {
-    _retryPolicy.resumeInterruptedUpload(
-      uploadId,
-      performUpload: _performUpload,
-    );
-  }
+  /// [UploadRetryPolicy.resumeInterruptedUpload], and completes when the upload
+  /// ends.
+  Future<void> resumeInterruptedUpload(String uploadId) =>
+      _retryPolicy.resumeInterruptedUpload(
+        uploadId,
+        performUpload: _performUpload,
+      );
 
   // ============================================================
   // Background recovery
@@ -1225,7 +1242,22 @@ class UploadRepository {
           continue;
         }
 
-        resumeInterruptedUpload(upload.id);
+        // Not awaited: the sweep must not last as long as the uploads.
+        unawaited(
+          resumeInterruptedUpload(upload.id).catchError((
+            Object error,
+            StackTrace stackTrace,
+          ) {
+            Log.error(
+              'Recovered upload ${upload.id} ended without a saved result: '
+              '$error',
+              name: 'UploadManager',
+              category: LogCategory.video,
+              error: error,
+              stackTrace: stackTrace,
+            );
+          }),
+        );
         recovered++;
       }
 

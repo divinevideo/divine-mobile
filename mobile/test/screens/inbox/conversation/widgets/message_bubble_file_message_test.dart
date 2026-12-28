@@ -44,7 +44,6 @@ void main() {
       bool isSent = false,
       DmDeliveryStatus deliveryStatus = DmDeliveryStatus.delivered,
     }) => testMaterialApp(
-      mockVideoEventService: VisibleTestVideoEventService(),
       home: Scaffold(
         body: MessageBubble(
           message: _fileUrl,

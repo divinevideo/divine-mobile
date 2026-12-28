@@ -141,17 +141,20 @@ class _Client extends Mock implements NostrClient {
     int? maxCollectedEvents,
     int? maxCollectedBytes,
     bool preserveAllPageEvents = false,
+    QueryPriority? priority,
   }) async {
     final filter = filters.single;
-    final author = filter.authors!.single;
+    final authors = filter.authors!;
     if (filter.until == null) {
       fullHistoryStarts++;
-      historyStartsByAuthor.update(
-        author,
-        (count) => count + 1,
-        ifAbsent: () => 1,
-      );
-      _historyStartedAt[author] = clock.now();
+      for (final author in authors) {
+        historyStartsByAuthor.update(
+          author,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
+        _historyStartedAt[author] = clock.now();
+      }
     }
     if (tails.isNotEmpty && recoveryPageLatency > Duration.zero) {
       final response = Completer<void>();
@@ -171,7 +174,11 @@ class _Client extends Mock implements NostrClient {
         : filter.limit!;
     final capped = !finish && page.length >= judgedLimit;
     if (!capped) {
-      historyDurations.add(clock.now().difference(_historyStartedAt[author]!));
+      for (final author in authors) {
+        historyDurations.add(
+          clock.now().difference(_historyStartedAt[author]!),
+        );
+      }
     }
     if (filter.until == null && fullHistoryStarts > 1) {
       final gate = historyGate;

@@ -98,6 +98,7 @@ class ProbedConversationsDao extends ConversationsDao {
     String? dmProtocol,
     bool forceUpdateLastMessage = false,
     bool isNewMessage = false,
+    bool ignoreOwnMessages = false,
   }) {
     probe.record('upsertConversation');
     return super.upsertConversation(
@@ -117,6 +118,7 @@ class ProbedConversationsDao extends ConversationsDao {
       dmProtocol: dmProtocol,
       forceUpdateLastMessage: forceUpdateLastMessage,
       isNewMessage: isNewMessage,
+      ignoreOwnMessages: ignoreOwnMessages,
     );
   }
 

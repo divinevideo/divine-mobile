@@ -4,10 +4,11 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '23 7 * * *'
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+    # ready_for_review runs a PR that was opened as a draft; drafts skip the
+    # service-tests job below.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # The 15 Linux-runnable suites have two dependency shapes. Twelve have a
 # focused closure across eleven packages and six app files. Three widget-level
@@ -20,13 +21,10 @@ on:
 # sync when suite dependencies change.
 
 concurrency:
-  # Pushes get a per-commit group. The ref alone is constant across every
-  # merge to main, so the next merge would cancel the previous merge's
-  # post-merge suite — and if that next merge is docs-only its own service
-  # scope is false, so nothing reruns and the regression goes unreported
-  # until the daily run. Every other event still collapses to the ref, so a
-  # PR's superseded runs are cancelled as before.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || '' }}
+  # Each pull request, scheduled run, and manual dispatch gets its own group so
+  # a PR's superseded runs cancel cleanly without interfering with the daily
+  # main run.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,7 +41,6 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           sparse-checkout: |
-            mobile/scripts/ci/detect_mobile_ci_scope.sh
             mobile/scripts/ci/detect_service_suite_scope.sh
           sparse-checkout-cone-mode: false
       - name: Detect affected service suites
@@ -53,21 +50,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: bash mobile/scripts/ci/detect_service_suite_scope.sh
-      - name: Detect whether a main-branch merge affects services
-        id: mobile-scope
-        if: ${{ github.event_name == 'push' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_BEFORE_SHA: ${{ github.event.before }}
-          PUSH_AFTER_SHA: ${{ github.sha }}
-        run: bash mobile/scripts/ci/detect_mobile_ci_scope.sh
       - name: Run the full deterministic suite on schedules and dispatches
         id: full-scope
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: |
           echo "focused=true" >> "$GITHUB_OUTPUT"
           echo "app=true" >> "$GITHUB_OUTPUT"
-      # The three steps above are mutually exclusive and cover only the four
+      # The two steps above are mutually exclusive and cover only the three
       # events in `on:`. With no fallback, an event none of them matches
       # leaves every lookup empty, the job SUCCEEDS, service-tests skips, and
       # the workflow reports green having run nothing. The same happens if a
@@ -78,8 +67,8 @@ jobs:
         id: resolved
         env:
           EVENT_NAME: ${{ github.event_name }}
-          FOCUSED: ${{ steps.scope.outputs.focused || steps.mobile-scope.outputs.service || steps.full-scope.outputs.focused }}
-          APP: ${{ steps.scope.outputs.app || steps.mobile-scope.outputs.service || steps.full-scope.outputs.app }}
+          FOCUSED: ${{ steps.scope.outputs.focused || steps.full-scope.outputs.focused }}
+          APP: ${{ steps.scope.outputs.app || steps.full-scope.outputs.app }}
         run: |
           if [ -z "${FOCUSED}" ] || [ -z "${APP}" ]; then
             echo "Could not determine the service suite scope for ${EVENT_NAME}."
@@ -91,7 +80,9 @@ jobs:
   service-tests:
     name: Integration Tests (services)
     needs: changes
-    if: ${{ needs.changes.outputs.focused == 'true' || needs.changes.outputs.app == 'true' }}
+    if: >-
+      ${{ (needs.changes.outputs.focused == 'true' || needs.changes.outputs.app == 'true')
+      && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     # A cold combined run spent ~15 minutes in Linux setup before per-suite
     # builds and hit the 30-minute cap; allow the full suite to finish.
@@ -119,13 +110,7 @@ jobs:
       # gstreamer-1.0 + gstreamer-pbutils-1.0 (pro_video_editor).
       - name: 🧰 Linux desktop toolchain
         run: |
-          # EC2 mirror downloads consumed 40 minutes in a timed-out run;
-          # change only that URI, preserving suites, components and signing.
-          sudo python3 ../.github/scripts/use_ubuntu_archive_mirror.py \
-            /etc/apt/sources.list.d/ubuntu.sources \
-            /etc/apt/apt-mirrors.txt
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          bash ../.github/scripts/install_apt_packages.sh \
             clang cmake ninja-build pkg-config \
             libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev \
             libwebkit2gtk-4.1-dev libmpv-dev mpv \

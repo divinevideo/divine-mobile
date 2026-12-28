@@ -18,7 +18,7 @@ import 'package:openvine/l10n/l10n.dart';
 ///   title: 'Followers',
 ///   selector: (state) => state.status == MyFollowersStatus.success
 ///       ? state.followersPubkeys.length
-///       : 0,
+///       : null,
 /// )
 /// ```
 class FollowerCountTitle<B extends StateStreamable<S>, S>
@@ -42,8 +42,8 @@ class FollowerCountTitle<B extends StateStreamable<S>, S>
 
   /// Selector function to extract the count from the bloc state.
   ///
-  /// Should return 0 when the data is not yet loaded.
-  final int Function(S state) selector;
+  /// Return null to leave the count line out, for a list that has not loaded.
+  final int? Function(S state) selector;
 
   /// Renders the count line. Defaults to "N users"; a list screen passes
   /// its own noun, such as "N members".
@@ -51,7 +51,7 @@ class FollowerCountTitle<B extends StateStreamable<S>, S>
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<B, S, int>(
+    return BlocSelector<B, S, int?>(
       selector: selector,
       builder: (context, count) {
         return Column(
@@ -64,12 +64,13 @@ class FollowerCountTitle<B extends StateStreamable<S>, S>
                 color: context.vineColors.primaryText,
               ),
             ),
-            Text(
-              countLabel(context, count),
-              style: VineTheme.bodySmallFont(
-                color: context.vineColors.onSurfaceVariant,
+            if (count != null)
+              Text(
+                countLabel(context, count),
+                style: VineTheme.bodySmallFont(
+                  color: context.vineColors.onSurfaceVariant,
+                ),
               ),
-            ),
           ],
         );
       },

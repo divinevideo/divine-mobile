@@ -412,12 +412,40 @@ void main() {
           ),
         ),
       );
-      final l10n = lookupAppLocalizations(const Locale('en'));
-      expect(find.text(l10n.messagesPublicTestDisclosure), findsOneWidget);
       expect(find.text('First'), findsOneWidget);
       expect(find.text('Second'), findsOneWidget);
       await tester.tap(find.text('general').last);
       expect(selected, ('two', 'general'));
+    });
+
+    testWidgets('shows the public notice once, above every community', (
+      tester,
+    ) async {
+      Widget rooms({VoidCallback? onNoticeDismissed}) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: RoomsView(
+            communities: const [
+              ChatCommunity('one', 'First', ['general']),
+              ChatCommunity('two', 'Second', ['general']),
+            ],
+            onNoticeDismissed: onNoticeDismissed,
+            onRoomSelected: (_, _) {},
+          ),
+        ),
+      );
+      final notice = find.text(l10n.messagesPublicTestDisclosure);
+
+      await tester.pumpWidget(rooms(onNoticeDismissed: () {}));
+      expect(notice, findsOneWidget);
+      expect(
+        tester.getBottomLeft(notice).dy,
+        lessThan(tester.getTopLeft(find.text('First')).dy),
+      );
+
+      await tester.pumpWidget(rooms());
+      expect(notice, findsNothing);
     });
 
     testWidgets('rows draw cleanly on the coloured Messages surface', (

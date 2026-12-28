@@ -68,7 +68,7 @@ void main() {
 
       for (final hardcodedString in [
         "'No saved sounds yet'",
-        "'Tap Use Sound on a video to save it here.'",
+        "'Open the sound on a video and tap Save to keep it here.'",
         "'My Sounds'",
         "'Remove sound'",
         "'Removed from Sounds'",
