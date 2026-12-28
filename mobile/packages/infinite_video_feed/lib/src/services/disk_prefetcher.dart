@@ -51,6 +51,11 @@ class DiskPrefetcher {
   /// Whether [dispose] has been called. Once `true`, no new downloads start.
   bool isDisposed = false;
 
+  /// Feed index of the currently active disk-prefetch download, or `null` when
+  /// idle.
+  int? get activeIndex =>
+      _active != null && !_active!.isCancelled ? _activeIndex : null;
+
   // Mutable cycle parameters — the running loop reads these on each
   // iteration so a skipped `run()` can extend the range or swap in a
   // freshly-appended video list without restarting the download.
@@ -86,12 +91,30 @@ class DiskPrefetcher {
     cancelActive();
   }
 
+  /// Stops the cycle if it is fetching [index] (for example when
+  /// [index] enters the live player window and begins streaming directly), so
+  /// the prefetcher never duplicates bytes the player is already downloading.
+  void cancelIfDownloadingIndex(int index) {
+    if (_activeIndex == index && _active != null && !_active!.isCancelled) {
+      _log(
+        'Prefetch cancelling index $index — claimed by live player window',
+      );
+      cancelCycle();
+    }
+  }
+
   /// Starts a new prefetch cycle covering `[startIndex..endIndex]`
   /// (inclusive). Indices outside `[0, videos.length)` are silently ignored.
   ///
   /// If there is already an active download whose index falls within
   /// `[startIndex..endIndex]`, the cycle is kept alive and the new call
   /// returns immediately instead of cancelling the in-flight download.
+  ///
+  /// Indices strictly before [startIndex] are NOT preserved: when
+  /// `keepNextAlive` is enabled, `startIndex` is `currentIndex + 2`, so
+  /// `startIndex - 1` is `currentIndex + 1`, which the live player window is
+  /// already streaming. Keeping it alive would download the same video twice
+  /// over the same link.
   ///
   /// Resolves each video's download URLs via [resolveUrls]. Skips entries
   /// that are already cached or that resolve to an empty URL list.
@@ -101,13 +124,13 @@ class DiskPrefetcher {
     required List<VideoEvent> videos,
     required PrefetchUrlsResolver resolveUrls,
   }) async {
-    // If the in-flight download is at most one position before the new
-    // start and still within the end, let it finish — the running cycle
-    // will continue into the overlapping range. This avoids restarting
-    // the cycle on every single-step scroll.
+    // Keep the running cycle alive only when its active download still falls
+    // strictly inside [startIndex..endIndex]. Never keep `startIndex - 1`:
+    // that index has entered the live player window and would duplicate the
+    // player's own stream while blocking prefetch of newer upcoming items.
     final activeIdx = _activeIndex;
     if (activeIdx != null &&
-        activeIdx >= startIndex - 1 &&
+        activeIdx >= startIndex &&
         activeIdx <= endIndex &&
         _active != null &&
         !_active!.isCancelled) {
@@ -169,6 +192,8 @@ class DiskPrefetcher {
       await _downloadWithFallbacks(i, video.id, urls, generation);
     }
 
+    // A shorter replacement range may have ended the old loop.
+    if (_generation != generation) return;
     _log('Prefetch cycle #$generation finished');
     _active = null;
     _activeIndex = null;
