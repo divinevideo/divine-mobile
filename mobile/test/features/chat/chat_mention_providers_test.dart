@@ -6,8 +6,6 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -17,6 +15,8 @@ import 'package:openvine/features/chat/chat_mention_providers.dart';
 import 'package:openvine/features/chat/chat_mention_repository.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/concord_store.dart';
+import 'package:openvine/features/chat/room_activity_provider.dart';
+import 'package:openvine/features/chat/room_catalog_provider.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -27,6 +27,8 @@ import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+
+class _Activity extends Mock implements RoomActivityRepository {}
 
 class _Room extends Mock implements ConcordRepository {}
 
@@ -57,17 +59,11 @@ final String _stranger = 'c' * 64;
 final String _mutedFriend = 'd' * 64;
 
 void main() {
-  final binding = TestWidgetsFlutterBinding.ensureInitialized();
-
-  Future<void> setLifecycle(AppLifecycleState state) =>
-      binding.defaultBinaryMessenger.handlePlatformMessage(
-        SystemChannels.lifecycle.name,
-        SystemChannels.lifecycle.codec.encodeMessage(state.toString()),
-        (_) {},
-      );
+  TestWidgetsFlutterBinding.ensureInitialized();
 
   group('chatMentionRepositoryProvider', () {
     late AppDatabase database;
+    late _Activity activity;
     late _Room room;
     late StreamController<void> roomChanges;
     late StreamController<List<String>> following;
@@ -87,21 +83,12 @@ void main() {
       followed = {_friend, _mutedFriend};
       blocked = {};
       messages = [];
-      when(
-        () => room.startChannel(
-          channelId: any(named: 'channelId'),
-          epoch: any(named: 'epoch'),
-          streamSeedHex: any(named: 'streamSeedHex'),
-          streamPubkey: any(named: 'streamPubkey'),
-        ),
-      ).thenAnswer((_) async {});
+      activity = _Activity();
+      when(() => activity.repositoryFor(any())).thenReturn(room);
       when(() => room.changes).thenAnswer((_) => roomChanges.stream);
       when(
         () => room.timeline(now: any(named: 'now')),
       ).thenAnswer((_) => FoldedThread(messages, {}));
-      when(room.close).thenAnswer((_) async {});
-      when(() => room.setForeground(foreground: any(named: 'foreground')))
-          .thenAnswer((_) async {});
     });
 
     tearDown(() async {
@@ -145,9 +132,7 @@ void main() {
           followRepositoryProvider.overrideWithValue(follows),
           contentBlocklistRepositoryProvider.overrideWithValue(blocks),
           profileRepositoryProvider.overrideWithValue(null),
-          chatMentionRoomBuilderProvider.overrideWithValue(
-            ({required pubkey, required signer, required store}) => room,
-          ),
+          roomActivityRepositoryProvider.overrideWithValue(activity),
         ],
       );
       addTearDown(container.dispose);
@@ -170,13 +155,54 @@ void main() {
     Future<ChatMentionRepository> openedRoom(
       ProviderContainer container,
     ) async {
-      final repository = container.read(chatMentionRepositoryProvider)!;
+      final subscription = container.listen(
+        chatMentionRepositoryProvider,
+        (_, _) {},
+      );
+      final repository = subscription.read()!;
       await repository.enroll('general');
       messages = [mention(_friend), mention(_stranger), mention(_mutedFriend)];
       roomChanges.add(null);
       await pumpEventQueue();
       return repository;
     }
+
+    group('Home badge', () {
+      test('does not open Rooms until this account enrolls', () async {
+        await database.concordStoreDao.put(
+          account: _friend,
+          scope: '$concordRelayUrl/mentions',
+          key: 'mention-state',
+          value: '{"rooms":{"general":1},"seen":{}}',
+        );
+        final c = container();
+        final badge = c.listen(backgroundChatMentionsProvider, (_, _) {});
+        await pumpEventQueue();
+        expect(c.exists(concordRoomCatalogProvider), isFalse);
+        expect(badge.read(), isNull);
+        final source = await openedRoom(c);
+        await pumpEventQueue();
+        expect(badge.read(), same(source));
+      });
+
+      test(
+        'keeps previously enrolled rooms dormant on Home',
+        () async {
+          await database.concordStoreDao.put(
+            account: _me,
+            scope: '$concordRelayUrl/mentions',
+            key: 'mention-state',
+            value: '{"rooms":{"general":1},"seen":{}}',
+          );
+          final c = container();
+          final badge = c.listen(backgroundChatMentionsProvider, (_, _) {});
+          await pumpEventQueue();
+          expect(badge.read(), isNull);
+          expect(c.exists(concordRoomCatalogProvider), isFalse);
+          expect(c.exists(chatMentionRepositoryProvider), isFalse);
+        },
+      );
+    });
 
     group('gates', () {
       test('is null while the chat flag is off', () {
@@ -247,69 +273,50 @@ void main() {
       );
     });
 
-    group('saved rooms', () {
-      test('starts only rooms that are still in the catalog', () async {
-        await DriftConcordStore(
-          dao: database.concordStoreDao,
-          account: _me,
-          scope: '$concordRelayUrl/mentions',
-        ).put(
-          'mention-state',
-          '{"rooms":{"general":900,"retired-room":900},"seen":{}}',
-        );
-        final repository = container().read(chatMentionRepositoryProvider)!;
-        await repository.initialize();
-        await pumpEventQueue();
-        final started = verify(
-          () => room.startChannel(
-            channelId: captureAny(named: 'channelId'),
-            epoch: any(named: 'epoch'),
-            streamSeedHex: any(named: 'streamSeedHex'),
-            streamPubkey: any(named: 'streamPubkey'),
-          ),
-        ).captured;
-        expect(started, [pocChannelIdFor('general')]);
-      });
-    });
-
     group('lifecycle', () {
       test(
-        'new and restored observer rooms inherit background state',
+        'shared rooms detach on exit while the badge keeps existing rows',
         () async {
-          final states = <bool>[];
-          when(() => room.setForeground(foreground: any(named: 'foreground')))
-              .thenAnswer((invocation) async {
-                states.add(invocation.namedArguments[#foreground] as bool);
-              });
-          final first = container();
-          addTearDown(binding.resetInternalState);
-          await setLifecycle(AppLifecycleState.paused);
-          final source = await openedRoom(first);
-          expect(states, [false]);
-          await setLifecycle(AppLifecycleState.resumed);
-          await first.pump();
-          expect(states, [false, true]);
-          await setLifecycle(AppLifecycleState.inactive);
-          await first.pump();
-          expect(states, [false, true]);
-          await setLifecycle(AppLifecycleState.hidden);
-          await first.pump();
-          expect(states, [false, true, false]);
-          final closed = expectLater(
-            source.watchSnapshot(),
-            emitsThrough(emitsDone),
+          await DriftConcordStore(
+            dao: database.concordStoreDao,
+            account: _me,
+            scope: '$concordRelayUrl/mentions',
+          ).put(
+            'mention-state',
+            '{"rooms":{"general":900,"retired-room":900},"seen":{}}',
           );
-          first.dispose();
-          await closed;
-          states.clear();
-          final restored = container();
-          await restored.read(chatMentionRepositoryProvider)!.initialize();
+          final c = container();
+          final badge = c.listen(backgroundChatMentionsProvider, (_, _) {});
+          final visible = c.listen(chatMentionRepositoryProvider, (_, _) {});
+          final source = visible.read()!;
+          await source.initialize();
+          messages = [mention(_friend)];
+          roomChanges.add(null);
           await pumpEventQueue();
-          expect(states, [false]);
+          expect(roomChanges.hasListener, isTrue);
+          expect(badge.read(), same(source));
+          expect(source.items, hasLength(1));
+          verifyNever(
+            () => activity.repositoryFor(pocChannelIdFor('retired-room')),
+          );
+          visible.close();
+          await c.pump();
+          await pumpEventQueue();
+          expect(roomChanges.hasListener, isFalse);
+          expect(c.exists(concordRoomCatalogProvider), isFalse);
+          messages = [];
+          roomChanges.add(null);
+          await badge.read()!.refresh();
+          expect(badge.read()!.items, hasLength(1));
+          expect(roomChanges.hasListener, isFalse);
+          verifyNever(room.close);
+          final reopened = c.listen(chatMentionRepositoryProvider, (_, _) {});
+          await pumpEventQueue();
+          expect(reopened.read()!.items, isEmpty);
         },
       );
 
-      test('disposing the account closes its observed rooms', () async {
+      test('disposing the account closes the source without closing borrowed rooms', () async {
         final owner = container();
         final repository = await openedRoom(owner);
         final done = expectLater(
@@ -318,7 +325,8 @@ void main() {
         );
         owner.dispose();
         await done;
-        verify(room.close).called(1);
+        expect(roomChanges.hasListener, isFalse);
+        verifyNever(room.close);
       });
     });
   });
