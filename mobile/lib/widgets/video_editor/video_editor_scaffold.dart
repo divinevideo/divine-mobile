@@ -4,6 +4,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -23,6 +24,7 @@ import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_caption_preview_overlay.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_listener.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_overlay_actions.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/mask_editor/video_editor_mask_editor_view.dart';
@@ -35,6 +37,9 @@ import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_over
 
 /// Duration for the timeline ↔ bottom-actions switch animation.
 const _switchDuration = Duration(milliseconds: 240);
+
+/// How long the dock takes to leave or enter the screen.
+const _dockDuration = Duration(milliseconds: 300);
 
 /// A scaffold widget that provides the standard layout for the video editor.
 ///
@@ -149,12 +154,17 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
     );
     if (!context.adaptiveLayout.isWideLandscape) {
       return StatusBarColumnSafeArea(
-        child: Column(
+        child: Stack(
           children: [
-            Expanded(child: preview),
-            _TimelineSection(key: _timelineKey),
-            const _MaskEditorPanelSpace(),
-            const _CaptionsPanelSpace(),
+            Column(
+              children: [
+                Expanded(child: _QuickPreviewFrame(child: preview)),
+                _TimelineSection(key: _timelineKey),
+                const _MaskEditorPanelSpace(),
+                const _CaptionsPanelSpace(),
+              ],
+            ),
+            const Positioned.fill(child: _QuickDock()),
           ],
         ),
       );
@@ -182,6 +192,167 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Frames the preview around the video in the start view, so the controls over
+/// it stay on the video instead of straddling its edges.
+///
+/// A phone is a little taller than its video, and that rest is split above and
+/// below it. The video stays there while a text is written, as the text flies
+/// from and to its place on it. A video that leaves room for the dock keeps
+/// the whole space.
+class _QuickPreviewFrame extends StatelessWidget {
+  const _QuickPreviewFrame({required this.child});
+
+  static const double _maxRest =
+      2 *
+      (VideoEditorMainBottomBar.height + 2 * VideoEditorMainBottomBar.margin);
+
+  final Widget child;
+
+  /// The space [constraints] leave above and below a video as wide as they
+  /// are, or 0 when that is enough for the controls to stand beside it.
+  static double restAround({
+    required BoxConstraints constraints,
+    required EdgeInsets safeArea,
+    required double? aspectRatio,
+  }) {
+    // The canvas keeps clear of the status bar itself.
+    final height = constraints.maxHeight - safeArea.vertical;
+    final videoHeight = aspectRatio == null
+        ? height
+        : math.min(height, constraints.maxWidth / aspectRatio);
+    final free = height - videoHeight;
+    return free <= _maxRest ? math.max<double>(0, free) : 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isQuickView = context.isEditorQuickView;
+    final hasToolBar = context.select(
+      (VideoEditorMainBloc bloc) =>
+          _TimelineSectionState._shouldHide(bloc.state.openSubEditor) ||
+          bloc.state.isCanvasFullscreen,
+    );
+    final aspectRatio = context.select(
+      (ClipEditorBloc bloc) =>
+          bloc.state.clips.firstOrNull?.targetAspectRatio.value,
+    );
+    final safeArea = MediaQuery.viewPaddingOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: isQuickView && !hasToolBar ? 1 : 0),
+      duration: _switchDuration.autoReduceMotion(context),
+      curve: Curves.easeInOut,
+      child: child,
+      builder: (context, frame, child) => LayoutBuilder(
+        builder: (context, constraints) {
+          final rest = restAround(
+            constraints: constraints,
+            safeArea: safeArea,
+            aspectRatio: aspectRatio,
+          );
+          return Padding(
+            padding: .only(
+              top: frame * rest / 2,
+              bottom: frame * (rest / 2 + safeArea.bottom),
+            ),
+            child: child,
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The dock at the foot of the video in the start view.
+///
+/// Leaves over the bottom of the screen when the timeline or another editor
+/// takes over, and comes back the same way. It belongs to the screen rather
+/// than to the preview, whose foot rises with the timeline and would carry the
+/// dock up along with it.
+class _QuickDock extends StatelessWidget {
+  const _QuickDock();
+
+  @override
+  Widget build(BuildContext context) {
+    final isVisible =
+        context.select(
+          (VideoEditorMainBloc bloc) =>
+              !bloc.state.isSubEditorOpen &&
+              !bloc.state.isCanvasFullscreen &&
+              !bloc.state.isLayerInteractionActive,
+        ) &&
+        context.isEditorQuickView;
+    final aspectRatio = context.select(
+      (ClipEditorBloc bloc) =>
+          bloc.state.clips.firstOrNull?.targetAspectRatio.value,
+    );
+    final safeArea = MediaQuery.viewPaddingOf(context);
+
+    return IgnorePointer(
+      ignoring: !isVisible,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Align(
+          alignment: .bottomCenter,
+          child: AnimatedSwitcher(
+            duration: _dockDuration.autoReduceMotion(context),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, animation) => SlideTransition(
+              position: Tween(
+                begin: const Offset(0, 1),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+            child: isVisible
+                ? Padding(
+                    padding: .only(
+                      bottom:
+                          safeArea.bottom +
+                          _QuickPreviewFrame.restAround(
+                                constraints: constraints,
+                                safeArea: safeArea,
+                                aspectRatio: aspectRatio,
+                              ) /
+                              2,
+                    ),
+                    child: const VideoEditorMainBottomBar(),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Folds the timeline up to nothing in the start view, keeping it mounted so
+/// its thumbnails are there when it opens.
+class _QuickViewFold extends StatelessWidget {
+  const _QuickViewFold({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isFolded = context.isEditorQuickView;
+    return ExcludeFocus(
+      excluding: isFolded,
+      child: ExcludeSemantics(
+        excluding: isFolded,
+        child: ClipRect(
+          child: AnimatedAlign(
+            duration: _switchDuration.autoReduceMotion(context),
+            curve: Curves.easeInOut,
+            alignment: .topCenter,
+            heightFactor: isFolded ? 0 : 1,
+            child: child,
+          ),
+        ),
       ),
     );
   }
@@ -376,7 +547,10 @@ class _TimelineSectionState extends State<_TimelineSection>
         ? Column(
             mainAxisSize: .min,
             crossAxisAlignment: .stretch,
-            children: [timeline, bottomActions],
+            children: [
+              _QuickViewFold(child: timeline),
+              bottomActions,
+            ],
           )
         // Beside the preview the timeline fills the column, and the tool
         // bars that replace it sit at its bottom.

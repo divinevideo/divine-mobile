@@ -14108,6 +14108,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'Sembunyikan garis masa';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'Tutup garis masa';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'Elakkan meletakkan kandungan di belakang kawasan ini.';
 

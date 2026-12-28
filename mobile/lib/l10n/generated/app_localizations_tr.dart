@@ -14015,6 +14015,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'Zaman çizelgesini gizle';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'Zaman çizelgesini kapat';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'Bu alanların arkasına içerik yerleştirmekten kaçının.';
 

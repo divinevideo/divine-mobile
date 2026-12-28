@@ -6344,6 +6344,7 @@
   "videoEditorTimelineLabel": "时间线",
   "videoEditorShowTimelineSemanticLabel": "显示时间线",
   "videoEditorHideTimelineSemanticLabel": "隐藏时间线",
+  "videoEditorCloseTimelineSemanticLabel": "关闭时间线",
   "videoEditorFeedPreviewContent": "避免把内容放在这些区域后面。",
   "videoEditorStickersDivineOriginals": "Divine 原创",
   "videoEditorAnimatedStickerDownloadFailed": "无法下载{names}的动画。",

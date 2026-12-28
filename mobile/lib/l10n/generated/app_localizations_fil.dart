@@ -14202,6 +14202,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'Itago ang timeline';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'Isara ang timeline';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'Iwasan ang paglalagay ng content sa likod ng mga area na ito.';
 

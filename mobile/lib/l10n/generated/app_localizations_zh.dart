@@ -13330,6 +13330,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => '隐藏时间线';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => '关闭时间线';
+
+  @override
   String get videoEditorFeedPreviewContent => '避免把内容放在这些区域后面。';
 
   @override

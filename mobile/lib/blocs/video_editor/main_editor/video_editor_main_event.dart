@@ -226,9 +226,14 @@ class VideoEditorReorderingChanged extends VideoEditorMainEvent {
   List<Object?> get props => [isReordering];
 }
 
-/// Leaves quick editing for the full timeline for this editor session.
+/// Leaves the start view for the full timeline.
 class VideoEditorTimelineOpened extends VideoEditorMainEvent {
   const VideoEditorTimelineOpened();
+}
+
+/// Closes the timeline, ends its modes and returns to the start view.
+class VideoEditorTimelineClosed extends VideoEditorMainEvent {
+  const VideoEditorTimelineClosed();
 }
 
 /// Triggered when the timeline visibility should be toggled.

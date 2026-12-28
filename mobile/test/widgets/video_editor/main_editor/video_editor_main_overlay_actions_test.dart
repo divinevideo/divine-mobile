@@ -32,6 +32,7 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_li
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_overlay_actions.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 import '../../../helpers/go_router.dart';
@@ -117,7 +118,9 @@ void main() {
       );
       mockGoRouter = MockGoRouter();
 
-      when(() => mockBloc.state).thenReturn(const VideoEditorMainState());
+      when(
+        () => mockBloc.state,
+      ).thenReturn(const VideoEditorMainState(isQuickEdit: true));
       when(
         () => mockBloc.stream,
       ).thenAnswer((_) => const Stream<VideoEditorMainState>.empty());
@@ -134,6 +137,7 @@ void main() {
       LoopSuggestionCubit? loopCubit,
       ProImageEditorState? editor,
       VideoEditorMainBloc? mainBloc,
+      TimelineOverlayBloc? overlayBloc,
       ValueNotifier<bool>? actionsVisible,
       VoidCallback? onOpenMusicLibrary,
       bool largeScreenLayout = false,
@@ -192,7 +196,10 @@ void main() {
                       value: mainBloc ?? mockBloc,
                     ),
                     BlocProvider<ClipEditorBloc>.value(value: clipEditorBloc),
-                    BlocProvider(create: (_) => TimelineOverlayBloc()),
+                    if (overlayBloc == null)
+                      BlocProvider(create: (_) => TimelineOverlayBloc())
+                    else
+                      BlocProvider.value(value: overlayBloc),
                     BlocProvider(create: (_) => TextWrapHintCubit()),
                     if (loopCubit == null)
                       BlocProvider(
@@ -247,6 +254,100 @@ void main() {
           );
         },
       );
+
+      testWidgets('shows Play over a paused video in the start view only', (
+        tester,
+      ) async {
+        double opacity() => tester
+            .widget<AnimatedOpacity>(
+              find
+                  .ancestor(
+                    of: find.byType(CenterPlaybackControl),
+                    matching: find.byType(AnimatedOpacity),
+                  )
+                  .first,
+            )
+            .opacity;
+        const paused = VideoEditorMainState(
+          isQuickEdit: true,
+          isPlayerReady: true,
+        );
+        await tester.pumpWidget(buildWidget(state: paused));
+        expect(opacity(), 1);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          buildWidget(state: paused.copyWith(isPlaying: true)),
+        );
+        expect(opacity(), 0);
+
+        for (final state in [
+          paused.copyWith(isPlayerReady: false),
+          paused.copyWith(isQuickEdit: false),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(buildWidget(state: state));
+          expect(find.byType(CenterPlaybackControl), findsNothing);
+        }
+      });
+
+      testWidgets('takes Play off the video while a text is selected', (
+        tester,
+      ) async {
+        final overlay = TimelineOverlayBloc();
+        addTearDown(overlay.close);
+        final layer = TextLayer(text: 'Hi');
+        overlay.add(
+          TimelineOverlayItemsUpdate(
+            layers: [layer],
+            filters: const [],
+            audioTracks: const [],
+            totalVideoDuration: const Duration(seconds: 3),
+          ),
+        );
+        await tester.pumpWidget(
+          buildWidget(
+            state: const VideoEditorMainState(
+              isQuickEdit: true,
+              isPlayerReady: true,
+            ),
+            overlayBloc: overlay,
+          ),
+        );
+        expect(find.byType(CenterPlaybackControl), findsOneWidget);
+
+        overlay.add(TimelineOverlayItemSelected(layer.id));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(CenterPlaybackControl), findsNothing);
+      });
+
+      testWidgets('lets touches on Play through to the canvas and offers a '
+          'screen reader the button', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await tester.pumpWidget(
+          buildWidget(
+            state: const VideoEditorMainState(
+              isQuickEdit: true,
+              isPlayerReady: true,
+            ),
+          ),
+        );
+        expect(
+          find.byType(CenterPlaybackControl).hitTestable(),
+          findsNothing,
+        );
+
+        tester.semantics.tap(
+          find.semantics.byLabel(l10n.videoEditorPlaySemanticLabel),
+        );
+
+        verify(
+          () => mockBloc.add(const VideoEditorPlaybackToggleRequested()),
+        ).called(1);
+        semantics.dispose();
+      });
 
       testWidgets('blocks continuing while a loop repair is running', (
         tester,
@@ -370,7 +471,12 @@ void main() {
         (
           tester,
         ) async {
-          await tester.pumpWidget(buildWidget(largeScreenLayout: true));
+          await tester.pumpWidget(
+            buildWidget(
+              largeScreenLayout: true,
+              state: const VideoEditorMainState(),
+            ),
+          );
 
           expect(
             find.bySemanticsLabel(l10n.videoEditorHideTimelineSemanticLabel),
@@ -515,7 +621,7 @@ void main() {
         tester,
       ) async {
         final editor = _MockEditor();
-        final bloc = VideoEditorMainBloc();
+        final bloc = VideoEditorMainBloc(startWithQuickTools: true);
         addTearDown(bloc.close);
         final font = Completer<bool>();
         debugLoadStickerEmojiFont = () => font.future;

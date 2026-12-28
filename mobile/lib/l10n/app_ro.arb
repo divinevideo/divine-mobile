@@ -3906,6 +3906,7 @@
   "videoEditorTimelineLabel": "Cronologie",
   "videoEditorShowTimelineSemanticLabel": "Afișează cronologia",
   "videoEditorHideTimelineSemanticLabel": "Ascunde cronologia",
+  "videoEditorCloseTimelineSemanticLabel": "Închide cronologia",
   "videoEditorFeedPreviewContent": "Evită să plasezi conținut în spatele acestor zone.",
   "videoEditorStickersDivineOriginals": "Divine Originale",
   "videoEditorAnimatedStickerDownloadFailed": "Nu am putut descărca animația pentru {names}.",

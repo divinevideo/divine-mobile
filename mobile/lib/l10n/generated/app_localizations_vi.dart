@@ -14046,6 +14046,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'Ẩn timeline';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'Đóng timeline';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'Tránh đặt nội dung sau những khu vực này.';
 

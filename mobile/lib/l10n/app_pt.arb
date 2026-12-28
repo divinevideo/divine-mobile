@@ -3906,6 +3906,7 @@
   "videoEditorTimelineLabel": "Linha do tempo",
   "videoEditorShowTimelineSemanticLabel": "Mostrar linha do tempo",
   "videoEditorHideTimelineSemanticLabel": "Ocultar linha do tempo",
+  "videoEditorCloseTimelineSemanticLabel": "Fechar linha do tempo",
   "videoEditorFeedPreviewContent": "Evite posicionar conteúdo atrás dessas áreas.",
   "videoEditorStickersDivineOriginals": "Divine Originais",
   "videoEditorAnimatedStickerDownloadFailed": "Não foi possível baixar a animação de {names}.",

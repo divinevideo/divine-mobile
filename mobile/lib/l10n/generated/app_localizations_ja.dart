@@ -13481,6 +13481,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'タイムラインを非表示';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'タイムラインを閉じる';
+
+  @override
   String get videoEditorFeedPreviewContent => 'これらのエリアの後ろにコンテンツを配置しないでください。';
 
   @override

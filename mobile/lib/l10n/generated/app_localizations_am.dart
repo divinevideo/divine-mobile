@@ -13795,6 +13795,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'የጊዜ መስመርን ደብቅ';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'የጊዜ መስመርን ዝጋ';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'ከእነዚህ አካባቢዎች በስተጀርባ ይዘትን ከማስቀመጥ ተቆጠብ።';
 

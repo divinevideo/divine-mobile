@@ -14360,6 +14360,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'Ascunde cronologia';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'Închide cronologia';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'Evită să plasezi conținut în spatele acestor zone.';
 

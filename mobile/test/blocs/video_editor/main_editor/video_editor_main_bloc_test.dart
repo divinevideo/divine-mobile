@@ -1292,6 +1292,20 @@ void main() {
     });
   });
 
+  group('timeline', () {
+    blocTest<VideoEditorMainBloc, VideoEditorMainState>(
+      'closing it ends its modes and returns to the start view',
+      build: VideoEditorMainBloc.new,
+      seed: () => const VideoEditorMainState(
+        isTimelineHiddenByUser: true,
+        isVolumeEditMode: true,
+        isMarkerMode: true,
+      ),
+      act: (bloc) => bloc.add(const VideoEditorTimelineClosed()),
+      expect: () => const [VideoEditorMainState(isQuickEdit: true)],
+    );
+  });
+
   group('$VideoEditorMainEvent equality', () {
     test('$VideoEditorMainCapabilitiesChanged with same props are equal', () {
       const event1 = VideoEditorMainCapabilitiesChanged(

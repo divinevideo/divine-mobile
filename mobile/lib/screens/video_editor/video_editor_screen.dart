@@ -300,6 +300,15 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     targetAspectRatio: _clip?.targetAspectRatio.value,
   );
 
+  /// How far the preview starts below the status bar, as it does in the start
+  /// view, where it is centered on the screen.
+  double get _previewTopInset {
+    final box = _editor?.context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return 0;
+    final top = box.localToGlobal(Offset.zero).dy;
+    return max(0, top - MediaQuery.viewPaddingOf(context).top);
+  }
+
   /// The part of the editor canvas the export keeps, in the canvas's pixels.
   Size get _keptFrameSize {
     final originalAspectRatio = _clip?.originalAspectRatio ?? 9 / 16;
@@ -1297,6 +1306,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       mainBloc: mainBloc,
       textBloc: textBloc,
       layer: layer,
+      topInset: _previewTopInset,
     );
 
     if (result == null || layer != null) return result;

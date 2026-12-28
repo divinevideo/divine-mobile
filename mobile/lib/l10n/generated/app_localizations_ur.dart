@@ -14105,6 +14105,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'ٹائم لائن چھپائیں';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'ٹائم لائن بند کریں';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'ان علاقوں کے پیچھے مواد رکھنے سے گریز کریں۔';
 

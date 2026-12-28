@@ -3906,6 +3906,7 @@
   "videoEditorTimelineLabel": "Tijdlijn",
   "videoEditorShowTimelineSemanticLabel": "Tijdlijn tonen",
   "videoEditorHideTimelineSemanticLabel": "Tijdlijn verbergen",
+  "videoEditorCloseTimelineSemanticLabel": "Tijdlijn sluiten",
   "videoEditorFeedPreviewContent": "Plaats geen content achter deze gebieden.",
   "videoEditorStickersDivineOriginals": "Divine Originelen",
   "videoEditorAnimatedStickerDownloadFailed": "We konden de animatie voor {names} niet downloaden.",

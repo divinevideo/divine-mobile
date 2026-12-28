@@ -22,6 +22,7 @@ import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/video_editor_audio_chip.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap_hint.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
@@ -30,6 +31,7 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_edi
 import 'package:openvine/widgets/video_editor/video_editor_tips_button.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar_chip.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Overlay actions for the video editor.
@@ -53,6 +55,7 @@ class VideoEditorMainOverlayActions extends StatelessWidget {
         child: const Stack(
           fit: .expand,
           children: [
+            _QuickPlayback(),
             Align(alignment: .topCenter, child: _TopActions()),
             Align(alignment: .bottomCenter, child: _BottomActions()),
           ],
@@ -118,23 +121,29 @@ class _TopActions extends ConsumerWidget {
       }
     }
 
+    // A running loop repair holds the timeline open, so it cannot be closed.
+    final isTimelineOpen = context.isEditorTimelineOpen && !hasLoopSuggestion;
+
     // The editor route never pops itself (see `VideoEditorScreen.build`), so
     // Android's system back lands here and leaves the way the close button
     // does, unless an open sub-editor takes the press (`VideoEditorCanvas`)
     // or the timeline is showing context-specific controls, which close
-    // instead (`TimelineControlsBar.dismissControls`).
+    // instead (`TimelineControlsBar.dismissControls`), as the timeline itself
+    // does before the editor.
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (context.read<VideoEditorMainBloc>().state.isSubEditorOpen) return;
         if (TimelineControlsBar.dismissControls(context)) return;
-        close();
+        isTimelineOpen ? _closeTimeline(context) : close();
       },
       child: VideoEditorToolbar(
-        closeIcon: .caretLeft,
+        closeIcon: isTimelineOpen ? .x : .caretLeft,
         doneIcon: .arrowRight,
-        closeSemanticLabel: context.l10n.videoEditorCloseEditorSemanticLabel,
+        closeSemanticLabel: isTimelineOpen
+            ? context.l10n.videoEditorCloseTimelineSemanticLabel
+            : context.l10n.videoEditorCloseEditorSemanticLabel,
         doneSemanticLabel:
             context.l10n.videoEditorContinueToPostDetailsSemanticLabel,
         // The wrap hint is brief and only follows a text the user is
@@ -157,12 +166,31 @@ class _TopActions extends ConsumerWidget {
           tipsContext: CameraTipsContext.fromSubEditor(openSubEditor),
           enabled: !isFinishing,
         ),
-        onClose: close,
+        onClose: isTimelineOpen ? () => _closeTimeline(context) : close,
         onDone: hasLoopSuggestion || isFinishing
             ? null
             : () => _onDonePressed(context, scope),
       ),
     );
+  }
+
+  /// Returns to the start view with every edit kept.
+  ///
+  /// Ends each timeline mode, as any one left active keeps the timeline up.
+  void _closeTimeline(BuildContext context) {
+    final clipBloc = context.read<ClipEditorBloc>();
+    if (clipBloc.state.isMultiSelectMode) {
+      clipBloc.add(const ClipEditorMultiSelectCancelled());
+    }
+    if (clipBloc.state.isEditing) {
+      clipBloc.add(const ClipEditorEditingStopped());
+    }
+    context.read<TimelineOverlayBloc>()
+      ..add(const TimelineOverlayLayerMultiSelectCancelled())
+      ..add(const TimelineOverlayItemSelected(null));
+    context.read<VideoEditorMainBloc>()
+      ..add(const VideoEditorFinishCancelled())
+      ..add(const VideoEditorTimelineClosed());
   }
 
   /// Gates Done on the stop-motion minimum length: a composition shorter
@@ -308,15 +336,57 @@ class _TopActions extends ConsumerWidget {
   }
 }
 
+/// Shows that the video is paused in the start view, where a tap on it plays
+/// and pauses it.
+///
+/// Touches pass through to the canvas, which tells a tap on a text or sticker
+/// from one on the video. A screen reader, which the canvas hides itself
+/// from, gets a button here.
+class _QuickPlayback extends StatelessWidget {
+  const _QuickPlayback();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.isEditorQuickView) return const SizedBox.shrink();
+    final (isPlaying, isPlayerReady, isFinishing) = context.select(
+      (VideoEditorMainBloc b) =>
+          (b.state.isPlaying, b.state.isPlayerReady, b.state.isFinishing),
+    );
+    // A frames-only stop-motion composition plays without a native player.
+    final isStopMotion = context.select(
+      (ClipEditorBloc b) => isStopMotionComposition(b.state.clips),
+    );
+    if (isFinishing || (!isPlayerReady && !isStopMotion)) {
+      return const SizedBox.shrink();
+    }
+
+    return Center(
+      child: Semantics(
+        button: true,
+        label: isPlaying
+            ? context.l10n.videoEditorPauseSemanticLabel
+            : context.l10n.videoEditorPlaySemanticLabel,
+        onTap: () => context.read<VideoEditorMainBloc>().add(
+          const VideoEditorPlaybackToggleRequested(),
+        ),
+        child: IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: isPlaying ? 0 : 1,
+            duration: const Duration(milliseconds: 150),
+            child: const CenterPlaybackControl(state: .play),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _QuickAudioAction extends StatelessWidget {
   const _QuickAudioAction();
 
   @override
   Widget build(BuildContext context) {
-    final quick = context.select(
-      (VideoEditorMainBloc b) => b.state.isQuickEdit,
-    );
-    if (!quick) return const SizedBox.shrink();
+    if (!context.isEditorQuickView) return const SizedBox.shrink();
     final sound = context.select(
       (TimelineOverlayBloc b) => b.state.audioTracks.lastOrNull,
     );
@@ -332,7 +402,10 @@ class _BottomActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (context.select((VideoEditorMainBloc b) => b.state.isQuickEdit)) {
+    final isQuickEdit = context.select(
+      (VideoEditorMainBloc b) => b.state.isQuickEdit,
+    );
+    if (isQuickEdit && !context.adaptiveLayout.isWideLandscape) {
       return const SizedBox.shrink();
     }
     final isTimelineHiddenByUser = context.select(

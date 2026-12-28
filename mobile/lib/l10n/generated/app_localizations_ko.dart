@@ -13496,6 +13496,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => '타임라인 숨기기';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => '타임라인 닫기';
+
+  @override
   String get videoEditorFeedPreviewContent => '이 영역 뒤에 콘텐츠를 배치하지 마세요.';
 
   @override

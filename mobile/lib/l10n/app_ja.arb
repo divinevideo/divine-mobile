@@ -3259,6 +3259,7 @@
   "videoEditorFontCategoryOtherScripts": "その他の文字",
   "videoEditorFontUnknown": "不明",
   "videoEditorHideTimelineSemanticLabel": "タイムラインを非表示",
+  "videoEditorCloseTimelineSemanticLabel": "タイムラインを閉じる",
   "videoEditorHueSemanticLabel": "色相",
   "videoEditorKeepEditingButton": "編集を続ける",
   "videoEditorLevelSemanticLabel": "レベル",

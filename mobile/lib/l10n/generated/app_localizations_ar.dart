@@ -14115,6 +14115,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'إخفاء الجدول الزمني';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'إغلاق الجدول الزمني';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'تجنب وضع المحتوى خلف هذه المناطق.';
 

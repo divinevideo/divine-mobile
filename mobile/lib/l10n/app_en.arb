@@ -12368,6 +12368,10 @@
   },
   "videoEditorShowTimelineSemanticLabel": "Show timeline",
   "videoEditorHideTimelineSemanticLabel": "Hide timeline",
+  "videoEditorCloseTimelineSemanticLabel": "Close timeline",
+  "@videoEditorCloseTimelineSemanticLabel": {
+    "description": "Screen reader label of the X button that closes the timeline and returns to the editor's start view, which shows only the video and the main tools. Edits are kept."
+  },
   "videoEditorFeedPreviewContent": "Avoid placing content behind these areas.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
   "videoEditorAnimatedStickerDownloadFailed": "We couldn't download the animation for {names}.",

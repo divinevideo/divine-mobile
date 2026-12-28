@@ -120,6 +120,7 @@ void main() {
       VideoEditorTextState? state,
       Locale? locale,
       VideoEditorTextBloc? bloc,
+      double topInset = 0,
     }) {
       if (state != null) {
         when(() => mockBloc.state).thenReturn(state);
@@ -137,7 +138,13 @@ void main() {
             goRouter: mockGoRouter,
             child: BlocProvider<VideoEditorTextBloc>.value(
               value: bloc ?? mockBloc,
-              child: Scaffold(body: VideoTextEditorScreen(layer: layer)),
+              child: Scaffold(
+                body: VideoTextEditorScreen(
+                  layer: layer,
+                  layerId: layer?.id,
+                  topInset: topInset,
+                ),
+              ),
             ),
           ),
         ),
@@ -168,6 +175,44 @@ void main() {
         await tester.pump();
 
         expect(find.byType(TextEditor), findsOneWidget);
+      });
+
+      testWidgets('starts its controls and the text below the top inset', (
+        tester,
+      ) async {
+        final done = find.descendant(
+          of: find.byType(VideoEditorTextOverlayControls),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is DivineIconButton && widget.icon == .check,
+          ),
+        );
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+        final doneRect = tester.getRect(done);
+        final field = tester.getRect(find.byType(TextField));
+
+        await tester.pumpWidget(buildWidget(topInset: 40));
+        await tester.pump();
+
+        expect(tester.getRect(done), equals(doneRect.translate(0, 40)));
+        // Centered in what is left below the inset.
+        expect(tester.getRect(find.byType(TextField)), field.translate(0, 20));
+      });
+
+      testWidgets('flies the text without the space around it', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            layer: TextLayer(id: 'text-1', text: 'Hello'),
+          ),
+        );
+        await tester.pump();
+
+        final flying = tester.getRect(
+          find.byWidgetPredicate((w) => w is Hero && w.tag == 'text-1'),
+        );
+        final field = tester.getRect(find.byType(TextField));
+        expect(flying.center, offsetMoreOrLessEquals(field.center, epsilon: 2));
+        expect(flying.height, lessThan(field.height + 16));
       });
 
       testWidgets('renders VideoEditorTextOverlayControls', (tester) async {

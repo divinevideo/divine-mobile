@@ -4553,6 +4553,7 @@
   "videoEditorTimelineLabel": "የጊዜ መስመር",
   "videoEditorShowTimelineSemanticLabel": "የጊዜ መስመር አሳይ",
   "videoEditorHideTimelineSemanticLabel": "የጊዜ መስመርን ደብቅ",
+  "videoEditorCloseTimelineSemanticLabel": "የጊዜ መስመርን ዝጋ",
   "videoEditorFeedPreviewContent": "ከእነዚህ አካባቢዎች በስተጀርባ ይዘትን ከማስቀመጥ ተቆጠብ።",
   "videoEditorStickersDivineOriginals": "Divine ኦሪጅናል",
   "videoEditorAnimatedStickerDownloadFailed": "የ{names} እንቅስቃሴን ማውረድ አልቻልንም።",

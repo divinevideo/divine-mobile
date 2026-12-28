@@ -67,6 +67,7 @@ import 'package:openvine/services/video_editor/stop_motion_audio_preview.dart';
 import 'package:openvine/services/video_editor/stop_motion_preview_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_ducking.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
+import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/decoded_image_cache.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -244,6 +245,30 @@ class VideoEditorCanvas extends StatelessWidget {
     if (subEditorType != null) {
       bloc.add(VideoEditorMainOpenSubEditor(subEditorType));
     }
+  }
+
+  /// Plays or pauses the video for a tap on it in the start view, which has no
+  /// playback controls of its own.
+  ///
+  /// pro_image_editor reports every tap on the canvas, also one on a text or
+  /// sticker, which already opens that for editing: [isOnLayer] tells them
+  /// apart.
+  @visibleForTesting
+  static void handleBodyTap({
+    required bool isOnLayer,
+    required bool isWideLandscape,
+    required VideoEditorMainBloc bloc,
+  }) {
+    final state = bloc.state;
+    if (isOnLayer ||
+        isWideLandscape ||
+        !state.isQuickEdit ||
+        state.isSubEditorOpen ||
+        state.isCanvasFullscreen ||
+        state.isFinishing) {
+      return;
+    }
+    bloc.add(const VideoEditorPlaybackToggleRequested());
   }
 
   /// The history pro_image_editor starts from.
@@ -839,6 +864,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Tracks whether pointer was over remove area in the previous frame.
   /// Used to deduplicate haptic feedback so it only fires once on entry.
   bool _wasOverRemoveArea = false;
+
+  /// Whether the current press started on a layer, or on the video while a
+  /// layer was selected, which the tap then deselects.
+  bool _isPressOnLayer = false;
 
   /// Tracks last playback state to detect changes.
   bool _lastIsPlaying = false;
@@ -1603,6 +1632,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     await player.seekTo(Duration.zero);
     if (!identical(_videoPlayer, player)) return;
     await player.play();
+  }
+
+  /// Forgets what the press was on once pro_image_editor has reported the tap,
+  /// which it does after the next frame too.
+  void _onPressEnded(PointerEvent _) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _isPressOnLayer = false;
+    });
   }
 
   /// Handles playback toggle requests from BLoC.
@@ -4719,6 +4756,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 }
               },
               onDone: _handleDone,
+              onLayerTapDown: (_) => _isPressOnLayer = true,
+              onTap: () => VideoEditorCanvas.handleBodyTap(
+                isOnLayer: _isPressOnLayer,
+                isWideLandscape: context.adaptiveLayout.isWideLandscape,
+                bloc: bloc,
+              ),
               onImportHistoryStart: (state, import) {
                 Log.debug(
                   '🎬 Importing history started',
@@ -4973,7 +5016,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
     return RepositoryProvider<DetachedClipSpeedBodies>.value(
       value: _detachedSpeedBodies,
-      child: editor,
+      child: Listener(
+        onPointerDown: (_) {
+          // The layers get the press before this does.
+          if (scope.editor?.hasSelectedLayers ?? false) _isPressOnLayer = true;
+        },
+        onPointerUp: _onPressEnded,
+        onPointerCancel: _onPressEnded,
+        child: editor,
+      ),
     );
   }
 }

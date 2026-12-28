@@ -24141,6 +24141,12 @@ abstract class AppLocalizations {
   /// **'Hide timeline'**
   String get videoEditorHideTimelineSemanticLabel;
 
+  /// Screen reader label of the X button that closes the timeline and returns to the editor's start view, which shows only the video and the main tools. Edits are kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Close timeline'**
+  String get videoEditorCloseTimelineSemanticLabel;
+
   /// No description provided for @videoEditorFeedPreviewContent.
   ///
   /// In en, this message translates to:

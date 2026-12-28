@@ -4147,6 +4147,7 @@
   "videoEditorTimelineLabel": "Времева линия",
   "videoEditorShowTimelineSemanticLabel": "Показване на времевата линия",
   "videoEditorHideTimelineSemanticLabel": "Скриване на времевата линия",
+  "videoEditorCloseTimelineSemanticLabel": "Затваряне на времевата линия",
   "videoEditorFeedPreviewContent": "Избягвайте да поставяте съдържание зад тези области.",
   "videoEditorStickersDivineOriginals": "Divine Оригинали",
   "videoEditorAnimatedStickerDownloadFailed": "Не успяхме да изтеглим анимацията за {names}.",

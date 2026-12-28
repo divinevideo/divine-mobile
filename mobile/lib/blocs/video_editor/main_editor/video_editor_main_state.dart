@@ -116,7 +116,7 @@ class VideoEditorMainState extends Equatable {
   /// Whether the timeline is in clip reorder mode.
   final bool isReordering;
 
-  /// Show the short clip strip and common actions until Timeline is opened.
+  /// Show only the video and the common actions until the timeline is opened.
   final bool isQuickEdit;
 
   /// Whether timeline visibility was manually toggled off by the user.

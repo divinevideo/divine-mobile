@@ -14409,6 +14409,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'కాలక్రమాన్ని దాచండి';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'కాలక్రమాన్ని మూసివేయండి';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'ఈ ప్రాంతాల వెనుక కంటెంట్‌ను ఉంచడం మానుకోండి.';
 

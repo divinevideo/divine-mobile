@@ -46,6 +46,16 @@ class VideoEditorMainBloc
     on<VideoEditorTimelineOpened>((event, emit) {
       emit(state.copyWith(isQuickEdit: false, isTimelineHiddenByUser: false));
     });
+    on<VideoEditorTimelineClosed>((event, emit) {
+      emit(
+        state.copyWith(
+          isQuickEdit: true,
+          isTimelineHiddenByUser: false,
+          isVolumeEditMode: false,
+          isMarkerMode: false,
+        ),
+      );
+    });
     on<VideoEditorTimelineVisibilityToggled>(_onTimelineVisibilityToggled);
     on<VideoEditorMarkerModeChanged>(_onMarkerModeChanged);
     on<VideoEditorSlidePointPlacementChanged>(_onSlidePointPlacementChanged);

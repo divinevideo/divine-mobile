@@ -3906,6 +3906,7 @@
   "videoEditorTimelineLabel": "Oś czasu",
   "videoEditorShowTimelineSemanticLabel": "Pokaż oś czasu",
   "videoEditorHideTimelineSemanticLabel": "Ukryj oś czasu",
+  "videoEditorCloseTimelineSemanticLabel": "Zamknij oś czasu",
   "videoEditorFeedPreviewContent": "Unikaj umieszczania treści za tymi obszarami.",
   "videoEditorStickersDivineOriginals": "Divine Oryginały",
   "videoEditorAnimatedStickerDownloadFailed": "Nie udało się pobrać animacji: {names}.",

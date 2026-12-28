@@ -14116,6 +14116,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'Dölj tidslinje';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'Stäng tidslinje';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'Undvik att placera innehåll bakom dessa områden.';
 

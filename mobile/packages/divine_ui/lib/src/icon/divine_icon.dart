@@ -366,6 +366,9 @@ enum DivineIconName {
 
   /// TikTok's musical note: the platform.
   tiktokLogo('tiktok_logo'),
+
+  /// A playhead over a clip: the editor's timeline.
+  timeline('timeline'),
   timer('timer'),
   timer3('timer_3'),
   timer5('timer_5'),

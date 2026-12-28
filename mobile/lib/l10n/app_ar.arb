@@ -3259,6 +3259,7 @@
   "videoEditorFontCategoryOtherScripts": "أنظمة كتابة أخرى",
   "videoEditorFontUnknown": "غير معروف",
   "videoEditorHideTimelineSemanticLabel": "إخفاء الجدول الزمني",
+  "videoEditorCloseTimelineSemanticLabel": "إغلاق الجدول الزمني",
   "videoEditorHueSemanticLabel": "الصبغة",
   "videoEditorKeepEditingButton": "مواصلة التحرير",
   "videoEditorLevelSemanticLabel": "المستوى",

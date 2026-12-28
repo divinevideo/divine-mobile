@@ -14216,6 +14216,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Скриване на времевата линия';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel =>
+      'Затваряне на времевата линия';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'Избягвайте да поставяте съдържание зад тези области.';
 

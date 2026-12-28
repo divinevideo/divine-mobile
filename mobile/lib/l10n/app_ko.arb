@@ -2819,6 +2819,7 @@
   "videoEditorFontCategoryOtherScripts": "기타 문자",
   "videoEditorFontUnknown": "알 수 없음",
   "videoEditorHideTimelineSemanticLabel": "타임라인 숨기기",
+  "videoEditorCloseTimelineSemanticLabel": "타임라인 닫기",
   "videoEditorHueSemanticLabel": "색조",
   "videoEditorKeepEditingButton": "계속 편집",
   "videoEditorLevelSemanticLabel": "레벨",

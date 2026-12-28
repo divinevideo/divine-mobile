@@ -3906,6 +3906,7 @@
   "videoEditorTimelineLabel": "Timeline",
   "videoEditorShowTimelineSemanticLabel": "Timeline anzeigen",
   "videoEditorHideTimelineSemanticLabel": "Timeline ausblenden",
+  "videoEditorCloseTimelineSemanticLabel": "Timeline schließen",
   "videoEditorFeedPreviewContent": "Vermeide es, Inhalte hinter diesen Bereichen zu platzieren.",
   "videoEditorStickersDivineOriginals": "Divine Originale",
   "videoEditorAnimatedStickerDownloadFailed": "Wir konnten die Animation für {names} nicht herunterladen.",

@@ -6344,6 +6344,7 @@
   "videoEditorTimelineLabel": "Garis masa",
   "videoEditorShowTimelineSemanticLabel": "Tunjuk garis masa",
   "videoEditorHideTimelineSemanticLabel": "Sembunyikan garis masa",
+  "videoEditorCloseTimelineSemanticLabel": "Tutup garis masa",
   "videoEditorFeedPreviewContent": "Elakkan meletakkan kandungan di belakang kawasan ini.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
   "videoEditorAnimatedStickerDownloadFailed": "Kami tidak dapat memuat turun animasi untuk {names}.",

@@ -14160,6 +14160,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'Tijdlijn verbergen';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'Tijdlijn sluiten';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'Plaats geen content achter deze gebieden.';
 

@@ -14351,6 +14351,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorHideTimelineSemanticLabel => 'Ukryj oś czasu';
 
   @override
+  String get videoEditorCloseTimelineSemanticLabel => 'Zamknij oś czasu';
+
+  @override
   String get videoEditorFeedPreviewContent =>
       'Unikaj umieszczania treści za tymi obszarami.';
 

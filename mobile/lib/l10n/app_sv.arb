@@ -3906,6 +3906,7 @@
   "videoEditorTimelineLabel": "Tidslinje",
   "videoEditorShowTimelineSemanticLabel": "Visa tidslinje",
   "videoEditorHideTimelineSemanticLabel": "Dölj tidslinje",
+  "videoEditorCloseTimelineSemanticLabel": "Stäng tidslinje",
   "videoEditorFeedPreviewContent": "Undvik att placera innehåll bakom dessa områden.",
   "videoEditorStickersDivineOriginals": "Divine Original",
   "videoEditorAnimatedStickerDownloadFailed": "Vi kunde inte ladda ner animationen för {names}.",
