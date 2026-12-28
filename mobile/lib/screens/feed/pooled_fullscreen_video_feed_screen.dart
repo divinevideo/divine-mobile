@@ -794,10 +794,6 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     enabled: widget.autoAdvance,
   );
 
-  late final _playbackBudget = FeedPlaybackBudget(
-    startPaused: widget.startPaused,
-  );
-
   /// Feed-scoped immersive (hold-to-peek and pinch-to-pin) state. Owned here
   /// so it sits above both [FeedVideos] — which raises it on a long press or a
   /// pinch — and this screen's app bar, which fades out against it.
@@ -846,9 +842,8 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   }
 
   /// A move asked for from the bar under the video, such as an episode
-  /// tapped in a series' strip. The viewer made it, so it counts as an
-  /// interaction: a player paused for inactivity plays the video it lands on,
-  /// and Auto goes on from there like after a swipe.
+  /// tapped in a series' strip. A player held paused plays the video it lands
+  /// on, and Auto goes on from there like after a swipe.
   void _jumpFromBottomBar(int index) {
     _resumeAutoAdvanceAfterSwipe();
     unawaited(_feedVideosKey.currentState?.advanceFromUserAction(index));
@@ -1386,8 +1381,6 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                     allowAutoAdvanceWithReducedMotion:
                         widget.replaceInPlaceOnAdvance,
                     onOpenChanged: _autoAdvanceCubit.setSettingsMenuOpen,
-                    onInteraction: () => _feedVideosKey.currentState
-                        ?.recordPlaybackInteraction(),
                   ),
                 ],
                 style: appBarStyle,
@@ -1485,10 +1478,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                               commentBarBelow: showCommentBar,
                                               child: FeedVideos(
                                                 key: _feedVideosKey,
-                                                playbackBudget:
-                                                    widget.startPaused
-                                                    ? _playbackBudget
-                                                    : null,
+                                                startPaused: widget.startPaused,
                                                 maxPlaybackDuration:
                                                     widget.maxPlaybackDuration,
                                                 isActive:

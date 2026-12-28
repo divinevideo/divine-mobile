@@ -8,6 +8,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/gallery_save_utils.dart';
+import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/video_series_not_created_snack_bar.dart';
 import 'package:openvine/widgets/video_metadata/video_series_scheduled_snack_bar.dart';
 
@@ -23,7 +24,8 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
     // Retry is offered by a snack bar that can outlive this screen.
     if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
-    if (ref.read(videoEditorProvider).isPosting) return;
+    final editor = ref.read(videoEditorProvider);
+    if (editor.isPosting || editor.isSavingDraft || editor.localOnly) return;
     final isCurrent = notifier.currentDraftGuard();
     notifier.setPosting(value: true);
     try {
@@ -46,10 +48,11 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
     } on VideoSeriesScheduledException {
       if (!context.mounted || !isCurrent()) return;
       showVideoSeriesScheduledSnackBar(context);
-    } on VideoSeriesNotCreatedException {
+    } on VideoSeriesNotCreatedException catch (error) {
       if (!context.mounted || !isCurrent()) return;
       showVideoSeriesNotCreatedSnackBar(
         context,
+        reason: error.reason,
         onRetry: () => _onPost(context, ref),
       );
     } finally {
@@ -59,6 +62,9 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(videoEditorProvider.select((s) => s.localOnly))) {
+      return const VideoMetadataCaptureBottomBar();
+    }
     final textScaler = MediaQuery.textScalerOf(
       context,
     ).clamp(maxScaleFactor: 1.15);

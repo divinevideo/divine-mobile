@@ -254,11 +254,11 @@ class TransitionSeamRenderService {
         body: bodyB,
       );
 
-      // Leaving the default 6.3s export cap in place never truncates a seam:
-      // `consumed` is bounded by the shorter adjacent clip, and two adjacent
-      // clips sum to ≤ the 6.3s timeline cap (clip_manager trims to the
-      // remaining budget), so the shorter clip is ≤ ~3.15s. Even a hard-cut
-      // fallback seam (consumed×2) therefore stays ≤ 6.3s.
+      // The default 6.3s export cap never truncates a blend: an overlap takes
+      // at most 4s from each clip (twice the longest transition) and plays for
+      // consumed×1.5, so at most 6s, and a dip is shorter. Only a hard-cut
+      // fallback (consumed×2) can run past the cap and lose its end, and only
+      // where both clips are longer than half of it.
       //
       // Bounded because a render that stalls inside `pro_video_editor`'s
       // setup stage never settles on its own (hm21/pro_video_editor#201):
@@ -279,6 +279,7 @@ class TransitionSeamRenderService {
             clips: [tailClip, headClip],
             aspectRatio: clipA.targetAspectRatio,
             taskId: taskId,
+            purpose: .transitionPreview,
           ),
           taskId: taskId,
           cancelTask: VideoEditorRenderService.cancelTask,
@@ -559,7 +560,10 @@ class TransitionSeamRenderService {
   /// an earlier seam lost it partway through.
   /// v10: seams carry per-source clip motion; the preview no longer moves
   /// their blended texture again, and ramp bodies bake it before retiming.
-  static const _seamCacheVersion = 10;
+  /// v11: pro_video_editor 2.67.1 scales and centers both clips of an overlap
+  /// blend on iOS/macOS, where an earlier seam drew an incoming clip of
+  /// another size unscaled in the top left corner or stretched.
+  static const _seamCacheVersion = 11;
 
   String _key(
     DivineVideoClip clipA,
@@ -587,8 +591,11 @@ class TransitionSeamRenderService {
         // Likewise only a clip that blends frames adds it.
         '${c.blendsFrames ? ':blend' : ''}'
         ':motion:${c.keyframes.map((k) => k.toMap()).toList()}';
+    // Divine's own transitions all share the type `custom`; their id tells
+    // them apart.
     final t =
-        '${transition.type.name}:${transition.duration.inMicroseconds}:'
+        '${transition.type.name}${transition.id ?? ''}:'
+        '${transition.duration.inMicroseconds}:'
         '${transition.curve.name}:${transition.direction.name}';
     return 'v$_seamCacheVersion|${clipKey(clipA)}|${clipKey(clipB)}|$t';
   }

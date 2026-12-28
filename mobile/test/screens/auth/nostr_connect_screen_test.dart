@@ -14,9 +14,12 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/providers/analytics_providers.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/auth/nostr_connect_screen.dart';
+import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
+import 'package:openvine/widgets/auth_back_button.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -544,6 +547,116 @@ void main() {
       expect(loadedOffset, loadingOffset);
 
       await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('NostrConnectScreen Back', () {
+    const homeMarker = 'home';
+    const welcomeMarker = 'welcome';
+    late _MockAuthService mockAuthService;
+
+    setUp(() {
+      mockAuthService = _MockAuthService();
+      when(
+        () => mockAuthService.isNostrConnectCallbackHandoffActive,
+      ).thenReturn(false);
+      when(() => mockAuthService.nostrConnectUrl).thenReturn(null);
+      when(() => mockAuthService.nostrConnectState).thenReturn(null);
+      // Never resolves, so the screen stays in the generating state.
+      when(
+        mockAuthService.initiateNostrConnect,
+      ).thenAnswer((_) => Completer<NostrConnectSession>().future);
+    });
+
+    Future<GoRouter> pumpRouted(
+      WidgetTester tester, {
+      required bool pushed,
+    }) async {
+      final router = GoRouter(
+        initialLocation: pushed ? RoutePaths.welcome : NostrConnectScreen.path,
+        routes: [
+          GoRoute(
+            path: RoutePaths.welcome,
+            builder: (_, _) => const Scaffold(body: Text(welcomeMarker)),
+          ),
+          GoRoute(
+            path: NostrConnectScreen.path,
+            builder: (_, _) => const NostrConnectScreen(),
+          ),
+          ShellRoute(
+            builder: (_, _, child) => child,
+            routes: [
+              GoRoute(
+                path: '/home/:index',
+                builder: (_, _) => const Scaffold(body: Text(homeMarker)),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: getStandardTestOverrides(mockAuthService: mockAuthService),
+          child: MaterialApp.router(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: VineTheme.theme,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      if (pushed) {
+        unawaited(router.push<void>(NostrConnectScreen.path));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.byType(NostrConnectScreen), findsOneWidget);
+      return router;
+    }
+
+    for (final pushed in [true, false]) {
+      testWidgets('is ignored once sign-in has sent the app home '
+          '(${pushed ? 'opened from welcome' : 'opened directly'})', (
+        tester,
+      ) async {
+        final router = await pumpRouted(tester, pushed: pushed);
+
+        router.go(VideoFeedPage.pathForIndex(0));
+        // Lets the router accept the navigation without drawing a frame, so
+        // the tab shell is current but has no navigator yet.
+        await tester.idle();
+        await tester.tap(find.byType(AuthBackButton));
+        expect(tester.takeException(), isNull);
+
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(homeMarker), findsOneWidget);
+        expect(find.byType(NostrConnectScreen), findsNothing);
+      });
+    }
+
+    testWidgets('returns to the page beneath it', (tester) async {
+      await pumpRouted(tester, pushed: true);
+
+      await tester.tap(find.byType(AuthBackButton));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(welcomeMarker), findsOneWidget);
+      expect(find.byType(NostrConnectScreen), findsNothing);
+    });
+
+    testWidgets('opens welcome when nothing is beneath it', (tester) async {
+      await pumpRouted(tester, pushed: false);
+
+      await tester.tap(find.byType(AuthBackButton));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text(welcomeMarker), findsOneWidget);
     });
   });
 }

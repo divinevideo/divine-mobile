@@ -545,6 +545,7 @@ void main() {
             id: 'seam',
             videoSegments: [VideoSegment(video: EditorVideo.file('/a.mp4'))],
           ),
+          purpose: .export,
         );
         await pumpEventQueue();
         expect(markerFiles(), hasLength(1));
@@ -577,11 +578,13 @@ void main() {
         final displaced = VideoEditorRenderService.renderNativeVideoToFile(
           'first.mp4',
           task,
+          purpose: .export,
         );
         await pumpEventQueue();
         final restart = VideoEditorRenderService.renderNativeVideoToFile(
           'second.mp4',
           task,
+          purpose: .export,
         );
 
         expect(
@@ -876,6 +879,7 @@ void main() {
             VideoAudioTrack(path: '/sound.m4a'),
           ],
         ),
+        purpose: .export,
       );
 
       expect(details['segments'], equals(2));
@@ -901,11 +905,66 @@ void main() {
             ImageLayer.sequence(frames: [frame, frame, frame]),
           ],
         ),
+        purpose: .export,
       );
 
       expect(details['imageLayers'], equals(1));
       expect(details['largestLayer'], equals('1000x500'));
       expect(details['layerMegapixels'], equals('1.5'));
+    });
+
+    test('names what the render is for', () {
+      final details = describeVideoRender(
+        VideoRenderData(
+          videoSegments: [VideoSegment(video: EditorVideo.file('/a.mp4'))],
+        ),
+        purpose: .stabilize,
+      );
+
+      expect(details['purpose'], equals('stabilize'));
+    });
+
+    test('lists how much of each clip the render reads', () {
+      final details = describeVideoRender(
+        VideoRenderData(
+          videoSegments: [
+            VideoSegment(
+              video: EditorVideo.file('/a.mp4'),
+              startTime: const Duration(milliseconds: 1500),
+              endTime: const Duration(seconds: 60),
+            ),
+            VideoSegment(
+              video: EditorVideo.file('/b.mp4'),
+              endTime: const Duration(milliseconds: 6300),
+            ),
+            VideoSegment(video: EditorVideo.file('/c.mp4')),
+          ],
+        ),
+        purpose: .export,
+      );
+
+      expect(details['segmentSeconds'], equals('58.5,6.3,all'));
+    });
+
+    test('lists the first ten clips of a long timeline', () {
+      final details = describeVideoRender(
+        VideoRenderData(
+          videoSegments: [
+            for (var i = 0; i < 12; i++)
+              VideoSegment(
+                video: EditorVideo.file('/$i.mp4'),
+                endTime: Duration(seconds: i + 1),
+              ),
+          ],
+        ),
+        purpose: .export,
+      );
+
+      expect(details['segments'], equals(12));
+      expect(
+        details['segmentSeconds'],
+        equals('1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0'),
+      );
     });
   });
 

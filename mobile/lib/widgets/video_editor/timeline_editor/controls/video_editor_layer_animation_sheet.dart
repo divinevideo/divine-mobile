@@ -1,6 +1,6 @@
 // ABOUTME: Bottom-sheet picker for a layer's enter/leave/loop animation
-// ABOUTME: (fade, slide, scale, wiggle, bounce, spin, flip, text reveals,
-// ABOUTME: draw on) —
+// ABOUTME: (fade, slide, scale, zoom, wiggle, bounce, spin, flip, text
+// ABOUTME: reveals, draw on) —
 // ABOUTME: twin of the clip-transition sheet, shared controls.
 
 import 'dart:math' as math;
@@ -55,11 +55,45 @@ const _slideDirections = <SlideDirection>[
   SlideDirection.bottom,
 ];
 
+/// The effects the picker offers, in the order a phase emits them, so a
+/// composition is deterministic.
+///
+/// Each is one [LayerAnimationType], except [zoom]: the renderers play it as a
+/// scale from past full size together with a fade.
+enum _EffectType {
+  fade([LayerAnimationType.fade]),
+  slide([LayerAnimationType.slide]),
+  scale([LayerAnimationType.scale]),
+  zoom([LayerAnimationType.fade, LayerAnimationType.scale]),
+  wiggle([LayerAnimationType.wiggle]),
+  bounce([LayerAnimationType.bounce]),
+  spin([LayerAnimationType.spin]),
+  flip([LayerAnimationType.flip]),
+  typewriter([LayerAnimationType.typewriter]),
+  wordByWord([LayerAnimationType.wordByWord]),
+  drawOn([LayerAnimationType.drawOn]);
+
+  const _EffectType(this.animationTypes);
+
+  /// The animations this effect is made of.
+  final List<LayerAnimationType> animationTypes;
+
+  /// The effects this one cannot play together with: a text types itself out
+  /// letter by letter or word by word, and a zoom already scales and fades.
+  Set<_EffectType> get excluded => switch (this) {
+    typewriter => const {wordByWord},
+    wordByWord => const {typewriter},
+    zoom => const {fade, scale},
+    fade || scale => const {zoom},
+    _ => const {},
+  };
+}
+
 /// Opens the enter/leave animation picker for [layer] and applies the choice to
 /// that layer through the editor history.
 ///
-/// A layer carries an enter and a leave phase, each composing any of fade,
-/// slide and scale. Both are editable in the sheet and stored on
+/// A layer carries an enter and a leave phase, each composing any of the
+/// [_EffectType]s. Both are editable in the sheet and stored on
 /// [Layer.animations], which pro_image_editor uses to drive the in-editor
 /// timeline preview and which the export maps to pro_video_editor.
 ///
@@ -286,43 +320,28 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
   ///
   /// For a drawing the draw-on comes first, right after None: it is the one
   /// effect made for a drawing, and the row scrolls past the screen edge.
-  List<LayerAnimationType?> get _typeOptions => [
+  List<_EffectType?> get _typeOptions => [
     null,
     if (_phase == AnimationPhase.loop) ...const [
-      LayerAnimationType.wiggle,
-      LayerAnimationType.bounce,
-      LayerAnimationType.scale,
-      LayerAnimationType.spin,
+      _EffectType.wiggle,
+      _EffectType.bounce,
+      _EffectType.scale,
+      _EffectType.spin,
     ] else ...[
-      if (widget.allowDrawOn) LayerAnimationType.drawOn,
-      LayerAnimationType.fade,
-      LayerAnimationType.slide,
-      LayerAnimationType.scale,
-      LayerAnimationType.bounce,
-      LayerAnimationType.wiggle,
-      LayerAnimationType.spin,
-      LayerAnimationType.flip,
+      if (widget.allowDrawOn) _EffectType.drawOn,
+      _EffectType.fade,
+      _EffectType.slide,
+      _EffectType.scale,
+      _EffectType.zoom,
+      _EffectType.bounce,
+      _EffectType.wiggle,
+      _EffectType.spin,
+      _EffectType.flip,
       if (widget.allowTextReveal) ...const [
-        LayerAnimationType.typewriter,
-        LayerAnimationType.wordByWord,
+        _EffectType.typewriter,
+        _EffectType.wordByWord,
       ],
     ],
-  ];
-
-  /// Stable order in which selected effects are emitted so composition
-  /// (fade → slide → scale → wiggle → bounce → spin → flip → reveal) is
-  /// deterministic.
-  static const _composableTypes = <LayerAnimationType>[
-    LayerAnimationType.fade,
-    LayerAnimationType.slide,
-    LayerAnimationType.scale,
-    LayerAnimationType.wiggle,
-    LayerAnimationType.bounce,
-    LayerAnimationType.spin,
-    LayerAnimationType.flip,
-    LayerAnimationType.typewriter,
-    LayerAnimationType.wordByWord,
-    LayerAnimationType.drawOn,
   ];
 
   @override
@@ -392,8 +411,7 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
 
   /// A draw-on may take as long as the layer shows; every other effect stops
   /// at [LayerAnimationPickerView.maxDurationMs].
-  int _maxMsOf(_PhaseConfig config) =>
-      config.types.contains(LayerAnimationType.drawOn)
+  int _maxMsOf(_PhaseConfig config) => config.types.contains(_EffectType.drawOn)
       ? math.max(widget.maxDurationMs, widget.drawOnMaxDurationMs)
       : widget.maxDurationMs;
 
@@ -421,30 +439,37 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
         : _nearestSlideDirection(travel, fallback: config.direction);
 
     return [
-      for (final type in _composableTypes)
-        if (config.types.contains(type))
-          LayerAnimation(
-            type: type,
-            phase: phase,
-            duration: config.duration,
-            curve: config.curve,
-            slideDirection: type == LayerAnimationType.slide ? direction : null,
-            scaleFrom: type == LayerAnimationType.scale
-                ? config.scaleFrom
-                : null,
-            wiggleAngle: type == LayerAnimationType.wiggle
-                ? config.wiggleAngle
-                : null,
-            bounceHeight: type == LayerAnimationType.bounce
-                ? config.bounceHeight
-                : null,
-            turns: switch (type) {
-              LayerAnimationType.spin => config.spinTurns,
-              LayerAnimationType.flip => config.flipTurns,
-              _ => null,
-            },
-            flipAxis: type == LayerAnimationType.flip ? config.flipAxis : null,
-          ),
+      for (final effect in _EffectType.values)
+        if (config.types.contains(effect))
+          for (final type in effect.animationTypes)
+            LayerAnimation(
+              type: type,
+              phase: phase,
+              duration: config.duration,
+              curve: config.curve,
+              slideDirection: type == LayerAnimationType.slide
+                  ? direction
+                  : null,
+              scaleFrom: type == LayerAnimationType.scale
+                  ? (effect == _EffectType.zoom
+                        ? config.zoomFrom
+                        : config.scaleFrom)
+                  : null,
+              wiggleAngle: type == LayerAnimationType.wiggle
+                  ? config.wiggleAngle
+                  : null,
+              bounceHeight: type == LayerAnimationType.bounce
+                  ? config.bounceHeight
+                  : null,
+              turns: switch (type) {
+                LayerAnimationType.spin => config.spinTurns,
+                LayerAnimationType.flip => config.flipTurns,
+                _ => null,
+              },
+              flipAxis: type == LayerAnimationType.flip
+                  ? config.flipAxis
+                  : null,
+            ),
     ];
   }
 
@@ -495,6 +520,7 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
                           direction: active.direction,
                           slideVector: _travelOf(active),
                           scaleFrom: active.scaleFrom,
+                          zoomFrom: active.zoomFrom,
                           wiggleAngle: active.wiggleAngle,
                           bounceHeight: active.bounceHeight,
                           spinTurns: active.spinTurns,
@@ -558,7 +584,7 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
                                 _updateActive((c) => c.copyWith(curve: curve)),
                           ),
                           if (active.types.contains(
-                            LayerAnimationType.slide,
+                            _EffectType.slide,
                           )) ...[
                             const SizedBox(height: 16),
                             SectionLabel(l10n.videoEditorTransitionDirection),
@@ -591,7 +617,7 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
                             ),
                           ],
                           if (active.types.contains(
-                            LayerAnimationType.scale,
+                            _EffectType.scale,
                           )) ...[
                             const SizedBox(height: 16),
                             Row(
@@ -621,7 +647,42 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
                             ),
                           ],
                           if (active.types.contains(
-                            LayerAnimationType.wiggle,
+                            _EffectType.zoom,
+                          )) ...[
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: .spaceBetween,
+                              children: [
+                                SectionLabel(l10n.videoEditorDropsSizeLabel),
+                                Text(
+                                  '${(active.zoomFrom * 100).round()}%',
+                                  style: VineTheme.labelSmallFont(
+                                    color: context.vineColors.mutedText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            DivineSlider(
+                              value: (active.zoomFrom * 100).clamp(
+                                VideoEditorConstants.minZoomPercent.toDouble(),
+                                VideoEditorConstants.maxZoomPercent.toDouble(),
+                              ),
+                              min: VideoEditorConstants.minZoomPercent
+                                  .toDouble(),
+                              max: VideoEditorConstants.maxZoomPercent
+                                  .toDouble(),
+                              divisions:
+                                  (VideoEditorConstants.maxZoomPercent -
+                                      VideoEditorConstants.minZoomPercent) ~/
+                                  VideoEditorConstants.zoomStepPercent,
+                              onChanged: (value) => _updateActive(
+                                (c) => c.copyWith(zoomFrom: value / 100),
+                              ),
+                            ),
+                          ],
+                          if (active.types.contains(
+                            _EffectType.wiggle,
                           )) ...[
                             const SizedBox(height: 16),
                             Row(
@@ -661,7 +722,7 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
                             ),
                           ],
                           if (active.types.contains(
-                            LayerAnimationType.bounce,
+                            _EffectType.bounce,
                           )) ...[
                             const SizedBox(height: 16),
                             Row(
@@ -700,7 +761,7 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
                             ),
                           ],
                           if (active.types.contains(
-                            LayerAnimationType.spin,
+                            _EffectType.spin,
                           )) ...[
                             const SizedBox(height: 16),
                             _TurnSlider(
@@ -712,7 +773,7 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
                             ),
                           ],
                           if (active.types.contains(
-                            LayerAnimationType.flip,
+                            _EffectType.flip,
                           )) ...[
                             const SizedBox(height: 16),
                             SectionLabel(l10n.videoEditorTransitionDirection),
@@ -793,22 +854,23 @@ class _LayerAnimationPickerViewState extends State<LayerAnimationPickerView>
 
   String _typeLabel(
     AppLocalizations l10n,
-    LayerAnimationType? type,
+    _EffectType? type,
     AnimationPhase phase,
   ) => switch (type) {
     null => l10n.videoEditorTransitionNone,
-    LayerAnimationType.fade => l10n.videoEditorLayerAnimationFade,
-    LayerAnimationType.slide => l10n.videoEditorTransitionSlide,
-    LayerAnimationType.scale when phase == AnimationPhase.loop =>
+    _EffectType.fade => l10n.videoEditorLayerAnimationFade,
+    _EffectType.slide => l10n.videoEditorTransitionSlide,
+    _EffectType.scale when phase == AnimationPhase.loop =>
       l10n.videoEditorLayerAnimationPulse,
-    LayerAnimationType.scale => l10n.videoEditorLayerAnimationScale,
-    LayerAnimationType.wiggle => l10n.videoEditorLayerAnimationWiggle,
-    LayerAnimationType.bounce => l10n.videoEditorLayerAnimationBounce,
-    LayerAnimationType.spin => l10n.videoEditorTransitionSpin,
-    LayerAnimationType.flip => l10n.videoEditorTransitionFlip,
-    LayerAnimationType.typewriter => l10n.videoEditorLayerAnimationTypewriter,
-    LayerAnimationType.wordByWord => l10n.videoEditorLayerAnimationWordByWord,
-    LayerAnimationType.drawOn => l10n.videoEditorLayerAnimationDrawOn,
+    _EffectType.scale => l10n.videoEditorLayerAnimationScale,
+    _EffectType.zoom => l10n.videoEditorLayerAnimationZoom,
+    _EffectType.wiggle => l10n.videoEditorLayerAnimationWiggle,
+    _EffectType.bounce => l10n.videoEditorLayerAnimationBounce,
+    _EffectType.spin => l10n.videoEditorTransitionSpin,
+    _EffectType.flip => l10n.videoEditorTransitionFlip,
+    _EffectType.typewriter => l10n.videoEditorLayerAnimationTypewriter,
+    _EffectType.wordByWord => l10n.videoEditorLayerAnimationWordByWord,
+    _EffectType.drawOn => l10n.videoEditorLayerAnimationDrawOn,
   };
 }
 
@@ -819,9 +881,9 @@ int _wiggleDegrees(double angle) => (angle * 180 / math.pi).round();
 ///
 /// [types] is the set of effects active for the phase — a phase can combine
 /// several (e.g. fade + slide). [duration] and [curve] are shared by every
-/// effect; [direction], [slideFrom], [scaleFrom], [wiggleAngle],
+/// effect; [direction], [slideFrom], [scaleFrom], [zoomFrom], [wiggleAngle],
 /// [bounceHeight], [spinTurns], [flipTurns] and [flipAxis] apply only when
-/// slide / scale / wiggle / bounce / spin / flip is in [types].
+/// slide / scale / zoom / wiggle / bounce / spin / flip is in [types].
 class _PhaseConfig {
   const _PhaseConfig({
     required this.types,
@@ -829,6 +891,7 @@ class _PhaseConfig {
     required this.curve,
     required this.direction,
     required this.scaleFrom,
+    this.zoomFrom = VideoEditorConstants.defaultZoomFrom,
     this.wiggleAngle = LayerAnimation.defaultWiggleAngle,
     this.bounceHeight = LayerAnimation.defaultBounceHeight,
     this.spinTurns = LayerAnimation.defaultTurns,
@@ -839,7 +902,7 @@ class _PhaseConfig {
 
   /// Rebuilds the config from a phase's existing animations. [duration] and
   /// [curve] come from the first animation; [direction] / [scaleFrom] /
-  /// [wiggleAngle] / [bounceHeight] / [spinTurns] / [flipTurns] /
+  /// [zoomFrom] / [wiggleAngle] / [bounceHeight] / [spinTurns] / [flipTurns] /
   /// [flipAxis] from the first animation of their type.
   /// (The picker edits these as shared values, so per-effect differences set
   /// externally collapse on edit.)
@@ -848,6 +911,9 @@ class _PhaseConfig {
   /// point is stored beside them, because the animations' own pixel copy is
   /// not the source of truth (see [LayerSlidePoints]).
   ///
+  /// A scale from past full size is a zoom, and the fade beside it is part of
+  /// that zoom rather than an effect of its own.
+  ///
   /// A [phase] without animations starts from that phase's defaults: a loop
   /// pulses down to 80 % rather than to nothing.
   factory _PhaseConfig.fromAnimations(
@@ -855,42 +921,59 @@ class _PhaseConfig {
     Offset? slideFrom,
     AnimationPhase phase = AnimationPhase.animateIn,
   }) {
-    final types = <LayerAnimationType>{};
+    final types = <_EffectType>{};
     Duration? duration;
     AnimationCurve? curve;
     SlideDirection? direction;
     double? scaleFrom;
+    double? zoomFrom;
     double? wiggleAngle;
     double? bounceHeight;
     double? spinTurns;
     double? flipTurns;
     FlipAxis? flipAxis;
+    final loop = phase == AnimationPhase.loop;
+    final zooms =
+        !loop &&
+        animations.any(
+          (a) => a.type == LayerAnimationType.scale && (a.scaleFrom ?? 0) > 1,
+        );
     for (final animation in animations) {
-      types.add(animation.type);
       duration ??= animation.duration;
       curve ??= animation.curve;
       switch (animation.type) {
+        case LayerAnimationType.fade:
+          if (!zooms) types.add(_EffectType.fade);
         case LayerAnimationType.slide:
+          types.add(_EffectType.slide);
           direction ??= animation.slideDirection;
+        case LayerAnimationType.scale when zooms:
+          types.add(_EffectType.zoom);
+          zoomFrom ??= animation.scaleFrom;
         case LayerAnimationType.scale:
+          types.add(_EffectType.scale);
           scaleFrom ??= animation.scaleFrom;
         case LayerAnimationType.wiggle:
+          types.add(_EffectType.wiggle);
           wiggleAngle ??= animation.wiggleAngle;
         case LayerAnimationType.bounce:
+          types.add(_EffectType.bounce);
           bounceHeight ??= animation.bounceHeight;
         case LayerAnimationType.spin:
+          types.add(_EffectType.spin);
           spinTurns ??= animation.turns;
         case LayerAnimationType.flip:
+          types.add(_EffectType.flip);
           flipTurns ??= animation.turns;
           flipAxis ??= animation.flipAxis;
-        case LayerAnimationType.fade:
         case LayerAnimationType.typewriter:
+          types.add(_EffectType.typewriter);
         case LayerAnimationType.wordByWord:
+          types.add(_EffectType.wordByWord);
         case LayerAnimationType.drawOn:
-          break;
+          types.add(_EffectType.drawOn);
       }
     }
-    final loop = phase == AnimationPhase.loop;
     return _PhaseConfig(
       types: types,
       duration: duration ?? _defaultDuration,
@@ -898,6 +981,7 @@ class _PhaseConfig {
       direction: direction ?? SlideDirection.left,
       scaleFrom:
           scaleFrom ?? (loop ? VideoEditorConstants.loopPulseScaleFrom : 0.0),
+      zoomFrom: zoomFrom ?? VideoEditorConstants.defaultZoomFrom,
       wiggleAngle: wiggleAngle ?? LayerAnimation.defaultWiggleAngle,
       bounceHeight: bounceHeight ?? LayerAnimation.defaultBounceHeight,
       spinTurns: spinTurns ?? LayerAnimation.defaultTurns,
@@ -907,11 +991,15 @@ class _PhaseConfig {
     );
   }
 
-  final Set<LayerAnimationType> types;
+  final Set<_EffectType> types;
   final Duration duration;
   final AnimationCurve curve;
   final SlideDirection direction;
   final double scaleFrom;
+
+  /// How large a zoom has the layer where it is fully faded, as a multiple of
+  /// its size: where it comes from (enter) or goes to (leave).
+  final double zoomFrom;
 
   /// How far a wiggle tilts, in radians.
   final double wiggleAngle;
@@ -935,26 +1023,22 @@ class _PhaseConfig {
   /// Adds or removes [type] from [types]; a `null` [type] clears the set
   /// (None).
   ///
-  /// The two text reveals exclude each other: a text cannot type itself out
-  /// letter by letter and word by word at once. The first effect added to an
-  /// empty [phase] brings the timing it looks right with — a bounce lands with
-  /// a bounce curve, a typewriter types and a drawing draws at an even pace, a
-  /// loop wiggles like a
-  /// pendulum — since the shared curve and duration have nothing to keep yet.
+  /// Adding one drops those it cannot play together with (see
+  /// [_EffectType.excluded]). The first effect added to an empty [phase] brings
+  /// the timing it looks right with — a bounce lands with a bounce curve, a
+  /// typewriter types and a drawing draws at an even pace, a loop wiggles like
+  /// a pendulum — since the shared curve and duration have nothing to keep yet.
   _PhaseConfig toggled(
-    LayerAnimationType? type, {
+    _EffectType? type, {
     required AnimationPhase phase,
   }) {
     if (type == null) return copyWith(types: const {});
-    final next = Set<LayerAnimationType>.from(types);
+    final next = Set<_EffectType>.from(types);
     if (next.remove(type)) return copyWith(types: next);
 
-    if (type == LayerAnimationType.typewriter) {
-      next.remove(LayerAnimationType.wordByWord);
-    } else if (type == LayerAnimationType.wordByWord) {
-      next.remove(LayerAnimationType.typewriter);
-    }
-    next.add(type);
+    next
+      ..removeAll(type.excluded)
+      ..add(type);
     if (types.isNotEmpty) return copyWith(types: next);
 
     final timing = _defaultTiming(type, phase);
@@ -968,22 +1052,22 @@ class _PhaseConfig {
   /// The duration and curve a phase starts with when [type] is its first
   /// effect.
   static ({Duration duration, AnimationCurve curve}) _defaultTiming(
-    LayerAnimationType type,
+    _EffectType type,
     AnimationPhase phase,
   ) {
     if (phase == AnimationPhase.loop) {
       return switch (type) {
         // Fastest at rest and slowest at the turning point: a pendulum, a hop.
-        LayerAnimationType.wiggle => (
+        _EffectType.wiggle => (
           duration: VideoEditorConstants.loopWiggleCycle,
           curve: AnimationCurve.easeIn,
         ),
-        LayerAnimationType.bounce => (
+        _EffectType.bounce => (
           duration: VideoEditorConstants.loopBounceCycle,
           curve: AnimationCurve.easeIn,
         ),
         // An even pace, so it turns on without stopping between cycles.
-        LayerAnimationType.spin => (
+        _EffectType.spin => (
           duration: VideoEditorConstants.loopSpinCycle,
           curve: AnimationCurve.linear,
         ),
@@ -994,21 +1078,21 @@ class _PhaseConfig {
       };
     }
     return switch (type) {
-      LayerAnimationType.bounce => (
+      _EffectType.bounce => (
         duration: const Duration(milliseconds: 800),
         curve: AnimationCurve.bounceOut,
       ),
-      LayerAnimationType.wiggle => (
+      _EffectType.wiggle => (
         duration: const Duration(milliseconds: 800),
         curve: AnimationCurve.elasticOut,
       ),
-      LayerAnimationType.spin => (
+      _EffectType.spin => (
         duration: const Duration(milliseconds: 600),
         curve: AnimationCurve.easeOutCubic,
       ),
-      LayerAnimationType.typewriter ||
-      LayerAnimationType.wordByWord ||
-      LayerAnimationType.drawOn => (
+      _EffectType.typewriter ||
+      _EffectType.wordByWord ||
+      _EffectType.drawOn => (
         duration: const Duration(seconds: 1),
         curve: AnimationCurve.linear,
       ),
@@ -1025,6 +1109,7 @@ class _PhaseConfig {
     curve: curve,
     direction: direction,
     scaleFrom: scaleFrom,
+    zoomFrom: zoomFrom,
     wiggleAngle: wiggleAngle,
     bounceHeight: bounceHeight,
     spinTurns: spinTurns,
@@ -1033,11 +1118,12 @@ class _PhaseConfig {
   );
 
   _PhaseConfig copyWith({
-    Set<LayerAnimationType>? types,
+    Set<_EffectType>? types,
     Duration? duration,
     AnimationCurve? curve,
     SlideDirection? direction,
     double? scaleFrom,
+    double? zoomFrom,
     double? wiggleAngle,
     double? bounceHeight,
     double? spinTurns,
@@ -1049,6 +1135,7 @@ class _PhaseConfig {
     curve: curve ?? this.curve,
     direction: direction ?? this.direction,
     scaleFrom: scaleFrom ?? this.scaleFrom,
+    zoomFrom: zoomFrom ?? this.zoomFrom,
     wiggleAngle: wiggleAngle ?? this.wiggleAngle,
     bounceHeight: bounceHeight ?? this.bounceHeight,
     spinTurns: spinTurns ?? this.spinTurns,
@@ -1274,6 +1361,7 @@ class _LayerTypeTile extends StatelessWidget {
     required this.direction,
     required this.slideVector,
     required this.scaleFrom,
+    required this.zoomFrom,
     required this.wiggleAngle,
     required this.bounceHeight,
     required this.spinTurns,
@@ -1284,7 +1372,7 @@ class _LayerTypeTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final LayerAnimationType? type;
+  final _EffectType? type;
   final String label;
   final bool selected;
   final AnimationController controller;
@@ -1295,6 +1383,7 @@ class _LayerTypeTile extends StatelessWidget {
   /// canvas proportions. `null` previews the edge slide [direction] names.
   final Offset? slideVector;
   final double scaleFrom;
+  final double zoomFrom;
   final double wiggleAngle;
   final double bounceHeight;
   final double spinTurns;
@@ -1305,7 +1394,7 @@ class _LayerTypeTile extends StatelessWidget {
   final VoidCallback onTap;
 
   /// How far a spin or a flip on this tile turns, in full turns.
-  double get _turns => type == LayerAnimationType.flip ? flipTurns : spinTurns;
+  double get _turns => type == _EffectType.flip ? flipTurns : spinTurns;
 
   /// Where the preview stands at the controller's [value]: how present the
   /// placeholder is (1 = at rest, 0 = fully away), the side a wiggle tilts to
@@ -1328,7 +1417,7 @@ class _LayerTypeTile extends StatelessWidget {
     if (durationMs <= 0) return (presence: 1, swing: 1, turn: 0);
     final elapsed = value * _loopMs;
     final cycle = (elapsed % durationMs) / durationMs;
-    if (type == LayerAnimationType.spin || type == LayerAnimationType.flip) {
+    if (type == _EffectType.spin || type == _EffectType.flip) {
       final done = elapsed ~/ durationMs * _turns;
       return (
         presence: 1,
@@ -1336,7 +1425,7 @@ class _LayerTypeTile extends StatelessWidget {
         turn: done + _turns * flutterCurve.transform(cycle),
       );
     }
-    final wiggle = type == LayerAnimationType.wiggle;
+    final wiggle = type == _EffectType.wiggle;
     final half = wiggle ? (2 * cycle) % 1 : cycle;
     return (
       presence: flutterCurve.transform((1 - 2 * half).abs()),
@@ -1390,6 +1479,7 @@ class _LayerTypeTile extends StatelessWidget {
                             direction: direction,
                             slideVector: slideVector,
                             scaleFrom: scaleFrom,
+                            zoomFrom: zoomFrom,
                             wiggleAngle: wiggleAngle,
                             bounceHeight: bounceHeight,
                             flipAxis: flipAxis,
@@ -1428,6 +1518,7 @@ class _LayerEffect extends StatelessWidget {
     required this.direction,
     required this.slideVector,
     required this.scaleFrom,
+    required this.zoomFrom,
     required this.wiggleAngle,
     required this.bounceHeight,
     required this.flipAxis,
@@ -1436,10 +1527,11 @@ class _LayerEffect extends StatelessWidget {
     required this.turn,
   });
 
-  final LayerAnimationType? type;
+  final _EffectType? type;
   final SlideDirection direction;
   final Offset? slideVector;
   final double scaleFrom;
+  final double zoomFrom;
   final double wiggleAngle;
   final double bounceHeight;
   final FlipAxis flipAxis;
@@ -1469,38 +1561,47 @@ class _LayerEffect extends StatelessWidget {
         height: _previewHeight,
         child: switch (type) {
           null => const Center(child: layer),
-          LayerAnimationType.fade => Center(
+          _EffectType.fade => Center(
             child: Opacity(opacity: presence.clamp(0.0, 1.0), child: layer),
           ),
-          LayerAnimationType.scale => Center(
+          _EffectType.scale => Center(
             child: Transform.scale(
               scale: lerpDouble(scaleFrom, 1, presence) ?? 1,
               child: layer,
             ),
           ),
-          LayerAnimationType.slide => Center(
+          _EffectType.zoom => Center(
+            child: Opacity(
+              opacity: presence.clamp(0.0, 1.0),
+              child: Transform.scale(
+                scale: lerpDouble(zoomFrom, 1, presence) ?? 1,
+                child: layer,
+              ),
+            ),
+          ),
+          _EffectType.slide => Center(
             child: Transform.translate(
               offset: _previewSlideOffset(away),
               child: layer,
             ),
           ),
-          LayerAnimationType.wiggle => Center(
+          _EffectType.wiggle => Center(
             child: Transform.rotate(
               angle: swing * away * wiggleAngle,
               child: layer,
             ),
           ),
-          LayerAnimationType.bounce => Center(
+          _EffectType.bounce => Center(
             child: Transform.translate(
               // The placeholder is 30 tall; a bounce lifts by its height.
               offset: Offset(0, -away * bounceHeight * 30),
               child: layer,
             ),
           ),
-          LayerAnimationType.spin => Center(
+          _EffectType.spin => Center(
             child: Transform.rotate(angle: 2 * math.pi * turn, child: layer),
           ),
-          LayerAnimationType.flip => Center(
+          _EffectType.flip => Center(
             child: Transform.scale(
               scaleX: flipAxis == FlipAxis.vertical
                   ? math.cos(2 * math.pi * turn)
@@ -1511,14 +1612,13 @@ class _LayerEffect extends StatelessWidget {
               child: layer,
             ),
           ),
-          LayerAnimationType.typewriter ||
-          LayerAnimationType.wordByWord => Center(
+          _EffectType.typewriter || _EffectType.wordByWord => Center(
             child: _RevealPlaceholder(
-              byWord: type == LayerAnimationType.wordByWord,
+              byWord: type == _EffectType.wordByWord,
               presence: presence,
             ),
           ),
-          LayerAnimationType.drawOn => Center(
+          _EffectType.drawOn => Center(
             child: _DrawOnPlaceholder(presence: presence),
           ),
         },

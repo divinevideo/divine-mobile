@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:analytics/analytics.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,7 @@ import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
 import 'package:openvine/widgets/new_videos_tab.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
+import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/screen_load_recorder.dart';
@@ -75,6 +77,287 @@ void main() {
       when(
         () => blocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);
+    });
+
+    void usePhoneViewport(WidgetTester tester) {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
+
+    group('pages too short to scroll', () {
+      Widget tab({bool ready = true}) => testMaterialApp(
+        additionalOverrides: [
+          appReadyProvider.overrideWithValue(ready),
+          videosRepositoryProvider.overrideWithValue(videosRepository),
+          videoEventServiceProvider.overrideWithValue(videoEventService),
+          contentBlocklistRepositoryProvider.overrideWithValue(
+            blocklistRepository,
+          ),
+        ],
+        home: const Scaffold(body: NewVideosTab()),
+      );
+
+      List<String?> stubLatest({
+        required List<VideoEvent> initial,
+        bool failNext = false,
+        Future<void>? initialReady,
+      }) {
+        final requests = <String?>[];
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((invocation) async {
+          final cursor = invocation.namedArguments[#cursor] as String?;
+          requests.add(cursor);
+          if (cursor == null) {
+            await initialReady;
+            return HomeFeedResult(
+              videos: initial,
+              hasMore: true,
+              paginationCursor: 'next-page',
+            );
+          }
+          if (failNext) throw Exception('offline');
+          return HomeFeedResult(videos: [_video('next')], hasMore: false);
+        });
+        return requests;
+      }
+
+      for (final count in [0, 1]) {
+        testWidgets(
+          'Latest continues with $count visible videos without a gesture',
+          (tester) async {
+            usePhoneViewport(tester);
+            final initial = [if (count == 1) _video('first')];
+            final requests = stubLatest(initial: initial);
+            await tester.pumpWidget(tab());
+            await tester.pumpAndSettle();
+
+            expect(requests, [null, 'next-page']);
+            final grid = tester.widget<ComposableVideoGrid>(
+              find.byType(ComposableVideoGrid),
+            );
+            expect(grid.videos.map((video) => video.id), [
+              if (count == 1) 'first',
+              'next',
+            ]);
+            expect(grid.hasMoreContent, isFalse);
+          },
+        );
+      }
+
+      testWidgets('does not retry a failed page automatically', (tester) async {
+        usePhoneViewport(tester);
+        final requests = stubLatest(initial: [_video('first')], failNext: true);
+        await tester.pumpWidget(tab());
+        await tester.pumpAndSettle();
+        expect(requests, [null, 'next-page']);
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos.single.id, 'first');
+        expect(grid.hasMoreContent, isTrue);
+      });
+
+      testWidgets('fills the grid again after a reload shortens it', (
+        tester,
+      ) async {
+        usePhoneViewport(tester);
+        final requests = <String?>[];
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((invocation) async {
+          final cursor = invocation.namedArguments[#cursor] as String?;
+          requests.add(cursor);
+          return cursor == null
+              ? HomeFeedResult(
+                  videos: [_video('first')],
+                  hasMore: true,
+                  paginationCursor: 'next-page',
+                )
+              : HomeFeedResult(
+                  videos: List.generate(
+                    30,
+                    (i) => _video('post-$i').copyWith(pubkey: 'creator-$i'),
+                  ),
+                  hasMore: true,
+                  paginationCursor: 'last-page',
+                );
+        });
+        await tester.pumpWidget(tab());
+        await tester.pumpAndSettle();
+        expect(requests, [null, 'next-page']);
+
+        // A new block or mute reloads the feed from its short first page.
+        ProviderScope.containerOf(
+          tester.element(find.byType(NewVideosTab)),
+        ).read(blocklistVersionProvider.notifier).increment();
+        await tester.pumpAndSettle();
+
+        expect(requests, [null, 'next-page', null, 'next-page']);
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos, hasLength(31));
+      });
+
+      testWidgets('continues after a refresh overtakes the next page', (
+        tester,
+      ) async {
+        usePhoneViewport(tester);
+        final overtaken = Completer<HomeFeedResult>();
+        final requests = <String?>[];
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((invocation) async {
+          final cursor = invocation.namedArguments[#cursor] as String?;
+          requests.add(cursor);
+          if (cursor == null) {
+            return HomeFeedResult(
+              videos: [_video('first')],
+              hasMore: true,
+              paginationCursor: 'next-page',
+            );
+          }
+          if (requests.length == 2) return overtaken.future;
+          return HomeFeedResult(videos: [_video('next')], hasMore: false);
+        });
+        await tester.pumpWidget(tab());
+        for (var i = 0; i < 10 && requests.length < 2; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(requests, [null, 'next-page']);
+
+        await tester
+            .widget<FeedRefreshControl>(find.byType(FeedRefreshControl))
+            .onRefresh();
+        await tester.pump(const Duration(milliseconds: 100));
+        overtaken.complete(const HomeFeedResult(videos: [], hasMore: false));
+        await tester.pumpAndSettle();
+
+        expect(requests, [null, 'next-page', null, 'next-page']);
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos.map((video) => video.id), ['first', 'next']);
+      });
+
+      testWidgets('scrolling during a reload logs one page load', (
+        tester,
+      ) async {
+        usePhoneViewport(tester);
+        final reload = Completer<void>();
+        final requests = <String?>[];
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((invocation) async {
+          final cursor = invocation.namedArguments[#cursor] as String?;
+          requests.add(cursor);
+          if (cursor != null) {
+            return HomeFeedResult(videos: [_video('next')], hasMore: false);
+          }
+          if (requests.length > 1) await reload.future;
+          return HomeFeedResult(
+            videos: List.generate(
+              30,
+              (i) => _video('post-$i').copyWith(pubkey: 'creator-$i'),
+            ),
+            hasMore: true,
+            paginationCursor: 'next-page',
+          );
+        });
+        await tester.pumpWidget(tab());
+        await tester.pumpAndSettle();
+        await LogCaptureService().clearAllLogs();
+
+        ProviderScope.containerOf(
+          tester.element(find.byType(NewVideosTab)),
+        ).read(blocklistVersionProvider.notifier).increment();
+        await tester.pump();
+        await tester.timedDrag(
+          find.byType(CustomScrollView),
+          const Offset(0, -4000),
+          const Duration(seconds: 1),
+        );
+        reload.complete();
+        await tester.pumpAndSettle();
+
+        expect(requests, [null, null, 'next-page']);
+        expect(
+          LogCaptureService().getRecentLogs().where(
+            (log) => log.message.contains('Loading more'),
+          ),
+          hasLength(1),
+        );
+      });
+
+      testWidgets('does not fetch until the app is ready', (tester) async {
+        final requests = stubLatest(initial: []);
+        await tester.pumpWidget(tab(ready: false));
+        await tester.pumpAndSettle();
+        expect(requests, isEmpty);
+      });
+
+      testWidgets('does not load page two while page one loads', (
+        tester,
+      ) async {
+        usePhoneViewport(tester);
+        final pageOne = Completer<void>();
+        final requests = stubLatest(
+          initial: List.generate(
+            10,
+            (i) => _video('post-$i').copyWith(pubkey: 'creator-$i'),
+          ),
+          initialReady: pageOne.future,
+        );
+        // The empty grid is on screen before the app is ready.
+        await tester.pumpWidget(tab(ready: false));
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(tab());
+        await tester.pumpAndSettle();
+        pageOne.complete();
+        await tester.pumpAndSettle();
+        expect(requests, [null]);
+      });
+
+      testWidgets('does not prefetch a full grid at rest', (tester) async {
+        usePhoneViewport(tester);
+        final requests = stubLatest(
+          initial: List.generate(
+            10,
+            (i) => _video('post-$i').copyWith(pubkey: 'creator-$i'),
+          ),
+        );
+        await tester.pumpWidget(tab());
+        await tester.pumpAndSettle();
+        expect(requests, [null]);
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos, hasLength(10));
+      });
     });
 
     testWidgets('loads newest videos instead of popular videos', (
@@ -280,6 +563,44 @@ void main() {
           body: NewVideosTab(feed: PublicationFeed.newCreators),
         ),
       );
+
+      testWidgets('fills a short New Diviners grid across multiple pages', (
+        tester,
+      ) async {
+        usePhoneViewport(tester);
+        final requests = <String?>[];
+        when(
+          () => videosRepository.getNewCreatorVideos(
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer((invocation) async {
+          final cursor = invocation.namedArguments[#cursor] as String?;
+          requests.add(cursor);
+          return switch (cursor) {
+            null => const HomeFeedResult(
+              videos: [],
+              paginationCursor: 'second',
+              hasMore: true,
+            ),
+            'second' => HomeFeedResult(
+              videos: [_video('first-visible')],
+              paginationCursor: 'third',
+              hasMore: true,
+            ),
+            _ => HomeFeedResult(videos: [_video('last')], hasMore: false),
+          };
+        });
+
+        await tester.pumpWidget(buildNewTab());
+        await tester.pumpAndSettle();
+
+        expect(requests, [null, 'second', 'third']);
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos.map((video) => video.id), ['first-visible', 'last']);
+      });
 
       testWidgets('loads new-creator videos instead of Latest', (
         tester,

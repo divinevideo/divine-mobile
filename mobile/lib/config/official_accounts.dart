@@ -8,6 +8,9 @@ import 'package:openvine/models/moderation_presentation.dart';
 
 export 'package:openvine/models/moderation_presentation.dart';
 
+/// Divine HQ's public One Year Of Divine video list.
+const anniversaryListDTag = 'list_1794339500367';
+
 /// One pinned official account. `pubkeyHex` is the shipped identity; `nip05` is
 /// the canonical identifier whose live resolution must still map back to
 /// `pubkeyHex` for the account to count as reachable (revocation lever).
@@ -247,7 +250,7 @@ final List<String> kLegacyModerationPubkeys = List.unmodifiable([
 /// destructive request action is withheld and the thread cannot be removed".
 /// It stays true for every retired key because those protections must not
 /// depend on who might hold the key. It is not a presentation question: do not
-/// use it to choose Divine's name or wordmark — [moderationPresentationOf]
+/// use it to choose Divine's name or brand mark — [moderationPresentationOf]
 /// does that, and withdraws the official look from a key someone could still
 /// sign as (#9963).
 ///

@@ -52,6 +52,8 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
     final duration = reduceMotion
         ? Duration.zero
         : const Duration(milliseconds: 300);
+    // Read now: a rotation can unmount this preview under the cover screen.
+    final notifier = ref.read(videoEditorProvider.notifier);
     await Navigator.push(
       context,
       PageRouteBuilder<void>(
@@ -65,9 +67,8 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
           window: part?.window,
           onCoverSelected: laterPartIndex == null
               ? null
-              : (timestamp) => ref
-                    .read(videoEditorProvider.notifier)
-                    .updateSeriesPartCover(laterPartIndex, timestamp),
+              : (timestamp) =>
+                    notifier.updateSeriesPartCover(laterPartIndex, timestamp),
         ),
         transitionsBuilder: (_, animation, _, child) {
           if (reduceMotion) return child;

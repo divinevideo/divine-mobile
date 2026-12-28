@@ -58,6 +58,7 @@ void main() {
     setUpAll(() {
       registerFallbackValue(<Filter>[]);
       registerFallbackValue(Duration.zero);
+      registerFallbackValue(QueryPriority.normal);
       registerFallbackValue(
         Event(_placeholderPubkey, EventKind.label, const [], ''),
       );
@@ -96,6 +97,7 @@ void main() {
           any(),
           timeout: any(named: 'timeout'),
           requireAllRelaysSettled: true,
+          priority: any(named: 'priority'),
         ),
       ).thenAnswer((_) async => result(events));
     }
@@ -108,6 +110,7 @@ void main() {
             captureAny(),
             timeout: any(named: 'timeout'),
             requireAllRelaysSettled: true,
+            priority: QueryPriority.high,
           ),
         ).thenAnswer((
           invocation,
@@ -134,6 +137,7 @@ void main() {
             captureAny(),
             timeout: any(named: 'timeout'),
             requireAllRelaysSettled: true,
+            priority: QueryPriority.high,
           ),
         ).thenAnswer((
           invocation,
@@ -252,6 +256,7 @@ void main() {
                 any(),
                 timeout: any(named: 'timeout'),
                 requireAllRelaysSettled: true,
+                priority: any(named: 'priority'),
               ),
             ).thenAnswer(
               (_) async => QueryResult(events: const [], endedBy: end),
@@ -274,6 +279,7 @@ void main() {
             any(),
             timeout: any(named: 'timeout'),
             requireAllRelaysSettled: true,
+            priority: any(named: 'priority'),
           ),
         ).thenAnswer(
           (_) async => QueryResult(
@@ -308,6 +314,7 @@ void main() {
                 any(),
                 timeout: any(named: 'timeout'),
                 requireAllRelaysSettled: true,
+                priority: any(named: 'priority'),
               ),
             ).thenAnswer((invocation) {
               // A relay that never answers holds the read until its deadline,
@@ -359,6 +366,7 @@ void main() {
             any(),
             timeout: any(named: 'timeout'),
             requireAllRelaysSettled: true,
+            priority: any(named: 'priority'),
           ),
         ).thenThrow(Exception('relay down'));
 
@@ -380,6 +388,7 @@ void main() {
                 any(),
                 timeout: any(named: 'timeout'),
                 requireAllRelaysSettled: true,
+                priority: any(named: 'priority'),
               ),
             ).thenAnswer((_) => Completer<QueryResult>().future);
 
@@ -600,6 +609,166 @@ void main() {
           expect(result, isEmpty);
         },
       );
+    });
+
+    group('communityLabelsForVideos', () {
+      _MockVideoEvent mockVideo(
+        String id, {
+        String? dTag,
+        bool addressable = true,
+      }) {
+        final v = _MockVideoEvent();
+        when(() => v.id).thenReturn(id);
+        when(() => v.pubkey).thenReturn(creatorPubkey);
+        when(() => v.vineId).thenReturn(dTag ?? id);
+        when(() => v.addressableDTag).thenReturn(addressable ? dTag : null);
+        when(() => v.shareKind).thenReturn(addressable ? 34236 : 22);
+        when(() => v.isAddressableShareKind).thenReturn(addressable);
+        when(() => v.addressableId).thenReturn(
+          addressable && dTag != null ? '34236:$creatorPubkey:$dTag' : null,
+        );
+        return v;
+      }
+
+      test(
+        'batches e and a filters in one high-priority REQ and routes labels '
+        'to the matching videos',
+        () async {
+          final v1 = mockVideo(_hex('1'), dTag: 'd1');
+          final v2 = mockVideo(_hex('2'), dTag: 'd2');
+          final v3 = mockVideo(_hex('3'), addressable: false);
+
+          final captured = <List<Filter>>[];
+          when(
+            () => nostrClient.readEvents(
+              captureAny(),
+              timeout: any(named: 'timeout'),
+              requireAllRelaysSettled: true,
+              priority: QueryPriority.high,
+            ),
+          ).thenAnswer((invocation) async {
+            captured.add(invocation.positionalArguments.first as List<Filter>);
+            return result([
+              // v1 matched via `e` tag
+              _labelEvent(authorA, ['gambling'], videoId: v1.id),
+              _labelEvent(authorB, ['gambling'], videoId: v1.id),
+              _labelEvent(authorC, ['gambling'], videoId: v1.id),
+              // v2 matched via `a` tag
+              Event(authorA, EventKind.label, [
+                ['L', 'content-warning'],
+                ['l', 'violence', 'content-warning'],
+                ['a', '34236:$creatorPubkey:d2'],
+              ], ''),
+              Event(authorB, EventKind.label, [
+                ['L', 'content-warning'],
+                ['l', 'violence', 'content-warning'],
+                ['a', '34236:$creatorPubkey:d2'],
+              ], ''),
+              Event(authorC, EventKind.label, [
+                ['L', 'content-warning'],
+                ['l', 'violence', 'content-warning'],
+                ['a', '34236:$creatorPubkey:d2'],
+              ], ''),
+            ]);
+          });
+
+          final outcomes = await repository.communityLabelsForVideos([
+            v1,
+            v2,
+            v3,
+          ]);
+
+          expect(captured, hasLength(1));
+          expect(captured.single, hasLength(2));
+          expect(captured.single[0].e, equals([v1.id, v2.id, v3.id]));
+          expect(
+            captured.single[1].a,
+            equals(['34236:$creatorPubkey:d1', '34236:$creatorPubkey:d2']),
+          );
+
+          expect(outcomes[v1.id]?.isComplete, isTrue);
+          expect(outcomes[v1.id]?.labels, equals({'gambling'}));
+          expect(outcomes[v2.id]?.isComplete, isTrue);
+          expect(outcomes[v2.id]?.labels, equals({'violence'}));
+          expect(outcomes[v3.id]?.isComplete, isTrue);
+          expect(outcomes[v3.id]?.labels, isEmpty);
+          // Authors shared across v1 and v2 are resolved only once each.
+          verify(() => profileRepository.resolveDivineIdentity(authorA))
+              .called(1);
+          verify(() => profileRepository.resolveDivineIdentity(authorB))
+              .called(1);
+          verify(() => profileRepository.resolveDivineIdentity(authorC))
+              .called(1);
+        },
+      );
+
+      test(
+        'marks all videos unavailable when batch read is possiblyCapped '
+        'while preserving confirmed labels',
+        () async {
+          final v1 = mockVideo(_hex('1'), dTag: 'd1');
+          final v2 = mockVideo(_hex('2'), dTag: 'd2');
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              timeout: any(named: 'timeout'),
+              requireAllRelaysSettled: true,
+              priority: QueryPriority.high,
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+              possiblyCapped: true,
+              events: [
+                _labelEvent(authorA, ['gambling'], videoId: v1.id),
+                _labelEvent(authorB, ['gambling'], videoId: v1.id),
+                _labelEvent(authorC, ['gambling'], videoId: v1.id),
+              ],
+            ),
+          );
+
+          final outcomes = await repository.communityLabelsForVideos([v1, v2]);
+
+          expect(outcomes[v1.id]?.isComplete, isFalse);
+          expect(outcomes[v1.id]?.labels, equals({'gambling'}));
+          expect(outcomes[v2.id]?.isComplete, isFalse);
+          expect(outcomes[v2.id]?.labels, isEmpty);
+        },
+      );
+
+      test('chunks batches larger than batchLookupMaxVideos', () async {
+        const count = CommunityContentWarningConstants.batchLookupMaxVideos + 5;
+        final videos = List.generate(
+          count,
+          (i) => mockVideo(
+            i.toRadixString(16).padLeft(64, '0'),
+            addressable: false,
+          ),
+        );
+        final chunkSizes = <int>[];
+        when(
+          () => nostrClient.readEvents(
+            captureAny(),
+            timeout: any(named: 'timeout'),
+            requireAllRelaysSettled: true,
+            priority: QueryPriority.high,
+          ),
+        ).thenAnswer((invocation) async {
+          final filters = invocation.positionalArguments.first as List<Filter>;
+          chunkSizes.add(filters.single.e!.length);
+          return result(const []);
+        });
+
+        final outcomes = await repository.communityLabelsForVideos(videos);
+
+        expect(
+          chunkSizes,
+          equals([CommunityContentWarningConstants.batchLookupMaxVideos, 5]),
+        );
+        expect(outcomes.length, equals(count));
+        expect(outcomes.values.every((o) => o.isComplete), isTrue);
+      });
     });
 
     group('suggestLabels', () {

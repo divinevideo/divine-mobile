@@ -18,4 +18,5 @@ export 'src/following_cache_record.dart';
 export 'src/following_cache_seed.dart';
 export 'src/following_snapshot.dart';
 export 'src/incomplete_follower_lookup_exception.dart';
+export 'src/incomplete_following_lookup_exception.dart';
 export 'src/my_followers_sync_state.dart';

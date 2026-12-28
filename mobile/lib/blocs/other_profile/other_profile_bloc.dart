@@ -115,10 +115,12 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     // authoritative claims resolve landing during the cache read is not
     // clobbered by a stale capture.
     final currentClaims = _claimsFromState(state);
+    final currentConfirmed = _isConfirmedFromState(state);
     emit(
       OtherProfileLoading(
         profile: cachedProfile,
         verifiedClaims: currentClaims,
+        isConfirmed: currentConfirmed,
       ),
     );
 
@@ -128,12 +130,14 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
       );
       if (isClosed || emit.isDone || request != _profileRequest) return;
       final latestClaims = _claimsFromState(state);
+      final latestConfirmed = _isConfirmedFromState(state);
       if (freshProfile != null) {
         emit(
           OtherProfileLoaded(
             profile: freshProfile,
             isFresh: true,
             verifiedClaims: latestClaims,
+            isConfirmed: latestConfirmed,
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -151,6 +155,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
             profile: cachedProfile,
             isFresh: false,
             verifiedClaims: latestClaims,
+            isConfirmed: latestConfirmed,
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -168,6 +173,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
             profile: cachedProfile,
             isFresh: false,
             verifiedClaims: _claimsFromState(state),
+            isConfirmed: _isConfirmedFromState(state),
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -205,10 +211,12 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     // Carry claims through the refresh so chips do not vanish and re-pop
     // after the round-trip (#3936).
     final currentClaims = _claimsFromState(state);
+    final currentConfirmed = _isConfirmedFromState(state);
     emit(
       OtherProfileLoading(
         profile: currentProfile,
         verifiedClaims: currentClaims,
+        isConfirmed: currentConfirmed,
       ),
     );
 
@@ -223,6 +231,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
             profile: freshProfile,
             isFresh: true,
             verifiedClaims: _claimsFromState(state),
+            isConfirmed: _isConfirmedFromState(state),
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -257,6 +266,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
             profile: currentProfile,
             isFresh: false,
             verifiedClaims: _claimsFromState(state),
+            isConfirmed: _isConfirmedFromState(state),
           ),
         );
         add(const VerifiedClaimsRequested());
@@ -365,7 +375,15 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
       );
       if (isClosed) return;
       if (cached != null) {
-        _emitClaims(emit, profile.pubkey, cached.claims, authoritative: false);
+        _emitClaims(
+          emit,
+          profile.pubkey,
+          cached.claims,
+          authoritative: false,
+          isConfirmed: cached.claims.isEmpty
+              ? null
+              : repo.profileConfirmed(profile.pubkey),
+        );
       }
     } on Exception catch (e, stackTrace) {
       // Cache read failure — degrade straight to the network path.
@@ -402,7 +420,16 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
         renderedClaims: _claimsFromState(state),
       );
       if (isClosed) return;
-      _emitClaims(emit, profile.pubkey, claims, authoritative: true);
+      _emitClaims(
+        emit,
+        profile.pubkey,
+        claims,
+        authoritative: true,
+        // A successful resolve supersedes the rendered badge even when the
+        // verifier could only confirm the links, not the paid status.
+        isConfirmed:
+            claims.isNotEmpty && repo.profileConfirmed(profile.pubkey) == true,
+      );
     } on Exception catch (e, stackTrace) {
       // Verifier failures are expected (network/4xx/5xx/timeout). Per
       // .claude/rules/error_handling.md they are NOT Reportable. Keep the
@@ -425,6 +452,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     String profilePubkey,
     List<IdentityClaim> claims, {
     required bool authoritative,
+    bool? isConfirmed,
   }) {
     final latest = state;
     if (latest is OtherProfileLoaded &&
@@ -432,7 +460,9 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
       final next = authoritative
           ? claims
           : _withRenderedPreserved(claims, latest.verifiedClaims);
-      emit(latest.copyWith(verifiedClaims: next));
+      final nextConfirmed =
+          next.isNotEmpty && (isConfirmed ?? latest.isConfirmed);
+      emit(latest.copyWith(verifiedClaims: next, isConfirmed: nextConfirmed));
     }
   }
 
@@ -462,6 +492,14 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
       OtherProfileLoaded(:final verifiedClaims) => verifiedClaims,
       OtherProfileLoading(:final verifiedClaims) => verifiedClaims,
       _ => const [],
+    };
+  }
+
+  bool _isConfirmedFromState(OtherProfileState state) {
+    return switch (state) {
+      OtherProfileLoaded(:final isConfirmed) => isConfirmed,
+      OtherProfileLoading(:final isConfirmed) => isConfirmed,
+      _ => false,
     };
   }
 

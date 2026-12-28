@@ -14,8 +14,10 @@ import Flutter
 @testable import LibProofMode
 import ImageIO
 import Metal
+import Network
 import ObjectivePGP
 import UIKit
+@testable import pro_video_editor
 @testable import Runner
 
 /// Native coverage for the Nostr bridge frame-attestation plugin. The plugin's
@@ -1601,6 +1603,84 @@ final class DivineVideoPlayerEngineTeardownTests: XCTestCase {
   }
 }
 
+/// An HLS stream served from this device whose playlist loads and whose media
+/// is missing. Requests for the media wait until [failMedia], so a test can
+/// get ready for the failure. With [holdsPlaylist] the playlist waits too, so
+/// the stream stays in preparation.
+private final class StreamWithoutMedia {
+  private static let playlist = """
+    #EXTM3U
+    #EXT-X-TARGETDURATION:2
+    #EXT-X-PLAYLIST-TYPE:VOD
+    #EXTINF:2,
+    media.ts
+    #EXT-X-ENDLIST
+
+    """
+
+  private(set) var url = ""
+  private let listener: NWListener
+  private let queue = DispatchQueue(label: "StreamWithoutMedia")
+  private let holdsPlaylist: Bool
+  private var mediaFails = false
+  private var waiting: [NWConnection] = []
+
+  init(holdsPlaylist: Bool = false) throws {
+    self.holdsPlaylist = holdsPlaylist
+    let parameters = NWParameters.tcp
+    parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+    listener = try NWListener(using: parameters)
+    let ready = DispatchSemaphore(value: 0)
+    listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+    listener.newConnectionHandler = { [weak self] in self?.serve($0) }
+    listener.start(queue: queue)
+    XCTAssertEqual(ready.wait(timeout: .now() + 60), .success, "the stream must be served")
+    url = "http://127.0.0.1:\(try XCTUnwrap(listener.port).rawValue)/clip.m3u8"
+  }
+
+  func failMedia() {
+    queue.async { [self] in
+      mediaFails = true
+      waiting.forEach { answer($0, "404 Not Found") }
+      waiting = []
+    }
+  }
+
+  /// Keeps requests for the media waiting again.
+  func holdMedia() {
+    queue.async { [self] in mediaFails = false }
+  }
+
+  func stop() {
+    listener.cancel()
+    queue.async { [self] in waiting.forEach { $0.cancel() } }
+  }
+
+  private func serve(_ connection: NWConnection) {
+    connection.start(queue: queue)
+    connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) {
+      [weak self] data, _, _, _ in
+      guard let self else { return }
+      let request = String(decoding: data ?? Data(), as: UTF8.self)
+      if request.hasPrefix("GET /clip.m3u8 "), !holdsPlaylist {
+        answer(connection, "200 OK", Self.playlist)
+      } else if mediaFails {
+        answer(connection, "404 Not Found")
+      } else {
+        waiting.append(connection)
+      }
+    }
+  }
+
+  private func answer(_ connection: NWConnection, _ status: String, _ body: String = "") {
+    let response = "HTTP/1.1 \(status)\r\nContent-Type: application/vnd.apple.mpegurl\r\n"
+      + "Content-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+    connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in
+      connection.cancel()
+    })
+  }
+}
+
 /// A non-looping player that has played to its end has to come back from a
 /// seek the way the Android one does. The editor's detached clips are exactly
 /// such players, driven by seeks: on iOS they froze once they had run out,
@@ -2840,6 +2920,123 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     return player
   }
 
+  /// Once a lap fails, the loop ends and its queue empties in a main-thread
+  /// step of its own. That step often comes before the player looks at the
+  /// failure (#12666); holding the main thread for a moment lets it.
+  func testLoopingStreamWithMissingMediaReportsAnError() throws {
+    let stream = try StreamWithoutMedia()
+    defer { stream.stop() }
+    let lap = try load(stream, looping: true)
+    let holdOnFailure = lap.observe(\.status) { lap, _ in
+      if lap.status == .failed { Thread.sleep(forTimeInterval: 0.05) }
+    }
+    defer { holdOnFailure.invalidate() }
+
+    _ = try invoke("play")
+    stream.failMedia()
+
+    try waitForState("the missing media is reported") { $0["status"] as? String == "error" }
+    XCTAssertEqual(latestState()?["errorCode"] as? String, "not_found")
+  }
+
+  /// Most screens turn looping on right after a load. A failure in between is
+  /// one of the item the loop is built from, not of a lap.
+  func testStreamThatFailsAsLoopingIsTurnedOnReportsAnError() throws {
+    let stream = try StreamWithoutMedia()
+    defer { stream.stop() }
+    let item = try load(stream, looping: false)
+    let turnedOn = try send("setLooping", ["looping": true], onFailureOf: item, from: stream)
+
+    stream.failMedia()
+    try pollUntil("looping is turned on", turnedOn)
+
+    try waitForState("the missing media is reported") { $0["status"] as? String == "error" }
+    XCTAssertEqual(latestState()?["errorCode"] as? String, "not_found")
+  }
+
+  func testLoopingStreamThatFailsAsItIsStoppedReportsNoError() throws {
+    let stream = try StreamWithoutMedia()
+    defer { stream.stop() }
+    let lap = try load(stream, looping: true)
+    let stopped = try send("stop", onFailureOf: lap, from: stream)
+
+    _ = try invoke("play")
+    stream.failMedia()
+    try pollUntil("the player is stopped", stopped)
+
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    XCTAssertEqual(latestState()?["status"] as? String, "idle")
+  }
+
+  /// A series loads its changed episodes over the loop that is playing. If that
+  /// loop fails meanwhile, an error would end playing the series as one video.
+  func testLoopingStreamThatFailsWhileItsReplacementLoadsReportsNoError() throws {
+    let stream = try StreamWithoutMedia()
+    defer { stream.stop() }
+    let replacement = try StreamWithoutMedia(holdsPlaylist: true)
+    defer { replacement.stop() }
+    _ = try load(stream, looping: true)
+
+    try startLoading(replacement)
+    // Starts the old loop over, so the player watches this lap only from here.
+    _ = try invoke("setLooping", ["looping": true])
+    let lap = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer()?.currentItem)
+    let sent = registrar.fakeMessenger.sentMessages.count
+    stream.failMedia()
+    try pollUntil("the old loop fails") { lap.status == .failed }
+
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    // A replacement that takes too long to load gives up with another error.
+    let errors = states(since: sent).filter { $0["status"] as? String == "error" }
+    XCTAssertFalse(errors.contains { $0["errorCode"] as? String == "not_found" })
+  }
+
+  /// Moves the player on to [stream], the way the feed moves on to a video's
+  /// next source, and returns the item that plays first.
+  private func load(_ stream: StreamWithoutMedia, looping: Bool) throws -> AVPlayerItem {
+    _ = try invoke("stop")
+    _ = try invoke("setLooping", ["looping": looping])
+    try startLoading(stream)
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    try pollUntil("the stream has an item to play") { player.currentItem != nil }
+    return try XCTUnwrap(player.currentItem)
+  }
+
+  /// Loads [stream] without waiting for the answer: a player that already had
+  /// a clip gives it only once the media arrives or fails.
+  private func startLoading(_ stream: StreamWithoutMedia) throws {
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips", arguments: ["clips": [["uri": stream.url]]]
+    ))) { _ in }
+  }
+
+  /// Calls [method] once [item] has failed, but one main-thread step before the
+  /// player looks at the failure: the observer added last is called first.
+  /// [stream] then holds its media again, so nothing else fails. The result
+  /// tells whether the call has been answered.
+  private func send(
+    _ method: String,
+    _ arguments: Any? = nil,
+    onFailureOf item: AVPlayerItem,
+    from stream: StreamWithoutMedia
+  ) throws -> () -> Bool {
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    var answered = false
+    let observation = item.observe(\.status) { [weak self] item, _ in
+      guard item.status == .failed else { return }
+      stream.holdMedia()
+      DispatchQueue.main.async { [weak self] in
+        XCTAssertNotEqual(self?.latestState()?["status"] as? String, "error", "\(method) is late")
+        handler(Self.codec.encode(FlutterMethodCall(
+          methodName: method, arguments: arguments
+        ))) { _ in answered = true }
+      }
+    }
+    addTeardownBlock { observation.invalidate() }
+    return { answered }
+  }
+
   func testSeekBeforeAnyMediaIsLoadedIsAnswered() throws {
     let bareId = Self.playerId - 1
     plugin.handle(
@@ -3916,7 +4113,9 @@ final class ShaderVideoEffectTests: XCTestCase {
     // The later looks have no CPU copy: `effect_shader_copies_test.dart` holds
     // their kernel to the Android shader's source instead.
     for style in IntroOutroVideoEffect.Style.allCases
-    where ![.eyes, .ink, .zipper, .burn].contains(style) {
+    where ![
+      .eyes, .ink, .zipper, .burn, .fog, .wiper, .scratchCard, .balloons, .clouds,
+    ].contains(style) {
       let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
       let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
       for iris in shapes {
@@ -5946,6 +6145,140 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(still.at(0, strength: 1), still.at(2_500_000, strength: 1))
   }
 
+  func testEffectRoundGoesOnceRoundItsWindowAsTheKotlinOneDoes() {
+    let round = EffectRound(params: ["durationUs": 5_000_000])
+    XCTAssertEqual(round.at(0), 0)
+    XCTAssertEqual(round.at(1_300_000), 0.26, accuracy: 1e-9)
+    XCTAssertEqual(round.at(5_000_000), 0, "It ends where it began")
+    XCTAssertEqual(EffectRound(params: [:]).windowUs, 6_300_000)
+    XCTAssertEqual(EffectRound(params: ["durationUs": 0]).windowUs, 6_300_000)
+    // What falls in the four seasons comes down a whole number of cells.
+    XCTAssertEqual(FourSeasonsVideoEffect.rows(windowUs: 6_300_000, speed: 1), 6)
+    XCTAssertEqual(FourSeasonsVideoEffect.rows(windowUs: 5_000_000, speed: 1.7), 8)
+    XCTAssertEqual(FourSeasonsVideoEffect.rows(windowUs: 6_300_000, speed: 0), 1)
+    // The snow has grown shortly before the window ends.
+    XCTAssertEqual(SnowCoverVideoEffect.grown(2_250_000, windowUs: 5_000_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(SnowCoverVideoEffect.grown(5_000_000, windowUs: 5_000_000), 1)
+    XCTAssertEqual(SparklerVideoEffect.readFigure([:]), 0)
+    XCTAssertEqual(SparklerVideoEffect.readFigure(["figure": 9]), 2)
+  }
+
+  func testCubeMovesAsTheKotlinOneDoes() {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    func check(_ at: (turn: Double, tip: Double, back: Double), _ expected: [Double]) {
+      XCTAssertEqual(at.turn, expected[0], accuracy: 1e-6)
+      XCTAssertEqual(at.tip, expected[1], accuracy: 1e-6)
+      XCTAssertEqual(at.back, expected[2], accuracy: 1e-6)
+    }
+    check(CubeTurn(params: [:]).at(1_000_000), [0.7590797, 0.2592739, 1.5399810])
+    let left = CubeTurn(params: ["intensity": 1, "direction": -1, "durationUs": 5_000_000])
+    check(left.at(4_000_000), [-5.2904420, -0.1907964, 2.4417731])
+    // It fills the frame at both ends of its window.
+    let cube = CubeTurn(params: ["durationUs": 5_000_000])
+    check(cube.at(0), [0, 0, 0])
+    check(cube.at(2_500_000), [.pi, -0.1806856, 1.9])
+    check(cube.at(5_000_000), [0, 0, 0])
+    let fading = CubeTurn(params: ["durationUs": 5_000_000, "fadeInUs": 5_000_000])
+    XCTAssertEqual(fading.at(2_500_000).back, 0.95, accuracy: 1e-6)
+    XCTAssertEqual(CubeTurn(params: ["intensity": 0]).at(2_500_000).back, 0)
+  }
+
+  func testEmojiAtlasDrawsEveryEmojiAndNamesTheClosestAsTheKotlinOneDoes() throws {
+    XCTAssertEqual(EmojiAtlas.emoji.count, 256)
+    XCTAssertEqual(Set(EmojiAtlas.emoji).count, 256)
+    let red: [Float] = [1, 0, 0, 0.8]
+    let green: [Float] = [0, 1, 0, 0.8]
+    let blue: [Float] = [0, 0, 1, 0.8]
+    let grey: [Float] = [0.5, 0.5, 0.5, 0.8]
+    let colours = [red, green, blue, grey]
+    XCTAssertEqual(EmojiAtlas.closest(red: 0.9, green: 0.1, blue: 0.1, in: colours), [0, 3, 2])
+    XCTAssertEqual(EmojiAtlas.closest(red: 0.4, green: 0.4, blue: 0.5, in: colours), [3, 2, 0])
+    // One that hardly covers its cell is never named.
+    XCTAssertEqual(
+      EmojiAtlas.closest(red: 1, green: 0, blue: 0, in: [[1, 0, 0, 0.3], red, grey, blue]),
+      [1, 2, 3])
+    // The table runs red across, green down and blue in squares.
+    let table = EmojiAtlas.table(colours)
+    XCTAssertEqual(table.count, 4096)
+    XCTAssertEqual(table[15][0], 0)
+    XCTAssertEqual(table[15 * 256][0], 1)
+    XCTAssertEqual(table[15 * 16][0], 2)
+    XCTAssertEqual(table[8 * 256 + 8 * 16 + 8][0], 3)
+
+    // Every cell of the atlas holds an emoji.
+    let image = try XCTUnwrap(EmojiAtlas.image)
+    XCTAssertEqual(image.extent, CGRect(x: 0, y: 0, width: 768, height: 784))
+    var pixels = [UInt8](repeating: 0, count: 768 * 784 * 4)
+    CIContext(options: [.workingColorSpace: NSNull()]).render(
+      image, toBitmap: &pixels, rowBytes: 768 * 4, bounds: image.extent, format: .RGBA8,
+      colorSpace: nil)
+    for (index, emoji) in EmojiAtlas.emoji.enumerated() {
+      var cover = 0
+      for y in 0..<48 {
+        for x in 0..<48 {
+          let at = (index / 16 * 48 + y) * 768 + index % 16 * 48 + x
+          cover += pixels[at * 4 + 3] > 127 ? 1 : 0
+        }
+      }
+      XCTAssertGreaterThan(cover, 100, emoji)
+    }
+  }
+
+  func testVinylTurnsAsTheKotlinRecordDoes() {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    XCTAssertEqual(VinylTurn(params: [:]).at(1_000_000), -1.5707963, accuracy: 1e-6)
+    let fast = VinylTurn(params: ["speed": 1.7, "durationUs": 5_000_000])
+    XCTAssertEqual(fast.at(1_300_000), -3.2672564, accuracy: 1e-6)
+    // It winds back to level towards the end of its window.
+    XCTAssertEqual(fast.at(4_000_000), 2.5132741, accuracy: 1e-6)
+    XCTAssertEqual(fast.at(5_000_000), 0)
+    // It turns at least once, and holds still at no speed.
+    let slow = VinylTurn(params: ["speed": 0.1, "durationUs": 1_000_000])
+    XCTAssertEqual(slow.at(250_000), -.pi / 2, accuracy: 1e-9)
+    XCTAssertEqual(VinylTurn(params: ["speed": 0]).at(1_300_000), 0)
+  }
+
+  func testVinylDoesNotJumpWhenAFadePassesTheMidpoint() {
+    let cases: [[String: Any]] = [
+      ["durationUs": 4_000_000, "fadeInUs": 3_000_000],
+      ["durationUs": 4_000_000, "fadeInUs": 4_000_000],
+      ["durationUs": 4_000_000, "fadeOutUs": 3_000_000],
+      ["durationUs": 4_000_000, "fadeOutUs": 4_000_000],
+      ["durationUs": 4_000_000, "fadeInUs": 3_000_000, "fadeOutUs": 2_000_000],
+    ]
+    for params in cases {
+      let turn = VinylTurn(params: params)
+      let fade = EffectFade.read(params)
+      let durationUs: Int64 = 4_000_000
+      var previous: Double?
+      for frame in 0...120 {
+        let timeUs = durationUs * Int64(frame) / 120
+        let formed = fade.at(timeUs)
+        let ready = formed * formed * (3 - 2 * formed)
+        let angle = turn.at(timeUs) * ready
+        if let prev = previous {
+          let delta = abs(atan2(sin(angle - prev), cos(angle - prev)))
+          XCTAssertLessThan(delta, 0.25, "\(params) jumped at frame \(frame)")
+        }
+        previous = angle
+      }
+    }
+  }
+
+  func testLenticularTiltsAsTheKotlinCardDoes() {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    let card = LenticularTilt(params: [:])
+    XCTAssertEqual(card.at(0), -1, accuracy: 1e-9)
+    XCTAssertEqual(card.at(600_000), 0, accuracy: 1e-9)
+    XCTAssertEqual(card.at(1_200_000), 1, accuracy: 1e-9)
+    let fast = LenticularTilt(params: ["speed": 1.7, "durationUs": 5_000_000])
+    XCTAssertEqual(fast.at(1_300_000), -0.9685832, accuracy: 1e-6)
+    // It ends its window as it began, so a loop does not jump, and holds
+    // halfway at no speed.
+    XCTAssertEqual(fast.at(5_000_000), -1, accuracy: 1e-9)
+    XCTAssertEqual(LenticularTilt(params: ["speed": 0]).at(1_300_000), 0)
+  }
+
   func testInstantPhotoDevelopsWithinItsWindow() {
     func developed(_ timeUs: Int64, _ params: [String: Any] = [:]) -> Double {
       InstantPhotoDevelopment(params).at(timeUs)
@@ -6057,6 +6390,19 @@ final class ShaderVideoEffectTests: XCTestCase {
       FrostVideoEffect(params: ["intensity": 0]),
       NeonFrameVideoEffect(params: ["intensity": 0]),
       PassingCarVideoEffect(params: ["intensity": 0]),
+      PhotoRainVideoEffect(params: ["intensity": 0]),
+      ScratchArtVideoEffect(params: ["intensity": 0]),
+      VinylVideoEffect(params: ["intensity": 0]),
+      SandstormVideoEffect(params: ["intensity": 0]),
+      DayNightVideoEffect(params: ["intensity": 0]),
+      FourSeasonsVideoEffect(params: ["intensity": 0]),
+      VideoCubeVideoEffect(params: ["intensity": 0]),
+      BurningMotionVideoEffect(params: ["intensity": 0]),
+      EmojiMosaicVideoEffect(params: ["intensity": 0]),
+      SandDrawingVideoEffect(params: ["intensity": 0]),
+      SnowCoverVideoEffect(params: ["intensity": 0]),
+      SparklerVideoEffect(params: ["intensity": 0]),
+      GhostsVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -11269,6 +11615,86 @@ final class TimeVideoEffectsTests: XCTestCase {
     XCTAssertEqual(scale(3) * scale(3), 0.5, accuracy: 0.001)
   }
 
+  func testBurningMotionOnlyBurnsWhereTheEarlierFramesDiffer() {
+    XCTAssertEqual(BurningMotionVideoEffect.spread(0), 1.2, accuracy: 1e-9)
+    XCTAssertEqual(BurningMotionVideoEffect.spread(0.5), 0.6, accuracy: 1e-9)
+    XCTAssertEqual(BurningMotionVideoEffect.spread(1), 0.2, accuracy: 1e-9)
+    let effect = BurningMotionVideoEffect(params: ["intensity": 1])
+    XCTAssertEqual(effect.historyOffsetsUs, [100_000, 200_000, 400_000])
+    let now = image(frameColor)
+    func furthest(_ history: [CIImage?]) -> Double {
+      worst(effect.render(now, history: history, timeUs: 0, effectTimeUs: 1_000_000), frameColor)
+    }
+    let grey = image { _, _ in [0.5, 0.5, 0.5] }
+    let white = image { _, _ in [1, 1, 1] }
+    XCTAssertGreaterThan(furthest([grey, white, grey]), 0.3, "Everything moved")
+    XCTAssertLessThan(furthest([grey, grey, grey]), 0.003, "Nothing moved")
+    // At the start of a clip its small copies differ from the sharp current
+    // frame, which is no movement.
+    XCTAssertLessThan(furthest([grey, nil, nil]), 0.003)
+    XCTAssertLessThan(furthest([]), 0.003)
+  }
+
+  func testEarlierFramesTheClipHasNotReachedAreTheCurrentOneOrTheNextNewerOne() {
+    func bound(_ repeatsNewer: Bool, _ history: Int?...) -> [Int] {
+      ShaderVideoEffect.boundHistory(history, count: 3, current: 9, repeatsNewer: repeatsNewer)
+    }
+    XCTAssertEqual(bound(false, 1, nil), [1, 9, 9])
+    XCTAssertEqual(bound(true, 1, nil), [1, 1, 1])
+    XCTAssertEqual(bound(true, 1, 2, nil), [1, 2, 2])
+    XCTAssertEqual(bound(true), [9, 9, 9])
+    XCTAssertEqual(bound(true, 1, 2, 3), [1, 2, 3])
+  }
+
+  func testLenticularShowsTheCurrentPictureTiltedOneWayAndTheEarlierOneTheOther() {
+    let effect = LenticularVideoEffect(params: ["intensity": 0.5, "delay": 1])
+    XCTAssertEqual(effect.historyOffsetsUs, [400_000], "0.4 s, twelve frames")
+    // One plain colour each, so the ribs only shade them.
+    let now = image { _, _ in [0.8, 0.1, 0.1] }
+    let late = image { _, _ in [0.1, 0.1, 0.8] }
+    func mean(at timeUs: Int64) -> [Double] {
+      let output = effect.render(now, history: [late], timeUs: 0, effectTimeUs: timeUs)
+      let average = output.applyingFilter(
+        "CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: now.extent)])
+      var drawn = [Float](repeating: 0, count: 4)
+      drawn.withUnsafeMutableBytes {
+        context.render(
+          average, toBitmap: $0.baseAddress!, rowBytes: 16,
+          bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+      }
+      return drawn.prefix(3).map(Double.init)
+    }
+    let current = mean(at: 0)
+    let earlier = mean(at: 1_200_000)
+    XCTAssertGreaterThan(current[0], current[2] + 0.3)
+    XCTAssertGreaterThan(earlier[2], earlier[0] + 0.3)
+  }
+
+  func testDivineTransitionsRunFromTheOutgoingClipToTheIncomingOne() {
+    let outgoing = image(frameColor)
+    let incoming = image(movedColor(6))
+    for transition in DivineClipTransition.allCases {
+      func difference(_ progress: Double, _ expected: (Double, Double) -> [Double]) -> Double {
+        let frame = CustomClipTransitionFrame(
+          outgoing: outgoing, incoming: incoming, size: outgoing.extent.size,
+          progress: progress, linearProgress: min(1, max(0, progress)), timeUs: 0,
+          durationUs: 600_000, direction: .left)
+        return worst(ShaderClipTransition(transition).render(frame), expected)
+      }
+      // An elastic curve overshoots both ends.
+      for progress in [0, -0.2] {
+        XCTAssertLessThan(
+          difference(progress, frameColor), 0.003, "\(transition) at \(progress)")
+      }
+      for progress in [1, 1.2] {
+        XCTAssertLessThan(
+          difference(progress, movedColor(6)), 0.003, "\(transition) at \(progress)")
+      }
+      XCTAssertGreaterThan(difference(0.5, frameColor), 0.1, "\(transition)")
+      XCTAssertGreaterThan(difference(0.5, movedColor(6)), 0.1, "\(transition)")
+    }
+  }
+
   func testEchoSpacesItsCopiesAsSet() {
     let echo = EchoVideoEffect(params: ["intensity": 0.5, "spacing": 2.5])
     // Four copies at half intensity, a quarter of a second apart.
@@ -13204,5 +13630,258 @@ final class MainThreadWatchdogTests: XCTestCase {
     Thread.sleep(forTimeInterval: 1.2)
 
     XCTAssertTrue(watchdog.take().isEmpty)
+  }
+}
+
+/// Native coverage for `BackgroundTaskChannel` — verifies acquire/release,
+/// expiration idempotency, reused UIKit identifiers, `.invalid` handling, and
+/// synchronous `didEnterBackgroundNotification` handoff without invoking
+/// `UIApplication.shared`.
+final class BackgroundTaskChannelTests: XCTestCase {
+  private static let codec = FlutterStandardMethodCodec.sharedInstance()
+
+  private func invoke(
+    on messenger: FakeBinaryMessenger,
+    _ method: String,
+    _ arguments: Any? = nil
+  ) throws -> Any? {
+    let handler = try XCTUnwrap(messenger.handlers[BackgroundTaskChannel.channelName])
+    var answer: Any?
+    var answered = false
+    handler(Self.codec.encode(FlutterMethodCall(methodName: method, arguments: arguments))) {
+      reply in
+      XCTAssertFalse(answered, "\(method) answered twice")
+      answered = true
+      answer = reply.flatMap { Self.codec.decodeEnvelope($0) }
+    }
+    XCTAssertTrue(answered, "\(method) did not answer")
+    return answer
+  }
+
+  func testBeginAndEndEndsMatchingTaskIdOnce() throws {
+    let messenger = FakeBinaryMessenger()
+    var begunNames: [String?] = []
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { name, _ in
+        begunNames.append(name)
+        return UIBackgroundTaskIdentifier(rawValue: 42)
+      },
+      endTask: { id in
+        endedIds.append(id)
+      },
+      observeLifecycle: false
+    )
+
+    let token = try XCTUnwrap(
+      try invoke(on: messenger, "begin", ["name": "notification_activity_background"]) as? Int
+    )
+    XCTAssertEqual(begunNames, ["notification_activity_background"])
+
+    _ = try invoke(on: messenger, "end", ["taskId": token])
+    _ = try invoke(on: messenger, "end", ["taskId": token])
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 42)])
+  }
+
+  func testExpirationHandlerEndsTaskAndMakesLaterEndIdempotent() throws {
+    let messenger = FakeBinaryMessenger()
+    var expirationHandlers: [() -> Void] = []
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, handler in
+        expirationHandlers.append(handler)
+        return UIBackgroundTaskIdentifier(rawValue: 101)
+      },
+      endTask: { id in
+        endedIds.append(id)
+      },
+      observeLifecycle: false
+    )
+
+    let token = try XCTUnwrap(try invoke(on: messenger, "begin", ["name": "test"]) as? Int)
+    XCTAssertEqual(expirationHandlers.count, 1)
+
+    expirationHandlers[0]()
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 101)])
+
+    // Late Dart finally end must not end the task a second time.
+    _ = try invoke(on: messenger, "end", ["taskId": token])
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 101)])
+  }
+
+  func testLateEndOfExpiredTokenDoesNotEndNewerTaskReusingSameUiKitId() throws {
+    let messenger = FakeBinaryMessenger()
+    var expirationHandlers: [() -> Void] = []
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, handler in
+        expirationHandlers.append(handler)
+        // Simulate UIKit reusing rawValue 7 after the first task expired.
+        return UIBackgroundTaskIdentifier(rawValue: 7)
+      },
+      endTask: { id in
+        endedIds.append(id)
+      },
+      observeLifecycle: false
+    )
+
+    let token1 = try XCTUnwrap(try invoke(on: messenger, "begin", ["name": "first"]) as? Int)
+    expirationHandlers[0]()
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 7)])
+
+    let token2 = try XCTUnwrap(try invoke(on: messenger, "begin", ["name": "second"]) as? Int)
+    XCTAssertNotEqual(token1, token2)
+
+    // Late end for token1 must NOT end token2 even though both used rawValue 7.
+    _ = try invoke(on: messenger, "end", ["taskId": token1])
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 7)])
+
+    _ = try invoke(on: messenger, "end", ["taskId": token2])
+    XCTAssertEqual(endedIds, [
+      UIBackgroundTaskIdentifier(rawValue: 7),
+      UIBackgroundTaskIdentifier(rawValue: 7),
+    ])
+  }
+
+  func testInvalidBackgroundTaskReturnsNilWithoutEnding() throws {
+    let messenger = FakeBinaryMessenger()
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in .invalid },
+      endTask: { id in endedIds.append(id) },
+      observeLifecycle: false
+    )
+
+    let token = try invoke(on: messenger, "begin", ["name": "declined"])
+    XCTAssertNil(token)
+    XCTAssertTrue(endedIds.isEmpty)
+  }
+
+  func testSynchronousExpirationEndsTaskImmediatelyAndReturnsNil() throws {
+    let messenger = FakeBinaryMessenger()
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, handler in
+        handler()
+        return UIBackgroundTaskIdentifier(rawValue: 88)
+      },
+      endTask: { id in endedIds.append(id) },
+      observeLifecycle: false
+    )
+
+    let token = try invoke(on: messenger, "begin", ["name": "immediate_expiry"])
+    XCTAssertNil(token)
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 88)])
+  }
+
+  func testEndRequiresTaskIdArgument() throws {
+    let messenger = FakeBinaryMessenger()
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in .invalid },
+      endTask: { _ in },
+      observeLifecycle: false
+    )
+
+    let error = try XCTUnwrap(try invoke(on: messenger, "end", [:]) as? FlutterError)
+    XCTAssertEqual(error.code, "INVALID_ARGUMENT")
+  }
+
+  func testDidEnterBackgroundBridgeHandsOffSeamlesslyToDartBegin() throws {
+    let messenger = FakeBinaryMessenger()
+    let center = NotificationCenter()
+    var events: [String] = []
+    var nextRawId = 10
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { name, _ in
+        let rawId = nextRawId
+        nextRawId += 1
+        events.append("begin:\(name ?? "nil"):\(rawId)")
+        return UIBackgroundTaskIdentifier(rawValue: rawId)
+      },
+      endTask: { id in
+        events.append("end:\(id.rawValue)")
+      },
+      notificationCenter: center,
+      bridgeTimeout: 10.0,
+      observeLifecycle: true
+    )
+
+    center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    XCTAssertEqual(events, ["begin:\(BackgroundTaskChannel.transitionBridgeTaskName):10"])
+
+    let token = try XCTUnwrap(
+      try invoke(on: messenger, "begin", ["name": "notification_activity_background"]) as? Int
+    )
+    // Dart's task (11) must be active BEFORE the bridge task (10) ends.
+    XCTAssertEqual(events, [
+      "begin:\(BackgroundTaskChannel.transitionBridgeTaskName):10",
+      "begin:notification_activity_background:11",
+      "end:10",
+    ])
+
+    _ = try invoke(on: messenger, "end", ["taskId": token])
+    XCTAssertEqual(events, [
+      "begin:\(BackgroundTaskChannel.transitionBridgeTaskName):10",
+      "begin:notification_activity_background:11",
+      "end:10",
+      "end:11",
+    ])
+  }
+
+  func testWillEnterForegroundEndsUnclaimedBridgeTask() {
+    let messenger = FakeBinaryMessenger()
+    let center = NotificationCenter()
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in UIBackgroundTaskIdentifier(rawValue: 55) },
+      endTask: { id in endedIds.append(id) },
+      notificationCenter: center,
+      bridgeTimeout: 10.0,
+      observeLifecycle: true
+    )
+
+    center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    XCTAssertTrue(endedIds.isEmpty)
+
+    center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 55)])
+  }
+
+  func testUnclaimedBridgeTaskExpiresAfterBridgeTimeout() {
+    let messenger = FakeBinaryMessenger()
+    let center = NotificationCenter()
+    let ended = expectation(description: "bridge task ended after cap timeout")
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in UIBackgroundTaskIdentifier(rawValue: 66) },
+      endTask: { id in
+        endedIds.append(id)
+        ended.fulfill()
+      },
+      notificationCenter: center,
+      bridgeTimeout: 0.05,
+      observeLifecycle: true
+    )
+
+    center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    wait(for: [ended], timeout: 1.0)
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 66)])
   }
 }

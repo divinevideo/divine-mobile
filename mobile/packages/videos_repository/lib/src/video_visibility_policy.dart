@@ -164,6 +164,10 @@ class VideoVisibilityPolicy {
   /// * [includeFeedShape]: false where the viewer, or a list's author, picked
   ///   the videos.
   ///
+  /// With [applySettings] false, the rules that follow the viewer's settings
+  /// are left to a later [decideBySettings]: a read that learns a video's
+  /// proof verdict only after parsing it judges them once it knows.
+  ///
   /// [now] is when to judge expiry; it defaults to the current time.
   VideoVisibilityDecision decide(
     VideoEvent video, {
@@ -171,6 +175,7 @@ class VideoVisibilityPolicy {
     bool includeReplyOnly = false,
     bool includeUnavailable = false,
     bool includeFeedShape = true,
+    bool applySettings = true,
     DateTime? now,
   }) {
     if (!ignoreBlocks && isBlocked(video)) {
@@ -189,6 +194,7 @@ class VideoVisibilityPolicy {
     if (!includeUnavailable && (_isUnavailable?.call(video.id) ?? false)) {
       return _hiddenBy(VideoVisibilityRule.unavailable);
     }
+    if (!applySettings) return (visible: video, hiddenBy: null);
     return decideBySettings(video, includeFeedShape: includeFeedShape);
   }
 

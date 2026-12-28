@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -133,7 +134,7 @@ void main() {
       expect(adopted, updatedVideo);
     });
 
-    testWidgets('uses DivineButton styling for subtitle editing', (
+    testWidgets('uses DivineButton for lists and subtitle editing', (
       tester,
     ) async {
       final mockGoRouter = MockGoRouter();
@@ -141,7 +142,10 @@ void main() {
       await tester.pumpWidget(buildSubject(mockGoRouter));
 
       expect(find.byType(OutlinedButton), findsNothing);
-      expect(find.byType(DivineButton), findsNWidgets(3));
+      expect(
+        find.widgetWithText(DivineButton, l10n.shareSheetAddToList),
+        findsOneWidget,
+      );
       expect(
         find.byWidgetPredicate(
           (widget) =>
@@ -152,6 +156,26 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('puts each test identifier on the button it names', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(buildSubject(MockGoRouter()));
+
+      for (final (identifier, label) in [
+        (SemanticIds.editVideoAddToListButton, l10n.shareSheetAddToList),
+        (SemanticIds.editVideoSubtitlesButton, l10n.videoEditEditSubtitles),
+        (SemanticIds.editVideoDeleteButton, l10n.shareMenuDeleteVideo),
+        (SemanticIds.editVideoUpdateButton, l10n.shareMenuUpdate),
+      ]) {
+        expect(
+          tester.getSemantics(find.bySemanticsIdentifier(identifier)),
+          isSemantics(label: label, isButton: true, hasTapAction: true),
+        );
+      }
+      semantics.dispose();
     });
 
     testWidgets('explains when complete original metadata is unavailable', (

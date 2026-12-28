@@ -11,6 +11,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart' show DmRepository;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -23,6 +24,7 @@ import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/blocs/notifications/badge/notification_badge_cubit.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/chat/room_catalog_provider.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -31,6 +33,7 @@ import 'package:openvine/notifications/view/inbox_notifications_page.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
 import 'package:openvine/router/app_router.dart';
@@ -305,6 +308,7 @@ void main() {
             // the inbox inside the shell's Scaffold.
             wrapInScaffold: true,
             additionalOverrides: [
+              activeBranchIndexProvider.overrideWith((_) => 2),
               featureFlagStateProvider.overrideWithValue({
                 FeatureFlag.concordChat: true,
               }),
@@ -322,6 +326,22 @@ void main() {
         await tester.pump();
         expect(find.text(l10n.messagesPublicTestRooms), findsOneWidget);
         expect(find.text('general'), findsOneWidget);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(InboxView)),
+          listen: false,
+        );
+        expect(container.exists(concordRoomCatalogProvider), isTrue);
+        container.read(activeBranchIndexProvider.notifier).state = 0;
+        await tester.pump();
+        await tester.pump();
+        expect(container.exists(concordRoomCatalogProvider), isFalse);
+        container.read(activeBranchIndexProvider.notifier).state = 2;
+        await tester.pump();
+        expect(find.text('general'), findsOneWidget);
+        await tester.tap(find.text('Notifications').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(container.exists(concordRoomCatalogProvider), isFalse);
         expect(tester.takeException(), isNull);
       });
 
@@ -2398,9 +2418,10 @@ void main() {
         await openMessages(tester);
       }
 
-      final wordmarkFinder = find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.logo,
-        description: 'bundled Divine wordmark',
+      final moderationMarkFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+        description: 'bundled Divine mark',
       );
 
       testWidgets('renders the moderation title from l10n, never a '
@@ -3649,7 +3670,7 @@ void main() {
         },
       );
 
-      testWidgets('renders the bundled wordmark rather than the account '
+      testWidgets('renders the bundled mark rather than the account '
           'picture', (tester) async {
         // The moderation account's kind-0 picture is divine-logo.svg, which
         // colours itself through a <style> block. flutter_svg's parser has no
@@ -3665,10 +3686,10 @@ void main() {
         );
         await openMessages(tester);
 
-        expect(wordmarkFinder, findsOneWidget);
+        expect(moderationMarkFinder, findsOneWidget);
       });
 
-      testWidgets('renders no wordmark when there is no pin', (tester) async {
+      testWidgets('renders no mark when there is no pin', (tester) async {
         await tester.pumpWidget(
           buildSubject(
             state: const ConversationListState(
@@ -3678,7 +3699,7 @@ void main() {
         );
         await openMessages(tester);
 
-        expect(wordmarkFinder, findsNothing);
+        expect(moderationMarkFinder, findsNothing);
       });
 
       // Defence in depth: if the action is reached anyway, the repository

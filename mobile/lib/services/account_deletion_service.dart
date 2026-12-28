@@ -1,6 +1,6 @@
 // ABOUTME: Account deletion service implementing NIP-62 Request to Vanish
 // ABOUTME: Handles network-wide account deletion by publishing kind 5 events for all user content
-// ABOUTME: then publishing kind 62 event to all relays
+// ABOUTME: then the kind 62 event to Divine's relay, and to the others once it took it
 
 import 'dart:convert';
 
@@ -169,6 +169,10 @@ class AccountDeletionService {
     timeout: Duration(seconds: 30),
     retryDelays: [Duration(seconds: 2), Duration(seconds: 5)],
   );
+
+  /// How long the kind 62 may take to reach the other relays. Short, because
+  /// the app saves that the deletion started only afterwards.
+  static const _vanishForwardTimeout = Duration(seconds: 5);
   static const _interBatchDelay = Duration(milliseconds: 500);
   static const _rateLimitRetryDelay = Duration(minutes: 1);
 
@@ -230,7 +234,8 @@ class AccountDeletionService {
 
   /// Delete user's account using NIP-62 Request to Vanish
   /// First asks the relays outside Divine to delete the user's events (kind 5)
-  /// Then publishes kind 62 account deletion request to every relay
+  /// Then publishes kind 62 account deletion request to Divine's relay, and to
+  /// the other relays once Divine's has taken it
   Future<DeleteAccountResult> deleteAccount({
     String? customReason,
     void Function(int current, int total)? onProgress,
@@ -328,19 +333,22 @@ class AccountDeletionService {
         );
       }
 
-      // Final guard immediately before the network-wide kind-62 publish.
+      // Final guard immediately before the irreversible kind-62 publish.
       _assertSignerMatches(expectedPubkey);
       // Await the relay `OK` rather than the socket write: this event is
       // irreversible and legally framed, so "a WebSocket accepted the frame" is
       // not good enough evidence to report deletion to the user.
-      final outcome = await _publishVanishWithRetry(
+      //
+      // Divine's servers start the deletion only once their own relay has this
+      // event, so that relay has to take it before any other is asked.
+      final outcome = await _publishVanishToDivineRelay(
         event,
         expectedPubkey: expectedPubkey,
       );
 
       if (outcome.failed && !_isAlreadyVanishedOutcome(outcome)) {
         Log.error(
-          'NIP-62 deletion request not confirmed by any relay: '
+          "NIP-62 deletion request not confirmed by Divine's relay: "
           '${outcome.summary}',
           name: 'AccountDeletionService',
           category: LogCategory.system,
@@ -365,6 +373,9 @@ class AccountDeletionService {
         name: 'AccountDeletionService',
         category: LogCategory.system,
       );
+
+      await _publishVanishToOtherRelays(event);
+      _assertSignerStillMatches(expectedPubkey, anyConfirmed: true);
 
       return DeleteAccountResult.createSuccess(
         event.id,
@@ -413,7 +424,7 @@ class AccountDeletionService {
     }
   }
 
-  Future<PublishOutcome> _publishVanishWithRetry(
+  Future<PublishOutcome> _publishVanishToDivineRelay(
     Event event, {
     String? expectedPubkey,
   }) async {
@@ -422,6 +433,7 @@ class AccountDeletionService {
     for (var attempt = 1; attempt <= _vanishPublish.maxAttempts; attempt++) {
       final outcome = await _nostrService.publishEventAwaitOk(
         event,
+        targetRelays: [_nostrService.defaultRelayUrl],
         timeout: _vanishPublish.timeout,
       );
       _assertSignerStillMatches(
@@ -456,6 +468,36 @@ class AccountDeletionService {
     }
 
     return lastOutcome!;
+  }
+
+  /// Sends the kind 62 [event] on to the person's other relays, once and
+  /// without a result: the deletion has started whatever they answer.
+  Future<void> _publishVanishToOtherRelays(Event event) async {
+    final divineRelay = _nostrService.defaultRelayUrl;
+    if (_nostrService.configuredRelays.every(
+      (url) => relayUrlsEquivalent(url, divineRelay),
+    )) {
+      return;
+    }
+
+    try {
+      final outcome = await _nostrService.publishEventAwaitOk(
+        event,
+        timeout: _vanishForwardTimeout,
+      );
+      Log.info(
+        'NIP-62 deletion request passed on to the other relays: '
+        '${outcome.summary}',
+        name: 'AccountDeletionService',
+        category: LogCategory.system,
+      );
+    } catch (e) {
+      Log.warning(
+        'NIP-62 deletion request not passed on to the other relays: $e',
+        name: 'AccountDeletionService',
+        category: LogCategory.system,
+      );
+    }
   }
 
   static bool _isAlreadyVanishedOutcome(PublishOutcome outcome) =>

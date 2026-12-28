@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -66,6 +68,26 @@ void main() {
           ),
         );
       }
+    });
+
+    test('honors a tighter per-request timeout override', () async {
+      final stalled = Completer<http.Response>();
+      final transport = MockClient((_) => stalled.future);
+      addTearDown(transport.close);
+      final client = FunnelcakeApiClient(
+        baseUrl: 'https://api.example.com',
+        httpClient: transport,
+        timeout: const Duration(seconds: 30),
+      );
+      addTearDown(client.dispose);
+
+      await expectLater(
+        client.recordNotificationActivity(
+          update,
+          timeout: const Duration(milliseconds: 20),
+        ),
+        throwsA(isA<FunnelcakeTimeoutException>()),
+      );
     });
   });
 }

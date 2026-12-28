@@ -794,6 +794,23 @@ void main() {
       );
 
       blocTest<VideoEngagementBloc, VideoEngagementState>(
+        'falls back to the d tag when the proof verdict cannot be asked for',
+        setUp: () {
+          when(
+            () => videosRepository.lookupVideoForRouteId(hexCoordinate),
+          ).thenThrow(const ProofVerdictUnavailableException());
+          stubLikers(hexDTag, hexCoordinate, [liker1]);
+        },
+        build: blocFor,
+        act: (bloc) => bloc.add(const VideoEngagementLoadRequested()),
+        verify: (bloc) {
+          expect(bloc.state.status, equals(VideoEngagementStatus.success));
+          expect(bloc.state.pubkeys, equals([liker1]));
+          expect(bloc.state.resolvedEventId, isNull);
+        },
+      );
+
+      blocTest<VideoEngagementBloc, VideoEngagementState>(
         'a refresh keeps the event it resolved without looking it up again',
         setUp: () => stubLikers(resolvedEventId, hexCoordinate, [liker2]),
         build: blocFor,

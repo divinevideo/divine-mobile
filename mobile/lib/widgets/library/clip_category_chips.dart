@@ -119,27 +119,34 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     // onPressed stays non-null on the selected chip so it keeps the enabled
     // visual style; re-selecting the active filter is ignored by the bloc.
-    final chip = Semantics(
-      selected: selected,
-      // Without this the rename/delete shortcut exists only as a raw long
-      // press, which a screen reader has no way to surface or trigger.
-      onLongPress: onLongPress,
-      onLongPressHint: onLongPress == null
-          ? null
-          : context.l10n.libraryCategoryManageSemanticLabel,
-      child: DivineButton(
-        label: label,
-        type: selected
-            ? DivineButtonType.secondary
-            : DivineButtonType.ghostSecondary,
-        size: DivineButtonSize.tiny,
-        onPressed: onTap,
+    final chip = MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        // Without this the rename/delete shortcut exists only as a raw long
+        // press, which a screen reader has no way to surface or trigger.
+        onLongPress: onLongPress,
+        onLongPressHint: onLongPress == null
+            ? null
+            : context.l10n.libraryCategoryManageSemanticLabel,
+        child: DivineButton(
+          label: label,
+          type: selected
+              ? DivineButtonType.secondary
+              : DivineButtonType.ghostSecondary,
+          size: DivineButtonSize.tiny,
+          onPressed: onTap,
+        ),
       ),
     );
 
     if (onLongPress == null) return chip;
     // The button keeps taps; only the long press is claimed out here, which
-    // is the rename/delete shortcut for a user category.
-    return GestureDetector(onLongPress: onLongPress, child: chip);
+    // is the rename/delete shortcut for a user category. The chip already
+    // offers it to screen readers, so the detector adds no node of its own.
+    return GestureDetector(
+      onLongPress: onLongPress,
+      excludeFromSemantics: true,
+      child: chip,
+    );
   }
 }

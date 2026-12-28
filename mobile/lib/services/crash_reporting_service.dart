@@ -143,6 +143,7 @@ class CrashReportingService implements DeduplicatingCrashReporter {
               : crashlytics.recordError(
                   redacted,
                   errorDetails.stack,
+                  information: _informationOf(errorDetails),
                   fatal: true,
                 ),
           'record a fatal Flutter framework error',
@@ -321,10 +322,35 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     customKeys: customKeys,
   );
 
+  /// Records a framework error the app recovers from as a non-fatal, together
+  /// with [appState].
+  ///
+  /// The two go out in one call. A [log] call beside the report would not do:
+  /// Android runs each call on a thread pool, in no fixed order.
+  ///
+  /// What the framework collected about the error is left out, because it can
+  /// quote what the app was working on. A failed local image names its file.
+  Future<void> recordRecoveredFlutterError(
+    FlutterErrorDetails details, {
+    required String reason,
+    required String appState,
+  }) => _recordError(
+    details.exception,
+    details.stack,
+    reason: reason,
+    information: [redactLogSecrets(appState)],
+  );
+
+  static List<String> _informationOf(FlutterErrorDetails details) => [
+    for (final node in details.informationCollector?.call() ?? const [])
+      redactLogSecrets('$node'),
+  ];
+
   Future<void> _recordError(
     Object? exception,
     StackTrace? stack, {
     String? reason,
+    List<String> information = const [],
     Map<String, Object> customKeys = const {},
   }) {
     final suppression = exception == null
@@ -356,8 +382,12 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     final safeException = exception == null ? null : _withoutSecrets(exception);
     final safeReason = reason == null ? null : redactLogSecrets(reason);
     return _dispatch(
-      (crashlytics) =>
-          crashlytics.recordError(safeException, stack, reason: safeReason),
+      (crashlytics) => crashlytics.recordError(
+        safeException,
+        stack,
+        reason: safeReason,
+        information: information,
+      ),
       what: 'record error',
     );
   }

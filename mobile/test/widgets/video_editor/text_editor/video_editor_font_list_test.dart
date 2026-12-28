@@ -278,6 +278,33 @@ void main() {
         );
       });
 
+      testWidgets('are announced as buttons that say whether they are '
+          'selected', (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpList(tester);
+
+        expect(
+          tester.getSemantics(find.text(l10n.videoEditorFontCategorySans)),
+          isSemantics(
+            label: l10n.videoEditorFontCategorySans,
+            isButton: true,
+            isSelected: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(
+          tester.getSemantics(find.text(l10n.videoEditorFontCategorySerif)),
+          isSemantics(
+            label: l10n.videoEditorFontCategorySerif,
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: false,
+            hasTapAction: true,
+          ),
+        );
+        handle.dispose();
+      });
+
       testWidgets("jump the list to the section's header", (tester) async {
         await pumpList(tester);
         final serifHeader = find.text(

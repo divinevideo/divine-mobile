@@ -204,8 +204,16 @@ class NewVideosFeed extends _$NewVideosFeed {
     }
 
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
+    Log.info(
+      'NewVideosFeed: Loading more',
+      name: 'NewVideosFeedProvider',
+      category: LogCategory.video,
+    );
 
     var activeVideos = currentState.videos;
+    var pagesWithNothingNew = 0;
+    // A cursor cycle can span several duplicate-only pages.
+    final requestedCursors = {paginationCursor};
     try {
       final videosRepository = _videosRepository;
       while (true) {
@@ -224,16 +232,18 @@ class NewVideosFeed extends _$NewVideosFeed {
             ),
         };
 
+        if (!ref.mounted) return;
+        // Background enrichment may have updated the rows during the request.
+        // The read also starts a pending reload, which the next check then sees.
+        activeVideos = state.value?.videos ?? activeVideos;
         // Refresh owns the new window and its cursors once it commits.
-        if (!ref.mounted || paginationGeneration != _paginationGeneration) {
-          return;
-        }
+        if (paginationGeneration != _paginationGeneration) return;
         _nextCursor = getOldestTimestamp(page.videos);
         _paginationCursor = page.paginationCursor;
         // New Diviners pages only by the server's cursor: without one, the
         // next request would return its first page again.
         final progressed = _paginationCursor != null
-            ? _paginationCursor != requestedCursor
+            ? requestedCursors.add(_paginationCursor)
             : feed == PublicationFeed.latest &&
                   _nextCursor != null &&
                   (requestedUntil == null || _nextCursor! < requestedUntil);
@@ -268,12 +278,21 @@ class NewVideosFeed extends _$NewVideosFeed {
         // A page with nothing new to show (capped, filtered or already
         // shown) must not strand the viewer at the end of the window. Commit
         // any removals or metadata updates before fetching the next page so
-        // a competing failed refresh cannot restore a refused row.
+        // a competing failed refresh cannot restore a refused row. A run of
+        // such pages ends the feed, as the repository's own walk does.
         if (filteredNew.isEmpty && hasMore && progressed) {
-          state = AsyncData(
-            currentState.copyWith(videos: allVideos, isLoadingMore: true),
+          if (++pagesWithNothingNew < maxSeenOnlyFeedPages) {
+            state = AsyncData(
+              currentState.copyWith(videos: allVideos, isLoadingMore: true),
+            );
+            continue;
+          }
+          Log.info(
+            'NewVideosFeed: stopped after $maxSeenOnlyFeedPages pages with '
+            'nothing new to show',
+            name: 'NewVideosFeedProvider',
+            category: LogCategory.video,
           );
-          continue;
         }
 
         state = AsyncData(
@@ -295,7 +314,9 @@ class NewVideosFeed extends _$NewVideosFeed {
         category: LogCategory.video,
       );
 
-      if (!ref.mounted || paginationGeneration != _paginationGeneration) return;
+      if (!ref.mounted) return;
+      activeVideos = state.value?.videos ?? activeVideos;
+      if (paginationGeneration != _paginationGeneration) return;
       if (e is RelayPaginationStalledException && e.removedKeys.isNotEmpty) {
         activeVideos = [
           for (final video in activeVideos)

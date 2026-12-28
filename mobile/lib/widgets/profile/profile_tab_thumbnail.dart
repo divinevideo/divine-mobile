@@ -2,9 +2,33 @@
 // ABOUTME: Wraps PassiveAuthThumbnailImage with blurhash and placeholder fallbacks
 
 import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail_placeholder.dart';
+import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+
+/// A profile video tile with the same preview policy as Explore and Search.
+class ProfileVideoThumbnail extends StatelessWidget {
+  const ProfileVideoThumbnail({
+    required this.video,
+    this.fadeInDuration = const Duration(milliseconds: 500),
+    super.key,
+  });
+
+  final VideoEvent video;
+  final Duration fadeInDuration;
+
+  @override
+  Widget build(BuildContext context) => VideoGridPreview(
+    video: video,
+    child: ProfileTabThumbnail(
+      thumbnailUrl: video.thumbnailUrl,
+      fadeInDuration: fadeInDuration,
+      blurhash: video.blurhash,
+    ),
+  );
+}
 
 /// Cached thumbnail for profile grid tiles.
 ///
@@ -19,12 +43,14 @@ class ProfileTabThumbnail extends StatelessWidget {
     required this.thumbnailUrl,
     this.blurhash,
     this.isPrecached = false,
+    this.fadeInDuration = const Duration(milliseconds: 500),
     super.key,
   });
 
   final String? thumbnailUrl;
   final String? blurhash;
   final bool isPrecached;
+  final Duration fadeInDuration;
 
   @override
   Widget build(BuildContext context) {
@@ -41,9 +67,7 @@ class ProfileTabThumbnail extends StatelessWidget {
             url: thumbnailUrl!,
             memCacheWidth: memCacheWidth,
             alignment: Alignment.center,
-            fadeInDuration: isPrecached
-                ? Duration.zero
-                : const Duration(milliseconds: 500),
+            fadeInDuration: isPrecached ? Duration.zero : fadeInDuration,
             fadeOutDuration: isPrecached
                 ? Duration.zero
                 : const Duration(milliseconds: 1000),

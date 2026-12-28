@@ -116,8 +116,9 @@ class CuratedListByAuthorRouteData extends GoRouteData
 
   final String listId;
 
-  /// The list position to open playing, such as `0` for a series' first
-  /// part. Anything that is not a position in the list opens the grid.
+  /// The position in the stored list to open playing, such as `0` for a
+  /// series' first part. Anything that is not a position in the list opens
+  /// the grid.
   final String? play;
 
   /// A [CuratedListRouteExtra] hint whose discovered list warms the screen,

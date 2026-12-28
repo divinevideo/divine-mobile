@@ -32,18 +32,23 @@ class VideoEditorStickerLoaded extends VideoEditorStickerState {
   const VideoEditorStickerLoaded({
     required this.stickers,
     required this.allStickers,
+    this.recent = const [],
     this.searchQuery = '',
     this.mode = VideoEditorStickerMode.still,
   });
 
-  /// The list of stickers to display (filtered if search is active), in the
-  /// version [mode] shows.
+  /// The list of stickers to display, in the version [mode] shows: all of them
+  /// in catalog order, or what [searchQuery] finds, the best match first.
   final List<StickerData> stickers;
 
   /// The full, unfiltered catalog backing search; [stickers] is derived from
   /// it whenever the query or the [mode] changes. A sticker that also comes
   /// animated carries its `animation` here in either mode.
   final List<StickerData> allStickers;
+
+  /// The stickers used last, newest first, in the version [mode] shows; empty
+  /// where they are not kept.
+  final List<StickerData> recent;
 
   /// The current search query, empty if no search is active.
   final String searchQuery;
@@ -56,12 +61,27 @@ class VideoEditorStickerLoaded extends VideoEditorStickerState {
   bool get offersAnimated =>
       allStickers.any((sticker) => sticker.animation != null);
 
+  /// [stickers] by category, in the order of [StickerCategory.values], without
+  /// the categories that have none.
+  Map<StickerCategory, List<StickerData>> get sections => {
+    for (final category in StickerCategory.values)
+      if ([...stickers.where((sticker) => sticker.category == category)]
+          case final inCategory when inCategory.isNotEmpty)
+        category: inCategory,
+  };
+
   bool get hasSearchQuery => searchQuery.isNotEmpty;
 
   bool get isEmpty => stickers.isEmpty;
 
   @override
-  List<Object?> get props => [stickers, allStickers, searchQuery, mode];
+  List<Object?> get props => [
+    stickers,
+    allStickers,
+    recent,
+    searchQuery,
+    mode,
+  ];
 }
 
 /// Error loading stickers.

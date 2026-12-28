@@ -5,10 +5,15 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/providers/container_swap_host.dart';
 
 final _valueProvider = Provider<String>((_) => 'default');
+
+final _sourceProvider = StateProvider<int>((_) => 0);
+final _derivedProvider = Provider<int>((ref) => ref.watch(_sourceProvider));
+final Provider<int> _screenProvider = Provider.autoDispose<int>((_) => 0);
 
 void main() {
   ProviderContainer containerWith(String value) =>
@@ -112,6 +117,99 @@ void main() {
       await tester.pump();
 
       expect(initStateCount, equals(2));
+    });
+  });
+
+  group('provider refresh', () {
+    testWidgets('a swapped-in container refreshes before widgets rebuild', (
+      tester,
+    ) async {
+      final controller = AccountSwitchController();
+      final refreshedDuringBuild = <bool>[];
+      await tester.pumpWidget(
+        ContainerSwapHost(
+          initialContainer: ProviderContainer(),
+          controller: controller,
+          child: _RekeyedListener(onRefresh: refreshedDuringBuild.add),
+        ),
+      );
+      final next = ProviderContainer();
+      await controller.swapTo(next);
+      await tester.pump(Duration.zero);
+
+      next.read(_sourceProvider.notifier).state = 1;
+      // No duration: a zero-delay refresh timer must not beat this frame.
+      await tester.pump();
+
+      expect(refreshedDuringBuild, equals([false]));
+    });
+
+    testWidgets('an outgoing container keeps refreshing until its cleanup '
+        'settles', (tester) async {
+      final controller = AccountSwitchController();
+      final outgoing = ProviderContainer();
+      final cleanup = Completer<void>();
+      final refreshed = <int>[];
+      outgoing.listen(_derivedProvider, (_, value) => refreshed.add(value));
+      await tester.pumpWidget(
+        ContainerSwapHost(
+          initialContainer: outgoing,
+          controller: controller,
+          child: const _ScreenProviderWatcher(),
+        ),
+      );
+
+      // Unmounting the watcher queues work on the outgoing container in the
+      // very frame that swaps it out.
+      await controller.swapTo(
+        ProviderContainer(),
+        beforePreviousContainerDispose: () => cleanup.future,
+      );
+      await tester.pump();
+      outgoing.read(_sourceProvider.notifier).state = 1;
+      await tester.pump();
+
+      expect(refreshed, equals([1]));
+
+      cleanup.complete();
+      await tester.pump();
+    });
+
+    testWidgets('dropping outgoing containers leaves the live app mounted', (
+      tester,
+    ) async {
+      final controller = AccountSwitchController();
+      final firstCleanup = Completer<void>();
+      final secondCleanup = Completer<void>();
+      var initStateCount = 0;
+      await tester.pumpWidget(
+        ContainerSwapHost(
+          initialContainer: containerWith('A'),
+          controller: controller,
+          child: _LifecycleProbe(onInitState: () => initStateCount += 1),
+        ),
+      );
+      await controller.swapTo(
+        containerWith('B'),
+        beforePreviousContainerDispose: () => firstCleanup.future,
+      );
+      await tester.pump();
+      await controller.swapTo(
+        containerWith('C'),
+        beforePreviousContainerDispose: () => secondCleanup.future,
+      );
+      await tester.pump();
+      expect(initStateCount, equals(3));
+
+      secondCleanup.complete();
+      await tester.pump();
+      await tester.pump();
+      firstCleanup.complete();
+      await tester.pump();
+      await tester.pump();
+
+      expect(initStateCount, equals(3));
+      expect(find.byType(UncontrolledProviderScope), findsOneWidget);
     });
   });
 
@@ -241,4 +339,60 @@ class _LifecycleProbeState extends State<_LifecycleProbe> {
 
   @override
   Widget build(BuildContext context) => const SizedBox();
+}
+
+/// Remounts its listener whenever [_sourceProvider] changes, as the app does
+/// when the signed-in account changes, and reports whether each refresh reached
+/// the listener while the replacement was being built.
+class _RekeyedListener extends ConsumerWidget {
+  const _RekeyedListener({required this.onRefresh});
+
+  final ValueChanged<bool> onRefresh;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _DerivedListener(
+    key: ValueKey(ref.watch(_sourceProvider)),
+    onRefresh: onRefresh,
+  );
+}
+
+class _DerivedListener extends ConsumerStatefulWidget {
+  const _DerivedListener({required this.onRefresh, super.key});
+
+  final ValueChanged<bool> onRefresh;
+
+  @override
+  ConsumerState<_DerivedListener> createState() => _DerivedListenerState();
+}
+
+class _DerivedListenerState extends ConsumerState<_DerivedListener> {
+  var _isDeactivated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(_derivedProvider);
+  }
+
+  @override
+  void deactivate() {
+    _isDeactivated = true;
+    super.deactivate();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(_derivedProvider, (_, _) => widget.onRefresh(_isDeactivated));
+    return const SizedBox();
+  }
+}
+
+class _ScreenProviderWatcher extends ConsumerWidget {
+  const _ScreenProviderWatcher();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(_screenProvider);
+    return const SizedBox.expand();
+  }
 }

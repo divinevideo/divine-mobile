@@ -281,9 +281,12 @@ Event _video(
   createdAt: 1787236269,
 );
 
-/// How the API returns [event].
+/// How the API returns [event], with the backend's verdict on a proof its
+/// tags claim: the tag alone does not count.
 VideoStats _row(Event event) => VideoStats.fromJson({
   'event': event.toJson(),
+  if (event.tags.any((tag) => tag.first == 'verification'))
+    'proof': const {'status': 'verified', 'version': 1},
   'stats': const {
     'reactions': 0,
     'comments': 0,

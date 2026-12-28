@@ -2,13 +2,13 @@
 // ABOUTME: Verifies which controls fill the slot below the timeline.
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/style_clipboard/style_clipboard_cubit.dart';
@@ -17,14 +17,18 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
+import 'package:openvine/models/video_editor/video_editor_tool.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_dock.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_action_bar.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_clip_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_control_bar.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_editing_tools_bar.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_layer_multi_select_controls.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_marker_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_multi_select_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_overlay_controls.dart';
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show ProImageEditorState;
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
 import '../../../../helpers/video_editor/loop_repair.dart';
@@ -52,18 +56,25 @@ const _soundSelected = TimelineOverlayState(
   selectedItemId: 'sound-1',
 );
 
+class _MockLastEditorToolCubit extends MockCubit<VideoEditorTool>
+    implements LastEditorToolCubit {}
+
 void main() {
   group(TimelineControlsBar, () {
     late _MockVideoEditorMainBloc mainBloc;
     late _MockClipEditorBloc clipBloc;
     late _MockTimelineOverlayBloc overlayBloc;
+    late _MockLastEditorToolCubit lastToolCubit;
 
     setUp(() {
       mainBloc = _MockVideoEditorMainBloc();
       clipBloc = _MockClipEditorBloc();
       overlayBloc = _MockTimelineOverlayBloc();
 
+      lastToolCubit = _MockLastEditorToolCubit();
+
       when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+      when(() => lastToolCubit.state).thenReturn(VideoEditorTool.audio);
 
       when(() => clipBloc.state).thenReturn(const ClipEditorState());
       when(
@@ -78,13 +89,11 @@ void main() {
 
     Widget build({
       required bool isEditing,
-      bool isMarkerMode = false,
       bool showEditingTools = false,
       VoidCallback? onTimelineTap,
     }) {
       final bar = TimelineControlsBar(
         isEditing: isEditing,
-        isMarkerMode: isMarkerMode,
         showEditingTools: showEditingTools,
         playheadPosition: ValueNotifier(Duration.zero),
       );
@@ -93,31 +102,51 @@ void main() {
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: MultiBlocProvider(
-              providers: [
-                BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
-                BlocProvider<ClipEditorBloc>.value(value: clipBloc),
-                BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
-                BlocProvider(create: (_) => StyleClipboardCubit()),
-                BlocProvider(
-                  create: (_) =>
-                      LoopSuggestionCubit(repository: noMatchLoopRepository()),
-                ),
-              ],
-              // The bar overlays the bottom of the timeline, as in the editor.
-              child: SizedBox.expand(
-                child: Stack(
-                  alignment: .bottomCenter,
-                  children: [
-                    if (onTimelineTap != null)
-                      Positioned.fill(
-                        child: GestureDetector(
-                          behavior: .opaque,
-                          onTap: onTimelineTap,
+            body: VideoEditorScope(
+              editorKey: GlobalKey<ProImageEditorState>(),
+              removeAreaKey: GlobalKey(),
+              onOpenCamera: () {},
+              onAddStickers: () {},
+              onOpenClipsEditor: () {},
+              onAddEditTextLayer: ([layer]) async => null,
+              onOpenMusicLibrary: () {},
+              onOpenVoiceOver: () {},
+              onOpenCaptions: () {},
+              onOpenEffects: () {},
+              originalClipAspectRatio: 9 / 16,
+              bodySizeNotifier: ValueNotifier(const Size(400, 800)),
+              zoomMatrixNotifier: ValueNotifier(Matrix4.identity()),
+              playTimeNotifier: ValueNotifier(Duration.zero),
+              playheadAdvancingNotifier: ValueNotifier(false),
+              fromLibrary: false,
+              child: MultiBlocProvider(
+                providers: [
+                  BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
+                  BlocProvider<ClipEditorBloc>.value(value: clipBloc),
+                  BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
+                  BlocProvider(create: (_) => StyleClipboardCubit()),
+                  BlocProvider<LastEditorToolCubit>.value(value: lastToolCubit),
+                  BlocProvider(
+                    create: (_) => LoopSuggestionCubit(
+                      repository: noMatchLoopRepository(),
+                    ),
+                  ),
+                ],
+                // The bar overlays the bottom of the timeline, as in the editor.
+                child: SizedBox.expand(
+                  child: Stack(
+                    alignment: .bottomCenter,
+                    children: [
+                      if (onTimelineTap != null)
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: .opaque,
+                            onTap: onTimelineTap,
+                          ),
                         ),
-                      ),
-                    bar,
-                  ],
+                      bar,
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -143,30 +172,12 @@ void main() {
       expect(find.byType(TimelineClipControls), findsNothing);
     });
 
-    testWidgets('lets taps beside the editing tools reach the timeline', (
-      tester,
-    ) async {
-      var timelineTaps = 0;
-      await tester.pumpWidget(
-        build(
-          isEditing: false,
-          showEditingTools: true,
-          onTimelineTap: () => timelineTaps++,
-        ),
-      );
-
-      final button = tester.getRect(find.byType(DivineButton));
-      await tester.tapAt(Offset(8, button.center.dy));
-
-      expect(timelineTaps, equals(1));
-    });
-
     testWidgets('keeps the editing tools at the bottom as the swap starts', (
       tester,
     ) async {
       final editButton = find.descendant(
         of: find.byType(TimelineEditingToolsBar),
-        matching: find.byType(DivineButton),
+        matching: find.byType(VideoEditorDockButton).last,
       );
       await tester.pumpWidget(build(isEditing: false, showEditingTools: true));
       final settled = tester.getRect(editButton);
@@ -215,15 +226,6 @@ void main() {
       await tester.pumpWidget(build(isEditing: false));
 
       expect(find.byType(TimelineActionButton), findsNothing);
-      expect(find.byType(TimelineClipControls), findsNothing);
-    });
-
-    testWidgets('shows marker controls when marker mode is active', (
-      tester,
-    ) async {
-      await tester.pumpWidget(build(isEditing: false, isMarkerMode: true));
-
-      expect(find.byType(TimelineMarkerControls), findsOneWidget);
       expect(find.byType(TimelineClipControls), findsNothing);
     });
 
@@ -312,9 +314,7 @@ void main() {
     late _MockTimelineOverlayBloc overlayBloc;
 
     setUpAll(() {
-      registerFallbackValue(
-        const VideoEditorMarkerModeChanged(isActive: false),
-      );
+      registerFallbackValue(const VideoEditorPlaybackToggleRequested());
       registerFallbackValue(const ClipEditorEditingStopped());
       registerFallbackValue(const TimelineOverlayItemSelected(null));
     });
@@ -349,16 +349,6 @@ void main() {
       );
       return TimelineControlsBar.dismissControls(context);
     }
-
-    testWidgets('leaves marker mode', (tester) async {
-      when(() => mainBloc.state)
-          .thenReturn(const VideoEditorMainState(isMarkerMode: true));
-
-      expect(await dismiss(tester), isTrue);
-      verify(
-        () => mainBloc.add(const VideoEditorMarkerModeChanged(isActive: false)),
-      ).called(1);
-    });
 
     testWidgets('cancels the clip multi-select', (tester) async {
       when(() => clipBloc.state)

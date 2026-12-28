@@ -177,6 +177,71 @@ void main() {
       },
     );
 
+    group('Instagram', () {
+      setUp(() {
+        const platform = VerifierPlatform(
+          key: 'instagram',
+          label: 'Instagram',
+          supported: true,
+          oauth: true,
+          signinRequires: SigninRequirement.confirmation,
+        );
+        when(
+          () => repository.startingPlatform('instagram'),
+        ).thenReturn(platform);
+        when(
+          () => repository.platform('instagram'),
+        ).thenAnswer((_) async => platform);
+      });
+
+      testWidgets('shows professional sign-in without a proof post', (
+        tester,
+      ) async {
+        await pump(tester, platformKey: 'instagram');
+        expect(signInButton('instagram'), findsOneWidget);
+        expect(find.text(l10n.connectedProfessionalOnly), findsOneWidget);
+        expect(find.text(l10n.verifyConnectProofCta), findsNothing);
+      });
+
+      testWidgets('shows eligibility before offering Confirmation', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          platformKey: 'instagram',
+          confirmationSignIn: true,
+          readConfirmationAccess: ({bool refresh = false}) async =>
+              ConfirmationAccess.hasNot,
+        );
+        await tester.pump();
+
+        final notice = find.text(l10n.connectedProfessionalOnly);
+        final offer = find.text(l10n.verifyGetConfirmation);
+        expect(offer, findsOneWidget);
+        expect(notice, findsOneWidget);
+        expect(
+          tester.getBottomLeft(notice).dy,
+          lessThan(tester.getTopLeft(offer).dy),
+        );
+        expect(signInButton('instagram'), findsNothing);
+        expect(find.text(l10n.verifyConnectProofCta), findsNothing);
+      });
+
+      testWidgets('does not offer a proof post when sign-in is unavailable', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          platformKey: 'instagram',
+          deviceSupportsOAuth: false,
+        );
+
+        expect(find.text(l10n.connectedSignInUnavailable), findsOneWidget);
+        expect(signInButton('instagram'), findsNothing);
+        expect(find.text(l10n.verifyConnectProofCta), findsNothing);
+      });
+    });
+
     const blueskyOn = VerifierPlatform(
       key: 'bluesky',
       label: 'Bluesky',
@@ -917,6 +982,40 @@ void main() {
       );
       await tester.pump();
     }
+
+    testWidgets('previews a proof post and can still copy just the npub', (
+      tester,
+    ) async {
+      String? clipboard;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboard = (call.arguments as Map)['text'] as String;
+          }
+          if (call.method == 'Clipboard.getData') return {'text': clipboard};
+          return null;
+        },
+      );
+      await pump(tester, oauthAvailable: false);
+      const post =
+          "I'm on Divine, bringing back six-second loops made by real people.\n\n"
+          'https://divine.video/profile/$_npub\n\nMy Divine public key is $_npub';
+      expect(find.text(_npub), findsOneWidget);
+      await tester.tap(find.text('Preview proof post'));
+      await tester.pumpAndSettle();
+      expect(find.text(post), findsOneWidget);
+      expect(clipboard, isNull);
+      await tester.tap(find.bySemanticsLabel('Copy proof post'));
+      await tester.pumpAndSettle();
+      expect(clipboard, post);
+
+      await tester.tap(find.text('Show only my npub'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Copy your npub'));
+      await tester.pumpAndSettle();
+      expect(clipboard, _npub);
+    });
 
     testWidgets('keeps the typed handle when the OAuth block appears', (
       tester,

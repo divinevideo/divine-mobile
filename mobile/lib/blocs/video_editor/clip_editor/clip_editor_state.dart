@@ -547,6 +547,22 @@ class ClipEditorState extends Equatable {
     return clip.canBoomerang && !clip.hasPendingCaptureChromaKey;
   }
 
+  /// Whether the loop can be aligned: a video as long as one post, with no
+  /// other edit running.
+  bool get canAlignLoop =>
+      clips.isNotEmpty &&
+      !hasPendingClipOperation &&
+      (maxOutputDuration <= VideoEditorConstants.maxDuration ||
+          totalDuration <= VideoEditorConstants.maxDuration);
+
+  /// Whether [clip] can be split at [position], measured from its trimmed
+  /// start. A still has nothing to split, and neither half may be too short.
+  bool canSplit(DivineVideoClip clip, Duration position) =>
+      !isSplitting &&
+      !clip.isPlaceholder &&
+      !clip.isFreezeFrame &&
+      VideoEditorSplitService.isValidSplitPosition(clip, position);
+
   /// Whether an asynchronous clip operation may still publish a composition.
   /// A temporary loop trim must not enter that operation's saved snapshot.
   bool get hasPendingClipOperation =>

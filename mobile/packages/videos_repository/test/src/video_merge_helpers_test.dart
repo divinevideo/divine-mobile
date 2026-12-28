@@ -193,6 +193,87 @@ void main() {
     });
   });
 
+  group('laterProofSummary', () {
+    ProofVerificationSummary answer(String status, {DateTime? checkedAt}) =>
+        ProofVerificationSummary(
+          status: status,
+          version: 1,
+          checkedAt: checkedAt,
+        );
+    final earlier = DateTime.utc(2026, 12);
+    final later = DateTime.utc(2026, 12, 2);
+
+    /// [expected] whichever order the two answers are met in.
+    void expectEitherOrder(
+      ProofVerificationSummary a,
+      ProofVerificationSummary b,
+      ProofVerificationSummary expected,
+    ) {
+      expect(laterProofSummary(a, b), same(expected));
+      expect(laterProofSummary(b, a), same(expected));
+    }
+
+    test('keeps either answer alone', () {
+      final verified = answer('verified');
+
+      expect(laterProofSummary(verified, null), same(verified));
+      expect(laterProofSummary(null, verified), same(verified));
+      expect(laterProofSummary(null, null), isNull);
+    });
+
+    test('prefers a verdict to none, however old', () {
+      final verified = answer('verified', checkedAt: earlier);
+
+      expectEitherOrder(
+        verified,
+        answer('present', checkedAt: later),
+        verified,
+      );
+    });
+
+    test('prefers the later check between two verdicts', () {
+      final rejected = answer('invalid', checkedAt: later);
+
+      expectEitherOrder(
+        answer('verified', checkedAt: earlier),
+        rejected,
+        rejected,
+      );
+    });
+
+    test('prefers a rejection to an acceptance checked at the same time', () {
+      final rejected = answer('invalid', checkedAt: earlier);
+
+      expectEitherOrder(
+        answer('verified', checkedAt: earlier),
+        rejected,
+        rejected,
+      );
+    });
+
+    test('prefers a rejection to an acceptance when either is undated', () {
+      final rejected = answer('invalid');
+
+      expectEitherOrder(
+        answer('verified', checkedAt: later),
+        rejected,
+        rejected,
+      );
+    });
+
+    test('keeps the undated rejection of two', () {
+      final undated = answer('invalid');
+
+      expectEitherOrder(answer('invalid', checkedAt: later), undated, undated);
+    });
+
+    test('keeps the dated acceptance of two', () {
+      final dated = answer('verified', checkedAt: earlier);
+
+      expectEitherOrder(answer('verified'), dated, dated);
+    });
+  });
+
   group('mergeArchiveAnswer', () {
     VideoEvent copy({
       String id = 'event',

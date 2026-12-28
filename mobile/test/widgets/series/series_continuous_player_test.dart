@@ -4,18 +4,25 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:comments_repository/comments_repository.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:likes_repository/likes_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/series_continuous_playback/series_continuous_playback_cubit.dart';
+import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
+import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/analytics_service.dart';
@@ -26,6 +33,7 @@ import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:reposts_repository/reposts_repository.dart';
 
 import '../../helpers/divine_video_player_channel.dart';
 import '../../helpers/test_provider_overrides.dart';
@@ -33,6 +41,12 @@ import '../../test_data/video_test_data.dart';
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
+
+class _MockLikesRepository extends Mock implements LikesRepository {}
+
+class _MockCommentsRepository extends Mock implements CommentsRepository {}
+
+class _MockRepostsRepository extends Mock implements RepostsRepository {}
 
 /// Answers the native player's channels and records what the app asks of
 /// them, in order. With [failCreate] the player cannot be created; [answer]
@@ -164,6 +178,53 @@ void main() {
     setUp(() => debugImageCacheOverride = createMockMediaCacheManager());
     tearDown(() => debugImageCacheOverride = null);
 
+    LikesRepository stubLikes(int? Function() likeCount) {
+      final likes = _MockLikesRepository();
+      when(
+        likes.watchLikedEventIds,
+      ).thenAnswer((_) => const Stream<List<String>>.empty());
+      when(
+        likes.watchLikedAddressableIds,
+      ).thenAnswer((_) => const Stream<Set<String>>.empty());
+      when(
+        () => likes.isLikedResolvingCoordinate(
+          eventId: any(named: 'eventId'),
+          addressableId: any(named: 'addressableId'),
+        ),
+      ).thenAnswer((_) async => false);
+      when(
+        () => likes.getLikeCount(
+          any(),
+          addressableId: any(named: 'addressableId'),
+        ),
+      ).thenAnswer((_) async => likeCount());
+      return likes;
+    }
+
+    List<Override> interactionOverrides(LikesRepository likes) {
+      final comments = _MockCommentsRepository();
+      when(
+        () => comments.getCommentsCount(
+          any(),
+          rootAddressableId: any(named: 'rootAddressableId'),
+        ),
+      ).thenAnswer((_) async => 0);
+      final reposts = _MockRepostsRepository();
+      when(
+        reposts.watchRepostedAddressableIds,
+      ).thenAnswer((_) => const Stream<Set<String>>.empty());
+      when(() => reposts.isReposted(any())).thenAnswer((_) async => false);
+      when(() => reposts.getRepostCount(any())).thenAnswer((_) async => 0);
+      when(
+        () => reposts.getRepostCountByEventId(any()),
+      ).thenAnswer((_) async => 0);
+      return [
+        likesRepositoryProvider.overrideWithValue(likes),
+        commentsRepositoryProvider.overrideWithValue(comments),
+        repostsRepositoryProvider.overrideWithValue(reposts),
+      ];
+    }
+
     Widget buildSubject({
       required ValueChanged<int> onUnavailable,
       int startIndex = 0,
@@ -174,6 +235,9 @@ void main() {
       Stream<VideoVolumeState>? volumeChanges,
       ValueChanged<VideoEvent>? onEpisodeShown,
       ValueNotifier<PlaybackProgress?>? progress,
+      ValueListenable<List<VideoEvent>>? episodesListenable,
+      LikesRepository? likesRepository,
+      NostrClient? nostrService,
     }) {
       final volume = _MockVideoVolumeCubit();
       if (volumeChanges != null) {
@@ -181,8 +245,10 @@ void main() {
       } else {
         when(() => volume.state).thenReturn(volumeState);
       }
-      final player = SeriesContinuousPlayer(
-        episodes: episodes ?? _episodes,
+      SeriesContinuousPlayer buildPlayer(
+        List<VideoEvent> episodes,
+      ) => SeriesContinuousPlayer(
+        episodes: episodes,
         startIndex: startIndex,
         listName: 'Song',
         onExit: () {},
@@ -190,10 +256,20 @@ void main() {
         onEpisodeShown: onEpisodeShown,
         bottomBarBuilder: bottomBarBuilder,
       );
+      final player = episodesListenable == null
+          ? buildPlayer(episodes ?? _episodes)
+          : ValueListenableBuilder<List<VideoEvent>>(
+              valueListenable: episodesListenable,
+              builder: (context, episodes, _) => buildPlayer(episodes),
+            );
       return BlocProvider<VideoVolumeCubit>.value(
         value: volume,
         child: testMaterialApp(
           analyticsService: analyticsService,
+          mockNostrService: nostrService,
+          additionalOverrides: likesRepository == null
+              ? null
+              : interactionOverrides(likesRepository),
           home: progress == null
               ? player
               : PlaybackProgressScope(progress: progress, child: player),
@@ -283,6 +359,93 @@ void main() {
       expect(unavailable, isFalse);
 
       await unmount(tester);
+    });
+
+    group('interaction counts', () {
+      VideoInteractionsState counts(WidgetTester tester) => tester
+          .element(find.byType(VideoOverlayActions))
+          .read<VideoInteractionsBloc>()
+          .state;
+
+      testWidgets('of the shown episode follow stats that arrive late', (
+        tester,
+      ) async {
+        installSeriesPlayerChannels(tester);
+        final stale = [
+          for (final episode in _episodes)
+            episode.copyWith(
+              nostrLikeCount: 0,
+              nostrCommentCount: 0,
+              nostrRepostCount: 0,
+            ),
+        ];
+        final episodes = ValueNotifier<List<VideoEvent>>(stale);
+        addTearDown(episodes.dispose);
+        await tester.pumpWidget(
+          buildSubject(
+            onUnavailable: (_) {},
+            episodesListenable: episodes,
+            likesRepository: stubLikes(() => 0),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(counts(tester).likeCount, equals(0));
+
+        episodes.value = [
+          stale.first.copyWith(
+            nostrLikeCount: 12,
+            nostrCommentCount: 4,
+            nostrRepostCount: 2,
+          ),
+          ...stale.skip(1),
+        ];
+        await tester.pump();
+        await tester.pump();
+
+        expect(counts(tester).likeCount, equals(12));
+        expect(counts(tester).commentCount, equals(4));
+        expect(counts(tester).repostCount, equals(2));
+        await unmount(tester);
+      });
+
+      testWidgets('are fetched again once relays reconnect', (tester) async {
+        installSeriesPlayerChannels(tester);
+        var connectedRelays = 0;
+        final statuses =
+            StreamController<Map<String, RelayConnectionStatus>>.broadcast();
+        addTearDown(statuses.close);
+        final nostr = createMockNostrService();
+        when(
+          () => nostr.connectedRelayCount,
+        ).thenAnswer((_) => connectedRelays);
+        when(() => nostr.relayStatusStream).thenAnswer((_) => statuses.stream);
+        await tester.pumpWidget(
+          buildSubject(
+            onUnavailable: (_) {},
+            likesRepository: stubLikes(
+              () => connectedRelays == 0 ? null : 6,
+            ),
+            nostrService: nostr,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(counts(tester).likeCount, isNull);
+
+        connectedRelays = 1;
+        statuses.add({
+          'wss://relay.test': const RelayConnectionStatus(
+            url: 'wss://relay.test',
+            state: RelayState.connected,
+          ),
+        });
+        await tester.pump();
+        await tester.pump();
+
+        expect(counts(tester).likeCount, equals(6));
+        await unmount(tester);
+      });
     });
 
     testWidgets('shows the episode playing, never the one it jumped from', (

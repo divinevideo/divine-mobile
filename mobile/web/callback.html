@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>Divine</title>
+  <script>
+    // No app bootstrap, third-party scripts or browser storage on this page.
+    const reply = location.href;
+    history.replaceState(null, '', '/callback');
+    if (window.opener) {
+      window.opener.postMessage(reply, location.origin);
+      // The opener closes us after receipt so cancellation cannot race delivery.
+    } else {
+      location.replace('/');
+    }
+  </script>
+</head>
+</html>

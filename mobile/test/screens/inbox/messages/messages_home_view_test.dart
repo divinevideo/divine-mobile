@@ -140,30 +140,50 @@ void main() {
       expect(directAnimates, isFalse);
     });
 
-    testWidgets('marks the open section on its navigation control', (
-      tester,
-    ) async {
-      await tester.pumpWidget(subject());
-      final l10n = lookupAppLocalizations(const Locale('en'));
-      bool isMarked(String label) => tester
-          .widget<Semantics>(
-            find.ancestor(
-              of: find.widgetWithText(DivineButton, label),
-              matching: find.byWidgetPredicate(
-                (widget) =>
-                    widget is Semantics && widget.properties.selected != null,
-              ),
+    for (final unread in [0, 124]) {
+      testWidgets('announces the open section on its navigation control with '
+          '$unread unread rooms', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await tester.pumpWidget(subject(roomsUnreadCount: unread));
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final direct = find.text(l10n.messagesDirect);
+        final rooms = find.text(
+          unread == 0
+              ? l10n.messagesRooms
+              : l10n.messagesRoomsWithUnread('99+'),
+        );
+        void expectOpen({required bool isRooms}) {
+          expect(
+            tester.getSemantics(direct),
+            isSemantics(
+              label: l10n.messagesDirect,
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: !isRooms,
+              hasTapAction: true,
             ),
-          )
-          .properties
-          .selected!;
-      expect(isMarked(l10n.messagesDirect), isTrue);
-      expect(isMarked(l10n.messagesRooms), isFalse);
-      await tester.tap(find.text(l10n.messagesRooms));
-      await tester.pump();
-      expect(isMarked(l10n.messagesDirect), isFalse);
-      expect(isMarked(l10n.messagesRooms), isTrue);
-    });
+          );
+          expect(
+            tester.getSemantics(rooms),
+            isSemantics(
+              label: unread == 0
+                  ? l10n.messagesRooms
+                  : l10n.messagesRoomsUnreadLabel(unread, '$unread'),
+              isButton: true,
+              hasSelectedState: true,
+              isSelected: isRooms,
+              hasTapAction: true,
+            ),
+          );
+        }
+
+        expectOpen(isRooms: false);
+        await tester.tap(rooms);
+        await tester.pump();
+        expectOpen(isRooms: true);
+        semantics.dispose();
+      });
+    }
 
     for (final theme in [VineTheme.theme, VineTheme.lightTheme]) {
       testWidgets('controls support large text in ${theme.brightness}', (

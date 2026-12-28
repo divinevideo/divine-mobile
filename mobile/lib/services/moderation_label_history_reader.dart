@@ -39,7 +39,10 @@ class ModerationLabelHistoryReader {
     required int pageSize,
     required int maxPages,
     required Duration budget,
-  }) : _labelerHistoryPageSize = pageSize,
+    Future<QueryResult> Function(List<Filter>, QueryPriority)?
+    readPageWithPriority,
+  }) : _readPageWithPriority = readPageWithPriority,
+       _labelerHistoryPageSize = pageSize,
        _maxLabelerHistoryPages = maxPages,
        _labelerHistoryBudget = budget;
   ModerationLabelHistoryReader.fromClient(
@@ -53,20 +56,53 @@ class ModerationLabelHistoryReader {
            requireAllRelaysSettled: true,
            preserveAllPageEvents: true,
          ),
+         readPageWithPriority: (filters, priority) => runWithNostrQueryPriority(
+           priority,
+           () => client.readEvents(
+             filters,
+             requireAllRelaysSettled: true,
+             preserveAllPageEvents: true,
+           ),
+         ),
          pageSize: pageSize,
          maxPages: maxPages,
          budget: budget,
        );
 
   final Future<QueryResult> Function(List<Filter>) readPage;
+  final Future<QueryResult> Function(List<Filter>, QueryPriority)?
+  _readPageWithPriority;
   final int _labelerHistoryPageSize;
   final int _maxLabelerHistoryPages;
   final Duration _labelerHistoryBudget;
+
   Future<LabelerHistoryResult> read(
     String pubkey, {
     required bool Function() isCurrent,
     bool Function()? canContinue,
+    QueryPriority priority = QueryPriority.normal,
+  }) => readBatch(
+    [pubkey],
+    isCurrent: isCurrent,
+    canContinue: canContinue,
+    priority: priority,
+  );
+
+  /// Reads bounded kind-1985 history for one or more [pubkeys] in a single
+  /// multi-author paged walk.
+  ///
+  /// Batching followed accounts collapses N sequential per-author relay REQs
+  /// into ceil(N / batchSize) REQs while preserving the exact same cursor,
+  /// cap, auth-restriction, and covered-relay completeness evidence.
+  Future<LabelerHistoryResult> readBatch(
+    List<String> pubkeys, {
+    required bool Function() isCurrent,
+    bool Function()? canContinue,
+    QueryPriority priority = QueryPriority.normal,
   }) async {
+    final targetLabel = pubkeys.length == 1
+        ? pubkeyForLogs(pubkeys.single)
+        : '${pubkeys.length} labelers';
     final collected = <Event>[];
     final seenIds = <String>{};
     int? until;
@@ -100,7 +136,7 @@ class ModerationLabelHistoryReader {
       if (pages > 0 && elapsed.elapsed >= _labelerHistoryBudget) {
         Log.warning(
           'Labeler history paging spent its $_labelerHistoryBudget budget '
-          'after $pages page(s) for ${pubkeyForLogs(pubkey)}; applying '
+          'after $pages page(s) for $targetLabel; applying '
           '${collected.length} event(s) and leaving it unloaded so a later '
           'attempt retries',
           name: 'ModerationLabelService',
@@ -126,7 +162,7 @@ class ModerationLabelHistoryReader {
       if (pages++ >= _maxLabelerHistoryPages) {
         Log.warning(
           'Labeler history paging hit the $_maxLabelerHistoryPages-page cap '
-          'for ${pubkeyForLogs(pubkey)}; applying ${collected.length} '
+          'for $targetLabel; applying ${collected.length} '
           'event(s) and leaving it unloaded so a later attempt retries',
           name: 'ModerationLabelService',
           category: LogCategory.system,
@@ -145,14 +181,18 @@ class ModerationLabelHistoryReader {
 
       // Keep network completion evidence: plain EOSE can conceal an internal
       // relay cap, including one below its advertised or requested limit.
-      final result = await readPage([
+      final filters = [
         Filter(
-          authors: [pubkey],
+          authors: pubkeys,
           kinds: [NostrEventKinds.label],
           limit: _labelerHistoryPageSize,
           until: until,
         ),
-      ]);
+      ];
+      final result =
+          priority != QueryPriority.normal && _readPageWithPriority != null
+          ? await _readPageWithPriority(filters, priority)
+          : await readPage(filters);
 
       // Cached warnings remain useful even when network coverage is partial.
       // Only the pool's per-relay summaries may determine the network cursor.
@@ -234,7 +274,7 @@ class ModerationLabelHistoryReader {
           // Keep walking older history for warnings, but never let a later
           // exhausted page erase the gap for preview eligibility.
           Log.warning(
-            'Labeler ${pubkeyForLogs(pubkey)} has a capped page at '
+            'Labeler $targetLabel has a capped page at '
             'created_at $saturatedAt; paging past that second may omit labels '
             'sharing it',
             name: 'ModerationLabelService',
@@ -254,6 +294,217 @@ class ModerationLabelHistoryReader {
             stop: LabelerHistoryStop.incomplete,
           );
       }
+    }
+  }
+}
+
+typedef _InFlightLabelerLoad = ({int generation, Future<void> future});
+
+/// Coordinates per-labeler load generations, in-flight coalescing, and
+/// multi-author chunking for [ModerationLabelHistoryReader] consumers.
+class ModerationLabelLoadCoordinator {
+  ModerationLabelLoadCoordinator({
+    required this.batchSize,
+    required this.isDisposed,
+    required this.isLoadedOrRestricted,
+    required this.isIndividualLabeler,
+    required this.isWanted,
+    required this.loadBatch,
+  });
+
+  final int batchSize;
+  final bool Function() isDisposed;
+  final bool Function(String pubkey) isLoadedOrRestricted;
+  final bool Function(String pubkey) isIndividualLabeler;
+  final bool Function(String pubkey) isWanted;
+  final Future<void> Function(
+    List<String> pubkeys,
+    Map<String, int> generations, {
+    bool Function()? isCurrent,
+    bool Function()? preview,
+  })
+  loadBatch;
+
+  final Map<String, _InFlightLabelerLoad> _inFlight = {};
+  final Map<String, int> _generations = {};
+
+  int generationFor(String pubkey) => _generations[pubkey] ?? 0;
+
+  void invalidate(String pubkey) =>
+      _generations[pubkey] = generationFor(pubkey) + 1;
+
+  bool isCurrent(String pubkey, int generation) =>
+      !isDisposed() && generationFor(pubkey) == generation;
+
+  Future<void> ensureLoaded(
+    String pubkey, {
+    bool refresh = false,
+    bool Function()? preview,
+  }) async {
+    while (refresh || !isLoadedOrRestricted(pubkey)) {
+      if (preview?.call() == false) return;
+      final generation = generationFor(pubkey);
+      final existing = _inFlight[pubkey];
+      if (existing != null) {
+        await existing.future;
+        final generationChanged = existing.generation != generationFor(pubkey);
+        if (generationChanged && isWanted(pubkey)) continue;
+        return;
+      }
+
+      final future = loadBatch(
+        [pubkey],
+        {pubkey: generation},
+        preview: preview,
+      );
+      final load = (generation: generation, future: future);
+      _inFlight[pubkey] = load;
+      try {
+        await future;
+      } finally {
+        if (_inFlight[pubkey] == load) {
+          _inFlight.remove(pubkey);
+        }
+      }
+      return;
+    }
+  }
+
+  Future<void> ensureBatchLoaded(
+    Iterable<String> pubkeys, {
+    bool refresh = false,
+    bool Function()? isCurrent,
+    bool Function()? preview,
+  }) async {
+    final ordered = <String>[];
+    final seen = <String>{};
+    for (final pubkey in pubkeys) {
+      if (pubkey.isNotEmpty && seen.add(pubkey)) {
+        ordered.add(pubkey);
+      }
+    }
+    if (ordered.isEmpty) return;
+
+    final individual = <String>[];
+    final batchable = <String>[];
+    for (final pubkey in ordered) {
+      if (isIndividualLabeler(pubkey)) {
+        individual.add(pubkey);
+      } else {
+        batchable.add(pubkey);
+      }
+    }
+
+    for (final pubkey in individual) {
+      if (isDisposed() ||
+          isCurrent?.call() == false ||
+          preview?.call() == false) {
+        return;
+      }
+      await ensureLoaded(pubkey, refresh: refresh, preview: preview);
+    }
+
+    if (batchable.isEmpty) return;
+    if (batchable.length == 1) {
+      if (isDisposed() ||
+          isCurrent?.call() == false ||
+          preview?.call() == false) {
+        return;
+      }
+      await ensureLoaded(batchable.single, refresh: refresh, preview: preview);
+      return;
+    }
+
+    for (var start = 0; start < batchable.length; start += batchSize) {
+      if (isDisposed() ||
+          isCurrent?.call() == false ||
+          preview?.call() == false) {
+        return;
+      }
+      final end = start + batchSize < batchable.length
+          ? start + batchSize
+          : batchable.length;
+      await _ensureChunkLoaded(
+        batchable.sublist(start, end),
+        refresh: refresh,
+        isCurrent: isCurrent,
+        preview: preview,
+      );
+    }
+  }
+
+  Future<void> _ensureChunkLoaded(
+    List<String> chunk, {
+    required bool refresh,
+    bool Function()? isCurrent,
+    bool Function()? preview,
+  }) async {
+    final toWait = <({String pubkey, _InFlightLabelerLoad load})>[];
+    final toFetch = <String>[];
+    for (final pubkey in chunk) {
+      if (!refresh && isLoadedOrRestricted(pubkey)) continue;
+      final existing = _inFlight[pubkey];
+      if (existing != null) {
+        toWait.add((pubkey: pubkey, load: existing));
+      } else {
+        toFetch.add(pubkey);
+      }
+    }
+
+    if (toFetch.length == 1) {
+      await ensureLoaded(toFetch.single, refresh: refresh, preview: preview);
+    } else if (toFetch.length > 1) {
+      final generations = <String, int>{
+        for (final pubkey in toFetch) pubkey: generationFor(pubkey),
+      };
+      final future = loadBatch(
+        toFetch,
+        generations,
+        isCurrent: isCurrent,
+        preview: preview,
+      );
+      final loads = <String, _InFlightLabelerLoad>{};
+      for (final pubkey in toFetch) {
+        final load = (generation: generations[pubkey]!, future: future);
+        loads[pubkey] = load;
+        _inFlight[pubkey] = load;
+      }
+      try {
+        await future;
+      } finally {
+        for (final entry in loads.entries) {
+          if (_inFlight[entry.key] == entry.value) {
+            _inFlight.remove(entry.key);
+          }
+        }
+      }
+    }
+
+    if (toWait.isEmpty) return;
+    final reloadAfterWait = <String>[];
+    for (final entry in toWait) {
+      if (isDisposed() ||
+          isCurrent?.call() == false ||
+          preview?.call() == false) {
+        return;
+      }
+      await entry.load.future;
+      final generationChanged =
+          entry.load.generation != generationFor(entry.pubkey);
+      if (generationChanged && isWanted(entry.pubkey)) {
+        reloadAfterWait.add(entry.pubkey);
+      }
+    }
+    if (reloadAfterWait.isNotEmpty &&
+        !isDisposed() &&
+        isCurrent?.call() != false &&
+        preview?.call() != false) {
+      await ensureBatchLoaded(
+        reloadAfterWait,
+        refresh: refresh,
+        isCurrent: isCurrent,
+        preview: preview,
+      );
     }
   }
 }

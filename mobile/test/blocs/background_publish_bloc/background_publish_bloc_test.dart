@@ -1791,6 +1791,49 @@ void main() {
         },
       );
 
+      for (final result in const <PublishResult>[
+        PublishSuccess(audioReuseDegraded: true),
+        PublishError(PublishErrorKind.generic, audioReuseDegraded: true),
+      ]) {
+        test('hands the ${result.runtimeType} of a retry on once', () async {
+          when(
+            () => mockPublishService.publishVideo(
+              draft: draft,
+              seriesControl: any(named: 'seriesControl'),
+            ),
+          ).thenAnswer((_) async => result);
+          final settled = <PublishResult>[];
+          final bloc = BackgroundPublishBloc(
+            videoPublishServiceFactory: ({
+              required OnProgressChanged onProgress,
+            }) async => mockPublishService,
+            draftStorageService: mockDraftStorageService,
+            onRetrySettled: settled.add,
+          );
+          addTearDown(bloc.close);
+
+          // The screen that starts a first publish shows its warnings itself.
+          bloc.add(
+            BackgroundPublishRequested(
+              draft: draft,
+              publishmentProcess: Future.value(
+                const PublishError(
+                  PublishErrorKind.generic,
+                  audioReuseDegraded: true,
+                ),
+              ),
+            ),
+          );
+          await pumpEventQueue();
+          expect(bloc.state.uploads.single.result, isA<PublishError>());
+          expect(settled, isEmpty);
+
+          bloc.add(BackgroundPublishRetryRequested(draftId: draftId));
+          await pumpEventQueue();
+          expect(settled, [result]);
+        });
+      }
+
       test(
         'does not add retry publish event after close while service loads',
         () async {

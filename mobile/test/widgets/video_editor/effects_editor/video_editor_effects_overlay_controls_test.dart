@@ -353,6 +353,15 @@ void main() {
           EditorEffectType.introInk: l10n.videoEditorEffectShapeInkDrops,
           EditorEffectType.outroZipper: l10n.videoEditorEffectShapeZipperTeeth,
           EditorEffectType.introBurn: l10n.videoEditorEffectShapeTvGlow,
+          EditorEffectType.outroFog: l10n.videoEditorEffectShapeFogDensity,
+          // The wiper wipes in the intro, and it snows in the outro.
+          EditorEffectType.introWiper: l10n.videoEditorEffectShapeWipes,
+          EditorEffectType.outroWiper: l10n.videoEditorEffectShapeFlakeSize,
+          EditorEffectType.introScratchCard:
+              l10n.videoEditorEffectShapeCoinSize,
+          EditorEffectType.outroBalloons:
+              l10n.videoEditorEffectShapeBalloonSize,
+          EditorEffectType.introClouds: l10n.videoEditorEffectShapeCloudSize,
         };
         await tester.pumpWidget(buildWidget());
         for (final MapEntry(key: type, value: label) in labels.entries) {
@@ -564,7 +573,7 @@ void main() {
     });
 
     group('styles button', () {
-      final stylesLabel = l10n.videoEditorEffectStylesButtonSemanticLabel;
+      final stylesLabel = l10n.videoEditorEffectStylesTitle;
 
       Widget buildWithStyles(SavedEffectStyleRepository repository) =>
           ProviderScope(
@@ -589,8 +598,18 @@ void main() {
         expect(find.bySemanticsLabel(stylesLabel), findsNothing);
       });
 
-      testWidgets('puts a picked style on the video as one history entry and '
-          'closes the editor', (tester) async {
+      testWidgets('puts a picked style on the video in place of every effect, '
+          'as one history entry, and closes the editor', (tester) async {
+        final stateManager = editor.stateManager;
+        // One this build cannot read, which only a style takes off the video.
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.effectsStateHistoryKey: [
+            {
+              'id': 'effect-new',
+              'custom': {'id': 'divine.fromTheFuture'},
+            },
+          ],
+        });
         final repository = _MockSavedEffectStyleRepository();
         when(repository.getStyles).thenAnswer(
           (_) async => [

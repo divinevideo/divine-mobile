@@ -41,6 +41,7 @@ final class PveLoopNativeBackend implements LoopNativeBackend {
     await VideoEditorRenderService.renderNativeVideoToFile(
       path,
       data,
+      purpose: .alignLoop,
       reuseActiveCancellation: true,
     );
   }

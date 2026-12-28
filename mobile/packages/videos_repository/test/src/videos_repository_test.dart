@@ -21328,6 +21328,51 @@ void main() {
           ),
         ).called(2);
       });
+
+      test('propagates FunnelcakeException when v2 API throws', () async {
+        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+        when(
+          () => mockFunnelcakeClient.getV2PopularVideosPage(
+            variant: any(named: 'variant'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            before: any(named: 'before'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenThrow(const FunnelcakeException('upstream 503'));
+
+        final repositoryWithApi = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: mockFunnelcakeClient,
+        );
+
+        await expectLater(
+          () => repositoryWithApi.getPopularVideosPage(
+            variant: PopularVideosVariant.native,
+          ),
+          throwsA(isA<FunnelcakeException>()),
+        );
+      });
+
+      test(
+        'throws FunnelcakeNotConfiguredException when API is unavailable',
+        () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
+
+          final repositoryWithApi = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          await expectLater(
+            () => repositoryWithApi.getPopularVideosPage(
+              variant: PopularVideosVariant.native,
+            ),
+            throwsA(isA<FunnelcakeNotConfiguredException>()),
+          );
+        },
+      );
     });
 
     group('getClassicVideos', () {
@@ -24744,7 +24789,7 @@ void main() {
       });
     });
 
-    group('visibleVideoFromEvent', () {
+    group('visibleVideosFromEvents', () {
       final event = _createVideoEvent(
         id: 'dtag1',
         pubkey: 'pubkey1',
@@ -24752,15 +24797,15 @@ void main() {
         createdAt: 1704067200,
       );
 
-      test('returns the video this viewer may see', () {
-        final video = repository.visibleVideoFromEvent(event);
+      test('returns the videos this viewer may see', () async {
+        final videos = await repository.visibleVideosFromEvents([event]);
 
-        expect(video?.id, equals(event.id));
-        expect(video?.vineId, equals('dtag1'));
+        expect(videos.map((video) => video.id), equals([event.id]));
+        expect(videos.single.vineId, equals('dtag1'));
         verifyNever(() => mockNostrClient.readEvents(any()));
       });
 
-      test('leaves out a video whose author the viewer blocked', () {
+      test('leaves out a video whose author the viewer blocked', () async {
         final blocking = VideosRepository(
           nostrClient: mockNostrClient,
           visibilityPolicy: testVisibilityPolicy(
@@ -24768,10 +24813,10 @@ void main() {
           ),
         );
 
-        expect(blocking.visibleVideoFromEvent(event), isNull);
+        expect(await blocking.visibleVideosFromEvents([event]), isEmpty);
       });
 
-      test('leaves out an event that is no video', () {
+      test('leaves out an event that is no video', () async {
         final note = Event.fromJson({
           'id': 'a' * 64,
           'pubkey': 'pubkey1',
@@ -24782,7 +24827,7 @@ void main() {
           'sig': '',
         });
 
-        expect(repository.visibleVideoFromEvent(note), isNull);
+        expect(await repository.visibleVideosFromEvents([note]), isEmpty);
       });
     });
 
@@ -26820,82 +26865,76 @@ void main() {
         expect(results.first.first.id, equals('local-1'));
       });
 
-      test('yields combined results as remote sources complete', () async {
-        final mockLocalStorage = MockVideoLocalStorage();
-        final mockFunnelcake = MockFunnelcakeApiClient();
-        final localEvent = _createVideoEvent(
-          id: 'local-1',
-          pubkey: 'pubkey-1',
-          videoUrl: 'https://example.com/local.mp4',
-          createdAt: 1704067200,
-          hashtags: ['flutter'],
-        );
+      test(
+        'yields local and API results without querying relays when API answers',
+        () async {
+          final mockLocalStorage = MockVideoLocalStorage();
+          final mockFunnelcake = MockFunnelcakeApiClient();
+          final localEvent = _createVideoEvent(
+            id: 'local-1',
+            pubkey: 'pubkey-1',
+            videoUrl: 'https://example.com/local.mp4',
+            createdAt: 1704067200,
+            hashtags: ['flutter'],
+          );
 
-        when(
-          () => mockLocalStorage.searchEvents(
-            query: any(named: 'query'),
-            limit: any(named: 'limit'),
-          ),
-        ).thenAnswer((_) async => [localEvent]);
-
-        when(
-          () => mockLocalStorage.getEventsByHashtags(
-            hashtags: any(named: 'hashtags'),
-            limit: any(named: 'limit'),
-          ),
-        ).thenAnswer((_) async => [localEvent]);
-
-        when(() => mockFunnelcake.isAvailable).thenReturn(true);
-        when(
-          () => mockFunnelcake.searchVideos(
-            query: any(named: 'query'),
-            limit: any(named: 'limit'),
-            offset: any(named: 'offset'),
-            sort: any(named: 'sort'),
-          ),
-        ).thenAnswer(
-          (_) async => VideoSearchResponse(
-            videos: [
-              _createVideoStats(
-                id: 'api-1',
-                pubkey: 'pubkey-2',
-                dTag: 'api-1',
-                videoUrl: 'https://example.com/api.mp4',
-              ),
-            ],
-            totalCount: 1,
-          ),
-        );
-
-        when(
-          () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
-        ).thenAnswer(
-          (_) => Stream.value(
-            _createVideoEvent(
-              id: 'relay-1',
-              pubkey: 'pubkey-3',
-              videoUrl: 'https://example.com/relay.mp4',
-              createdAt: 1704067100,
+          when(
+            () => mockLocalStorage.searchEvents(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
             ),
-          ),
-        );
+          ).thenAnswer((_) async => [localEvent]);
 
-        final repoWithAll = VideosRepository(
-          nostrClient: mockNostrClient,
-          localStorage: mockLocalStorage,
-          funnelcakeApiClient: mockFunnelcake,
-        );
+          when(
+            () => mockLocalStorage.getEventsByHashtags(
+              hashtags: any(named: 'hashtags'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async => [localEvent]);
 
-        final results = await repoWithAll
-            .searchVideos(query: 'flutter')
-            .toList();
+          when(() => mockFunnelcake.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcake.searchVideos(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+              sort: any(named: 'sort'),
+            ),
+          ).thenAnswer(
+            (_) async => VideoSearchResponse(
+              videos: [
+                _createVideoStats(
+                  id: 'api-1',
+                  pubkey: 'pubkey-2',
+                  dTag: 'api-1',
+                  videoUrl: 'https://example.com/api.mp4',
+                ),
+              ],
+              totalCount: 1,
+            ),
+          );
 
-        // Should have 3 emissions: local, local+API, local+API+relay
-        expect(results, hasLength(3));
-        expect(results[0], hasLength(1));
-        expect(results[1].first.id, equals('api-1'));
-        expect(results.last, hasLength(3));
-      });
+          final repoWithAll = VideosRepository(
+            nostrClient: mockNostrClient,
+            localStorage: mockLocalStorage,
+            funnelcakeApiClient: mockFunnelcake,
+          );
+
+          final results = await repoWithAll
+              .searchVideos(query: 'flutter')
+              .toList();
+
+          // Should have 2 emissions (local and API) without querying relays
+          expect(results, hasLength(2));
+          expect(results[0], hasLength(1));
+          expect(results[1].first.id, equals('api-1'));
+          expect(results.last, hasLength(2));
+          verifyNever(
+            () =>
+                mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
+          );
+        },
+      );
 
       test('passes custom sort through progressive API search', () async {
         final mockFunnelcake = MockFunnelcakeApiClient();
@@ -26910,9 +26949,6 @@ void main() {
         ).thenAnswer(
           (_) async => const VideoSearchResponse(videos: [], totalCount: 0),
         );
-        when(
-          () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
-        ).thenAnswer((_) => const Stream.empty());
 
         final repoWithApi = VideosRepository(
           nostrClient: mockNostrClient,
@@ -27103,8 +27139,11 @@ void main() {
             .searchVideos(query: 'flutter')
             .toList();
 
-        // Should still complete with local results (empty in this case)
+        // Should fall back to relays and still complete with local results
         expect(results, isNotEmpty);
+        verify(
+          () => mockNostrClient.searchVideos('flutter', limit: 50),
+        ).called(1);
       });
     });
     group('getVideosByLoops', () {
@@ -31634,6 +31673,43 @@ void main() {
         when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
       });
 
+      test('forwards current session topics on cursor continuation', () async {
+        final repo = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: mockFunnelcakeClient,
+        );
+        final recommended = _createVideoStats(
+          id: 'continued',
+          pubkey: 'creator',
+          dTag: 'cat',
+          videoUrl: 'https://example.com/cat.mp4',
+        );
+        when(
+          () => mockFunnelcakeClient.getRecommendations(
+            pubkey: 'user-pubkey',
+            cursor: 'next-page',
+            seed: any(named: 'seed'),
+            seedVideoId: any(named: 'seedVideoId'),
+            limit: any(named: 'limit'),
+            sessionTopics: '+cats,-sports',
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer(
+          (_) async => RecommendationsResponse(
+            videos: [recommended],
+            source: 'personalized',
+          ),
+        );
+
+        final result = await repo.getRecommendedVideos(
+          userPubkey: 'user-pubkey',
+          cursor: 'next-page',
+          sessionTopics: '+cats,-sports',
+        );
+        expect(result.videos.single.id, 'continued');
+      });
+
       test('returns home feed result from recommendations endpoint', () async {
         final recommended = _createVideoStats(
           id: 'recommended-video',
@@ -33098,8 +33174,8 @@ void main() {
       );
 
       test(
-        'rethrows a paginated recommendations failure when popular fallback '
-        'also returns no videos',
+        'reports failed recommendation updates with no fallback videos '
+        'but still allows an empty cold start',
         () async {
           when(
             () => mockFunnelcakeClient.getRecommendations(
@@ -33139,6 +33215,23 @@ void main() {
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
           );
+
+          final initial = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          expect(initial.videos, isEmpty);
+          for (final manual in [true, false]) {
+            await expectLater(
+              repo.getRecommendedVideos(
+                userPubkey: 'user-pubkey',
+                limit: 10,
+                skipCache: manual,
+                revalidate: !manual,
+              ),
+              throwsA(isA<FunnelcakeTimeoutException>()),
+            );
+          }
 
           await expectLater(
             repo.getRecommendedVideos(

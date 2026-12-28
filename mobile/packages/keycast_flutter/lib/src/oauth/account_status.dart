@@ -16,6 +16,7 @@ class KeycastAccountStatus {
     this.accountStatus,
     this.suspendedReason,
     this.verifiedMinorAt,
+    this.emailMarketingConsent,
   });
 
   factory KeycastAccountStatus.fromJson(Map<String, dynamic> json) {
@@ -32,6 +33,7 @@ class KeycastAccountStatus {
       verifiedMinorAt: verifiedMinorAtRaw == null
           ? null
           : DateTime.tryParse(verifiedMinorAtRaw),
+      emailMarketingConsent: json['email_marketing_consent'] as String?,
     );
   }
 
@@ -68,4 +70,7 @@ class KeycastAccountStatus {
   /// Whether the reply carried an explicit boolean `verified_minor`.
   final bool verifiedMinorReported;
   final DateTime? verifiedMinorAt;
+
+  /// Tri-state email marketing consent (`never_asked`, `declined`, `opted_in`).
+  final String? emailMarketingConsent;
 }

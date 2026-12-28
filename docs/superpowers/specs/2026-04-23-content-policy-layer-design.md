@@ -217,7 +217,7 @@ class ContentPolicyState {
 
 All four sets are `Set<String>` of hex pubkeys. O(1) lookup.
 
-An empty `ContentPolicyState` (no current user, empty sets) is the default during pre-hydration. See "State hydration" below for why this is a correctness concern.
+An empty `ContentPolicyState` represents a completed local read with no identity or policy entries. The parse gate must wait for that read even when authentication is still resolving. See [State hydration](#state-hydration).
 
 ### 3. Phase 1 rules
 
@@ -311,7 +311,7 @@ Gating is **absence**, not a disabled state with explanation. No copy, no toolti
 Already exists (extracted per #3227). No rewrite. Adjustments:
 
 - Expose `ContentPolicyState get currentState` — synchronous snapshot.
-- Expose `Stream<ContentPolicyState> get stream` — emits on change.
+- Expose `Stream<ContentPolicyState> get stateStream` — emits on change.
 - Ensure local-storage hydration is synchronous at app bootstrap (see "State hydration").
 - Keep publishing responsibilities (kind 10000 mute publish, kind 30000 block publish, mutual-mute sync from relays) unchanged. PR #3188 already made these reliable; no change needed.
 
@@ -319,18 +319,14 @@ The `MutualMuteRule` reads from `pubkeysBlockingUs` / `pubkeysMutingUs`, which `
 
 ## State hydration
 
-**Invariant**: Policy state must be fully hydrated from local storage *before* the parse-gate accepts its first call.
+**The first parse-gate decision must honor the active account's locally saved mutes and blocks.** The self-reference rule still permits the user's own content. Passing an empty snapshot while local data loads violates this contract.
 
-The app bootstrap sequence must:
+1. Open SharedPreferences before starting content subscriptions or REST fetches.
+2. Construct `ContentBlocklistRepository`. Its constructor reads the saved account and restores its local mutes and blocks synchronously.
+3. Wire the parse gate to read `currentState` on every evaluation. The engine itself is stateless. Use `stateStream` for subsequent updates.
+4. Start content subscriptions and fetches. If the completed read found no applicable rules, the default engine can return `Allow` immediately.
 
-1. Open SharedPreferences / Hive boxes that persist the user's own mute and block lists.
-2. Construct `ContentPolicyState` from those.
-3. Register the engine with that state.
-4. Only then open WebSocket subscriptions or kick off REST fetches.
-
-Relay sync of mutual-mute data happens asynchronously after bootstrap. Until relay sync completes, the app knows *our own* mutes/blocks but not what other users have published about us. That's acceptable — during that window, the leak case is narrower (we would see content from users who blocked us until we fetch their kind 30000). This is a recognized and accepted window, not an invariant violation.
-
-Relay sync emitting a new `ContentPolicyState` on the engine's stream is what triggers cache invalidation (below).
+Relay sync runs asynchronously. Until it completes, a new mute or block known only to a relay can be missing. The gate continues to enforce the local snapshot during that time. The repository emits updated snapshots as sync proceeds, triggering cache invalidation as described below.
 
 ## Mute / unmute — cache invalidation
 
@@ -366,7 +362,7 @@ Four phases, each independently shippable. Feature-flagged under `content_policy
 
 - Inject the engine into the Nostr event parser and model `fromJson` parsers under the `content_policy_v2` flag.
 - When the flag is on, parse-gate applies. When off, parsers behave unchanged.
-- `ContentBlocklistRepository` exposes `currentState` / `stream`.
+- `ContentBlocklistRepository` exposes `currentState` / `stateStream`.
 - Bootstrap sequence hydrates policy state synchronously before any subscription or fetch opens.
 - Integration tests: publish events from a muted pubkey through a fake NostrClient; assert they never reach any BLoC/Provider state.
 
@@ -401,7 +397,7 @@ Every layer has a clear test shape.
 
 **Parsers**: integration tests with a test engine whose rules are configurable. Publish synthetic events / decode synthetic JSON; assert `null` for blocked inputs, constructed model for allowed inputs.
 
-**State hydration**: bootstrap test that constructs the app with a pre-populated mute list in SharedPreferences, asserts the engine state is ready before any subscription opens. Failure mode covered: engine queried during pre-hydration must return `Allow` (empty state) — we accept this as the documented startup window, not a bug.
+**State hydration** — Seed a saved account with a mute and a block. Verify the first evaluation for either author returns `Block` before any relay response. Bootstrap tests should fail if a content subscription, REST fetch or parse-gate call starts before local hydration. Separately verify that a completed read of empty preferences permits an unrelated author.
 
 **Cache invalidation**: test that emitting a new `ContentPolicyState` via the repository's stream causes the relevant providers / BLoCs to refetch.
 

@@ -19,6 +19,26 @@ class VideoEditorStickerLoad extends VideoEditorStickerEvent {
   List<Object?> get props => [localeCode];
 }
 
+/// The picker is opening: forget the last search and read the stickers used
+/// last again.
+class VideoEditorStickerPickerOpened extends VideoEditorStickerEvent {
+  const VideoEditorStickerPickerOpened();
+}
+
+/// [sticker] was put on the video.
+///
+/// It is among the recent stickers from the next
+/// [VideoEditorStickerPickerOpened] on, so the picker does not rearrange
+/// itself while it closes.
+class VideoEditorStickerUsed extends VideoEditorStickerEvent {
+  const VideoEditorStickerUsed(this.sticker);
+
+  final StickerData sticker;
+
+  @override
+  List<Object?> get props => [sticker];
+}
+
 /// Show the stickers of [mode]: the still ones or the animated ones.
 class VideoEditorStickerModeChanged extends VideoEditorStickerEvent {
   const VideoEditorStickerModeChanged(this.mode);

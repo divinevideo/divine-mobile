@@ -76,6 +76,13 @@ class SupporterState extends Equatable {
   final bool awaitingPurchaseConfirmation;
 
   bool get isSupporter => entitlement.isSupporter;
+
+  /// True when the user has an active standalone Divine Confirmation plan
+  /// without a Supporter membership, so upgrading requires cancelling the
+  /// separate Confirmation subscription in store settings to avoid double
+  /// billing.
+  bool get hasStandaloneConfirmation =>
+      !isSupporter && (snapshot?.confirmationActive ?? false);
   bool get savingRecognition => requestedHaloVisible != null;
 
   /// Whether supporter status shows publicly, including a change still saving.

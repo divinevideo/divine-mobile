@@ -36,6 +36,40 @@ void main() {
 
   group(DiskPrefetcher, () {
     group('run', () {
+      test('a cancelled final download cannot clear its replacement', () async {
+        final first = _ProgressOperation();
+        final replacement = _ProgressOperation();
+        final videos = [
+          _makeVideo('a', url: 'https://example.com/a.mp4'),
+          _makeVideo('b', url: 'https://example.com/b.mp4'),
+        ];
+        when(() => cache.getCachedFileSync(any())).thenReturn(null);
+        when(
+          () => cache.cacheFileCancellable(any(), key: 'a'),
+        ).thenReturn(first);
+        when(
+          () => cache.cacheFileCancellable(any(), key: 'b'),
+        ).thenReturn(replacement);
+
+        Future<void> download(int index) => prefetcher.run(
+          startIndex: index,
+          endIndex: index,
+          videos: videos,
+          resolveUrls: (video) => [video.videoUrl!],
+        );
+
+        final oldCycle = download(1);
+        prefetcher.cancelCycle();
+        final newCycle = download(0);
+        await oldCycle;
+        first.reportProgress(400000);
+        expect(prefetcher.activeOperationFor('a'), same(first));
+        expect(prefetcher.activeDownloadedBytes, 400000);
+        prefetcher.cancelCycle();
+        expect(first.isCancelled, isTrue);
+        await newCycle;
+      });
+
       test('skips already-cached entries', () async {
         final mockFile = _MockFile();
         when(() => cache.getCachedFileSync('id1')).thenReturn(mockFile);
@@ -629,6 +663,134 @@ void main() {
           // The loop exited instead of advancing to index 1+.
           expect(downloadCalls, equals(1));
           slowPrefetcher.dispose();
+        },
+      );
+    });
+
+    group('active downloads', () {
+      test(
+        'exposes activeIndex, activeVideoId, and activeOperationFor while '
+        'downloading',
+        () async {
+          final dlCompleter = _ManualCompleter<File?>();
+          when(() => cache.getCachedFileSync(any())).thenReturn(null);
+          when(
+            () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+          ).thenAnswer((_) => _PendingOperation(dlCompleter.future));
+
+          final videos = [
+            _makeVideo('v0', url: 'https://example.com/0.mp4'),
+            _makeVideo('v1', url: 'https://example.com/1.mp4'),
+          ];
+
+          final runFuture = prefetcher.run(
+            startIndex: 1,
+            endIndex: 1,
+            videos: videos,
+            resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
+          );
+          expect(prefetcher.activeIndex, equals(1));
+          expect(prefetcher.activeVideoId, equals('v1'));
+          expect(prefetcher.activeDownloadedBytes, equals(0));
+          expect(prefetcher.activeOperationFor('v1'), isNotNull);
+          expect(prefetcher.activeOperationFor('v0'), isNull);
+
+          dlCompleter.complete(_MockFile());
+          await runFuture;
+
+          expect(prefetcher.activeIndex, isNull);
+          expect(prefetcher.activeVideoId, isNull);
+          expect(prefetcher.activeDownloadedBytes, equals(0));
+          expect(prefetcher.activeOperationFor('v1'), isNull);
+        },
+      );
+
+      test(
+        'tracks activeDownloadedBytes from progress stream and resets on '
+        'cancel',
+        () async {
+          final operation = _ProgressOperation();
+          when(() => cache.getCachedFileSync(any())).thenReturn(null);
+          when(
+            () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+          ).thenReturn(operation);
+
+          final runFuture = prefetcher.run(
+            startIndex: 0,
+            endIndex: 0,
+            videos: [_makeVideo('v0', url: 'https://example.com/0.mp4')],
+            resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
+          );
+          expect(prefetcher.activeDownloadedBytes, equals(0));
+          operation.reportProgress(512 * 1024);
+          expect(prefetcher.activeDownloadedBytes, equals(512 * 1024));
+
+          prefetcher.cancelActive();
+          expect(prefetcher.activeDownloadedBytes, equals(0));
+          await runFuture;
+        },
+      );
+
+      test(
+        'excludeIndices cancels an overlapping active download already '
+        'streaming in a player and skips excluded indices',
+        () async {
+          final dlCompleter = _ManualCompleter<File?>();
+          final pendingOp = _PendingOperation(dlCompleter.future);
+          when(() => cache.getCachedFileSync(any())).thenReturn(null);
+          when(
+            () => cache.cacheFileCancellable(
+              'https://example.com/2.mp4',
+              key: 'v2',
+            ),
+          ).thenReturn(pendingOp);
+          when(
+            () => cache.cacheFileCancellable(
+              'https://example.com/4.mp4',
+              key: 'v4',
+            ),
+          ).thenReturn(CancellableCacheOperation.completed(_MockFile()));
+
+          final videos = List.generate(
+            5,
+            (i) => _makeVideo('v$i', url: 'https://example.com/$i.mp4'),
+          );
+
+          final firstRun = prefetcher.run(
+            startIndex: 2,
+            endIndex: 4,
+            videos: videos,
+            resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
+          );
+          expect(prefetcher.activeIndex, equals(2));
+
+          // Viewer moved forward: index 2 is now streaming directly in a live
+          // player and index 3 is also excluded; prefetcher must cancel index
+          // 2 instead of double-downloading it and proceed directly to index 4.
+          final secondRun = prefetcher.run(
+            startIndex: 3,
+            endIndex: 4,
+            videos: videos,
+            excludeIndices: const {2, 3},
+            resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
+          );
+
+          expect(pendingOp.isCancelled, isTrue);
+          dlCompleter.complete(null);
+          await Future.wait([firstRun, secondRun]);
+
+          verifyNever(
+            () => cache.cacheFileCancellable(
+              'https://example.com/3.mp4',
+              key: 'v3',
+            ),
+          );
+          verify(
+            () => cache.cacheFileCancellable(
+              'https://example.com/4.mp4',
+              key: 'v4',
+            ),
+          ).called(1);
         },
       );
     });

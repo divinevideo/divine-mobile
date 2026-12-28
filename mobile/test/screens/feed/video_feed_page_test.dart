@@ -2475,6 +2475,57 @@ void main() {
       );
 
       testWidgets(
+        'Auto resumes when the people card goes away without viewer input',
+        (tester) async {
+          final analytics = RecordingConsumptionAnalytics();
+          final repo = makePeopleRepo(owner: _testPeopleOwnerA);
+          final emptyRepo = makePeopleRepo(
+            owner: _testPeopleOwnerA,
+            empty: true,
+          );
+          final repoProvider = StateProvider<FindPeopleRepository>((_) => repo);
+
+          try {
+            await pumpHomeWithPeopleCard(
+              tester,
+              repoProvider: repoProvider,
+              analytics: analytics,
+            );
+            await settleFrames(tester);
+
+            final feedState = tester.state<InfiniteVideoFeedState>(
+              find.byType(InfiniteVideoFeed),
+            );
+            final autoCubit = tester
+                .element(find.byType(FeedVideos))
+                .read<FeedAutoAdvanceCubit>();
+            autoCubit.toggle();
+            tester
+                .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+                .onVideoLoopCompleted
+                ?.call(9);
+            await settleFrames(tester);
+            expect(feedState.isShowingInterstitial, isTrue);
+            expect(autoCubit.state.isEffectivelyActive, isFalse);
+
+            ProviderScope.containerOf(
+              tester.element(find.byType(VideoFeedView)),
+            ).read(repoProvider.notifier).state = emptyRepo;
+            await settleFrames(tester);
+
+            expect(feedState.isShowingInterstitial, isFalse);
+            expect(feedState.currentIndex, equals(9));
+            expect(autoCubit.state.isEffectivelyActive, isTrue);
+          } finally {
+            await disposeFeed(tester);
+            await repo.dispose();
+            await emptyRepo.dispose();
+            analytics.dispose();
+          }
+        },
+      );
+
+      testWidgets(
         'account switch while the card is showing clears it cleanly',
         (tester) async {
           final analytics = RecordingConsumptionAnalytics();

@@ -178,8 +178,11 @@ abstract final class SplitScreenLayoutRenderService {
             resolution: canvas,
           ),
         ),
-        encode: (task) =>
-            VideoEditorRenderService.cancelAndRender(outputPath, task),
+        encode: (task) => VideoEditorRenderService.cancelAndRender(
+          outputPath,
+          task,
+          purpose: .splitScreen,
+        ),
         fallbackAspectRatio: aspectRatio,
         ownerTaskId: taskId,
       );
@@ -253,6 +256,7 @@ abstract final class SplitScreenLayoutRenderService {
           ),
         ],
       ),
+      purpose: .splitScreen,
     );
     return (
       video: EditorVideo.file(File(path)),

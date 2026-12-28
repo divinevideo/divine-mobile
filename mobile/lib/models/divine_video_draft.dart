@@ -41,7 +41,17 @@ import 'package:uuid/uuid.dart';
 /// a future publish time; the queue state itself lives in the
 /// `scheduled_posts` table (#3538). It is deliberately not [publishing] or
 /// [failed], so startup resume and the Drafts list leave it alone.
-enum PublishStatus { draft, publishing, failed, published, scheduled }
+enum PublishStatus {
+  draft,
+  publishing,
+  failed,
+  published,
+  scheduled,
+
+  /// A device-only recording. The Library can edit this row, but it is
+  /// ineligible for delivery, scheduling, sharing and library backups.
+  localOnly,
+}
 
 class DivineVideoDraft {
   const DivineVideoDraft({
@@ -103,6 +113,7 @@ class DivineVideoDraft {
     bool allowVideoReuse = true,
     Duration? expireTime,
     DateTime? scheduledAt,
+    bool localOnly = false,
     String? id,
     String? sourceDraftId,
     String? proofManifestJson,
@@ -147,8 +158,8 @@ class DivineVideoDraft {
       allowAudioReuse: allowAudioReuse,
       allowVideoReuse: allowVideoReuse,
       expireTime: expireTime,
-      scheduledAt: scheduledAt,
-      publishStatus: PublishStatus.draft,
+      scheduledAt: localOnly ? null : scheduledAt,
+      publishStatus: localOnly ? PublishStatus.localOnly : PublishStatus.draft,
       publishAttempts: 0,
       sourceDraftId: sourceDraftId,
       proofManifestJson: proofManifestJson,
@@ -853,7 +864,9 @@ class DivineVideoDraft {
       expireTime: expireTime,
       allowAudioReuse: allowAudioReuse,
       allowVideoReuse: allowVideoReuse,
-      publishStatus: PublishStatus.draft,
+      publishStatus: isLocalOnly
+          ? PublishStatus.localOnly
+          : PublishStatus.draft,
       publishAttempts: 0,
       proofManifestJson: proofManifestJson,
       editorStateHistory: SocialStickerData.withNewRsvpIds(
@@ -1014,6 +1027,7 @@ class DivineVideoDraft {
   bool get hasTitle => title.trim().isNotEmpty;
   bool get hasDescription => description.trim().isNotEmpty;
   bool get hasHashtags => hashtags.isNotEmpty;
+  bool get isLocalOnly => publishStatus == PublishStatus.localOnly;
   bool get canRetry => publishStatus == PublishStatus.failed;
   bool get isPublishing => publishStatus == PublishStatus.publishing;
   bool get isScheduled => publishStatus == PublishStatus.scheduled;
@@ -1026,7 +1040,9 @@ class DivineVideoDraft {
   /// and [editorEditingParameters] first — so posting no longer depends on a
   /// render happening to be cached.
   bool get canPost =>
-      clips.isNotEmpty && publishStatus != PublishStatus.published;
+      clips.isNotEmpty &&
+      !isLocalOnly &&
+      publishStatus != PublishStatus.published;
 
   bool get hasEditorStateEdits {
     if (editorStateHistory.isEmpty) return false;
@@ -1051,7 +1067,8 @@ class DivineVideoDraft {
   /// draft as edited or trigger autosave.
   bool get hasBeenEdited =>
       clips.isNotEmpty &&
-      (hasTitle ||
+      (isLocalOnly ||
+          hasTitle ||
           hasDescription ||
           hasHashtags ||
           hasEditorStateEdits ||

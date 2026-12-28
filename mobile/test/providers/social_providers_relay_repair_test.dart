@@ -8,6 +8,7 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -353,5 +354,39 @@ void main() {
       await pumpEventQueue();
       verify(reactions.retryableReactions).called(1);
     });
+  });
+
+  group('coalesceRetryTriggerBurst', () {
+    test(
+      'emits the leading event immediately and collapses a burst into one '
+      'trailing emission',
+      () {
+        fakeAsync((async) {
+          final source = StreamController<int>.broadcast();
+          var emissions = 0;
+          final sub = coalesceRetryTriggerBurst(
+            source.stream,
+          ).listen((_) => emissions++);
+
+          // Leading event fires right away; five more inside the window
+          // coalesce into one trailing emission once the window expires.
+          for (var i = 0; i < 6; i++) {
+            source.add(i);
+          }
+          async.flushMicrotasks();
+          expect(emissions, 1);
+
+          async.elapse(const Duration(seconds: 2));
+          expect(emissions, 2);
+
+          // No further emissions when the source stays quiet.
+          async.elapse(const Duration(seconds: 4));
+          expect(emissions, 2);
+
+          unawaited(sub.cancel());
+          unawaited(source.close());
+        });
+      },
+    );
   });
 }

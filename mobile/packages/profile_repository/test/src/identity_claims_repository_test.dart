@@ -12,6 +12,7 @@ import 'package:nostr_sdk/nostr_sdk.dart' show Event, Filter, PublishOutcome;
 import 'package:profile_repository/profile_repository.dart';
 import 'package:profile_repository/src/identity_event_selection.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:verifier_client/verifier_client.dart' show SigninRequirement;
 
 class _MockVerifierClient extends Mock implements VerifierClient {}
 
@@ -352,8 +353,148 @@ void main() {
     });
 
     test(
-      'skips the verifier when a fresh snapshot covers every current claim',
+      'refreshes Confirmation at its TTL even with a fresh proof snapshot',
+      () {
+        fakeAsync((async) {
+          var confirmed = true;
+          when(() => client.verifyBatch(any())).thenAnswer(
+            (_) async => [
+              VerificationResult(
+                platform: 'github',
+                identity: 'octocat',
+                verified: true,
+                confirmed: confirmed,
+                checkedAt: 1,
+                cached: true,
+              ),
+            ],
+          );
+
+          void loadProfile() {
+            unawaited(
+              repo.resolveClaims(
+                pubkey: _pubkey,
+                freshTags: const [
+                  ['i', 'github:octocat', 'a'],
+                ],
+                cached: const CachedVerifiedClaims(
+                  claims: [octocatClaim],
+                  isFresh: true,
+                ),
+              ),
+            );
+            async.flushMicrotasks();
+          }
+
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isTrue);
+          verify(() => client.verifyBatch(any())).called(1);
+
+          confirmed = false;
+          async.elapse(const Duration(seconds: 299));
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isTrue);
+          verifyNever(() => client.verifyBatch(any()));
+
+          async.elapse(const Duration(seconds: 1));
+          expect(repo.profileConfirmed(_pubkey), isNull);
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isFalse);
+          verify(() => client.verifyBatch(any())).called(1);
+
+          confirmed = true;
+          async.elapse(const Duration(seconds: 59));
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isFalse);
+          verifyNever(() => client.verifyBatch(any()));
+
+          async.elapse(const Duration(seconds: 1));
+          loadProfile();
+          expect(repo.profileConfirmed(_pubkey), isTrue);
+          verify(() => client.verifyBatch(any())).called(1);
+        });
+      },
+    );
+
+    test(
+      'removing the final claim clears a warm Confirmation status',
       () async {
+        when(() => client.verifyBatch(any())).thenAnswer(
+          (_) async => const [
+            VerificationResult(
+              platform: 'github',
+              identity: 'octocat',
+              verified: true,
+              confirmed: true,
+              checkedAt: 1,
+              cached: false,
+            ),
+          ],
+        );
+        const snapshot = CachedVerifiedClaims(
+          claims: [octocatClaim],
+          isFresh: true,
+        );
+        await repo.resolveClaims(
+          pubkey: _pubkey,
+          freshTags: const [
+            ['i', 'github:octocat', 'a'],
+          ],
+          cached: snapshot,
+        );
+        expect(repo.profileConfirmed(_pubkey), isTrue);
+
+        final claims = await repo.resolveClaims(
+          pubkey: _pubkey,
+          freshTags: const [],
+          cached: snapshot,
+        );
+
+        expect(claims, isEmpty);
+        expect(repo.profileConfirmed(_pubkey), isFalse);
+        verify(() => client.verifyBatch(any())).called(1);
+      },
+    );
+
+    test('a rate-limited refresh keeps a verified snapshot claim '
+        'without granting Confirmation', () async {
+      when(() => client.verifyBatch(any())).thenAnswer(
+        (_) async => const [
+          VerificationResult(
+            platform: 'github',
+            identity: 'octocat',
+            verified: false,
+            checkedAt: 900,
+            cached: false,
+            error: 'Rate limit exceeded for this platform',
+            code: 'temporarily_unavailable',
+          ),
+        ],
+      );
+
+      final claims = await repo.resolveClaims(
+        pubkey: _pubkey,
+        freshTags: const [
+          ['i', 'github:octocat', 'a'],
+        ],
+        cached: const CachedVerifiedClaims(
+          claims: [octocatClaim],
+          isFresh: true,
+        ),
+      );
+
+      expect(claims, equals([octocatClaim]));
+      expect(repo.profileConfirmed(_pubkey), isNull);
+      verify(() => client.verifyBatch(any())).called(1);
+    });
+
+    test(
+      'falls back to fresh snapshot claims when offline during Confirmation '
+      'status refresh',
+      () async {
+        when(
+          () => client.verifyBatch(any()),
+        ).thenThrow(const VerifierNetworkException('offline'));
         final result = await repo.resolveClaims(
           pubkey: _pubkey,
           freshTags: [
@@ -365,7 +506,36 @@ void main() {
           ),
         );
         expect(result, equals([octocatClaim]));
-        verifyNever(() => client.verifyBatch(any()));
+        expect(repo.profileConfirmed(_pubkey), isNull);
+      },
+    );
+
+    test(
+      'invalidateProfileConfirmed clears cached Confirmation status',
+      () async {
+        when(() => client.verifyBatch(any())).thenAnswer(
+          (_) async => const [
+            VerificationResult(
+              platform: 'github',
+              identity: 'octocat',
+              verified: true,
+              confirmed: true,
+              checkedAt: 1,
+              cached: false,
+            ),
+          ],
+        );
+        await repo.resolveClaims(
+          pubkey: _pubkey,
+          freshTags: [
+            ['i', 'github:octocat', 'a'],
+          ],
+          cached: null,
+        );
+        expect(repo.profileConfirmed(_pubkey), isTrue);
+
+        repo.invalidateProfileConfirmed(_pubkey);
+        expect(repo.profileConfirmed(_pubkey), isNull);
       },
     );
 
@@ -4876,10 +5046,12 @@ void main() {
 
     void stubFetch(Future<bool?> Function() answer) {
       when(
-        () => client.fetchConfirmationAccess(
+        () => client.fetchConfirmationAccessStatus(
           nip98Event: any(named: 'nip98Event'),
         ),
-      ).thenAnswer((_) => answer());
+      ).thenAnswer(
+        (_) async => ConfirmationAccessStatus(hasAccess: await answer()),
+      );
     }
 
     /// Points the client at [accessUrl] and has the verifier answer. Called
@@ -4893,7 +5065,7 @@ void main() {
     /// Checks the fetches since the last check: mocktail resets the count
     /// on each verify.
     void verifyFetchCalled(int times) {
-      Object? call() => client.fetchConfirmationAccess(
+      Object? call() => client.fetchConfirmationAccessStatus(
         nip98Event: any(named: 'nip98Event'),
       );
       if (times == 0) {
@@ -4936,7 +5108,7 @@ void main() {
       );
       final sent =
           verify(
-                () => client.fetchConfirmationAccess(
+                () => client.fetchConfirmationAccessStatus(
                   nip98Event: captureAny(named: 'nip98Event'),
                 ),
               ).captured.single
@@ -5070,6 +5242,169 @@ void main() {
       verifyFetchCalled(0);
       expect(signed, hasLength(2));
     });
+
+    test(
+      'retains an explicit sign-in requirement when access is unavailable',
+      () async {
+        when(() => client.confirmationAccessUrl).thenReturn(accessUrl);
+        when(
+          () => client.fetchConfirmationAccessStatus(
+            nip98Event: any(named: 'nip98Event'),
+          ),
+        ).thenAnswer(
+          (_) async => const ConfirmationAccessStatus(
+            hasAccess: null,
+            signinRequires: SigninRequirement.confirmation,
+          ),
+        );
+        final repo = buildRepo();
+        expect(await repo.confirmationAccess(), ConfirmationAccess.unknown);
+        expect(repo.signInRequiresConfirmation, isTrue);
+
+        stubVerifier(
+          () async => throw const VerifierNetworkException('offline'),
+        );
+        expect(await repo.confirmationAccess(), ConfirmationAccess.unknown);
+        expect(repo.signInRequiresConfirmation, isTrue);
+
+        stubVerifier(() async => false);
+        expect(await repo.confirmationAccess(), ConfirmationAccess.hasNot);
+        expect(repo.signInRequiresConfirmation, isFalse);
+      },
+    );
+
+    test(
+      'tracks per-account signInRequiresConfirmation and invalidates '
+      'cached profileConfirmed when confirmation access is refreshed',
+      () async {
+        when(() => client.confirmationAccessUrl).thenReturn(accessUrl);
+        when(() => nostrClient.publicKey).thenReturn(_pubkey);
+        when(() => client.verifyBatch(any())).thenAnswer(
+          (_) async => const [
+            VerificationResult(
+              platform: 'github',
+              identity: 'octocat',
+              verified: true,
+              cached: false,
+              checkedAt: 1000,
+              confirmed: false,
+            ),
+          ],
+        );
+        when(
+          () => client.fetchConfirmationAccessStatus(
+            nip98Event: any(named: 'nip98Event'),
+          ),
+        ).thenAnswer(
+          (_) async => const ConfirmationAccessStatus(
+            hasAccess: true,
+            signinRequires: SigninRequirement.confirmation,
+          ),
+        );
+
+        final repo = buildRepo();
+        await repo.resolveClaims(
+          pubkey: _pubkey,
+          freshTags: const [
+            ['i', 'github:octocat', 'gist1'],
+          ],
+          cached: null,
+        );
+        expect(repo.profileConfirmed(_pubkey), isFalse);
+        expect(repo.signInRequiresConfirmation, isFalse);
+
+        expect(
+          await repo.confirmationAccess(refresh: true),
+          equals(ConfirmationAccess.has),
+        );
+        expect(repo.signInRequiresConfirmation, isTrue);
+        // Refreshing into active Confirmation invalidates the stale `false`
+        // checkmark status so the next profile read fetches `confirmed: true`.
+        expect(repo.profileConfirmed(_pubkey), isNull);
+      },
+    );
+
+    test(
+      'caches verified-without-confirmed (rollout skew) for 60s so fresh '
+      'snapshots do not bypass the cache on every visit, and expires TTLs',
+      () {
+        fakeAsync((async) {
+          when(() => client.verifyBatch(any())).thenAnswer(
+            (_) async => const [
+              VerificationResult(
+                platform: 'github',
+                identity: 'octocat',
+                verified: true,
+                cached: false,
+                checkedAt: 1000,
+              ),
+            ],
+          );
+
+          final repo = IdentityClaimsRepository(verifierClient: client);
+          const claim = IdentityClaim(
+            pubkey: _pubkey,
+            platform: 'github',
+            identity: 'octocat',
+            proof: 'gist1',
+          );
+          const freshSnapshot = CachedVerifiedClaims(
+            claims: [claim],
+            isFresh: true,
+          );
+          const tags = [
+            ['i', 'github:octocat', 'gist1'],
+          ];
+
+          // First visit calls /verify and caches a 60s nullable entry.
+          unawaited(
+            repo.resolveClaims(
+              pubkey: _pubkey,
+              freshTags: tags,
+              cached: freshSnapshot,
+            ),
+          );
+          async.flushMicrotasks();
+          verify(() => client.verifyBatch(any())).called(1);
+          expect(repo.profileConfirmed(_pubkey), isNull);
+
+          // Second visit within 60s reuses the fresh snapshot without /verify.
+          async.elapse(const Duration(seconds: 30));
+          unawaited(
+            repo.resolveClaims(
+              pubkey: _pubkey,
+              freshTags: tags,
+              cached: freshSnapshot,
+            ),
+          );
+          async.flushMicrotasks();
+          verifyNever(() => client.verifyBatch(any()));
+
+          // After 60s, the nullable entry expires and re-checks /verify.
+          async.elapse(const Duration(seconds: 31));
+          unawaited(
+            repo.resolveClaims(
+              pubkey: _pubkey,
+              freshTags: tags,
+              cached: freshSnapshot,
+            ),
+          );
+          async.flushMicrotasks();
+          verify(() => client.verifyBatch(any())).called(1);
+
+          // Empty claims on a non-cached resolve also reset profileConfirmed.
+          unawaited(
+            repo.resolveClaims(
+              pubkey: _pubkey,
+              freshTags: const [],
+              cached: null,
+            ),
+          );
+          async.flushMicrotasks();
+          expect(repo.profileConfirmed(_pubkey), isFalse);
+        });
+      },
+    );
 
     test('an unknown answer is returned but not remembered', () async {
       stubVerifier(
@@ -5280,7 +5615,7 @@ void main() {
         expect(interactiveSigns, 1);
         final sent =
             verify(
-                  () => client.fetchConfirmationAccess(
+                  () => client.fetchConfirmationAccessStatus(
                     nip98Event: captureAny(named: 'nip98Event'),
                   ),
                 ).captured.single

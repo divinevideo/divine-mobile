@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:http/http.dart' as http;
@@ -167,6 +168,186 @@ void main() {
       await sender.send('b' * 64, update, () => current);
       expect(signatures, 0);
       expect(requests, isEmpty);
+    });
+
+    test('background update uses tight timeout when HTTP stalls', () {
+      fakeAsync((async) {
+        const backgroundUpdate = NotificationActivityUpdate(
+          sessionId: 'c8da3021-9bd3-48fb-81e6-4b709a5b86f3',
+          sequence: 2,
+          visit: 1,
+          state: NotificationActivityState.background,
+        );
+        final stalled = Completer<http.Response>();
+        final localTransport = MockClient((_) => stalled.future);
+        final localClient = FunnelcakeApiClient(
+          baseUrl: 'https://api.example.com',
+          httpClient: localTransport,
+        );
+        addTearDown(localClient.dispose);
+        addTearDown(localTransport.close);
+        final localSender = NotificationActivitySender(
+          client: localClient,
+          authService: nip98,
+        );
+
+        Object? caught;
+        unawaited(
+          localSender
+              .send(owner, backgroundUpdate, () => true)
+              .then<void>((_) {}, onError: (Object error) => caught = error),
+        );
+
+        async.elapse(
+          NotificationActivitySender.defaultBackgroundTimeout -
+              const Duration(milliseconds: 1),
+        );
+        expect(caught, isNull);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(caught, isA<FunnelcakeTimeoutException>());
+      });
+    });
+
+    test(
+      'background timeout retires late clock-skew retry so it never transmits',
+      () {
+        fakeAsync((async) {
+          const backgroundUpdate = NotificationActivityUpdate(
+            sessionId: 'c8da3021-9bd3-48fb-81e6-4b709a5b86f3',
+            sequence: 2,
+            visit: 1,
+            state: NotificationActivityState.background,
+          );
+          rejectClock = true;
+          final stalledRetrySign = Completer<void>();
+          beforeSignature = () async {
+            if (signatures == 2) {
+              await stalledRetrySign.future;
+            }
+          };
+
+          Object? caught;
+          unawaited(
+            sender
+                .send(owner, backgroundUpdate, () => true)
+                .then<void>((_) {}, onError: (Object error) => caught = error),
+          );
+
+          async.elapse(NotificationActivitySender.defaultBackgroundTimeout);
+          expect(caught, isA<FunnelcakeTimeoutException>());
+          expect(requests, hasLength(1));
+
+          stalledRetrySign.complete();
+          async.flushMicrotasks();
+          expect(requests, hasLength(1));
+        });
+      },
+    );
+
+    test(
+      'background update times out if remote signing stalls past budget',
+      () {
+        fakeAsync((async) {
+          const backgroundUpdate = NotificationActivityUpdate(
+            sessionId: 'c8da3021-9bd3-48fb-81e6-4b709a5b86f3',
+            sequence: 2,
+            visit: 1,
+            state: NotificationActivityState.background,
+          );
+          final stalledSign = Completer<void>();
+          beforeSignature = () => stalledSign.future;
+
+          Object? caught;
+          unawaited(
+            sender
+                .send(owner, backgroundUpdate, () => true)
+                .then<void>((_) {}, onError: (Object error) => caught = error),
+          );
+
+          async.elapse(NotificationActivitySender.defaultBackgroundTimeout);
+          expect(caught, isA<FunnelcakeTimeoutException>());
+          expect(requests, isEmpty);
+
+          // Late signing completion must not leak a request after timeout.
+          stalledSign.complete();
+          async.flushMicrotasks();
+          expect(requests, isEmpty);
+        });
+      },
+    );
+
+    test(
+      'background update shares its timeout budget across signing and HTTP',
+      () {
+        fakeAsync((async) {
+          const backgroundUpdate = NotificationActivityUpdate(
+            sessionId: 'c8da3021-9bd3-48fb-81e6-4b709a5b86f3',
+            sequence: 2,
+            visit: 1,
+            state: NotificationActivityState.background,
+          );
+          final signing = Completer<void>();
+          beforeSignature = () => signing.future;
+          final stalledHttp = Completer<http.Response>();
+          final localTransport = MockClient((_) => stalledHttp.future);
+          final localClient = FunnelcakeApiClient(
+            baseUrl: 'https://api.example.com',
+            httpClient: localTransport,
+          );
+          addTearDown(localClient.dispose);
+          addTearDown(localTransport.close);
+          final localSender = NotificationActivitySender(
+            client: localClient,
+            authService: nip98,
+          );
+
+          Object? caught;
+          unawaited(
+            localSender
+                .send(owner, backgroundUpdate, () => true)
+                .then<void>((_) {}, onError: (Object error) => caught = error),
+          );
+
+          async.elapse(const Duration(seconds: 3));
+          signing.complete();
+          async.flushMicrotasks();
+          expect(caught, isNull);
+
+          async.elapse(const Duration(seconds: 1, milliseconds: 999));
+          expect(caught, isNull);
+          async.elapse(const Duration(milliseconds: 1));
+          expect(caught, isA<FunnelcakeTimeoutException>());
+        });
+      },
+    );
+
+    test('foreground update keeps the default client timeout', () {
+      fakeAsync((async) {
+        final stalled = Completer<http.Response>();
+        final localTransport = MockClient((_) => stalled.future);
+        final localClient = FunnelcakeApiClient(
+          baseUrl: 'https://api.example.com',
+          httpClient: localTransport,
+        );
+        addTearDown(localClient.dispose);
+        addTearDown(localTransport.close);
+        final localSender = NotificationActivitySender(
+          client: localClient,
+          authService: nip98,
+        );
+
+        Object? caught;
+        unawaited(
+          localSender
+              .send(owner, update, () => true)
+              .then<void>((_) {}, onError: (Object error) => caught = error),
+        );
+
+        async.elapse(NotificationActivitySender.defaultBackgroundTimeout);
+        expect(caught, isNull);
+        async.elapse(const Duration(seconds: 10));
+        expect(caught, isA<FunnelcakeTimeoutException>());
+      });
     });
   });
 }

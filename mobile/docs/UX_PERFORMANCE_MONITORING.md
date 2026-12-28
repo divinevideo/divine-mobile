@@ -13,7 +13,7 @@ choosing an optimization.
 | Creator media cleanup | `creator_delete_enforcement` | Entire enabled enforcement call; `total_ms`, cumulative `signing_ms` and `http_ms`, `request_count`, `poll_count`; final `outcome` and `reason` |
 | Startup bottlenecks | `startup_phase` | Custom **`elapsed_ms`**, filtered by fixed `phase`; completed phases only |
 | Startup readiness | `startup_milestone` | Custom **`elapsed_ms`** from startup monitor initialization to `first_frame`, `auth_shell_ready`, `ui_ready`, or `video_ready`. `video_ready` is the first rendered native frame of any fullscreen-feed video after launch, and it also ends `startup_phase` `total` |
-| Fullscreen video playback | `video_first_frame` | One sample per fullscreen-feed activation, sent when it ends (see below). `outcome=played/abandoned/failed`, `end=swipe/hidden/closed/replaced`, `cache=hit/miss`, `position=initial/subsequent`, and for `failed` the `error` category (`initialization`, `source`, `playback`). `active_ms` from activation to its end; custom **`ttff_ms`**, activation to rendered native first frame, and the controller/source/playback milestones it reached; for `played`, `watched_ms` (time the player reported playing) and, on Android only, `stall_count` and `stall_ms` (buffering after playback started) |
+| Fullscreen video playback | `video_first_frame` | One sample per fullscreen-feed activation, sent when it ends (see below). `outcome=played/abandoned/failed`, `end=swipe/hidden/closed/replaced`, `cache=hit/miss`, `position=initial/subsequent`, and for `failed` the `error` category (`initialization`, `source`, `playback`). `active_ms` from activation to its end; custom **`ttff_ms`**, activation to rendered native first frame, and the controller/source/playback milestones it reached; for `played`, `watched_ms` (time the player reported playing) and, on Android and iOS, `stall_count` and `stall_ms` (buffering after playback started) |
 | Feed retrieval (existing) | `feed_load_*` | First raw feed event/cache result, timeout, cancellation, and result counts; does not measure first rendered video |
 | Opening the video editor | `editor_ready` | Live trace from entering the editor route until the editor is usable: it shows its clips (at once from the recorder or the Library; a draft once restored with its thumbnails and fonts) and, for video clips, the preview player loaded them and showed its first frame. `total_ms`, plus `clips_loaded_ms`, `player_ready_ms`, and `first_frame_ms` for the phases reached, and `pre_route_ms` for an editor opened with the recorder's "Next" (the wait from the tap to the route); `entry=recording/clips/draft`, `clips=0/1/2-3/4-6/7+/unknown`, `preview=video/stop_motion/none/unknown`, `outcome=ready/failed/left` |
 | Opening the recorder's camera | `camera_startup` | Live trace from the recorder asking the camera to open until it is fitted to the recorder mode. `init_ms` until the camera opened (on iOS its first preview frame, on Android the attached preview surface), `mode_apply_ms` for dual-camera capture and stabilization, `total_ms`; `lens`, `quality`, `outcome=success/failed/error`, and `dual_camera=on/off` on success. A camera that does not open ends the trace at `init_ms` |
@@ -102,15 +102,25 @@ long viewers waited before leaving; the share of `played` samples with a
 `stall_count` above zero is the rebuffer frequency, and `stall_ms` over
 `watched_ms` the stalled share of watching.
 
-**Stalls are measured on Android only.** `stall_count` and `stall_ms` count the
-episodes in which the player reported buffering after playback had started,
-including the wait after a seek and the restart of each lap of a looping video
-from another host's HLS, which Android loops by seeking; the start-up wait
-before playback first moves is not a stall. The feed does not count stalls on
-iOS (`_reportsStalls` in `infinite_video_feed.dart`), so iOS samples leave both
-metrics out rather than report zero. Since #11439 `divine_video_player` does
-report a wait for data on iOS as buffering, so `watched_ms` leaves those waits
-out there too; in samples from older builds it includes them.
+**Stalls are measured on Android and iOS; iOS samples carry them in builds that
+include #12579.** `stall_count` and `stall_ms` count the episodes in which the
+player reported buffering after playback had started, including, on Android, the
+wait after every seek and the restart of each lap of a looping video from
+another host's HLS, which it loops by seeking. On iOS a seek counts only when
+its data is late. The start-up wait before playback first moves is not a stall.
+Up to the first frame that wait is in `ttff_ms`; after it, a wait reported as
+buffering is only in `active_ms`. Builds before #12579 counted from the first
+playing report on, so the Android numbers can drop slightly with that change.
+Older iOS samples leave both metrics out rather than report zero, and in builds
+before #11439 their `watched_ms` includes the waits for data.
+
+**Compare each platform's stalls with its own.** On iOS a streamed MP4, the
+feed's main source, does not wait for its data: its clock runs on while the
+picture holds. `divine_video_player` reports that as buffering once the picture
+has stayed at least 0.5 s behind the clock for 0.25 s, so iOS misses shorter
+freezes and counts longer ones roughly 1 s short. That time is in `watched_ms`
+instead, and so is a start-up wait after the first frame, which such a clip
+reports as playing.
 
 **The trace was extended rather than replaced.** A second trace for the end of
 an activation would have sent two events for every played video, from the
@@ -239,13 +249,31 @@ Not every hang gets every line:
 A freeze without any of these lines may be a slow load instead: look for
 `PERF: conversation — visible: 12ms, data: 4100ms` in the same log.
 
-**iOS stacks are offsets to look up.** `App+0x…` is Dart code and `Runner+0x…`
-Swift; plugins appear under their framework's name. Take the dSYMs from the
-Codemagic artifacts of the build named in the log's `[BUILD]` line, then:
+**iOS and macOS stacks are offsets to look up.** `App+0x…` is Dart code and
+`Runner+0x…` (or `Divine+0x…` on macOS) is Swift; plugins appear under their
+framework's name. Every iOS and macOS TestFlight build archives its verified
+`dSYMs` bundle permanently to the private `divinevideo/divine-release-provenance`
+repository (indexed at `symbols/<platform>/<build_number>.json`), so any
+org member with `gh` auth can symbolicate an exported log or individual offsets
+in one command:
 
 ```bash
-atos -arch arm64 -o App.framework.dSYM/Contents/Resources/DWARF/App -offset 0x1a2b3c
+# Symbolicate every AppHang stack in an exported log (auto-fetches dSYMs):
+python3 mobile/scripts/apple_dsyms.py symbolicate --log openvine_logs.txt
+
+# Or symbolicate individual offsets for a specific build number:
+python3 mobile/scripts/apple_dsyms.py symbolicate --build 1102 App+0x8aecd4 0x8aec50
+
+# Or download and verify the dSYMs directory for manual atos usage:
+DSYM_DIR=$(python3 mobile/scripts/apple_dsyms.py fetch 1102)
+atos -arch arm64 -o "$DSYM_DIR/App.framework.dSYM/Contents/Resources/DWARF/App" -offset 0x1a2b3c
 ```
+
+For older TestFlight builds cut before permanent dSYM archival was added,
+`fetch` reports the recorded Codemagic build ID from provenance (and can pull
+unexpired artifacts automatically when `CODEMAGIC_API_TOKEN` is set). Archive
+an older build's dSYMs permanently with
+`python3 mobile/scripts/apple_dsyms.py backfill --platform ios --release-version <version+build> --dsyms-dir <path>`.
 
 Code installed by a Shorebird patch is not in those dSYMs. iPhones hide the
 names of most system functions, so `UIKitCore+0x…` often has none. Look it up
@@ -432,9 +460,8 @@ terminal sample per completed operation. Compare emitted startup/playback custom
 metrics with the existing local measurements, not with snapshot trace duration.
 
 Playback samples cover fullscreen-feed activations only. They establish playback
-success, abandoned activations and, on Android, rebuffer frequency; iOS stalls
-stay unmeasured until the player reports a wait for data, and so do background
-playback and native image latency.
+success, abandoned activations and rebuffer frequency on Android and iOS;
+background playback and native image latency stay unmeasured.
 Feed/search/profile HTTP metrics measure retrieval, not every screen's time to
 usable content. Native screen frame ratios cover the
 whole Flutter app, so they are not per-route jank measurements; `screen_frames`

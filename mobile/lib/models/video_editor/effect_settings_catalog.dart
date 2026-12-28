@@ -46,9 +46,9 @@ abstract final class EffectSettingKeys {
   /// How fast an effect moves, as a share of its default pace.
   static const speed = 'speed';
 
-  /// Which way an effect turns or zooms: 1 its default way, -1 the other. For
-  /// the pixel sort and the pixel stretch, which way their streaks run: 0
-  /// down, 1 up, 2 right, 3 left.
+  /// Which way an effect turns, zooms or blows: 1 its default way, -1 the
+  /// other. For the pixel sort and the pixel stretch, which way their streaks
+  /// run: 0 down, 1 up, 2 right, 3 left.
   static const direction = 'direction';
 
   /// How many whole turns the tiny planet spins through over its window: 0
@@ -171,6 +171,9 @@ abstract final class EffectSettingKeys {
   /// an [IrisShape].
   static const iris = 'iris';
 
+  /// What the sparkler draws: 0 a heart, 1 a loop, 2 a star.
+  static const figure = 'figure';
+
   /// The emoji the emoji rain rains; see [EffectEmojiSetting].
   static const emoji = 'emoji';
 
@@ -247,6 +250,18 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       mirrorLakeVideoEffectId => _mirrorLakeSettings,
       neonFrameVideoEffectId => _neonFrameSettings,
       passingCarVideoEffectId => _passingCarSettings,
+      photoRainVideoEffectId => _photoRainSettings,
+      scratchArtVideoEffectId => _scratchArtSettings,
+      vinylVideoEffectId => _vinylSettings,
+      sandstormVideoEffectId => _sandstormSettings,
+      fourSeasonsVideoEffectId || snowCoverVideoEffectId => _fallingSettings,
+      videoCubeVideoEffectId => _videoCubeSettings,
+      burningMotionVideoEffectId => _burningMotionSettings,
+      emojiMosaicVideoEffectId => _emojiMosaicSettings,
+      sandDrawingVideoEffectId => _sandDrawingSettings,
+      ghostsVideoEffectId => _ghostsSettings,
+      sparklerVideoEffectId => _sparklerSettings,
+      lenticularVideoEffectId => _lenticularSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -1524,6 +1539,135 @@ const _passingCarSettings = <EffectSetting>[
     group: EffectSettingGroup.look,
     defaultColor: 0xFFFFE0A8,
   ),
+  _lightSpeed,
+];
+
+const _photoRainSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _scratchArtSettings = <EffectSetting>[
+  _lightSize,
+];
+
+const _vinylSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _sandstormSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFD19E5C,
+  ),
+  _lightSpeed,
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.right),
+      (value: -1, label: EffectSettingLabel.left),
+    ],
+    defaultValue: 1,
+  ),
+];
+
+/// How fast what falls in the four seasons and the snow cover comes down.
+const _fallingSettings = <EffectSetting>[
+  _lightSpeed,
+];
+
+const _videoCubeSettings = <EffectSetting>[
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.right),
+      (value: -1, label: EffectSettingLabel.left),
+    ],
+    defaultValue: 1,
+  ),
+];
+
+/// How little movement lights the burning motion's flames, how high they
+/// reach and how fast they rise: at most twice as fast as by default, as any
+/// faster they flash where the whole picture moves.
+const _burningMotionSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 1.5,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+const _emojiMosaicSettings = <EffectSetting>[
+  _lightSize,
+];
+
+/// How wide the finger that draws in the sand is, and how fast the waves come
+/// and go.
+const _sandDrawingSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.brushSize,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  _lightSpeed,
+];
+
+const _ghostsSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+/// What the sparkler draws, where, how large and how fast.
+const _sparklerSettings = <EffectSetting>[
+  EffectChoiceSetting(
+    key: EffectSettingKeys.figure,
+    label: EffectSettingLabel.shape,
+    group: EffectSettingGroup.look,
+    choices: [
+      (value: 0, label: EffectSettingLabel.heart),
+      (value: 1, label: EffectSettingLabel.loop),
+      (value: 2, label: EffectSettingLabel.star),
+    ],
+    defaultValue: 0,
+  ),
+  _centerX,
+  _centerY,
+  _lightSize,
+  _lightSpeed,
+];
+
+/// The lenticular card's ribs and how fast it tilts, and how far back its
+/// second picture lies, as the time split's.
+const _lenticularSettings = <EffectSetting>[
+  ..._timeSplitSettings,
+  _lightSize,
   _lightSpeed,
 ];
 

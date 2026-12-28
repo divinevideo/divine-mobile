@@ -118,7 +118,8 @@ class EffectStyle extends Equatable {
   /// overlap.
   ///
   /// A date stamp the style forgot the day or time of (see [EffectStyle.of])
-  /// shows [dateStamp]'s.
+  /// shows [dateStamp]'s, and one the style does not say how to write, as in a
+  /// ready-made style, is written in [dateStamp]'s layout.
   List<EditorVideoEffect> placedOn({
     required Duration? videoEnd,
     required String Function() createId,
@@ -247,19 +248,23 @@ EditorVideoEffect _withoutRecording(
   });
 }
 
-/// [effect] with [dateStamp]'s day and time of day in the settings that
-/// store one and have none.
+/// [effect] with [dateStamp]'s day, time of day and layout in the settings
+/// that store one and have none.
 EditorVideoEffect _withRecording(
   EditorVideoEffect effect,
   DateStampDefaults? dateStamp,
 ) {
   final custom = effect.custom;
   if (dateStamp == null || custom == null) return effect;
+  final values = {
+    ..._recordingValuesOf(effect, dateStamp),
+    // Not a recording value: a saved style keeps the format its creator chose.
+    for (final setting in effectSettingsOf(effect.type))
+      if (setting is EffectDateFormatSetting)
+        setting.key: dateStamp.layout.index,
+  };
   final missing = {
-    for (final MapEntry(:key, :value) in _recordingValuesOf(
-      effect,
-      dateStamp,
-    ).entries)
+    for (final MapEntry(:key, :value) in values.entries)
       if (!custom.params.containsKey(key)) key: value,
   };
   if (missing.isEmpty) return effect;

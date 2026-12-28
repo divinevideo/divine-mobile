@@ -19,7 +19,8 @@ class VideoSeriesPartCover extends Equatable {
   /// extraction failed.
   final Uint8List? bytes;
 
-  /// Whether this preview shows the frame at [timestamp] of [videoPath].
+  /// Whether this preview is for the frame at [timestamp] of [videoPath].
+  /// [bytes] tells whether that frame is there.
   bool shows(String videoPath, Duration timestamp) =>
       this.videoPath == videoPath && this.timestamp == timestamp;
 

@@ -334,6 +334,7 @@ void main() {
       bool withDao = true,
       ProfileStatsDao? statsDao,
       Duration indexerTimeout = const Duration(milliseconds: 10),
+      DateTime Function()? clock,
     }) => FollowRepository(
       nostrClient: client,
       indexerRelayUrls: indexers,
@@ -341,6 +342,7 @@ void main() {
       myFollowersDao: withDao ? dao : null,
       profileStatsDao: statsDao,
       nowSeconds: () => now,
+      now: clock,
       // The app's isOnline also requires a ready signer.
       isOnline: () => online && canSign,
       isConnected: () => online,
@@ -957,6 +959,237 @@ void main() {
         final canceled = subscription.cancel();
         response.completeError(timeout);
         await expectLater(canceled, completes);
+      });
+    });
+
+    group('watchMyFollowerSummary', () {
+      setUp(() {
+        when(() => api.isAvailable).thenReturn(true);
+        when(() => api.getFollowing(pubkey: owner)).thenAnswer(
+          (_) async => PaginatedPubkeys(pubkeys: [second]),
+        );
+        when(() => api.getSocialCounts(owner)).thenAnswer(
+          (_) async => SocialCounts(
+            pubkey: owner,
+            followerCount: 1200,
+            followingCount: 250,
+          ),
+        );
+      });
+
+      test('remounting the header never fetches follower lists', () async {
+        dao.rows[owner] = {first: 100};
+        await repository.initialize();
+        for (var mount = 0; mount < 2; mount++) {
+          final summary = await repository.watchMyFollowerSummary(owner).first;
+          expect(summary.count, 1200);
+          expect(summary.pubkeys, [first]);
+        }
+
+        verify(() => api.getSocialCounts(owner)).called(1);
+        verifyNever(() => api.getFollowers(pubkey: owner, limit: 5000));
+        verifyNever(() => client.queryEvents(any()));
+      });
+
+      test('picks up local followers hydrated after the count', () async {
+        final results = <FollowersSnapshot>[];
+        final subscription = repository
+            .watchMyFollowerSummary(owner)
+            .listen(results.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(results.single.pubkeys, isEmpty);
+        dao.rows[owner] = {first: 100};
+        await repository.initialize();
+        await pumpEventQueue();
+        expect(results.last.pubkeys, [first]);
+        expect(results.last.count, 1200);
+      });
+
+      test('drops an outstanding count when the account switches', () async {
+        final pending = Completer<SocialCounts>();
+        when(
+          () => api.getSocialCounts(owner),
+        ).thenAnswer((_) => pending.future);
+        final result = repository.watchMyFollowerSummary(owner).toList();
+        await pumpEventQueue();
+        verify(() => api.getSocialCounts(owner)).called(1);
+        when(() => client.publicKey).thenReturn(otherOwner);
+        pending.complete(
+          SocialCounts(pubkey: owner, followerCount: 123, followingCount: 1),
+        );
+        expect(await result, isEmpty);
+      });
+
+      SocialCounts socialCounts(int followers, {int following = 250}) =>
+          SocialCounts(
+            pubkey: owner,
+            followerCount: followers,
+            followingCount: following,
+          );
+
+      List<FollowersSnapshot> watchSummary() {
+        final results = <FollowersSnapshot>[];
+        final subscription = repository
+            .watchMyFollowerSummary(owner)
+            .listen(results.add);
+        addTearDown(subscription.cancel);
+        return results;
+      }
+
+      test('follows a newer count and keeps it during a reload', () async {
+        var clock = DateTime(2026);
+        await repository.dispose();
+        repository = build(clock: () => clock);
+        final results = watchSummary();
+        await pumpEventQueue();
+        expect(results.single.count, 1200);
+
+        // Past the lifetime of a cached count, so each call asks again.
+        clock = clock.add(const Duration(minutes: 1));
+        when(
+          () => api.getSocialCounts(owner),
+        ).thenAnswer((_) async => socialCounts(1250));
+        await repository.getFollowerStats(owner);
+        await pumpEventQueue();
+        expect(results.last.count, 1250);
+
+        clock = clock.add(const Duration(minutes: 1));
+        when(
+          () => api.getSocialCounts(owner),
+        ).thenAnswer((_) => Completer<SocialCounts>().future);
+        unawaited(repository.getFollowerStats(owner));
+        dao.rows[owner] = {first: 100};
+        await repository.initialize();
+        await pumpEventQueue();
+        expect(results.last.pubkeys, [first]);
+        expect(results.last.count, 1250);
+      });
+
+      for (final following in [0, 12]) {
+        test('shows a zero at once when following $following', () async {
+          var clock = DateTime(2026);
+          await repository.dispose();
+          repository = build(clock: () => clock);
+          when(
+            () => api.getSocialCounts(owner),
+          ).thenAnswer((_) async => socialCounts(0, following: following));
+          final firstOpen = watchSummary();
+          await pumpEventQueue();
+          expect(firstOpen.single.count, 0);
+
+          clock = clock.add(const Duration(minutes: 1));
+          final answer = Completer<SocialCounts>();
+          when(
+            () => api.getSocialCounts(owner),
+          ).thenAnswer((_) => answer.future);
+          final secondOpen = watchSummary();
+          await pumpEventQueue();
+          expect(secondOpen.single.count, 0);
+
+          answer.complete(socialCounts(1200));
+          await pumpEventQueue();
+          expect(secondOpen.last.count, 1200);
+        });
+      }
+
+      test('keeps a known count when a later lookup finds nobody', () async {
+        var clock = DateTime(2026);
+        await repository.dispose();
+        repository = build(clock: () => clock);
+        final results = watchSummary();
+        await pumpEventQueue();
+        expect(results.single.count, 1200);
+
+        clock = clock.add(const Duration(minutes: 1));
+        when(
+          () => api.getSocialCounts(owner),
+        ).thenAnswer((_) async => socialCounts(0, following: 0));
+        await repository.getFollowerStats(owner);
+        await pumpEventQueue();
+        expect(results.last.count, 1200);
+      });
+
+      test('waits for the answer once a count was known', () async {
+        var clock = DateTime(2026);
+        await repository.dispose();
+        repository = build(clock: () => clock);
+        when(
+          () => api.getSocialCounts(owner),
+        ).thenAnswer((_) async => socialCounts(0, following: 0));
+        watchSummary();
+        await pumpEventQueue();
+        when(
+          () => api.getSocialCounts(owner),
+        ).thenAnswer((_) async => socialCounts(1200));
+        await repository.getFollowerStats(owner);
+
+        // The stored count may be newer, so neither the zero nor the 1200 is
+        // shown again before the answer.
+        clock = clock.add(const Duration(minutes: 1));
+        final answer = Completer<SocialCounts>();
+        when(
+          () => api.getSocialCounts(owner),
+        ).thenAnswer((_) => answer.future);
+        final reopened = watchSummary();
+        await pumpEventQueue();
+        expect(reopened, isEmpty);
+
+        answer.complete(socialCounts(1250));
+        await pumpEventQueue();
+        expect(reopened.single.count, 1250);
+      });
+
+      test("never shows another account's zero", () async {
+        when(() => api.getSocialCounts(otherOwner)).thenAnswer(
+          (_) async => SocialCounts(
+            pubkey: otherOwner,
+            followerCount: 0,
+            followingCount: 0,
+          ),
+        );
+        await repository.getFollowerStats(otherOwner);
+        when(() => api.getSocialCounts(owner)).thenThrow(
+          const FunnelcakeTimeoutException('https://api.example/social'),
+        );
+
+        final results = watchSummary();
+        await pumpEventQueue();
+
+        expect(results, isEmpty);
+      });
+
+      for (final followers in [0, 1200]) {
+        test('reports nothing until $followers followers are known', () async {
+          when(() => api.getSocialCounts(owner)).thenThrow(
+            const FunnelcakeTimeoutException('https://api.example/social'),
+          );
+          final results = watchSummary();
+          await pumpEventQueue();
+          expect(results, isEmpty);
+
+          when(
+            () => api.getSocialCounts(owner),
+          ).thenAnswer((_) async => socialCounts(followers, following: 0));
+          await repository.getFollowerStats(owner);
+          await pumpEventQueue();
+          expect(results.single.count, followers);
+        });
+      }
+
+      test('loads once the signer resolves a key not cached yet', () async {
+        when(() => client.publicKey).thenReturn('');
+        when(() => client.hasKeys).thenReturn(false);
+        when(() => client.resolvePublicKey()).thenAnswer((_) async {
+          when(() => client.publicKey).thenReturn(owner);
+          when(() => client.hasKeys).thenReturn(true);
+          return owner;
+        });
+
+        final results = watchSummary();
+        await pumpEventQueue();
+
+        expect(results.single.count, 1200);
       });
     });
 

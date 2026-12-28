@@ -18,9 +18,8 @@ typedef PrefetchUrlsResolver = List<String> Function(VideoEvent video);
 /// Sequentially prefetches videos to disk via a [MediaCacheManager],
 /// nearest first, with at most one active HTTP download at a time.
 ///
-/// Each call to [run] cancels any in-flight cycle and starts a new one
-/// scoped to the requested range. Cycles bump an internal generation so
-/// late-arriving completions can detect they are stale and exit early.
+/// [run] extends an overlapping cycle or starts a new one. A generation
+/// prevents late completions from clearing the replacement download.
 class DiskPrefetcher {
   /// Creates a prefetcher backed by [cache]. [log] receives diagnostic
   /// messages for the active cycle. [stallTimeout] is the maximum time a
@@ -47,6 +46,28 @@ class DiskPrefetcher {
   CancellableCacheOperation? _active;
   int _generation = 0;
   int? _activeIndex;
+  String? _activeVideoId;
+  int _activeDownloadedBytes = 0;
+
+  /// Feed index of the currently active disk prefetch download, if any.
+  int? get activeIndex => _activeIndex;
+
+  /// Video id of the currently active disk prefetch download, if any.
+  String? get activeVideoId => _activeVideoId;
+
+  /// Number of bytes received so far for the currently active download.
+  int get activeDownloadedBytes => _activeDownloadedBytes;
+
+  /// Returns the in-flight prefetch operation for [videoId] if one is active
+  /// and not cancelled, so an off-screen neighbour controller can coalesce
+  /// onto it instead of opening a duplicate network stream.
+  CancellableCacheOperation? activeOperationFor(String videoId) {
+    final op = _active;
+    if (_activeVideoId == videoId && op != null && !op.isCancelled) {
+      return op;
+    }
+    return null;
+  }
 
   /// Whether [dispose] has been called. Once `true`, no new downloads start.
   bool isDisposed = false;
@@ -56,6 +77,7 @@ class DiskPrefetcher {
   // freshly-appended video list without restarting the download.
   int _cycleEndIndex = -1;
   List<VideoEvent> _cycleVideos = const [];
+  Set<int> _cycleExcludeIndices = const {};
   // coverage:ignore-start
   PrefetchUrlsResolver _cycleResolveUrls = (_) => const [];
   // coverage:ignore-end
@@ -73,6 +95,14 @@ class DiskPrefetcher {
     _active?.cancel();
     _active = null;
     _activeIndex = null;
+    _activeVideoId = null;
+    _activeDownloadedBytes = 0;
+  }
+
+  /// Keeps the current transfer available for coalescing, but prevents the
+  /// old loop from starting another download before the next [run].
+  void finishAfterActive() {
+    _cycleEndIndex = _activeIndex ?? -1;
   }
 
   /// Cancels the in-flight download and halts the running cycle so no further
@@ -89,9 +119,8 @@ class DiskPrefetcher {
   /// Starts a new prefetch cycle covering `[startIndex..endIndex]`
   /// (inclusive). Indices outside `[0, videos.length)` are silently ignored.
   ///
-  /// If there is already an active download whose index falls within
-  /// `[startIndex..endIndex]`, the cycle is kept alive and the new call
-  /// returns immediately instead of cancelling the in-flight download.
+  /// An active download in `[startIndex - 1..endIndex]` continues unless
+  /// its index is in [excludeIndices], which the cycle skips.
   ///
   /// Resolves each video's download URLs via [resolveUrls]. Skips entries
   /// that are already cached or that resolve to an empty URL list.
@@ -100,15 +129,17 @@ class DiskPrefetcher {
     required int endIndex,
     required List<VideoEvent> videos,
     required PrefetchUrlsResolver resolveUrls,
+    Set<int> excludeIndices = const {},
   }) async {
     // If the in-flight download is at most one position before the new
-    // start and still within the end, let it finish — the running cycle
-    // will continue into the overlapping range. This avoids restarting
-    // the cycle on every single-step scroll.
+    // start and still within the end — and is NOT already being streamed
+    // directly by a live player controller — let it finish so the running
+    // cycle continues into the overlapping range without wasting bytes.
     final activeIdx = _activeIndex;
     if (activeIdx != null &&
         activeIdx >= startIndex - 1 &&
         activeIdx <= endIndex &&
+        !excludeIndices.contains(activeIdx) &&
         _active != null &&
         !_active!.isCancelled) {
       // Extend the running cycle so it covers the new (potentially larger)
@@ -116,6 +147,7 @@ class DiskPrefetcher {
       if (endIndex > _cycleEndIndex) _cycleEndIndex = endIndex;
       _cycleVideos = videos;
       _cycleResolveUrls = resolveUrls;
+      _cycleExcludeIndices = Set<int>.of(excludeIndices);
       _log(
         'Prefetch cycle still active — downloading index $activeIdx '
         'is near [$startIndex..$endIndex], extending end to '
@@ -130,6 +162,7 @@ class DiskPrefetcher {
     _cycleEndIndex = endIndex;
     _cycleVideos = videos;
     _cycleResolveUrls = resolveUrls;
+    _cycleExcludeIndices = Set<int>.of(excludeIndices);
 
     _log('Prefetch cycle #$generation: range=[$startIndex..$endIndex]');
 
@@ -141,6 +174,10 @@ class DiskPrefetcher {
         return;
       }
       if (i < 0 || i >= _cycleVideos.length) continue;
+      if (_cycleExcludeIndices.contains(i)) {
+        _log('Prefetch skip index $i — already streaming in player');
+        continue;
+      }
 
       final video = _cycleVideos[i];
       if (_cache.getCachedFileSync(video.id) != null) {
@@ -169,9 +206,14 @@ class DiskPrefetcher {
       await _downloadWithFallbacks(i, video.id, urls, generation);
     }
 
+    // The last download can finish after a new cycle has shortened the
+    // range, bypassing the generation check at the top of the loop.
+    if (_generation != generation) return;
     _log('Prefetch cycle #$generation finished');
     _active = null;
     _activeIndex = null;
+    _activeVideoId = null;
+    _activeDownloadedBytes = 0;
   }
 
   /// Tries each URL in [urls] in sequence.
@@ -207,6 +249,8 @@ class DiskPrefetcher {
       );
       _active = op;
       _activeIndex = index;
+      _activeVideoId = videoId;
+      _activeDownloadedBytes = 0;
 
       CancellableDownloadResult? result;
       var didStall = false;
@@ -219,9 +263,12 @@ class DiskPrefetcher {
         });
       }
 
-      final progressSubscription = op.progressBytes.listen(
-        (_) => armIdleTimer(),
-      );
+      final progressSubscription = op.progressBytes.listen((bytes) {
+        if (identical(_active, op)) {
+          _activeDownloadedBytes = bytes;
+        }
+        armIdleTimer();
+      });
       armIdleTimer();
       final outcome = await Future.any<Object?>([
         op.result,

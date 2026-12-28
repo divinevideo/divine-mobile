@@ -110,10 +110,10 @@ $FM stop $RUN
 Run on the headless `flutter-tester` device: start, wait, status, ext, reload,
 restart, vmlog, taint, stop. Run on a USB iPhone on iOS 27.0.1: start, wait,
 status, ext, vmlog, taint, stop, and on an earlier run logs and a second start
-on the same install; `restart` crashed the app (below). On the phone the
-first `app.started` took about four minutes, and the tool printed "The Dart VM
-Service was not discovered after 60 seconds" on the way; it attached without
-help, so keep waiting rather than restarting.
+on the same install; `restart` crashed the app, on a build from before #12536
+(below). On the phone the first `app.started` took about four minutes, and the
+tool printed "The Dart VM Service was not discovered after 60 seconds" on the
+way; it attached without help, so keep waiting rather than restarting.
 
 - `start` refuses a run directory whose tool is still alive. `stop` sends `app.stop`; a run that never reached `app.start` has no appId to name, so `stop` ends that run's own process tree instead, after checking the recorded pid is still its `flutter run --machine`.
 - The run survives the shell call that started it, so separate calls can drive it. Stop it when you are done: a leftover run holds the device.
@@ -125,7 +125,7 @@ help, so keep waiting rather than restarting.
 - Without `--machine`, SIGUSR1 / SIGUSR2 reload and restart only in a debug run that has already started; anywhere else the signal kills the tool.
 - The dart MCP server is a convenience, not a dependency: if it shows as failed at session start, everything in this file works with `websocat` on `wsUri` (§4). `dart mcp-server` may recompile its package on launch and outlast the default connect timeout; in Claude Code the user can reconnect it with `/mcp` or raise `MCP_TIMEOUT`.
 - The first `flutter run` on a phone can die with `App terminated due to signal 10` right after `Installing and launching`. Run it again; the second attaches.
-- A hot restart of the Divine app can end the run on the iPhone and on the iOS simulator alike. On the iPhone it did both times it was tried (debug, iOS 27.0.1): `EXC_BAD_ACCESS` on the `com.apple.NSURLSession-delegate` queue at addresses ending in the same `…0258`, then `Lost connection to device`. On an iOS 27.2 simulator (debug, 2026-11-16) two restarts in one run went through and the third ended it the same way: `EXC_BAD_ACCESS` (SIGBUS) in `__NSCFURLSessionDelegateWrapper dataTask:didReceiveData:` on that queue, with a `Runner-*.ips` in `~/Library/Logs/DiagnosticReports`. It reads as a native `cupertino_http` callback reaching the torn-down isolate. Use `stop` and `start` between counted runs, and do not report the crash as an app bug. The scratch app on `flutter-tester` has no `cupertino_http` and restarted fine.
+- A hot restart during a download can crash a build whose `mobile/pubspec.lock` has `cupertino_http` older than 3.1.0 (before #12536), on the iPhone and on the simulator: `EXC_BAD_ACCESS` on the `com.apple.NSURLSession-delegate` queue, then `Lost connection to device`. Use `stop` and `start` there. On a newer build, report it as a bug: the fix was checked on iOS 26.4 and 27.2 simulators, not on an iPhone.
 - A device build can fail in `Building native assets` when the `sqlite3` hook cannot download `libsqlite3mc.arm64.ios.dylib` (`github.com` timed out here while `api.github.com` answered). Fetch the asset with `gh release download sqlite3-<ver> --repo simolus3/sqlite3.dart --pattern 'libsqlite3mc.arm64.ios.dylib'`, check its SHA-256 against `asset_hashes.dart` in the pub-cache `sqlite3` package, and copy it to `mobile/.dart_tool/hooks_runner/shared/sqlite3/build/download-<first 8 hex of that hash>/libsqlite3mc.dylib`. Nothing tracked changes.
 
 ## 4. Find the failing layer by reading state

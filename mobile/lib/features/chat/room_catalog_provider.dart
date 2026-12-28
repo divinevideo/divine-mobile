@@ -20,7 +20,7 @@ import 'package:unified_logger/unified_logger.dart';
 const concordInviteUrl = String.fromEnvironment('CONCORD_INVITE_URL');
 
 class ConcordRoomCatalog {
-  ConcordRoomCatalog.poc() : session = null;
+  const ConcordRoomCatalog.poc() : session = null;
   ConcordRoomCatalog.real(this.session);
   final ConcordCommunitySession? session;
   bool get isReal => session != null;
@@ -72,7 +72,7 @@ class ConcordRoomCatalog {
 final StreamProvider<ConcordRoomCatalog> concordRoomCatalogProvider =
     StreamProvider.autoDispose<ConcordRoomCatalog>(
       (ref) => concordInviteUrl.isEmpty
-          ? Stream.value(ConcordRoomCatalog.poc())
+          ? Stream.value(const ConcordRoomCatalog.poc())
           : openInvitedCatalog(ref, concordInviteUrl),
       retry: _retryCatalog,
     );
@@ -108,6 +108,7 @@ Stream<ConcordRoomCatalog> openInvitedCatalog(Ref ref, String inviteUrl) {
   }
   final relay = WebSocketRelayGateway(concordRelayUrl);
   final session = ConcordCommunitySession(
+    runWork: runConcordWork,
     relay: relay,
     linkSigner: coordinate.author,
     fragment: ConcordInviteFragment.decode(uri.fragment),
@@ -191,10 +192,10 @@ ConcordRoomCatalog? resolveConcordCatalog(
   AsyncValue<ConcordRoomCatalog> state,
 ) =>
     state.asData?.value ??
-    (concordInviteUrl.isEmpty ? ConcordRoomCatalog.poc() : null);
+    (concordInviteUrl.isEmpty ? const ConcordRoomCatalog.poc() : null);
 
 ConcordRoomCatalog? currentConcordCatalog(Ref ref) =>
-    resolveConcordCatalog(ref.watch(concordRoomCatalogProvider));
+    ref.watch(concordRoomCatalogProvider.select(resolveConcordCatalog));
 
 /// Keeps the catalog observation alive while missing control history catches up.
 Stream<ConcordRoomCatalog> watchConcordCatalog(

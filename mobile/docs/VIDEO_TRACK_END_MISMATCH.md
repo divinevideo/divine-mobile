@@ -14,7 +14,7 @@ Two independent mechanisms correct for this, at two different layers. They are e
 
 ## The export path does not use `trimToCommonTrackEnd`
 
-`VideoRenderData.trimToCommonTrackEnd` exists in `pro_video_editor` (2.67.0, `lib/core/models/video/video_render_data_model.dart`) and defaults to `false`. **No render task in this repo sets it.** All twenty-one `VideoRenderData(...)` constructions under `mobile/lib` leave it at the default, as do the `copyWith` calls in `renderWithEncoderFallback` and `clip_mask_render.dart`.
+`VideoRenderData.trimToCommonTrackEnd` exists in `pro_video_editor` (2.67.3, `lib/core/models/video/video_render_data_model.dart`) and defaults to `false`. **No render task in this repo sets it.** All twenty-two `VideoRenderData(...)` constructions under `mobile/lib` leave it at the default, as do the `copyWith` calls in `renderWithEncoderFallback` and `clip_mask_render.dart`.
 
 The constructions are spread across the final-export builder and several single-purpose direct renderers. Each is named by the method that builds it rather than by line, because the line numbers in this table went stale with every new renderer. The complete inventory is:
 
@@ -39,6 +39,7 @@ The constructions are spread across the final-export builder and several single-
 | materialize a multi-clip draft for upload | `lib/services/video_publish/draft_upload_materializer.dart`, `materialize` | `renderNativeVideoToFile` |
 | cut a rendered video into the parts of a series | `lib/services/video_publish/series_part_cutter.dart`, `cut` | `cancelAndRender` |
 | add a download watermark | `lib/services/watermark_download_service.dart`, `_renderWithWatermark` | `renderNativeVideoToFile` |
+| save a series as one video | `lib/services/series_video_save_service.dart`, `join` | `renderWithEncoderFallback` |
 | Year in Review video | `lib/features/year_in_review/year_in_review_renderer.dart`, `_buildStory` | `renderWithEncoderFallback` |
 
 `renderWithEncoderFallback` retries the encode its caller hands it, which is `cancelAndRender` or `renderNativeVideoToFile`, and `cancelAndRender` ends in `renderNativeVideoToFile`. Every task therefore reaches the native renderer through `renderNativeVideoToFile`.
@@ -46,7 +47,7 @@ The constructions are spread across the final-export builder and several single-
 This is deliberate, and #6439 measured both reasons for it:
 
 - **It fixes the symptom a layer too late.** The trim happens in the native renderer, after the whole editor has already authored trims, layer windows, transitions and filter windows against the un-trimmed length. On a two-clip export with a 300 ms gap per clip, the native trim moved clip 2's start from 3.00 s to 2.70 s while an overlay anchored to clip 2 still fired at 3.00 s — 300 ms late, accumulating across clips. That drift is what #7787 describes.
-- **It is Apple-only.** The shipped `pro_video_editor` 2.67.0 still says Android has no equivalent clamp and that compositions ignore the flag. On a Galaxy S25 a 300 ms gap rendered to the same 284 ms with and without it.
+- **It is Apple-only.** The shipped `pro_video_editor` 2.67.3 still says Android has no equivalent clamp and that compositions ignore the flag. On a Galaxy S25 a 300 ms gap rendered to the same 284 ms with and without it.
 
 Correcting the recorded clip's length instead is platform-independent and keeps the editor timeline and the export in step, so the export follows from the existing per-segment `endTime` with no special-casing.
 

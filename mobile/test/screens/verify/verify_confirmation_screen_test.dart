@@ -191,6 +191,10 @@ void main() {
         expect(find.text(l10n.verifyConfirmationHeroBody), findsOneWidget);
         expect(find.text(l10n.verifyConfirmationIncludedTitle), findsOneWidget);
         expect(
+          find.text(l10n.verifyConfirmationIncludedCheckmark),
+          findsOneWidget,
+        );
+        expect(
           find.text(l10n.verifyConfirmationIncludedSignIn),
           findsOneWidget,
         );
@@ -356,6 +360,30 @@ void main() {
         expect(find.text(l10n.verifyConfirmationAlreadyHave), findsNothing);
       });
 
+      testWidgets('restoring Confirmation refreshes the open profile', (
+        tester,
+      ) async {
+        await pumpPage(tester);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VerifyConfirmationPage)),
+          listen: false,
+        );
+        final profile = container.listen(
+          ownConfirmationAccessProvider,
+          (_, _) {},
+        );
+        addTearDown(profile.close);
+        await tester.pumpAndSettle();
+        expect(profile.read().value, ConfirmationAccess.hasNot);
+
+        access = ConfirmationAccess.has;
+        await tester.tap(find.text(l10n.supporterRestorePurchases));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.verifyConfirmationAlreadyHave), findsOneWidget);
+        expect(profile.read().value, ConfirmationAccess.has);
+      });
+
       testWidgets('a purchase the verifier confirms goes back to the screen '
           'that offered it', (tester) async {
         await pushPage(tester);
@@ -491,7 +519,10 @@ void main() {
         expect(find.text(l10n.supporterErrorPurchaseFailed), findsOneWidget);
         expect(button(tester, buyLabel).onPressed, isNotNull);
 
-        await tester.tap(find.bySemanticsLabel(l10n.supporterDismissError));
+        final dismiss = find.bySemanticsLabel(l10n.supporterDismissError);
+        await tester.ensureVisible(dismiss);
+        await tester.pumpAndSettle();
+        await tester.tap(dismiss);
         await tester.pumpAndSettle();
         expect(find.text(l10n.supporterErrorPurchaseFailed), findsNothing);
       });

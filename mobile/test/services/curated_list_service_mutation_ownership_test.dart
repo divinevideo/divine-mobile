@@ -375,18 +375,11 @@ void main() {
         final disk = prefs.getString(CuratedListService.listsStorageKey);
         final firstEdit = service.addVideoToList(':$id', added);
         await controlled.recoveryStarted.future;
-        final secondReached = Completer<void>();
-        service.addListener(() {
-          if (service.getListById('$owner:$id')?.name == 'Queued edit' &&
-              !secondReached.isCompleted) {
-            secondReached.complete();
-          }
-        });
         final secondEdit = service.updateList(
           listId: '$owner:$id',
           name: 'Queued edit',
         );
-        await secondReached.future;
+        await pumpEventQueue();
         controlled.releaseRecovery.complete();
         expect(await firstEdit, isFalse);
         expect(await secondEdit, isFalse);
@@ -421,18 +414,11 @@ void main() {
           final controlled = prefs as _TestPreferences;
           final firstEdit = service.addVideoToList(':$id', added);
           await controlled.recoveryStarted.future;
-          final secondReached = Completer<void>();
-          service.addListener(() {
-            if (service.getListById('$owner:$id')?.name == 'Queued edit' &&
-                !secondReached.isCompleted) {
-              secondReached.complete();
-            }
-          });
           final secondEdit = service.updateList(
-            listId: '$owner:$id',
+            listId: ':$id',
             name: 'Queued edit',
           );
-          await secondReached.future;
+          await pumpEventQueue();
           final otherWrite = anotherStore(coordinator).saveLists([
             local,
             recovery,
@@ -449,7 +435,7 @@ void main() {
                   .toList();
           expect(stored, [local, recovery, owned]);
           expect(service.getListById(':$id'), local);
-          expect(service.getListById('$owner:$id'), owned);
+          expect(service.getListById('$owner:$id'), isNull);
           expect(controlled.listWrites, 1);
           expectNoPublication();
         },
@@ -472,26 +458,18 @@ void main() {
         final controlled = prefs as _TestPreferences;
         final firstEdit = service.addVideoToList(':$id', added);
         await controlled.recoveryStarted.future;
-        final secondReached = Completer<void>();
-        service.addListener(() {
-          if (service.getListById('$owner:$id')?.name ==
-                  'Verified queued edit' &&
-              !secondReached.isCompleted) {
-            secondReached.complete();
-          }
-        });
         final secondEdit = service.updateList(
-          listId: '$owner:$id',
+          listId: ':$id',
           name: 'Verified queued edit',
         );
-        await secondReached.future;
+        await pumpEventQueue();
         controlled.releaseRecovery.complete();
         expect(await firstEdit, isFalse);
         expect(await secondEdit, isTrue);
         final claimed = service.getListById('$owner:$id');
         expect(claimed?.pubkey, owner);
         expect(claimed?.name, 'Verified queued edit');
-        expect(claimed?.videoEventIds, [first, second, added]);
+        expect(claimed?.videoEventIds, [first, second]);
         expect(claimed?.nostrEventId, isNotNull);
         expect(service.getListById(':$id'), isNull);
         expect(service.getListById(recovery.authorScopedId), recovery);
@@ -521,18 +499,11 @@ void main() {
         final invalidateRecovery = coordinator.runExclusive(() async {
           await prefs.remove('curated_list_recovery_v1:$owner');
         });
-        final secondReached = Completer<void>();
-        service.addListener(() {
-          if (service.getListById('$owner:$id')?.name == 'Unstored edit' &&
-              !secondReached.isCompleted) {
-            secondReached.complete();
-          }
-        });
         final secondEdit = service.updateList(
           listId: '$owner:$id',
           name: 'Unstored edit',
         );
-        await secondReached.future;
+        await pumpEventQueue();
         controlled.releaseWrite.complete();
         await invalidateRecovery;
         expect(await firstEdit, isFalse);
@@ -1108,24 +1079,19 @@ void main() {
           ).saveLists([local, owned]);
           await controlled.writeStarted.future;
           final firstReached = Completer<void>();
-          final secondReached = Completer<void>();
           service.addListener(() {
             final candidate = service.getListById('$owner:$id');
             if (candidate != null && !firstReached.isCompleted) {
               firstReached.complete();
             }
-            if (candidate?.name == 'Queued edit' &&
-                !secondReached.isCompleted) {
-              secondReached.complete();
-            }
           });
           final firstClaim = service.addVideoToList(':$id', added);
           await firstReached.future;
           final secondEdit = service.updateList(
-            listId: '$owner:$id',
+            listId: ':$id',
             name: 'Queued edit',
           );
-          await secondReached.future;
+          await pumpEventQueue();
           controlled.releaseWrite.complete();
           expect(await otherWrite, isTrue);
           expect(await firstClaim, isFalse);

@@ -26,10 +26,10 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/repositories/published_clip_repository.dart';
 import 'package:openvine/screens/library_screen.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/services/draft_storage_service.dart';
-import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/video_feed_item/actions/video_content_action_feedback.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_actions_section.dart';
@@ -46,8 +46,8 @@ class _MockVideoContentActionsBloc
 class _MockOwnerVideoActionsCubit extends MockCubit<OwnerVideoActionsState>
     implements OwnerVideoActionsCubit {}
 
-class _MockVideoClipImportService extends Mock
-    implements VideoClipImportService {}
+class _MockPublishedClipRepository extends Mock
+    implements PublishedClipRepository {}
 
 /// Counts routes popped off the router's navigator.
 class _PopCounter extends NavigatorObserver {
@@ -1038,7 +1038,7 @@ void main() {
         'holds Remix and the row while importing, then opens the library once',
         (tester) async {
           final video = _video();
-          final importer = _MockVideoClipImportService();
+          final importer = _MockPublishedClipRepository();
           final importedClip = Completer<DivineVideoClip?>();
           when(
             () => importer.findImportedClipOf(any()),
@@ -1054,7 +1054,7 @@ void main() {
                   create: (_) => VideoContentActionsBloc(
                     video: video,
                     relayUrl: 'wss://relay.example.com',
-                    videoClipImportService: importer,
+                    publishedClipRepository: importer,
                     viewerPubkey: video.pubkey,
                   ),
                 ),

@@ -9,6 +9,18 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "mobile/**"
+      - "!mobile/test/**"
+      - "!mobile/integration_test/**"
+      - "!mobile/e2e/**"
+      - "!mobile/docs/**"
+      - "!mobile/ios/**"
+      - "!mobile/android/**"
+      - "!mobile/macos/**"
+      - "!mobile/windows/**"
+      - "!mobile/linux/**"
+      - "!mobile/packages/*/test/**"
+      - "!mobile/packages/*/example/**"
+      - "!mobile/**/*.md"
       - ".github/workflows/mobile_pr_preview_build.yml"
 
 concurrency:

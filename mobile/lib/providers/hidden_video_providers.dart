@@ -6,6 +6,7 @@ import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/models/video_visibility.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/proof_verdict_providers.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
 
@@ -40,6 +41,7 @@ final Provider<VideoVisibility Function(VideoEvent)> videoVisibilityProvider =
       );
       final hostFilter = ref.watch(divineHostFilterServiceProvider);
       final provenanceFilter = ref.watch(videoProvenanceFilterServiceProvider);
+      final proofVerdicts = ref.watch(proofVerdictGateProvider);
 
       Set<HiddenVideoReason> hiddenSources(VideoEvent video) => {
         if (VideoSourceVisibilityPolicy.isHiddenByHostingPreference(
@@ -48,7 +50,8 @@ final Provider<VideoVisibility Function(VideoEvent)> videoVisibilityProvider =
           viewerPubkey: viewer,
         ))
           HiddenVideoReason.divineHostedOnly,
-        if (!video.hasAcceptedProof &&
+        // A relay copy is judged by the verdict the backend gave another copy.
+        if (!proofVerdicts.withKnownVerdict(video).hasAcceptedProof &&
             !video.countsAsArchiveVine &&
             provenanceFilter.showVerifiedOnly)
           HiddenVideoReason.verifiedOnly,

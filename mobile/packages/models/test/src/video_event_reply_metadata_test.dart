@@ -62,6 +62,94 @@ void main() {
       expect(video.replyRootRouteId, rootAddressableId);
     });
 
+    group('replyParentCommentId', () {
+      const commentId =
+          'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+      const soundId =
+          'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+
+      VideoEvent replyWith(
+        List<List<String>> tags,
+      ) => VideoEvent.fromNostrEvent(
+        Event(
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+          34236,
+          [
+            ['E', replyRootEventId],
+            ['K', '34236'],
+            ...tags,
+            ['url', 'https://example.com/reply.mp4'],
+          ],
+          '',
+          createdAt: 1778120201,
+        ),
+      );
+
+      test('keeps the comment separate from a sound across caching', () {
+        final reply = replyWith([
+          [
+            'e',
+            commentId,
+            '',
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          ],
+          ['k', '1111'],
+          ['e', soundId, '', 'audio'],
+        ]);
+        expect(reply.replyParentCommentId, commentId);
+
+        final cached = VideoEvent.fromJson(reply.toJson());
+        expect(cached.replyParentCommentId, commentId);
+        expect(cached.audioEventId, soundId);
+      });
+
+      test('ignores every sound reference before the parent', () {
+        final reply = replyWith([
+          ['e', soundId, '', 'audio'],
+          ['e', '1' * 64, 'audio'],
+          ['e', commentId],
+          ['k', '1111'],
+        ]);
+        expect(reply.replyParentCommentId, commentId);
+        expect(
+          VideoEvent.fromJson(reply.toJson()).replyParentCommentId,
+          commentId,
+        );
+      });
+
+      test('ignores unrelated or invalid event references', () {
+        for (final tags in [
+          [
+            ['e', commentId],
+          ],
+          [
+            ['e', commentId],
+            ['k', '34236'],
+          ],
+          [
+            ['e', replyRootEventId],
+            ['k', '1111'],
+          ],
+          [
+            ['e', 'invalid'],
+            ['k', '1111'],
+          ],
+          [
+            ['e', soundId, '', 'audio'],
+            ['e', '1' * 64, '', 'audio'],
+            ['k', '1111'],
+          ],
+        ]) {
+          final reply = replyWith(tags);
+          expect(reply.replyParentCommentId, isNull, reason: tags.toString());
+          expect(
+            VideoEvent.fromJson(reply.toJson()).replyParentCommentId,
+            isNull,
+          );
+        }
+      });
+    });
+
     test('does not treat non-video uppercase references as video replies', () {
       final event = Event(
         'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',

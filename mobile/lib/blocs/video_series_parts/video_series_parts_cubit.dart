@@ -14,12 +14,12 @@ typedef VideoFrameReader = Future<Uint8List?> Function(
   Duration timestamp,
 );
 
-/// Drives the part tabs on the metadata screen of a 60s recording.
+/// Drives the episode strip on the metadata screen of a 60s recording.
 ///
 /// The parts' text and cover positions belong to the draft and live in the
 /// editor state. This only tracks which part is open and keeps each later
-/// part's cover frame in memory, so switching tabs shows it without writing
-/// image files.
+/// part's cover frame in memory, so opening another part shows it without
+/// writing image files.
 class VideoSeriesPartsCubit extends Cubit<VideoSeriesPartsState>
     with CloseGuardedEmit<VideoSeriesPartsState> {
   /// Creates the cubit; [readFrame] extracts cover frames, by default with
@@ -45,7 +45,8 @@ class VideoSeriesPartsCubit extends Cubit<VideoSeriesPartsState>
   }
 
   /// Makes the cover preview of part [index] show the frame at [timestamp]
-  /// of [videoPath], reading it unless it is already shown or being read.
+  /// of [videoPath], reading it unless that is the frame it already asked
+  /// for, even if that read failed.
   Future<void> loadCover({
     required int index,
     required String videoPath,

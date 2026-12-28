@@ -60,7 +60,6 @@ class DesktopMenuAnchor extends StatefulWidget {
     required this.entriesBuilder,
     required this.child,
     this.width = 272,
-    this.onOpen,
     super.key,
   });
 
@@ -73,8 +72,6 @@ class DesktopMenuAnchor extends StatefulWidget {
   final List<DesktopMenuEntry> Function(BuildContext context) entriesBuilder;
 
   final double width;
-
-  final VoidCallback? onOpen;
 
   final Widget child;
 
@@ -102,7 +99,6 @@ class _DesktopMenuAnchorState extends State<DesktopMenuAnchor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && widget.controller.isOpen) _menuFocus.requestFocus();
     });
-    widget.onOpen?.call();
   }
 
   void _handleClose() {

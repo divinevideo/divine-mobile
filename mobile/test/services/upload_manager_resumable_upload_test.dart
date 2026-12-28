@@ -163,21 +163,13 @@ void main() {
           );
         });
 
-        uploadManager.resumeInterruptedUpload(upload.id);
+        await uploadManager.resumeInterruptedUpload(upload.id);
 
-        await TestHelpers.waitForCondition(
-          () => resumeStarted.isCompleted,
-          timeout: const Duration(seconds: 1),
-          checkInterval: const Duration(milliseconds: 20),
-        );
-        await TestHelpers.waitForCondition(() {
-          final currentUpload = uploadManager.getUpload(upload.id);
-          return currentUpload?.status == UploadStatus.readyToPublish;
-        });
-
+        expect(resumeStarted.isCompleted, isTrue);
         final resumedUpload = uploadManager.getUpload(upload.id);
         expect(resumedUpload, isNotNull);
-        expect(resumedUpload!.videoId, equals('video-123'));
+        expect(resumedUpload!.status, equals(UploadStatus.readyToPublish));
+        expect(resumedUpload.videoId, equals('video-123'));
         expect(
           resumedUpload.cdnUrl,
           equals('https://media.divine.video/video-123'),
@@ -302,16 +294,12 @@ void main() {
           ),
         );
 
-        uploadManager.resumeInterruptedUpload(upload.id);
-
-        await TestHelpers.waitForCondition(() {
-          final currentUpload = uploadManager.getUpload(upload.id);
-          return currentUpload?.status == UploadStatus.readyToPublish;
-        });
+        await uploadManager.resumeInterruptedUpload(upload.id);
 
         final completedUpload = uploadManager.getUpload(upload.id);
         expect(completedUpload, isNotNull);
-        expect(completedUpload!.videoId, equals('video-with-thumbnail'));
+        expect(completedUpload!.status, equals(UploadStatus.readyToPublish));
+        expect(completedUpload.videoId, equals('video-with-thumbnail'));
         expect(completedUpload.thumbnailPath, equals(thumbnailUrl));
       },
     );
@@ -361,16 +349,12 @@ void main() {
         ),
       );
 
-      uploadManager.resumeInterruptedUpload(upload.id);
-
-      await TestHelpers.waitForCondition(() {
-        final currentUpload = uploadManager.getUpload(upload.id);
-        return currentUpload?.status == UploadStatus.readyToPublish;
-      });
+      await uploadManager.resumeInterruptedUpload(upload.id);
 
       final completedUpload = uploadManager.getUpload(upload.id);
       expect(completedUpload, isNotNull);
-      expect(completedUpload!.videoId, equals('video-with-thumbnail'));
+      expect(completedUpload!.status, equals(UploadStatus.readyToPublish));
+      expect(completedUpload.videoId, equals('video-with-thumbnail'));
       expect(completedUpload.thumbnailPath, equals(cdnThumbnailUrl));
       expect(completedUpload.thumbnailPath, isNot(equals(localThumbnailPath)));
     });
@@ -416,12 +400,7 @@ void main() {
         ),
       );
 
-      uploadManager.resumeInterruptedUpload(upload.id);
-
-      await TestHelpers.waitForCondition(() {
-        final currentUpload = uploadManager.getUpload(upload.id);
-        return currentUpload?.status == UploadStatus.failed;
-      });
+      await uploadManager.resumeInterruptedUpload(upload.id);
 
       final completedUpload = uploadManager.getUpload(upload.id);
       expect(completedUpload, isNotNull);
@@ -475,18 +454,9 @@ void main() {
           );
         });
 
-        uploadManager.resumeInterruptedUpload(upload.id);
+        await uploadManager.resumeInterruptedUpload(upload.id);
 
-        await TestHelpers.waitForCondition(
-          () => resumeAttempted.isCompleted,
-          timeout: const Duration(seconds: 1),
-          checkInterval: const Duration(milliseconds: 20),
-        );
-        await TestHelpers.waitForCondition(() {
-          final currentUpload = uploadManager.getUpload(upload.id);
-          return currentUpload?.status == UploadStatus.failed;
-        });
-
+        expect(resumeAttempted.isCompleted, isTrue);
         final failedUpload = uploadManager.getUpload(upload.id);
         expect(failedUpload, isNotNull);
         expect(failedUpload!.status, equals(UploadStatus.failed));
@@ -686,7 +656,7 @@ void main() {
         final box = Hive.box<PendingUpload>('pending_uploads');
         await box.put(upload.id, upload);
 
-        uploadManager.resumeInterruptedUpload(upload.id);
+        await uploadManager.resumeInterruptedUpload(upload.id);
 
         await pumpEventQueue();
 

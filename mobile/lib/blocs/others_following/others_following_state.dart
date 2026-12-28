@@ -5,7 +5,7 @@ part of 'others_following_bloc.dart';
 
 /// Enum representing the status of the following list loading.
 enum OthersFollowingStatus {
-  /// Initial state, no data loaded yet.
+  /// No data loaded yet: the first load, or another try after a failed one.
   initial,
 
   /// Data loaded successfully (may be from cache while refreshing).
@@ -40,7 +40,8 @@ final class OthersFollowingState extends Equatable {
   /// The pubkey whose following list is being viewed (for retry).
   final String? targetPubkey;
 
-  /// True while stale cache data is shown and a fresh fetch is in progress.
+  /// True after a cached result arrives until a live result, error or stream
+  /// completion. An empty cached result can still be hidden during this time.
   final bool isRefreshing;
 
   /// Create a copy with updated values.

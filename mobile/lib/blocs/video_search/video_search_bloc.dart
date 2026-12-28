@@ -38,8 +38,9 @@ EventTransformer<E> _debounceRestartable<E>(bool Function(E event) test) {
 /// to the repository layer, keeping the BLoC focused on state management.
 ///
 /// Search is progressive — the repository stream yields accumulated
-/// results as they arrive: once each from the local cache and the API, and
-/// with every video a relay sends. It ends when all sources are done.
+/// results as they arrive from the local cache and the API, falling back to
+/// streaming relay results only when the API cannot answer. It ends when the
+/// active sources are done.
 ///
 /// After the initial search, [VideoSearchLoadMore] fetches additional
 /// pages from the API for infinite scroll.
@@ -150,8 +151,13 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
     );
 
     try {
+      var apiAnswered = true;
       await emit.forEach<List<VideoEvent>>(
-        _videosRepository.searchVideos(query: query, sort: sort),
+        _videosRepository.searchVideos(
+          query: query,
+          sort: sort,
+          onApiSettled: ({required answered}) => apiAnswered = answered,
+        ),
         onData: (videos) {
           if (!_isActiveSession(sessionId)) {
             return state;
@@ -166,12 +172,13 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
       );
       if (!_isActiveSession(sessionId)) return;
       // Progressive stream complete — set pagination state.
-      // One API page was consumed during the stream; assume more exist
-      // only if we actually received results.
+      // When the API answered, one API page was consumed during the stream;
+      // when it timed out or fell back to relays, start load-more at offset 0
+      // so the API's first page is not skipped.
       emit(
         state.copyWith(
           status: VideoSearchStatus.success,
-          apiOffset: _pageSize,
+          apiOffset: apiAnswered ? _pageSize : 0,
           hasMore: state.videos.isNotEmpty,
         ),
       );

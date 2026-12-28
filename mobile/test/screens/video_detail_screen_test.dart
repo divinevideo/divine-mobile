@@ -27,6 +27,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/proof_verdict_providers.dart';
 import 'package:openvine/repositories/single_video_feed_repository.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
@@ -37,6 +38,7 @@ import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/proof_verdict_gate.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -202,7 +204,10 @@ void main() {
         // fetchVideoWithStatsForRouteId stays pending
         final completer = Completer<VideoRouteLookupResult>();
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => completer.future);
 
         await tester.pumpWidget(buildSubject());
@@ -218,7 +223,10 @@ void main() {
           // queryable — used to strand the user on the spinner with no exit.
           final completer = Completer<VideoRouteLookupResult>();
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) => completer.future);
           addTearDown(() => completer.complete(const VideoRouteMissing()));
 
@@ -279,7 +287,10 @@ void main() {
       ) async {
         final completer = Completer<VideoRouteLookupResult>();
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => completer.future);
         addTearDown(() => completer.complete(const VideoRouteMissing()));
 
@@ -337,7 +348,10 @@ void main() {
           when(() => mockNostrClient.connectedRelayCount).thenReturn(0);
           var attempts = 0;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async {
             attempts++;
             return const VideoRouteMissing();
@@ -411,6 +425,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteHiddenByFilter(video));
       }
@@ -519,11 +534,56 @@ void main() {
         );
       });
 
+      testWidgets('does not blame the provenance setting for a copy whose '
+          'verdict the backend already gave', (tester) async {
+        final video = createTestVideoEvent(
+          id: 'relay_copy',
+          videoUrl: 'https://cdn.divine.video/abc.mp4',
+        );
+        stubHidden(video);
+        final provenanceFilter = _MockVideoProvenanceFilterService();
+        when(() => provenanceFilter.showVerifiedOnly).thenReturn(true);
+        final gate = ProofVerdictGate(
+          verifiedOnly: () => true,
+          lookUpVerdicts: (ids) async => {
+            for (final id in ids)
+              id: const ProofVerificationSummary(
+                status: 'verified',
+                version: 1,
+              ),
+          },
+          batchWindow: Duration.zero,
+        );
+        addTearDown(gate.dispose);
+        await tester.runAsync(() async {
+          expect(gate.hold(video, (_) {}), isTrue);
+          await pumpEventQueue();
+        });
+        expect(gate.withKnownVerdict(video).hasAcceptedProof, isTrue);
+
+        await tester.pumpWidget(
+          buildSubject(
+            extraOverrides: [
+              videoProvenanceFilterServiceProvider.overrideWithValue(
+                provenanceFilter,
+              ),
+              proofVerdictGateProvider.overrideWithValue(gate),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.videoDetailHiddenByProvenanceFilterBody),
+          findsNothing,
+        );
+      });
+
       testWidgets('names the provenance setting when that is the cause', (
         tester,
       ) async {
         // Divine-hosted, so the hosting axis is satisfied — only the
-        // capture-chain preference can be responsible.
+        // camera-verified preference can be responsible.
         stubHidden(
           createTestVideoEvent(
             id: 'unverified_video',
@@ -658,6 +718,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).called(1);
       });
@@ -811,6 +872,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteHiddenByFilter(video));
         await tester.pumpWidget(
@@ -883,6 +945,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async {
           final video = labeledVideo(contentWarningLabels: const ['alcohol']);
@@ -1408,6 +1471,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer(
           (_) async =>
@@ -2083,6 +2147,7 @@ void main() {
         () => mockVideosRepository.lookupVideoForRouteId(
           any(),
           fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          onPlayable: any(named: 'onPlayable'),
         ),
       ).callCount;
 
@@ -2106,6 +2171,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         );
       });
@@ -2143,6 +2209,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) => answers.removeAt(0));
         await open(tester, viewer.filters);
@@ -2435,12 +2502,18 @@ void main() {
       ) async {
         final video = createTestVideoEvent(id: 'a' * 64);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
         final replacement = _MockVideosRepository();
         stubVisibility(replacement);
         when(
-          () => replacement.lookupVideoForRouteId(any()),
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
 
         await tester.pumpWidget(buildSubject());
@@ -2468,7 +2541,12 @@ void main() {
           tester.element(find.byKey(const Key('video-feed-placeholder'))),
           same(player),
         );
-        verifyNever(() => replacement.lookupVideoForRouteId(any()));
+        verifyNever(
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        );
       });
 
       testWidgets('renders supplied route video without fetching it again', (
@@ -2503,7 +2581,10 @@ void main() {
         expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
         expect(capturedVideo, same(initialVideo));
         verifyNever(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         );
       });
 
@@ -2519,6 +2600,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'test_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
 
@@ -2545,6 +2627,7 @@ void main() {
             () => mockVideosRepository.lookupVideoForRouteId(
               '34236:test_pubkey:stable_id',
               fallbackRouteIds: const ['raw_video_id'],
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
 
@@ -2564,6 +2647,7 @@ void main() {
             () => mockVideosRepository.lookupVideoForRouteId(
               '34236:test_pubkey:stable_id',
               fallbackRouteIds: const ['raw_video_id'],
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).called(1);
         },
@@ -2581,6 +2665,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             'stable_id',
             expectedAuthor: author,
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(video));
 
@@ -2594,6 +2679,7 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             'stable_id',
             expectedAuthor: author,
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).called(1);
       });
@@ -2617,6 +2703,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'test_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(videoWithStats));
 
@@ -2661,11 +2748,13 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'first_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(firstVideo));
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'second_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(secondVideo));
 
@@ -2714,13 +2803,19 @@ void main() {
         tester,
       ) async {
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => const VideoRouteMissing());
         final replacement = _MockVideosRepository();
         stubVisibility(replacement);
         final video = createTestVideoEvent(id: 'b' * 64);
         when(
-          () => replacement.lookupVideoForRouteId(any()),
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
 
         await tester.pumpWidget(buildSubject());
@@ -2740,14 +2835,28 @@ void main() {
           ),
         ]);
         await tester.pump();
-        verifyNever(() => replacement.lookupVideoForRouteId(any()));
+        verifyNever(
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        );
         await tester.pump(const Duration(seconds: 2));
         await tester.pump();
 
         expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
-        verify(() => mockVideosRepository.lookupVideoForRouteId(any()))
-            .called(1);
-        verify(() => replacement.lookupVideoForRouteId(any())).called(1);
+        verify(
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        ).called(1);
+        verify(
+          () => replacement.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        ).called(1);
       });
 
       Future<void> exhaustSearch(WidgetTester tester) async {
@@ -2761,6 +2870,7 @@ void main() {
         const FunnelcakeTimeoutException('https://example.com'),
         TimeoutException('relay read timed out'),
         const RelayReadUnavailableException('no relay answered'),
+        const ProofVerdictUnavailableException(),
       ]) {
         testWidgets('recovers automatically after ${error.runtimeType}', (
           tester,
@@ -2768,7 +2878,10 @@ void main() {
           final video = createTestVideoEvent(id: 'e' * 64);
           var attempts = 0;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async {
             if (attempts++ == 0) throw error;
             return VideoRouteFound(video);
@@ -2792,7 +2905,10 @@ void main() {
         tester,
       ) async {
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenThrow(TimeoutException('relay read timed out'));
 
         await tester.pumpWidget(buildSubject());
@@ -2809,13 +2925,19 @@ void main() {
       ) async {
         var oldAttempts = 0;
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('old-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'old-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async {
           oldAttempts++;
           return const VideoRouteMissing();
         });
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('new-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'new-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer(
           (_) async => VideoRouteFound(createTestVideoEvent(id: 'f' * 64)),
         );
@@ -2836,10 +2958,16 @@ void main() {
       ) async {
         final oldLookup = Completer<VideoRouteLookupResult>();
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('old-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'old-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => oldLookup.future);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('new-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'new-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer(
           (_) async => VideoRouteFound(createTestVideoEvent(id: '1' * 64)),
         );
@@ -2862,7 +2990,10 @@ void main() {
         final video = createTestVideoEvent(id: 'a' * 64);
         var available = false;
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer(
           (_) async =>
               available ? VideoRouteFound(video) : const VideoRouteMissing(),
@@ -2893,7 +3024,10 @@ void main() {
           final video = createTestVideoEvent(id: 'b' * 64);
           var available = false;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer(
             (_) async =>
                 available ? VideoRouteFound(video) : const VideoRouteMissing(),
@@ -2928,12 +3062,14 @@ void main() {
           () => mockVideosRepository.lookupVideoForRouteId(
             any(),
             expectedAuthor: any(named: 'expectedAuthor'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => const VideoRouteMissing());
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'stable_id',
             expectedAuthor: author,
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer(
           (_) async =>
@@ -2959,7 +3095,10 @@ void main() {
       ) async {
         when(() => mockNostrClient.connectedRelayCount).thenReturn(0);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => const VideoRouteMissing());
 
         await tester.pumpWidget(buildSubject());
@@ -2975,7 +3114,10 @@ void main() {
       ) async {
         final lookup = Completer<VideoRouteLookupResult>();
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => lookup.future);
 
         await tester.pumpWidget(buildSubject());
@@ -2997,10 +3139,16 @@ void main() {
         final oldLookup = Completer<VideoRouteLookupResult>();
         final video = createTestVideoEvent(id: 'd' * 64);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('old-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'old-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) => oldLookup.future);
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('new-video'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'new-video',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
 
         await tester.pumpWidget(buildSubject(videoId: 'old-video'));
@@ -3022,7 +3170,10 @@ void main() {
         ) async {
           var attempts = 0;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async {
             attempts++;
             return const VideoRouteMissing();
@@ -3041,7 +3192,10 @@ void main() {
         'renders a retryable error after repeated empty lookups',
         (tester) async {
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async => const VideoRouteMissing());
 
           await tester.pumpWidget(buildSubject());
@@ -3076,7 +3230,10 @@ void main() {
           // offering Retry on the intended video screen.
           const coordinate = '34236:owner_pubkey_hex:my-vine-id';
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(coordinate),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              coordinate,
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) async => const VideoRouteMissing());
 
           await tester.pumpWidget(buildSubject(videoId: coordinate));
@@ -3114,6 +3271,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'cold_start_video',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async {
             if (!isInitialized || connectedRelayCount == 0) {
@@ -3168,6 +3326,7 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'dropped_relay_video',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async {
           attempts++;
@@ -3204,7 +3363,10 @@ void main() {
         'renders error message when fetchVideoWithStatsForRouteId throws',
         (tester) async {
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) => Future.error(Exception('Network error')));
 
           await tester.pumpWidget(buildSubject());
@@ -3225,7 +3387,10 @@ void main() {
         // message, so a corrupt local database showed the user the raw
         // SqliteException — SQL, parameters and all.
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer(
           (_) => Future.error(
             Exception(
@@ -3252,7 +3417,10 @@ void main() {
         );
         var attempts = 0;
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) {
           attempts++;
           return attempts == 1
@@ -3279,7 +3447,10 @@ void main() {
         final refetch = Completer<VideoRouteLookupResult>();
         var attempts = 0;
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) {
           attempts++;
           return attempts == 1
@@ -3309,7 +3480,10 @@ void main() {
           // the user on an unbounded spinner with no way back to Retry.
           var attempts = 0;
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) {
             attempts++;
             return Future<VideoRouteLookupResult>.error(
@@ -3341,7 +3515,10 @@ void main() {
         (tester) async {
           final lookup = Completer<VideoRouteLookupResult>();
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) => lookup.future);
           await tester.pumpWidget(buildSubject());
           final container = ProviderScope.containerOf(
@@ -3381,7 +3558,10 @@ void main() {
           // threw a second, uncaught error from an already-unmounted screen.
           final lookup = Completer<VideoRouteLookupResult>();
           when(
-            () => mockVideosRepository.lookupVideoForRouteId(any()),
+            () => mockVideosRepository.lookupVideoForRouteId(
+              any(),
+              onPlayable: any(named: 'onPlayable'),
+            ),
           ).thenAnswer((_) => lookup.future);
 
           await tester.pumpWidget(buildSubject());
@@ -3411,6 +3591,7 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'hidden_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(video));
         when(
@@ -3442,6 +3623,7 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'deleted_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(video));
         stubVisibility(mockVideosRepository, deletedFilter: (_) => true);
@@ -3472,6 +3654,7 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(
             'unblocked_video_id',
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteFound(video));
         when(
@@ -3515,6 +3698,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'viewer_blocked_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
@@ -3559,6 +3743,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'viewer_blocked_profile_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
@@ -3632,6 +3817,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'blocked_us_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
@@ -3667,6 +3853,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'deleted_blocked_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
@@ -3700,6 +3887,7 @@ void main() {
           when(
             () => mockVideosRepository.lookupVideoForRouteId(
               'unblock_author_video_id',
+              onPlayable: any(named: 'onPlayable'),
             ),
           ).thenAnswer((_) async => VideoRouteFound(video));
           when(
@@ -3748,7 +3936,10 @@ void main() {
         stubVisibility(signedInRepository, deletedFilter: (_) => true);
         final video = createTestVideoEvent(id: 'session_video_id');
         when(
-          () => mockVideosRepository.lookupVideoForRouteId('session_video_id'),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            'session_video_id',
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
 
         await tester.pumpWidget(
@@ -3780,7 +3971,10 @@ void main() {
         VideoEvent video,
       ) async {
         when(
-          () => mockVideosRepository.lookupVideoForRouteId(any()),
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            onPlayable: any(named: 'onPlayable'),
+          ),
         ).thenAnswer((_) async => VideoRouteFound(video));
         await tester.pumpWidget(
           testMaterialApp(

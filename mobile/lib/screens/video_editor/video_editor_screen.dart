@@ -19,6 +19,7 @@ import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cu
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
+import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -67,10 +68,12 @@ import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/editor_view_repository_provider.dart';
 import 'package:openvine/providers/effect_shortcuts_provider.dart';
 import 'package:openvine/providers/filter_favorites_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/recent_stickers_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
@@ -108,6 +111,7 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dar
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_sheet.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/sticker_samples.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
 import 'package:openvine/widgets/video_editor/text_editor/open_video_text_editor.dart';
@@ -338,6 +342,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     );
     _stickerBloc = VideoEditorStickerBloc(
       stickerRepository: StickerRepository(),
+      recentStickersRepository: ref.read(recentStickersRepositoryProvider),
       onPrecacheStickers: _precacheStickers,
     );
     _videoSoundMatchCubit = VideoSoundMatchCubit(
@@ -377,6 +382,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         );
       },
       deferFileCleanup: videoEditor.deferFileCleanup,
+      onClipsMerged: videoEditor.keepSeriesProgressOfMerge,
       onFinalClipInvalidated: () {
         // A clip render (reverse / transform) can resolve after this screen is
         // disposed — the user backed out while a long clip was still
@@ -888,18 +894,19 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
 
   /// Opens the sticker picker sheet and adds the selected sticker as a layer.
   ///
-  /// Resets the search query before opening and adds a [WidgetLayer] to the
-  /// editor canvas if a sticker is selected. An info or social sticker is set
-  /// up in a sheet over the picker, which closes only once it is added.
+  /// Adds a [WidgetLayer] to the editor canvas if a sticker is selected. An
+  /// info or social sticker is set up in a sheet over the picker, which closes
+  /// only once it is added.
   Future<void> _addStickers() async {
-    // Reset search when opening the sheet
-    _stickerBloc.add(const VideoEditorStickerSearch(''));
+    _stickerBloc.add(const VideoEditorStickerPickerOpened());
     final soundCredits = _soundCredits;
     final challenge = _challengeSticker;
 
     final picked = await VineBottomSheet.show<Object>(
       context: context,
-      title: Text(context.l10n.videoEditorStickers),
+      // The search takes the title's place.
+      showHeader: false,
+      showHeaderDivider: false,
       maxChildSize: 1,
       initialChildSize: 1,
       minChildSize: VineTheme.bottomSheetDismissFloor,
@@ -907,15 +914,17 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         value: _stickerBloc,
         child: VideoEditorStickerSheet(
           scrollController: scrollController,
-          soundCredit: soundCredits.firstOrNull,
-          challenge: challenge,
-          reply: _replySticker,
-          hasInteractiveCard: _hasInteractiveCard,
-          // A protected minor messages Divine alone, so answers could never
-          // reach them.
-          canAskQuestion: !ref.read(isDmRestrictedProvider),
-          // Protected minors are kept out of events, as out of messages.
-          canPlanEvent: !ref.read(isDmRestrictedProvider),
+          sampleOptions: StickerSampleOptions(
+            soundCredit: soundCredits.firstOrNull,
+            challenge: challenge,
+            reply: _replySticker,
+            hasInteractiveCard: _hasInteractiveCard,
+            // A protected minor messages Divine alone, so answers could never
+            // reach them.
+            canAskQuestion: !ref.read(isDmRestrictedProvider),
+            // Protected minors are kept out of events, as out of messages.
+            canPlanEvent: !ref.read(isDmRestrictedProvider),
+          ),
           setUpInfoSticker: _setUpInfoSticker,
           setUpSocialSticker: (kind) => _setUpSocialSticker(
             kind,
@@ -953,6 +962,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         ),
       );
       _editor!.addLayer(layer, blockSelectLayer: true);
+      _stickerBloc.add(VideoEditorStickerUsed(sticker));
     }
   }
 
@@ -1697,7 +1707,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     final dateStampLayout = _dateStampLayoutOf(context);
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (_) => VideoEditorMainBloc()),
+        BlocProvider(
+          create: (_) => VideoEditorMainBloc(
+            startWithQuickTools: true,
+            viewRepository: ref.read(editorViewRepositoryProvider),
+          ),
+        ),
         BlocProvider.value(value: _stickerBloc),
         BlocProvider(create: (_) => VideoEditorFilterBloc()),
         BlocProvider(create: (_) => VideoEditorTuneBloc()),
@@ -1717,6 +1732,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(
           create: (_) => FilterFavoritesCubit(
             repository: ref.read(filterFavoritesRepositoryProvider),
+          ),
+        ),
+        BlocProvider(
+          create: (_) => LastEditorToolCubit(
+            repository: ref.read(editorViewRepositoryProvider),
           ),
         ),
         BlocProvider(create: (_) => VideoEditorAudioVisualizerCubit()),

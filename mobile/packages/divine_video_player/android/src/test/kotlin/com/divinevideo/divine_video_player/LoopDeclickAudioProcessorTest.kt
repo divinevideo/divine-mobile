@@ -291,4 +291,55 @@ class LoopDeclickAudioProcessorTest {
         assertEquals(0, tail[tail.size - 2].toInt())
         assertEquals(0, tail[tail.size - 1].toInt())
     }
+
+    @Test
+    fun `only the loud episode cut to silence fades and even its early cutoff reaches zero`() {
+        val subject = configured(enabled = false).apply { series = true }
+        subject.flushPipeline()
+        val body = subject.push(1_000)
+        val padding = subject.push(60, listOf(0))
+        subject.onStreamChanged()
+        val next = pcm(512, listOf(0))
+        subject.previewNextStream(next, 48_000, 1, 0)
+        assertEquals(0, next.position())
+        val tail = subject.drainToEnd()
+        val all = body + padding + tail
+        assertEquals(1060, all.size)
+        assertEquals(level, all.first())
+        assertTrue(all[760] in 1 until level.toInt())
+        assertEquals(0, all[999].toInt())
+        assertTrue(all.drop(1000).all { it.toInt() == 0 })
+    }
+
+    @Test
+    fun `a continuous stereo take and an unknown next clip pass sample for sample`() {
+        val subject = configured(enabled = false, channelCount = 2).apply { series = true }
+        val stereo = listOf<Short>(0, -20_000)
+        for (delay in listOf(0, 512)) {
+            subject.flushPipeline()
+            val body = subject.push(1_000, stereo)
+            subject.onStreamChanged()
+            subject.previewNextStream(pcm(512, if (delay == 0) stereo else listOf(0, 0)), 48_000, 2, delay)
+            val all = body + subject.drainToEnd()
+            assertTrue(all.contentEquals(pcm(1_000, stereo).samples()))
+        }
+    }
+
+    @Test
+    fun `a seek discards a pending series fade and quiet endings pass through`() {
+        val subject = configured(enabled = false).apply { series = true }
+        subject.flushPipeline()
+        subject.push(1_000)
+        subject.onStreamChanged()
+        subject.previewNextStream(pcm(512, listOf(0)), 48_000, 1, 0)
+        subject.flushPipeline()
+        val plain = subject.push(1_000) + subject.drainToEnd()
+        assertTrue(plain.contentEquals(pcm(1_000).samples()))
+
+        subject.flushPipeline()
+        val quiet = subject.push(1_000, listOf(300))
+        subject.onStreamChanged()
+        subject.previewNextStream(pcm(512, listOf(0)), 48_000, 1, 0)
+        assertTrue((quiet + subject.drainToEnd()).contentEquals(pcm(1_000, listOf(300)).samples()))
+    }
 }

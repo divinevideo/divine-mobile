@@ -5,6 +5,7 @@ import 'package:account_state_repository/account_state_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -71,6 +72,7 @@ final accountPreferenceSyncProvider = Provider<AccountStateRepository?>((ref) {
     pubkey: pubkey,
     signer: () => client.signer,
     namespace: 'divine/preferences/v1',
+    primaryRelayUrl: ref.watch(currentEnvironmentProvider).relayUrl,
   );
   // Account erasure closes this repository through the barrier before the
   // identity clears, so this provider and its ready session can outlive it.

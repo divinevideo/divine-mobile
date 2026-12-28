@@ -155,6 +155,186 @@ void main() {
       verify(() => storage.getEventsByDTag(_eventId)).called(1);
     });
 
+    test(
+      'goes on to the relays past a cached revision the settings hide',
+      () async {
+        const newerId =
+            'c2440ed755f6a4ccabf91adaa28e90a3940fdabd2537110ad945f8d41b2e22e1';
+        final onDivine = Event.fromJson({
+          ..._offHostVideo().toJson(),
+          'id': newerId,
+          'created_at': 1765250900,
+          'tags': [
+            ['d', _dTag],
+            ['url', 'https://media.divine.video/$_dTag.mp4'],
+          ],
+        });
+        final storage = _MockVideoLocalStorage();
+        when(() => storage.getEventsByIds(any())).thenAnswer((_) async => []);
+        when(
+          () => storage.getEventsByDTag(_dTag),
+        ).thenAnswer((_) async => [_offHostVideo()]);
+        when(
+          () => nostr.queryEvents(any()),
+        ).thenAnswer((_) async => [onDivine]);
+        when(
+          () => funnelcake.getBulkVideoStats(any()),
+        ).thenThrow(const FunnelcakeException('no stats'));
+        final repo = VideosRepository(
+          nostrClient: nostr,
+          funnelcakeApiClient: funnelcake,
+          localStorage: storage,
+          // Stands in for the app's "only show Divine-hosted videos" filter.
+          visibilityPolicy: testVisibilityPolicy(
+            hides: (video) =>
+                !Uri.parse(video.videoUrl ?? '').host.endsWith('.divine.video'),
+          ),
+        );
+
+        final result = await repo.lookupVideoForRouteId(
+          '34236:$_pubkey:$_dTag',
+        );
+
+        expect(
+          result,
+          isA<VideoRouteFound>().having(
+            (found) => found.video.id,
+            'id',
+            newerId,
+          ),
+        );
+      },
+    );
+
+    test(
+      'asks for a retry when a newer revision waits on a verdict past a '
+      'cached one the settings hide',
+      () async {
+        const newerId =
+            'c2440ed755f6a4ccabf91adaa28e90a3940fdabd2537110ad945f8d41b2e22e1';
+        final onDivine = Event.fromJson({
+          ..._offHostVideo().toJson(),
+          'id': newerId,
+          'created_at': 1765250900,
+          'tags': [
+            ['d', _dTag],
+            ['url', 'https://media.divine.video/$_dTag.mp4'],
+          ],
+        });
+        final storage = _MockVideoLocalStorage();
+        when(() => storage.getEventsByIds(any())).thenAnswer((_) async => []);
+        when(
+          () => storage.getEventsByDTag(_dTag),
+        ).thenAnswer((_) async => [_offHostVideo()]);
+        when(
+          () => nostr.queryEvents(any()),
+        ).thenAnswer((_) async => [onDivine]);
+        when(
+          () => funnelcake.getBulkVideoStats(any()),
+        ).thenThrow(const FunnelcakeException('no stats'));
+        final repo = VideosRepository(
+          nostrClient: nostr,
+          funnelcakeApiClient: funnelcake,
+          localStorage: storage,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: (video) =>
+                !Uri.parse(video.videoUrl ?? '').host.endsWith('.divine.video'),
+            // Stands in for "verified only".
+            hidesSource: (video) => !video.hasAcceptedProof,
+          ),
+        );
+
+        await expectLater(
+          repo.lookupVideoForRouteId('34236:$_pubkey:$_dTag'),
+          throwsA(isA<ProofVerdictUnavailableException>()),
+        );
+      },
+    );
+
+    group('by a bare d tag', () {
+      const otherPubkey =
+          'e95aa8fc0eff8e488952495b8064991d27fb96ed8652f12cdedc5a4e8b5ae540';
+
+      Event atDTag(String id, {required String author, required int at}) =>
+          Event.fromJson({
+            'id': id,
+            'pubkey': author,
+            'created_at': at,
+            'kind': 34236,
+            'content': '',
+            'sig': 'a' * 128,
+            'tags': [
+              ['d', _dTag],
+              ['url', 'https://media.divine.video/$id.mp4'],
+            ],
+          });
+
+      final hiddenNewer = atDTag('1' * 64, author: _pubkey, at: 2000);
+      final shownOlder = atDTag('2' * 64, author: otherPubkey, at: 1000);
+      final ownOlder = atDTag('3' * 64, author: _pubkey, at: 1000);
+
+      VideosRepository buildHidingNewer({VideoLocalStorage? storage}) =>
+          VideosRepository(
+            nostrClient: nostr,
+            funnelcakeApiClient: funnelcake,
+            localStorage: storage,
+            visibilityPolicy: testVisibilityPolicy(
+              hides: (video) => video.id == hiddenNewer.id,
+            ),
+          );
+
+      void answerDTagQuery(List<Event> events) => when(
+        () => nostr.queryEvents(
+          any(
+            that: predicate<List<Filter>>(
+              (filters) => filters.single.d?.contains(_dTag) ?? false,
+            ),
+          ),
+        ),
+      ).thenAnswer((_) async => events);
+
+      test(
+        "opens another author's older video when the newest is hidden",
+        () async {
+          answerDTagQuery([shownOlder, hiddenNewer]);
+
+          final result = await buildHidingNewer().lookupVideoForRouteId(_dTag);
+
+          expect(result, isA<VideoRouteFound>());
+          expect((result as VideoRouteFound).video.id, equals(shownOlder.id));
+        },
+      );
+
+      test('does not open an older revision of the hidden video', () async {
+        answerDTagQuery([ownOlder, hiddenNewer]);
+
+        final result = await buildHidingNewer().lookupVideoForRouteId(_dTag);
+
+        expect(result, isA<VideoRouteHiddenByFilter>());
+        expect(
+          (result as VideoRouteHiddenByFilter).video.id,
+          equals(hiddenNewer.id),
+        );
+      });
+
+      test("opens another author's older cached video when the newest is "
+          'hidden', () async {
+        final storage = _MockVideoLocalStorage();
+        when(() => storage.getEventsByIds(any())).thenAnswer((_) async => []);
+        when(
+          () => storage.getEventsByDTag(_dTag),
+        ).thenAnswer((_) async => [shownOlder, hiddenNewer]);
+
+        final result = await buildHidingNewer(
+          storage: storage,
+        ).lookupVideoForRouteId(_dTag);
+
+        expect(result, isA<VideoRouteFound>());
+        expect((result as VideoRouteFound).video.id, equals(shownOlder.id));
+        verifyNever(() => nostr.queryEvents(any()));
+      });
+    });
+
     test('reports a genuinely absent video as missing', () async {
       final repo = build();
 

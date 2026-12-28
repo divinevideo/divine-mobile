@@ -249,7 +249,8 @@ class VideoEngagementBloc
   /// The event id of the video the link's coordinate names, or null when the
   /// link named an exact event or the coordinate could not be resolved.
   ///
-  /// When no video answers for the coordinate, the API cannot be reached, or
+  /// When no video answers for the coordinate, the API cannot be reached, the
+  /// backend cannot be asked for the proof verdict "verified only" needs, or
   /// the lookup outlasts [_coordinateLookupTimeout], the lists are queried by
   /// [eventId] and [addressableId] as the link gave them. Any other failure
   /// fails the load like a failed list fetch.
@@ -276,6 +277,9 @@ class VideoEngagementBloc
       }
       return resolved;
     } on FunnelcakeException catch (e) {
+      _logUnresolved(routeId, e);
+      return null;
+    } on ProofVerdictUnavailableException catch (e) {
       _logUnresolved(routeId, e);
       return null;
     } on TimeoutException catch (e) {

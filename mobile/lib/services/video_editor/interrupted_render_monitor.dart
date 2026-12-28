@@ -13,6 +13,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart'
     show WidgetsBinding, WidgetsBindingObserver;
 import 'package:openvine/observability/crash_reporter.dart';
+import 'package:openvine/services/video_editor/render_purpose.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -22,7 +23,8 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// [summary] is the marker the render left behind: what was rendering, for how
 /// long, the memory footprint it reached, and the shape of the render. It holds
-/// counts and sizes only, never a path or user content.
+/// names, counts, durations, sizes and the id of the last draft, never a path
+/// or user content.
 class InterruptedRenderException implements Exception {
   /// Creates an [InterruptedRenderException] carrying [summary].
   const InterruptedRenderException(this.summary);
@@ -682,11 +684,15 @@ String summarizeMarker(Map<String, Object?> marker) {
       .join(' ');
 }
 
-/// The shape of [data] for a render marker: counts, durations and sizes.
+/// The shape of [data] for a render marker: what it is for, counts, durations
+/// and sizes.
 ///
 /// Layer sizes are read from the PNG header of each overlay, which is cheap
 /// and what the native compositor will decode. Paths and contents stay out.
-Map<String, Object> describeVideoRender(VideoRenderData data) {
+Map<String, Object> describeVideoRender(
+  VideoRenderData data, {
+  required RenderPurpose purpose,
+}) {
   final segments = data.videoSegments ?? const <VideoSegment>[];
   final layers = data.imageLayers ?? const <ImageLayer>[];
   final compositionLayers = data.composition?.layers ?? const <VideoLayer>[];
@@ -718,11 +724,22 @@ Map<String, Object> describeVideoRender(VideoRenderData data) {
     }
   }
 
+  // A segment without an end reads to the end of its file, whose length only
+  // the native side knows, unless the whole render is cut (`trimmed`).
+  String seconds(VideoSegment segment) => switch (segment.endTime) {
+    null => 'all',
+    final end => _seconds(end - (segment.startTime ?? Duration.zero)),
+  };
+
   double maxVolume(Iterable<double?> volumes) =>
       volumes.fold<double>(0, (max, v) => math.max(max, v ?? 1));
 
   return {
+    'purpose': purpose.name,
     'segments': segments.length,
+    'segmentSeconds': segments.isEmpty
+        ? 'none'
+        : segments.take(_listedSegments).map(seconds).join(','),
     'reversed': segments.where((s) => s.reverseVideo).length,
     'segmentChromaKeys': segments.where((s) => s.chromaKey != null).length,
     'speedChanged': segments
@@ -755,6 +772,12 @@ Map<String, Object> describeVideoRender(VideoRenderData data) {
     'trimmed': data.startTime != null || data.endTime != null,
   };
 }
+
+/// How many segment lengths a marker lists.
+const _listedSegments = 10;
+
+String _seconds(Duration duration) =>
+    (duration.inMilliseconds / 1000).toStringAsFixed(1);
 
 /// The shape of a stop-motion assembly for a render marker.
 Map<String, Object> describeStopMotionRender(StopMotionRenderData data) {

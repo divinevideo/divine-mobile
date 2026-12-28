@@ -50,7 +50,7 @@ class RequestGroupMembers extends StatelessWidget {
 /// One member: default avatar, name and npub, opening their profile on tap.
 ///
 /// A room's members are whoever its author listed, so a moderation key here
-/// shows no wordmark (#10151), and a blocked member stays listed and marked
+/// shows no brand mark (#10151), and a blocked member stays listed and marked
 /// so the viewer knows they are in the room (#10150). Nothing here contacts a
 /// host the member's profile names: a profile photo is loaded from its URL
 /// and a NIP-05 check asks the claimed domain, which would tell the sender

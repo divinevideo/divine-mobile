@@ -8,6 +8,7 @@ import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/video_reply_parent_provider.dart';
+import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
@@ -60,10 +61,17 @@ class VideoReplyParentLink extends ConsumerWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
+          final commentId = video.replyParentCommentId;
           onInteracted?.call();
           runDetached(
             context.pushWithVideoPause<void>(
               VideoDetailRouteData(id: routeId).location,
+              extra: commentId == null
+                  ? null
+                  : VideoDetailRouteExtra(
+                      autoOpenComments: true,
+                      focusCommentId: commentId,
+                    ),
             ),
             'open reply parent video',
             logName: 'VideoReplyParentLink',

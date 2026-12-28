@@ -368,10 +368,10 @@ void main() {
           await notifB.unread.close();
         });
 
-        // Swap the scope onto a second container, as ContainerSwapHost does on
-        // an account switch: UncontrolledProviderScope registers its vsync only
-        // in initState, so this container's refreshes wait on a Timer.zero that
-        // a plain pump() never fires.
+        // Swap the scope onto a second container, as ContainerSwapHost did
+        // before #12311: UncontrolledProviderScope registers its vsync only in
+        // initState, so this container's refreshes wait on a Timer.zero that a
+        // plain pump() never fires.
         final bootContainer = buildContainer(ProviderContainer.new);
         await tester.pumpWidget(
           UncontrolledProviderScope(

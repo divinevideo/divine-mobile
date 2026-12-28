@@ -44,6 +44,26 @@ void main() {
         expect(classifier.score(_frames('moving')), closeTo(0.002112, 1e-4));
       });
 
+      test('gives the full score to a second that exceeds the limit', () {
+        final strobe = _frames('strobe');
+
+        expect(
+          classifier.score(strobe, above: 0.9),
+          equals(classifier.score(strobe)),
+        );
+      });
+
+      test('stops early at a second that cannot exceed the limit', () {
+        final still = _frames('still');
+
+        // The first network alone rules it out, with the second one's score
+        // taken as the highest it could be.
+        expect(
+          classifier.score(still, above: 0.7),
+          allOf(greaterThan(0.5), lessThanOrEqualTo(0.7)),
+        );
+      });
+
       test('throws for a second of the wrong length', () {
         expect(
           () => classifier.score(_frames('still').sublist(1)),

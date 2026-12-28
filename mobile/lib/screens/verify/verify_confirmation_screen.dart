@@ -45,8 +45,13 @@ class VerifyConfirmationPage extends ConsumerWidget {
         readConfirmationAccess: readAccess,
         checkConfirmationAccess: checkAccess,
       ),
-      child: VerifyConfirmationView(
-        storeBillingAvailable: storeBillingAvailable,
+      child: BlocListener<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
+        // A restore or recheck can change access without completing checkout.
+        listenWhen: (previous, current) => previous.access != current.access,
+        listener: (_, _) => ref.invalidate(ownConfirmationAccessProvider),
+        child: VerifyConfirmationView(
+          storeBillingAvailable: storeBillingAvailable,
+        ),
       ),
     );
   }
@@ -146,8 +151,8 @@ class _Pitch extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const DivineIcon(
-          icon: DivineIconName.checkCircle,
-          color: VineTheme.accentOrange,
+          icon: DivineIconName.sealCheckFill,
+          color: VineTheme.vineGreen,
           size: 48,
         ),
         const SizedBox(height: 12),
@@ -173,7 +178,23 @@ class _Pitch extends StatelessWidget {
           children: [
             const DivineIcon(
               icon: DivineIconName.check,
-              color: VineTheme.accentOrange,
+              color: VineTheme.vineGreen,
+            ),
+            Expanded(
+              child: Text(
+                l10n.verifyConfirmationIncludedCheckmark,
+                style: textTheme.bodyLarge,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          spacing: 12,
+          children: [
+            const DivineIcon(
+              icon: DivineIconName.check,
+              color: VineTheme.vineGreen,
             ),
             Expanded(
               child: Text(

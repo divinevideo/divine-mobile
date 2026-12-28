@@ -12,6 +12,7 @@ import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_cap
 import 'package:openvine/widgets/video_metadata/video_metadata_flashing_notice.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_recovery_notice.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_render_failure_banner.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_episode_strip.dart';
 
@@ -71,8 +72,8 @@ class _CaptureStackView extends ConsumerWidget {
     return BlocListener<VideoSeriesPartsCubit, VideoSeriesPartsState>(
       listenWhen: (previous, current) =>
           previous.activeIndex != current.activeIndex,
-      // The form's text fields keep focus across tabs otherwise, and the
-      // keyboard would cover the part the user just switched to.
+      // The form's text fields keep focus across episodes otherwise, and the
+      // keyboard would cover the one the user just opened.
       listener: (_, _) => FocusManager.instance.primaryFocus?.unfocus(),
       child: Scaffold(
         backgroundColor: context.vineColors.surfaceContainerHigh,
@@ -105,6 +106,9 @@ class _CaptureStackView extends ConsumerWidget {
             const VideoMetadataFlashingNotice(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
             ),
+            const VideoMetadataRecoveryNotice(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+            ),
             VideoMetadataFormFields(
               enableIdeas: true,
               seriesPartIndex: plan.openIndex(activeIndex),
@@ -129,9 +133,7 @@ class _IncompleteSeriesRender extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            DivineInfoCard(
-              tone: .error,
-              icon: .warning,
+            VideoMetadataRenderFailureNotice(
               message: context.l10n.videoMetadataGenerationFailed,
             ),
             const SizedBox(height: 16),

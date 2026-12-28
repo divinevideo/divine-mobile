@@ -30,7 +30,10 @@ class BuildConfiguration {
       case FeatureFlag.debugTools:
         return const bool.fromEnvironment('FF_DEBUG_TOOLS');
       case FeatureFlag.blueskyPublishing:
-        return const bool.fromEnvironment('FF_BLUESKY_PUBLISHING');
+        return const bool.fromEnvironment(
+          'FF_BLUESKY_PUBLISHING',
+          defaultValue: true,
+        );
       case FeatureFlag.integratedApps:
         return const bool.fromEnvironment('FF_INTEGRATED_APPS');
       case FeatureFlag.accountSwitching:

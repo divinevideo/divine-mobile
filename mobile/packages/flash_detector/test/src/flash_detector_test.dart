@@ -60,10 +60,12 @@ class _FakeClassifier implements FlashClassifier {
 
   final double Function(List<Uint8List> frames) scoreOf;
   final seconds = <List<Uint8List>>[];
+  final limits = <double>[];
 
   @override
-  double score(List<Uint8List> frames) {
+  double score(List<Uint8List> frames, {double above = 0}) {
     seconds.add(frames);
+    limits.add(above);
     return scoreOf(frames);
   }
 }
@@ -683,6 +685,13 @@ void main() {
           ).result.flaggedAt,
           const Duration(microseconds: 1400000),
         );
+      });
+
+      test('tells the classifier the score each second needs', () {
+        final classifier = _FakeClassifier((_) => 0);
+        _classified(classifier, frameCount: 120, maxClassifications: 3);
+
+        expect(classifier.limits, equals([0.5, 0.5, 0.7]));
       });
 
       test('asks no more than maxClassifications times', () {

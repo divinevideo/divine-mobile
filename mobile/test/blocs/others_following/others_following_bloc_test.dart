@@ -250,6 +250,140 @@ void main() {
       );
 
       blocTest<OthersFollowingBloc, OthersFollowingState>(
+        'fails without showing an empty cached list that could not be '
+        'refreshed',
+        setUp: () {
+          when(
+            () => mockFollowRepository.watchOthersFollowingCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer((_) async* {
+            yield const CacheResult.cached(
+              FollowingSnapshot(pubkeys: [], count: 0),
+            );
+            throw const IncompleteFollowingLookupException();
+          });
+        },
+        build: createBloc,
+        act: (bloc) =>
+            bloc.add(OthersFollowingListLoadRequested(validPubkey('target'))),
+        expect: () => [
+          for (final (status, isRefreshing) in [
+            (OthersFollowingStatus.initial, false),
+            (OthersFollowingStatus.initial, true),
+            (OthersFollowingStatus.failure, false),
+          ])
+            isA<OthersFollowingState>()
+                .having((state) => state.status, 'status', status)
+                .having(
+                  (state) => state.isRefreshing,
+                  'isRefreshing',
+                  isRefreshing,
+                ),
+        ],
+        errors: () => [isA<IncompleteFollowingLookupException>()],
+      );
+
+      blocTest<OthersFollowingBloc, OthersFollowingState>(
+        'shows an empty cached list that needs no refresh',
+        setUp: () {
+          when(
+            () => mockFollowRepository.watchOthersFollowingCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer(
+            (_) => Stream.value(
+              const CacheResult.cached(
+                FollowingSnapshot(pubkeys: [], count: 0),
+              ),
+            ),
+          );
+        },
+        build: createBloc,
+        act: (bloc) =>
+            bloc.add(OthersFollowingListLoadRequested(validPubkey('target'))),
+        verify: (bloc) {
+          expect(bloc.state.status, OthersFollowingStatus.success);
+          expect(bloc.state.isRefreshing, isFalse);
+        },
+      );
+
+      blocTest<OthersFollowingBloc, OthersFollowingState>(
+        'keeps a cached list whose members are all blocked when it could not '
+        'be refreshed',
+        setUp: () {
+          when(
+            () => mockBlocklistRepository.isBlocked(validPubkey('blocked')),
+          ).thenReturn(true);
+          when(
+            () => mockFollowRepository.watchOthersFollowingCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer((_) async* {
+            yield CacheResult.cached(
+              FollowingSnapshot(pubkeys: [validPubkey('blocked')], count: 1),
+            );
+            throw const IncompleteFollowingLookupException();
+          });
+        },
+        build: createBloc,
+        act: (bloc) =>
+            bloc.add(OthersFollowingListLoadRequested(validPubkey('target'))),
+        verify: (bloc) {
+          expect(bloc.state.status, OthersFollowingStatus.success);
+          expect(bloc.state.followingPubkeys, isEmpty);
+          expect(bloc.state.isRefreshing, isFalse);
+        },
+        errors: () => [isA<IncompleteFollowingLookupException>()],
+      );
+
+      blocTest<OthersFollowingBloc, OthersFollowingState>(
+        'goes back to loading when a failed load is tried again',
+        setUp: () {
+          var loads = 0;
+          when(
+            () => mockFollowRepository.watchOthersFollowingCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer((_) {
+            loads++;
+            if (loads == 1) {
+              return Stream.error(const IncompleteFollowingLookupException());
+            }
+            return Stream.value(
+              CacheResult.live(
+                FollowingSnapshot(pubkeys: [validPubkey('one')], count: 1),
+              ),
+            );
+          });
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc.add(OthersFollowingListLoadRequested(validPubkey('target')));
+          await pumpEventQueue();
+          bloc.add(OthersFollowingListLoadRequested(validPubkey('target')));
+        },
+        expect: () => [
+          for (final status in [
+            OthersFollowingStatus.initial,
+            OthersFollowingStatus.failure,
+            OthersFollowingStatus.initial,
+            OthersFollowingStatus.success,
+          ])
+            isA<OthersFollowingState>().having(
+              (state) => state.status,
+              'status',
+              status,
+            ),
+        ],
+        errors: () => [isA<IncompleteFollowingLookupException>()],
+      );
+
+      blocTest<OthersFollowingBloc, OthersFollowingState>(
         'stores targetPubkey in state',
         setUp: () {
           when(

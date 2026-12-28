@@ -56,6 +56,33 @@ void main() {
       expect(find.text('Done'), findsOneWidget);
     });
 
+    testWidgets('a local recording offers only Save to Drafts in Classic', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            videoEditorProvider.overrideWith(
+              () => _MockVideoEditorNotifier(
+                VideoEditorProviderState(localOnly: true),
+              ),
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: VideoMetadataClassicBottomBar()),
+          ),
+        ),
+      );
+      expect(
+        find.text(l10n.uploadFailureSheetSaveToDraftsButton),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsIdentifier('post_button'), findsNothing);
+    });
+
     testWidgets('button is disabled when metadata is invalid', (tester) async {
       await tester.pumpWidget(
         ProviderScope(

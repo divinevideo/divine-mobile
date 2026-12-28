@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
+import 'package:openvine/services/ios_background_task_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:uuid/uuid.dart';
 
@@ -16,11 +17,21 @@ typedef NotificationActivitySend = Future<void> Function(
 class NotificationActivitySessionCoordinator {
   NotificationActivitySessionCoordinator({
     required NotificationActivitySend send,
-  }) : _send = send;
+    BackgroundTaskGuard? backgroundTaskGuard,
+    Duration backgroundSendTimeout = defaultBackgroundSendTimeout,
+  }) : _send = send,
+       _backgroundTaskGuard = backgroundTaskGuard,
+       _backgroundSendTimeout = backgroundSendTimeout;
 
   // Server presence expires at 180 seconds. Leave time for a failed refresh
   // to retry without signing another request every minute.
   static const heartbeatInterval = Duration(seconds: 90);
+
+  /// Fallback upper bound on a `background` send attempt so a stalled
+  /// transport releases the iOS background task before OS expiration.
+  static const defaultBackgroundSendTimeout = Duration(seconds: 6);
+
+  static const _backgroundTaskName = 'notification_activity_background';
   static const _retryDelays = [
     Duration(seconds: 5),
     Duration(seconds: 15),
@@ -30,6 +41,8 @@ class NotificationActivitySessionCoordinator {
   static const _maximumSequence = 2147483647;
 
   final NotificationActivitySend _send;
+  final BackgroundTaskGuard? _backgroundTaskGuard;
+  final Duration _backgroundSendTimeout;
   String? _owner;
   String? _sessionId;
   int _sequence = 0;
@@ -47,6 +60,9 @@ class NotificationActivitySessionCoordinator {
   Timer? _retry;
   final Stopwatch _elapsed = clock.stopwatch()..start();
   Duration? _retryAt;
+  BackgroundTaskHandle? _backgroundTask;
+  Future<void>? _acquiringBackgroundTask;
+  int _backgroundTaskEpoch = 0;
 
   bool get _canSend =>
       !_disposed && _ready && (!_foreground || !_heartbeatPaused);
@@ -84,8 +100,14 @@ class NotificationActivitySessionCoordinator {
     _heartbeat?.cancel();
     _heartbeat = null;
     if (foreground) {
+      // App is active in the foreground again; release any held background
+      // execution window immediately rather than waiting for an in-flight
+      // superseded request to finish.
+      _releaseBackgroundTask();
       if (_visit == _maximumSequence) return;
       _visit++;
+    } else {
+      _heartbeatPaused = false;
     }
     if (!_ready) return;
     if (foreground) {
@@ -159,7 +181,76 @@ class NotificationActivitySessionCoordinator {
       visit: _visit,
       state: state,
     );
+    if (state == NotificationActivityState.background &&
+        _sending &&
+        _backgroundTaskGuard != null) {
+      // A prior send is still in flight as the app backgrounds; request OS
+      // background time immediately so iOS does not suspend before the
+      // background update gets its turn.
+      unawaited(_ensureBackgroundTask());
+    }
     unawaited(_drain());
+  }
+
+  Future<void> _ensureBackgroundTask() {
+    final guard = _backgroundTaskGuard;
+    if (guard == null || _disposed) return Future<void>.value();
+    if (_backgroundTask != null) return Future<void>.value();
+    final existing = _acquiringBackgroundTask;
+    if (existing != null) return existing;
+
+    final epoch = _backgroundTaskEpoch;
+    late final Future<void> acquisition;
+    acquisition = _acquireBackgroundTask(guard, epoch).whenComplete(() {
+      if (identical(_acquiringBackgroundTask, acquisition)) {
+        _acquiringBackgroundTask = null;
+      }
+    });
+    _acquiringBackgroundTask = acquisition;
+    return acquisition;
+  }
+
+  Future<void> _acquireBackgroundTask(
+    BackgroundTaskGuard guard,
+    int epoch,
+  ) async {
+    try {
+      final handle = await guard.begin(_backgroundTaskName);
+      if (handle == null) return;
+      if (_disposed || epoch != _backgroundTaskEpoch) {
+        await _endBackgroundTaskHandle(handle);
+        return;
+      }
+      _backgroundTask = handle;
+    } on Object catch (error) {
+      Log.warning(
+        'Failed to begin background task for notification activity: $error',
+        name: 'NotificationActivity',
+        category: LogCategory.system,
+      );
+    }
+  }
+
+  void _releaseBackgroundTask() {
+    _backgroundTaskEpoch++;
+    _acquiringBackgroundTask = null;
+    final handle = _backgroundTask;
+    _backgroundTask = null;
+    if (handle != null) {
+      unawaited(_endBackgroundTaskHandle(handle));
+    }
+  }
+
+  Future<void> _endBackgroundTaskHandle(BackgroundTaskHandle handle) async {
+    try {
+      await handle.end();
+    } on Object catch (error) {
+      Log.warning(
+        'Failed to end background task for notification activity: $error',
+        name: 'NotificationActivity',
+        category: LogCategory.system,
+      );
+    }
   }
 
   Future<void> _drain() async {
@@ -172,14 +263,41 @@ class NotificationActivitySessionCoordinator {
         final update = _pending;
         final owner = _owner;
         if (update == null || owner == null) return;
+        final isBackground =
+            update.state == NotificationActivityState.background;
+        var attemptTimedOut = false;
         bool isPendingUpdate() =>
             !_disposed &&
             _ready &&
             owner == _owner &&
             identical(update, _pending);
-        bool isCurrent() => _canSend && isPendingUpdate();
+        bool isCurrent() => !attemptTimedOut && _canSend && isPendingUpdate();
+
+        if (isBackground) {
+          if (_backgroundTaskGuard != null) {
+            await _ensureBackgroundTask();
+            if (!isCurrent()) continue;
+          }
+        } else {
+          _releaseBackgroundTask();
+        }
+
         try {
-          await _send(owner, update, isCurrent);
+          final sendFuture = _send(owner, update, isCurrent);
+          if (isBackground) {
+            await sendFuture.timeout(
+              _backgroundSendTimeout,
+              onTimeout: () {
+                attemptTimedOut = true;
+                throw TimeoutException(
+                  'Background notification activity timed out',
+                  _backgroundSendTimeout,
+                );
+              },
+            );
+          } else {
+            await sendFuture;
+          }
           if (isCurrent()) {
             _pending = null;
             _retryCount = 0;
@@ -224,6 +342,7 @@ class NotificationActivitySessionCoordinator {
       }
     } finally {
       _sending = false;
+      _releaseBackgroundTask();
     }
   }
 
@@ -256,5 +375,6 @@ class NotificationActivitySessionCoordinator {
     _disposed = true;
     _pending = null;
     _stopTimers();
+    _releaseBackgroundTask();
   }
 }

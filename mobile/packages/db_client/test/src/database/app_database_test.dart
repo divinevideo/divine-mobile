@@ -1908,6 +1908,35 @@ void main() {
       });
     });
 
+    group('declared indexes', () {
+      test('a new install has every index its tables declare', () async {
+        final declared = <String>{
+          for (final table in database.allTables) ..._declaredIndexes(table),
+        };
+        expect(declared, contains('idx_dm_conversation_created'));
+
+        final present = await database
+            .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")
+            .map((row) => row.read<String>('name'))
+            .get();
+
+        expect(declared.difference(present.toSet()), isEmpty);
+      });
+
+      test("reads one chat's messages without scanning the others", () async {
+        final plan = await database
+            .customSelect(
+              'EXPLAIN QUERY PLAN SELECT * FROM direct_messages '
+              "WHERE conversation_id = 'chat' ORDER BY created_at DESC",
+            )
+            .map((row) => row.read<String>('detail'))
+            .get();
+
+        expect(plan.join(), contains('USING INDEX idx_dm_conversation'));
+        expect(plan.join(), isNot(contains('SCAN')));
+      });
+    });
+
     group('schema repair', () {
       test('recreating a missing direct_messages table leaves the gift-wrap '
           'index unique per account', () async {
@@ -2811,4 +2840,17 @@ const _v1NormalizationRepairIndexes = <String>[
 Future<Set<String>> _columnNames(AppDatabase db, String table) async {
   final rows = await db.customSelect('PRAGMA table_info($table)').get();
   return rows.map((row) => row.read<String>('name')).toSet();
+}
+
+/// The names in a table's `indexes` getter, which Drift does not expose on
+/// its table type because it never reads it.
+Iterable<String> _declaredIndexes(TableInfo<Table, Object?> table) {
+  try {
+    final indexes = (table as dynamic).indexes as List<Index>;
+    return indexes.map((index) => index.entityName);
+    // A table without the getter declares none; there is no type to ask.
+    // ignore: avoid_catching_errors
+  } on NoSuchMethodError {
+    return const [];
+  }
 }

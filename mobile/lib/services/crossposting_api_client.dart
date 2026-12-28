@@ -8,6 +8,7 @@ import 'package:equatable/equatable.dart';
 import 'package:http/http.dart' as http;
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/models/crosspost_models.dart';
+import 'package:openvine/models/tiktok_review.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 
 export 'package:openvine/models/crosspost_models.dart';
@@ -67,14 +68,17 @@ enum CrosspostingPlatform {
     }
     return null;
   }
-
-  /// Whether this build offers the platform at all.
-  ///
-  /// X's OAuth connect has never completed end to end while the service still
-  /// reports it enabled, so offering it would dead-end the user. Remove this
-  /// exclusion once the server-side X OAuth fix lands (#9455).
-  bool get isVisibleInApp => this != CrosspostingPlatform.x;
 }
+
+enum YouTubeAudience { private, unlisted, public }
+
+/// The exact video, connected channel and audience shown to the creator.
+typedef YouTubeConfirmation = ({
+  String eventId,
+  String connectionId,
+  String channelId,
+  YouTubeAudience audience,
+});
 
 /// Connection state of an external platform account.
 enum CrosspostingConnectionStatus {
@@ -137,6 +141,8 @@ class CrosspostingConnection extends Equatable {
     required this.status,
     this.externalAccountId,
     this.externalAccountName,
+    this.updatedAt = 0,
+    this.createdAt = 0,
   });
 
   factory CrosspostingConnection.fromJson(
@@ -149,6 +155,14 @@ class CrosspostingConnection extends Equatable {
       status: CrosspostingConnectionStatus.fromWireName(
         _optionalJsonField<String>(json, 'status'),
       ),
+      updatedAt: switch (json['updatedAt']) {
+        final int time => time,
+        _ => 0,
+      },
+      createdAt: switch (json['createdAt']) {
+        final int time => time,
+        _ => 0,
+      },
       externalAccountId: _optionalJsonField<String>(json, 'externalAccountId'),
       externalAccountName: _optionalJsonField<String>(
         json,
@@ -162,6 +176,8 @@ class CrosspostingConnection extends Equatable {
   final CrosspostingConnectionStatus status;
   final String? externalAccountId;
   final String? externalAccountName;
+  final int updatedAt;
+  final int createdAt;
 
   /// Whether the service currently considers this link usable for publishing.
   bool get isConnected => status == CrosspostingConnectionStatus.connected;
@@ -173,6 +189,8 @@ class CrosspostingConnection extends Equatable {
     status,
     externalAccountId,
     externalAccountName,
+    updatedAt,
+    createdAt,
   ];
 }
 
@@ -344,8 +362,8 @@ class CrosspostingApiClient {
 
   /// Fetches the platforms the service supports.
   ///
-  /// Only entries with `enabled: true` are candidates for display; the
-  /// caller filters. Unknown platform names are skipped.
+  /// Settings shows unavailable platforms too. Only enabled platforms can
+  /// receive a post. Unknown platform names are skipped.
   ///
   /// Throws [CrosspostingApiException] on failure.
   Future<List<CrosspostingPlatformInfo>> getPlatforms() async {
@@ -492,6 +510,22 @@ class CrosspostingApiClient {
     );
   }
 
+  /// Sign the two reads sequentially for remote signers.
+  Future<TikTokReview> reviewTikTok(String eventId, String connectionId) async {
+    final account = await _get('/connections/tiktok/creator-info');
+    final preview = await _get(
+      '/videos/${Uri.encodeComponent(eventId)}/tiktok-preview',
+    );
+    try {
+      return TikTokReview.parse(eventId, connectionId, account, preview);
+    } on FormatException {
+      throw const CrosspostingApiException(
+        'Review the current video and account again',
+        code: 'not_eligible',
+      );
+    }
+  }
+
   /// Triggers crossposts of the video [eventId] to [platforms].
   ///
   /// Idempotent server-side: repeat calls return the existing jobs rather
@@ -503,12 +537,41 @@ class CrosspostingApiClient {
   Future<List<CrosspostJob>> createCrossposts({
     required String eventId,
     required List<String> platforms,
+    TikTokConfirmation? confirmation,
+    YouTubeConfirmation? youtube,
     bool allowUserInteraction = true,
   }) async {
+    if (platforms.contains('youtube') != (youtube != null) ||
+        (youtube != null &&
+            (youtube.eventId != eventId ||
+                youtube.connectionId.trim().isEmpty ||
+                youtube.channelId.trim().isEmpty))) {
+      throw const CrosspostingApiException(
+        'Confirm the YouTube channel before sharing',
+        code: 'youtube_channel_changed',
+      );
+    }
+    if (platforms.contains('tiktok') != (confirmation != null) ||
+        (confirmation != null && confirmation.eventId != eventId)) {
+      throw const CrosspostingApiException(
+        'Review TikTok before sharing',
+        code: 'not_eligible',
+      );
+    }
     final json = await _send(
       'POST',
       '/videos/${Uri.encodeComponent(eventId)}/crossposts',
-      body: {'platforms': platforms},
+      body: {
+        'platforms': platforms,
+        if (youtube != null) ...{
+          'youtubeChannel': {
+            'connectionId': youtube.connectionId,
+            'channelId': youtube.channelId,
+          },
+          'youtubePrivacyStatus': youtube.audience.name,
+        },
+        if (confirmation != null) 'tiktokPostOptions': confirmation.options,
+      },
       allowEmpty: false,
       allowUserInteraction: allowUserInteraction,
     );

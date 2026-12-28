@@ -9,6 +9,7 @@ import 'package:openvine/services/effective_content_labels.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
+import 'package:openvine/services/proof_verdict_gate.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -17,7 +18,9 @@ import 'package:videos_repository/videos_repository.dart';
 ///
 /// Every service is read when the policy judges a video, so a changed setting
 /// applies to the next one. [brokenVideoTracker] answers null until the marks
-/// have loaded, and [viewerPubkey] while signed out.
+/// have loaded, and [viewerPubkey] while signed out. A relay copy is judged by
+/// the verdict [proofVerdicts] learned for another copy; the policy asks for
+/// none, as it also judges videos outside the public feeds.
 VideoVisibilityPolicy createVideoVisibilityPolicy({
   required ContentBlocklistRepository blocklistRepository,
   required ContentFilterService contentFilterService,
@@ -27,6 +30,7 @@ VideoVisibilityPolicy createVideoVisibilityPolicy({
   required FeedAspectRatioPreferenceService feedAspectRatioPreferenceService,
   required BrokenVideoTracker? Function() brokenVideoTracker,
   required String? Function() viewerPubkey,
+  ProofVerdictGate? proofVerdicts,
 }) {
   final decideLabels = createContentFilterDecision(
     contentFilterService,
@@ -49,7 +53,7 @@ VideoVisibilityPolicy createVideoVisibilityPolicy({
         brokenVideoTracker()?.isVideoBroken(videoId) ?? false,
     isSourceHidden: (video) =>
         VideoSourceVisibilityPolicy.isHiddenBySourcePreferences(
-          video,
+          proofVerdicts?.withKnownVerdict(video) ?? video,
           divineHostedOnly: divineHostFilterService.showDivineHostedOnly,
           verifiedOnly: provenanceFilterService.showVerifiedOnly,
           viewerPubkey: viewerPubkey(),

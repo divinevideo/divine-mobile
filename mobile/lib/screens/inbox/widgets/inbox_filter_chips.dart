@@ -90,15 +90,17 @@ class _FilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     // onPressed stays non-null on the selected chip so it keeps the enabled
     // visual style; the parent ignores redundant selections.
-    return Semantics(
-      selected: selected,
-      child: DivineButton(
-        label: label,
-        type: selected
-            ? DivineButtonType.secondary
-            : DivineButtonType.ghostSecondary,
-        size: DivineButtonSize.tiny,
-        onPressed: onTap,
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        child: DivineButton(
+          label: label,
+          type: selected
+              ? DivineButtonType.secondary
+              : DivineButtonType.ghostSecondary,
+          size: DivineButtonSize.tiny,
+          onPressed: onTap,
+        ),
       ),
     );
   }

@@ -326,6 +326,7 @@ class _DivineVideoMetricsTrackerState
       final playbackDuration = duration > Duration.zero
           ? duration
           : _lastKnownDuration;
+      if (isOtherClip) _recordSeen(widget.video, playbackDuration);
       _recordWarmup(widget.video, _cumulativeLoops(playbackDuration));
       _recordProductPlayback(
         widget.video,
@@ -340,6 +341,9 @@ class _DivineVideoMetricsTrackerState
       // A pause/error may follow buffering, when watch time is already closed
       // but the loop position and reporting timer are still retained.
       _closePlayInterval(now);
+      if (isOtherClip && _hasStartedPlayback) {
+        _recordSeen(widget.video, _lastKnownDuration);
+      }
     }
 
     // Count completed loops via position wrap-around. Only meaningful once a

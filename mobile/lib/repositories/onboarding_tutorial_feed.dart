@@ -3,6 +3,7 @@
 
 import 'package:models/models.dart';
 import 'package:openvine/config/official_accounts.dart';
+import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -113,3 +114,28 @@ StarterClassicsFeedMixer createOnboardingStarterFeed({
     tutorialMixer: tutorials,
   );
 }
+
+/// Only Home's adaptive Classics session gets the anniversary list. Nothing
+/// here changes the archive fallback, a grid, or a viewer's selected feed.
+ClassicFeedHighlights createOnboardingHighlights({
+  required VideosRepository Function() videosRepository,
+  required SharedPreferences preferences,
+  required String? viewerPubkey,
+}) => ClassicFeedHighlights(
+  warmupViews: () => ClassicsWarmup.activeViews(preferences, viewerPubkey),
+  load: () async {
+    final repository = videosRepository();
+    final picks = await repository.getCuratedListVideos(
+      pubkey: kHqPubkeyHex,
+      dTag: anniversaryListDTag,
+    );
+    final allowed = await repository.applyHomeFeedPreferences(picks);
+    return allowed
+        .where(
+          (v) =>
+              v.pubkey != onboardingTutorialAuthor &&
+              v.isSupportedOnCurrentPlatform,
+        )
+        .toList();
+  },
+);

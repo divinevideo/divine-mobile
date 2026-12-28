@@ -221,9 +221,10 @@ void main() {
     // any messages showed the generic orange placeholder, because this card
     // renders its own avatar rather than the one the tile and header use.
     group('moderation identity', () {
-      Finder wordmarkFinder() => find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.logo,
-        description: 'bundled Divine wordmark',
+      Finder moderationMarkFinder() => find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+        description: 'bundled Divine mark',
       );
 
       Future<void> pumpFor(
@@ -249,7 +250,7 @@ void main() {
         );
       }
 
-      testWidgets('the current moderation key gets the wordmark', (
+      testWidgets('the current moderation key gets the mark', (
         tester,
       ) async {
         await pumpFor(
@@ -258,7 +259,7 @@ void main() {
           moderation: moderationPresentationOf(kModerationPubkeyHex),
         );
 
-        expect(wordmarkFinder(), findsOneWidget);
+        expect(moderationMarkFinder(), findsOneWidget);
       });
 
       testWidgets('the shipped retired key gets it too', (tester) async {
@@ -269,7 +270,7 @@ void main() {
           moderation: moderationPresentationOf(retired),
         );
 
-        expect(wordmarkFinder(), findsOneWidget);
+        expect(moderationMarkFinder(), findsOneWidget);
       });
 
       testWidgets('an ordinary account keeps the generated placeholder', (
@@ -281,7 +282,7 @@ void main() {
           moderation: ModerationPresentation.ordinary,
         );
 
-        expect(wordmarkFinder(), findsNothing);
+        expect(moderationMarkFinder(), findsNothing);
       });
 
       // Official branding follows recorded custody (#9963), and a withdrawn key
@@ -294,7 +295,7 @@ void main() {
         );
 
         if (custody.canStillSign) {
-          testWidgets('a ${custody.name} key gets no wordmark and no picture', (
+          testWidgets('a ${custody.name} key gets no mark and no picture', (
             tester,
           ) async {
             await pumpFor(
@@ -304,18 +305,18 @@ void main() {
               imageUrl: 'https://example.invalid/looks-official.png',
             );
 
-            expect(wordmarkFinder(), findsNothing);
+            expect(moderationMarkFinder(), findsNothing);
             final avatar = tester.widget<UserAvatar>(find.byType(UserAvatar));
             expect(avatar.imageUrl, isNull);
             expect(avatar.contentOverride, isNull);
           });
         } else {
-          testWidgets('a ${custody.name} key keeps the wordmark', (
+          testWidgets('a ${custody.name} key keeps the mark', (
             tester,
           ) async {
             await pumpFor(tester, key, moderation: presentation);
 
-            expect(wordmarkFinder(), findsOneWidget);
+            expect(moderationMarkFinder(), findsOneWidget);
           });
         }
       }
@@ -366,7 +367,7 @@ void main() {
           const EmptyConversation(
             displayName: 'Weekend trip',
             pubkey: kModerationPubkeyHex,
-            // What a one-to-one with this key gets the wordmark for.
+            // What a one-to-one with this key gets the mark for.
             moderation: ModerationPresentation.official,
             isGroup: true,
           ),
@@ -376,7 +377,8 @@ void main() {
         expect(
           find.byWidgetPredicate(
             (widget) =>
-                widget is DivineIcon && widget.icon == DivineIconName.logo,
+                widget is DivineIcon &&
+                widget.icon == DivineIconName.divineMark,
           ),
           findsNothing,
         );

@@ -26,6 +26,7 @@ import 'package:dm_repository/src/dm_message_size.dart';
 import 'package:dm_repository/src/dm_notify.dart';
 import 'package:dm_repository/src/dm_push_tickets.dart';
 import 'package:dm_repository/src/dm_reactions_repository.dart';
+import 'package:dm_repository/src/dm_read_marker.dart';
 import 'package:dm_repository/src/dm_read_state_writer.dart';
 import 'package:dm_repository/src/dm_removal_policy.dart';
 import 'package:dm_repository/src/dm_repository_reportable_sites.dart';
@@ -1024,9 +1025,14 @@ class DmRepository {
       }
       final rows = <ConversationRow>[];
       if (conversationId == null) {
-        rows.addAll(
-          await _conversationsDao.getAllConversations(ownerPubkey: owner),
-        );
+        // Only a dismissed row has a choice to migrate below.
+        if (migrateLegacy) {
+          rows.addAll(
+            await _conversationsDao.getDismissedConversations(
+              ownerPubkey: owner,
+            ),
+          );
+        }
       } else {
         final row = await _conversationsDao.getConversation(
           conversationId,
@@ -1506,7 +1512,10 @@ class DmRepository {
       _sendBatchIdPattern.hasMatch(value);
 
   static const _readMarkerDTag = 'divine/dm-read/v1';
-  static const _readMarkerPayloadVersion = 1;
+
+  /// Read cursors applied per transaction: enough that a long list tells
+  /// watchers rarely, few enough not to hold up other writes.
+  static const _readCursorBatchSize = 100;
 
   /// The tag every report the app sends to moderation carries.
   static const _reportTypeTag = 'report_type';
@@ -1517,8 +1526,8 @@ class DmRepository {
   /// [_applyQueuedReadCursor] applies an entry as soon as an ingested message
   /// creates or updates the row; the drain's completion flushes every entry,
   /// which covers rows created any other way. Cleared on reset. A kill before
-  /// the row arrives loses the entry; it self-heals on the next read + marker
-  /// publish.
+  /// the row arrives loses the entry, until the conversation is read again or
+  /// a later marker names it; one that is full can leave it out.
   final Map<String, int> _pendingReadCursors = {};
 
   /// A single long-lived decrypt isolate, alive only for the duration of a
@@ -1607,6 +1616,14 @@ class DmRepository {
   /// [_eventLock]. A suspended remote signer must not block account cleanup;
   /// generation checks prevent its late result from entering persistence.
   Future<void>? _giftWrapProcessingLock;
+
+  /// Burst-arriving live kind-1059 gift wraps coalesced for batched dedup so a
+  /// reconnect replay of already-processed wraps runs 2 SQLite `IN` queries
+  /// instead of 2×N sequential single-row lookups.
+  final List<({Event event, _LiveCatchUp? deferWireTo, Completer<void> done})>
+  _pendingLiveGiftWraps = [];
+  bool _liveGiftWrapFlushScheduled = false;
+  static const int _liveGiftWrapBatchMax = 64;
 
   /// Rooms holding a reply to a message [_roomsAwaitingOwner] does not have
   /// yet, by that message's id. Such a reply is filed as a room because its
@@ -1912,6 +1929,7 @@ class DmRepository {
     _disposed = true;
     _notifyRowsMayExist = true;
     _eventLock = null;
+    _clearPendingLiveGiftWraps();
     unawaited(_drainRelayReadySubscription?.cancel());
     _drainRelayReadySubscription = null;
     _resetRecoveryRefusalConfirmationState();
@@ -2693,19 +2711,22 @@ class DmRepository {
       limit: limit,
     );
     if (onlyRelay == null) {
-      final result = await _nostrClient.queryEventsDetailed(
-        [filter],
-        subscriptionId: attemptId,
-        useCache: false,
-        tempRelays: tempRelays,
-        requireAllRelaysSettled: true,
-        // A relay that refuses for good (`restricted`, `blocked`, ...) beside
-        // relays that answered has said all it will: relay.damus.io refuses
-        // every DM read once it rejects AUTH. Ambiguous refusals still leave
-        // the page unanswered (#9468).
-        acceptRelayClosedWhenOthersAnswered: true,
-        timeout: DmHistoryDrainConfig.pageReadCap,
-        silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+      final result = await runWithNostrQueryPriority(
+        QueryPriority.low,
+        () => _nostrClient.queryEventsDetailed(
+          [filter],
+          subscriptionId: attemptId,
+          useCache: false,
+          tempRelays: tempRelays,
+          requireAllRelaysSettled: true,
+          // A relay that refuses for good (`restricted`, `blocked`, ...) beside
+          // relays that answered has said all it will: relay.damus.io refuses
+          // every DM read once it rejects AUTH. Ambiguous refusals still leave
+          // the page unanswered (#9468).
+          acceptRelayClosedWhenOthersAnswered: true,
+          timeout: DmHistoryDrainConfig.pageReadCap,
+          silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+        ),
       );
       return (
         events: result.events,
@@ -2719,15 +2740,18 @@ class DmRepository {
     // The debt walk and the re-query below the window keep the pool's
     // judgement of whether the relay may have stopped at its limit: a settled
     // page can still be incomplete.
-    final result = await _nostrClient.readEvents(
-      [filter],
-      subscriptionId: attemptId,
-      useCache: false,
-      tempRelays: [onlyRelay],
-      relayTypes: const [RelayType.temp],
-      requireAllRelaysSettled: true,
-      timeout: DmHistoryDrainConfig.pageReadCap,
-      silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+    final result = await runWithNostrQueryPriority(
+      QueryPriority.low,
+      () => _nostrClient.readEvents(
+        [filter],
+        subscriptionId: attemptId,
+        useCache: false,
+        tempRelays: [onlyRelay],
+        relayTypes: const [RelayType.temp],
+        requireAllRelaysSettled: true,
+        timeout: DmHistoryDrainConfig.pageReadCap,
+        silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+      ),
     );
     return (
       events: result.events,
@@ -3143,14 +3167,19 @@ class DmRepository {
       for (var page = 0; page < DmHistoryDrainConfig.maxPages; page++) {
         if (_ingestSessionEnded(pubkey, generation)) return false;
         final pageKey = pageKeyBase + page;
-        final result = await _nostrClient.readEvents(
-          [filterFor(cursor)],
-          subscriptionId: dmReadAttemptSubscriptionId(subscriptionIdFor(page)),
-          useCache: false,
-          tempRelays: tempRelays,
-          requireAllRelaysSettled: true,
-          timeout: DmHistoryDrainConfig.pageReadCap,
-          silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+        final result = await runWithNostrQueryPriority(
+          QueryPriority.low,
+          () => _nostrClient.readEvents(
+            [filterFor(cursor)],
+            subscriptionId: dmReadAttemptSubscriptionId(
+              subscriptionIdFor(page),
+            ),
+            useCache: false,
+            tempRelays: tempRelays,
+            requireAllRelaysSettled: true,
+            timeout: DmHistoryDrainConfig.pageReadCap,
+            silentRelayTimeout: DmHistoryDrainConfig.pageSilenceBound,
+          ),
         );
         final events = result.events;
         final ambiguousRefusals = <String>{
@@ -4156,6 +4185,7 @@ class DmRepository {
     // so its post-await continuation bails instead of re-opening the
     // subscription (or completing a publish) after the stop. See #4974.
     _resetGeneration++;
+    _clearPendingLiveGiftWraps();
     _endSessionReads();
     // Keep the persisted cursor and pending in-memory cursors for a restart.
     _resetReadMarkerFlush();
@@ -4241,7 +4271,11 @@ class DmRepository {
   Future<void> _handleLiveEvent(_LiveCatchUp catchUp, Event event) {
     final hold = catchUp.holdsStamps;
     catchUp.arrived();
-    if (!hold) return _handleIncomingEvent(event);
+    if (!hold) {
+      return event.kind == EventKind.giftWrap
+          ? _enqueueLiveGiftWrap(event)
+          : _handleIncomingEvent(event);
+    }
     return _handleHeld(catchUp, event);
   }
 
@@ -4249,10 +4283,142 @@ class DmRepository {
   /// held stamps if this was the last held-back event still being handled.
   Future<void> _handleHeld(_LiveCatchUp catchUp, Event event) {
     catchUp.beginHandling();
-    return _handleIncomingEvent(event, deferWireTo: catchUp).whenComplete(() {
+    final future = event.kind == EventKind.giftWrap
+        ? _enqueueLiveGiftWrap(event, deferWireTo: catchUp)
+        : _handleIncomingEvent(event, deferWireTo: catchUp);
+    return future.whenComplete(() {
       catchUp.endHandling();
       _maybeCommitCatchUp(catchUp);
     });
+  }
+
+  void _clearPendingLiveGiftWraps() {
+    _liveGiftWrapFlushScheduled = false;
+    if (_pendingLiveGiftWraps.isEmpty) return;
+    final dropped = List.of(_pendingLiveGiftWraps);
+    _pendingLiveGiftWraps.clear();
+    for (final item in dropped) {
+      if (!item.done.isCompleted) item.done.complete();
+    }
+  }
+
+  Future<void> _enqueueLiveGiftWrap(
+    Event event, {
+    _LiveCatchUp? deferWireTo,
+  }) {
+    final done = Completer<void>();
+    _pendingLiveGiftWraps.add((
+      event: event,
+      deferWireTo: deferWireTo,
+      done: done,
+    ));
+    if (!_liveGiftWrapFlushScheduled) {
+      _liveGiftWrapFlushScheduled = true;
+      scheduleMicrotask(_flushPendingLiveGiftWraps);
+    }
+    return done.future;
+  }
+
+  void _flushPendingLiveGiftWraps() {
+    _liveGiftWrapFlushScheduled = false;
+    if (_pendingLiveGiftWraps.isEmpty) return;
+    final gen = _resetGeneration;
+    final ownerPubkey = _userPubkey;
+    unawaited(
+      _withGiftWrapProcessingLock(() async {
+        while (_pendingLiveGiftWraps.isNotEmpty) {
+          if (_disposed ||
+              _resetGeneration != gen ||
+              _userPubkey != ownerPubkey ||
+              ownerPubkey.isEmpty) {
+            // Reset and stop already cleared the outgoing session. Anything
+            // queued now belongs to a newer listener waiting for this lock.
+            return;
+          }
+          final count = _pendingLiveGiftWraps.length < _liveGiftWrapBatchMax
+              ? _pendingLiveGiftWraps.length
+              : _liveGiftWrapBatchMax;
+          final batch = _pendingLiveGiftWraps.sublist(0, count);
+          _pendingLiveGiftWraps.removeRange(0, count);
+          try {
+            if (batch.length == 1) {
+              final item = batch.single;
+              await _handleGiftWrapEvent(
+                item.event,
+                deferWireTo: item.deferWireTo,
+              );
+            } else {
+              await _handleLiveGiftWrapBatch(
+                batch,
+                gen: gen,
+                ownerPubkey: ownerPubkey,
+              );
+            }
+          } finally {
+            for (final item in batch) {
+              if (!item.done.isCompleted) item.done.complete();
+            }
+          }
+        }
+      }),
+    );
+  }
+
+  Future<void> _handleLiveGiftWrapBatch(
+    List<({Event event, _LiveCatchUp? deferWireTo, Completer<void> done})>
+    batch, {
+    required int gen,
+    required String ownerPubkey,
+  }) async {
+    final ids = {for (final item in batch) item.event.id};
+    Set<String> alreadyProcessed;
+    try {
+      alreadyProcessed = await _alreadyProcessedBatch(
+        ids,
+        ownerPubkey: ownerPubkey,
+      );
+    } on Object catch (error, stackTrace) {
+      // This lookup is an optimization. The single-event path checks both
+      // stores itself and keeps its existing per-message retry handling.
+      Log.warning(
+        'Live DM batch lookup failed, checking each gift wrap separately',
+        category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      alreadyProcessed = const <String>{};
+    }
+    if (_disposed || _resetGeneration != gen || _userPubkey != ownerPubkey) {
+      return;
+    }
+
+    var skipped = 0;
+    for (var i = 0; i < batch.length; i++) {
+      if (_disposed || _resetGeneration != gen || _userPubkey != ownerPubkey) {
+        return;
+      }
+      final item = batch[i];
+      if (alreadyProcessed.contains(item.event.id)) {
+        skipped++;
+        await _recordWireSeen(
+          ownerPubkey,
+          item.event.createdAt,
+          deferTo: item.deferWireTo,
+        );
+        continue;
+      }
+      await _handleGiftWrapEvent(
+        item.event,
+        deferWireTo: item.deferWireTo,
+      );
+      await _maybeYieldDuringDrain(i);
+    }
+    if (skipped > 0 && _historyDrain == null) {
+      Log.debug(
+        'Skipping $skipped already-processed gift wrap(s) in live batch',
+        category: LogCategory.system,
+      );
+    }
   }
 
   /// Drops [catchUp]'s held stamps with its subscription, which ended before
@@ -6884,60 +7050,75 @@ class DmRepository {
               alsoAsked: [...lookupRelays, ?advertisedRelay],
               lookup: isRecipient ? 'Recipient' : 'Own',
             );
+      final inboxPriority = isRecipient
+          ? QueryPriority.normal
+          : QueryPriority.low;
       final queryFutures = [
         _observedLeg(
-          () => _nostrClient.queryEventsDetailed(
-            filter,
-            // A counterparty's `found` must come from a relay (#8528).
-            useCache: !requireAuthoritative && !isRecipient,
-            requireAllRelaysSettled:
-                requireAuthoritative || source == _DmRelayListSource.remote,
-            timeout: forHistory
-                ? DmHistoryDrainConfig.pageReadCap
-                : requireAuthoritative
-                ? _ownDmInboxAuthoritativeTimeout
-                : _dmInboxQueryTimeout,
-            silentRelayTimeout: forHistory
-                ? DmHistoryDrainConfig.pageSilenceBound
-                : null,
-          ),
-        ),
-        if (lookupRelays.isNotEmpty)
-          _observedLeg(
+          () => runWithNostrQueryPriority(
+            inboxPriority,
             () => _nostrClient.queryEventsDetailed(
               filter,
-              useCache: false,
-              tempRelays: lookupRelays,
-              relayTypes: const [RelayType.temp],
-              requireAllRelaysSettled: true,
-              timeout: _dmInboxDiscoveryQueryTimeout,
-            ),
-          ),
-        if (listedLeg.isNotEmpty)
-          _observedLeg(
-            () => _nostrClient.queryEventsDetailed(
-              filter,
-              useCache: false,
-              tempRelays: listedLeg,
-              relayTypes: const [RelayType.temp],
-              requireAllRelaysSettled: true,
+              // A counterparty's `found` must come from a relay (#8528).
+              useCache: !requireAuthoritative && !isRecipient,
+              requireAllRelaysSettled:
+                  requireAuthoritative || source == _DmRelayListSource.remote,
               timeout: forHistory
                   ? DmHistoryDrainConfig.pageReadCap
-                  : _ownDmInboxAuthoritativeTimeout,
+                  : requireAuthoritative
+                  ? _ownDmInboxAuthoritativeTimeout
+                  : _dmInboxQueryTimeout,
               silentRelayTimeout: forHistory
                   ? DmHistoryDrainConfig.pageSilenceBound
                   : null,
             ),
           ),
+        ),
+        if (lookupRelays.isNotEmpty)
+          _observedLeg(
+            () => runWithNostrQueryPriority(
+              inboxPriority,
+              () => _nostrClient.queryEventsDetailed(
+                filter,
+                useCache: false,
+                tempRelays: lookupRelays,
+                relayTypes: const [RelayType.temp],
+                requireAllRelaysSettled: true,
+                timeout: _dmInboxDiscoveryQueryTimeout,
+              ),
+            ),
+          ),
+        if (listedLeg.isNotEmpty)
+          _observedLeg(
+            () => runWithNostrQueryPriority(
+              inboxPriority,
+              () => _nostrClient.queryEventsDetailed(
+                filter,
+                useCache: false,
+                tempRelays: listedLeg,
+                relayTypes: const [RelayType.temp],
+                requireAllRelaysSettled: true,
+                timeout: forHistory
+                    ? DmHistoryDrainConfig.pageReadCap
+                    : _ownDmInboxAuthoritativeTimeout,
+                silentRelayTimeout: forHistory
+                    ? DmHistoryDrainConfig.pageSilenceBound
+                    : null,
+              ),
+            ),
+          ),
         if (advertisedRelay != null)
           _observedLeg(
-            () => _nostrClient.queryEventsDetailed(
-              filter,
-              useCache: false,
-              tempRelays: [advertisedRelay],
-              relayTypes: const [RelayType.temp],
-              requireAllRelaysSettled: true,
-              timeout: _ownDmInboxAuthoritativeTimeout,
+            () => runWithNostrQueryPriority(
+              inboxPriority,
+              () => _nostrClient.queryEventsDetailed(
+                filter,
+                useCache: false,
+                tempRelays: [advertisedRelay],
+                relayTypes: const [RelayType.temp],
+                requireAllRelaysSettled: true,
+                timeout: _ownDmInboxAuthoritativeTimeout,
+              ),
             ),
           ),
       ];
@@ -9766,9 +9947,9 @@ class DmRepository {
               // Without this the queue-recovery row drops its tags and the
               // sender loses the shared-video reference locally. This
               // intentionally also persists the rumor's leading recipient
-              // `p` tag — matching the receive path (L1121), not the
-              // happy-path 1:1 send which stores only its own rumorTags;
-              // harmless since only the `q` tag is read back.
+              // `p` tag, matching the receive path, not the happy-path 1:1
+              // send which stores only its own rumorTags. The `p` tags are
+              // read back as the message's room ([_deletionWrapRecipients]).
               tagsJson: rumor.tags.isEmpty ? null : jsonEncode(rumor.tags),
               subject: dmSubjectOfTags(rumor.tags),
               ownerPubkey: owner,
@@ -12607,10 +12788,7 @@ class DmRepository {
       return;
     }
 
-    final recipients = await _deletionWrapRecipients(
-      row.conversationId,
-      rumorId: rumorId,
-    );
+    final recipients = await _deletionWrapRecipients(row);
     if (recipients.isEmpty) {
       throw ArgumentError.value(
         rumorId,
@@ -12719,26 +12897,27 @@ class DmRepository {
     await _refreshConversationPreview(conversationId);
   }
 
-  /// Every other participant of [conversationId] — the gift-wrap recipients
-  /// for a deletion. In a note to yourself, or for a withheld 1:1 message
+  /// Everyone else [message] was sent to: the gift-wrap recipients for its
+  /// deletion. In a note to yourself, or for a withheld 1:1 message
   /// whose recipient wrap was never published (#8353), that is the sender so
   /// the deletion reaches only the sender's other devices and never leaks a
   /// kind 5 to a peer who never received the message.
   ///
-  /// Resolved from the conversation's participant set rather than the
-  /// message's own author, which for an own message is this user.
-  Future<List<String>> _deletionWrapRecipients(
-    String conversationId, {
-    required String rumorId,
-  }) async {
-    final outgoing = await _outgoingDmsDao?.getById(rumorId);
+  /// That is the conversation's participants, plus the rest of the room the
+  /// message's `p` tags name when that room contains them all: a one-to-one
+  /// an old startup pass folded a group into has lost the other members
+  /// (#8427). Tags that leave a participant out are not the room, and a
+  /// one-to-one send must never `p`-tag a third person, who would be sent the
+  /// deletion of a message they never received.
+  Future<List<String>> _deletionWrapRecipients(DirectMessageRow message) async {
+    final outgoing = await _outgoingDmsDao?.getById(message.id);
     if (outgoing != null &&
         outgoing.ownerPubkey == _ownerPubkey &&
         outgoing.recipientWrapStatus == OutgoingWrapStatus.withheld) {
       return [_userPubkey];
     }
     final conversation = await _conversationsDao.getConversation(
-      conversationId,
+      message.conversationId,
       ownerPubkey: _ownerPubkey,
     );
     if (conversation == null) return const [];
@@ -12749,8 +12928,23 @@ class DmRepository {
       final others = participants
           .where((p) => !_isSelf(p))
           .toList(growable: false);
-      if (others.isEmpty && participants.isNotEmpty) return [_userPubkey];
-      return others;
+      if (others.isEmpty) {
+        return participants.isEmpty ? const [] : [_userPubkey];
+      }
+      final known = {for (final p in others) p.toLowerCase()};
+      final room = {
+        for (final p in reconstructParticipants(
+          message.tagsJson,
+          message.senderPubkey,
+        ))
+          p.toLowerCase(),
+      };
+      if (!known.every(room.contains)) return others;
+      return [
+        ...others,
+        for (final p in room.difference(known))
+          if (!_isSelf(p) && NostrHexUtils.isValidPubkey(p)) p,
+      ];
     } on Object {
       return const [];
     }
@@ -13043,10 +13237,7 @@ class DmRepository {
       ownerPubkey: owner,
     );
     if (row == null) return DmMessageDeletionOutcome.unavailable;
-    final recipients = await _deletionWrapRecipients(
-      row.conversationId,
-      rumorId: rumorId,
-    );
+    final recipients = await _deletionWrapRecipients(row);
     if (recipients.isEmpty) return DmMessageDeletionOutcome.unavailable;
 
     final storedRumor = row.deletionRumorJson;
@@ -15416,25 +15607,36 @@ class DmRepository {
       if (!lease.isCurrent) return;
       final revision = snapshot?.revision ?? 0;
       if (_syncState != null && revision == 0) return;
-      final readMap = <String, int>{...?snapshot?.cursors};
+      final journal = snapshot?.cursors ?? const <String, int>{};
+      final raised = <String, int>{};
+      final unrecorded = <String, int>{};
+      // Newest conversation first, so the reverse below ends with it.
       for (final convo in conversations) {
         final cursor = convo.lastReadTimestamp;
         if (cursor == null || cursor <= 0) continue;
         final tupleKey = _participantTupleKey(convo.participantPubkeys);
         if (tupleKey == null) continue;
-        final existing = readMap[tupleKey];
-        if (existing == null || cursor > existing) readMap[tupleKey] = cursor;
+        final recorded = journal[tupleKey];
+        if (recorded == null) {
+          unrecorded[tupleKey] = max(cursor, unrecorded[tupleKey] ?? 0);
+        } else if (cursor > recorded) {
+          raised[tupleKey] = max(cursor, raised[tupleKey] ?? 0);
+        }
       }
-      if (readMap.isEmpty) {
+      // What a marker with too many conversations keeps comes last: the ones
+      // read here, then the most recent of the rest.
+      final readMap = <String, int>{
+        ...Map.fromEntries(unrecorded.entries.toList().reversed),
+        for (final entry in journal.entries)
+          entry.key: raised[entry.key] ?? entry.value,
+      };
+      final content = DmReadMarker.encode(readMap);
+      if (content == null) {
         await lease.write(
           () async => _syncState?.acknowledgeReadRevision(owner, revision),
         );
         return;
       }
-      final content = jsonEncode(<String, dynamic>{
-        'v': _readMarkerPayloadVersion,
-        'read': readMap,
-      });
       if (!lease.isCurrent) return;
       final published = await service.publishSelfApplicationMarkerDetailed(
         content: content,
@@ -15495,6 +15697,9 @@ class DmRepository {
   /// messages) is stashed in [_pendingReadCursors], applied by
   /// [_applyQueuedReadCursor] once a message creates its row, and flushed
   /// again when the drain completes.
+  ///
+  /// Finishes for the account it started with even when the session ends
+  /// meanwhile: nothing makes a relay send the marker again.
   Future<void> _reconcileReadMarker(Event rumor) async {
     if (!_hasReadMarkerDTag(rumor)) return;
     // The marker is a self-authored control message: the sender gift-wraps it
@@ -15526,6 +15731,7 @@ class DmRepository {
     // every conversation read for good. Clamp to the local clock, the same way
     // an incoming rumor's own created_at is clamped for ordering. #7343.
     final clock = DmClock.now();
+    final cursors = <String, int>{};
     for (final entry in read.entries) {
       final tupleKey = entry.key;
       final ts = entry.value;
@@ -15534,23 +15740,106 @@ class DmRepository {
       final pubkeys = tupleKey.split(',');
       if (pubkeys.length < 2) continue;
       final conversationId = computeConversationId(pubkeys);
-      final applied = await _applyReadCursorPreservingBoundary(
-        conversationId,
-        cursor,
-        ownerPubkey: _ownerPubkey,
+      cursors[conversationId] = max(cursor, cursors[conversationId] ?? 0);
+    }
+    final owner = _ownerPubkey;
+    if (owner == null) return;
+    final missing = await _applyReadCursors(cursors, ownerPubkey: owner);
+    if (_ownerPubkey != owner) return;
+    for (final entry in missing.entries) {
+      _pendingReadCursors[entry.key] = max(
+        entry.value,
+        _pendingReadCursors[entry.key] ?? 0,
       );
-      if (!applied) {
-        final existing = _pendingReadCursors[conversationId];
-        if (existing == null || cursor > existing) {
-          _pendingReadCursors[conversationId] = cursor;
-        }
-      }
     }
   }
 
+  /// Applies [cursors], keyed by conversation id, and returns those whose
+  /// conversation is not stored yet. Stops early once [isCurrent] is false.
+  ///
+  /// A marker names every conversation read on any device, and each publish
+  /// comes back here, so most of its cursors move nothing. Writing them anyway
+  /// made the inbox reload once per conversation.
+  Future<Map<String, int>> _applyReadCursors(
+    Map<String, int> cursors, {
+    required String ownerPubkey,
+    bool Function()? isCurrent,
+  }) async {
+    final rows = await _conversationsDao.getConversationsByIds(
+      cursors.keys,
+      ownerPubkey: ownerPubkey,
+    );
+    // A message can have arrived in the second a chat was read. Where the read
+    // state says it was not among those read, the chat is not done.
+    final knownAtCursor = {
+      for (final row in rows.values)
+        row.id: ?_knownAtReadCursor(row, ownerPubkey),
+    };
+    final arrivedAtCursor = knownAtCursor.isEmpty
+        ? const <String, Set<String>>{}
+        : await _conversationsDao.getIncomingMessageIdsAtReadCursors(
+            knownAtCursor.keys,
+            ownerPubkey: ownerPubkey,
+          );
+    bool isDone(MapEntry<String, int> entry) =>
+        _isReadThrough(rows[entry.key], entry.value) &&
+        (knownAtCursor[entry.key]?.containsAll(
+              arrivedAtCursor[entry.key] ?? const {},
+            ) ??
+            true);
+    final moving = [
+      for (final entry in cursors.entries)
+        if (!isDone(entry)) entry,
+    ];
+    final missing = <String, int>{};
+    for (var i = 0; i < moving.length; i += _readCursorBatchSize) {
+      if (isCurrent != null && !isCurrent()) break;
+      final batch = moving.skip(i).take(_readCursorBatchSize);
+      // One transaction per batch, so watchers are told once for all of it.
+      await _conversationsDao.runInTransaction(() async {
+        for (final entry in batch) {
+          final applied = await _applyReadCursorPreservingBoundary(
+            entry.key,
+            entry.value,
+            ownerPubkey: ownerPubkey,
+          );
+          if (!applied) missing[entry.key] = entry.value;
+        }
+      });
+    }
+    return missing;
+  }
+
+  /// The messages known to have been read here in the second the read cursor of
+  /// [row] stands at, or null where the journal does not tell.
+  Set<String>? _knownAtReadCursor(ConversationRow row, String ownerPubkey) {
+    final sync = _syncState;
+    final cursor = row.lastReadTimestamp;
+    final tuple = _participantTupleKey(row.participantPubkeys);
+    if (sync == null || cursor == null || tuple == null) return null;
+    return sync.readCursors(ownerPubkey)[tuple] == cursor
+        ? sync.readBoundaryMessageIds(ownerPubkey, tuple)
+        : null;
+  }
+
+  /// Whether [row] is read at least up to [cursor].
+  ///
+  /// A synced dismissal can hold a boundary that puts a message of the
+  /// cursor's own second back to unread, so its conversation is never skipped.
+  bool _isReadThrough(ConversationRow? row, int cursor) {
+    if (row == null || !row.isRead || (row.lastReadTimestamp ?? 0) < cursor) {
+      return false;
+    }
+    final state = _accountStateRepository;
+    final tuple = _participantTupleKey(row.participantPubkeys);
+    return state == null || tuple == null || !state.contains(tuple);
+  }
+
+  /// Applies a read cursor at [readAt] and returns whether its conversation is
+  /// stored, keeping a message unread that arrived in the second it was read.
   Future<bool> _applyReadCursorPreservingBoundary(
     String id,
-    int cursor, {
+    int readAt, {
     required String? ownerPubkey,
   }) async {
     final owner = ownerPubkey;
@@ -15558,7 +15847,7 @@ class DmRepository {
         (_syncState == null && _accountStateRepository == null)) {
       return _conversationsDao.applyReadCursor(
         id,
-        cursor,
+        readAt,
         ownerPubkey: ownerPubkey,
       );
     }
@@ -15566,6 +15855,9 @@ class DmRepository {
       id,
       ownerPubkey: owner,
     );
+    // The row never goes back to an older cursor, so what was known at its own
+    // decides whether anything is unread.
+    final cursor = max(readAt, row?.lastReadTimestamp ?? 0);
     final tuple = row == null
         ? null
         : _participantTupleKey(row.participantPubkeys);
@@ -16912,33 +17204,33 @@ class DmRepository {
         pubkey,
         ownerPubkey: pubkey,
       );
-      for (final entry in floors.entries) {
-        final row = await _conversationsDao.getConversation(
-          entry.key,
+      bool isCurrent() => !_ingestSessionEnded(pubkey, generation);
+      if (floors.isNotEmpty) {
+        final rows = await _conversationsDao.getConversationsByIds(
+          floors.keys,
           ownerPubkey: pubkey,
         );
-        if (_ingestSessionEnded(pubkey, generation)) return;
-        final cursor = _isNoticeThread(row)
-            ? row?.lastReadTimestamp
-            : entry.value;
-        if (cursor == null) continue;
-        await _applyReadCursorPreservingBoundary(
-          entry.key,
-          cursor,
+        if (!isCurrent()) return;
+        await _applyReadCursors(
+          {
+            for (final entry in floors.entries)
+              if (_isNoticeThread(rows[entry.key]))
+                entry.key: ?rows[entry.key]?.lastReadTimestamp
+              else
+                entry.key: entry.value,
+          },
           ownerPubkey: pubkey,
+          isCurrent: isCurrent,
         );
       }
-      if (_pendingReadCursors.isNotEmpty) {
+      if (_pendingReadCursors.isNotEmpty && isCurrent()) {
         final pending = Map<String, int>.from(_pendingReadCursors);
         _pendingReadCursors.clear();
-        for (final entry in pending.entries) {
-          if (_ingestSessionEnded(pubkey, generation)) return;
-          await _applyReadCursorPreservingBoundary(
-            entry.key,
-            entry.value,
-            ownerPubkey: pubkey,
-          );
-        }
+        await _applyReadCursors(
+          pending,
+          ownerPubkey: pubkey,
+          isCurrent: isCurrent,
+        );
       }
     } on Object catch (e, stackTrace) {
       Log.error(

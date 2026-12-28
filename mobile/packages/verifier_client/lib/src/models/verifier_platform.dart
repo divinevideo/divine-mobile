@@ -100,7 +100,12 @@ class VerifierPlatform extends Equatable {
   /// ([oauth]). When [oauth] is unknown, the first two decide, as they did
   /// before the verifier said.
   bool get supportsOAuth =>
-      supported && oauthPlatforms.contains(key) && (oauth ?? true);
+      supported &&
+      oauthPlatforms.contains(key) &&
+      (oauth ?? key != 'instagram');
+
+  /// Instagram only accepts confirmation through professional account sign-in.
+  bool get supportsProofPost => key != 'instagram';
 
   /// Platforms the verifier exposes an OAuth flow for.
   ///
@@ -113,6 +118,7 @@ class VerifierPlatform extends Equatable {
     'bluesky',
     'youtube',
     'tiktok',
+    'instagram',
   };
 
   @override

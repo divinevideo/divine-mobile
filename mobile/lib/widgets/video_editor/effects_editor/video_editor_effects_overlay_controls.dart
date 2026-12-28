@@ -1,6 +1,6 @@
 // ABOUTME: Overlay controls of the video effects editor: close/done toolbar,
 // ABOUTME: intensity slider, the buttons to the effect's settings, to star it
-// ABOUTME: and to the saved effect styles, and the play/pause tap area.
+// ABOUTME: and to the effect styles, and the play/pause tap area.
 
 import 'dart:math';
 
@@ -40,7 +40,7 @@ const double _sliderClearance = 72;
 /// the preview when it has any (see [VideoEditorEffectsState.hasSettings]),
 /// and a star on the left that adds it to the favourites the effects picker
 /// leads with, or takes it out of them. While no effect is picked, the button
-/// on the left opens the saved effect styles instead. Says so when this device
+/// on the left opens the effect styles instead. Says so when this device
 /// cannot preview effects at all.
 class VideoEditorEffectsOverlayControls extends StatelessWidget {
   const VideoEditorEffectsOverlayControls({super.key});
@@ -214,7 +214,7 @@ class _SettingsButton extends StatelessWidget {
 }
 
 /// The button on the left above the bottom bar: the picked effect's star, or,
-/// while no effect is picked, the saved effect styles.
+/// while no effect is picked, the effect styles.
 class _LeftButton extends StatelessWidget {
   const _LeftButton();
 
@@ -227,9 +227,9 @@ class _LeftButton extends StatelessWidget {
   }
 }
 
-/// Opens the saved effect styles: saves the video's effects as one, or puts
-/// one on the video in place of all its effects, as one undo step, and closes
-/// the editor.
+/// Opens the effect styles: saves the video's effects as one, or puts a saved
+/// or a ready-made one on the video in place of all its effects, as one undo
+/// step, and closes the editor.
 class _StylesButton extends StatelessWidget {
   const _StylesButton();
 
@@ -237,21 +237,22 @@ class _StylesButton extends StatelessWidget {
     final cubit = context.read<VideoEditorEffectsCubit>();
     final mainBloc = context.read<VideoEditorMainBloc>();
     final scope = VideoEditorScope.of(context);
-    final style = await showSavedEffectStylesSheet(
+    final style = await showEffectStylesSheet(
       context,
       currentStyle: cubit.state.appliedStyle,
+      dateStamp: cubit.state.dateStamp,
     );
     // The editor can be closed, or torn down, while the sheet is open; a style
     // picked then would land on nothing.
     if (style == null || !context.mounted || !cubit.state.isEditing) return;
     final effects = cubit.applyStyle(style);
-    scope.editor?.setVideoEffectEntries(effects);
+    scope.editor?.setVideoEffectEntries(effects, replacesAll: true);
     mainBloc.add(const VideoEditorMainSubEditorClosed());
   }
 
   @override
   Widget build(BuildContext context) {
-    final label = context.l10n.videoEditorEffectStylesButtonSemanticLabel;
+    final label = context.l10n.videoEditorEffectStylesTitle;
     return DivineIconButton(
       icon: .bookmarkSimple,
       type: .secondary,
@@ -296,8 +297,8 @@ class _IntensitySlider extends StatelessWidget {
     final intensity = context.select(
       (VideoEditorEffectsCubit c) => c.state.intensity,
     );
-    final look = context.select(
-      (VideoEditorEffectsCubit c) => c.state.selectedType?.introOutroLook,
+    final type = context.select(
+      (VideoEditorEffectsCubit c) => c.state.selectedType,
     );
     final l10n = context.l10n;
     return Padding(
@@ -307,7 +308,7 @@ class _IntensitySlider extends StatelessWidget {
           height: constraints.maxHeight,
           value: intensity,
           // An intro or outro's slider changes the structure of its look.
-          semanticLabel: switch (look) {
+          semanticLabel: switch (type?.introOutroLook) {
             IntroOutroLook.fade => l10n.videoEditorEffectShapeFadeColor,
             IntroOutroLook.circle => l10n.videoEditorEffectShapeCircleSoftness,
             IntroOutroLook.cinema => l10n.videoEditorEffectShapeCinemaBars,
@@ -324,6 +325,15 @@ class _IntensitySlider extends StatelessWidget {
             IntroOutroLook.ink => l10n.videoEditorEffectShapeInkDrops,
             IntroOutroLook.zipper => l10n.videoEditorEffectShapeZipperTeeth,
             IntroOutroLook.burn => l10n.videoEditorEffectShapeTvGlow,
+            IntroOutroLook.fog => l10n.videoEditorEffectShapeFogDensity,
+            // The intro wipes the snow off, the outro lets it fall.
+            IntroOutroLook.wiper
+                when type?.placement == EditorEffectPlacement.opening =>
+              l10n.videoEditorEffectShapeWipes,
+            IntroOutroLook.wiper => l10n.videoEditorEffectShapeFlakeSize,
+            IntroOutroLook.scratchCard => l10n.videoEditorEffectShapeCoinSize,
+            IntroOutroLook.balloons => l10n.videoEditorEffectShapeBalloonSize,
+            IntroOutroLook.clouds => l10n.videoEditorEffectShapeCloudSize,
             null => null,
           },
           onChanged: context.read<VideoEditorEffectsCubit>().setIntensity,

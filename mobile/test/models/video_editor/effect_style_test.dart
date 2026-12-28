@@ -368,6 +368,44 @@ void main() {
         expect(placed.single.custom!.params[EffectSettingKeys.date], 20261201);
       });
 
+      test('writes the day as the creator does where the style does not say '
+          'how, and keeps the format of one that does', () {
+        final style = EffectStyle(
+          effects: [
+            effect('a', EditorEffectType.camcorder),
+            effect(
+              'b',
+              EditorEffectType.cctv,
+              settings: {
+                EffectSettingKeys.dateFormat:
+                    DateStampLayout.yearMonthDayDots.index,
+              },
+            ),
+          ],
+          videoEnd: s(6),
+        );
+
+        final placed = style.placedOn(
+          videoEnd: s(6),
+          createId: idsFrom('x'),
+          dateStamp: const DateStampDefaults(
+            day: 20261202,
+            layout: DateStampLayout.monthDayYearSlashes,
+          ),
+        );
+
+        expect(
+          [
+            for (final effect in placed)
+              effect.custom!.params[EffectSettingKeys.dateFormat],
+          ],
+          [
+            DateStampLayout.monthDayYearSlashes.index,
+            DateStampLayout.yearMonthDayDots.index,
+          ],
+        );
+      });
+
       test("starts a security cam's clock at the time the other video was "
           'recorded at, when the style forgot its own', () {
         const recordedAt = DateStampDefaults(

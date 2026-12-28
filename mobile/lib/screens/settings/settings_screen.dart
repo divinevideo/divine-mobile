@@ -36,11 +36,11 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
-import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/notification_settings_screen.dart';
 import 'package:openvine/screens/settings/account/change_email_screen.dart';
 import 'package:openvine/screens/settings/account/change_password_screen.dart';
 import 'package:openvine/screens/settings/account_status_screen.dart';
+import 'package:openvine/screens/settings/connected_accounts_section.dart';
 import 'package:openvine/screens/settings/nostr_settings_screen.dart';
 import 'package:openvine/screens/settings/privacy_settings_screen.dart';
 import 'package:openvine/screens/settings/search/settings_search_body.dart';
@@ -527,16 +527,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => context.push(ChangePasswordScreen.path),
                       ),
                     ],
-                    if (isAuthenticated)
-                      DivineListTile(
-                        icon: DivineIconName.sealCheck,
-                        title: SettingsSearchItem.verifyTitle.title(
-                          context.l10n,
-                        ),
-                        subtitle: context.l10n.verifyIntro,
-                        onTap: () =>
-                            const VerifyRouteData().push<void>(context),
-                      ),
+                    if (isAuthenticated) const ConnectedAccountsSection(),
                     if (supporterVerificationAvailable)
                       const SupporterMembership(),
                     const NostrAccountSettingsSection(),

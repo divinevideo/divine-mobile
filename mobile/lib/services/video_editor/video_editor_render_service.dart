@@ -38,6 +38,7 @@ import 'package:openvine/services/video_editor/render_audio_visualizer_energies.
 import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/render_color_filters.dart';
 import 'package:openvine/services/video_editor/render_progress_tracker.dart';
+import 'package:openvine/services/video_editor/render_purpose.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/sticker_regions.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
@@ -529,6 +530,9 @@ class VideoEditorRenderService {
   /// watchdog giving up on a seam (#9347) — was dropped, so the render ran on
   /// and encoded a file nobody was waiting for. [renderVideoToClip] registers
   /// the export's generation the same way.
+  ///
+  /// [purpose] names the feature in the report about a render the app did not
+  /// survive.
   static Future<String?> renderVideo({
     required List<DivineVideoClip> clips,
     bool usePersistentStorage = false,
@@ -536,6 +540,7 @@ class VideoEditorRenderService {
     CompleteParameters? parameters,
     String? taskId,
     Duration? maxOutputDuration = VideoEditorConstants.maxDuration,
+    RenderPurpose purpose = RenderPurpose.export,
   }) async {
     final renderToken = taskId == null
         ? null
@@ -548,6 +553,7 @@ class VideoEditorRenderService {
         parameters: parameters,
         taskId: taskId,
         maxOutputDuration: maxOutputDuration,
+        purpose: purpose,
       );
     } on VideoRenderFailedException {
       return null;
@@ -573,6 +579,7 @@ class VideoEditorRenderService {
     Duration? maxOutputDuration = VideoEditorConstants.maxDuration,
     bool reportEveryFailure = false,
     double? maxLoudness,
+    RenderPurpose purpose = RenderPurpose.export,
   }) async {
     final tempFilePaths = <String>[];
     // Tracked so a cancel or a failed final encoder attempt mid-concatenation
@@ -676,6 +683,7 @@ class VideoEditorRenderService {
         aspectRatio: aspectRatio ?? clips.first.targetAspectRatio,
         parameters: parameters,
         maxOutputDuration: maxOutputDuration,
+        purpose: purpose,
         imageLayerOverride: detachedPass.baseImageLayers,
         tempFilePaths: tempFilePaths,
         audioEnergies: audioEnergies,
@@ -787,6 +795,7 @@ class VideoEditorRenderService {
             videoSegments: [VideoSegment(video: clip.requireVideo)],
             endTime: duration,
           ),
+          purpose: .trimRecording,
         ),
         taskId: taskId,
         cancelTask: cancelTask,
@@ -891,7 +900,7 @@ class VideoEditorRenderService {
       transform: cropParams.toExportTransform(),
     );
 
-    await cancelAndRender(outputPath, task);
+    await cancelAndRender(outputPath, task, purpose: .cropClip);
 
     Log.debug(
       '✅ Video cropped to: $outputPath',
@@ -918,6 +927,7 @@ class VideoEditorRenderService {
     required CompleteParameters? parameters,
     required model.AspectRatio aspectRatio,
     required Duration? maxOutputDuration,
+    required RenderPurpose purpose,
     CropParameters? globalTransform,
     List<ExportedLayer>? imageLayerOverride,
     List<String>? tempFilePaths,
@@ -1074,7 +1084,8 @@ class VideoEditorRenderService {
 
     await renderWithEncoderFallback(
       baseTask: await withClipMaskCovers(task, clips, aspectRatio),
-      encode: (attemptTask) => cancelAndRender(outputPath, attemptTask),
+      encode: (attemptTask) =>
+          cancelAndRender(outputPath, attemptTask, purpose: purpose),
       fallbackAspectRatio: aspectRatio,
     );
 
@@ -1320,11 +1331,13 @@ class VideoEditorRenderService {
   /// Cancels any in-progress render for [task], then renders to [outputPath].
   static Future<void> cancelAndRender(
     String outputPath,
-    VideoRenderData task,
-  ) async {
+    VideoRenderData task, {
+    required RenderPurpose purpose,
+  }) async {
     await renderNativeVideoToFile(
       outputPath,
       task,
+      purpose: purpose,
       reuseActiveCancellation: true,
     );
   }
@@ -1374,9 +1387,13 @@ class VideoEditorRenderService {
   ///
   /// All app-owned `pro_video_editor` render entry points should use this
   /// helper so teardown cancellation has a complete view of native work.
+  ///
+  /// [purpose] names the feature in the report about a render the app did not
+  /// survive.
   static Future<String> renderNativeVideoToFile(
     String outputPath,
     VideoRenderData task, {
+    required RenderPurpose purpose,
     // Surface native renderer warnings through ProVideoEditorLogForwarder for
     // #4801 diagnostics while clean renders stay quiet.
     NativeLogLevel? nativeLogLevel = NativeLogLevel.warning,
@@ -1393,7 +1410,7 @@ class VideoEditorRenderService {
         return InterruptedRenderMonitor.track(
           taskId: task.id,
           kind: 'video',
-          details: describeVideoRender(task),
+          details: describeVideoRender(task, purpose: purpose),
           operation: () => ProVideoEditor.instance.renderVideoToFile(
             outputPath,
             task,

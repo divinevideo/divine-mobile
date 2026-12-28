@@ -12,7 +12,9 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/readiness_gate_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -111,15 +113,14 @@ class ForYouFeed extends _$ForYouFeed {
       return const VideoFeedState(videos: [], hasMoreContent: false);
     }
 
-    return _fetchRecommendations();
+    return _fetchRecommendations(generation: _feedGeneration);
   }
 
   Future<VideoFeedState> _fetchRecommendations({
+    required int generation,
     bool preserveExistingOnError = false,
     bool skipCache = false,
   }) async {
-    final generation = _feedGeneration + 1;
-    _feedGeneration = generation;
     try {
       final authService = ref.read(authServiceProvider);
       final currentUserPubkey = authService.currentPublicKeyHex;
@@ -136,7 +137,7 @@ class ForYouFeed extends _$ForYouFeed {
             skipCache: skipCache,
             preferredLanguages: hints.preferredLanguages,
             viewerCountry: hints.viewerCountry,
-            // The Explore grid loads more only on scroll, so a short first
+            // The For You grid loads more only on scroll, so a short first
             // page would stay short.
             readFirstPageRestInBackground: false,
           );
@@ -155,7 +156,7 @@ class ForYouFeed extends _$ForYouFeed {
             const VideoFeedState(videos: [], hasMoreContent: false);
       }
 
-      return _stateFromResult(result);
+      return _stateFromResult(result, currentUserPubkey);
     } catch (e) {
       Log.error(
         '🎯 ForYouFeed: Error fetching recommendations: $e',
@@ -173,14 +174,21 @@ class ForYouFeed extends _$ForYouFeed {
 
   /// Load more recommendations
   Future<void> loadMore() async {
-    final currentState = await future;
+    final generation = _feedGeneration;
+    await future;
+    if (!ref.mounted || generation != _feedGeneration) return;
 
-    if (!ref.mounted || currentState.isLoadingMore) {
+    // Two scrolls can await the same snapshot. Claim the page against the
+    // current state so a late duplicate cannot roll back an appended page.
+    final currentState = state.asData?.value;
+    if (currentState == null ||
+        !currentState.hasMoreContent ||
+        currentState.isLoadingMore ||
+        currentState.isRefreshing) {
       return;
     }
 
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
-    final generation = _feedGeneration;
 
     try {
       final funnelcakeAvailable =
@@ -205,6 +213,7 @@ class ForYouFeed extends _$ForYouFeed {
         return;
       }
       final hints = await readFeedViewerPreferenceHints(ref.read);
+      if (!ref.mounted || generation != _feedGeneration) return;
       final result = await ref
           .read(videosRepositoryProvider)
           .getRecommendedVideos(
@@ -220,9 +229,13 @@ class ForYouFeed extends _$ForYouFeed {
         return;
       }
 
-      final newVideos = dedupeByFeedKey(
-        _filterVideos(result.videos),
-        alreadySeen: currentState.videos.map((video) => video.feedDedupKey),
+      final newVideos = ForYouCreatorPreferences.applyToPage(
+        dedupeByFeedKey(
+          _filterVideos(result.videos),
+          alreadySeen: currentState.videos.map((video) => video.feedDedupKey),
+        ),
+        ref.read(sharedPreferencesProvider),
+        currentUserPubkey,
       );
       final mergedVideos = [...currentState.videos, ...newVideos];
       final newEventsLoaded = newVideos.length;
@@ -267,21 +280,33 @@ class ForYouFeed extends _$ForYouFeed {
     // A refresh that settles after the account changed would otherwise restore
     // the previous account's feed, which staleWhileRevalidate captured upfront.
     final viewer = ref.read(authServiceProvider).currentPublicKeyHex;
+    final generation = ++_feedGeneration;
     await staleWhileRevalidate(
-      getCurrentState: () => state,
+      // The new generation discards the pending page. Do not restore its
+      // loading flag if the refresh fails.
+      getCurrentState: () =>
+          state.whenData((feed) => feed.copyWith(isLoadingMore: false)),
       isMounted: () =>
           ref.mounted &&
+          generation == _feedGeneration &&
           ref.read(authServiceProvider).currentPublicKeyHex == viewer,
       setState: (s) => state = s,
-      fetchFresh: () =>
-          _fetchRecommendations(preserveExistingOnError: true, skipCache: true),
+      fetchFresh: () => _fetchRecommendations(
+        generation: generation,
+        preserveExistingOnError: true,
+        skipCache: true,
+      ),
     );
   }
 
-  VideoFeedState _stateFromResult(HomeFeedResult result) {
+  VideoFeedState _stateFromResult(HomeFeedResult result, String viewer) {
     _nextCursor = result.paginationCursor;
     return VideoFeedState(
-      videos: dedupeByFeedKey(_filterVideos(result.videos)),
+      videos: ForYouCreatorPreferences.applyToPage(
+        dedupeByFeedKey(_filterVideos(result.videos)),
+        ref.read(sharedPreferencesProvider),
+        viewer,
+      ),
       hasMoreContent: result.hasMore == true && _nextCursor != null,
       lastUpdated: DateTime.now(),
     );

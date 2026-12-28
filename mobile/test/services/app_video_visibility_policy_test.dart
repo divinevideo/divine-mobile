@@ -13,6 +13,7 @@ import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/moderation_label_service.dart'
     show ModerationLabelService;
+import 'package:openvine/services/proof_verdict_gate.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -165,6 +166,49 @@ void main() {
           equals(VideoVisibilityRule.source),
         );
       });
+
+      test(
+        'judges a relay copy by a verdict learned for another copy, asking '
+        'for none',
+        () async {
+          final provenance = VideoProvenanceFilterService(preferences);
+          addTearDown(provenance.dispose);
+          await provenance.setShowVerifiedOnly(true);
+          final requests = <List<String>>[];
+          final gate = ProofVerdictGate(
+            verifiedOnly: () => provenance.showVerifiedOnly,
+            lookUpVerdicts: (ids) async {
+              requests.add(ids);
+              return {
+                for (final id in ids)
+                  id: const ProofVerificationSummary(
+                    status: 'verified',
+                    version: 1,
+                  ),
+              };
+            },
+            batchWindow: Duration.zero,
+          );
+          addTearDown(gate.dispose);
+          final policy = testVideoVisibilityPolicy(
+            provenanceFilterService: provenance,
+            proofVerdicts: gate,
+          );
+
+          expect(
+            policy.decide(_video()).hiddenBy,
+            equals(VideoVisibilityRule.source),
+          );
+          await pumpEventQueue();
+          expect(requests, isEmpty);
+
+          expect(gate.hold(_video(), (_) {}), isTrue);
+          await pumpEventQueue();
+
+          expect(policy.decide(_video()).hiddenBy, isNull);
+          expect(requests, hasLength(1));
+        },
+      );
 
       test('hides videos that are not square', () async {
         final shape = FeedAspectRatioPreferenceService(preferences);

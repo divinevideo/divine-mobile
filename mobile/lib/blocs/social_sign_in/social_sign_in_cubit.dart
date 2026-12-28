@@ -7,6 +7,7 @@ import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/hosted_sign_in_repository.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -41,7 +42,9 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     required AuthService authService,
     required List<SocialProvider> displayOrder,
     required AuthAnalyticsTracker analyticsTracker,
-  }) : _repository = repository,
+    HostedSignInRepository? hostedRepository,
+  }) : _hostedRepository = hostedRepository,
+       _repository = repository,
        _authService = authService,
        _displayOrder = displayOrder,
        _analyticsTracker = analyticsTracker,
@@ -71,6 +74,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
         failureReason: state.failureReason,
         mailboxStep: state.mailboxStep,
         mailboxCodeRejected: state.mailboxCodeRejected,
+        marketingConsentStep: state.marketingConsentStep,
       ),
     );
   }
@@ -79,6 +83,74 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   final SocialSignInRepository _repository;
   final AuthService _authService;
   final AuthAnalyticsTracker _analyticsTracker;
+
+  final HostedSignInRepository? _hostedRepository;
+  SignInWindow? _window;
+
+  bool get offersHostedSignIn => _hostedRepository != null;
+
+  /// Keycast owns provider selection and any hosted mailbox challenge.
+  /// Its callback does not identify the provider or whether this was a
+  /// registration, so do not attribute it to a particular native button.
+  Future<void> signInHosted() async {
+    final repository = _hostedRepository;
+    if (repository == null || state.isBusy) return;
+    // A hosted attempt has no active native provider, even on a retry.
+    emit(
+      SocialSignInState(
+        availableProviders: state.availableProviders,
+        status: SocialSignInStatus.inProgress,
+      ),
+    );
+    try {
+      final attempt = _authService.capturePendingAuthAttempt();
+      final window = _window = repository.openWindow();
+      await _authService.acceptTerms();
+      _ensureCurrent(attempt);
+      final session = await repository.signIn(
+        window,
+        ensureCurrent: () => _ensureCurrent(attempt),
+      );
+      _ensureCurrent(attempt);
+      if (session == null) {
+        emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
+        return;
+      }
+      await _authService.signInWithDivineOAuth(
+        session,
+        pendingAttempt: attempt,
+      );
+      if (!_authService.isAuthenticated) {
+        _hostedFailure(SocialSignInFailureReason.failed);
+        return;
+      }
+      emitIfOpen(state.copyWith(status: SocialSignInStatus.signedIn));
+    } on AccountActivationRetiredException {
+      emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
+    } on UserDataCleanupException {
+      _hostedFailure(SocialSignInFailureReason.accountCleanupFailed);
+    } catch (error, stackTrace) {
+      // Neither the callback URL nor provider response text may reach logs.
+      addError(UnexpectedSocialSignInFailure(error.runtimeType), stackTrace);
+      _hostedFailure(SocialSignInFailureReason.failed);
+    } finally {
+      _window?.close();
+      _window = null;
+    }
+  }
+
+  void _hostedFailure(SocialSignInFailureReason reason) {
+    emitIfOpen(
+      state.copyWith(status: SocialSignInStatus.failed, failureReason: reason),
+    );
+  }
+
+  @override
+  Future<void> close() {
+    _window?.close();
+    _window = null;
+    return super.close();
+  }
 
   static AuthAnalyticsMethod _methodFor(SocialProvider provider) =>
       switch (provider) {
@@ -154,7 +226,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
         return;
       }
       stage = AuthAnalyticsFailureStage.sessionActivation;
-      await _activate(provider, result, attempt);
+      await _afterAuthenticated(provider, result, attempt);
     });
   }
 
@@ -235,8 +307,95 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       // The person left the code step while the code was checked.
       if (!_isConfirming(step)) return;
       stage = AuthAnalyticsFailureStage.sessionActivation;
-      await _activate(provider, result, step.attempt);
+      await _afterAuthenticated(provider, result, step.attempt);
     });
+  }
+
+  Future<void> _afterAuthenticated(
+    SocialProvider provider,
+    SocialSignInResult result,
+    PendingAuthAttempt attempt,
+  ) async {
+    final accessToken = result.session.accessToken;
+    if (result.created && accessToken != null && accessToken.isNotEmpty) {
+      _ensureCurrent(attempt);
+      emitIfOpen(
+        state.copyWith(
+          status: SocialSignInStatus.awaitingMarketingConsent,
+          marketingConsentStep: SocialMarketingConsentStep(
+            provider: provider,
+            result: result,
+            attempt: attempt,
+          ),
+        ),
+      );
+      return;
+    }
+    await _activate(provider, result, attempt);
+  }
+
+  /// Records the person's post-signup email marketing consent answer (best-effort)
+  /// and finishes signing them in. A network failure never blocks sign-in.
+  Future<void> submitMarketingConsent(bool optedIn) async {
+    final step = state.marketingConsentStep;
+    if (state.status != SocialSignInStatus.awaitingMarketingConsent ||
+        step == null) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        status: SocialSignInStatus.submittingMarketingConsent,
+        marketingConsentStep: step,
+      ),
+    );
+    await _guard(
+      step.provider,
+      () => AuthAnalyticsFailureStage.sessionActivation,
+      () async {
+        _ensureCurrent(step.attempt);
+        final token = step.result.session.accessToken;
+        if (token != null && token.isNotEmpty) {
+          try {
+            await _repository.recordEmailMarketingConsent(
+              accessToken: token,
+              marketingConsent: optedIn,
+            );
+          } catch (e) {
+            Log.warning(
+              'Post-signup email consent record failed (${e.runtimeType}); continuing sign-in',
+              name: 'SocialSignInCubit',
+              category: LogCategory.auth,
+            );
+          }
+        }
+        _ensureCurrent(step.attempt);
+        await _activate(step.provider, step.result, step.attempt);
+      },
+    );
+  }
+
+  /// Finishes sign-in without recording a marketing consent answer when the
+  /// sheet is dismissed.
+  Future<void> skipMarketingConsent() async {
+    final step = state.marketingConsentStep;
+    if (state.status != SocialSignInStatus.awaitingMarketingConsent ||
+        step == null) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        status: SocialSignInStatus.submittingMarketingConsent,
+        marketingConsentStep: step,
+      ),
+    );
+    await _guard(
+      step.provider,
+      () => AuthAnalyticsFailureStage.sessionActivation,
+      () async {
+        _ensureCurrent(step.attempt);
+        await _activate(step.provider, step.result, step.attempt);
+      },
+    );
   }
 
   /// Drops the paused sign-in when the person leaves the code screen,

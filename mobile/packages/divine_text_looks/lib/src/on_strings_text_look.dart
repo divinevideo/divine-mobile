@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:divine_text_looks/src/letter_top.dart';
 import 'package:divine_text_looks/src/look_painting.dart';
 import 'package:divine_text_looks/src/look_strength.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
@@ -18,17 +19,6 @@ class OnStringsTextLook extends CustomTextLayerEffect {
   /// How far each letter swings behind the one before it, in radians of its
   /// swing.
   static const double _delay = 0.45;
-
-  /// How high above the line a letter meets its string where it is not the
-  /// height of a capital, as a share of the font size: letters without a
-  /// stem that reaches up, and those that are open at the top.
-  static const Map<String, double> _tops = {
-    'acegmnopqrsz\u00DFhbd': 0.5,
-    'HMNWXKk': 0.36,
-    'wx': 0.28,
-    'uvyUVYJL': 0.12,
-  };
-  static const double _capital = 0.68;
 
   @override
   String get id => 'divine.onStrings';
@@ -109,7 +99,7 @@ class OnStringsTextLook extends CustomTextLayerEffect {
     double fontSize,
   ) {
     final hook = _hook(letter, fontSize);
-    final knot = letter.foot - Offset(0, _topOf(letter.text) * fontSize);
+    final knot = letter.foot - Offset(0, letterTop(letter.text) * fontSize);
     final long = knot.dy - hook.dy;
     Offset hanging(double distance) => content.bentPoint(
       hook + Offset(-math.sin(angle), math.cos(angle)) * distance,
@@ -131,12 +121,5 @@ class OnStringsTextLook extends CustomTextLayerEffect {
           ),
       )
       ..drawCircle(to, fontSize * 0.06, Paint()..color = effect.color);
-  }
-
-  static double _topOf(String letter) {
-    for (final MapEntry(key: letters, value: top) in _tops.entries) {
-      if (letters.contains(letter)) return top;
-    }
-    return _capital;
   }
 }

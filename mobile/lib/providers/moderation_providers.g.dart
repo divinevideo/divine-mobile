@@ -566,7 +566,8 @@ abstract class _$BlocklistVersion extends $Notifier<int> {
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
 /// Refreshes the own mute list at startup, on foreground return, and on
-/// relay reconnect. A settled read also flushes locally pending edits (#6750).
+/// relay reconnect. A settled read also flushes locally pending edits (#6750)
+/// and then checks badges with automatic blocking for new claimants.
 
 @ProviderFor(blocklistSyncBridge)
 final blocklistSyncBridgeProvider = BlocklistSyncBridgeProvider._();
@@ -583,7 +584,8 @@ final blocklistSyncBridgeProvider = BlocklistSyncBridgeProvider._();
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
 /// Refreshes the own mute list at startup, on foreground return, and on
-/// relay reconnect. A settled read also flushes locally pending edits (#6750).
+/// relay reconnect. A settled read also flushes locally pending edits (#6750)
+/// and then checks badges with automatic blocking for new claimants.
 
 final class BlocklistSyncBridgeProvider
     extends $FunctionalProvider<void, void, void>
@@ -600,7 +602,8 @@ final class BlocklistSyncBridgeProvider
   /// `_blockListSyncStarted`) so duplicate calls are no-ops.
   ///
   /// Refreshes the own mute list at startup, on foreground return, and on
-  /// relay reconnect. A settled read also flushes locally pending edits (#6750).
+  /// relay reconnect. A settled read also flushes locally pending edits (#6750)
+  /// and then checks badges with automatic blocking for new claimants.
   BlocklistSyncBridgeProvider._()
     : super(
         from: null,
@@ -635,7 +638,7 @@ final class BlocklistSyncBridgeProvider
 }
 
 String _$blocklistSyncBridgeHash() =>
-    r'f257f4c0f2ebe5a9bc41a32c9cf867bac00f2e9f';
+    r'eb53e44b6294c23b085d2db70e9d02122632c6ea';
 
 /// Republishes the contact list when a block contradicts the published
 /// follow list.

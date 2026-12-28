@@ -718,7 +718,6 @@ class _StartGroupFooter extends StatelessWidget {
     final canStartGroup = context.select(
       (NewMessageSearchBloc bloc) => bloc.state.canStartGroup,
     );
-    final label = context.l10n.newMessageStartChat;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -733,10 +732,7 @@ class _StartGroupFooter extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: DivineButton(
-              label: label,
-              // Repeats the label on purpose: with it the button announces
-              // itself as a disabled button, not as a line of plain text.
-              semanticLabel: label,
+              label: context.l10n.newMessageStartChat,
               semanticIdentifier: SemanticIds.newMessageStartGroupButton,
               expanded: true,
               onPressed: canStartGroup

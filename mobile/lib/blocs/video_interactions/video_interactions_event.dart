@@ -55,6 +55,35 @@ class VideoInteractionsCommentCountUpdated extends VideoInteractionsEvent {
   List<Object?> get props => [commentCount];
 }
 
+/// Synchronizes updated server-provided interaction counts when the backing
+/// `VideoEvent` receives hydrated stats after mount (for example, when
+/// background bulk-stats hydration finishes past the initial timeout).
+class VideoInteractionsServerCountsSynced extends VideoInteractionsEvent {
+  const VideoInteractionsServerCountsSynced({
+    this.likeCount,
+    this.commentCount,
+    this.repostCount,
+  });
+
+  /// Updated total like count seed (archived + live), or null if unknown.
+  final int? likeCount;
+
+  /// Updated total comment count seed (archived + live), or null if unknown.
+  final int? commentCount;
+
+  /// Updated total repost count seed (archived + live), or null if unknown.
+  final int? repostCount;
+
+  @override
+  List<Object?> get props => [likeCount, commentCount, repostCount];
+}
+
+/// Internal event dispatched when relays transition from disconnected to
+/// connected after an inconclusive initial interaction fetch.
+class _VideoInteractionsRelayRecoveryRequested extends VideoInteractionsEvent {
+  const _VideoInteractionsRelayRecoveryRequested();
+}
+
 /// Internal event dispatched when a fire-and-forget like publish settles.
 ///
 /// `_onLikeToggled` emits the optimistic state and returns immediately,
@@ -64,30 +93,32 @@ class VideoInteractionsCommentCountUpdated extends VideoInteractionsEvent {
 class _VideoInteractionsLikeSettled extends VideoInteractionsEvent {
   const _VideoInteractionsLikeSettled({
     required this.outcome,
-    required this.wasCount,
+    required this.wasPendingDelta,
     required this.revision,
   });
 
   final _LikeSettleOutcome outcome;
-  final int? wasCount;
+  final int wasPendingDelta;
   final int revision;
 
   @override
-  List<Object?> get props => [outcome, wasCount, revision];
+  List<Object?> get props => [outcome, wasPendingDelta, revision];
 }
 
 /// Internal event dispatched when a fire-and-forget repost publish settles.
 class _VideoInteractionsRepostSettled extends VideoInteractionsEvent {
   const _VideoInteractionsRepostSettled({
     required this.outcome,
-    required this.wasCount,
+    required this.wasPendingDelta,
+    required this.revision,
   });
 
   final _RepostSettleOutcome outcome;
-  final int? wasCount;
+  final int wasPendingDelta;
+  final int revision;
 
   @override
-  List<Object?> get props => [outcome, wasCount];
+  List<Object?> get props => [outcome, wasPendingDelta, revision];
 }
 
 /// Outcome of a fire-and-forget like publish.
@@ -131,7 +162,8 @@ class _LikeSettleNotLiked extends _LikeSettleOutcome {
   const _LikeSettleNotLiked();
 }
 
-/// Publish threw an unexpected error — revert to the pre-tap baseline.
+/// Publish threw an unexpected error — undo this tap on top of the latest
+/// server count.
 class _LikeSettleFailed extends _LikeSettleOutcome {
   const _LikeSettleFailed({required this.wasLiked});
 
@@ -184,7 +216,8 @@ class _RepostSettleNotReposted extends _RepostSettleOutcome {
   const _RepostSettleNotReposted();
 }
 
-/// Publish threw an unexpected error — revert to the pre-tap baseline.
+/// Publish threw an unexpected error — undo this tap on top of the latest
+/// server count.
 class _RepostSettleFailed extends _RepostSettleOutcome {
   const _RepostSettleFailed({required this.wasReposted});
 

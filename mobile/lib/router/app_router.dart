@@ -14,7 +14,9 @@ import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/models/minor_account_review_status.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/router/crash_navigation_recorder.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/product_analytics_navigation_observer.dart';
 import 'package:openvine/router/providers/page_context_provider.dart';
@@ -145,6 +147,9 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     ref,
     ref.read(currentMinorAccountReviewStatusProvider),
   );
+  final crashNavigation = CrashNavigationRecorder(
+    ref.read(crashReportingServiceProvider),
+  );
   late final GoRouter router;
   ref.listen(currentMinorAccountReviewStatusProvider, (_, next) {
     final routed = _routedReviewStatus(ref, next);
@@ -210,7 +215,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         (ref.read(guestClassicsBaseProvider) == null
             ? WelcomeScreen.path
             : WelcomeScreen.guestEntryPath),
-    observers: _buildRouterObservers(ref),
+    observers: [..._buildRouterObservers(ref), crashNavigation],
     // Refresh router when auth or account-review state changes
     refreshListenable: refreshListenable,
     // A refresh re-decodes the route state, which drops non-JSON extras
@@ -219,6 +224,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     errorPageBuilder: routeErrorPage,
     redirect: (context, state) => appRouterRedirect(ref, state),
     routes: appRoutes(ref),
+  );
+
+  // The delegate, unlike an observer on the root navigator, also hears a
+  // change of tab.
+  router.routerDelegate.addListener(
+    () => crashNavigation.recordMatches(
+      router.routerDelegate.currentConfiguration,
+    ),
   );
 
   ref.onDispose(router.dispose);

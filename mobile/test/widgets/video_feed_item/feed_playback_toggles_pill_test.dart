@@ -619,11 +619,7 @@ Next caption
       await reactionsCubit.close();
     });
 
-    Widget buildBar({
-      VoidCallback? onInteraction,
-      Widget? child,
-      Locale? locale,
-    }) => ProviderScope(
+    Widget buildBar({Widget? child, Locale? locale}) => ProviderScope(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       child: MaterialApp(
         locale: locale,
@@ -637,8 +633,7 @@ Next caption
           ],
           child: Scaffold(
             body: Center(
-              child:
-                  child ?? FeedPlaybackToggleBar(onInteraction: onInteraction),
+              child: child ?? const FeedPlaybackToggleBar(),
             ),
           ),
         ),
@@ -747,18 +742,14 @@ Next caption
       );
     });
 
-    testWidgets('clicking a label toggles it and reports the interaction', (
-      tester,
-    ) async {
-      var interactions = 0;
-      await tester.pumpWidget(buildBar(onInteraction: () => interactions++));
+    testWidgets('clicking a label toggles it', (tester) async {
+      await tester.pumpWidget(buildBar());
       expect(reactionsCubit.state, isFalse);
 
       await tester.tap(find.text(l10n.desktopToggleReactions));
       await tester.pump();
 
       expect(reactionsCubit.state, isTrue);
-      expect(interactions, equals(1));
       expect(
         iconColor(tester, DivineIconName.chatCircleFill),
         equals(VineTheme.vineGreen),
