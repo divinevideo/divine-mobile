@@ -967,22 +967,22 @@ void main() {
         'reuse cancels a pending play while a sibling is pausing',
         () async {
           final sibling = DivineVideoPlayerController();
-          await sibling.initialize();
           addTearDown(sibling.dispose);
+          await sibling.initialize();
           final pauseReceived = Completer<void>();
           final pauseGate = Completer<void>();
           final channel = MethodChannel(
             'divine_video_player/player_${sibling.playerId}',
           );
           final messenger =
-              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-          messenger.setMockMethodCallHandler(channel, (call) async {
-            if (call.method == 'pause') {
-              pauseReceived.complete();
-              await pauseGate.future;
-            }
-            return null;
-          });
+              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                ..setMockMethodCallHandler(channel, (call) async {
+                  if (call.method == 'pause') {
+                    pauseReceived.complete();
+                    await pauseGate.future;
+                  }
+                  return null;
+                });
           addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
           final play = controller.play();
           await pauseReceived.future;
