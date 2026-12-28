@@ -26,7 +26,7 @@ namespace {
 constexpr GUID kVideoFormatI420 = {
     0x30323449, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};
 
-constexpr GUID kSupportedSubtypes[] = {
+const GUID kSupportedSubtypes[] = {
     MFVideoFormat_YUY2,
     MFVideoFormat_NV12,
     MFVideoFormat_ARGB32,
