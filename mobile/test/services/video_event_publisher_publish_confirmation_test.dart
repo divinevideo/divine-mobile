@@ -146,9 +146,12 @@ void main() {
         const ['d', 'test-video-id'],
         const ['title', 'Plants'],
         const ['imeta', 'url https://cdn.example.com/video.mp4', 'm video/mp4'],
+        const ['alt', 'Plants'],
+        const ['allow_video_reuse', 'false'],
+        const ['allow_audio_reuse', 'false'],
         if (attributed) Nip89ClientTag.tag,
       ],
-      'A plant video',
+      'Plants',
       createdAt: 1700000000,
     );
   }

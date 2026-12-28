@@ -205,6 +205,10 @@ void main() {
         NIP71VideoKinds.addressableShortVideo,
         [
           ['d', stableId],
+          ['title', 'Outfits'],
+          ['alt', 'Outfits'],
+          ['allow_video_reuse', 'false'],
+          ['allow_audio_reuse', 'false'],
           if (await Nip89ClientTag.isEnabled()) Nip89ClientTag.tag,
           pollRegion.withTarget('c' * 64).toTag(),
         ],
