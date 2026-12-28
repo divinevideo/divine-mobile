@@ -60,7 +60,7 @@ class StopMotionFrameSampleService {
   /// the frame stream carries its own progress and nothing reaches
   /// `ProVideoEditor.progressStreamById` for it.
   ///
-  /// Every requested position is decoded in one native pass; a position the
+  /// Every position goes into one native request; a position the
   /// decoder cannot resolve is skipped rather than failing the clip, so the
   /// result can be shorter than [sampleTimestamps]. Returns the stills in
   /// source order, or `null` when not one frame came back. Anything written

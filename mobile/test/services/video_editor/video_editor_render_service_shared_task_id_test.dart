@@ -173,6 +173,7 @@ void main() {
           final first = VideoEditorRenderService.renderNativeVideoToFile(
             _outputPath('first'),
             _renderOf(id, 'first'),
+            purpose: .export,
           );
           final firstCancelled = expectLater(
             first,
@@ -184,6 +185,7 @@ void main() {
           final second = VideoEditorRenderService.renderNativeVideoToFile(
             _outputPath('second'),
             _renderOf(id, 'second'),
+            purpose: .export,
           );
           final secondOvertaken = expectLater(
             second,
@@ -192,6 +194,7 @@ void main() {
           final third = VideoEditorRenderService.renderNativeVideoToFile(
             _outputPath('third'),
             _renderOf(id, 'third'),
+            purpose: .export,
           );
           await pumpEventQueue();
 
@@ -227,6 +230,7 @@ void main() {
           final first = VideoEditorRenderService.renderNativeVideoToFile(
             _outputPath('first'),
             _renderOf(id, 'first'),
+            purpose: .export,
           );
           final firstCancelled = expectLater(
             first,
@@ -235,6 +239,7 @@ void main() {
           final second = VideoEditorRenderService.renderNativeVideoToFile(
             _outputPath('second'),
             _renderOf(id, 'second'),
+            purpose: .export,
           );
           await pumpEventQueue();
 

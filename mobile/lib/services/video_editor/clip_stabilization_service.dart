@@ -217,6 +217,7 @@ abstract class ClipStabilizationService {
           ],
         ),
         reuseActiveCancellation: true,
+        purpose: .stabilize,
       );
     } catch (_) {
       if (outputFile.existsSync()) {

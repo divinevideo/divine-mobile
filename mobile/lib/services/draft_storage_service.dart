@@ -699,7 +699,8 @@ class DraftStorageService {
   }
 
   /// How heavy the stored [draft] is: the size of its stored [data], its
-  /// clips, how much its editor history holds, and what the shown step holds.
+  /// clips and the length of the longest, how much its editor history holds,
+  /// and what the shown step holds.
   /// A draft that grows too heavy takes seconds to load and save, and can run
   /// the editor out of memory.
   static String _describeStoredDraft(String data, DivineVideoDraft draft) {
@@ -707,8 +708,14 @@ class DraftStorageService {
       history: draft.editorStateHistory,
       clips: draft.clips,
     ).toString();
+    final longest = draft.clips.fold(
+      Duration.zero,
+      (longest, clip) =>
+          clip.trimmedDuration > longest ? clip.trimmedDuration : longest,
+    );
     return 'data ${(data.length / 1024).toStringAsFixed(0)} KB, '
         'clips ${draft.clips.length}, '
+        'longest ${(longest.inMilliseconds / 1000).toStringAsFixed(1)} s, '
         '${EditorStateHistoryStats.of(draft.editorStateHistory)}'
         '${contents.isEmpty ? '' : '; $contents'}';
   }
