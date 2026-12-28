@@ -6120,6 +6120,18 @@ void main() {
         (tester) async {
           final testProfile = createTestProfile(displayName: 'New Supporter');
           final prefs = await SharedPreferences.getInstance();
+          // Clear any cached supporter entitlement left under testUserHex by an
+          // earlier test in randomized order, and restore it on teardown.
+          const key = 'divine_supporter_entitlement:$testUserHex';
+          final previous = prefs.getString(key);
+          await prefs.remove(key);
+          addTearDown(() async {
+            if (previous == null) {
+              await prefs.remove(key);
+            } else {
+              await prefs.setString(key, previous);
+            }
+          });
           final apiClient = _MockSupporterApiClient();
           when(
             () => apiClient.fetchPublicRecognition(any()),
