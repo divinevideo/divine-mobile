@@ -1,4 +1,4 @@
-// ABOUTME: Post-signup modal sheet asking brand-new Google/Apple accounts
+// ABOUTME: Post-signup bottom sheet asking brand-new Google/Apple accounts
 // ABOUTME: whether they want Divine email updates before entering the app.
 
 import 'package:divine_ui/divine_ui.dart';
@@ -21,14 +21,11 @@ class SocialMarketingConsentSheet extends StatelessWidget {
     BuildContext context,
     SocialSignInCubit cubit,
   ) async {
-    await showModalBottomSheet<void>(
+    await VineBottomSheet.show<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: context.vineColors.surfaceContainer,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => BlocProvider.value(
+      scrollable: false,
+      showHeader: false,
+      body: BlocProvider.value(
         value: cubit,
         child: const SocialMarketingConsentSheet(),
       ),
@@ -54,72 +51,51 @@ class SocialMarketingConsentSheet extends StatelessWidget {
         final route = ModalRoute.of(context);
         if (route != null && route.isCurrent) Navigator.of(context).pop();
       },
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            20,
-            24,
-            24 + MediaQuery.viewPaddingOf(context).bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.vineColors.onSurfaceMuted.withValues(
-                      alpha: 0.4,
-                    ),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.authSocialMarketingConsentTitle,
+                style: VineTheme.headlineSmallFont(
+                  color: context.vineColors.primaryText,
                 ),
               ),
-              const SizedBox(height: 20),
-              Semantics(
-                header: true,
-                child: Text(
-                  l10n.authSocialMarketingConsentTitle,
-                  style: VineTheme.headlineSmallFont(
-                    color: context.vineColors.primaryText,
-                  ),
-                ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              l10n.authSocialMarketingConsentBody,
+              style: VineTheme.bodyLargeFont(
+                color: context.vineColors.secondaryText,
               ),
-              const SizedBox(height: 10),
-              Text(
-                l10n.authSocialMarketingConsentBody,
-                style: VineTheme.bodyLargeFont(
-                  color: context.vineColors.secondaryText,
-                ),
-              ),
-              const SizedBox(height: 24),
-              DivineButton(
-                label: l10n.authSocialMarketingConsentOptIn,
-                expanded: true,
-                isLoading: isSubmitting,
-                onPressed: isSubmitting
-                    ? null
-                    : () => context
-                          .read<SocialSignInCubit>()
-                          .submitMarketingConsent(true),
-              ),
-              const SizedBox(height: 12),
-              DivineButton(
-                label: l10n.authSocialMarketingConsentDecline,
-                type: DivineButtonType.secondary,
-                expanded: true,
-                onPressed: isSubmitting
-                    ? null
-                    : () => context
-                          .read<SocialSignInCubit>()
-                          .submitMarketingConsent(false),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 24),
+            DivineButton(
+              label: l10n.authSocialMarketingConsentOptIn,
+              expanded: true,
+              isLoading: isSubmitting,
+              onPressed: isSubmitting
+                  ? null
+                  : () => context
+                        .read<SocialSignInCubit>()
+                        .submitMarketingConsent(true),
+            ),
+            const SizedBox(height: 12),
+            DivineButton(
+              label: l10n.authSocialMarketingConsentDecline,
+              type: DivineButtonType.secondary,
+              expanded: true,
+              onPressed: isSubmitting
+                  ? null
+                  : () => context
+                        .read<SocialSignInCubit>()
+                        .submitMarketingConsent(false),
+            ),
+          ],
         ),
       ),
     );
