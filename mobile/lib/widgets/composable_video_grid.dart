@@ -90,7 +90,8 @@ class ComposableVideoGrid extends ConsumerStatefulWidget {
   final Widget Function()? emptyBuilder;
   final Future<void> Function()? onRefresh;
 
-  /// Called when user scrolls near the bottom to load more content.
+  /// Loads the next page: called when the viewer scrolls near the bottom and,
+  /// with [fillViewport], when the grid leaves no room to scroll.
   final Future<void> Function()? onLoadMore;
 
   /// Whether more content is currently being loaded.
@@ -150,13 +151,7 @@ typedef _BuiltTile = ({BuildContext context, List<VideoEvent> videos});
 
 class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
     with ScrollPaginationMixin {
-  // VideoGridFilter can spend its first frame loading without a scroll
-  // position. Wait for the actual grid before checking its extent.
-  late final ScrollController _scrollController = ScrollController(
-    onAttach: (_) {
-      if (widget.fillViewport && canLoadMore()) continuePagination();
-    },
-  );
+  final ScrollController _scrollController = ScrollController();
   late final OwnerVideoActionsCubit _ownerVideoActionsCubit;
 
   /// The [VideoEvent.feedDedupKey] of the tile last asked for through
@@ -266,12 +261,7 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
       oldWidget.revealedVideo?.removeListener(_onRevealRequested);
       widget.revealedVideo?.addListener(_onRevealRequested);
     }
-    if (!widget.fillViewport || !canLoadMore()) return;
-    if (!oldWidget.fillViewport ||
-        !oldWidget.hasMoreContent ||
-        widget.videos.length > oldWidget.videos.length) {
-      continuePagination();
-    }
+    if (widget.fillViewport && canLoadMore()) continuePagination();
   }
 
   @override
@@ -478,7 +468,26 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
       },
     );
 
-    return _wrapWithRefreshIndicator(context, scrollView);
+    return _wrapWithRefreshIndicator(
+      context,
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: _handleGridResized,
+        child: scrollView,
+      ),
+    );
+  }
+
+  /// Fills the viewport after a change in size that no widget update brings:
+  /// the first layout, a loaded thumbnail's real shape or a taller window.
+  bool _handleGridResized(ScrollMetricsNotification notification) {
+    if (widget.fillViewport &&
+        canLoadMore() &&
+        notification.metrics.extentAfter == 0) {
+      continuePagination();
+      // The check waits for the end of a frame, and this one is already over.
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+    return false;
   }
 
   BoxDecoration _panelDecoration(Color color) => BoxDecoration(

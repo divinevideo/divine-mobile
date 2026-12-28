@@ -204,6 +204,11 @@ class NewVideosFeed extends _$NewVideosFeed {
     }
 
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
+    Log.info(
+      'NewVideosFeed: Loading more',
+      name: 'NewVideosFeedProvider',
+      category: LogCategory.video,
+    );
 
     var activeVideos = currentState.videos;
     var pagesWithNothingNew = 0;
@@ -227,10 +232,12 @@ class NewVideosFeed extends _$NewVideosFeed {
             ),
         };
 
+        if (!ref.mounted) return;
+        // Background enrichment may have updated the rows during the request.
+        // The read also starts a pending reload, which the next check then sees.
+        activeVideos = state.value?.videos ?? activeVideos;
         // Refresh owns the new window and its cursors once it commits.
-        if (!ref.mounted || paginationGeneration != _paginationGeneration) {
-          return;
-        }
+        if (paginationGeneration != _paginationGeneration) return;
         _nextCursor = getOldestTimestamp(page.videos);
         _paginationCursor = page.paginationCursor;
         // New Diviners pages only by the server's cursor: without one, the
@@ -307,7 +314,9 @@ class NewVideosFeed extends _$NewVideosFeed {
         category: LogCategory.video,
       );
 
-      if (!ref.mounted || paginationGeneration != _paginationGeneration) return;
+      if (!ref.mounted) return;
+      activeVideos = state.value?.videos ?? activeVideos;
+      if (paginationGeneration != _paginationGeneration) return;
       if (e is RelayPaginationStalledException && e.removedKeys.isNotEmpty) {
         activeVideos = [
           for (final video in activeVideos)
