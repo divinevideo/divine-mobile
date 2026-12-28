@@ -414,6 +414,12 @@ class DivineVideoPlayerController {
   // even if the host never lost focus (e.g. a feed warning just arrived).
   int _playbackRevision = 0;
 
+  // Monotonic epoch bumped by [prepareForReuse] and passed to native
+  // `setClips` so stale EventChannel updates from an outgoing video cannot
+  // flip `isFirstFrameRendered` or layout dimensions on a recycled slot.
+  int _sourceEpoch = 0;
+  bool _reusingResetInFlight = false;
+
   /// Whether this player requires explicit foreground eligibility and does
   /// not auto-resume after the host loses focus, hides, or sleeps.
   ///
@@ -602,6 +608,7 @@ class DivineVideoPlayerController {
       throw ArgumentError.value(clips, 'clips', 'must not be empty');
     }
     _playbackRevision++;
+    _reusingResetInFlight = false;
     if (_linuxBackend is! DesktopVideoFrameReadiness &&
         _firstFrameCompleter.isCompleted) {
       _firstFrameCompleter = Completer<bool>();
@@ -617,6 +624,7 @@ class DivineVideoPlayerController {
     try {
       await _methodChannel.invokeMethod<void>('setClips', {
         'clips': clips.map((c) => c.toMap()).toList(),
+        'sourceEpoch': _sourceEpoch,
         if (startPosition != null && startPosition > Duration.zero)
           'startPositionMs': startPosition.inMilliseconds,
       });
@@ -707,6 +715,48 @@ class DivineVideoPlayerController {
     if (_isWebBackend) return _webBackend!.pause();
     if (_isLinuxBackend) return _linuxBackend!.pause();
     await _methodChannel.invokeMethod<void>('pause');
+  }
+
+  /// Resets media and transient state so this initialized controller (and its
+  /// native player, texture, and warm decoder) can be pooled and reused for
+  /// another video without a full teardown/create round-trip.
+  ///
+  /// Drops any late-arriving native state events from the outgoing clip via a
+  /// monotonic source epoch so a recycled slot never flashes a stale first
+  /// frame or stale dimensions. Falls back to [stop] on older native binaries
+  /// that do not implement `resetForReuse`.
+  Future<void> prepareForReuse() async {
+    _ensureInitialized();
+    _reusingResetInFlight = true;
+    _sourceEpoch++;
+    _playbackRevision++;
+    _state = DivineVideoPlayerState(
+      volume: _state.volume,
+      isLooping: _state.isLooping,
+    );
+    if (_linuxBackend is! DesktopVideoFrameReadiness &&
+        _firstFrameCompleter.isCompleted) {
+      _firstFrameCompleter = Completer<bool>();
+    }
+    if (!_stateController.isClosed) {
+      _stateController.add(_state);
+    }
+    try {
+      if (_isWebBackend) {
+        await _webBackend!.stop();
+      } else if (_isLinuxBackend) {
+        await _linuxBackend!.stop();
+      } else {
+        try {
+          await _methodChannel.invokeMethod<void>('resetForReuse');
+        } on MissingPluginException {
+          await _methodChannel.invokeMethod<void>('stop');
+        }
+      }
+      _settleDesktopFirstFrame();
+    } finally {
+      _reusingResetInFlight = false;
+    }
   }
 
   /// Stops playback and clears the current media.
@@ -1073,6 +1123,9 @@ class DivineVideoPlayerController {
       }
       return;
     }
+    if (_reusingResetInFlight) return;
+    final eventEpoch = map['sourceEpoch'];
+    if (eventEpoch is int && eventEpoch < _sourceEpoch) return;
     final update = DivineVideoPlayerState.fromMap(map);
     // A listener that attaches later must never replay a completed lap.
     _state = update.didCompleteLoop ? update.copyWith() : update;

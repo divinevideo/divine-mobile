@@ -37,7 +37,10 @@ internal enum class BufferProfile {
 internal object FeedLoadControl {
     const val MIN_BUFFER_MS = 2_000
     const val MAX_BUFFER_MS = 10_000
-    const val BUFFER_FOR_PLAYBACK_MS = 1_000
+    // Start playback once 500ms of media is buffered instead of waiting for a
+    // full second on cache misses; MIN_BUFFER_MS (2s) and
+    // BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS (2s) keep rebuffer headroom intact.
+    const val BUFFER_FOR_PLAYBACK_MS = 500
     const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
     const val TARGET_BUFFER_BYTES = 8 * 1024 * 1024
 

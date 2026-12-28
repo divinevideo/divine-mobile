@@ -857,6 +857,107 @@ void main() {
         expect(playerCalls.last.method, equals('stop'));
       });
 
+      test(
+        'prepareForReuse invokes resetForReuse, resets state, and drops '
+        'stale sourceEpoch events',
+        () async {
+          const codec = StandardMethodCodec();
+          final eventChannelName =
+              'divine_video_player/player_${controller.playerId}/events';
+
+          // Simulate a previously rendered frame at epoch 0.
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                eventChannelName,
+                codec.encodeSuccessEnvelope(<Object?, Object?>{
+                  'status': 'playing',
+                  'videoWidth': 720,
+                  'videoHeight': 1280,
+                  'isFirstFrameRendered': true,
+                  'sourceEpoch': 0,
+                }),
+                (_) {},
+              );
+          expect(controller.state.isFirstFrameRendered, isTrue);
+          expect(controller.state.videoHeight, equals(1280));
+
+          await controller.prepareForReuse();
+
+          expect(playerCalls.last.method, equals('resetForReuse'));
+          expect(controller.state.isFirstFrameRendered, isFalse);
+          expect(controller.state.videoWidth, equals(0));
+          expect(controller.state.videoHeight, equals(0));
+          expect(controller.state.status, equals(PlaybackStatus.idle));
+
+          // A late event from epoch 0 must be ignored after prepareForReuse.
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                eventChannelName,
+                codec.encodeSuccessEnvelope(<Object?, Object?>{
+                  'status': 'playing',
+                  'videoWidth': 720,
+                  'videoHeight': 1280,
+                  'isFirstFrameRendered': true,
+                  'sourceEpoch': 0,
+                }),
+                (_) {},
+              );
+          expect(controller.state.isFirstFrameRendered, isFalse);
+
+          // Next setSource carries the bumped sourceEpoch (1), and epoch 1
+          // events update state and complete firstFrameRendered normally.
+          await controller.setSource(
+            const VideoClip(uri: 'https://example.com/next.mp4'),
+          );
+          expect(playerCalls.last.method, equals('setClips'));
+          expect(playerCalls.last.arguments, containsPair('sourceEpoch', 1));
+
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                eventChannelName,
+                codec.encodeSuccessEnvelope(<Object?, Object?>{
+                  'status': 'ready',
+                  'videoWidth': 720,
+                  'videoHeight': 1280,
+                  'isFirstFrameRendered': true,
+                  'sourceEpoch': 1,
+                }),
+                (_) {},
+              );
+          expect(controller.state.isFirstFrameRendered, isTrue);
+          expect(await controller.firstFrameRendered, isTrue);
+        },
+      );
+
+      test(
+        'prepareForReuse falls back to stop when native binary lacks '
+        'resetForReuse',
+        () async {
+          final playerChannel = MethodChannel(
+            'divine_video_player/player_${controller.playerId}',
+          );
+          final calls = <String>[];
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(playerChannel, (call) async {
+                calls.add(call.method);
+                if (call.method == 'resetForReuse') {
+                  throw MissingPluginException();
+                }
+                return null;
+              });
+
+          await controller.prepareForReuse();
+
+          expect(calls, equals(['resetForReuse', 'stop']));
+        },
+      );
+
       test('seekTo sends position in milliseconds', () async {
         await controller.seekTo(const Duration(seconds: 10));
 

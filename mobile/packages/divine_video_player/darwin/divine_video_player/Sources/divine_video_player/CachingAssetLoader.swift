@@ -182,6 +182,19 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// The most read from the file for one answer to the player.
     private static let maxAnswerBytes = 1024 * 1024
 
+    /// Distance past `received` before a byte-range request (such as an MP4
+    /// `moov` or `moof` probe on a non-faststart or fragmented clip) is served
+    /// via a direct HTTP Range request instead of blocking until the sequential
+    /// download catches up.
+    private static let farAheadProxyThresholdBytes: Int64 = 128 * 1024
+
+    /// Initial Range cap for far-ahead metadata probes so open-ended
+    /// AVFoundation requests (`requestsAllDataToEndOfResource`) do not over-
+    /// fetch hundreds of kilobytes before `didCancel` closes the socket. If a
+    /// larger metadata atom needs more bytes, completion transparently fetches
+    /// the remainder.
+    private static let farAheadProbeBytes: Int64 = 32 * 1024
+
     /// The asset to play: the remote URL under a scheme `AVFoundation` hands
     /// to this loader.
     let asset: AVURLAsset
@@ -295,6 +308,9 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         let task: URLSessionDataTask
         /// Current position in the body when the server ignores Range.
         var fullBodyOffset: Int64?
+        /// True when this Range request was capped to `farAheadProbeBytes` and
+        /// should continue fetching if AVFoundation did not cancel it yet.
+        var cappedProbe: Bool = false
     }
     private var proxied: [Int: ProxiedRequest] = [:]
     private let httpFailureLock = NSLock()
@@ -530,11 +546,24 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     private func onDidComplete(task: URLSessionTask, error: Error?) {
         let outcome = error == nil ? "complete" : (error as NSError?)?.code == NSURLErrorCancelled ? "cancelled" : "error"
         observations.removeValue(forKey: task.taskIdentifier)?.finish(outcome: outcome)
-        if let request = proxied.removeValue(forKey: task.taskIdentifier)?.request {
+        if let entry = proxied.removeValue(forKey: task.taskIdentifier) {
             if let error {
-                request.finishLoading(with: error)
+                entry.request.finishLoading(with: error)
+            } else if entry.cappedProbe,
+                !cancelled,
+                !entry.request.isCancelled,
+                let dataRequest = entry.request.dataRequest
+            {
+                let requestEnd = dataRequest.requestsAllDataToEndOfResource
+                    ? (contentLength ?? Int64.max)
+                    : dataRequest.requestedOffset + Int64(dataRequest.requestedLength)
+                if dataRequest.currentOffset < requestEnd {
+                    proxy(entry.request)
+                } else {
+                    entry.request.finishLoading()
+                }
             } else {
-                request.finishLoading()
+                entry.request.finishLoading()
             }
             return
         }
@@ -637,6 +666,10 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
                 proxy(request)
                 return true
             }
+            if reached > received + Self.farAheadProxyThresholdBytes {
+                proxy(request, maxLength: Self.farAheadProbeBytes)
+                return true
+            }
             return false
         }
     }
@@ -665,10 +698,10 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         dropFile()
         let waiting = pending
         pending.removeAll()
-        waiting.forEach(proxy)
+        waiting.forEach { proxy($0) }
     }
 
-    private func proxy(_ request: AVAssetResourceLoadingRequest) {
+    private func proxy(_ request: AVAssetResourceLoadingRequest, maxLength: Int64? = nil) {
         if let contentLength, let info = request.contentInformationRequest {
             info.contentType = contentType
             info.contentLength = contentLength
@@ -676,11 +709,26 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         }
         var urlRequest = URLRequest(url: remoteURL)
         for (field, value) in headers { urlRequest.setValue(value, forHTTPHeaderField: field) }
+        var cappedProbe = false
         if let dataRequest = request.dataRequest {
             let start = dataRequest.currentOffset
-            let range = dataRequest.requestsAllDataToEndOfResource
-                ? "bytes=\(start)-"
-                : "bytes=\(start)-\(dataRequest.requestedOffset + Int64(dataRequest.requestedLength) - 1)"
+            let fullEnd: Int64? = dataRequest.requestsAllDataToEndOfResource
+                ? contentLength.map { $0 - 1 }
+                : dataRequest.requestedOffset + Int64(dataRequest.requestedLength) - 1
+            let range: String
+            if let maxLength, maxLength > 0 {
+                let cappedEnd = start + maxLength - 1
+                if let fullEnd, fullEnd <= cappedEnd {
+                    range = "bytes=\(start)-\(fullEnd)"
+                } else {
+                    range = "bytes=\(start)-\(cappedEnd)"
+                    cappedProbe = true
+                }
+            } else {
+                range = dataRequest.requestsAllDataToEndOfResource
+                    ? "bytes=\(start)-"
+                    : "bytes=\(start)-\(dataRequest.requestedOffset + Int64(dataRequest.requestedLength) - 1)"
+            }
             urlRequest.setValue(range, forHTTPHeaderField: "Range")
         } else if !keepsDownload, contentLength == nil {
             urlRequest.httpMethod = "HEAD"
@@ -693,7 +741,11 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
             keepsDownload: keepsDownload,
             owner: self
         )
-        proxied[task.taskIdentifier] = ProxiedRequest(request: request, task: task)
+        proxied[task.taskIdentifier] = ProxiedRequest(
+            request: request,
+            task: task,
+            cappedProbe: cappedProbe
+        )
         observe(task)
         task.resume()
     }

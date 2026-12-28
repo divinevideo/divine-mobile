@@ -335,6 +335,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private var errorMessage: String?
     private var errorCode: String?
     private var firstFrameRendered: Bool = false
+    private var sourceEpoch: Int = 0
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
     /// While paused after an exact seek or composition swap, AVPlayer can settle
@@ -507,6 +508,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             result(nil)
         case "stop":
             handleStop(result: result)
+        case "resetForReuse":
+            handleResetForReuse(result: result)
         case "seekTo":
             handleSeekTo(call, result: result)
         case "setVolume":
@@ -616,6 +619,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         armSetClipsTimeout()
         setClipsGeneration += 1
         let callGeneration = setClipsGeneration
+        let callSourceEpoch = (args["sourceEpoch"] as? NSNumber)?.intValue ?? sourceEpoch
         let pilotProvider = clipsRaw.compactMap { clip in
             playbackPilotProvider(
                 url: (clip["uri"] as? String).flatMap(URL.init(string:)),
@@ -682,6 +686,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 self.clipCount = offsets.count
                 self.totalDuration = offsets.last.map { $0 + (durations.last ?? 0) } ?? 0
                 self.firstFrameRendered = false
+                self.sourceEpoch = callSourceEpoch
 
                 // Prevent pitch distortion when clips play at a speed other
                 // than 1×. .timeDomain preserves pitch across the editor's
@@ -1771,6 +1776,45 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     // MARK: - Stop
 
+    /// Clears active media, looper, network loader, and transient state while
+    /// keeping the `AVQueuePlayer`, `VideoTextureOutput`, texture registration,
+    /// and platform channels warm for controller pooling.
+    private func handleResetForReuse(result: @escaping FlutterResult) {
+        setClipsGeneration += 1
+        playbackLifecycle.forgetResume()
+        resumesSeekOnForeground = false
+        invalidatePendingSeek()
+        audioOverlayManager.pauseAndDeactivateAll()
+        clearSetClipsTimeout()
+        clearBufferingWatchdog(resetReported: true)
+        player?.pause()
+        playsWhenLeavingEnd = false
+        releaseClipAudioLoop()
+        clipLoopSource = nil
+        remoteClipLoader?.cancel()
+        remoteClipLoader = nil
+        playerLooper = nil
+        templateItem = nil
+        clipVolumeMixSource = nil
+        loadedClipVolumes = []
+        loadedClipEqualizers = []
+        compositionLoopSource = nil
+        player?.removeAllItems()
+        currentPlaybackPilotProvider = nil
+        clipOffsets = []
+        clipDurations = []
+        clipCount = 0
+        totalDuration = 0
+        firstFrameRendered = false
+        videoWidth = 0
+        videoHeight = 0
+        reportedPositionOverrideMs = nil
+        currentStatus = "idle"
+        errorMessage = nil
+        errorCode = nil
+        result(nil)
+    }
+
     private func handleStop(result: @escaping FlutterResult) {
         setClipsGeneration += 1
         playbackLifecycle.forgetResume()
@@ -2755,6 +2799,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             "volume": volume,
             "playbackSpeed": speed,
             "isFirstFrameRendered": firstFrameRendered,
+            "sourceEpoch": sourceEpoch,
             "videoWidth": videoWidth,
             "videoHeight": videoHeight,
         ]

@@ -20,6 +20,7 @@ enum PlayerStartupTests {
         Task { @MainActor in
             await configuresLoopingAndVolumeBeforeSetClips(mp4: mp4)
             await prerollsEveryLoadExceptALoopingFeedClip(mp4: mp4)
+            await resetForReusePreservesPlayerAndUpdatesSourceEpoch(mp4: mp4)
             // exit(0) would skip a defer.
             try? FileManager.default.removeItem(at: mp4)
             print("Player startup tests passed")
@@ -109,6 +110,69 @@ enum PlayerStartupTests {
                 "a load should preroll once (\(profile), looping \(looping)), got \(instance.debugPrerollCount)"
             )
         }
+    }
+
+    @MainActor
+    static func resetForReusePreservesPlayerAndUpdatesSourceEpoch(mp4: URL) async {
+        let messenger = TestBinaryMessenger()
+        let instance = DivineVideoPlayerInstance(
+            messenger: messenger,
+            playerId: 103,
+            debugLabel: "reuse-test",
+            bufferProfile: .feed,
+            requiresExplicitPlayback: false
+        )
+        defer { instance.dispose() }
+
+        let channel = "divine_video_player/player_103"
+        _ = await messenger.invoke(channel: channel, method: "setLooping", arguments: ["looping": true])
+        let firstReply = await messenger.invoke(
+            channel: channel,
+            method: "setClips",
+            arguments: [
+                "clips": [["uri": mp4.path, "trimToCommonTrackEnd": true]],
+                "sourceEpoch": 0,
+            ]
+        )
+        precondition(!(firstReply is FlutterError), "first setClips failed: \(String(describing: firstReply))")
+        let initialPlayer = instance.getPlayer()
+        precondition(initialPlayer != nil, "player should exist after initial load")
+
+        var emittedEvents: [[String: Any]] = []
+        _ = instance.onListen(withArguments: nil) { event in
+            if let dict = event as? [String: Any] {
+                emittedEvents.append(dict)
+            }
+        }
+
+        _ = await messenger.invoke(channel: channel, method: "resetForReuse", arguments: nil)
+        precondition(
+            instance.getPlayer() === initialPlayer,
+            "resetForReuse must keep the AVQueuePlayer alive for reuse"
+        )
+        precondition(
+            ((instance.getPlayer() as? AVQueuePlayer)?.items().isEmpty ?? false),
+            "resetForReuse must drain queued items from the outgoing clip"
+        )
+
+        let secondReply = await messenger.invoke(
+            channel: channel,
+            method: "setClips",
+            arguments: [
+                "clips": [["uri": mp4.path, "trimToCommonTrackEnd": true]],
+                "sourceEpoch": 2,
+            ]
+        )
+        precondition(!(secondReply is FlutterError), "second setClips failed: \(String(describing: secondReply))")
+        precondition(
+            instance.getPlayer() === initialPlayer,
+            "reused load must keep the same AVQueuePlayer instance"
+        )
+        let latestEpoch = emittedEvents.last?["sourceEpoch"] as? Int
+        precondition(
+            latestEpoch == 2,
+            "reused load must echo sourceEpoch=2 in state updates, got \(String(describing: latestEpoch))"
+        )
     }
 
     static func makeTestMP4(at url: URL) throws {

@@ -276,8 +276,16 @@ internal class DivineVideoPlayerInstance(
     /** The buffer size the output surface was set to for frame effects. */
     private var frameEffectSurfaceSize: Size? = null
 
-    /** Decodes the earlier frames frame effects need after a seek. */
-    private val frameEffectsFillExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    /** Decodes the earlier frames frame effects need after a seek. Lazily
+     *  allocated so feed players (which never apply frame effects) do not
+     *  spawn an unused background thread. */
+    private var frameEffectsFillExecutor: ExecutorService? = null
+
+    private fun ensureFrameEffectsFillExecutor(): ExecutorService =
+        frameEffectsFillExecutor
+            ?: java.util.concurrent.Executors.newSingleThreadExecutor().also {
+                frameEffectsFillExecutor = it
+            }
 
     /**
      * The display size of each clip, read from its file. With the effect
@@ -318,6 +326,7 @@ internal class DivineVideoPlayerInstance(
     private var volume = 1.0
     private var speed = 1.0
     private var firstFrameRendered = false
+    private var sourceEpoch = 0
 
     /**
      * Consecutive re-prepare attempts made after a transient decoder error,
@@ -809,6 +818,7 @@ internal class DivineVideoPlayerInstance(
             "play" -> handlePlay(result)
             "pause" -> handlePause(result)
             "stop" -> handleStop(result)
+            "resetForReuse" -> handleResetForReuse(result)
             "seekTo" -> handleSeekTo(call, result)
             "setVolume" -> handleSetVolume(call, result)
             "setClipVolumes" -> handleSetClipVolumes(call, result)
@@ -943,6 +953,7 @@ internal class DivineVideoPlayerInstance(
         httpHeadersByUri = headersByUri
         httpHeadersByHash = headersByHash
         firstFrameRendered = false
+        sourceEpoch = (call.argument<Number>("sourceEpoch"))?.toInt() ?: sourceEpoch
         // New media gets the full retry budget — exhaustion belonged to the
         // previous clip list.
         cancelDecoderRetry()
@@ -2223,9 +2234,10 @@ internal class DivineVideoPlayerInstance(
             .map { offsetUs -> seekUs - (offsetUs * speed).toLong() }
             .filter { it >= clipStartUs }
         if (targets.isEmpty()) return
-        if (frameEffectsFillExecutor.isShutdown) return
+        val fillExecutor = ensureFrameEffectsFillExecutor()
+        if (fillExecutor.isShutdown) return
         frameEffectsFillRunning = request
-        frameEffectsFillExecutor.execute {
+        fillExecutor.execute {
             val isCancelled = {
                 val newer = frameEffectsFillRequest
                 frameEffectsState !== state || (newer != null &&
@@ -2295,6 +2307,57 @@ internal class DivineVideoPlayerInstance(
     private fun handlePause(result: MethodChannel.Result) {
         ensurePlayer().pause()
         audioOverlayManager.pauseAll()
+        result.success(null)
+    }
+
+    /**
+     * Releases media, audio loop, timers, and transient state so this player
+     * can be pooled and reused for another feed item without calling
+     * [ExoPlayer.stop] (which triggers a full MediaCodec teardown on OEM
+     * decoders). [ExoPlayer.clearMediaItems] halts network loading immediately
+     * while keeping the decoder and output surface warm for the next
+     * [handleSetClips].
+     */
+    private fun handleResetForReuse(result: MethodChannel.Result) {
+        finishForegroundFrame()
+        seekFrameGeneration++
+        armedSeekGeneration = NO_ARMED_SEEK
+        seekAwaitsFrame = false
+        mainHandler.removeCallbacks(positionUpdater)
+        mainHandler.removeCallbacks(seekTimeoutRunnable)
+        mainHandler.removeCallbacks(setClipsTimeoutRunnable)
+        mainHandler.removeCallbacks(bufferingWatchdogRunnable)
+        mainHandler.removeCallbacks(pictureAdvanceTimeoutRunnable)
+        cancelDecoderRetry()
+        decoderRetryCount = 0
+        bufferingStallReported = false
+        restartingLap = false
+        pendingGlobalStartMs = 0L
+        seekCompletionResult?.success(null)
+        seekCompletionResult = null
+        pendingSetClipsResult?.error("CANCELLED", "Reset for reuse", null)
+        pendingSetClipsResult = null
+        audioOverlayManager.stopAndDeactivateAll()
+        releaseClipAudioLoop()
+        player?.let { exoPlayer ->
+            isResettingPlayer = true
+            exoPlayer.pause()
+            exoPlayer.clearMediaItems()
+            isResettingPlayer = false
+        }
+        clipOffsets = listOf()
+        clipVolumes = listOf()
+        clipSpeeds = listOf()
+        clipEqualizers = listOf()
+        lastClipsRaw = emptyList()
+        httpHeadersByUri = emptyMap()
+        httpHeadersByHash = emptyMap()
+        clipCount = 0
+        firstFrameRendered = false
+        videoWidth = 0
+        videoHeight = 0
+        pixelWidthHeightRatio = 1.0
+        rotationDegrees = 0
         result.success(null)
     }
 
@@ -2460,6 +2523,7 @@ internal class DivineVideoPlayerInstance(
             "volume" to volume,
             "playbackSpeed" to speed,
             "isFirstFrameRendered" to firstFrameRendered,
+            "sourceEpoch" to sourceEpoch,
             "isPictureAdvancing" to (exoPlayer.isPlaying && pictureAdvancing),
             "videoWidth" to layout.width,
             "videoHeight" to layout.height,
@@ -3244,7 +3308,8 @@ internal class DivineVideoPlayerInstance(
         frameEffectsState = null
         frameEffectsFillRequest = null
         mainHandler.removeCallbacks(frameEffectsRedraw)
-        frameEffectsFillExecutor.shutdownNow()
+        frameEffectsFillExecutor?.shutdownNow()
+        frameEffectsFillExecutor = null
         seekCompletionResult?.success(null)
         seekCompletionResult = null
         pendingSetClipsResult?.success(null)
