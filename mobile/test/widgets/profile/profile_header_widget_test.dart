@@ -34,6 +34,8 @@ import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/blocs/verify/confirmation_requirement.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/features/people_lists/view/people_list_membership_indicator.dart';
@@ -48,6 +50,7 @@ import 'package:openvine/providers/og_diviner_eligibility_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/badges/badge_editor_screen.dart';
 import 'package:openvine/screens/badges/badges_screen.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
@@ -494,6 +497,8 @@ void main() {
       List<ProfileBadgeViewData> acceptedProfileBadges = const [],
       ContentBlocklistRepository? blocklistRepository,
       MockGoRouter? goRouter,
+      bool confirmationSignIn = false,
+      bool canBuyConfirmation = false,
       ThemeData? theme,
       bool disableAnimations = false,
       bool accessibleNavigation = false,
@@ -645,10 +650,14 @@ void main() {
             profileReadRepositoryProvider.overrideWithValue(profileRepository),
           if (pendingSaveRepository != null)
             profileRepositoryProvider.overrideWithValue(pendingSaveRepository),
-          if (supporterRepository != null) ...[
+          if (supporterRepository != null)
             supporterRepositoryProvider.overrideWithValue(supporterRepository),
-            supporterStoreBillingAvailableProvider.overrideWithValue(false),
-          ],
+          supporterStoreBillingAvailableProvider.overrideWithValue(
+            canBuyConfirmation,
+          ),
+          isFeatureEnabledProvider(
+            FeatureFlag.confirmationSignIn,
+          ).overrideWithValue(confirmationSignIn),
           profileVanishedProvider(userIdHex).overrideWith((ref) => isVanished),
           if ((profile ?? suppliedProfile)?.nip05 case final String claim)
             nip05ClaimVerificationProvider(
@@ -6263,6 +6272,55 @@ void main() {
         identity: 'octocat',
         proof: 'gist123',
       );
+
+      for (final (flagOn, canBuy) in [
+        (true, false),
+        (false, true),
+        (true, true),
+      ]) {
+        testWidgets(
+          'purchase action with flag $flagOn and store billing $canBuy',
+          (tester) async {
+            final router = MockGoRouter();
+            when(() => router.push<Object?>(any()))
+                .thenAnswer((_) async => null);
+            final testProfile = createTestProfile(
+              displayName: 'Confirmed User',
+            );
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: false,
+                suppliedProfile: testProfile,
+                goRouter: router,
+                confirmationSignIn: flagOn,
+                canBuyConfirmation: canBuy,
+                otherProfileState: OtherProfileLoaded(
+                  profile: testProfile,
+                  isFresh: true,
+                  verifiedClaims: const [claim],
+                  isConfirmed: true,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(find.byType(ConfirmedProfileCheckmark));
+            await tester.pumpAndSettle();
+            final purchase = find.text(enL10n.verifyGetConfirmation);
+            if (!flagOn || !canBuy) {
+              expect(purchase, findsNothing);
+              return;
+            }
+            await tester.tap(purchase);
+            await tester.pumpAndSettle();
+            verify(
+              () => router.push<Object?>(
+                const VerifyConfirmationRouteData().location,
+              ),
+            ).called(1);
+          },
+        );
+      }
 
       testWidgets(
         'shows clickable checkmark beside display name when confirmed with '

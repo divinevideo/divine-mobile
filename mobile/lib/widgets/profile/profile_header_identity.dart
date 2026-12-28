@@ -273,9 +273,12 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
             _ProfileConfirmedCheckmarkButton(
               claims: verifiedClaims,
               isOwnProfile: isOwnProfile,
-              showGetConfirmationCta: ref.watch(
-                isFeatureEnabledProvider(FeatureFlag.confirmationSignIn),
-              ),
+              showGetConfirmationCta:
+                  !isOwnProfile &&
+                  ref.watch(
+                    isFeatureEnabledProvider(FeatureFlag.confirmationSignIn),
+                  ) &&
+                  ref.watch(supporterStoreBillingAvailableProvider),
             ),
           if (showCheckmark)
             const _ProfileHeaderBadgeExplanationButton(
