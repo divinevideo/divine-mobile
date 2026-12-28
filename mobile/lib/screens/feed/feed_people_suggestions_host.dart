@@ -156,21 +156,21 @@ class _PeopleSessionState extends State<_PeopleSession> {
           BlocSelector<
             FeedPeopleInterstitialCubit,
             FeedPeopleInterstitialState,
-            bool
+            ({bool armed, int boundary})
           >(
             bloc: _policy,
-            selector: (state) => state.armed,
-            builder: (context, armed) => widget.configuration.builder(
+            selector: (state) => (armed: state.armed, boundary: state.boundary),
+            builder: (context, slot) => widget.configuration.builder(
               context,
               FeedPeopleSlot(
-                boundary: _policy.boundary,
-                builder: armed
+                boundary: slot.boundary,
+                builder: slot.armed
                     ? (context) => _FeedPeopleCard(
                         people: _people,
                         cardVisible: _cardVisible,
                         isFeedActive: widget.configuration.isFeedActive,
                         onContinue: () =>
-                            widget.configuration.onContinue(_policy.boundary),
+                            widget.configuration.onContinue(slot.boundary),
                       )
                     : null,
                 onVisibilityChanged: (visible) => _cardVisible.value = visible,

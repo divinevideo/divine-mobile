@@ -510,6 +510,103 @@ void main() {
           expect(continuedAt, 5);
           expect(childMounts, 1);
           expect(requests, 1);
+
+          // Once the viewer passes the card, later boundary flips keep the slot
+          // stable so the card is neither re-shown nor disarmed behind them.
+          slot!.onVisibilityChanged!(false);
+          slot!.onVideoChanged!(6);
+          await tester.pumpWidget(buildHost(10));
+          await tester.pumpAndSettle();
+          expect(slot!.index, 5);
+          expect(childMounts, 1);
+          expect(requests, 1);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await repository.dispose();
+          VisibilityDetectorController.instance.updateInterval = const Duration(
+            milliseconds: 500,
+          );
+        }
+      },
+    );
+
+    testWidgets(
+      'lowering boundary past current index disarms without remounting',
+      (tester) async {
+        VisibilityDetectorController.instance.updateInterval = Duration.zero;
+        var requests = 0;
+        final repository = FindPeopleRepository(
+          apiClient: FunnelcakeApiClient(
+            baseUrl: 'https://example.test',
+            httpClient: MockClient((_) async {
+              requests++;
+              return http.Response(
+                jsonEncode({
+                  'policy_version': 2,
+                  'suggestions': [
+                    {
+                      'pubkey': _creatorPubkey,
+                      'profile': {'display_name': 'Classic creator'},
+                      'reason': 'classic',
+                      'is_classic': true,
+                    },
+                  ],
+                }),
+                200,
+              );
+            }),
+          ),
+          accountPubkey: _ownerPubkey,
+          currentPubkey: () => _ownerPubkey,
+          isExcluded: (_) => false,
+          readDismissed: () => [],
+          writeDismissed: (_) async {},
+        );
+        final follows = _FollowRepository();
+        FeedPeopleSlot? slot;
+        var childMounts = 0;
+
+        Widget buildHost(int boundary) => ProviderScope(
+          overrides: [
+            findPeopleRepositoryProvider.overrideWithValue(repository),
+            followRepositoryProvider.overrideWithValue(follows),
+            isFeatureEnabledProvider(FeatureFlag.findPeople)
+                .overrideWithValue(true),
+            isFeatureEnabledProvider(FeatureFlag.feedPeopleSuggestions)
+                .overrideWithValue(true),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: FeedPeopleSuggestionsHost(
+                boundary: boundary,
+                sessionKey: 0,
+                currentVideoIndex: () => 6,
+                isFeedActive: true,
+                onContinue: (_) {},
+                builder: (_, value) {
+                  slot = value;
+                  return _MountCounter(onInit: () => childMounts++);
+                },
+              ),
+            ),
+          ),
+        );
+
+        try {
+          await tester.pumpWidget(buildHost(10));
+          await tester.pumpAndSettle();
+          expect(slot!.index, 10);
+          expect(childMounts, 1);
+          expect(requests, 1);
+
+          await tester.pumpWidget(buildHost(5));
+          await tester.pumpAndSettle();
+          expect(slot!.index, isNull);
+          expect(childMounts, 1);
+          expect(requests, 1);
         } finally {
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();

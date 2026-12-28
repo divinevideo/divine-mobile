@@ -68,9 +68,31 @@ void main() {
         expect(cubit.state.armed, isTrue);
         expect(cubit.state.boundaryPassed, isFalse);
 
-        cubit.boundaryChanged(3, currentVideoIndex: 4);
+        cubit.boundaryChanged(3, currentVideoIndex: 3);
         expect(cubit.boundary, 3);
         expect(cubit.state.armed, isFalse);
+        expect(cubit.state.boundaryPassed, isTrue);
+
+        // Once passed, boundary changes cannot move or re-arm the slot.
+        cubit.boundaryChanged(10, currentVideoIndex: 3);
+        expect(cubit.boundary, 3);
+        expect(cubit.state.armed, isFalse);
+        expect(cubit.state.boundaryPassed, isTrue);
+
+        cubit.reset(initialVideoIndex: 0, boundary: 5);
+        cubit.availabilityChanged(true);
+        cubit.videoChanged(5);
+        expect(cubit.state.armed, isTrue);
+        expect(cubit.state.boundaryPassed, isTrue);
+
+        cubit.boundaryChanged(10, currentVideoIndex: 6);
+        expect(cubit.boundary, 5);
+        expect(cubit.state.armed, isTrue);
+        expect(cubit.state.boundaryPassed, isTrue);
+
+        cubit.boundaryChanged(3, currentVideoIndex: 6);
+        expect(cubit.boundary, 5);
+        expect(cubit.state.armed, isTrue);
         expect(cubit.state.boundaryPassed, isTrue);
 
         cubit.reset(initialVideoIndex: 0, boundary: 10);
