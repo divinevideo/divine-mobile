@@ -31,6 +31,7 @@ import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/my_profile/my_profile_bloc.dart';
 import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
+import 'package:openvine/blocs/verify/confirmation_requirement.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
@@ -66,9 +67,10 @@ import 'package:openvine/utils/supporter_prompt_dismissal.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
-import 'package:openvine/widgets/profile/confirmed_accounts_sheet.dart';
+import 'package:openvine/widgets/profile/confirmed_profile_checkmark.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
+import 'package:openvine/widgets/profile/profile_confirmation_sheet.dart';
 import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_stats_row_widget.dart';
@@ -511,6 +513,8 @@ void main() {
           Nip05VerificationStatus.verified,
       SupporterApiClient? supporterClient,
       SupporterRepository? supporterRepository,
+      ConfirmationAccess? ownConfirmationAccess,
+      ConfirmationAccessReader? ownConfirmationAccessReader,
       RegisteredKeyConflict? registeredKeyConflict,
     }) {
       // Pass authService when the test needs the same instance across pumps —
@@ -631,6 +635,11 @@ void main() {
             mockNip05VerificationService: createMockNip05VerificationService(),
             mockFollowRepository: mockFollowRepository,
             supporterApiClient: supporterClient,
+            confirmationAccessReader:
+                ownConfirmationAccessReader ??
+                (ownConfirmationAccess != null
+                    ? ({bool refresh = false}) async => ownConfirmationAccess
+                    : null),
           ),
           if (profileRepository != null)
             profileReadRepositoryProvider.overrideWithValue(profileRepository),
@@ -5754,7 +5763,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(VerifiedAccountsRow), findsOneWidget);
-        expect(find.textContaining('twitter/linked_user'), findsOneWidget);
+        expect(find.text(enL10n.profileLinkedAccountsHeading), findsOneWidget);
+        expect(find.text('linked_user'), findsOneWidget);
+        expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
       });
 
       // The read path swallows a missing OtherProfileBloc and returns an empty
@@ -5778,6 +5789,472 @@ void main() {
       });
     });
 
+    group('on-profile confirmation treatment (#9298)', () {
+      late Duration visibilityInterval;
+
+      setUp(() {
+        visibilityInterval =
+            VisibilityDetectorController.instance.updateInterval;
+        VisibilityDetectorController.instance.updateInterval = Duration.zero;
+      });
+
+      tearDown(() {
+        VisibilityDetectorController.instance.updateInterval =
+            visibilityInterval;
+      });
+
+      const sampleClaims = [
+        IdentityClaim(
+          pubkey: testUserHex,
+          platform: 'github',
+          identity: 'octocat',
+          proof: 'gist123',
+        ),
+        IdentityClaim(
+          pubkey: testUserHex,
+          platform: 'bluesky',
+          identity: 'example.bsky.social',
+          proof: 'oauth',
+        ),
+      ];
+
+      SupporterApiClient mockPublicSupporterClient({
+        required bool isPublicSupporter,
+      }) {
+        final client = _MockSupporterApiClient();
+        when(
+          () => client.fetchPublicRecognition(any()),
+        ).thenAnswer((_) async => isPublicSupporter);
+        return client;
+      }
+
+      Future<SupporterRepository> cachedActiveSupporterRepository({
+        required bool haloVisible,
+      }) async {
+        final prefs = await SharedPreferences.getInstance();
+        const key = 'divine_supporter_entitlement:$testUserHex';
+        final previous = prefs.getString(key);
+        addTearDown(() async {
+          if (previous == null) {
+            await prefs.remove(key);
+          } else {
+            await prefs.setString(key, previous);
+          }
+        });
+        await prefs.setString(
+          key,
+          jsonEncode({
+            ...SupporterEntitlement(
+              productId: 'divine.supporter.monthly',
+              source: EntitlementSource.server,
+              expirationDate: DateTime.utc(2099),
+            ).toJson(),
+            'status': SupporterServerStatus.active.name,
+            'recognition': {'haloVisible': haloVisible},
+          }),
+        );
+        final repository = SupporterRepository(
+          pubkey: testUserHex,
+          validator: StubEntitlementValidator(),
+          prefs: prefs,
+        );
+        addTearDown(repository.dispose);
+        return repository;
+      }
+
+      testWidgets(
+        'shows clickable Confirmed checkmark and opens sheet on own profile '
+        'with standalone Divine Confirmation and verified links',
+        (tester) async {
+          final testProfile = createTestProfile(displayName: 'Confirmed User');
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: true,
+              profile: testProfile,
+              myProfileState: MyProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: sampleClaims,
+              ),
+              ownConfirmationAccess: ConfirmationAccess.has,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Distinct from team checkmark and Supporter halo.
+          expect(find.byType(ConfirmedProfileCheckmark), findsOneWidget);
+          expect(find.byType(SpecialProfileCheckmark), findsNothing);
+          expect(find.byType(SupporterHaloWings), findsNothing);
+          expect(
+            find.text(enL10n.profileLinkedAccountsHeading),
+            findsOneWidget,
+          );
+
+          final button = findByTooltip(enL10n.profileConfirmedBadgeTitle);
+          expect(button, findsOneWidget);
+          expect(tester.getSize(button), const Size.square(40));
+
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ProfileConfirmationSheetContent), findsOneWidget);
+          expect(find.text(enL10n.profileConfirmedBadgeTitle), findsOneWidget);
+          expect(
+            find.text(enL10n.profileConfirmedSheetSubtitle),
+            findsOneWidget,
+          );
+          expect(find.text('GitHub'), findsOneWidget);
+          expect(find.text('Bluesky'), findsOneWidget);
+          expect(
+            find.text(enL10n.profileConfirmedAccountControlDisclaimer),
+            findsOneWidget,
+          );
+
+          await tester.tap(find.text(enL10n.commonClose));
+          await tester.pumpAndSettle();
+          expect(find.byType(ProfileConfirmationSheetContent), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'activates Confirmed checkmark on own profile for an active Supporter '
+        'even when public halo is off and verifier access is unknown',
+        (tester) async {
+          final testProfile = createTestProfile(
+            displayName: 'Private Supporter',
+          );
+          final repository = await cachedActiveSupporterRepository(
+            haloVisible: false,
+          );
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: true,
+              profile: testProfile,
+              myProfileState: MyProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: sampleClaims,
+              ),
+              supporterClient: mockPublicSupporterClient(
+                isPublicSupporter: false,
+              ),
+              supporterRepository: repository,
+              ownConfirmationAccess: ConfirmationAccess.unknown,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsOneWidget);
+          expect(find.byType(SupporterHaloWings), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'shows clickable Confirmed checkmark on another profile when active '
+        'public Supporter has verified external links',
+        (tester) async {
+          final testProfile = createTestProfile(
+            displayName: 'Confirmed Creator',
+          );
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: false,
+              suppliedProfile: testProfile,
+              otherProfileState: OtherProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: sampleClaims,
+              ),
+              supporterClient: mockPublicSupporterClient(
+                isPublicSupporter: true,
+              ),
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsOneWidget);
+          expect(find.byType(SupporterHaloWings), findsOneWidget);
+          expect(
+            find.text(enL10n.profileLinkedAccountsHeading),
+            findsOneWidget,
+          );
+
+          await tester.tap(findByTooltip(enL10n.profileConfirmedBadgeTitle));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ProfileConfirmationSheetContent), findsOneWidget);
+          expect(
+            find.text(enL10n.profileConfirmedAccountControlDisclaimer),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets(
+        'hides Confirmed checkmark and keeps Linked accounts on own profile '
+        'when Confirmation access is absent or lapsed',
+        (tester) async {
+          final testProfile = createTestProfile(displayName: 'Free Link User');
+          final repository = await cachedActiveSupporterRepository(
+            haloVisible: false,
+          );
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: true,
+              profile: testProfile,
+              myProfileState: MyProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: sampleClaims,
+              ),
+              supporterClient: mockPublicSupporterClient(
+                isPublicSupporter: false,
+              ),
+              supporterRepository: repository,
+              // Explicit server/override hasNot wins over stale local cache.
+              ownConfirmationAccess: ConfirmationAccess.hasNot,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+          expect(find.byType(VerifiedAccountsRow), findsOneWidget);
+          expect(
+            find.text(enL10n.profileLinkedAccountsHeading),
+            findsOneWidget,
+          );
+          expect(find.text('octocat'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'requires at least one verified external link before showing the '
+        'Confirmed checkmark on own or other profiles',
+        (tester) async {
+          final testProfile = createTestProfile(displayName: 'No Links User');
+
+          // Own profile with active Confirmation but zero verified links.
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: true,
+              profile: testProfile,
+              myProfileState: MyProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+              ),
+              ownConfirmationAccess: ConfirmationAccess.has,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+          expect(find.byType(VerifiedAccountsRow), findsNothing);
+
+          // Other profile with active public Supporter but zero verified links.
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: false,
+              suppliedProfile: testProfile,
+              otherProfileState: OtherProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+              ),
+              supporterClient: mockPublicSupporterClient(
+                isPublicSupporter: true,
+              ),
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+          expect(find.byType(VerifiedAccountsRow), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'hides Confirmed checkmark and Linked accounts on vanished accounts',
+        (tester) async {
+          final testProfile = createTestProfile(displayName: 'Vanished User');
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: true,
+              profile: testProfile,
+              myProfileState: MyProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: sampleClaims,
+              ),
+              ownConfirmationAccess: ConfirmationAccess.has,
+              isVanished: true,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+          expect(find.byType(VerifiedAccountsRow), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'refreshes confirmation access past a cached hasNot and shows '
+        'Confirmed checkmark when own account becomes a Supporter',
+        (tester) async {
+          final testProfile = createTestProfile(displayName: 'New Supporter');
+          final prefs = await SharedPreferences.getInstance();
+          // Clear any cached supporter entitlement left under testUserHex by an
+          // earlier test in randomized order, and restore it on teardown.
+          const key = 'divine_supporter_entitlement:$testUserHex';
+          final previous = prefs.getString(key);
+          await prefs.remove(key);
+          addTearDown(() async {
+            if (previous == null) {
+              await prefs.remove(key);
+            } else {
+              await prefs.setString(key, previous);
+            }
+          });
+          final apiClient = _MockSupporterApiClient();
+          when(
+            () => apiClient.fetchPublicRecognition(any()),
+          ).thenAnswer((_) async => false);
+          when(
+            () =>
+                apiClient.fetchMe(expectedPubkey: any(named: 'expectedPubkey')),
+          ).thenAnswer(
+            (_) async => SupporterAccountSnapshot(
+              status: SupporterServerStatus.active,
+              entitlement: SupporterEntitlement(
+                productId: 'divine.supporter.monthly',
+                source: EntitlementSource.server,
+                expirationDate: DateTime.utc(2099),
+              ),
+            ),
+          );
+          final repository = SupporterRepository(
+            pubkey: testUserHex,
+            apiClient: apiClient,
+            validator: StubEntitlementValidator(),
+            prefs: prefs,
+          );
+          addTearDown(repository.dispose);
+
+          // Simulates IdentityClaimsRepository's 60-second hasNot cache:
+          // passive reads keep returning hasNot until refresh: true runs.
+          var cachedAccess = ConfirmationAccess.hasNot;
+          var refreshCalls = 0;
+          Future<ConfirmationAccess> reader({bool refresh = false}) async {
+            if (refresh) {
+              refreshCalls++;
+              cachedAccess = ConfirmationAccess.has;
+            }
+            return cachedAccess;
+          }
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: true,
+              profile: testProfile,
+              myProfileState: MyProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: sampleClaims,
+              ),
+              supporterClient: apiClient,
+              supporterRepository: repository,
+              ownConfirmationAccessReader: reader,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+          expect(refreshCalls, isZero);
+
+          // Supporter membership becomes active while the header is mounted.
+          await repository.refreshFromServer();
+          await tester.pumpAndSettle();
+
+          expect(refreshCalls, greaterThanOrEqualTo(1));
+          expect(find.byType(ConfirmedProfileCheckmark), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'falls back to PublicSupporterCubit on own profile when local '
+        'supporter status is inactive and verifier access is unknown',
+        (tester) async {
+          final testProfile = createTestProfile(
+            displayName: 'Public Supporter Owner',
+          );
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: true,
+              profile: testProfile,
+              myProfileState: MyProfileLoaded(
+                profile: testProfile,
+                isFresh: true,
+                verifiedClaims: sampleClaims,
+              ),
+              supporterClient: mockPublicSupporterClient(
+                isPublicSupporter: true,
+              ),
+              ownConfirmationAccess: ConfirmationAccess.unknown,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ConfirmedProfileCheckmark), findsOneWidget);
+          expect(find.byType(SupporterHaloWings), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'leaves NIP-05 handle resolution unmarked without a Confirmed checkmark',
+        (tester) async {
+          final testProfile = createTestProfile(
+            displayName: 'NIP-05 User',
+            nip05: '_@example.divine.video',
+          );
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              userIdHex: testUserHex,
+              isOwnProfile: false,
+              suppliedProfile: testProfile,
+              disableAnimations: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ProfileUniqueIdentifier), findsOneWidget);
+          expect(find.byType(ConfirmedProfileCheckmark), findsNothing);
+          expect(find.byType(SpecialProfileCheckmark), findsNothing);
+        },
+      );
+    });
     group('Divine Confirmed profile checkmark (#8278, #9298)', () {
       const claim = IdentityClaim(
         pubkey: testUserHex,
@@ -5815,10 +6292,19 @@ void main() {
           await tester.tap(checkmark);
           await tester.pumpAndSettle();
 
-          expect(find.text(l10n.profileConfirmedSheetTitle), findsOneWidget);
-          expect(find.text(l10n.profileConfirmedSheetBody), findsOneWidget);
+          expect(find.text(l10n.profileConfirmedBadgeTitle), findsOneWidget);
+          expect(
+            find.text(l10n.profileConfirmedAccountControlDisclaimer),
+            findsOneWidget,
+          );
           expect(find.text('GitHub'), findsOneWidget);
-          expect(find.text('octocat'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byType(ProfileConfirmationSheetContent),
+              matching: find.text('octocat'),
+            ),
+            findsOneWidget,
+          );
         },
       );
 

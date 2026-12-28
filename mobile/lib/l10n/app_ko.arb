@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "신규 크리에이터",
   "dmNotificationSwitchAccountPrompt": "이 메시지를 열려면 {account} 계정으로 전환할까요?",
   "notificationSettingsDirectMessages": "다이렉트 메시지",
   "notificationSettingsDirectMessagesSubtitle": "보낸 사람의 이름과 메시지 내용을 숨기고 알림을 표시합니다.",
@@ -1504,6 +1505,14 @@
   "seriesEditInfoAction": "시리즈 정보 편집",
   "seriesNameLabel": "시리즈 이름",
   "seriesMakePublicSubtitle": "다른 사람도 이 시리즈를 볼 수 있어요",
+  "seriesSaveVideoAction": "영상 하나로 저장",
+  "seriesSaveVideoBody": "모든 에피소드를 이어서 영상 하나로 만들어요.",
+  "seriesSaveVideoMissingEpisodes": "지금은 에피소드 {total}개 중 {available}개만 이용할 수 있어요. 나머지는 영상에 들어가지 않아요.",
+  "seriesSaveVideoDownloading": "에피소드 다운로드 중: {done}/{total}",
+  "seriesSaveVideoJoining": "에피소드를 이어 붙이는 중",
+  "seriesSaveVideoKeepOpen": "끝날 때까지 Divine을 열어 두세요.",
+  "seriesSaveVideoDownloadFailed": "에피소드를 모두 다운로드하지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+  "seriesSaveVideoFailed": "시리즈를 영상 하나로 저장하지 못했어요. 다시 시도해 주세요.",
   "seriesDeleteAction": "시리즈 삭제",
   "seriesDeleteConfirmTitle": "시리즈를 삭제할까요?",
   "seriesDeleteConfirmBody": "릴레이에서 시리즈를 지워요. 시리즈에 있는 영상은 삭제되지 않아요.",
@@ -3186,6 +3195,7 @@
   "videoEditorLayerAnimationFade": "페이드",
   "videoEditorLayerAnimationScale": "크기",
   "videoEditorLayerAnimationScaleFrom": "시작 크기",
+  "videoEditorLayerAnimationZoom": "줌",
   "videoEditorLayerAnimationLoop": "반복",
   "videoEditorLayerAnimationWiggle": "흔들기",
   "videoEditorLayerAnimationBounce": "튕기기",
@@ -7052,5 +7062,11 @@
   "desktopCreatorOpenProfile": "프로필 열기",
   "desktopCreatorFollowedByOne": "{name}님이 팔로우해요",
   "desktopCreatorFollowedByTwo": "{first}님과 {second}님이 팔로우해요",
-  "desktopCreatorFollowedByMore": "{first}님, {second}님 외 {count}명이 팔로우해요"
+  "desktopCreatorFollowedByMore": "{first}님, {second}님 외 {count}명이 팔로우해요",
+  "profileConfirmedBadgeTitle": "확인된 프로필",
+  "profileConfirmedBadgeSemanticHint": "이 프로필이 어떻게 확인되었는지 봐요",
+  "profileConfirmedSheetSubtitle": "이 프로필은 아래 계정의 소유 권한을 확인했어요.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation은 연결된 계정의 제어 권한을 확인하는 것이며 법적 신원을 확인하지 않아요.",
+  "profileConfirmedAccountOpenSemanticLabel": "{identity}의 {platform} 프로필 열기",
+  "profileLinkedAccountsHeading": "연결된 계정"
 }

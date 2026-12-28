@@ -10,6 +10,9 @@ class AppLocalizationsAm extends AppLocalizations {
   AppLocalizationsAm([String locale = 'am']) : super(locale);
 
   @override
+  String get homeNewCreator => 'አዲስ ፈጣሪ';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -6117,6 +6120,36 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'ሌሎች ይህን ተከታታይ እንዲያዩ ይፍቀዱ';
+
+  @override
+  String get seriesSaveVideoAction => 'እንደ አንድ ቪዲዮ አስቀምጥ';
+
+  @override
+  String get seriesSaveVideoBody => 'ሁሉም ክፍሎችዎ በተከታታይ፣ በአንድ ቪዲዮ ውስጥ።';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'አሁን የሚገኙ ክፍሎች፦ $available ከ$total። ሌሎቹ በቪዲዮው ውስጥ አይካተቱም።';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'ክፍሎችን በማውረድ ላይ፦ $done ከ$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'ክፍሎችዎን በማገናኘት ላይ';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'እስኪጨርስ ድረስ Divineን ክፍት ያድርጉት።';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'ሁሉንም ክፍሎች ማውረድ አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'ተከታታይዎን እንደ አንድ ቪዲዮ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
   String get seriesDeleteAction => 'ተከታታይ ሰርዝ';
@@ -13521,6 +13554,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'ከመጠን';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'ማጉላት';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'ድግግሞሽ';
 
   @override
@@ -16873,16 +16909,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get profileConfirmedBadgeLabel => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetTitle => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetBody =>
-      'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.';
-
-  @override
   String get verifyConfirmationUnavailable =>
       'Divine Confirmation isn\'t available to buy here yet.';
 
@@ -20176,4 +20202,29 @@ class AppLocalizationsAm extends AppLocalizations {
   ) {
     return '$first፣ $second እና ሌሎች $count ይከተሏቸዋል';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'የተረጋገጠ መገለጫ';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => 'ይህ መገለጫ እንዴት እንደተረጋገጠ ይመልከቱ';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'ይህ መገለጫ ከታች ያሉትን መለያዎች መቆጣጠሩን አረጋግጧል።';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine ማረጋገጫ የተገናኙ መለያዎችን መቆጣጠር እንጂ ሕጋዊ ማንነትን አያረጋግጥም።';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'የ$identityን የ$platform መገለጫ ይክፈቱ';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'የተገናኙ መለያዎች';
 }

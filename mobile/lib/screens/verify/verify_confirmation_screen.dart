@@ -45,8 +45,13 @@ class VerifyConfirmationPage extends ConsumerWidget {
         readConfirmationAccess: readAccess,
         checkConfirmationAccess: checkAccess,
       ),
-      child: VerifyConfirmationView(
-        storeBillingAvailable: storeBillingAvailable,
+      child: BlocListener<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
+        // A restore or recheck can change access without completing checkout.
+        listenWhen: (previous, current) => previous.access != current.access,
+        listener: (_, _) => ref.invalidate(ownConfirmationAccessProvider),
+        child: VerifyConfirmationView(
+          storeBillingAvailable: storeBillingAvailable,
+        ),
       ),
     );
   }

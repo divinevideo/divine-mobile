@@ -4437,12 +4437,14 @@ void main() {
           tester,
         ) async {
           await start(tester);
+          final swipes = <Duration>[];
           final key = GlobalKey<InfiniteVideoFeedState>();
           try {
             await tester.pumpWidget(
               _wrapFeed(
                 InfiniteVideoFeed(
                   key: key,
+                  onPlaybackSwipe: (_, _, watched) => swipes.add(watched),
                   videos: [_makeVideo('first'), _makeVideo('second')],
                   cache: cache,
                   prefetchCount: 0,
@@ -4455,6 +4457,7 @@ void main() {
 
             key.currentState!.debugActivatePage(1);
 
+            expect(swipes, isEmpty);
             expect(sessions, hasLength(1));
             expect(sessions.single.index, 0);
             expect(
@@ -4470,6 +4473,45 @@ void main() {
           } finally {
             await stop(tester);
           }
+        });
+
+        testWidgets('reports watched time for the item just swiped away', (
+          tester,
+        ) async {
+          await start(tester);
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          final swipes = <(String, int, Duration)>[];
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: [_makeVideo('first'), _makeVideo('second')],
+                  cache: cache,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                  onPlaybackSwipe: (id, index, watched) =>
+                      swipes.add((id, index, watched)),
+                ),
+              ),
+            );
+            await tester.pump();
+            await harness.sendEvent(0, const <Object?, Object?>{
+              'status': 'playing',
+              'positionMs': 0,
+              'isFirstFrameRendered': true,
+            });
+            await tester.pump(const Duration(milliseconds: 700));
+            key.currentState!.debugActivatePage(1);
+            expect(swipes.single, (
+              'first',
+              0,
+              const Duration(milliseconds: 700),
+            ));
+          } finally {
+            await stop(tester);
+          }
+          expect(swipes, hasLength(1));
         });
 
         for (final (platform, stallCount) in [

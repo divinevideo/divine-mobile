@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "مبدع جديد",
   "dmNotificationSwitchAccountPrompt": "هل تريد التبديل إلى {account} لفتح هذه الرسالة؟",
   "notificationSettingsDirectMessages": "الرسائل الخاصة",
   "notificationSettingsDirectMessagesSubtitle": "عرض تنبيه خاص دون اسم المرسِل أو نص الرسالة.",
@@ -1944,6 +1945,14 @@
   "seriesEditInfoAction": "تعديل معلومات السلسلة",
   "seriesNameLabel": "اسم السلسلة",
   "seriesMakePublicSubtitle": "السماح للآخرين برؤية هذه السلسلة",
+  "seriesSaveVideoAction": "حفظ كفيديو واحد",
+  "seriesSaveVideoBody": "كل الحلقات متتالية في فيديو واحد.",
+  "seriesSaveVideoMissingEpisodes": "الحلقات المتاحة الآن: {available} من {total}. لن تظهر البقية في الفيديو.",
+  "seriesSaveVideoDownloading": "جارٍ تنزيل الحلقات: {done} من {total}",
+  "seriesSaveVideoJoining": "جارٍ دمج الحلقات",
+  "seriesSaveVideoKeepOpen": "يُرجى إبقاء Divine مفتوحًا حتى الانتهاء.",
+  "seriesSaveVideoDownloadFailed": "تعذّر تنزيل كل الحلقات. يُرجى التحقق من الاتصال ثم إعادة المحاولة.",
+  "seriesSaveVideoFailed": "تعذّر حفظ السلسلة كفيديو واحد. يُرجى إعادة المحاولة.",
   "seriesDeleteAction": "حذف السلسلة",
   "seriesDeleteConfirmTitle": "حذف السلسلة؟",
   "seriesDeleteConfirmBody": "هذا يزيل السلسلة من المحوّلات. لن تُحذف الفيديوهات الموجودة فيها.",
@@ -3626,6 +3635,7 @@
   "videoEditorLayerAnimationFade": "تلاشٍ",
   "videoEditorLayerAnimationScale": "تحجيم",
   "videoEditorLayerAnimationScaleFrom": "التحجيم من",
+  "videoEditorLayerAnimationZoom": "تكبير",
   "videoEditorLayerAnimationLoop": "تكرار",
   "videoEditorLayerAnimationWiggle": "اهتزاز",
   "videoEditorLayerAnimationBounce": "ارتداد",
@@ -7492,5 +7502,11 @@
   "desktopCreatorOpenProfile": "فتح الملف الشخصي",
   "desktopCreatorFollowedByOne": "يتابعه {name}",
   "desktopCreatorFollowedByTwo": "يتابعه {first} و{second}",
-  "desktopCreatorFollowedByMore": "يتابعه {first} و{second} و+{count}"
+  "desktopCreatorFollowedByMore": "يتابعه {first} و{second} و+{count}",
+  "profileConfirmedBadgeTitle": "ملف شخصي مؤكّد",
+  "profileConfirmedBadgeSemanticHint": "عرض كيفية تأكيد هذا الملف الشخصي",
+  "profileConfirmedSheetSubtitle": "أكّد هذا الملف الشخصي التحكّم في الحسابات أدناه.",
+  "profileConfirmedAccountControlDisclaimer": "تؤكّد ميزة Divine Confirmation التحكّم في الحسابات المرتبطة، وليس الهوية القانونية.",
+  "profileConfirmedAccountOpenSemanticLabel": "فتح ملف {platform} الشخصي لـ {identity}",
+  "profileLinkedAccountsHeading": "الحسابات المرتبطة"
 }

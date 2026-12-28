@@ -10,6 +10,9 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get homeNewCreator => '신규 크리에이터';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -5936,6 +5939,35 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => '다른 사람도 이 시리즈를 볼 수 있어요';
+
+  @override
+  String get seriesSaveVideoAction => '영상 하나로 저장';
+
+  @override
+  String get seriesSaveVideoBody => '모든 에피소드를 이어서 영상 하나로 만들어요.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '지금은 에피소드 $total개 중 $available개만 이용할 수 있어요. 나머지는 영상에 들어가지 않아요.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return '에피소드 다운로드 중: $done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => '에피소드를 이어 붙이는 중';
+
+  @override
+  String get seriesSaveVideoKeepOpen => '끝날 때까지 Divine을 열어 두세요.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      '에피소드를 모두 다운로드하지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get seriesSaveVideoFailed => '시리즈를 영상 하나로 저장하지 못했어요. 다시 시도해 주세요.';
 
   @override
   String get seriesDeleteAction => '시리즈 삭제';
@@ -13225,6 +13257,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => '시작 크기';
 
   @override
+  String get videoEditorLayerAnimationZoom => '줌';
+
+  @override
   String get videoEditorLayerAnimationLoop => '반복';
 
   @override
@@ -16487,16 +16522,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get profileConfirmedBadgeLabel => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetTitle => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetBody =>
-      'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.';
-
-  @override
   String get verifyConfirmationUnavailable =>
       'Divine Confirmation isn\'t available to buy here yet.';
 
@@ -19722,4 +19747,28 @@ class AppLocalizationsKo extends AppLocalizations {
   ) {
     return '$first님, $second님 외 $count명이 팔로우해요';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => '확인된 프로필';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => '이 프로필이 어떻게 확인되었는지 봐요';
+
+  @override
+  String get profileConfirmedSheetSubtitle => '이 프로필은 아래 계정의 소유 권한을 확인했어요.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation은 연결된 계정의 제어 권한을 확인하는 것이며 법적 신원을 확인하지 않아요.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity의 $platform 프로필 열기';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => '연결된 계정';
 }

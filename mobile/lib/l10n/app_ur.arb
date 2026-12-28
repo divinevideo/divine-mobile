@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "نیا تخلیق کار",
   "dmNotificationSwitchAccountPrompt": "یہ پیغام کھولنے کے لیے {account} پر سوئچ کریں؟",
   "notificationSettingsDirectMessages": "براہ راست پیغامات",
   "notificationSettingsDirectMessagesSubtitle": "بھیجنے والے کا نام یا پیغام کا متن دکھائے بغیر اطلاع دیں۔",
@@ -2722,6 +2723,14 @@
   "seriesEditInfoAction": "سیریز کی معلومات میں ترمیم کریں",
   "seriesNameLabel": "سیریز کا نام",
   "seriesMakePublicSubtitle": "دوسروں کو یہ سیریز دیکھنے دیں",
+  "seriesSaveVideoAction": "ایک ویڈیو کے طور پر محفوظ کریں",
+  "seriesSaveVideoBody": "آپ کی تمام اقساط یکے بعد دیگرے، ایک ہی ویڈیو میں۔",
+  "seriesSaveVideoMissingEpisodes": "اس وقت {total} میں سے صرف {available} اقساط دستیاب ہیں۔ باقی ویڈیو میں شامل نہیں ہوں گی۔",
+  "seriesSaveVideoDownloading": "اقساط ڈاؤن لوڈ ہو رہی ہیں: {done} از {total}",
+  "seriesSaveVideoJoining": "آپ کی اقساط جوڑی جا رہی ہیں",
+  "seriesSaveVideoKeepOpen": "مکمل ہونے تک Divine کھلا رکھیں۔",
+  "seriesSaveVideoDownloadFailed": "تمام اقساط ڈاؤن لوڈ نہیں ہو سکیں۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
+  "seriesSaveVideoFailed": "آپ کی سیریز ایک ویڈیو کے طور پر محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
   "seriesDeleteAction": "سیریز حذف کریں",
   "seriesDeleteConfirmTitle": "سیریز حذف کریں؟",
   "seriesDeleteConfirmBody": "اس سے سیریز ریلے سے ہٹ جائے گی۔ سیریز کی ویڈیوز حذف نہیں ہوں گی۔",
@@ -6261,6 +6270,7 @@
     "description": "Layer animation type that scales the layer from a smaller size up to full size (or back)."
   },
   "videoEditorLayerAnimationScaleFrom": "اسکیل آغاز",
+  "videoEditorLayerAnimationZoom": "زوم",
   "videoEditorLayerAnimationLoop": "لوپ",
   "videoEditorLayerAnimationWiggle": "ہلنا",
   "videoEditorLayerAnimationBounce": "اچھلنا",
@@ -8728,5 +8738,11 @@
   "desktopCreatorOpenProfile": "پروفائل کھولیں",
   "desktopCreatorFollowedByOne": "{name} فالو کرتے ہیں",
   "desktopCreatorFollowedByTwo": "{first} اور {second} فالو کرتے ہیں",
-  "desktopCreatorFollowedByMore": "{first}، {second} اور {count} مزید فالو کرتے ہیں"
+  "desktopCreatorFollowedByMore": "{first}، {second} اور {count} مزید فالو کرتے ہیں",
+  "profileConfirmedBadgeTitle": "تصدیق شدہ پروفائل",
+  "profileConfirmedBadgeSemanticHint": "دیکھیں کہ اس پروفائل کی تصدیق کیسے ہوئی",
+  "profileConfirmedSheetSubtitle": "اس پروفائل نے نیچے دیے گئے اکاؤنٹس کے کنٹرول کی تصدیق کی ہے۔",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation منسلک اکاؤنٹس کے کنٹرول کی تصدیق کرتا ہے، قانونی شناخت کی نہیں۔",
+  "profileConfirmedAccountOpenSemanticLabel": "{identity} کے لیے {platform} پروفائل کھولیں",
+  "profileLinkedAccountsHeading": "منسلک اکاؤنٹس"
 }

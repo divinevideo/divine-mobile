@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get homeNewCreator => '新创作者';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -5874,6 +5877,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => '让其他人看到此系列';
+
+  @override
+  String get seriesSaveVideoAction => '保存为一个视频';
+
+  @override
+  String get seriesSaveVideoBody => '你的所有剧集依次播放，合成一个视频。';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '目前 $total 集中只有 $available 集可用。其余的不会出现在视频中。';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return '正在下载剧集：$done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => '正在合并你的剧集';
+
+  @override
+  String get seriesSaveVideoKeepOpen => '完成前请保持 Divine 打开。';
+
+  @override
+  String get seriesSaveVideoDownloadFailed => '无法下载全部剧集。请检查网络连接后重试。';
+
+  @override
+  String get seriesSaveVideoFailed => '无法将你的系列保存为一个视频。请重试。';
 
   @override
   String get seriesDeleteAction => '删除系列';
@@ -13063,6 +13094,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => '起始缩放';
 
   @override
+  String get videoEditorLayerAnimationZoom => '放大';
+
+  @override
   String get videoEditorLayerAnimationLoop => '循环';
 
   @override
@@ -16256,16 +16290,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get profileConfirmedBadgeLabel => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetTitle => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetBody =>
-      'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.';
-
-  @override
   String get verifyConfirmationUnavailable =>
       'Divine Confirmation isn\'t available to buy here yet.';
 
@@ -19433,4 +19457,28 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '$first、$second 和另外 $count 人已关注';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => '已确认主页';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => '查看此主页的确认方式';
+
+  @override
+  String get profileConfirmedSheetSubtitle => '此主页已确认对以下账号的控制权。';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation 仅确认对已关联账号的控制权，而非法律身份。';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '打开 $identity 的 $platform 主页';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => '已关联账号';
 }

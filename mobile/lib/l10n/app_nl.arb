@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Nieuwe maker",
   "dmNotificationSwitchAccountPrompt": "Overschakelen naar {account} om dit bericht te openen?",
   "notificationSettingsDirectMessages": "Privéberichten",
   "notificationSettingsDirectMessagesSubtitle": "Toon een melding zonder de naam van de afzender of de tekst van het bericht.",
@@ -1954,6 +1955,14 @@
   "seriesEditInfoAction": "Serie-info bewerken",
   "seriesNameLabel": "Serienaam",
   "seriesMakePublicSubtitle": "Laat anderen deze serie zien",
+  "seriesSaveVideoAction": "Opslaan als één video",
+  "seriesSaveVideoBody": "Al je afleveringen achter elkaar, in één video.",
+  "seriesSaveVideoMissingEpisodes": "Er zijn nu maar {available} van de {total} afleveringen beschikbaar. De andere komen niet in de video.",
+  "seriesSaveVideoDownloading": "Afleveringen downloaden: {done} van {total}",
+  "seriesSaveVideoJoining": "Je afleveringen worden samengevoegd",
+  "seriesSaveVideoKeepOpen": "Houd Divine open tot het klaar is.",
+  "seriesSaveVideoDownloadFailed": "Niet alle afleveringen konden worden gedownload. Controleer je verbinding en probeer het opnieuw.",
+  "seriesSaveVideoFailed": "Je serie als één video opslaan is mislukt. Probeer het opnieuw.",
   "seriesDeleteAction": "Serie verwijderen",
   "seriesDeleteConfirmTitle": "Serie verwijderen?",
   "seriesDeleteConfirmBody": "Hiermee wordt de serie van de relays verwijderd. Video's in de serie worden niet verwijderd.",
@@ -3831,6 +3840,7 @@
   "videoEditorLayerAnimationFade": "Vervagen",
   "videoEditorLayerAnimationScale": "Schaal",
   "videoEditorLayerAnimationScaleFrom": "Schalen vanaf",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Lus",
   "videoEditorLayerAnimationWiggle": "Wiebelen",
   "videoEditorLayerAnimationBounce": "Stuiteren",
@@ -7492,5 +7502,11 @@
   "desktopCreatorOpenProfile": "Profiel openen",
   "desktopCreatorFollowedByOne": "Gevolgd door {name}",
   "desktopCreatorFollowedByTwo": "Gevolgd door {first} en {second}",
-  "desktopCreatorFollowedByMore": "Gevolgd door {first}, {second} en nog {count}"
+  "desktopCreatorFollowedByMore": "Gevolgd door {first}, {second} en nog {count}",
+  "profileConfirmedBadgeTitle": "Bevestigd profiel",
+  "profileConfirmedBadgeSemanticHint": "Bekijk hoe dit profiel is bevestigd",
+  "profileConfirmedSheetSubtitle": "Dit profiel heeft de controle over de onderstaande accounts bevestigd.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation bevestigt controle over gekoppelde accounts, niet de wettelijke identiteit.",
+  "profileConfirmedAccountOpenSemanticLabel": "Open {platform}-profiel voor {identity}",
+  "profileLinkedAccountsHeading": "Gekoppelde accounts"
 }

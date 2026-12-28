@@ -1,6 +1,7 @@
 // ABOUTME: Public-API contract tests for UploadRepository — every public method
 // ABOUTME: is exercised through the package's own ports and a mocked Hive box.
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
@@ -87,11 +88,13 @@ _RecordingRepository _repository(Box<PendingUpload>? box) =>
       box: box,
     );
 
+const _pubkey =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
 PendingUpload _upload({UploadStatus status = UploadStatus.pending}) =>
     PendingUpload.create(
       localVideoPath: '/tmp/video.mp4',
-      nostrPubkey:
-          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      nostrPubkey: _pubkey,
     ).copyWith(status: status);
 
 void main() {
@@ -235,10 +238,36 @@ void main() {
         addTearDown(repository.dispose);
         await repository.initialize();
 
-        expect(
-          () => repository.resumeInterruptedUpload('missing'),
-          returnsNormally,
+        await expectLater(
+          repository.resumeInterruptedUpload('missing'),
+          completes,
         );
+      });
+
+      test('the sweep at startup survives an upload that cannot be '
+          'saved', () async {
+        final tempDir = Directory.systemTemp.createTempSync('recover_full_');
+        addTearDown(() => tempDir.deleteSync(recursive: true));
+        final videoFile = File('${tempDir.path}/video.mp4')
+          ..writeAsBytesSync([0]);
+        final stuck = PendingUpload.create(
+          localVideoPath: videoFile.path,
+          nostrPubkey: _pubkey,
+        ).copyWith(status: UploadStatus.uploading);
+        final box = _emptyBox();
+        when(() => box.values).thenReturn([stuck]);
+        when(() => box.get(stuck.id)).thenReturn(stuck);
+        when(
+          () => box.put(any(), any()),
+        ).thenAnswer((_) async => throw const FileSystemException('disk full'));
+        final repository = _repository(box);
+        addTearDown(repository.dispose);
+
+        await repository.initialize();
+        // An error that the sweep let go would fail this test from here.
+        await pumpEventQueue();
+
+        verify(() => box.put(stuck.id, any())).called(1);
       });
 
       test('cancelUpload completes for an unknown upload', () async {

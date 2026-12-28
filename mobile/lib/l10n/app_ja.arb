@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "新人クリエイター",
   "dmNotificationSwitchAccountPrompt": "このメッセージを開くために {account} に切り替えますか？",
   "notificationSettingsDirectMessages": "ダイレクトメッセージ",
   "notificationSettingsDirectMessagesSubtitle": "送信者の名前やメッセージの内容を含めずに通知します。",
@@ -1944,6 +1945,14 @@
   "seriesEditInfoAction": "シリーズ情報を編集",
   "seriesNameLabel": "シリーズ名",
   "seriesMakePublicSubtitle": "他の人もこのシリーズを見られます",
+  "seriesSaveVideoAction": "1本の動画として保存",
+  "seriesSaveVideoBody": "すべてのエピソードを続けて、1本の動画にまとめます。",
+  "seriesSaveVideoMissingEpisodes": "現在利用できるエピソードは{total}話中{available}話です。残りは動画に含まれません。",
+  "seriesSaveVideoDownloading": "エピソードをダウンロード中：{done}/{total}",
+  "seriesSaveVideoJoining": "エピソードをつなげています",
+  "seriesSaveVideoKeepOpen": "完了するまでDivineを開いたままにしてください。",
+  "seriesSaveVideoDownloadFailed": "一部のエピソードをダウンロードできませんでした。接続を確認して、もう一度お試しください。",
+  "seriesSaveVideoFailed": "シリーズを1本の動画として保存できませんでした。もう一度お試しください。",
   "seriesDeleteAction": "シリーズを削除",
   "seriesDeleteConfirmTitle": "シリーズを削除する?",
   "seriesDeleteConfirmBody": "シリーズをリレーから削除するよ。シリーズ内の動画は削除されないよ。",
@@ -3626,6 +3635,7 @@
   "videoEditorLayerAnimationFade": "フェード",
   "videoEditorLayerAnimationScale": "スケール",
   "videoEditorLayerAnimationScaleFrom": "開始スケール",
+  "videoEditorLayerAnimationZoom": "ズーム",
   "videoEditorLayerAnimationLoop": "ループ",
   "videoEditorLayerAnimationWiggle": "揺れ",
   "videoEditorLayerAnimationBounce": "バウンス",
@@ -7492,5 +7502,11 @@
   "desktopCreatorOpenProfile": "プロフィールを開く",
   "desktopCreatorFollowedByOne": "{name}さんがフォロー中",
   "desktopCreatorFollowedByTwo": "{first}さんと{second}さんがフォロー中",
-  "desktopCreatorFollowedByMore": "{first}さん、{second}さん、他{count}人がフォロー中"
+  "desktopCreatorFollowedByMore": "{first}さん、{second}さん、他{count}人がフォロー中",
+  "profileConfirmedBadgeTitle": "確認済みプロフィール",
+  "profileConfirmedBadgeSemanticHint": "このプロフィールの確認方法を表示します",
+  "profileConfirmedSheetSubtitle": "このプロフィールは以下のアカウントの管理を確認済みです。",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmationは連携済みアカウントの管理を確認するものであり、法的な本人確認ではありません。",
+  "profileConfirmedAccountOpenSemanticLabel": "{identity}の{platform}プロフィールを開く",
+  "profileLinkedAccountsHeading": "連携済みアカウント"
 }

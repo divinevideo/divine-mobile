@@ -1558,6 +1558,40 @@ void main() {
     });
   });
 
+  group(curatedListVideosProvider, () {
+    test('reads a stored list with the video added last first', () async {
+      final list = CuratedList(
+        id: 'stored-list',
+        name: 'Videos',
+        pubkey: _viewer,
+        videoEventIds: const [_allowedVideoId, _blockedVideoId],
+        createdAt: _frozenNow,
+        updatedAt: _frozenNow,
+      );
+      final service = _MockCuratedListService();
+      when(() => service.getListById(list.id)).thenReturn(list);
+      when(
+        () => service.getOrderedVideoIds(list.id),
+      ).thenAnswer((_) => list.inPlayOrder(list.videoEventIds));
+      final container = ProviderContainer(
+        overrides: [
+          curatedListsStateProvider.overrideWith(
+            () => _StubCuratedListsState(service),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final provider = curatedListVideosProvider(list.id);
+      container.listen(provider, (_, _) {});
+
+      expect(await container.read(provider.future), [
+        _blockedVideoId,
+        _allowedVideoId,
+      ]);
+    });
+  });
+
   group(curatedListVideoEventsProvider, () {
     test('emits the videos in the list order as the read answers', () async {
       const listId = 'series-list';

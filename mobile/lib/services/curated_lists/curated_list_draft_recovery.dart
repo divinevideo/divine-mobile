@@ -3,7 +3,37 @@
 
 part of '../curated_list_service.dart';
 
+final _scopedListIdPattern = RegExp('^[0-9a-fA-F]{64}:');
+
 extension _CuratedListDraftRecovery on CuratedListService {
+  /// Resolves the canonical per-list operation lane key so mutations on an
+  /// owned or unpublished local list share one lane with relay sync merges.
+  String _operationLaneId(String listId, {required String? owner}) {
+    if (listId == CuratedListService._createListOperationId) return listId;
+    final existing = getListById(listId);
+    if (existing != null) {
+      if (existing.pubkey == null &&
+          owner != null &&
+          !isSubscribedToList(existing.id)) {
+        return '$owner:${existing.id}';
+      }
+      return existing.authorScopedId;
+    }
+    if (owner != null && !listId.startsWith('$owner:')) {
+      if (listId.startsWith(':')) {
+        final dTag = listId.substring(1);
+        if (dTag.isNotEmpty && !isSubscribedToList(dTag)) {
+          return '$owner:$dTag';
+        }
+        return listId;
+      }
+      if (!_scopedListIdPattern.hasMatch(listId)) {
+        return '$owner:$listId';
+      }
+    }
+    return listId;
+  }
+
   Future<T> _serializeListOperation<T>(
     String listId,
     Future<T> Function() operation, {
@@ -12,17 +42,37 @@ extension _CuratedListDraftRecovery on CuratedListService {
     bool allowOfflineDraft = false,
     bool allowSeries = true,
     bool readUncachedOwnedList = false,
+  }) => _serializeListOperationWithLane<T>(
+    listId,
+    (_) => operation(),
+    cancelled: cancelled,
+    recovering: recovering,
+    allowOfflineDraft: allowOfflineDraft,
+    allowSeries: allowSeries,
+    readUncachedOwnedList: readUncachedOwnedList,
+  );
+
+  Future<T> _serializeListOperationWithLane<T>(
+    String listId,
+    Future<T> Function(String laneId) operation, {
+    T? cancelled,
+    bool recovering = false,
+    bool allowOfflineDraft = false,
+    bool allowSeries = true,
+    bool readUncachedOwnedList = false,
   }) {
     if (!isReadyForMutations) return Future.value(cancelled as T);
     final owner = _relayGateway.currentAuthenticatedPubkey();
+    final laneId = _operationLaneId(listId, owner: owner);
     return _afterDraftRestoration(
       owner,
       () => _sessionLease.runListOperation(
-        getListById(listId)?.authorScopedId ?? listId,
+        laneId,
         () async {
           if (!await _reconcileListBeforeMutation(
             listId,
             owner,
+            activeLaneId: laneId,
             recovering: recovering,
             allowOfflineDraft: allowOfflineDraft,
             readUncachedOwnedList: readUncachedOwnedList,
@@ -38,7 +88,8 @@ extension _CuratedListDraftRecovery on CuratedListService {
               );
               return cancelled;
             }
-            return await operation();
+            _supersededAcceptedPublications.remove(laneId);
+            return await operation(laneId);
           } finally {
             _offlineListOperations.remove(listId);
           }
@@ -278,6 +329,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     return _sessionLease.runListOperation<bool>(
       original.authorScopedId,
       () async {
+        _supersededAcceptedPublications.remove(original.authorScopedId);
         final current = getListById(original.authorScopedId);
         if (current == null ||
             current != original ||

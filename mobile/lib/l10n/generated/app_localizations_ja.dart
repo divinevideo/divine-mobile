@@ -10,6 +10,9 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get homeNewCreator => '新人クリエイター';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -5919,6 +5922,35 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => '他の人もこのシリーズを見られます';
+
+  @override
+  String get seriesSaveVideoAction => '1本の動画として保存';
+
+  @override
+  String get seriesSaveVideoBody => 'すべてのエピソードを続けて、1本の動画にまとめます。';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '現在利用できるエピソードは$total話中$available話です。残りは動画に含まれません。';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'エピソードをダウンロード中：$done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'エピソードをつなげています';
+
+  @override
+  String get seriesSaveVideoKeepOpen => '完了するまでDivineを開いたままにしてください。';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      '一部のエピソードをダウンロードできませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get seriesSaveVideoFailed => 'シリーズを1本の動画として保存できませんでした。もう一度お試しください。';
 
   @override
   String get seriesDeleteAction => 'シリーズを削除';
@@ -13210,6 +13242,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => '開始スケール';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'ズーム';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'ループ';
 
   @override
@@ -16470,16 +16505,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get profileConfirmedBadgeLabel => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetTitle => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetBody =>
-      'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.';
-
-  @override
   String get verifyConfirmationUnavailable =>
       'Divine Confirmation isn\'t available to buy here yet.';
 
@@ -19710,4 +19735,28 @@ class AppLocalizationsJa extends AppLocalizations {
   ) {
     return '$firstさん、$secondさん、他$count人がフォロー中';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => '確認済みプロフィール';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => 'このプロフィールの確認方法を表示します';
+
+  @override
+  String get profileConfirmedSheetSubtitle => 'このプロフィールは以下のアカウントの管理を確認済みです。';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmationは連携済みアカウントの管理を確認するものであり、法的な本人確認ではありません。';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identityの$platformプロフィールを開く';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => '連携済みアカウント';
 }

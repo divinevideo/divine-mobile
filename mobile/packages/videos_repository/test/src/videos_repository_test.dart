@@ -30885,6 +30885,43 @@ void main() {
         when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
       });
 
+      test('forwards current session topics on cursor continuation', () async {
+        final repo = VideosRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: mockFunnelcakeClient,
+        );
+        final recommended = _createVideoStats(
+          id: 'continued',
+          pubkey: 'creator',
+          dTag: 'cat',
+          videoUrl: 'https://example.com/cat.mp4',
+        );
+        when(
+          () => mockFunnelcakeClient.getRecommendations(
+            pubkey: 'user-pubkey',
+            cursor: 'next-page',
+            seed: any(named: 'seed'),
+            seedVideoId: any(named: 'seedVideoId'),
+            limit: any(named: 'limit'),
+            sessionTopics: '+cats,-sports',
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer(
+          (_) async => RecommendationsResponse(
+            videos: [recommended],
+            source: 'personalized',
+          ),
+        );
+
+        final result = await repo.getRecommendedVideos(
+          userPubkey: 'user-pubkey',
+          cursor: 'next-page',
+          sessionTopics: '+cats,-sports',
+        );
+        expect(result.videos.single.id, 'continued');
+      });
+
       test('returns home feed result from recommendations endpoint', () async {
         final recommended = _createVideoStats(
           id: 'recommended-video',
@@ -32349,8 +32386,8 @@ void main() {
       );
 
       test(
-        'rethrows a paginated recommendations failure when popular fallback '
-        'also returns no videos',
+        'reports failed recommendation updates with no fallback videos '
+        'but still allows an empty cold start',
         () async {
           when(
             () => mockFunnelcakeClient.getRecommendations(
@@ -32390,6 +32427,23 @@ void main() {
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
           );
+
+          final initial = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          expect(initial.videos, isEmpty);
+          for (final manual in [true, false]) {
+            await expectLater(
+              repo.getRecommendedVideos(
+                userPubkey: 'user-pubkey',
+                limit: 10,
+                skipCache: manual,
+                revalidate: !manual,
+              ),
+              throwsA(isA<FunnelcakeTimeoutException>()),
+            );
+          }
 
           await expectLater(
             repo.getRecommendedVideos(

@@ -10,6 +10,9 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Nhà sáng tạo mới';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -6219,6 +6222,37 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'Cho người khác xem loạt video này';
+
+  @override
+  String get seriesSaveVideoAction => 'Lưu thành một video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Tất cả các tập của bạn nối tiếp nhau, trong một video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Hiện chỉ có $available/$total tập khả dụng. Các tập còn lại sẽ không có trong video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Đang tải các tập xuống: $done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Đang ghép các tập của bạn';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Hãy để Divine mở cho đến khi xong.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Không thể tải xuống tất cả các tập. Hãy kiểm tra kết nối rồi thử lại.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Không thể lưu loạt video của bạn thành một video. Hãy thử lại.';
 
   @override
   String get seriesDeleteAction => 'Xóa loạt video';
@@ -13770,6 +13804,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Thu phóng từ';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Phóng to';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Lặp lại';
 
   @override
@@ -17180,16 +17217,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get profileConfirmedBadgeLabel => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetTitle => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetBody =>
-      'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.';
-
-  @override
   String get verifyConfirmationUnavailable =>
       'Divine Confirmation isn\'t available to buy here yet.';
 
@@ -20542,4 +20569,30 @@ class AppLocalizationsVi extends AppLocalizations {
   ) {
     return '$first, $second và $count người khác đang theo dõi';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Hồ sơ đã xác nhận';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Xem cách hồ sơ này được xác nhận';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Hồ sơ này đã xác nhận quyền kiểm soát các tài khoản bên dưới.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation xác nhận quyền kiểm soát các tài khoản đã liên kết, không phải danh tính pháp lý.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Mở hồ sơ $platform của $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Tài khoản đã liên kết';
 }

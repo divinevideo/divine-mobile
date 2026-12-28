@@ -1,5 +1,5 @@
 // ABOUTME: Widget tests for ConfirmedProfileCheckmark and
-// ABOUTME: showConfirmedAccountsSheet (how a confirmed profile is verified).
+// ABOUTME: showProfileConfirmationSheet (how a confirmed profile is verified).
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -7,7 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/widgets/profile/confirmed_accounts_sheet.dart';
+import 'package:openvine/widgets/profile/confirmed_profile_checkmark.dart';
+import 'package:openvine/widgets/profile/profile_confirmation_sheet.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 import '../../helpers/l10n.dart';
@@ -40,11 +41,14 @@ void main() {
 
       final icon = tester.widget<DivineIcon>(find.byType(DivineIcon));
       expect(icon.icon, DivineIconName.sealCheckFill);
-      expect(icon.color, VineTheme.vineGreen);
+      expect(
+        icon.color,
+        tester.element(find.byType(DivineIcon)).vineColors.accentPositive,
+      );
     });
   });
 
-  group('showConfirmedAccountsSheet', () {
+  group('showProfileConfirmationSheet', () {
     Future<void> openSheet(
       WidgetTester tester, {
       required List<IdentityClaim> claims,
@@ -59,12 +63,13 @@ void main() {
             Builder(
               builder: (context) => Center(
                 child: ElevatedButton(
-                  onPressed: () => showConfirmedAccountsSheet(
+                  onPressed: () => showProfileConfirmationSheet(
                     context,
                     claims: claims,
                     isOwnProfile: isOwnProfile,
-                    showGetConfirmationCta: showGetConfirmationCta,
-                    onGetConfirmation: onGetConfirmation,
+                    onGetConfirmation: showGetConfirmationCta
+                        ? onGetConfirmation
+                        : null,
                     launcher: launcher ?? (_) async => true,
                   ),
                   child: const Text('Open'),
@@ -94,8 +99,11 @@ void main() {
             },
           );
 
-          expect(find.text(l10n.profileConfirmedSheetTitle), findsOneWidget);
-          expect(find.text(l10n.profileConfirmedSheetBody), findsOneWidget);
+          expect(find.text(l10n.profileConfirmedBadgeTitle), findsOneWidget);
+          expect(
+            find.text(l10n.profileConfirmedAccountControlDisclaimer),
+            findsOneWidget,
+          );
           expect(find.text('GitHub'), findsOneWidget);
           expect(find.text('octocat'), findsOneWidget);
           expect(find.text('Twitter / X'), findsOneWidget);
@@ -103,7 +111,10 @@ void main() {
 
           final githubSemantics = tester.getSemantics(
             find.bySemanticsLabel(
-              l10n.verifiedAccountChipSemanticLabel('GitHub', 'octocat'),
+              l10n.profileConfirmedAccountOpenSemanticLabel(
+                'GitHub',
+                'octocat',
+              ),
             ),
           );
           expect(

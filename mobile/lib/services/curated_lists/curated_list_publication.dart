@@ -9,6 +9,7 @@ extension CuratedListPublication on CuratedListService {
   Future<bool> _reconcileListBeforeMutation(
     String listId,
     String? owner, {
+    required String activeLaneId,
     required bool recovering,
     required bool allowOfflineDraft,
     required bool readUncachedOwnedList,
@@ -50,6 +51,35 @@ extension CuratedListPublication on CuratedListService {
 
     final cancel = Completer<void>();
     _relaySyncCancels.add(cancel);
+    Future<bool> stageOfflineDraftIfAllowed() async {
+      if (!allowOfflineDraft || list == null) return false;
+      var candidate = getListById(listId);
+      if (candidate != null &&
+          (candidate.pubkey == owner || _isUnpublishedLocalList(candidate)) &&
+          !_relayEvidence.allows(candidate) &&
+          !cancel.isCompleted &&
+          _isCurrent(owner)) {
+        final retained = _relayEvidence.retainedFor(candidate);
+        if (retained != null) {
+          await _processReceivedListEvents(
+            [retained],
+            isCurrentRead: () => !cancel.isCompleted && _isCurrent(owner),
+            activeLaneId: activeLaneId,
+            cancelled: cancel.future,
+          );
+        }
+        candidate = getListById(listId);
+      }
+      if (candidate == null ||
+          cancel.isCompleted ||
+          !_isCurrent(owner) ||
+          !_canStageOfflineDraft(candidate)) {
+        return false;
+      }
+      _offlineListOperations.add(listId);
+      return true;
+    }
+
     try {
       final snapshot = await _relayGateway.readOwnedListForMutation(
         owner,
@@ -59,17 +89,15 @@ extension CuratedListPublication on CuratedListService {
       );
       if (cancel.isCompleted || !_isCurrent(owner)) return false;
       if (!snapshot.completedNormally) {
-        if (allowOfflineDraft && list != null && _canStageOfflineDraft(list)) {
-          _offlineListOperations.add(listId);
-          return true;
-        }
-        return false;
+        return await stageOfflineDraftIfAllowed();
       }
       final events = snapshot.events;
       if (events.isNotEmpty &&
           !await _processReceivedListEvents(
             events,
             isCurrentRead: () => !cancel.isCompleted && _isCurrent(owner),
+            activeLaneId: activeLaneId,
+            cancelled: cancel.future,
           )) {
         return false;
       }
@@ -86,15 +114,8 @@ extension CuratedListPublication on CuratedListService {
         name: 'CuratedListService',
         category: LogCategory.system,
       );
-      if (allowOfflineDraft &&
-          list != null &&
-          !cancel.isCompleted &&
-          _isCurrent(owner) &&
-          _canStageOfflineDraft(list)) {
-        _offlineListOperations.add(listId);
-        return true;
-      }
-      return false;
+      final staged = await stageOfflineDraftIfAllowed();
+      return staged;
     } finally {
       _relaySyncCancels.remove(cancel);
     }
@@ -178,8 +199,14 @@ extension CuratedListPublication on CuratedListService {
   /// created while the app could not reach a relay. Failed edits keep
   /// [CuratedList.nostrEventId] as the marker that a relay may still hold this
   /// coordinate, and set [CuratedList.pendingRepublish] for the retry.
-  Future<bool> _backfillUnpublishedLists() async {
-    if (!_authService.isAuthenticated || !isReadyForMutations) return false;
+  Future<bool> _backfillUnpublishedLists({
+    bool Function()? isCurrentRead,
+  }) async {
+    if (!_authService.isAuthenticated ||
+        !isReadyForMutations ||
+        (isCurrentRead != null && !isCurrentRead())) {
+      return false;
+    }
 
     final owner = _relayGateway.currentAuthenticatedPubkey();
     if (owner == null) return false;
@@ -207,11 +234,13 @@ extension CuratedListPublication on CuratedListService {
     );
 
     for (final list in stranded) {
+      if (isCurrentRead != null && !isCurrentRead()) return false;
       final saved = await _serializeListOperation<bool>(
-        list.id,
+        list.pubkey == null ? list.id : list.authorScopedId,
         () async {
           final currentOwner = _relayGateway.currentAuthenticatedPubkey();
-          if (currentOwner == null ||
+          if ((isCurrentRead != null && !isCurrentRead()) ||
+              currentOwner == null ||
               currentOwner != owner ||
               !_isCurrent(owner)) {
             return false;
@@ -286,21 +315,33 @@ extension CuratedListPublication on CuratedListService {
     }
 
     final requestedPermissions = permissionIntent(getListById(listId));
-    return _serializeListOperation(
+    return _serializeListOperationWithLane(
       listId,
-      () async {
+      (laneId) async {
         final operationOwner = _relayGateway.currentAuthenticatedPubkey();
         if (operationOwner == null || !_isCurrent(operationOwner)) return false;
         final retainedList = getListById(listId);
-        if (retainedList != null && !_relayEvidence.allows(retainedList)) {
+        if (retainedList != null &&
+            (retainedList.pubkey == operationOwner ||
+                _isUnpublishedLocalList(retainedList)) &&
+            !_relayEvidence.allows(retainedList)) {
           final event = _relayEvidence.retainedFor(retainedList);
-          if (event == null ||
-              !await _processReceivedListEvents(
-                [event],
-                isCurrentRead: () => _isCurrent(operationOwner),
-              ) ||
-              !_relayEvidence.allows(retainedList)) {
-            return false;
+          if (event == null) return false;
+          final cancel = Completer<void>();
+          _relaySyncCancels.add(cancel);
+          try {
+            if (!await _processReceivedListEvents(
+                  [event],
+                  isCurrentRead: () =>
+                      !cancel.isCompleted && _isCurrent(operationOwner),
+                  activeLaneId: laneId,
+                  cancelled: cancel.future,
+                ) ||
+                !_relayEvidence.allows(retainedList)) {
+              return false;
+            }
+          } finally {
+            _relaySyncCancels.remove(cancel);
           }
         }
         final list = getListById(listId);

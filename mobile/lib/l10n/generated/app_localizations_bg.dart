@@ -10,6 +10,9 @@ class AppLocalizationsBg extends AppLocalizations {
   AppLocalizationsBg([String locale = 'bg']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Нов творец';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -6326,6 +6329,37 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get seriesMakePublicSubtitle =>
       'Позволи на другите да виждат тази поредица';
+
+  @override
+  String get seriesSaveVideoAction => 'Запази като едно видео';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Всичките ти епизоди един след друг, в едно видео.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Налични епизоди в момента: $available от $total. Останалите няма да са във видеото.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Изтегляне на епизодите: $done от $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Епизодите ти се обединяват';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Дръж Divine отворен, докато приключи.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Не всички епизоди можаха да се изтеглят. Провери връзката си и опитай пак.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Поредицата не можа да се запази като едно видео. Опитай пак.';
 
   @override
   String get seriesDeleteAction => 'Изтрий поредицата';
@@ -13932,6 +13966,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Мащаб от';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Зум';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Цикъл';
 
   @override
@@ -17414,16 +17451,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get profileConfirmedBadgeLabel => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetTitle => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetBody =>
-      'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.';
-
-  @override
   String get verifyConfirmationUnavailable =>
       'Divine Confirmation isn\'t available to buy here yet.';
 
@@ -20807,4 +20834,30 @@ class AppLocalizationsBg extends AppLocalizations {
   ) {
     return 'Следван от $first, $second и още $count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Потвърден профил';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Виж как е потвърден този профил';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Този профил потвърди контрол върху профилите по-долу.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Потвърждението на Divine потвърждава контрол върху свързаните профили, а не правна самоличност.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Отвори $platform профила на $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Свързани профили';
 }

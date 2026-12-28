@@ -24,6 +24,32 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 void main() {
   group(VideoMetadataEditStack, () {
+    testWidgets('keeps the form visible above a compact phone keyboard', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 568);
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      await tester.pumpWidget(_buildSubject(preferences));
+      await tester.pump();
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(CustomScrollView)).height,
+        greaterThan(0),
+      );
+
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.shareSheetAddToList).hitTestable(), findsOneWidget);
+    });
+
     testWidgets('body scroll dismisses the keyboard', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final preferences = await SharedPreferences.getInstance();

@@ -10,6 +10,9 @@ class AppLocalizationsTe extends AppLocalizations {
   AppLocalizationsTe([String locale = 'te']) : super(locale);
 
   @override
+  String get homeNewCreator => 'కొత్త సృష్టికర్త';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -6452,6 +6455,37 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'ఇతరులు ఈ సిరీస్‌ను చూడనివ్వండి';
+
+  @override
+  String get seriesSaveVideoAction => 'ఒకే వీడియోగా సేవ్ చేయండి';
+
+  @override
+  String get seriesSaveVideoBody => 'మీ ఎపిసోడ్‌లన్నీ వరుసగా, ఒకే వీడియోలో.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'ప్రస్తుతం $totalలో $available ఎపిసోడ్‌లు మాత్రమే అందుబాటులో ఉన్నాయి. మిగతావి వీడియోలో ఉండవు.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'ఎపిసోడ్‌లు డౌన్‌లోడ్ అవుతున్నాయి: $totalలో $done';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'మీ ఎపిసోడ్‌లను కలుపుతున్నాం';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'పూర్తయ్యే వరకు Divineను తెరిచి ఉంచండి.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'అన్ని ఎపిసోడ్‌లను డౌన్‌లోడ్ చేయలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'మీ సిరీస్‌ను ఒకే వీడియోగా సేవ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get seriesDeleteAction => 'సిరీస్‌ను తొలగించండి';
@@ -14129,6 +14163,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'స్కేల్ నుండి';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'జూమ్';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'లూప్';
 
   @override
@@ -17642,16 +17679,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get profileConfirmedBadgeLabel => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetTitle => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetBody =>
-      'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.';
-
-  @override
   String get verifyConfirmationUnavailable =>
       'Divine Confirmation isn\'t available to buy here yet.';
 
@@ -21048,4 +21075,30 @@ class AppLocalizationsTe extends AppLocalizations {
   ) {
     return '$first, $second, మరో $count మంది ఫాలో అవుతున్నారు';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'ధృవీకరించబడిన ప్రొఫైల్';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'ఈ ప్రొఫైల్ ఎలా ధృవీకరించబడిందో చూడండి';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'ఈ ప్రొఫైల్ దిగువ ఉన్న ఖాతాలపై నియంత్రణను నిర్ధారించింది.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation లింక్ చేసిన ఖాతాల నియంత్రణను మాత్రమే నిర్ధారిస్తుంది, చట్టపరమైన గుర్తింపును కాదు.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity కోసం $platform ప్రొఫైల్ తెరవండి';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'లింక్ చేసిన ఖాతాలు';
 }

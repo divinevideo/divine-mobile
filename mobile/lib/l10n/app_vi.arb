@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Nhà sáng tạo mới",
   "dmNotificationSwitchAccountPrompt": "Chuyển sang {account} để mở tin nhắn này?",
   "notificationSettingsDirectMessages": "Tin nhắn trực tiếp",
   "notificationSettingsDirectMessagesSubtitle": "Hiện thông báo mà không hiển thị tên người gửi hay nội dung tin nhắn.",
@@ -2722,6 +2723,14 @@
   "seriesEditInfoAction": "Sửa thông tin loạt video",
   "seriesNameLabel": "Tên loạt video",
   "seriesMakePublicSubtitle": "Cho người khác xem loạt video này",
+  "seriesSaveVideoAction": "Lưu thành một video",
+  "seriesSaveVideoBody": "Tất cả các tập của bạn nối tiếp nhau, trong một video.",
+  "seriesSaveVideoMissingEpisodes": "Hiện chỉ có {available}/{total} tập khả dụng. Các tập còn lại sẽ không có trong video.",
+  "seriesSaveVideoDownloading": "Đang tải các tập xuống: {done}/{total}",
+  "seriesSaveVideoJoining": "Đang ghép các tập của bạn",
+  "seriesSaveVideoKeepOpen": "Hãy để Divine mở cho đến khi xong.",
+  "seriesSaveVideoDownloadFailed": "Không thể tải xuống tất cả các tập. Hãy kiểm tra kết nối rồi thử lại.",
+  "seriesSaveVideoFailed": "Không thể lưu loạt video của bạn thành một video. Hãy thử lại.",
   "seriesDeleteAction": "Xóa loạt video",
   "seriesDeleteConfirmTitle": "Xóa loạt video?",
   "seriesDeleteConfirmBody": "Thao tác này xóa loạt video khỏi các relay. Video trong loạt sẽ không bị xóa.",
@@ -6261,6 +6270,7 @@
     "description": "Layer animation type that scales the layer from a smaller size up to full size (or back)."
   },
   "videoEditorLayerAnimationScaleFrom": "Thu phóng từ",
+  "videoEditorLayerAnimationZoom": "Phóng to",
   "videoEditorLayerAnimationLoop": "Lặp lại",
   "videoEditorLayerAnimationWiggle": "Lắc lư",
   "videoEditorLayerAnimationBounce": "Nảy",
@@ -8728,5 +8738,11 @@
   "desktopCreatorOpenProfile": "Mở hồ sơ",
   "desktopCreatorFollowedByOne": "{name} đang theo dõi",
   "desktopCreatorFollowedByTwo": "{first} và {second} đang theo dõi",
-  "desktopCreatorFollowedByMore": "{first}, {second} và {count} người khác đang theo dõi"
+  "desktopCreatorFollowedByMore": "{first}, {second} và {count} người khác đang theo dõi",
+  "profileConfirmedBadgeTitle": "Hồ sơ đã xác nhận",
+  "profileConfirmedBadgeSemanticHint": "Xem cách hồ sơ này được xác nhận",
+  "profileConfirmedSheetSubtitle": "Hồ sơ này đã xác nhận quyền kiểm soát các tài khoản bên dưới.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation xác nhận quyền kiểm soát các tài khoản đã liên kết, không phải danh tính pháp lý.",
+  "profileConfirmedAccountOpenSemanticLabel": "Mở hồ sơ {platform} của {identity}",
+  "profileLinkedAccountsHeading": "Tài khoản đã liên kết"
 }

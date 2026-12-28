@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "አዲስ ፈጣሪ",
   "dmNotificationSwitchAccountPrompt": "ይህን መልዕክት ለመክፈት ወደ {account} ይቀየር?",
   "notificationSettingsDirectMessages": "የግል መልዕክቶች",
   "notificationSettingsDirectMessagesSubtitle": "የላኪውን ስም ወይም መልዕክቱን ሳያሳዩ የግል ማሳወቂያ ያሳዩ።",
@@ -2403,6 +2404,14 @@
   "seriesEditInfoAction": "የተከታታይ መረጃ አርትዕ",
   "seriesNameLabel": "የተከታታይ ስም",
   "seriesMakePublicSubtitle": "ሌሎች ይህን ተከታታይ እንዲያዩ ይፍቀዱ",
+  "seriesSaveVideoAction": "እንደ አንድ ቪዲዮ አስቀምጥ",
+  "seriesSaveVideoBody": "ሁሉም ክፍሎችዎ በተከታታይ፣ በአንድ ቪዲዮ ውስጥ።",
+  "seriesSaveVideoMissingEpisodes": "አሁን የሚገኙ ክፍሎች፦ {available} ከ{total}። ሌሎቹ በቪዲዮው ውስጥ አይካተቱም።",
+  "seriesSaveVideoDownloading": "ክፍሎችን በማውረድ ላይ፦ {done} ከ{total}",
+  "seriesSaveVideoJoining": "ክፍሎችዎን በማገናኘት ላይ",
+  "seriesSaveVideoKeepOpen": "እስኪጨርስ ድረስ Divineን ክፍት ያድርጉት።",
+  "seriesSaveVideoDownloadFailed": "ሁሉንም ክፍሎች ማውረድ አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
+  "seriesSaveVideoFailed": "ተከታታይዎን እንደ አንድ ቪዲዮ ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።",
   "seriesDeleteAction": "ተከታታይ ሰርዝ",
   "seriesDeleteConfirmTitle": "ተከታታዩ ይሰረዝ?",
   "seriesDeleteConfirmBody": "ይህ ተከታታዩን ከማስተላለፊያዎች ያስወግዳል። በውስጡ ያሉ ቪዲዮዎች አይሰረዙም።",
@@ -4472,6 +4481,7 @@
   "videoEditorLayerAnimationFade": "ፌድ",
   "videoEditorLayerAnimationScale": "መጠን",
   "videoEditorLayerAnimationScaleFrom": "ከመጠን",
+  "videoEditorLayerAnimationZoom": "ማጉላት",
   "videoEditorLayerAnimationLoop": "ድግግሞሽ",
   "videoEditorLayerAnimationWiggle": "መወዛወዝ",
   "videoEditorLayerAnimationBounce": "መዝለል",
@@ -7542,5 +7552,11 @@
   "desktopCreatorOpenProfile": "መገለጫ ይክፈቱ",
   "desktopCreatorFollowedByOne": "{name} ይከተላቸዋል",
   "desktopCreatorFollowedByTwo": "{first} እና {second} ይከተሏቸዋል",
-  "desktopCreatorFollowedByMore": "{first}፣ {second} እና ሌሎች {count} ይከተሏቸዋል"
+  "desktopCreatorFollowedByMore": "{first}፣ {second} እና ሌሎች {count} ይከተሏቸዋል",
+  "profileConfirmedBadgeTitle": "የተረጋገጠ መገለጫ",
+  "profileConfirmedBadgeSemanticHint": "ይህ መገለጫ እንዴት እንደተረጋገጠ ይመልከቱ",
+  "profileConfirmedSheetSubtitle": "ይህ መገለጫ ከታች ያሉትን መለያዎች መቆጣጠሩን አረጋግጧል።",
+  "profileConfirmedAccountControlDisclaimer": "Divine ማረጋገጫ የተገናኙ መለያዎችን መቆጣጠር እንጂ ሕጋዊ ማንነትን አያረጋግጥም።",
+  "profileConfirmedAccountOpenSemanticLabel": "የ{identity}ን የ{platform} መገለጫ ይክፈቱ",
+  "profileLinkedAccountsHeading": "የተገናኙ መለያዎች"
 }

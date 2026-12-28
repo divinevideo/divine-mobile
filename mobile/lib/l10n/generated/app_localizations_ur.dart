@@ -10,6 +10,9 @@ class AppLocalizationsUr extends AppLocalizations {
   AppLocalizationsUr([String locale = 'ur']) : super(locale);
 
   @override
+  String get homeNewCreator => 'نیا تخلیق کار';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -6276,6 +6279,37 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'دوسروں کو یہ سیریز دیکھنے دیں';
+
+  @override
+  String get seriesSaveVideoAction => 'ایک ویڈیو کے طور پر محفوظ کریں';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'آپ کی تمام اقساط یکے بعد دیگرے، ایک ہی ویڈیو میں۔';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'اس وقت $total میں سے صرف $available اقساط دستیاب ہیں۔ باقی ویڈیو میں شامل نہیں ہوں گی۔';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'اقساط ڈاؤن لوڈ ہو رہی ہیں: $done از $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'آپ کی اقساط جوڑی جا رہی ہیں';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'مکمل ہونے تک Divine کھلا رکھیں۔';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'تمام اقساط ڈاؤن لوڈ نہیں ہو سکیں۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'آپ کی سیریز ایک ویڈیو کے طور پر محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
 
   @override
   String get seriesDeleteAction => 'سیریز حذف کریں';
@@ -13829,6 +13863,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'اسکیل آغاز';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'زوم';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'لوپ';
 
   @override
@@ -17267,16 +17304,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get profileConfirmedBadgeLabel => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetTitle => 'Divine Confirmed';
-
-  @override
-  String get profileConfirmedSheetBody =>
-      'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.';
-
-  @override
   String get verifyConfirmationUnavailable =>
       'Divine Confirmation isn\'t available to buy here yet.';
 
@@ -20649,4 +20676,30 @@ class AppLocalizationsUr extends AppLocalizations {
   ) {
     return '$first، $second اور $count مزید فالو کرتے ہیں';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'تصدیق شدہ پروفائل';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'دیکھیں کہ اس پروفائل کی تصدیق کیسے ہوئی';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'اس پروفائل نے نیچے دیے گئے اکاؤنٹس کے کنٹرول کی تصدیق کی ہے۔';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation منسلک اکاؤنٹس کے کنٹرول کی تصدیق کرتا ہے، قانونی شناخت کی نہیں۔';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity کے لیے $platform پروفائل کھولیں';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'منسلک اکاؤنٹس';
 }

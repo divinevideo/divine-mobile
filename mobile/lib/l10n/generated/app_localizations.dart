@@ -136,6 +136,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// Badge on a recent upload by a new creator in For You.
+  ///
+  /// In en, this message translates to:
+  /// **'New creator'**
+  String get homeNewCreator;
+
   /// Crossposting destination status or audience control.
   ///
   /// In en, this message translates to:
@@ -10448,6 +10454,54 @@ abstract class AppLocalizations {
   /// **'Let others see this series'**
   String get seriesMakePublicSubtitle;
 
+  /// Owner menu action on a creator's own series: saves all its episodes to the phone's gallery as one video. Also the title of the sheet it opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as one video'**
+  String get seriesSaveVideoAction;
+
+  /// In the sheet that saves a series as one video, under its title, when every episode is available.
+  ///
+  /// In en, this message translates to:
+  /// **'All your episodes back to back, in one video.'**
+  String get seriesSaveVideoBody;
+
+  /// In the sheet that saves a series as one video, when some episodes did not load or were removed. available and total are already formatted numbers; total is at least 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {available} of {total} episodes are available right now. The others won\'t be in the video.'**
+  String seriesSaveVideoMissingEpisodes(String available, String total);
+
+  /// Progress title while the episodes of a series are downloaded before they are joined into one video. done and total are already formatted numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading episodes: {done} of {total}'**
+  String seriesSaveVideoDownloading(String done, String total);
+
+  /// Progress title while the episodes of a series are joined into one video.
+  ///
+  /// In en, this message translates to:
+  /// **'Putting your episodes together'**
+  String get seriesSaveVideoJoining;
+
+  /// Under the progress title while a series is saved as one video, which stops when the app is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Divine open until it\'s done.'**
+  String get seriesSaveVideoKeepOpen;
+
+  /// Shown when a series could not be saved as one video because an episode could not be downloaded. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download all episodes. Check your connection and try again.'**
+  String get seriesSaveVideoDownloadFailed;
+
+  /// Shown when the episodes of a series could not be joined into one video, or that video could not be saved. A Retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your series as one video. Try again.'**
+  String get seriesSaveVideoFailed;
+
   /// Owner menu action that deletes a series.
   ///
   /// In en, this message translates to:
@@ -19215,7 +19269,7 @@ abstract class AppLocalizations {
   /// **'Number'**
   String get videoEditorDropsCountLabel;
 
-  /// Slider label in the Drops effect settings: how large the glass drops are.
+  /// Slider label in the Drops effect settings: how large the glass drops are. Also the label above the slider that sets how large the Zoom layer animation has the layer where it is fully faded, in percent of its size.
   ///
   /// In en, this message translates to:
   /// **'Size'**
@@ -23630,6 +23684,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scale from'**
   String get videoEditorLayerAnimationScaleFrom;
+
+  /// Layer animation type next to Scale, and the opposite of it: the layer grows past its own size and fades out as if flying towards the viewer (Leave), or comes from there, large and see-through, and shrinks into place (Enter).
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get videoEditorLayerAnimationZoom;
 
   /// Tab/segment label for the animations a layer repeats for as long as it is visible, next to Enter and Leave.
   ///
@@ -29128,24 +29188,6 @@ abstract class AppLocalizations {
   /// **'Link accounts by signing in'**
   String get verifyConfirmationIncludedSignIn;
 
-  /// Tooltip and accessibility label for the clickable Divine Confirmed checkmark beside a confirmed profile's display name.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine Confirmed'**
-  String get profileConfirmedBadgeLabel;
-
-  /// Title of the sheet shown when tapping the Divine Confirmed checkmark on a profile.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine Confirmed'**
-  String get profileConfirmedSheetTitle;
-
-  /// Explanation in the Divine Confirmed sheet clarifying that the checkmark reflects verified control of linked external accounts rather than legal identity.
-  ///
-  /// In en, this message translates to:
-  /// **'This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.'**
-  String get profileConfirmedSheetBody;
-
   /// Shown on the Divine Confirmation screen in place of the buy button when the store has no Divine Confirmation product to sell on this device or storefront.
   ///
   /// In en, this message translates to:
@@ -34541,6 +34583,45 @@ abstract class AppLocalizations {
     String second,
     String count,
   );
+
+  /// Tooltip, accessible label, and sheet title for the clickable Confirmed checkmark on a confirmed profile header.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed profile'**
+  String get profileConfirmedBadgeTitle;
+
+  /// Screen reader hint on the clickable Confirmed checkmark explaining that activating it shows how the profile is confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'See how this profile is confirmed'**
+  String get profileConfirmedBadgeSemanticHint;
+
+  /// Introductory line in the confirmation detail sheet explaining what the listed external accounts show.
+  ///
+  /// In en, this message translates to:
+  /// **'This profile confirmed control of the accounts below.'**
+  String get profileConfirmedSheetSubtitle;
+
+  /// Disclaimer in the confirmation detail sheet clarifying that Divine Confirmation confirms control of linked accounts, not legal identity.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine Confirmation confirms control of linked accounts, not legal identity.'**
+  String get profileConfirmedAccountControlDisclaimer;
+
+  /// Screen reader label for a tappable external account row inside the confirmation detail sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {platform} profile for {identity}'**
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  );
+
+  /// Heading displayed above verified external account chips on a profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked accounts'**
+  String get profileLinkedAccountsHeading;
 }
 
 class _AppLocalizationsDelegate

@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Neu dabei",
   "dmNotificationSwitchAccountPrompt": "Zu {account} wechseln, um diese Nachricht zu öffnen?",
   "notificationSettingsDirectMessages": "Direktnachrichten",
   "notificationSettingsDirectMessagesSubtitle": "Zeige eine Benachrichtigung ohne Absendernamen oder Nachrichtentext.",
@@ -1954,6 +1955,14 @@
   "seriesEditInfoAction": "Serieninfo bearbeiten",
   "seriesNameLabel": "Serienname",
   "seriesMakePublicSubtitle": "Lass andere diese Serie sehen",
+  "seriesSaveVideoAction": "Als ein Video speichern",
+  "seriesSaveVideoBody": "Alle deine Folgen hintereinander, in einem Video.",
+  "seriesSaveVideoMissingEpisodes": "Gerade sind nur {available} von {total} Folgen verfügbar. Die anderen fehlen im Video.",
+  "seriesSaveVideoDownloading": "Folgen werden heruntergeladen: {done} von {total}",
+  "seriesSaveVideoJoining": "Deine Folgen werden zusammengefügt",
+  "seriesSaveVideoKeepOpen": "Lass Divine offen, bis es fertig ist.",
+  "seriesSaveVideoDownloadFailed": "Es konnten nicht alle Folgen heruntergeladen werden. Prüf deine Verbindung und versuch es noch mal.",
+  "seriesSaveVideoFailed": "Deine Serie konnte nicht als ein Video gespeichert werden. Versuch es noch mal.",
   "seriesDeleteAction": "Serie löschen",
   "seriesDeleteConfirmTitle": "Serie löschen?",
   "seriesDeleteConfirmBody": "Dadurch wird die Serie von den Relays entfernt. Videos in der Serie werden nicht gelöscht.",
@@ -3831,6 +3840,7 @@
   "videoEditorLayerAnimationFade": "Überblenden",
   "videoEditorLayerAnimationScale": "Skalieren",
   "videoEditorLayerAnimationScaleFrom": "Skalieren von",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Loop",
   "videoEditorLayerAnimationWiggle": "Wackeln",
   "videoEditorLayerAnimationBounce": "Hüpfen",
@@ -7492,5 +7502,11 @@
   "desktopCreatorOpenProfile": "Profil öffnen",
   "desktopCreatorFollowedByOne": "{name} folgt",
   "desktopCreatorFollowedByTwo": "{first} und {second} folgen",
-  "desktopCreatorFollowedByMore": "{first}, {second} und {count} weitere folgen"
+  "desktopCreatorFollowedByMore": "{first}, {second} und {count} weitere folgen",
+  "profileConfirmedBadgeTitle": "Bestätigtes Profil",
+  "profileConfirmedBadgeSemanticHint": "Sieh dir an, wie dieses Profil bestätigt ist",
+  "profileConfirmedSheetSubtitle": "Dieses Profil hat die Kontrolle über die folgenden Konten bestätigt.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation bestätigt die Kontrolle über verknüpfte Konten, nicht die rechtliche Identität.",
+  "profileConfirmedAccountOpenSemanticLabel": "{platform}-Profil für {identity} öffnen",
+  "profileLinkedAccountsHeading": "Verknüpfte Konten"
 }

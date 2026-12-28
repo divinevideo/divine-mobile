@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Novo criador",
   "dmNotificationSwitchAccountPrompt": "Mudar para {account} para abrir esta mensagem?",
   "notificationSettingsDirectMessages": "Mensagens diretas",
   "notificationSettingsDirectMessagesSubtitle": "Mostre uma notificação sem o nome do remetente nem o texto da mensagem.",
@@ -1954,6 +1955,14 @@
   "seriesEditInfoAction": "Editar info da série",
   "seriesNameLabel": "Nome da série",
   "seriesMakePublicSubtitle": "Deixe outras pessoas verem esta série",
+  "seriesSaveVideoAction": "Salvar como um só vídeo",
+  "seriesSaveVideoBody": "Todos os seus episódios em sequência, em um só vídeo.",
+  "seriesSaveVideoMissingEpisodes": "Só {available} de {total} episódios estão disponíveis agora. Os outros não vão entrar no vídeo.",
+  "seriesSaveVideoDownloading": "Baixando episódios: {done} de {total}",
+  "seriesSaveVideoJoining": "Juntando seus episódios",
+  "seriesSaveVideoKeepOpen": "Deixe o Divine aberto até terminar.",
+  "seriesSaveVideoDownloadFailed": "Não foi possível baixar todos os episódios. Verifique sua conexão e tente novamente.",
+  "seriesSaveVideoFailed": "Não foi possível salvar sua série como um só vídeo. Tente novamente.",
   "seriesDeleteAction": "Excluir série",
   "seriesDeleteConfirmTitle": "Excluir série?",
   "seriesDeleteConfirmBody": "Isso remove a série dos relays. Os vídeos da série não serão excluídos.",
@@ -3831,6 +3840,7 @@
   "videoEditorLayerAnimationFade": "Fundido",
   "videoEditorLayerAnimationScale": "Escala",
   "videoEditorLayerAnimationScaleFrom": "Escalar de",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Loop",
   "videoEditorLayerAnimationWiggle": "Balanço",
   "videoEditorLayerAnimationBounce": "Quique",
@@ -7492,5 +7502,11 @@
   "desktopCreatorOpenProfile": "Abrir perfil",
   "desktopCreatorFollowedByOne": "Seguido por {name}",
   "desktopCreatorFollowedByTwo": "Seguido por {first} e {second}",
-  "desktopCreatorFollowedByMore": "Seguido por {first}, {second} e mais {count}"
+  "desktopCreatorFollowedByMore": "Seguido por {first}, {second} e mais {count}",
+  "profileConfirmedBadgeTitle": "Perfil confirmado",
+  "profileConfirmedBadgeSemanticHint": "Veja como este perfil foi confirmado",
+  "profileConfirmedSheetSubtitle": "Este perfil confirmou o controle das contas abaixo.",
+  "profileConfirmedAccountControlDisclaimer": "O Divine Confirmation confirma o controle das contas vinculadas, não a identidade legal.",
+  "profileConfirmedAccountOpenSemanticLabel": "Abrir perfil do {platform} para {identity}",
+  "profileLinkedAccountsHeading": "Contas vinculadas"
 }

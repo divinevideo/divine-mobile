@@ -2937,6 +2937,85 @@ void main() {
       });
     });
 
+    group('publish owner', () {
+      final creator = testPubkeyFromSeed(1);
+      final other = testPubkeyFromSeed(2);
+      late String active;
+
+      setUp(() {
+        _setupSuccessfulPublish(
+          mockAuthService: mockAuthService,
+          mockUploadManager: mockUploadManager,
+          mockDraftService: mockDraftService,
+          mockVideoEventPublisher: mockVideoEventPublisher,
+          readyUpload: _createPendingUpload(
+            status: UploadStatus.readyToPublish,
+          ).copyWith(nostrPubkey: creator),
+        );
+        active = creator;
+        when(() => mockAuthService.currentPublicKeyHex)
+            .thenAnswer((_) => active);
+        when(() => mockDraftService.ownerPubkey).thenReturn(creator);
+      });
+
+      test(
+        'publishes when the storage and active account still match',
+        () async {
+          final result = await service.publishVideo(draft: _createTestDraft());
+
+          expect(result, isA<PublishSuccess>());
+        },
+      );
+
+      test(
+        'rejects a storage service retained from a previous account',
+        () async {
+          active = other;
+
+          final result = await service.publishVideo(draft: _createTestDraft());
+
+          expect(result, const PublishError(PublishErrorKind.accountChanged));
+          verifyNever(() => mockDraftService.saveDraft(any()));
+          verifyZeroInteractions(mockUploadManager);
+          verifyZeroInteractions(mockVideoEventPublisher);
+        },
+      );
+
+      test(
+        'stops before saving if the account changes during the ownership read',
+        () async {
+          when(() => mockDraftService.isDraftOwnedByAnotherAccount(any()))
+              .thenAnswer((_) async {
+                active = other;
+                return false;
+              });
+
+          final result = await service.publishVideo(draft: _createTestDraft());
+
+          expect(result, const PublishError(PublishErrorKind.accountChanged));
+          verifyNever(() => mockDraftService.saveDraft(any()));
+          verifyZeroInteractions(mockUploadManager);
+          verifyZeroInteractions(mockVideoEventPublisher);
+        },
+      );
+
+      test(
+        'stops before upload if the account changes during the draft save',
+        () async {
+          when(() => mockDraftService.saveDraft(any())).thenAnswer((_) async {
+            active = other;
+          });
+
+          final result = await service.publishVideo(draft: _createTestDraft());
+
+          expect(result, const PublishError(PublishErrorKind.accountChanged));
+          verify(() => mockDraftService.saveDraft(any())).called(1);
+          verifyZeroInteractions(mockUploadManager);
+          verifyZeroInteractions(mockVideoEventPublisher);
+        },
+      );
+    });
+
     // Switching accounts mid-upload leaves the leaving account's draft
     // reachable from the new session. Publishing it would sign the video with
     // the wrong identity and reassign the draft's owner on the way.
@@ -3248,7 +3327,7 @@ void main() {
         });
         when(
           () => mockUploadManager.resumeInterruptedUpload(any()),
-        ).thenReturn(null);
+        ).thenAnswer((_) async {});
         when(
           () => mockVideoEventPublisher.publishVideoEvent(
             allowVideoReuse: any(named: 'allowVideoReuse'),
@@ -3287,6 +3366,106 @@ void main() {
             onProgress: any(named: 'onProgress'),
           ),
         );
+      });
+
+      group('of an interrupted upload', () {
+        final uploading = _createPendingUpload(status: UploadStatus.uploading);
+
+        setUp(() {
+          _setupSuccessfulPublish(
+            mockAuthService: mockAuthService,
+            mockUploadManager: mockUploadManager,
+            mockDraftService: mockDraftService,
+            mockVideoEventPublisher: mockVideoEventPublisher,
+          );
+          when(
+            () => mockUploadManager.findReusableUpload(any()),
+          ).thenReturn(uploading);
+          when(
+            () => mockUploadManager.resumeInterruptedUpload(any()),
+          ).thenAnswer((_) async {});
+        });
+
+        // Without the end these tests wait for, the post waits for good.
+        Future<PublishResult> publish() => service
+            .publishVideo(draft: _createTestDraft())
+            .timeout(const Duration(seconds: 5));
+
+        test('fails when the upload ends without saving a result', () async {
+          when(() => mockUploadManager.getUpload(any())).thenReturn(uploading);
+
+          expect(await publish(), isA<PublishError>());
+          verify(
+            () => mockUploadManager.resumeInterruptedUpload(uploading.id),
+          ).called(1);
+        });
+
+        test('names full storage when the failure shows before saving it '
+            'fails', () async {
+          // Hive shows a new status while it is still writing it to disk, and
+          // takes it back when that fails.
+          final failed = _createPendingUpload(
+            status: UploadStatus.failed,
+          ).copyWith(errorMessage: 'Server is temporarily unavailable.');
+          final run = Completer<void>();
+          when(
+            () => mockUploadManager.resumeInterruptedUpload(any()),
+          ).thenAnswer((_) => run.future);
+          var reads = 0;
+          when(() => mockUploadManager.getUpload(any())).thenAnswer((_) {
+            if (reads++ == 0) return failed;
+            if (!run.isCompleted) {
+              run.completeError(
+                const FileSystemException(
+                  'writeFrom failed',
+                  'pending_uploads.hive',
+                  OSError('No space left on device', 28),
+                ),
+              );
+            }
+            return uploading;
+          });
+
+          expect(
+            await publish(),
+            isA<PublishError>().having(
+              (error) => error.kind,
+              'kind',
+              PublishErrorKind.lowStorage,
+            ),
+          );
+        });
+
+        test('fails when the upload is deleted while it still runs', () async {
+          // Deleting the account that owns the upload does this.
+          when(
+            () => mockUploadManager.resumeInterruptedUpload(any()),
+          ).thenAnswer((_) => Completer<void>().future);
+          var reads = 0;
+          when(
+            () => mockUploadManager.getUpload(any()),
+          ).thenAnswer((_) => reads++ == 0 ? uploading : null);
+
+          expect(await publish(), isA<PublishError>());
+          verify(
+            () => mockUploadManager.resumeInterruptedUpload(uploading.id),
+          ).called(1);
+        });
+
+        test('waits on while the server still processes the video', () async {
+          final processing = _createPendingUpload(
+            status: UploadStatus.processing,
+          );
+          final ready = _createPendingUpload(
+            status: UploadStatus.readyToPublish,
+          );
+          var reads = 0;
+          when(
+            () => mockUploadManager.getUpload(any()),
+          ).thenAnswer((_) => reads++ < 3 ? processing : ready);
+
+          expect(await publish(), isA<PublishSuccess>());
+        });
       });
     });
 
@@ -4992,6 +5171,30 @@ void main() {
             },
           );
         });
+
+        test(
+          'keeps the initial publish owner across the series ownership read',
+          () async {
+            var active = creator;
+            when(() => mockAuthService.currentPublicKeyHex)
+                .thenAnswer((_) => active);
+            when(() => mockDraftService.isDraftOwnedByAnotherAccount(any()))
+                .thenAnswer((_) async {
+                  active = testPubkeyFromSeed(2);
+                  return false;
+                });
+
+            final result = await minuteService.publishVideo(
+              draft: minuteDraft(),
+            );
+
+            expect(result, const PublishError(PublishErrorKind.accountChanged));
+            expect(cuts, isEmpty);
+            expect(steps, isEmpty);
+            verifyNever(() => mockDraftService.saveDraft(any()));
+            verifyZeroInteractions(mockUploadManager);
+          },
+        );
 
         for (final withTag in [false, true]) {
           test(

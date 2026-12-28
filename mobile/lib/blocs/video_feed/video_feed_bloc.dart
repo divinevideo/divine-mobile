@@ -17,6 +17,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_feed/home_feed_cache.dart';
 import 'package:openvine/blocs/video_feed/home_feed_resume_manager.dart';
+import 'package:openvine/blocs/video_feed/home_session_taste.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/for_you_creator_preferences.dart';
@@ -182,6 +183,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     on<VideoFeedBadgeSubscriptionsChanged>(_onBadgeSubscriptionsChanged);
     on<VideoFeedBlocklistChanged>(_onBlocklistChanged);
     on<VideoFeedActiveIndexChanged>(_onActiveIndexChanged);
+    on<VideoFeedSwipeMeasured>(_onSwipeMeasured);
     on<VideoFeedEnrichmentReady>(_onEnrichmentReady);
     on<_VideoFeedCreatorProfilesRequested>(_onCreatorProfilesRequested);
     on<VideoFeedTuningSwipeCommitted>(_onTuningSwipeCommitted);
@@ -2745,6 +2747,31 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   /// Only persists on a genuine index change, so the index-0 echo emitted when
   /// the feed first mounts (or after a cold-start serve) doesn't double-write
   /// (the load already persisted the window).
+  final _taste = HomeSessionTaste();
+
+  void _onSwipeMeasured(
+    VideoFeedSwipeMeasured event,
+    Emitter<VideoFeedBlocState> emit,
+  ) {
+    if (state.source.type != VideoFeedSourceType.forYou || event.index >= 20) {
+      return;
+    }
+    final video = state.videos.elementAtOrNull(event.index);
+    if (video == null ||
+        video.id != event.id ||
+        video.homePlacement?.cold != true) {
+      return;
+    }
+    _taste.record(
+      video,
+      event.watched,
+      state.feedSessionRevision,
+      liked: event.liked,
+    );
+    final videos = _taste.rank(state.videos, event.index, state.currentIndex);
+    if (videos != null) emit(state.copyWith(videos: videos));
+  }
+
   void _onActiveIndexChanged(
     VideoFeedActiveIndexChanged event,
     Emitter<VideoFeedBlocState> emit,
@@ -2828,6 +2855,8 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
             )
           : _videosRepository.getRecommendedVideos(
               userPubkey: _userPubkey,
+              sessionTopics: _taste.headerFor(state.feedSessionRevision),
+              seedVideoId: _taste.seedFor(state.feedSessionRevision),
               cursor: paginationCursor,
               skipCache: skipCache,
               revalidate: revalidate,

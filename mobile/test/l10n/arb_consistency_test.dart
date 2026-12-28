@@ -1103,9 +1103,6 @@ const _knownUntranslatedDebt = <String>{
   // Divine Confirmation profile checkmark, sheet, and Supporter upgrade notice
   // (#8278, #9298); translations in the next pass.
   'verifyConfirmationIncludedCheckmark',
-  'profileConfirmedBadgeLabel',
-  'profileConfirmedSheetTitle',
-  'profileConfirmedSheetBody',
   'supporterConfirmationUpgradeNoticeAppStore',
   'supporterConfirmationUpgradeNoticeGooglePlay',
 };

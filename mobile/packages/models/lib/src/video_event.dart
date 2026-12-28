@@ -282,6 +282,7 @@ class VideoEvent {
     this.fileSize,
     List<String> hashtags = const [],
     this.categories = const [],
+    this.homePlacement,
     this.publishedAt,
     this.rawTags = const {},
     this.vineId,
@@ -910,6 +911,10 @@ class VideoEvent {
   // TODO(api): Populate from Funnelcake once the API returns per-video
   // categories. Currently always empty for relay-sourced events.
   final List<String> categories;
+
+  /// Request-scoped Home attribution. Never serialized into an event or
+  /// persisted in a feed resume snapshot.
+  final ({bool runway, bool cold})? homePlacement;
 
   final DateTime timestamp;
   final String? publishedAt;
@@ -2143,6 +2148,7 @@ class VideoEvent {
     fileSize: fileSize ?? this.fileSize,
     hashtags: hashtags ?? this.hashtags,
     categories: categories ?? this.categories,
+    homePlacement: homePlacement,
     timestamp: timestamp ?? this.timestamp,
     eventCreatedAt: eventCreatedAt ?? this.eventCreatedAt,
     publishedAt: publishedAt ?? this.publishedAt,

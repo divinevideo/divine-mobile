@@ -1020,13 +1020,11 @@ class IdentityClaimsRepository {
     // Invalidate the cached profile checkmark status for this account whenever
     // a definite Confirmation access answer arrives (purchase, restore, or
     // lapse), so the profile header updates without waiting for TTL expiry.
-    if (access != ConfirmationAccess.unknown) {
-      final target = pubkey != null && pubkey.isNotEmpty
-          ? pubkey
-          : _nostrClient?.publicKey;
-      if (target != null && target.isNotEmpty) {
-        invalidateProfileConfirmed(target);
-      }
+    // Use the account that signed this request, even after an account switch.
+    if (access != ConfirmationAccess.unknown &&
+        pubkey != null &&
+        pubkey.isNotEmpty) {
+      invalidateProfileConfirmed(pubkey);
     }
   }
 

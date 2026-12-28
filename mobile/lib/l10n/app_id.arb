@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Kreator baru",
   "dmNotificationSwitchAccountPrompt": "Beralih ke {account} untuk membuka pesan ini?",
   "notificationSettingsDirectMessages": "Pesan langsung",
   "notificationSettingsDirectMessagesSubtitle": "Tampilkan notifikasi tanpa nama pengirim atau isi pesan.",
@@ -1951,6 +1952,14 @@
   "seriesEditInfoAction": "Edit info seri",
   "seriesNameLabel": "Nama Seri",
   "seriesMakePublicSubtitle": "Biar orang lain bisa lihat seri ini",
+  "seriesSaveVideoAction": "Simpan jadi satu video",
+  "seriesSaveVideoBody": "Semua episodemu berurutan, dalam satu video.",
+  "seriesSaveVideoMissingEpisodes": "Saat ini hanya {available} dari {total} episode yang tersedia. Yang lain tidak akan ada di video.",
+  "seriesSaveVideoDownloading": "Mengunduh episode: {done} dari {total}",
+  "seriesSaveVideoJoining": "Menggabungkan episodemu",
+  "seriesSaveVideoKeepOpen": "Biarkan Divine tetap terbuka sampai selesai.",
+  "seriesSaveVideoDownloadFailed": "Tidak bisa mengunduh semua episode. Periksa koneksimu dan coba lagi.",
+  "seriesSaveVideoFailed": "Tidak bisa menyimpan serimu jadi satu video. Coba lagi.",
   "seriesDeleteAction": "Hapus seri",
   "seriesDeleteConfirmTitle": "Hapus seri?",
   "seriesDeleteConfirmBody": "Ini menghapus seri dari relay. Video di dalam seri tidak akan dihapus.",
@@ -3633,6 +3642,7 @@
   "videoEditorLayerAnimationFade": "Pudar",
   "videoEditorLayerAnimationScale": "Skala",
   "videoEditorLayerAnimationScaleFrom": "Skala dari",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Berulang",
   "videoEditorLayerAnimationWiggle": "Goyang",
   "videoEditorLayerAnimationBounce": "Pantul",
@@ -7492,5 +7502,11 @@
   "desktopCreatorOpenProfile": "Buka profil",
   "desktopCreatorFollowedByOne": "Diikuti oleh {name}",
   "desktopCreatorFollowedByTwo": "Diikuti oleh {first} dan {second}",
-  "desktopCreatorFollowedByMore": "Diikuti oleh {first}, {second}, dan {count} lainnya"
+  "desktopCreatorFollowedByMore": "Diikuti oleh {first}, {second}, dan {count} lainnya",
+  "profileConfirmedBadgeTitle": "Profil terkonfirmasi",
+  "profileConfirmedBadgeSemanticHint": "Lihat cara profil ini dikonfirmasi",
+  "profileConfirmedSheetSubtitle": "Profil ini telah mengonfirmasi kendali atas akun di bawah.",
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation mengonfirmasi kendali atas akun tertaut, bukan identitas hukum.",
+  "profileConfirmedAccountOpenSemanticLabel": "Buka profil {platform} untuk {identity}",
+  "profileLinkedAccountsHeading": "Akun tertaut"
 }

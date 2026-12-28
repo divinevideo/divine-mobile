@@ -969,11 +969,14 @@ void main() {
         expect(after.needsSync, isFalse);
       });
 
-      test('succeeds when a read stores the removal before it is '
+      test('succeeds when a concurrent read observes the removal before it is '
           'confirmed', () async {
         final service = await buildService();
         final series = await createSeries(service);
         await service.appendAllToSeries(series.id, [_episode1, _episode2]);
+        final beforeEventId = service
+            .getListById(series.authorScopedId)
+            ?.nostrEventId;
         when(
           () => client.subscribe(
             any(),
@@ -983,10 +986,12 @@ void main() {
         ).thenAnswer((_) => Stream.fromIterable([relayEvents.last]));
         forgotten.clear();
         String? storedWhileSending;
+        Future<void>? concurrentSync;
         when(() => client.publishEventAwaitOk(any())).thenAnswer((i) async {
           final event = i.positionalArguments.single as Event;
           relayEvents.add(event);
-          await service.fetchUserListsFromRelays(force: true);
+          concurrentSync = service.fetchUserListsFromRelays(force: true);
+          await pumpEventQueue();
           storedWhileSending = service
               .getListById(series.authorScopedId)
               ?.nostrEventId;
@@ -1000,9 +1005,11 @@ void main() {
           ),
           isTrue,
         );
-        expect(storedWhileSending, equals(relayEvents.last.id));
+        await concurrentSync;
+        expect(storedWhileSending, equals(beforeEventId));
         expect(forgotten, equals(['30005:$_owner:${series.id}']));
         final list = service.getListById(series.authorScopedId);
+        expect(list?.nostrEventId, equals(relayEvents.last.id));
         expect(list?.videoEventIds, equals([_episode2]));
         expect(list?.needsSync, isFalse);
       });

@@ -1,78 +1,159 @@
 {
+  "homeNewCreator": "New creator",
+  "@homeNewCreator": {"description": "Badge on a recent upload by a new creator in For You."},
   "crosspostingUnavailable": "Crossposting is unavailable right now.",
-  "@crosspostingUnavailable": {"description": "Crossposting destination status or audience control."},
+  "@crosspostingUnavailable": {
+    "description": "Crossposting destination status or audience control."
+  },
   "crosspostYouTubeChannel": "Choose who can see this video on {channel}",
-  "@crosspostYouTubeChannel": {"description": "Crossposting destination status or audience control.", "placeholders": {"channel": {"type": "String"}}},
+  "@crosspostYouTubeChannel": {
+    "description": "Crossposting destination status or audience control.",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
   "crosspostPrivate": "Private",
-  "@crosspostPrivate": {"description": "Crossposting destination status or audience control."},
+  "@crosspostPrivate": {
+    "description": "Crossposting destination status or audience control."
+  },
   "crosspostUnlisted": "Unlisted",
-  "@crosspostUnlisted": {"description": "Crossposting destination status or audience control."},
+  "@crosspostUnlisted": {
+    "description": "Crossposting destination status or audience control."
+  },
   "crosspostPublic": "Public",
-  "@crosspostPublic": {"description": "Crossposting destination status or audience control."},
+  "@crosspostPublic": {
+    "description": "Crossposting destination status or audience control."
+  },
   "crosspostAudienceMismatch": "This upload may use an earlier audience. Check visibility in YouTube before sharing.",
-  "@crosspostAudienceMismatch": {"description": "Warn that a previous upload did not use the requested visibility."},
+  "@crosspostAudienceMismatch": {
+    "description": "Warn that a previous upload did not use the requested visibility."
+  },
   "crosspostReviewAgain": "Your account or sharing options changed. Open Crosspost again to review them.",
-  "@crosspostReviewAgain": {"description": "Crossposting destination status or audience control."},
+  "@crosspostReviewAgain": {
+    "description": "Crossposting destination status or audience control."
+  },
   "crosspostUnknownResult": "Check your account before trying again. This video may already be posted.",
-  "@crosspostUnknownResult": {"description": "Crossposting destination status or audience control."},
+  "@crosspostUnknownResult": {
+    "description": "Crossposting destination status or audience control."
+  },
   "crosspostProviderBilling": "Posting is paused until Divine resolves a billing issue.",
-  "@crosspostProviderBilling": {"description": "Crossposting destination status or audience control."},
+  "@crosspostProviderBilling": {
+    "description": "Crossposting destination status or audience control."
+  },
   "tiktokReview": "Review TikTok post",
-  "@tiktokReview": {"description": "Manual TikTok video review. Review control or message."},
+  "@tiktokReview": {
+    "description": "Manual TikTok video review. Review control or message."
+  },
   "tiktokPreviewError": "Couldn’t load this video and TikTok account. Check your connection and video eligibility, then try again later.",
-  "@tiktokPreviewError": {"description": "Manual TikTok video review. PreviewError control or message."},
+  "@tiktokPreviewError": {
+    "description": "Manual TikTok video review. PreviewError control or message."
+  },
   "tiktokCaption": "Caption",
-  "@tiktokCaption": {"description": "Manual TikTok video review. Caption control or message."},
+  "@tiktokCaption": {
+    "description": "Manual TikTok video review. Caption control or message."
+  },
   "tiktokVisibility": "Who can view this video?",
-  "@tiktokVisibility": {"description": "Manual TikTok video review. Visibility control or message."},
+  "@tiktokVisibility": {
+    "description": "Manual TikTok video review. Visibility control or message."
+  },
   "tiktokEveryone": "Everyone",
-  "@tiktokEveryone": {"description": "Manual TikTok video review. Everyone control or message."},
+  "@tiktokEveryone": {
+    "description": "Manual TikTok video review. Everyone control or message."
+  },
   "tiktokFriends": "Friends",
-  "@tiktokFriends": {"description": "Manual TikTok video review. Friends control or message."},
+  "@tiktokFriends": {
+    "description": "Manual TikTok video review. Friends control or message."
+  },
   "tiktokFollowers": "Followers",
-  "@tiktokFollowers": {"description": "Manual TikTok video review. Followers control or message."},
+  "@tiktokFollowers": {
+    "description": "Manual TikTok video review. Followers control or message."
+  },
   "tiktokOnlyMe": "Only me",
-  "@tiktokOnlyMe": {"description": "Manual TikTok video review. OnlyMe control or message."},
+  "@tiktokOnlyMe": {
+    "description": "Manual TikTok video review. OnlyMe control or message."
+  },
   "tiktokComments": "Allow comments",
-  "@tiktokComments": {"description": "Manual TikTok video review. Comments control or message."},
+  "@tiktokComments": {
+    "description": "Manual TikTok video review. Comments control or message."
+  },
   "tiktokDuet": "Allow Duet",
-  "@tiktokDuet": {"description": "Manual TikTok video review. Duet control or message."},
+  "@tiktokDuet": {
+    "description": "Manual TikTok video review. Duet control or message."
+  },
   "tiktokStitch": "Allow Stitch",
-  "@tiktokStitch": {"description": "Manual TikTok video review. Stitch control or message."},
+  "@tiktokStitch": {
+    "description": "Manual TikTok video review. Stitch control or message."
+  },
   "tiktokCommercial": "Disclose commercial content",
-  "@tiktokCommercial": {"description": "Manual TikTok video review. Commercial control or message."},
+  "@tiktokCommercial": {
+    "description": "Manual TikTok video review. Commercial control or message."
+  },
   "tiktokDisclosure": "Choose whether you’re promoting your own brand, another brand, or both.",
-  "@tiktokDisclosure": {"description": "Manual TikTok video review. Disclosure control or message."},
+  "@tiktokDisclosure": {
+    "description": "Manual TikTok video review. Disclosure control or message."
+  },
   "tiktokOwnBrand": "Your brand",
-  "@tiktokOwnBrand": {"description": "Manual TikTok video review. OwnBrand control or message."},
+  "@tiktokOwnBrand": {
+    "description": "Manual TikTok video review. OwnBrand control or message."
+  },
   "tiktokOtherBrand": "Branded content",
-  "@tiktokOtherBrand": {"description": "Manual TikTok video review. OtherBrand control or message."},
+  "@tiktokOtherBrand": {
+    "description": "Manual TikTok video review. OtherBrand control or message."
+  },
   "tiktokPromotion": "Your video will be labeled “Promotional content”.",
-  "@tiktokPromotion": {"description": "Manual TikTok video review. Promotion control or message."},
+  "@tiktokPromotion": {
+    "description": "Manual TikTok video review. Promotion control or message."
+  },
   "tiktokPartnership": "Your video will be labeled “Paid partnership”. Choose Everyone or Friends.",
-  "@tiktokPartnership": {"description": "Manual TikTok video review. Partnership control or message."},
+  "@tiktokPartnership": {
+    "description": "Manual TikTok video review. Partnership control or message."
+  },
   "tiktokBrandedVisibility": "Branded content can only be shared with Everyone or Friends.",
-  "@tiktokBrandedVisibility": {"description": "Explains why private visibility and branded content cannot be combined."},
+  "@tiktokBrandedVisibility": {
+    "description": "Explains why private visibility and branded content cannot be combined."
+  },
   "tiktokProcessing": "Posting started. TikTok may take a few minutes to process your video and show it on your profile.",
-  "@tiktokProcessing": {"description": "Notice after submitting a TikTok crosspost for processing."},
+  "@tiktokProcessing": {
+    "description": "Notice after submitting a TikTok crosspost for processing."
+  },
   "tiktokMusic": "Music Usage Confirmation",
-  "@tiktokMusic": {"description": "Manual TikTok video review. Music control or message."},
+  "@tiktokMusic": {
+    "description": "Manual TikTok video review. Music control or message."
+  },
   "tiktokPolicy": "Branded Content Policy",
-  "@tiktokPolicy": {"description": "Manual TikTok video review. Policy control or message."},
+  "@tiktokPolicy": {
+    "description": "Manual TikTok video review. Policy control or message."
+  },
   "tiktokAgree": "By posting, I agree to TikTok’s Music Usage Confirmation.",
-  "@tiktokAgree": {"description": "Manual TikTok video review. Agree control or message."},
+  "@tiktokAgree": {
+    "description": "Manual TikTok video review. Agree control or message."
+  },
   "tiktokAgreeBranded": "By posting, I agree to TikTok’s Branded Content Policy and Music Usage Confirmation.",
-  "@tiktokAgreeBranded": {"description": "Manual TikTok video review. AgreeBranded control or message."},
+  "@tiktokAgreeBranded": {
+    "description": "Manual TikTok video review. AgreeBranded control or message."
+  },
   "tiktokSave": "Save caption on this device",
-  "@tiktokSave": {"description": "Manual TikTok video review. Save control or message."},
+  "@tiktokSave": {
+    "description": "Manual TikTok video review. Save control or message."
+  },
   "tiktokDiscard": "Discard saved caption",
-  "@tiktokDiscard": {"description": "Manual TikTok video review. Discard control or message."},
+  "@tiktokDiscard": {
+    "description": "Manual TikTok video review. Discard control or message."
+  },
   "tiktokSaved": "Caption saved. Review your settings again before posting.",
-  "@tiktokSaved": {"description": "Manual TikTok video review. Saved control or message."},
+  "@tiktokSaved": {
+    "description": "Manual TikTok video review. Saved control or message."
+  },
   "tiktokPost": "Post to TikTok",
-  "@tiktokPost": {"description": "Manual TikTok video review. Post control or message."},
+  "@tiktokPost": {
+    "description": "Manual TikTok video review. Post control or message."
+  },
   "tiktokPostOthers": "Post to all selected accounts",
-  "@tiktokPostOthers": {"description": "Manual TikTok video review. PostOthers control or message."},
+  "@tiktokPostOthers": {
+    "description": "Manual TikTok video review. PostOthers control or message."
+  },
   "dmNotificationSwitchAccountPrompt": "Switch to {account} to open this message?",
   "@dmNotificationSwitchAccountPrompt": {
     "description": "Asks before switching to a known account to open its direct message.",
@@ -4847,6 +4928,54 @@
   "@seriesMakePublicSubtitle": {
     "description": "Subtitle of the Make public switch when editing a series."
   },
+  "seriesSaveVideoAction": "Save as one video",
+  "@seriesSaveVideoAction": {
+    "description": "Owner menu action on a creator's own series: saves all its episodes to the phone's gallery as one video. Also the title of the sheet it opens."
+  },
+  "seriesSaveVideoBody": "All your episodes back to back, in one video.",
+  "@seriesSaveVideoBody": {
+    "description": "In the sheet that saves a series as one video, under its title, when every episode is available."
+  },
+  "seriesSaveVideoMissingEpisodes": "Only {available} of {total} episodes are available right now. The others won't be in the video.",
+  "@seriesSaveVideoMissingEpisodes": {
+    "description": "In the sheet that saves a series as one video, when some episodes did not load or were removed. available and total are already formatted numbers; total is at least 2.",
+    "placeholders": {
+      "available": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSaveVideoDownloading": "Downloading episodes: {done} of {total}",
+  "@seriesSaveVideoDownloading": {
+    "description": "Progress title while the episodes of a series are downloaded before they are joined into one video. done and total are already formatted numbers.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSaveVideoJoining": "Putting your episodes together",
+  "@seriesSaveVideoJoining": {
+    "description": "Progress title while the episodes of a series are joined into one video."
+  },
+  "seriesSaveVideoKeepOpen": "Keep Divine open until it's done.",
+  "@seriesSaveVideoKeepOpen": {
+    "description": "Under the progress title while a series is saved as one video, which stops when the app is closed."
+  },
+  "seriesSaveVideoDownloadFailed": "Couldn't download all episodes. Check your connection and try again.",
+  "@seriesSaveVideoDownloadFailed": {
+    "description": "Shown when a series could not be saved as one video because an episode could not be downloaded. A Retry button follows."
+  },
+  "seriesSaveVideoFailed": "Couldn't save your series as one video. Try again.",
+  "@seriesSaveVideoFailed": {
+    "description": "Shown when the episodes of a series could not be joined into one video, or that video could not be saved. A Retry button follows."
+  },
   "seriesDeleteAction": "Delete series",
   "@seriesDeleteAction": {
     "description": "Owner menu action that deletes a series."
@@ -9466,7 +9595,7 @@
   },
   "videoEditorDropsSizeLabel": "Size",
   "@videoEditorDropsSizeLabel": {
-    "description": "Slider label in the Drops effect settings: how large the glass drops are."
+    "description": "Slider label in the Drops effect settings: how large the glass drops are. Also the label above the slider that sets how large the Zoom layer animation has the layer where it is fully faded, in percent of its size."
   },
   "videoEditorDropsSpeedLabel": "Speed",
   "@videoEditorDropsSpeedLabel": {
@@ -11986,6 +12115,10 @@
   "videoEditorLayerAnimationScaleFrom": "Scale from",
   "@videoEditorLayerAnimationScaleFrom": {
     "description": "Section label above the slider that sets the starting size for a scale animation (0% to 100%)."
+  },
+  "videoEditorLayerAnimationZoom": "Zoom",
+  "@videoEditorLayerAnimationZoom": {
+    "description": "Layer animation type next to Scale, and the opposite of it: the layer grows past its own size and fades out as if flying towards the viewer (Leave), or comes from there, large and see-through, and shrinks into place (Enter)."
   },
   "videoEditorLayerAnimationLoop": "Loop",
   "@videoEditorLayerAnimationLoop": {
@@ -15093,19 +15226,33 @@
     }
   },
   "connectedAccountsTitle": "Connected accounts",
-  "@connectedAccountsTitle": {"description": "Connected account settings and verification. Connected accounts"},
+  "@connectedAccountsTitle": {
+    "description": "Connected account settings and verification. Connected accounts"
+  },
   "connectedShareDetail": "Share your videos for free. No subscription or verified profile link required.",
-  "@connectedShareDetail": {"description": "Connected account settings and verification. Share your videos for free. No subscription or verified profile link required."},
+  "@connectedShareDetail": {
+    "description": "Connected account settings and verification. Share your videos for free. No subscription or verified profile link required."
+  },
   "connectedVerifyDetail": "Show which profiles you own with Divine Confirmation or a free proof post where supported.",
-  "@connectedVerifyDetail": {"description": "Connected account settings and verification. Show which profiles you own with Divine Confirmation or a free proof post where supported."},
+  "@connectedVerifyDetail": {
+    "description": "Connected account settings and verification. Show which profiles you own with Divine Confirmation or a free proof post where supported."
+  },
   "connectedLoginTitle": "Manage Divine sign-in",
-  "@connectedLoginTitle": {"description": "Connected account settings and verification. Manage Divine sign-in"},
+  "@connectedLoginTitle": {
+    "description": "Connected account settings and verification. Manage Divine sign-in"
+  },
   "connectedLoginDetail": "Review sign-in and recovery options in your browser.",
-  "@connectedLoginDetail": {"description": "Connected account settings and verification. Review sign-in and recovery options in your browser."},
+  "@connectedLoginDetail": {
+    "description": "Connected account settings and verification. Review sign-in and recovery options in your browser."
+  },
   "connectedSignInUnavailable": "Sign-in is unavailable here. Try again in a supported browser.",
-  "@connectedSignInUnavailable": {"description": "Connected account settings and verification. Sign-in is unavailable here. Try again in a supported browser."},
+  "@connectedSignInUnavailable": {
+    "description": "Connected account settings and verification. Sign-in is unavailable here. Try again in a supported browser."
+  },
   "connectedProfessionalOnly": "Use an Instagram creator or business account.",
-  "@connectedProfessionalOnly": {"description": "Connected account settings and verification. Use an Instagram creator or business account."},
+  "@connectedProfessionalOnly": {
+    "description": "Connected account settings and verification. Use an Instagram creator or business account."
+  },
   "verifyTitle": "Verified accounts",
   "@verifyTitle": {
     "description": "Title of the screen listing the accounts a user has linked to their Nostr identity (NIP-39)."
@@ -15181,18 +15328,6 @@
   "verifyConfirmationIncludedSignIn": "Link accounts by signing in",
   "@verifyConfirmationIncludedSignIn": {
     "description": "List item on the Divine Confirmation screen: linking accounts by signing in."
-  },
-  "profileConfirmedBadgeLabel": "Divine Confirmed",
-  "@profileConfirmedBadgeLabel": {
-    "description": "Tooltip and accessibility label for the clickable Divine Confirmed checkmark beside a confirmed profile's display name."
-  },
-  "profileConfirmedSheetTitle": "Divine Confirmed",
-  "@profileConfirmedSheetTitle": {
-    "description": "Title of the sheet shown when tapping the Divine Confirmed checkmark on a profile."
-  },
-  "profileConfirmedSheetBody": "This account confirmed control of these profiles on other platforms. Divine Confirmation checks account control, not legal identity.",
-  "@profileConfirmedSheetBody": {
-    "description": "Explanation in the Divine Confirmed sheet clarifying that the checkmark reflects verified control of linked external accounts rather than legal identity."
   },
   "verifyConfirmationUnavailable": "Divine Confirmation isn't available to buy here yet.",
   "@verifyConfirmationUnavailable": {
@@ -19140,5 +19275,37 @@
         "type": "String"
       }
     }
+  },
+  "profileConfirmedBadgeTitle": "Confirmed profile",
+  "@profileConfirmedBadgeTitle": {
+    "description": "Tooltip, accessible label, and sheet title for the clickable Confirmed checkmark on a confirmed profile header."
+  },
+  "profileConfirmedBadgeSemanticHint": "See how this profile is confirmed",
+  "@profileConfirmedBadgeSemanticHint": {
+    "description": "Screen reader hint on the clickable Confirmed checkmark explaining that activating it shows how the profile is confirmed."
+  },
+  "profileConfirmedSheetSubtitle": "This profile confirmed control of the accounts below.",
+  "@profileConfirmedSheetSubtitle": {
+    "description": "Introductory line in the confirmation detail sheet explaining what the listed external accounts show."
+  },
+  "profileConfirmedAccountControlDisclaimer": "Divine Confirmation confirms control of linked accounts, not legal identity.",
+  "@profileConfirmedAccountControlDisclaimer": {
+    "description": "Disclaimer in the confirmation detail sheet clarifying that Divine Confirmation confirms control of linked accounts, not legal identity."
+  },
+  "profileConfirmedAccountOpenSemanticLabel": "Open {platform} profile for {identity}",
+  "@profileConfirmedAccountOpenSemanticLabel": {
+    "description": "Screen reader label for a tappable external account row inside the confirmation detail sheet.",
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      },
+      "identity": {
+        "type": "String"
+      }
+    }
+  },
+  "profileLinkedAccountsHeading": "Linked accounts",
+  "@profileLinkedAccountsHeading": {
+    "description": "Heading displayed above verified external account chips on a profile."
   }
 }

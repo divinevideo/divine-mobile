@@ -401,6 +401,78 @@ void main() {
     );
 
     test(
+      'removing the final claim clears a warm Confirmation status',
+      () async {
+        when(() => client.verifyBatch(any())).thenAnswer(
+          (_) async => const [
+            VerificationResult(
+              platform: 'github',
+              identity: 'octocat',
+              verified: true,
+              confirmed: true,
+              checkedAt: 1,
+              cached: false,
+            ),
+          ],
+        );
+        const snapshot = CachedVerifiedClaims(
+          claims: [octocatClaim],
+          isFresh: true,
+        );
+        await repo.resolveClaims(
+          pubkey: _pubkey,
+          freshTags: const [
+            ['i', 'github:octocat', 'a'],
+          ],
+          cached: snapshot,
+        );
+        expect(repo.profileConfirmed(_pubkey), isTrue);
+
+        final claims = await repo.resolveClaims(
+          pubkey: _pubkey,
+          freshTags: const [],
+          cached: snapshot,
+        );
+
+        expect(claims, isEmpty);
+        expect(repo.profileConfirmed(_pubkey), isFalse);
+        verify(() => client.verifyBatch(any())).called(1);
+      },
+    );
+
+    test('a rate-limited refresh keeps a verified snapshot claim '
+        'without granting Confirmation', () async {
+      when(() => client.verifyBatch(any())).thenAnswer(
+        (_) async => const [
+          VerificationResult(
+            platform: 'github',
+            identity: 'octocat',
+            verified: false,
+            checkedAt: 900,
+            cached: false,
+            error: 'Rate limit exceeded for this platform',
+            code: 'temporarily_unavailable',
+          ),
+        ],
+      );
+
+      final claims = await repo.resolveClaims(
+        pubkey: _pubkey,
+        freshTags: const [
+          ['i', 'github:octocat', 'a'],
+        ],
+        cached: const CachedVerifiedClaims(
+          claims: [octocatClaim],
+          isFresh: true,
+        ),
+      );
+
+      expect(claims, equals([octocatClaim]));
+      expect(repo.profileConfirmed(_pubkey), isNull);
+      verify(() => client.verifyBatch(any())).called(1);
+    });
+
+    test(
       'falls back to fresh snapshot claims when offline during Confirmation '
       'status refresh',
       () async {

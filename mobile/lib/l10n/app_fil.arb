@@ -1,4 +1,5 @@
 {
+  "homeNewCreator": "Bagong creator",
   "dmNotificationSwitchAccountPrompt": "Lumipat sa {account} para buksan ang mensaheng ito?",
   "notificationSettingsDirectMessages": "Mga direktang mensahe",
   "notificationSettingsDirectMessagesSubtitle": "Magpakita ng abiso nang walang pangalan ng nagpadala o teksto ng mensahe.",
@@ -1539,6 +1540,14 @@
   "seriesEditInfoAction": "I-edit ang info ng series",
   "seriesNameLabel": "Pangalan ng Series",
   "seriesMakePublicSubtitle": "Hayaang makita ng iba ang series na ito",
+  "seriesSaveVideoAction": "I-save bilang isang video",
+  "seriesSaveVideoBody": "Sunod-sunod ang lahat ng episode mo, sa isang video.",
+  "seriesSaveVideoMissingEpisodes": "{available} lang sa {total} episode ang available ngayon. Hindi masasama sa video ang iba.",
+  "seriesSaveVideoDownloading": "Dina-download ang mga episode: {done} sa {total}",
+  "seriesSaveVideoJoining": "Pinagsasama ang mga episode mo",
+  "seriesSaveVideoKeepOpen": "Panatilihing bukas ang Divine hanggang matapos.",
+  "seriesSaveVideoDownloadFailed": "Hindi ma-download ang lahat ng episode. I-check ang connection mo at subukan ulit.",
+  "seriesSaveVideoFailed": "Hindi ma-save ang series mo bilang isang video. Subukan ulit.",
   "seriesDeleteAction": "Burahin ang series",
   "seriesDeleteConfirmTitle": "Burahin ang series?",
   "seriesDeleteConfirmBody": "Aalisin nito ang series sa mga relay. Hindi mabubura ang mga video sa series.",
@@ -3155,6 +3164,7 @@
   "videoEditorLayerAnimationFade": "Fade",
   "videoEditorLayerAnimationScale": "Scale",
   "videoEditorLayerAnimationScaleFrom": "Scale mula sa",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Loop",
   "videoEditorLayerAnimationWiggle": "Pag-uga",
   "videoEditorLayerAnimationBounce": "Talbog",
@@ -6560,5 +6570,11 @@
   "desktopCreatorOpenProfile": "Buksan ang profile",
   "desktopCreatorFollowedByOne": "Sinusundan ni {name}",
   "desktopCreatorFollowedByTwo": "Sinusundan nina {first} at {second}",
-  "desktopCreatorFollowedByMore": "Sinusundan nina {first}, {second} at {count} pa"
+  "desktopCreatorFollowedByMore": "Sinusundan nina {first}, {second} at {count} pa",
+  "profileConfirmedBadgeTitle": "Kumpirmadong profile",
+  "profileConfirmedBadgeSemanticHint": "Tingnan kung paano nakumpirma ang profile na ito",
+  "profileConfirmedSheetSubtitle": "Nakumpirma ng profile na ito ang kontrol sa mga account sa ibaba.",
+  "profileConfirmedAccountControlDisclaimer": "Kinukumpirma ng Divine Confirmation ang kontrol sa mga naka-link na account, hindi ang legal na pagkakakilanlan.",
+  "profileConfirmedAccountOpenSemanticLabel": "Buksan ang {platform} profile para sa {identity}",
+  "profileLinkedAccountsHeading": "Mga naka-link na account"
 }
