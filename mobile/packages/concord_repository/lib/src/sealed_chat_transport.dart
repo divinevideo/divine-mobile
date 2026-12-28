@@ -6,7 +6,12 @@ import 'package:concord_repository/src/sealed_transport.dart';
 /// under the stream key (kind 1059), publishes through the relay
 /// gateway, and opens received wraps with full verification.
 class SealedChatTransport {
-  SealedChatTransport({required this.relay, required this.signer});
+  SealedChatTransport({
+    required this.relay,
+    required this.signer,
+    this.runWork = inlineConcordWork,
+  });
+  final ConcordWork runWork;
   final RelayGateway relay;
   final SealSigner signer;
 
@@ -63,12 +68,14 @@ class SealedChatTransport {
     required int expectedEpoch,
     required String streamSeedHex,
     required String streamPubkey,
-  }) => openWrap(
-    wrap: wrap,
-    expectedChannelId: expectedChannelId,
-    expectedEpoch: expectedEpoch,
-    streamSeedHex: streamSeedHex,
-    streamPubkey: streamPubkey,
+  }) => runWork(
+    () => openWrap(
+      wrap: wrap,
+      expectedChannelId: expectedChannelId,
+      expectedEpoch: expectedEpoch,
+      streamSeedHex: streamSeedHex,
+      streamPubkey: streamPubkey,
+    ),
   );
 
   Stream<Map<String, dynamic>> subscribeWraps({
