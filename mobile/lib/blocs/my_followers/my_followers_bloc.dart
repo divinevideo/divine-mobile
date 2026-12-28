@@ -1,5 +1,5 @@
 // ABOUTME: BLoC for displaying current user's followers list
-// ABOUTME: Fetches Kind 3 events that mention current user in 'p' tags
+// ABOUTME: Loads the whole list for Followers, only the count for the profile
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
@@ -17,14 +17,14 @@ import 'package:user_ranking/user_ranking.dart';
 part 'my_followers_event.dart';
 part 'my_followers_state.dart';
 
-/// BLoC for displaying the current user's followers list.
+/// BLoC for displaying the current user's followers list or just its count.
 ///
-/// Fetches Kind 3 (contact list) events that mention the current user
-/// in their 'p' tags - these are users who follow the current user.
+/// The Followers screen uses [FollowRepository.watchMyFollowersCached] for
+/// stale-while-revalidate: cached pubkeys are served immediately while fresh
+/// data loads from the network. The profile header needs only the count and
+/// uses [FollowRepository.watchMyFollowerSummary], which leaves the list alone.
 ///
 /// Filters out blocked users before emitting state.
-/// Uses [FollowRepository.watchMyFollowersCached] for stale-while-revalidate:
-/// cached pubkeys are served immediately while fresh data loads from relays.
 class MyFollowersBloc extends Bloc<MyFollowersEvent, MyFollowersState>
     with CloseGuardedEmit<MyFollowersState> {
   MyFollowersBloc({
@@ -105,12 +105,8 @@ class MyFollowersBloc extends Bloc<MyFollowersEvent, MyFollowersState>
     blocklistRepository: _blocklistRepository,
   );
 
-  /// Handle request to load current user's followers list.
-  ///
-  /// Delegates to [FollowRepository.watchMyFollowersCached] for
-  /// stale-while-revalidate: cached data is emitted first (if present and
-  /// not expired), then the relay stream updates the list and refreshes the
-  /// cache.
+  /// The profile needs only the count and locally known followers. The
+  /// Followers screen also refreshes the full list from its network sources.
   Future<void> _onLoadRequested(
     MyFollowersListLoadRequested event,
     Emitter<MyFollowersState> emit,
@@ -122,8 +118,14 @@ class MyFollowersBloc extends Bloc<MyFollowersEvent, MyFollowersState>
     }
 
     try {
+      final owner = event.profileOwner;
+      final snapshots = owner == null
+          ? _followRepository.watchMyFollowersCached()
+          : _followRepository
+                .watchMyFollowerSummary(owner)
+                .map(CacheResult<FollowersSnapshot>.live);
       await emit.onEach<MyFollowersState>(
-        _followRepository.watchMyFollowersCached().asyncMap(
+        snapshots.asyncMap(
           (result) => _rankedState(
             result.data.pubkeys,
             isCurrent: () => !emit.isDone,

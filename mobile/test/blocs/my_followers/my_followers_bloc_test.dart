@@ -55,6 +55,38 @@ void main() {
       await bloc.close();
     });
 
+    test(
+      'profile count subtracts known blocks and reacts to unblocking',
+      () async {
+        final owner = validPubkey('owner');
+        final blocked = validPubkey('blocked');
+        when(() => mockBlocklistRepository.isBlocked(blocked)).thenReturn(true);
+        when(
+          () => mockFollowRepository.watchMyFollowerSummary(owner),
+        ).thenAnswer(
+          (_) => Stream.value(FollowersSnapshot(pubkeys: [blocked], count: 50)),
+        );
+        final bloc = MyFollowersBloc(
+          followRepository: mockFollowRepository,
+          contentBlocklistRepository: mockBlocklistRepository,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(MyFollowersListLoadRequested.forProfile(owner));
+        await bloc.stream.firstWhere(
+          (s) => s.status == MyFollowersStatus.success,
+        );
+        expect(bloc.state.followerCount, 49);
+
+        when(() => mockBlocklistRepository.isBlocked(blocked))
+            .thenReturn(false);
+        bloc.add(const MyFollowersBlocklistChanged());
+        await bloc.stream.first;
+        expect(bloc.state.followerCount, 50);
+        verifyNever(mockFollowRepository.watchMyFollowersCached);
+      },
+    );
+
     group('MyFollowersListLoadRequested', () {
       blocTest<MyFollowersBloc, MyFollowersState>(
         'emits [loading, success] when no cache exists',
