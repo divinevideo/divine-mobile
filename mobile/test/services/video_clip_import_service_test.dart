@@ -13,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as models;
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/repositories/published_clip_repository.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -905,7 +906,7 @@ void main() {
 
   group('defaultLibraryTitleFor', () {
     test('uses a timestamp fallback when metadata has no title text', () {
-      final title = VideoClipImportService.defaultLibraryTitleFor(
+      final title = PublishedClipRepository.defaultLibraryTitleFor(
         _video(title: '', content: '', textTrackContent: ''),
         fallbackTime: DateTime(2026, 6, 13, 15, 45),
       );
@@ -914,7 +915,7 @@ void main() {
     });
 
     test('normalizes whitespace and truncates long library titles', () {
-      final title = VideoClipImportService.defaultLibraryTitleFor(
+      final title = PublishedClipRepository.defaultLibraryTitleFor(
         _video(
           title: '  This title has     extra spaces and it keeps going past the eighty character limit for local clip names  ',
           content: 'fallback description',
@@ -934,7 +935,7 @@ void main() {
     // clip title was rendered. Truncation now counts grapheme clusters, so the
     // emoji is either kept whole or dropped whole.
     test('truncates long library titles without splitting an emoji', () {
-      final title = VideoClipImportService.defaultLibraryTitleFor(
+      final title = PublishedClipRepository.defaultLibraryTitleFor(
         _video(
           title: '${'a' * 76}\u{1F600} trailing text past the eighty limit',
           content: 'fallback description',
@@ -954,7 +955,7 @@ void main() {
     test('sanitizes a lone surrogate carried in a subtitle cue', () {
       final loneSurrogate = String.fromCharCode(0xD83D);
 
-      final title = VideoClipImportService.defaultLibraryTitleFor(
+      final title = PublishedClipRepository.defaultLibraryTitleFor(
         _video(
           title: '',
           content: '',

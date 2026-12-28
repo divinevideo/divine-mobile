@@ -41,7 +41,7 @@ class VideoContentActionsScope extends ConsumerWidget {
         bookmarksRepository: bookmarksRepository,
         // Read, not watched: it rebuilds on every content-filter change,
         // which would reset the bloc mid-import.
-        videoClipImportService: ref.read(videoClipImportServiceProvider),
+        publishedClipRepository: ref.read(publishedClipRepositoryProvider),
         remixConsentRepository: remixConsentRepository,
         viewerPubkey: ref.read(authServiceProvider).currentPublicKeyHex,
       )..add(const VideoContentBookmarkStatusRequested()),

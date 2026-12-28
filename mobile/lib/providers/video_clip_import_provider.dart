@@ -13,6 +13,7 @@ import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/repositories/published_clip_repository.dart';
 import 'package:openvine/services/media_auth_interceptor.dart';
 import 'package:openvine/services/openvine_media_cache.dart';
 import 'package:openvine/services/published_clip_source_resolver.dart';
@@ -24,6 +25,11 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 part 'video_clip_import_provider.g.dart';
+
+/// Share and info sheets only need the published-video import operations.
+@riverpod
+PublishedClipRepository publishedClipRepository(Ref ref) =>
+    ref.watch(videoClipImportServiceProvider);
 
 @riverpod
 VideoClipImportService videoClipImportService(Ref ref) {
