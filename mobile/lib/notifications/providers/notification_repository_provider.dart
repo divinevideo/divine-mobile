@@ -110,7 +110,7 @@ final notificationRepositoryProvider = Provider<NotificationRepository?>((ref) {
 
   final repository = NotificationRepository(
     announcementsRepository: announcements,
-    localNotifications: ref.watch(chatMentionRepositoryProvider),
+    localNotifications: ref.watch(backgroundChatMentionsProvider),
     funnelcakeApiClient: funnelcakeApiClient,
     videoMetadataApiClient: videoMetadataApiClient,
     profileRepository: profileRepository,

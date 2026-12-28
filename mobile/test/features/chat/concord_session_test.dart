@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:concord_protocol/concord_protocol.dart';
 import 'package:concord_repository/concord_repository.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/event.dart';
@@ -270,6 +272,32 @@ void main() {
     });
   });
   group('buildConcordRepository', () {
+    test('native room verification runs outside the UI isolate', () async {
+      final repository = buildConcordRepository(
+        pubkey: '01' * 32,
+        signer: _Signer('unexpected signing'),
+        store: InMemoryConcordStore('01' * 32),
+      );
+      addTearDown(repository.close);
+      if (!kIsWeb) {
+        final worker = await repository.sealedTransport!.runWork(
+          () async => Isolate.current.controlPort,
+        );
+        expect(worker, isNot(Isolate.current.controlPort));
+      }
+      final key = pocStreamKeyFor('general');
+      await expectLater(
+        repository.openSealedIncoming(
+          wrap: const {},
+          expectedChannelId: pocChannelIdFor('general'),
+          expectedEpoch: 0,
+          streamSeedHex: key.seedHex,
+          streamPubkey: key.pubkey,
+        ),
+        throwsFormatException,
+      );
+    });
+
     test(
       'shared room uses the current signer after same-account recovery',
       () async {

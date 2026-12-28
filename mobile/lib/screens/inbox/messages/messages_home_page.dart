@@ -5,10 +5,12 @@ import 'package:concord_repository/concord_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/messages/messages_navigation_cubit.dart';
 import 'package:openvine/blocs/rooms/rooms_cubit.dart';
+import 'package:openvine/features/chat/chat_mention_providers.dart';
 import 'package:openvine/features/chat/room_activity_provider.dart';
 import 'package:openvine/features/chat/room_author_profile.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
@@ -25,7 +27,12 @@ import 'package:openvine/widgets/email_confirmation/email_confirmation_gate.dart
 import 'package:unified_logger/unified_logger.dart';
 
 class MessagesHomePage extends ConsumerWidget {
-  const MessagesHomePage({required this.direct, super.key});
+  const MessagesHomePage({
+    required this.direct,
+    this.visible = true,
+    super.key,
+  });
+  final bool visible;
   final Widget direct;
 
   @override
@@ -44,116 +51,130 @@ class MessagesHomePage extends ConsumerWidget {
       return gatedDirect;
     }
     final preferences = ref.watch(messagesPreferenceServiceProvider);
-    final activity = ref.watch(roomActivityRepositoryProvider);
     return BlocProvider(
       key: ValueKey((account, preferences)),
       create: (_) => MessagesNavigationCubit(
         account: account,
         preferences: preferences,
       ),
-      child: _RoomsActivity(
-        repository: activity,
-        direct: gatedDirect,
-      ),
-    );
-  }
-}
-
-class _RoomsActivity extends StatelessWidget {
-  const _RoomsActivity({required this.repository, required this.direct});
-  final RoomActivityRepository? repository;
-  final Widget direct;
-
-  @override
-  Widget build(BuildContext context) {
-    final activity = repository;
-    if (activity == null) return _MessagesContent(direct: direct);
-    return BlocProvider(
-      key: ValueKey(activity),
-      create: (_) {
-        final cubit = RoomsCubit(activity);
-        runDetached(
-          cubit.start(),
-          'start room activity',
-          logName: 'MessagesHomePage',
-          category: LogCategory.ui,
-        );
-        return cubit;
-      },
-      child: BlocBuilder<RoomsCubit, Map<String, RoomActivitySummary>>(
-        builder: (context, summaries) => _MessagesContent(
-          direct: direct,
-          summaries: summaries,
-          onRetry: () => runDetached(
-            context.read<RoomsCubit>().start(),
-            'retry room activity',
-            logName: 'MessagesHomePage',
-            category: LogCategory.ui,
-          ),
+      child: BlocBuilder<MessagesNavigationCubit, MessagesSection>(
+        builder: (context, section) => _MessagesContent(
+          direct: gatedDirect,
+          active: visible && section == MessagesSection.rooms,
         ),
       ),
     );
   }
 }
 
+// Keep Direct mounted while swapping the Rooms listener. The inactive
+// cubit has no repository, subscriptions or timers.
+final ProviderFamily<RoomsCubit, bool> _roomsCubitProvider = Provider
+    .autoDispose
+    .family<RoomsCubit, bool>(
+      (ref, active) {
+        final activity = active
+            ? ref.watch(roomActivityRepositoryProvider)
+            : null;
+        final cubit = RoomsCubit(activity);
+        if (activity != null) {
+          ref.watch(chatMentionRepositoryProvider);
+          runDetached(
+            cubit.start(),
+            'start room activity',
+            logName: 'MessagesHomePage',
+            category: LogCategory.ui,
+          );
+        }
+        ref.onDispose(
+          () => runDetached(
+            cubit.close(),
+            'close room activity listener',
+            logName: 'MessagesHomePage',
+            category: LogCategory.ui,
+          ),
+        );
+        return cubit;
+      },
+    );
+
 class _MessagesContent extends ConsumerWidget {
-  const _MessagesContent({
-    required this.direct,
-    this.summaries = const {},
-    this.onRetry,
-  });
+  const _MessagesContent({required this.direct, required this.active});
   final Widget direct;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cubit = ref.watch(_roomsCubitProvider(active));
+    return BlocBuilder<RoomsCubit, Map<String, RoomActivitySummary>>(
+      bloc: cubit,
+      builder: (context, summaries) => MessagesHomeView(
+        direct: direct,
+        roomsUnreadCount: summaries.values.totalUnread,
+        roomsUnreadLimited: summaries.values.totalUnreadLimited,
+        rooms: active
+            ? _RoomsContent(
+                summaries: summaries,
+                onRetry: () => runDetached(
+                  cubit.start(),
+                  'retry room activity',
+                  logName: 'MessagesHomePage',
+                  category: LogCategory.ui,
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
+class _RoomsContent extends ConsumerWidget {
+  const _RoomsContent({required this.summaries, required this.onRetry});
   final Map<String, RoomActivitySummary> summaries;
-  final VoidCallback? onRetry;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalogState = ref.watch(concordRoomCatalogProvider);
     final catalog = resolveConcordCatalog(catalogState);
     if (catalog?.isReal ?? false) ref.watch(roomAuthorProfileReadProvider);
-    return MessagesHomeView(
-      direct: direct,
-      roomsUnreadCount: summaries.values.totalUnread,
-      roomsUnreadLimited: summaries.values.totalUnreadLimited,
-      // A configured invite that has not resolved never shows POC rooms.
-      rooms: catalog == null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (catalogState.isLoading)
-                    const DivineCircularProgressIndicator()
-                  else ...[
-                    Text(context.l10n.dmConversationLoadError),
-                    DivineButton(
-                      onPressed: () =>
-                          ref.invalidate(concordRoomCatalogProvider),
-                      label: context.l10n.commonRetry,
-                      type: DivineButtonType.link,
-                    ),
-                  ],
+    // A configured invite that has not resolved never shows POC rooms.
+    return catalog == null
+        ? Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (catalogState.isLoading)
+                  const DivineCircularProgressIndicator()
+                else ...[
+                  Text(context.l10n.dmConversationLoadError),
+                  DivineButton(
+                    onPressed: () => ref.invalidate(concordRoomCatalogProvider),
+                    label: context.l10n.commonRetry,
+                    type: DivineButtonType.link,
+                  ),
                 ],
-              ),
-            )
-          : RoomsView(
-              isTest: !catalog.isReal,
-              communities: catalog.communities,
-              activity: summaries,
-              channelIdFor: (_, channel) => catalog.channelId(channel),
-              onRetry: onRetry,
-              onRoomSelected: (community, channel) => runDetached(
-                context.pushNamed<void>(
-                  'chat',
-                  queryParameters: {
-                    'community': community,
-                    'channel': channel,
-                  },
-                ),
-                'open community room',
-                logName: 'MessagesHomePage',
-                category: LogCategory.ui,
-              ),
+              ],
             ),
-    );
+          )
+        : RoomsView(
+            isTest: !catalog.isReal,
+            communities: catalog.communities,
+            activity: summaries,
+            channelIdFor: (_, channel) => catalog.channelId(channel),
+            onRetry: onRetry,
+            onRoomSelected: (community, channel) => runDetached(
+              context.pushNamed<void>(
+                'chat',
+                queryParameters: {
+                  'community': community,
+                  'channel': channel,
+                },
+              ),
+              'open community room',
+              logName: 'MessagesHomePage',
+              category: LogCategory.ui,
+            ),
+          );
   }
 }
