@@ -678,9 +678,9 @@ class DivineVideoPlayerController {
 
   /// Starts or resumes playback.
   ///
-  /// Disposal cancels a pending start. On an explicit-Play host, losing focus,
-  /// replacing the media, pausing, stopping or pressing Play again while other
-  /// players are pausing also cancels it. On iPhone and iPad, a start made
+  /// Disposal, new media or a newer playback command cancels a pending start
+  /// while other players are pausing. Losing focus on an explicit-Play host
+  /// also cancels that start. On iPhone and iPad, a start made
   /// while inactive waits for the app to return to the foreground, unless the
   /// clip has ended; [pause], [stop] or new media cancel that wait.
   Future<void> play() async {
@@ -695,11 +695,12 @@ class DivineVideoPlayerController {
       final sourceEpoch = _sourceEpoch;
       final revision = ++_playbackRevision;
       await _pauseOtherLiveControllers();
-      if (_disposed || sourceEpoch != _sourceEpoch) return;
-      if (requiresExplicitPlayback &&
-          (epoch != _hostPlaybackEpoch || revision != _playbackRevision)) {
+      if (_disposed ||
+          sourceEpoch != _sourceEpoch ||
+          revision != _playbackRevision) {
         return;
       }
+      if (requiresExplicitPlayback && epoch != _hostPlaybackEpoch) return;
     }
     if (_isWebBackend) return _webBackend!.play();
     if (_isLinuxBackend) return _linuxBackend!.play();

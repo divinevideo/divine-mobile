@@ -352,6 +352,47 @@ void main() {
   });
 
   group('source activation', () {
+    testWidgets('reversing a swipe retires a play waiting on a sibling', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install(firstFrameRenderedOnListen: false);
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'play'), 1);
+      expect(harness.countCallsForPlayer(1, 'setClips'), 1);
+
+      final pause = Completer<void>();
+      harness.callDelays['player_0:pause'] = pause;
+      final pauses = harness.countCallsForPlayer(0, 'pause');
+      key.currentState!.debugActivatePage(1);
+      await tester.pump();
+      // Both the page change and exclusive play pause the old player.
+      expect(harness.countCallsForPlayer(0, 'pause'), pauses + 2);
+      harness.callDelays.clear();
+      key.currentState!.debugActivatePage(0);
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'play'), 2);
+      pause.complete();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(1, 'play'), 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
     testWidgets('a delayed resume cannot play a recycled slot on return', (
       tester,
     ) async {
