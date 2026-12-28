@@ -11108,6 +11108,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favoriler';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'Bu videoda';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Son kullanılanlar';
 
   @override
@@ -12658,6 +12661,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Diğer alfabeler';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Parti ve Müzik';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Eller ve Yüzler';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro ve Teknoloji';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Spor ve Seyahat';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Levhalar';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Günlük ve Güzellik';
+
+  @override
   String get videoEditorNoStickersFound => 'Çıkartma bulunamadı';
 
   @override
@@ -14009,10 +14030,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Zaman çizelgesi';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Zaman çizelgesini göster';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Zaman çizelgesini gizle';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

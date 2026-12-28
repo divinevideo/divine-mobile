@@ -14,6 +14,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/screens/video_editor/video_text_editor_screen.dart';
 import 'package:openvine/widgets/video_editor/text_editor/open_video_text_editor.dart';
+import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _homePath = '/';
@@ -103,6 +104,52 @@ void main() {
       expect(await opened, isNull);
       expect(mainBloc.state.openSubEditor, isNull);
       expect(textBloc.state.showColorPicker, isFalse);
+    });
+
+    testWidgets('gives a new text the id it flies to its layer with', (
+      tester,
+    ) async {
+      final context = await pumpEditor(tester);
+
+      final opened = openVideoTextEditor(
+        context,
+        mainBloc: context.read<VideoEditorMainBloc>(),
+        textBloc: context.read<VideoEditorTextBloc>(),
+      );
+      await tester.pumpAndSettle();
+      final screen = tester.widget<VideoTextEditorScreen>(
+        find.byType(VideoTextEditorScreen),
+      );
+      expect(screen.layerId, isNotEmpty);
+
+      await tester.enterText(find.byType(TextField), 'Hello');
+      tester.state<TextEditorState>(find.byType(TextEditor)).done();
+      await tester.pumpAndSettle();
+
+      final layer = await opened;
+      expect(layer!.text, equals('Hello'));
+      expect(layer.id, equals(screen.layerId));
+    });
+
+    testWidgets('flies an existing text from its own layer', (tester) async {
+      final context = await pumpEditor(tester);
+
+      unawaited(
+        openVideoTextEditor(
+          context,
+          mainBloc: context.read<VideoEditorMainBloc>(),
+          textBloc: context.read<VideoEditorTextBloc>(),
+          layer: TextLayer(id: 'text-1', text: 'Hello'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<VideoTextEditorScreen>(find.byType(VideoTextEditorScreen))
+            .layerId,
+        equals('text-1'),
+      );
     });
 
     testWidgets('returns null without touching the closed editor blocs when '

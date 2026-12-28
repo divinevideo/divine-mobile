@@ -7,9 +7,13 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_editor/sticker/video_editor_sticker_bloc.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/recent_stickers_repository.dart';
 import 'package:openvine/repositories/sticker_repository.dart';
 
 class _MockStickerRepository extends Mock implements StickerRepository {}
+
+class _MockRecentStickersRepository extends Mock
+    implements RecentStickersRepository {}
 
 void main() {
   group('VideoEditorStickerBloc', () {
@@ -267,7 +271,164 @@ void main() {
       );
     });
 
+    group('VideoEditorStickerSearch results', () {
+      List<String> names(VideoEditorStickerState state) => [
+        for (final sticker in (state as VideoEditorStickerLoaded).stickers)
+          sticker.description.fallback,
+      ];
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'puts a sticker with the name before one with the tag',
+        setUp: () => testStickers = const [
+          StickerData.asset(
+            'a.webp',
+            description: LocalizedText({'en': 'Leash'}),
+            tags: ['dog'],
+            packData: StickerPackData.fallback,
+          ),
+          StickerData.asset(
+            'b.webp',
+            description: LocalizedText({'en': 'Dog'}),
+            tags: [],
+            packData: StickerPackData.fallback,
+          ),
+        ],
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const VideoEditorStickerLoad('en'))
+          ..add(const VideoEditorStickerSearch('dog')),
+        verify: (bloc) => expect(names(bloc.state), equals(['Dog', 'Leash'])),
+      );
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'forgives a typo',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const VideoEditorStickerLoad('en'))
+          ..add(const VideoEditorStickerSearch('goldn')),
+        verify: (bloc) => expect(names(bloc.state), equals(['Golden star'])),
+      );
+    });
+
+    group('recent stickers', () {
+      const happy = 'assets/stickers/happy.png';
+      const sad = 'assets/stickers/sad.png';
+      late _MockRecentStickersRepository recent;
+
+      setUp(() {
+        recent = _MockRecentStickersRepository();
+        when(() => recent.assetPaths).thenReturn([sad, 'removed.webp', happy]);
+        when(() => recent.remember(any())).thenAnswer((_) async {});
+      });
+
+      VideoEditorStickerBloc buildRecentBloc() => VideoEditorStickerBloc(
+        stickerRepository: repository,
+        recentStickersRepository: recent,
+        onPrecacheStickers: (_) {},
+      );
+
+      List<String?> recentPaths(VideoEditorStickerBloc bloc) => [
+        for (final sticker in (bloc.state as VideoEditorStickerLoaded).recent)
+          sticker.assetPath,
+      ];
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'are loaded newest first, without one the catalog no longer has',
+        build: buildRecentBloc,
+        act: (bloc) => bloc.add(const VideoEditorStickerLoad('en')),
+        verify: (bloc) => expect(recentPaths(bloc), equals([sad, happy])),
+      );
+
+      test('are precached first, and no sticker twice', () async {
+        // As the repository builds them: equal to their still version.
+        testStickers = [
+          for (final sticker in testStickers)
+            sticker.copyWith(
+              animation: const StickerAnimation(width: 512, height: 512),
+            ),
+        ];
+        final precached = <StickerData>[];
+        final bloc = VideoEditorStickerBloc(
+          stickerRepository: repository,
+          recentStickersRepository: recent,
+          onPrecacheStickers: precached.addAll,
+        )..add(const VideoEditorStickerLoad('en'));
+        addTearDown(bloc.close);
+
+        await pumpEventQueue();
+
+        expect(
+          precached.map((sticker) => sticker.assetPath ?? sticker.networkUrl),
+          equals([sad, happy, 'https://example.com/star.png']),
+        );
+      });
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'are read again, and the search is forgotten, when the picker opens',
+        build: buildRecentBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const VideoEditorStickerLoad('en'))
+            ..add(const VideoEditorStickerSearch('gold'));
+          await pumpEventQueue();
+          when(() => recent.assetPaths).thenReturn([happy]);
+          bloc.add(const VideoEditorStickerPickerOpened());
+        },
+        verify: (bloc) {
+          expect(recentPaths(bloc), equals([happy]));
+          final state = bloc.state as VideoEditorStickerLoaded;
+          expect(state.hasSearchQuery, isFalse);
+          expect(state.stickers, hasLength(testStickers.length));
+        },
+      );
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'take in a used sticker without rearranging the open picker',
+        build: buildRecentBloc,
+        act: (bloc) => bloc
+          ..add(const VideoEditorStickerLoad('en'))
+          ..add(VideoEditorStickerUsed(testStickers.first)),
+        expect: () => [
+          const VideoEditorStickerLoading(),
+          isA<VideoEditorStickerLoaded>(),
+        ],
+        verify: (_) => verify(() => recent.remember(happy)).called(1),
+      );
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'report a write that fails',
+        setUp: () => when(
+          () => recent.remember(any()),
+        ).thenThrow(Exception('disk full')),
+        build: buildRecentBloc,
+        act: (bloc) => bloc.add(VideoEditorStickerUsed(testStickers.first)),
+        expect: () => <VideoEditorStickerState>[],
+        errors: () => [isA<Exception>()],
+      );
+    });
+
     group('VideoEditorStickerState', () {
+      test('sections list the stickers by category, in category order and '
+          'without empty ones', () {
+        final party = testStickers[1].copyWith(category: StickerCategory.party);
+        final food = testStickers[0].copyWith(category: StickerCategory.food);
+        final stickers = [food, party, testStickers[2]];
+        final state = VideoEditorStickerLoaded(
+          stickers: stickers,
+          allStickers: stickers,
+        );
+
+        expect(
+          state.sections.entries.map(
+            (entry) => (entry.key, entry.value.single),
+          ),
+          equals([
+            (StickerCategory.party, party),
+            (StickerCategory.food, food),
+          ]),
+        );
+      });
+
       test(
         'VideoEditorStickerLoaded props include stickers and searchQuery',
         () {

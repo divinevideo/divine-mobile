@@ -377,6 +377,7 @@ class AudioExtractionService {
             ),
           ],
         ),
+        purpose: .rampedAudio,
       );
     } on Exception catch (e) {
       await _deleteQuietly(renderedPath);

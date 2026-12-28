@@ -9,10 +9,14 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_editor/text_editor/video_editor_text_bloc.dart';
 import 'package:openvine/screens/video_editor/video_text_editor_screen.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:uuid/uuid.dart';
 
 /// Opens the text editor over the video editor, for a new text layer or to
 /// change [layer], and returns the layer it hands back, or `null` when it
 /// closes without one.
+///
+/// The text flies between its layer and the text editor. A new text has its
+/// layer id from the start, so it flies to its place on the video as well.
 ///
 /// The text editor is pushed on the navigator above [context], the app's
 /// navigator, on top of the editor's page. A navigation back to a page below
@@ -26,6 +30,7 @@ Future<TextLayer?> openVideoTextEditor(
   required VideoEditorTextBloc textBloc,
   TextLayer? layer,
 }) async {
+  final layerId = layer?.id ?? const Uuid().v4();
   mainBloc.add(const VideoEditorMainOpenSubEditor(.text));
 
   final result = await Navigator.push<TextLayer>(
@@ -37,7 +42,10 @@ Future<TextLayer?> openVideoTextEditor(
       barrierColor: VineTheme.transparent,
       pageBuilder: (_, _, _) => BlocProvider.value(
         value: textBloc,
-        child: VideoTextEditorScreen(layer: layer),
+        child: VideoTextEditorScreen(
+          layer: layer,
+          layerId: layerId,
+        ),
       ),
       transitionsBuilder: (_, animation, _, child) {
         return FadeTransition(opacity: animation, child: child);
@@ -47,5 +55,5 @@ Future<TextLayer?> openVideoTextEditor(
 
   textBloc.addIfOpen(const VideoEditorTextClosePanels());
   mainBloc.addIfOpen(const VideoEditorMainSubEditorClosed());
-  return result;
+  return layer == null ? result?.copyWith(id: layerId) : result;
 }

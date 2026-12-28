@@ -274,8 +274,11 @@ final class YearInReviewRenderer {
       await task.runNative(composition.id, () async {
         await VideoEditorRenderService.renderWithEncoderFallback(
           baseTask: composition,
-          encode: (attempt) =>
-              VideoEditorRenderService.cancelAndRender(output.path, attempt),
+          encode: (attempt) => VideoEditorRenderService.cancelAndRender(
+            output.path,
+            attempt,
+            purpose: .yearInReview,
+          ),
         );
       });
       if (!output.existsSync() || await output.length() == 0) {

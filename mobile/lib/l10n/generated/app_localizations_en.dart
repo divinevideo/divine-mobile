@@ -11272,6 +11272,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favorites';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'On this video';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Recent';
 
   @override
@@ -12819,6 +12822,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Other scripts';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Party & Music';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Hands & Faces';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro & Tech';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Sport & Travel';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Signs';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Everyday & Beauty';
+
+  @override
   String get videoEditorNoStickersFound => 'No stickers found';
 
   @override
@@ -14181,10 +14202,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Timeline';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Show timeline';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Hide timeline';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

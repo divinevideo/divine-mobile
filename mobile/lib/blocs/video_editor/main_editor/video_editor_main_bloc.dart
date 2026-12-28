@@ -1,6 +1,7 @@
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openvine/repositories/editor_view_repository.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
@@ -17,11 +18,21 @@ part 'video_editor_main_state.dart';
 /// - Handing the edit over to the export after Done
 class VideoEditorMainBloc
     extends Bloc<VideoEditorMainEvent, VideoEditorMainState> {
+  /// [startWithQuickTools] opens the start view instead of the timeline,
+  /// unless [viewRepository] says that the timeline was open last time.
   VideoEditorMainBloc({
     bool startWithQuickTools = false,
+    EditorViewRepository? viewRepository,
     Future<void> Function(Iterable<String> texts)? loadStickerFonts,
   }) : _loadStickerFonts = loadStickerFonts ?? loadStickerEmojiFontFor,
-       super(VideoEditorMainState(isQuickEdit: startWithQuickTools)) {
+       _viewRepository = viewRepository,
+       super(
+         VideoEditorMainState(
+           isQuickEdit:
+               startWithQuickTools &&
+               !(viewRepository?.wasTimelineOpen ?? false),
+         ),
+       ) {
     on<VideoEditorMainCapabilitiesChanged>(_onCapabilitiesChanged);
     on<VideoEditorLayerInteractionStarted>(_onLayerInteractionStarted);
     on<VideoEditorLayerInteractionEnded>(_onLayerInteractionEnded);
@@ -44,10 +55,13 @@ class VideoEditorMainBloc
     on<VideoEditorVolumeEditModeToggled>(_onVolumeEditModeToggled);
     on<VideoEditorReorderingChanged>(_onReorderingChanged);
     on<VideoEditorTimelineOpened>((event, emit) {
-      emit(state.copyWith(isQuickEdit: false, isTimelineHiddenByUser: false));
+      emit(state.copyWith(isQuickEdit: false));
+      return _saveTimelineOpen(isOpen: true);
     });
-    on<VideoEditorTimelineVisibilityToggled>(_onTimelineVisibilityToggled);
-    on<VideoEditorMarkerModeChanged>(_onMarkerModeChanged);
+    on<VideoEditorTimelineClosed>((event, emit) {
+      emit(state.copyWith(isQuickEdit: true, isVolumeEditMode: false));
+      return _saveTimelineOpen(isOpen: false);
+    });
     on<VideoEditorSlidePointPlacementChanged>(_onSlidePointPlacementChanged);
     on<VideoEditorTrackRegionMarkingChanged>(_onTrackRegionMarkingChanged);
     on<VideoEditorMaskEditingChanged>(_onMaskEditingChanged);
@@ -66,6 +80,8 @@ class VideoEditorMainBloc
 
   /// Loads the fonts the given sticker texts draw in.
   final Future<void> Function(Iterable<String> texts) _loadStickerFonts;
+
+  final EditorViewRepository? _viewRepository;
 
   /// Updates undo/redo state based on editor capabilities.
   void _onCapabilitiesChanged(
@@ -297,18 +313,13 @@ class VideoEditorMainBloc
     emit(state.copyWith(isReordering: event.isReordering));
   }
 
-  void _onTimelineVisibilityToggled(
-    VideoEditorTimelineVisibilityToggled event,
-    Emitter<VideoEditorMainState> emit,
-  ) {
-    emit(state.copyWith(isTimelineHiddenByUser: !state.isTimelineHiddenByUser));
-  }
-
-  void _onMarkerModeChanged(
-    VideoEditorMarkerModeChanged event,
-    Emitter<VideoEditorMainState> emit,
-  ) {
-    emit(state.copyWith(isMarkerMode: event.isActive));
+  /// Remembers the view for the next editor. A failed write only forgets it.
+  Future<void> _saveTimelineOpen({required bool isOpen}) async {
+    try {
+      await _viewRepository?.saveTimelineOpen(isOpen: isOpen);
+    } on Exception catch (error, stackTrace) {
+      addError(error, stackTrace);
+    }
   }
 
   void _onSlidePointPlacementChanged(

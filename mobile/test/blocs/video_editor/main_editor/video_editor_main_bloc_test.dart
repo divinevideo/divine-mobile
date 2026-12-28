@@ -5,7 +5,11 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
+import 'package:openvine/repositories/editor_view_repository.dart';
+
+class _MockEditorViewRepository extends Mock implements EditorViewRepository {}
 
 void main() {
   group(VideoEditorMainBloc, () {
@@ -30,7 +34,6 @@ void main() {
       expect(bloc.state.totalDuration, equals(Duration.zero));
       expect(bloc.state.isVolumeEditMode, isFalse);
       expect(bloc.state.isReordering, isFalse);
-      expect(bloc.state.isMarkerMode, isFalse);
       await bloc.close();
     });
 
@@ -481,37 +484,6 @@ void main() {
       );
     });
 
-    group(VideoEditorMarkerModeChanged, () {
-      blocTest<VideoEditorMainBloc, VideoEditorMainState>(
-        'enters marker mode when isActive is true',
-        build: buildBloc,
-        act: (bloc) =>
-            bloc.add(const VideoEditorMarkerModeChanged(isActive: true)),
-        expect: () => [
-          isA<VideoEditorMainState>().having(
-            (s) => s.isMarkerMode,
-            'isMarkerMode',
-            isTrue,
-          ),
-        ],
-      );
-
-      blocTest<VideoEditorMainBloc, VideoEditorMainState>(
-        'leaves marker mode when isActive is false',
-        build: buildBloc,
-        seed: () => const VideoEditorMainState(isMarkerMode: true),
-        act: (bloc) =>
-            bloc.add(const VideoEditorMarkerModeChanged(isActive: false)),
-        expect: () => [
-          isA<VideoEditorMainState>().having(
-            (s) => s.isMarkerMode,
-            'isMarkerMode',
-            isFalse,
-          ),
-        ],
-      );
-    });
-
     group(VideoEditorSlidePointPlacementChanged, () {
       blocTest<VideoEditorMainBloc, VideoEditorMainState>(
         'hands the screen to the canvas when placement starts',
@@ -552,7 +524,6 @@ void main() {
         seed: () => const VideoEditorMainState(
           canUndo: true,
           isPlaying: true,
-          isMarkerMode: true,
         ),
         act: (bloc) => bloc.add(
           const VideoEditorSlidePointPlacementChanged(isPlacing: true),
@@ -561,7 +532,6 @@ void main() {
           const VideoEditorMainState(
             canUndo: true,
             isPlaying: true,
-            isMarkerMode: true,
             isPlacingSlidePoint: true,
           ),
         ],
@@ -1290,6 +1260,71 @@ void main() {
       const state2 = VideoEditorMainState(canRedo: true);
       expect(state1, isNot(equals(state2)));
     });
+  });
+
+  group('timeline', () {
+    late _MockEditorViewRepository viewRepository;
+
+    setUp(() {
+      viewRepository = _MockEditorViewRepository();
+      when(() => viewRepository.wasTimelineOpen).thenReturn(false);
+      when(
+        () => viewRepository.saveTimelineOpen(isOpen: any(named: 'isOpen')),
+      ).thenAnswer((_) async {});
+    });
+
+    VideoEditorMainBloc build() => VideoEditorMainBloc(
+      startWithQuickTools: true,
+      viewRepository: viewRepository,
+    );
+
+    test('opens with the start view when that was used last', () async {
+      final bloc = build();
+      addTearDown(bloc.close);
+
+      expect(bloc.state.isQuickEdit, isTrue);
+    });
+
+    test('opens right away when it was open last', () async {
+      when(() => viewRepository.wasTimelineOpen).thenReturn(true);
+      final bloc = build();
+      addTearDown(bloc.close);
+
+      expect(bloc.state.isQuickEdit, isFalse);
+    });
+
+    blocTest<VideoEditorMainBloc, VideoEditorMainState>(
+      'remembers that it was opened and closed',
+      build: build,
+      act: (bloc) async {
+        bloc.add(const VideoEditorTimelineOpened());
+        await pumpEventQueue();
+        bloc.add(const VideoEditorTimelineClosed());
+      },
+      verify: (_) => verifyInOrder([
+        () => viewRepository.saveTimelineOpen(isOpen: true),
+        () => viewRepository.saveTimelineOpen(isOpen: false),
+      ]),
+    );
+
+    blocTest<VideoEditorMainBloc, VideoEditorMainState>(
+      'still opens when that cannot be remembered',
+      setUp: () => when(
+        () => viewRepository.saveTimelineOpen(isOpen: true),
+      ).thenThrow(Exception('disk full')),
+      build: build,
+      act: (bloc) => bloc.add(const VideoEditorTimelineOpened()),
+      expect: () => const [VideoEditorMainState()],
+      errors: () => [isA<Exception>()],
+    );
+
+    blocTest<VideoEditorMainBloc, VideoEditorMainState>(
+      'closing it ends its modes and returns to the start view',
+      build: VideoEditorMainBloc.new,
+      seed: () => const VideoEditorMainState(isVolumeEditMode: true),
+      act: (bloc) => bloc.add(const VideoEditorTimelineClosed()),
+      expect: () => const [VideoEditorMainState(isQuickEdit: true)],
+    );
   });
 
   group('$VideoEditorMainEvent equality', () {

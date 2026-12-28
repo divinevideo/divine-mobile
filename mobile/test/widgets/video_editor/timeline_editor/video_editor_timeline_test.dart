@@ -30,7 +30,6 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_controls.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_layer_multi_select_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_clip_strip.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_overlay_strip.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline.dart';
@@ -147,7 +146,6 @@ void main() {
     });
 
     Widget buildWidget({
-      VideoEditorMainBloc? mainBloc,
       VideoEditorMainState? mainState,
       ClipEditorState? clipState,
       ProImageEditorState? editor,
@@ -155,7 +153,6 @@ void main() {
       TimelineOverlayBloc? overlayBloc,
       double textScale = 1,
       double? width,
-      double? sideHeight,
     }) {
       if (mainState != null) {
         when(() => mockMainBloc.state).thenReturn(mainState);
@@ -195,9 +192,7 @@ void main() {
               onAddEditTextLayer: ([layer]) async => null,
               child: MultiBlocProvider(
                 providers: [
-                  BlocProvider<VideoEditorMainBloc>.value(
-                    value: mainBloc ?? mockMainBloc,
-                  ),
+                  BlocProvider<VideoEditorMainBloc>.value(value: mockMainBloc),
                   BlocProvider<ClipEditorBloc>.value(value: mockClipBloc),
                   BlocProvider<TimelineOverlayBloc>.value(
                     value: overlayBloc ?? mockOverlayBloc,
@@ -224,10 +219,7 @@ void main() {
                         alignment: AlignmentDirectional.centerStart,
                         child: SizedBox(
                           width: width,
-                          height: sideHeight,
-                          child: VideoEditorTimelineScaffold(
-                            fillHeight: sideHeight != null,
-                          ),
+                          child: const VideoEditorTimelineScaffold(),
                         ),
                       ),
               ),
@@ -459,170 +451,6 @@ void main() {
 
         expect(find.byType(VideoEditorTimelineRulesIndicator), findsOneWidget);
       });
-
-      testWidgets(
-        'a short side panel keeps Timeline and the original strip reachable',
-        (tester) async {
-          final main = VideoEditorMainBloc(startWithQuickTools: true);
-          addTearDown(main.close);
-          await tester.pumpWidget(
-            buildWidget(
-              mainBloc: main,
-              clipState: ClipEditorState(clips: [_createTestClip(id: 'a')]),
-              width: 460,
-              sideHeight: 250,
-              textScale: 2,
-            ),
-          );
-          final strip = find.byType(VideoEditorTimelineClipStrip);
-          final original = tester.state(strip);
-          final l10n = lookupAppLocalizations(const Locale('en'));
-          expect(tester.takeException(), isNull);
-          await tester.tap(find.text(l10n.videoEditorTimelineLabel));
-          await tester.pumpAndSettle();
-          expect(tester.state(strip), same(original));
-          expect(find.text(l10n.videoActionEdit), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        },
-      );
-
-      testWidgets(
-        'Timeline expands the same reorderable strip on a narrow phone',
-        (tester) async {
-          final main = VideoEditorMainBloc(startWithQuickTools: true);
-          addTearDown(main.close);
-          final clips = [_createTestClip(id: 'a'), _createTestClip(id: 'b')];
-          await tester.pumpWidget(
-            buildWidget(
-              mainBloc: main,
-              clipState: ClipEditorState(clips: clips),
-              width: 320,
-              textScale: 2,
-            ),
-          );
-          final strip = find.byType(VideoEditorTimelineClipStrip);
-          final original = tester.state(strip);
-          final l10n = lookupAppLocalizations(const Locale('en'));
-          expect(
-            tester.widget<VideoEditorTimelineClipStrip>(strip).onReorder,
-            isNotNull,
-          );
-          expect(find.text(l10n.videoActionEdit), findsNothing);
-          for (final label in [
-            l10n.videoEditorLibraryLabel,
-            l10n.videoEditorTextLabel,
-            l10n.videoEditorFilterLabel,
-            l10n.videoEditorStickers,
-            l10n.videoEditorTimelineLabel,
-          ]) {
-            expect(find.text(label).hitTestable(), findsOneWidget);
-            expect(
-              tester.getTopLeft(find.text(label)).dy,
-              greaterThan(tester.getBottomLeft(strip).dy),
-            );
-          }
-          await tester.tap(find.text(l10n.videoEditorTimelineLabel));
-          await tester.pumpAndSettle();
-          expect(main.state.isQuickEdit, isFalse);
-          expect(tester.state(strip), same(original));
-          expect(find.text(l10n.videoEditorTimelineLabel), findsNothing);
-          expect(find.text(l10n.videoActionEdit), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        },
-      );
-
-      testWidgets(
-        'layer multi-select keeps full tracks and controls in quick mode',
-        (tester) async {
-          final main = VideoEditorMainBloc(startWithQuickTools: true);
-          final overlay = TimelineOverlayBloc();
-          addTearDown(main.close);
-          addTearDown(overlay.close);
-          final layerA = TextLayer(text: 'A');
-          final layerB = TextLayer(text: 'B');
-          overlay.add(
-            TimelineOverlayItemsUpdate(
-              layers: [layerA, layerB],
-              filters: const [],
-              audioTracks: const [],
-              totalVideoDuration: const Duration(seconds: 5),
-            ),
-          );
-          await tester.pumpWidget(
-            buildWidget(
-              mainBloc: main,
-              overlayBloc: overlay,
-              clipState: ClipEditorState(clips: [_createTestClip(id: 'a')]),
-            ),
-          );
-          await tester.pumpAndSettle();
-          final l10n = lookupAppLocalizations(const Locale('en'));
-          expect(find.text(l10n.videoEditorTimelineLabel), findsOneWidget);
-
-          overlay.add(TimelineOverlayLayerMultiSelectStarted(layerA.id));
-          await tester.pumpAndSettle();
-
-          expect(find.text(l10n.videoEditorTimelineLabel), findsNothing);
-          expect(
-            find.byType(TimelineLayerMultiSelectControls),
-            findsOneWidget,
-          );
-          expect(
-            tester.getSize(find.byType(AnimatedContainer).first).height,
-            TimelineConstants.height,
-          );
-
-          overlay.add(const TimelineOverlayLayerMultiSelectCancelled());
-          await tester.pumpAndSettle();
-
-          expect(find.text(l10n.videoEditorTimelineLabel), findsOneWidget);
-        },
-      );
-
-      testWidgets(
-        'dragging an overlay strip keeps full timeline height in quick mode',
-        (tester) async {
-          final main = VideoEditorMainBloc(startWithQuickTools: true);
-          final overlay = TimelineOverlayBloc();
-          addTearDown(main.close);
-          addTearDown(overlay.close);
-          final layer = TextLayer(text: 'Drag me');
-          overlay.add(
-            TimelineOverlayItemsUpdate(
-              layers: [layer],
-              filters: const [],
-              audioTracks: const [],
-              totalVideoDuration: const Duration(seconds: 5),
-            ),
-          );
-          await tester.pumpWidget(
-            buildWidget(
-              mainBloc: main,
-              overlayBloc: overlay,
-              clipState: ClipEditorState(clips: [_createTestClip(id: 'a')]),
-            ),
-          );
-          await tester.pumpAndSettle();
-          final l10n = lookupAppLocalizations(const Locale('en'));
-
-          overlay
-            ..add(TimelineOverlayItemSelected(layer.id))
-            ..add(const TimelineOverlayItemSelected(null))
-            ..add(TimelineOverlayDragStarted(layer.id));
-          await tester.pumpAndSettle();
-
-          expect(find.text(l10n.videoEditorTimelineLabel), findsNothing);
-          expect(
-            tester.getSize(find.byType(AnimatedContainer).first).height,
-            TimelineConstants.height,
-          );
-
-          overlay.add(const TimelineOverlayDragEnded());
-          await tester.pumpAndSettle();
-
-          expect(find.text(l10n.videoEditorTimelineLabel), findsOneWidget);
-        },
-      );
 
       testWidgets('renders $VideoEditorTimelineClipStrip', (tester) async {
         final clips = [_createTestClip(id: 'a')];
@@ -1179,77 +1007,6 @@ void main() {
 
         await gesture.up();
         await tester.pumpAndSettle();
-      });
-    });
-
-    group('marker-mode mutual exclusion', () {
-      testWidgets(
-        'entering marker mode clears volume mode, clip edit, and overlay '
-        'selection',
-        (tester) async {
-          final clips = [_createTestClip(id: 'a')];
-          final mainStates = StreamController<VideoEditorMainState>.broadcast();
-          addTearDown(mainStates.close);
-          // Start already in volume mode with a clip being edited: entering
-          // marker mode must clear all of it. Volume mode starts on so the
-          // enter-volume listener can't also fire and inflate the counts.
-          whenListen(
-            mockMainBloc,
-            mainStates.stream,
-            initialState: const VideoEditorMainState(isVolumeEditMode: true),
-          );
-
-          await tester.pumpWidget(
-            buildWidget(
-              clipState: ClipEditorState(clips: clips, isEditing: true),
-            ),
-          );
-
-          mainStates.add(
-            const VideoEditorMainState(
-              isMarkerMode: true,
-              isVolumeEditMode: true,
-            ),
-          );
-          await tester.pump();
-
-          verify(
-            () => mockClipBloc.add(const ClipEditorEditingToggled()),
-          ).called(1);
-          verify(
-            () => mockOverlayBloc.add(const TimelineOverlayItemSelected(null)),
-          ).called(1);
-          verify(
-            () => mockMainBloc.add(const VideoEditorVolumeEditModeToggled()),
-          ).called(1);
-        },
-      );
-
-      testWidgets('starting clip editing exits marker mode', (tester) async {
-        final clips = [_createTestClip(id: 'a')];
-        final clipStates = StreamController<ClipEditorState>.broadcast();
-        addTearDown(clipStates.close);
-        whenListen(
-          mockMainBloc,
-          const Stream<VideoEditorMainState>.empty(),
-          initialState: const VideoEditorMainState(isMarkerMode: true),
-        );
-        whenListen(
-          mockClipBloc,
-          clipStates.stream,
-          initialState: ClipEditorState(clips: clips),
-        );
-
-        await tester.pumpWidget(buildWidget());
-
-        clipStates.add(ClipEditorState(clips: clips, isEditing: true));
-        await tester.pump();
-
-        verify(
-          () => mockMainBloc.add(
-            const VideoEditorMarkerModeChanged(isActive: false),
-          ),
-        ).called(1);
       });
     });
 

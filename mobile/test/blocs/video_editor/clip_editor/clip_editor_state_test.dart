@@ -95,4 +95,32 @@ void main() {
       expect(selecting({'c', 'd'}).canBoomerangSelection, isTrue);
     });
   });
+
+  group('ClipEditorState.canSplit', () {
+    const middle = Duration(milliseconds: 500);
+    const state = ClipEditorState();
+
+    test('is true where both halves are long enough', () {
+      expect(state.canSplit(_clip('a'), middle), isTrue);
+    });
+
+    test('is false at either end', () {
+      expect(state.canSplit(_clip('a'), Duration.zero), isFalse);
+      expect(
+        state.canSplit(_clip('a'), const Duration(seconds: 1)),
+        isFalse,
+      );
+    });
+
+    test('is false for a still', () {
+      expect(state.canSplit(_clip('a', isFreezeFrame: true), middle), isFalse);
+    });
+
+    test('is false while another split runs', () {
+      expect(
+        const ClipEditorState(isSplitting: true).canSplit(_clip('a'), middle),
+        isFalse,
+      );
+    });
+  });
 }

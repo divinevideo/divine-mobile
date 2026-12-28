@@ -4,10 +4,12 @@
 import 'dart:io';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
+import 'package:collection/collection.dart';
 import 'package:creator_sync/creator_sync.dart';
 import 'package:models/models.dart'
     show AudioEvent, NostrHexUtils, UserProfile, audioEventKind;
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
@@ -19,6 +21,7 @@ import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/sound_silence_trimmer.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
+import 'package:openvine/services/video_publish/video_event_tags.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -153,9 +156,13 @@ class VideoAudioPublisher {
   /// Resolves the audio reference for the video with [videoDTag], publishing
   /// whichever Kind 1063 event the selection requires first.
   ///
-  /// With [videoIsSigned] it only checks that [selectedAudio] may still be
-  /// reused. The video keeps the sound it was signed with, and publishing that
-  /// again would leave a second copy (#9303).
+  /// With [videoIsSigned] it only checks that the sound may still be shared.
+  /// The video keeps the sound it was signed with, and publishing that again
+  /// would leave a second copy (#9303). For the same reason a video signed
+  /// afresh in place of [keepSoundOf] points to the sound of that one, unless
+  /// the choice to let others reuse it changed: the sound states that itself.
+  /// Any other video signed afresh points to the sound that an earlier attempt
+  /// at it already published with the same credit, if there is one.
   ///
   /// Returns [VideoAudioBlocked] when the publish must stop, and
   /// [VideoAudioResolved] with the tags to append otherwise.
@@ -175,6 +182,7 @@ class VideoAudioPublisher {
     required String videoDTag,
     required bool allowAudioReuse,
     bool videoIsSigned = false,
+    Event? keepSoundOf,
     AudioEvent? selectedAudio,
     AudioShareAttribution? audioShareAttribution,
     String? selectedAudioEventId,
@@ -215,21 +223,42 @@ class VideoAudioPublisher {
       return const VideoAudioResolved(tags: [], reuseDegraded: false);
     }
 
+    if (selectedAudio?.isLocalImport == true &&
+        allowAudioReuse &&
+        audioShareAttribution?.isValid != true) {
+      Log.error(
+        'Reusable imported audio requires valid public attribution',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const VideoAudioBlocked();
+    }
+
+    final allowAudioReuseTag = audioReuseTag(allowed: allowAudioReuse);
+    if (keepSoundOf != null &&
+        keepSoundOf.tags.any(
+          (tag) => const ListEquality<String>().equals(tag, allowAudioReuseTag),
+        )) {
+      final soundTag = _soundTagOf(keepSoundOf);
+      if (soundTag != null) {
+        Log.info(
+          'Keeping the sound published with video ${keepSoundOf.id}: '
+          '${soundTag[1]}',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        return VideoAudioResolved(
+          tags: [allowAudioReuseTag, soundTag],
+          reuseDegraded: false,
+        );
+      }
+    }
+
     if (selectedAudio?.isLocalImport == true) {
       if (!allowAudioReuse) {
         selectedAudioReferenceId = null;
         selectedAudioReferenceRelay = null;
       } else {
-        final attribution = audioShareAttribution;
-        if (attribution == null || !attribution.isValid) {
-          Log.error(
-            'Reusable imported audio requires valid public attribution',
-            name: _logName,
-            category: LogCategory.video,
-          );
-          return const VideoAudioBlocked();
-        }
-
         final userPubkey = _authService?.currentPublicKeyHex;
         final relayHint = _relayHint();
         if (userPubkey == null) {
@@ -241,14 +270,20 @@ class VideoAudioPublisher {
           return const VideoAudioBlocked();
         }
 
-        switch (await _publishImportedAudioEvent(
-          audio: selectedAudio!,
-          attribution: attribution,
-          allowAudioReuse: true,
+        final earlier = _soundOfEarlierAttempt(
           videoDTag: videoDTag,
           pubkey: userPubkey,
-          relayHint: relayHint,
-        )) {
+          attribution: audioShareAttribution,
+        );
+        switch (earlier ??
+            await _publishImportedAudioEvent(
+              audio: selectedAudio!,
+              attribution: audioShareAttribution!,
+              allowAudioReuse: true,
+              videoDTag: videoDTag,
+              pubkey: userPubkey,
+              relayHint: relayHint,
+            )) {
           case _SoundPublished(:final eventId):
             selectedAudioReferenceId = eventId;
             selectedAudioReferenceRelay = relayHint;
@@ -287,6 +322,7 @@ class VideoAudioPublisher {
         return const VideoAudioBlocked();
       }
       selectedAudioReferenceId = await _publishProviderAudioBridge(
+        upload: upload,
         audio: selectedAudio!,
         allowAudioReuse: allowAudioReuse,
         videoDTag: videoDTag,
@@ -321,9 +357,7 @@ class VideoAudioPublisher {
     // It is independent of whether extraction produces a separate Kind 1063:
     // Funnelcake uses it to decide ordinary-video reuse, and edits already
     // preserve this symmetric true/false form.
-    final tags = <List<String>>[
-      ['allow_audio_reuse', allowAudioReuse.toString()],
-    ];
+    final tags = <List<String>>[allowAudioReuseTag];
 
     // Reference an existing Kind 1063 audio event (e.g., when recording with
     // a selected sound from another video).
@@ -383,14 +417,20 @@ class VideoAudioPublisher {
         final relayHint = _relayHint();
 
         // Publish audio event first (we need its ID for the video event)
-        final extracted = await _publishExtractedAudioEvent(
-          videoPath: upload.localVideoPath,
-          videoDTag: videoDTag,
-          pubkey: userPubkey,
-          relayHint: relayHint,
-          videoTitle: upload.title,
-          attribution: renderedAudioAttribution,
-        );
+        final extracted =
+            _soundOfEarlierAttempt(
+              videoDTag: videoDTag,
+              pubkey: userPubkey,
+              attribution: renderedAudioAttribution,
+            ) ??
+            await _publishExtractedAudioEvent(
+              videoPath: upload.localVideoPath,
+              videoDTag: videoDTag,
+              pubkey: userPubkey,
+              relayHint: relayHint,
+              videoTitle: upload.title,
+              attribution: renderedAudioAttribution,
+            );
 
         switch (extracted) {
           case _SoundPublished(eventId: final audioEventId):
@@ -445,6 +485,87 @@ class VideoAudioPublisher {
     }
 
     return VideoAudioResolved(tags: tags, reuseDegraded: reuseDegraded);
+  }
+
+  /// Whether [attribution] credits the sound that [signedVideo] shares
+  /// differently than its Kind 1063 does, so that the sound needs publishing
+  /// again.
+  ///
+  /// The published sound is read from My Sounds, which keeps each one this
+  /// publisher uploads. False for a sound that is not there: a catalogue
+  /// sound, another creator's, or one the creator removed.
+  bool isSoundCreditChanged({
+    required Event? signedVideo,
+    required AudioShareAttribution? attribution,
+  }) {
+    if (signedVideo == null || attribution == null) return false;
+    final soundId = _soundTagOf(signedVideo)?[1];
+    if (soundId == null) return false;
+    final shared = _savedSoundsService?.loadSounds().firstWhereOrNull(
+      (sound) => sound.id == soundId,
+    );
+    if (shared == null) {
+      Log.info(
+        'Not comparing the credit of sound $soundId: it is not in My Sounds',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return false;
+    }
+    // Nobody can edit the pubkey, so another one means [attribution] is about
+    // another sound: an import too quiet to hear, for which the video's own
+    // sound was published.
+    return shared.sourceVideoReference ==
+            _sourceVideoReference(signedVideo.pubkey, signedVideo.dTagValue) &&
+        shared.creatorPubkey == attribution.creatorPubkey &&
+        !_isCreditedAs(shared, attribution);
+  }
+
+  /// The recorded or imported sound that an earlier attempt at the video with
+  /// [videoDTag] published with the credit of [attribution], or null.
+  ///
+  /// My Sounds holds the only trace of it when that attempt signed no video,
+  /// or when the last video signed does not share its sound. Sounds the creator
+  /// saved from others, or from the published video, don't count.
+  _SoundPublished? _soundOfEarlierAttempt({
+    required String videoDTag,
+    required String pubkey,
+    required AudioShareAttribution? attribution,
+  }) {
+    final reference = _sourceVideoReference(pubkey, videoDTag);
+    final shared = _savedSoundsService?.loadSounds().firstWhereOrNull(
+      (sound) =>
+          sound.sourceVideoReference == reference &&
+          sound.pubkey == pubkey &&
+          !sound.isOriginalSound &&
+          (attribution == null || _isCreditedAs(sound, attribution)),
+    );
+    if (shared == null) return null;
+    Log.info(
+      'Sharing the sound an earlier attempt published: ${shared.id}',
+      name: _logName,
+      category: LogCategory.video,
+    );
+    return _SoundPublished(shared.id);
+  }
+
+  /// Whether [shared] was published with the credit of [attribution].
+  static bool _isCreditedAs(
+    AudioEvent shared,
+    AudioShareAttribution attribution,
+  ) {
+    // A blank title or name leaves the choice to the publisher. So does the
+    // default title, which Post details fills in by itself.
+    bool isSame(String credit, String? published) =>
+        credit.trim().isEmpty || credit.trim() == published?.trim();
+    return (attribution.title.trim() == AudioEvent.originalSoundTitle ||
+            isSame(attribution.title, shared.title)) &&
+        isSame(attribution.creatorName, shared.creatorName) &&
+        (attribution.sourceUrl?.trim() ?? '') == (shared.source ?? '').trim() &&
+        const ListEquality<String>().equals(
+          attribution.publicTags,
+          normalizePublicAudioTags(shared.publicTags),
+        );
   }
 
   /// Verifies that a selected sound is permitted to be reused.
@@ -549,12 +670,16 @@ class VideoAudioPublisher {
   /// Publishes a Kind 1063 that credits an external-provider catalog sound
   /// with the provider's own creator, source, and license metadata.
   ///
+  /// It is stamped with when [upload] began, so another attempt at the same
+  /// post signs the same event, and the relays keep one.
+  ///
   /// Returns the published event id, or `null` when the sound lacks durable
   /// public credit or a step fails.
   ///
   /// Throws [AccountRestrictedPublishException] when the authoritative relay
   /// reports the account suspended or banned.
   Future<String?> _publishProviderAudioBridge({
+    required PendingUpload upload,
     required AudioEvent audio,
     required bool allowAudioReuse,
     required String videoDTag,
@@ -587,7 +712,9 @@ class VideoAudioPublisher {
     final bridge = AudioEvent(
       id: '',
       pubkey: pubkey,
-      createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      createdAt:
+          upload.createdAt.millisecondsSinceEpoch ~/
+          Duration.millisecondsPerSecond,
       url: url,
       mimeType: audio.mimeType,
       duration: audio.duration,
@@ -616,6 +743,7 @@ class VideoAudioPublisher {
         licenseName: external.license.name,
       ),
       tags: bridge.toTags(),
+      createdAt: bridge.createdAt,
     );
     if (event == null ||
         await _relayPublisher.publishViaWebSocket(event) !=
@@ -1010,6 +1138,11 @@ class VideoAudioPublisher {
         ? connected.first
         : AppConstants.defaultRelayUrl;
   }
+
+  /// The tag that names the sound of [video], or null when it names none.
+  static List<String>? _soundTagOf(Event video) => video.tags.firstWhereOrNull(
+    (tag) => tag.length > 3 && tag.first == 'e' && tag[3] == 'audio',
+  );
 
   /// The `kind:pubkey:d-tag` coordinate of the video a sound came from.
   static String _sourceVideoReference(String pubkey, String videoDTag) =>

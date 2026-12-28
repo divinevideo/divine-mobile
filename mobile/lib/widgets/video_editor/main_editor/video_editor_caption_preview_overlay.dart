@@ -9,6 +9,7 @@ import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bl
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/widgets/fitted_caption_pill.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 
 /// Previews CC-overlay caption cues on the editor canvas.
@@ -80,7 +81,7 @@ class _CommittedCuePill extends StatelessWidget {
   }
 }
 
-/// The pill inside the video, which the canvas centers below the status bar.
+/// The pill inside the video, where the canvas centers it.
 class _PositionedCuePill extends StatelessWidget {
   const _PositionedCuePill({required this.cues});
 
@@ -99,7 +100,9 @@ class _PositionedCuePill extends StatelessWidget {
     return Positioned.fill(
       child: IgnorePointer(
         child: SafeArea(
+          top: false,
           bottom: false,
+          minimum: .only(top: VideoEditorCanvasInset.of(context)),
           child: Center(
             child: AspectRatio(
               aspectRatio:

@@ -1,7 +1,6 @@
 // ABOUTME: Pure tag builders for a NIP-71 video event: reply threading, text
 // ABOUTME: tracks, metadata, creator credits, linked pages and its series.
 
-import 'package:collection/collection.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
     show
@@ -14,7 +13,6 @@ import 'package:models/models.dart'
         videoReplyVisibilityTagName,
         videoSeriesTagMarker,
         withSoundCreditLines;
-import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/models/video_reply_context.dart';
@@ -159,41 +157,6 @@ void addVideoMetadataTags(
   }
 }
 
-/// Whether a signed normal-video [event] still carries [upload]'s author,
-/// d-tag, title, summary, hashtags and content warnings.
-///
-/// Other tags, `published_at` among them, are not compared, so a retry after a
-/// lost acknowledgment resends the signed event, while a change to any compared
-/// field signs a new revision.
-bool matchesNormalVideoRetry(
-  Event event, {
-  required PendingUpload upload,
-  required String? contentWarning,
-}) {
-  if (event.pubkey != upload.nostrPubkey || event.dTagValue != upload.videoId) {
-    return false;
-  }
-  final expected = <List<String>>[];
-  addVideoMetadataTags(
-    expected,
-    upload: upload,
-    publishedAt: DateTime.fromMillisecondsSinceEpoch(
-      event.createdAt * Duration.millisecondsPerSecond,
-    ),
-    contentWarning: contentWarning,
-  );
-  return const DeepCollectionEquality().equals(
-    expected.where(_isNormalVideoRetryTag).toList(),
-    event.tags.where(_isNormalVideoRetryTag).toList(),
-  );
-}
-
-bool _isNormalVideoRetryTag(List<String> tag) => switch (tag) {
-  ['title' || 'summary' || 't' || 'content-warning', _, ...] ||
-  ['l', _, 'content-warning', ...] => true,
-  _ => false,
-};
-
 /// Appends the creator-credit tags: collaborator and mention `p` tags, the
 /// Inspired By `a` tag, clip-source `a` tags, and the notifying `p` tags for
 /// inspired-by and clip-source creators.
@@ -300,6 +263,13 @@ void addVideoSeriesTag(List<List<String>> tags, String? seriesCoordinate) {
   tags.add(['a', seriesCoordinate, '', videoSeriesTagMarker]);
 }
 
+/// The tag that says whether others may reuse the video's sound. Written as
+/// true or false, so an edit keeps an explicit decline.
+List<String> audioReuseTag({required bool allowed}) => [
+  'allow_audio_reuse',
+  '$allowed',
+];
+
 /// Appends the `version` tag naming the app version that signed the post, such
 /// as `["version", "1.0.45"]`. Adds nothing when [appVersion] is blank.
 ///
@@ -331,10 +301,13 @@ void addStandaloneVideoStickerTags(
   Iterable<VideoStickerRegion> regions,
 ) => addVideoStickerTags(
   tags,
-  regions.where(
-    (region) => !region.kind.isPoll && region.kind != VideoStickerKind.rsvp,
-  ),
+  regions.where((region) => !stickerNeedsOwnEvent(region.kind)),
 );
+
+/// Whether the tag of a sticker of [kind] names an event that is published
+/// with the video: a poll, or the calendar event of an RSVP.
+bool stickerNeedsOwnEvent(VideoStickerKind? kind) =>
+    kind != null && (kind.isPoll || kind == VideoStickerKind.rsvp);
 
 /// The kind of sticker that shows a poll of [kind] on a video.
 VideoStickerKind videoStickerKindOf(PollKind kind) => switch (kind) {

@@ -241,7 +241,7 @@ void main() {
       for (final (platform, frameRate) in const [
         // iOS Photos plays a faster video as slow motion.
         (TargetPlatform.iOS, 60),
-        // Media3's frame dropper fails at the second clip of a size.
+        // Android needs no cap.
         (TargetPlatform.android, null),
       ]) {
         test('caps the frame rate at $frameRate on ${platform.name}', () async {

@@ -10695,6 +10695,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => '즐겨찾기';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => '이 영상에 적용됨';
+
+  @override
   String get videoEditorEffectCategoryRecent => '최근 사용';
 
   @override
@@ -12218,6 +12221,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => '기타 문자';
 
   @override
+  String get videoEditorStickerCategoryParty => '파티 및 음악';
+
+  @override
+  String get videoEditorStickerCategoryHands => '손 및 얼굴';
+
+  @override
+  String get videoEditorStickerCategoryRetro => '레트로 및 테크';
+
+  @override
+  String get videoEditorStickerCategoryTravel => '스포츠 및 여행';
+
+  @override
+  String get videoEditorStickerCategorySigns => '표지판';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => '일상 및 뷰티';
+
+  @override
   String get videoEditorNoStickersFound => '스티커를 찾을 수 없음';
 
   @override
@@ -13490,10 +13511,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTimelineLabel => '타임라인';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => '타임라인 표시';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => '타임라인 숨기기';
+  String get videoEditorVideoLabel => '동영상';
 
   @override
   String get videoEditorFeedPreviewContent => '이 영역 뒤에 콘텐츠를 배치하지 마세요.';

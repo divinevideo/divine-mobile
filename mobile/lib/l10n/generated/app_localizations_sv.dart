@@ -11191,6 +11191,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favoriter';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'I den här videon';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Senaste';
 
   @override
@@ -12742,6 +12745,24 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Andra skriftsystem';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Fest och musik';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Händer och ansikten';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro och teknik';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Sport och resor';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Skyltar';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Vardag och skönhet';
+
+  @override
   String get videoEditorNoStickersFound => 'Inga stickers hittades';
 
   @override
@@ -14110,10 +14131,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Tidslinje';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Visa tidslinje';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Dölj tidslinje';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

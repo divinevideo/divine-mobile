@@ -19,9 +19,17 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class VideoTextEditorScreen extends StatefulWidget {
-  const VideoTextEditorScreen({super.key, this.layer});
+  const VideoTextEditorScreen({
+    super.key,
+    this.layer,
+    this.layerId,
+  });
 
+  /// The text to change, or `null` to write a new one.
   final TextLayer? layer;
+
+  /// The id the text has on the video, which it flies from and to.
+  final String? layerId;
 
   @override
   State<VideoTextEditorScreen> createState() => _VideoTextEditorScreenState();
@@ -100,6 +108,7 @@ class _VideoTextEditorScreenState extends State<VideoTextEditorScreen> {
                     child: _TextEditor(
                       editorKey: _textEditorKey,
                       layer: widget.layer,
+                      layerId: widget.layerId,
                     ),
                   ),
                   _DismissibleBottomSheet(
@@ -223,10 +232,23 @@ class _BottomPanel extends StatelessWidget {
 }
 
 class _TextEditor extends StatelessWidget {
-  const _TextEditor({required this.editorKey, this.layer});
+  const _TextEditor({
+    required this.editorKey,
+    this.layer,
+    this.layerId,
+  });
+
+  /// The space around the text: the close and done buttons sit above it.
+  static const _textMargin = EdgeInsets.fromLTRB(
+    16,
+    96,
+    16,
+    kBottomNavigationBarHeight,
+  );
 
   final GlobalKey<TextEditorState> editorKey;
   final TextLayer? layer;
+  final String? layerId;
 
   /// What new text starts with; an edited [layer] brings its own.
   ///
@@ -256,7 +278,7 @@ class _TextEditor extends StatelessWidget {
         key: editorKey,
         layer: layer,
         theme: Theme.of(context),
-        heroTag: layer?.id,
+        heroTag: layerId,
         callbacks: ProImageEditorCallbacks(
           textEditorCallbacks: TextEditorCallbacks(
             onChanged: (value) {
@@ -282,7 +304,9 @@ class _TextEditor extends StatelessWidget {
             style: const TextEditorStyle(
               background: Colors.transparent,
               inputCursorColor: VineTheme.whiteText,
-              inputTextFieldPadding: .only(top: 96, left: 16, right: 16),
+              // Around the field rather than in it: the field flies as a whole,
+              // and space of its own would put the text beside its place.
+              textFieldMargin: _textMargin,
               // Preview the text's own shadow while typing.
               inputShadows: null,
             ),

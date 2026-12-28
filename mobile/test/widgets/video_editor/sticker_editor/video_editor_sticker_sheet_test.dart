@@ -1,28 +1,31 @@
 // ABOUTME: Widget tests for VideoEditorStickerSheet - sticker selection bottom sheet.
-// ABOUTME: Tests search, grid display, empty states, and sticker selection.
+// ABOUTME: Tests search, categories, recents, empty states, and selection.
 
 import 'dart:math' as math;
 
 import 'package:bloc_test/bloc_test.dart';
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart'
-    show LocalizedText, StickerAnimation, StickerData, StickerPackData;
+    show
+        LocalizedText,
+        StickerAnimation,
+        StickerCategory,
+        StickerData,
+        StickerPackData;
 import 'package:openvine/blocs/video_editor/sticker/video_editor_sticker_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_labels.dart';
-import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_controls.dart';
-import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_kind_row.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_labels.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
+import 'package:openvine/widgets/video_editor/video_editor_category_tabs.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 class MockVideoEditorStickerBloc
@@ -38,18 +41,21 @@ void main() {
         assetPath: 'assets/stickers/happy.png',
         description: LocalizedText({'en': 'Happy face'}),
         tags: ['happy', 'smile'],
+        category: StickerCategory.hands,
         packData: StickerPackData.fallback,
       ),
       const StickerData(
         assetPath: 'assets/stickers/sad.png',
         description: LocalizedText({'en': 'Sad face'}),
         tags: ['sad', 'cry'],
+        category: StickerCategory.hands,
         packData: StickerPackData.fallback,
       ),
       const StickerData(
         assetPath: 'assets/stickers/star.png',
         description: LocalizedText({'en': 'Golden star'}),
         tags: ['star', 'gold'],
+        category: StickerCategory.hands,
         packData: StickerPackData.fallback,
       ),
     ];
@@ -63,7 +69,6 @@ void main() {
 
     Widget buildSubject({
       VideoEditorStickerState? state,
-      bool canAskQuestion = true,
       Key? key,
     }) {
       when(
@@ -85,8 +90,6 @@ void main() {
             value: mockBloc,
             child: VideoEditorStickerSheet(
               key: key,
-              enableSearchBar: true,
-              canAskQuestion: canAskQuestion,
               setUpInfoSticker: (_) async => null,
               setUpSocialSticker: (_) async => null,
             ),
@@ -145,6 +148,7 @@ void main() {
             assetPath: 'assets/divine_stickers/heart.webp',
             description: LocalizedText({'en': 'Heart $index'}),
             tags: const ['heart'],
+            category: StickerCategory.hands,
             packData: StickerPackData.fallback,
           ),
         );
@@ -201,33 +205,10 @@ void main() {
           ),
         );
 
-        expect(find.text('No stickers found'), findsOneWidget);
-      });
-    });
-
-    group('interactive stickers', () {
-      testWidgets('offers no question to an account that may not ask one', (
-        tester,
-      ) async {
-        final l10n = lookupAppLocalizations(const Locale('en'));
-        await tester.pumpWidget(buildSubject(canAskQuestion: false));
-
-        expect(
-          find.text(l10n.videoEditorSocialStickerReplies),
-          findsOneWidget,
-        );
-        await tester.scrollUntilVisible(
-          find.text(l10n.videoEditorSocialStickerSlider),
-          200,
-          scrollable: find
-              .descendant(
-                of: find.byType(InteractiveStickerKindRow),
-                matching: find.byType(Scrollable),
-              )
-              .first,
-        );
+        await tester.enterText(find.byType(TextField), 'nonexistent');
         await tester.pump();
-        expect(find.text(l10n.videoEditorSocialStickerQuestion), findsNothing);
+
+        expect(find.text('No stickers found'), findsOneWidget);
       });
     });
 
@@ -246,6 +227,10 @@ void main() {
         when(() => mockBloc.state).thenReturn(
           const VideoEditorStickerLoaded(stickers: [], allStickers: []),
         );
+        // Wide enough to show every panel at once.
+        tester.view.physicalSize = const Size(1200, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         final popped = <Object?>[];
         final router = GoRouter(
           routes: [
@@ -305,8 +290,7 @@ void main() {
         );
 
         await tester.tap(
-          find.widgetWithText(
-            StickerKindTile,
+          find.bySemanticsLabel(
             l10n.infoStickerKindLabel(InfoStickerKind.date),
           ),
         );
@@ -331,8 +315,7 @@ void main() {
         );
 
         await tester.tap(
-          find.widgetWithText(
-            StickerKindTile,
+          find.bySemanticsLabel(
             l10n.infoStickerKindLabel(InfoStickerKind.date),
           ),
         );
@@ -355,8 +338,7 @@ void main() {
         );
 
         await tester.tap(
-          find.widgetWithText(
-            StickerKindTile,
+          find.bySemanticsLabel(
             l10n.socialStickerKindLabel(SocialStickerKind.hashtag),
           ),
         );
@@ -398,114 +380,244 @@ void main() {
         ).called(1);
       });
 
-      testWidgets('shows clear button when search query is active', (
+      testWidgets('shows what it finds in place of the categories', (
         tester,
       ) async {
-        final stateWithQuery = VideoEditorStickerLoaded(
-          stickers: testStickers,
-          allStickers: testStickers,
-          searchQuery: 'test',
-        );
-        whenListen(
-          mockBloc,
-          Stream.value(stateWithQuery),
-          initialState: stateWithQuery,
-        );
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(buildSubject());
 
-        await tester.pumpWidget(buildSubject(state: stateWithQuery));
+        await tester.enterText(find.byType(TextField), 'batt');
         await tester.pump();
 
+        expect(find.byType(VideoEditorCategoryTabs), findsNothing);
         expect(
-          find.byWidgetPredicate(
-            (widget) => widget is DivineIcon && widget.icon == DivineIconName.x,
-          ),
+          find.bySemanticsLabel(l10n.videoEditorInfoStickerBattery),
           findsOneWidget,
         );
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorSocialStickerPoll),
+          findsNothing,
+        );
       });
 
-      testWidgets('names the clear button', (tester) async {
-        final stateWithQuery = VideoEditorStickerLoaded(
-          stickers: testStickers,
-          allStickers: testStickers,
-          searchQuery: 'test',
-        );
-        whenListen(
-          mockBloc,
-          Stream.value(stateWithQuery),
-          initialState: stateWithQuery,
-        );
-
-        await tester.pumpWidget(buildSubject(state: stateWithQuery));
-        await tester.pump();
+      testWidgets('finds a whole group of stickers by its name', (
+        tester,
+      ) async {
         final l10n = lookupAppLocalizations(const Locale('en'));
+        tester.view.physicalSize = const Size(400, 1400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(buildSubject());
+
+        await tester.enterText(
+          find.byType(TextField),
+          l10n.videoEditorSocialStickersTitle,
+        );
+        await tester.pump();
+
+        for (final kind in [
+          SocialStickerKind.mention,
+          SocialStickerKind.link,
+          SocialStickerKind.crew,
+        ]) {
+          expect(
+            find.bySemanticsLabel(l10n.socialStickerKindLabel(kind)),
+            findsOneWidget,
+          );
+        }
+      });
+
+      testWidgets('is left for the categories by the clear button', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(buildSubject());
+        final clear = find.bySemanticsLabel(
+          l10n.userPickerClearSearchSemantics,
+        );
+        expect(clear, findsNothing);
+        await tester.enterText(find.byType(TextField), 'happy');
+        await tester.pumpAndSettle();
+
+        await tester.tap(clear);
+        await tester.pumpAndSettle();
+
+        verify(() => mockBloc.add(const VideoEditorStickerSearch(''))).called(
+          1,
+        );
+        expect(find.byType(VideoEditorCategoryTabs), findsOneWidget);
+        expect(clear, findsNothing);
+      });
+    });
+
+    group('categories', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final stickers = [
+        for (final category in StickerCategory.values)
+          for (var i = 0; i < 24; i++)
+            StickerData(
+              assetPath: 'assets/stickers/${category.name}$i.webp',
+              category: category,
+              description: LocalizedText({'en': '${category.name} $i'}),
+              tags: const [],
+              packData: StickerPackData.fallback,
+            ),
+      ];
+
+      Future<void> pumpCategories(
+        WidgetTester tester, {
+        List<StickerData> recent = const [],
+      }) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          buildSubject(
+            state: VideoEditorStickerLoaded(
+              stickers: stickers,
+              allStickers: stickers,
+              recent: recent,
+            ),
+          ),
+        );
+      }
+
+      VideoEditorCategoryTabs tabs(WidgetTester tester) =>
+          tester.widget(find.byType(VideoEditorCategoryTabs));
+
+      String litTab(WidgetTester tester) =>
+          tabs(tester).labels[tabs(tester).controller.index];
+
+      testWidgets('have a tab each, after the stickers used last', (
+        tester,
+      ) async {
+        await pumpCategories(tester, recent: [stickers.last]);
 
         expect(
-          tester.getSemantics(
-            find.byTooltip(l10n.userPickerClearSearchSemantics),
-          ),
-          isSemantics(
-            tooltip: l10n.userPickerClearSearchSemantics,
-            isButton: true,
-            hasTapAction: true,
-          ),
+          tabs(tester).labels,
+          equals([
+            l10n.videoEditorEffectCategoryRecent,
+            l10n.videoEditorStickerCategoryParty,
+            l10n.videoEditorStickerCategoryHands,
+            l10n.emojiCategoryAnimals,
+            l10n.emojiCategoryFood,
+            l10n.videoEditorStickerCategoryRetro,
+            l10n.videoEditorStickerCategoryTravel,
+            l10n.videoEditorStickerCategorySigns,
+            l10n.videoEditorStickerCategoryEveryday,
+          ]),
+        );
+        expect(find.bySemanticsLabel('everyday 23'), findsOneWidget);
+      });
+
+      testWidgets('have no tab for recent stickers before any is used', (
+        tester,
+      ) async {
+        await pumpCategories(tester);
+
+        expect(
+          tabs(tester).labels.first,
+          l10n.videoEditorStickerCategoryParty,
         );
       });
 
-      testWidgets('hides clear button when no search query', (tester) async {
-        when(
-          () => mockBloc.state,
-        ).thenReturn(
-          VideoEditorStickerLoaded(
-            stickers: testStickers,
-            allStickers: testStickers,
-          ),
-        );
+      testWidgets('scroll to the top under their tabs when tapped', (
+        tester,
+      ) async {
+        await pumpCategories(tester);
 
-        await tester.pumpWidget(buildSubject());
-        await tester.pump();
+        await tester.tap(find.text(l10n.videoEditorStickerCategoryHands).first);
+        await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.close_rounded), findsNothing);
+        expect(litTab(tester), l10n.videoEditorStickerCategoryHands);
+        final tabsBottom = tester
+            .getBottomLeft(find.byType(VideoEditorCategoryTabs))
+            .dy;
+        // The first one is the tab, the second the title of the section.
+        final title = tester
+            .getTopLeft(find.text(l10n.videoEditorStickerCategoryHands).last)
+            .dy;
+        expect(title - tabsBottom, inInclusiveRange(0, 24));
+      });
+
+      testWidgets('light their tab as they are scrolled to', (tester) async {
+        await pumpCategories(tester);
+        final view = find.byType(CustomScrollView);
+        // The first one is the tab, the second the title of the section, which
+        // is still below the screen.
+        final title = find
+            .text(l10n.videoEditorStickerCategoryHands, skipOffstage: false)
+            .last;
+        final distance = tester.getTopLeft(title).dy;
+        expect(distance, greaterThan(tester.getSize(view).height));
+
+        await tester.drag(view, Offset(0, -distance));
+        await tester.pumpAndSettle();
+        expect(litTab(tester), l10n.videoEditorStickerCategoryHands);
+
+        await tester.drag(view, Offset(0, distance));
+        await tester.pumpAndSettle();
+        expect(litTab(tester), l10n.videoEditorStickerCategoryParty);
+
+        await tester.fling(view, const Offset(0, -3000), 20000);
+        await tester.pumpAndSettle();
+        expect(litTab(tester), l10n.videoEditorStickerCategoryEveryday);
       });
     });
 
     group('still and animated stickers', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
 
-      testWidgets('offers no choice when no sticker comes animated', (
+      testWidgets('offers no switch when no sticker comes animated', (
         tester,
       ) async {
         await tester.pumpWidget(buildSubject());
 
         expect(
-          find.text(l10n.videoEditorStickersDivineOriginals),
-          findsOneWidget,
+          find.bySemanticsLabel(l10n.videoEditorStickersAnimated),
+          findsNothing,
         );
-        expect(find.text(l10n.videoEditorStickersAnimated), findsNothing);
       });
 
-      testWidgets('asks for the animated stickers when Animated is tapped', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          buildSubject(
-            state: VideoEditorStickerLoaded(
-              stickers: testStickers,
-              allStickers: [
-                testStickers.first.copyWith(
-                  animation: const StickerAnimation(width: 512, height: 256),
-                ),
-                ...testStickers.skip(1),
-              ],
+      for (final (mode, next) in [
+        (VideoEditorStickerMode.still, VideoEditorStickerMode.animated),
+        (VideoEditorStickerMode.animated, VideoEditorStickerMode.still),
+      ]) {
+        testWidgets('switches from the ${mode.name} stickers to the '
+            '${next.name} ones', (tester) async {
+          await tester.pumpWidget(
+            buildSubject(
+              state: VideoEditorStickerLoaded(
+                stickers: testStickers,
+                allStickers: [
+                  testStickers.first.copyWith(
+                    animation: const StickerAnimation(width: 512, height: 256),
+                  ),
+                  ...testStickers.skip(1),
+                ],
+                mode: mode,
+              ),
             ),
-          ),
-        );
+          );
+          final toggle = find.bySemanticsLabel(
+            l10n.videoEditorStickersAnimated,
+          );
+          expect(
+            tester.getSemantics(toggle),
+            isSemantics(
+              isButton: true,
+              hasToggledState: true,
+              isToggled: mode == VideoEditorStickerMode.animated,
+            ),
+          );
 
-        await tester.tap(find.text(l10n.videoEditorStickersAnimated));
+          await tester.tap(toggle);
 
-        verify(
-          () => mockBloc.add(const VideoEditorStickerModeChanged(.animated)),
-        ).called(1);
-      });
+          verify(
+            () => mockBloc.add(VideoEditorStickerModeChanged(next)),
+          ).called(1);
+        });
+      }
 
       testWidgets('moves only the animated stickers on screen', (tester) async {
         final visibility = VisibilityDetectorController.instance;
@@ -517,6 +629,7 @@ void main() {
             StickerData(
               assetPath: 'assets/stickers/$i.webp',
               animation: const StickerAnimation(width: 512, height: 512),
+              category: StickerCategory.party,
               description: LocalizedText({'en': 'Sticker $i'}),
               tags: const [],
               packData: StickerPackData.fallback,
@@ -575,6 +688,7 @@ void main() {
           StickerData(
             assetPath: 'assets/stickers/a.webp',
             animation: StickerAnimation(width: 512, height: 512),
+            category: StickerCategory.party,
             description: LocalizedText({'en': 'A'}),
             tags: [],
             packData: StickerPackData.fallback,

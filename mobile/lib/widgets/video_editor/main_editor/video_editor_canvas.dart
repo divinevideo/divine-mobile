@@ -67,6 +67,7 @@ import 'package:openvine/services/video_editor/stop_motion_audio_preview.dart';
 import 'package:openvine/services/video_editor/stop_motion_preview_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_ducking.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
+import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/decoded_image_cache.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -87,10 +88,12 @@ import 'package:openvine/widgets/video_editor/main_editor/interactive_card_safe_
 import 'package:openvine/widgets/video_editor/main_editor/playhead_interpolator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/stop_motion_playback_clock.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_mask_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_cut_area_overlay.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_feed_preview_overlay.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_layer_remove_pull.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_setup_loading_indicator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_text_wrap_hint.dart';
@@ -244,6 +247,30 @@ class VideoEditorCanvas extends StatelessWidget {
     if (subEditorType != null) {
       bloc.add(VideoEditorMainOpenSubEditor(subEditorType));
     }
+  }
+
+  /// Plays or pauses the video for a tap on it in the start view, which has no
+  /// playback controls of its own.
+  ///
+  /// pro_image_editor reports every tap on the canvas, also one on a text or
+  /// sticker, which already opens that for editing: [isOnLayer] tells them
+  /// apart.
+  @visibleForTesting
+  static void handleBodyTap({
+    required bool isOnLayer,
+    required bool isWideLandscape,
+    required VideoEditorMainBloc bloc,
+  }) {
+    final state = bloc.state;
+    if (isOnLayer ||
+        isWideLandscape ||
+        !state.isQuickEdit ||
+        state.isSubEditorOpen ||
+        state.isCanvasFullscreen ||
+        state.isFinishing) {
+      return;
+    }
+    bloc.add(const VideoEditorPlaybackToggleRequested());
   }
 
   /// The history pro_image_editor starts from.
@@ -702,7 +729,7 @@ class _CanvasBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: .only(top: MediaQuery.viewPaddingOf(context).top),
+      padding: .only(top: VideoEditorCanvasInset.of(context)),
       child: _CanvasFitter(
         builder: (bodySize, renderSize) =>
             _VideoEditor(renderSize: renderSize, bodySize: bodySize),
@@ -839,6 +866,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Tracks whether pointer was over remove area in the previous frame.
   /// Used to deduplicate haptic feedback so it only fires once on entry.
   bool _wasOverRemoveArea = false;
+
+  /// Whether the current press started on a layer, or on the video while a
+  /// layer was selected, which the tap then deselects.
+  bool _isPressOnLayer = false;
 
   /// Tracks last playback state to detect changes.
   bool _lastIsPlaying = false;
@@ -1603,6 +1634,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     await player.seekTo(Duration.zero);
     if (!identical(_videoPlayer, player)) return;
     await player.play();
+  }
+
+  /// Forgets what the press was on once pro_image_editor has reported the tap,
+  /// which it does after the next frame too.
+  void _onPressEnded(PointerEvent _) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _isPressOnLayer = false;
+    });
   }
 
   /// Handles playback toggle requests from BLoC.
@@ -4455,6 +4494,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
           key: scope.editorKey,
           configs: ProImageEditorConfigs(
             heroTag: _heroTag,
+            layerInteraction: LayerInteractionConfigs(
+              widgets: LayerInteractionWidgets(
+                layerBuilder: (_, layer, child) =>
+                    VideoEditorLayerRemovePull(layer: layer, child: child),
+              ),
+            ),
             theme: Theme.of(context),
             stateHistory: StateHistoryConfigs(
               initStateHistory: _initStateHistory,
@@ -4602,6 +4647,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               ),
             ),
             helperLines: HelperLineConfigs(
+              // Lets a layer go again. Without it a slow drag past another
+              // layer snaps back to the same line over and over.
+              enableSmartAlignment: true,
+              canSnapAt: (position) => !scope.isOverRemoveArea(position),
               style: HelperLineStyle(
                 // 1.25 is the pro_image_editor default; we divide by fittedBoxScale
                 // to compensate for the FittedBox transformation.
@@ -4719,6 +4768,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 }
               },
               onDone: _handleDone,
+              onLayerTapDown: (_) => _isPressOnLayer = true,
+              onTap: () => VideoEditorCanvas.handleBodyTap(
+                isOnLayer: _isPressOnLayer,
+                isWideLandscape: context.adaptiveLayout.isWideLandscape,
+                bloc: bloc,
+              ),
               onImportHistoryStart: (state, import) {
                 Log.debug(
                   '🎬 Importing history started',
@@ -4783,8 +4838,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   name: 'VideoEditorCanvas',
                   category: LogCategory.video,
                 );
-                bloc.add(const VideoEditorLayerInteractionStarted());
                 _selectedLayer = scope.editor?.selectedLayer;
+                // A drag on the video itself moves nothing.
+                if (!_isLayerBeingTransformed) return;
+                bloc.add(const VideoEditorLayerInteractionStarted());
               },
               onScaleUpdate: (details) {
                 if (!_isLayerBeingTransformed) return;
@@ -4973,7 +5030,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
     return RepositoryProvider<DetachedClipSpeedBodies>.value(
       value: _detachedSpeedBodies,
-      child: editor,
+      child: Listener(
+        onPointerDown: (_) {
+          // The layers get the press before this does.
+          if (scope.editor?.hasSelectedLayers ?? false) _isPressOnLayer = true;
+        },
+        onPointerUp: _onPressEnded,
+        onPointerCancel: _onPressEnded,
+        child: editor,
+      ),
     );
   }
 }

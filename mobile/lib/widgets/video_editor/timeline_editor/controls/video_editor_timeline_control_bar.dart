@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
@@ -8,28 +9,25 @@ import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_clip_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_editing_tools_bar.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_layer_multi_select_controls.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_marker_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_multi_select_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_overlay_controls.dart';
 
 /// The context-specific controls [TimelineControlsBar] can show.
-enum _TimelineControls { marker, multiSelect, layerMultiSelect, clip, overlay }
+enum _TimelineControls { multiSelect, layerMultiSelect, clip, overlay }
 
 /// Shows context-specific controls at the bottom of the timeline based on
-/// what is currently active: marker mode, a multi-select mode, a clip
+/// what is currently active: a multi-select mode, a clip
 /// (editing), or a selected overlay item. With none of them, it shows the
 /// editing tools bar when [showEditingTools] allows it.
 class TimelineControlsBar extends StatelessWidget {
   const TimelineControlsBar({
     required this.isEditing,
     required this.playheadPosition,
-    this.isMarkerMode = false,
     this.showEditingTools = false,
     super.key,
   });
 
   final bool isEditing;
-  final bool isMarkerMode;
   final ValueNotifier<Duration> playheadPosition;
 
   /// Whether the editing tools bar may fill the slot while no
@@ -41,22 +39,18 @@ class TimelineControlsBar extends StatelessWidget {
   ///
   /// Lets Android's system back close those controls instead of the editor.
   /// It picks them the way [build] does, so it closes the ones on screen.
-  /// Reads [VideoEditorMainBloc], [ClipEditorBloc] and [TimelineOverlayBloc]
-  /// from [context], so all three must be provided above it.
+  /// Reads [ClipEditorBloc] and [TimelineOverlayBloc] from [context], so both
+  /// must be provided above it.
   static bool dismissControls(BuildContext context) {
-    final mainBloc = context.read<VideoEditorMainBloc>();
     final clipBloc = context.read<ClipEditorBloc>();
     final overlayBloc = context.read<TimelineOverlayBloc>();
 
     switch (_controlsFor(
-      isMarkerMode: mainBloc.state.isMarkerMode,
       isMultiSelectMode: clipBloc.state.isMultiSelectMode,
       isLayerMultiSelectMode: overlayBloc.state.isLayerMultiSelectMode,
       isEditing: clipBloc.state.isEditing,
       hasSelectedItem: _selectedItem(overlayBloc.state) != null,
     )) {
-      case _TimelineControls.marker:
-        mainBloc.add(const VideoEditorMarkerModeChanged(isActive: false));
       case _TimelineControls.multiSelect:
         clipBloc.add(const ClipEditorMultiSelectCancelled());
       case _TimelineControls.layerMultiSelect:
@@ -71,16 +65,48 @@ class TimelineControlsBar extends StatelessWidget {
     return true;
   }
 
+  /// Whether the open timeline has room for its general tools: none of its
+  /// context-specific controls show, and nothing covers or repairs the video.
+  ///
+  /// Watches what it depends on, so call it from a build method. Anything
+  /// added during a loop suggestion would be saved with the previewed trim.
+  static bool offersEditingTools(BuildContext context) {
+    final isCovered = context.select(
+      (VideoEditorMainBloc b) =>
+          b.state.isSubEditorOpen || b.state.isCanvasFullscreen,
+    );
+    final (isMultiSelectMode, isEditing) = context.select(
+      (ClipEditorBloc b) => (b.state.isMultiSelectMode, b.state.isEditing),
+    );
+    final (isLayerMultiSelectMode, hasSelection) = context.select(
+      (TimelineOverlayBloc b) => (
+        b.state.isLayerMultiSelectMode,
+        b.state.selectedItemId != null,
+      ),
+    );
+    final hasLoopSuggestion = context.select(
+      (LoopSuggestionCubit cubit) =>
+          cubit.state.status == LoopSuggestionStatus.searching,
+    );
+    return !isCovered &&
+        !hasLoopSuggestion &&
+        _controlsFor(
+              isMultiSelectMode: isMultiSelectMode,
+              isLayerMultiSelectMode: isLayerMultiSelectMode,
+              isEditing: isEditing,
+              hasSelectedItem: hasSelection,
+            ) ==
+            null;
+  }
+
   /// The controls to show, or `null` when none apply. The first active mode
   /// wins, so [build] and [dismissControls] agree on which one is on screen.
   static _TimelineControls? _controlsFor({
-    required bool isMarkerMode,
     required bool isMultiSelectMode,
     required bool isLayerMultiSelectMode,
     required bool isEditing,
     required bool hasSelectedItem,
   }) {
-    if (isMarkerMode) return _TimelineControls.marker;
     if (isMultiSelectMode) return _TimelineControls.multiSelect;
     if (isLayerMultiSelectMode) return _TimelineControls.layerMultiSelect;
     if (isEditing) return _TimelineControls.clip;
@@ -118,16 +144,11 @@ class TimelineControlsBar extends StatelessWidget {
     );
 
     final controlsChild = switch (_controlsFor(
-      isMarkerMode: isMarkerMode,
       isMultiSelectMode: isMultiSelectMode,
       isLayerMultiSelectMode: isLayerMultiSelectMode,
       isEditing: isEditing,
       hasSelectedItem: selectedOverlayItem != null,
     )) {
-      _TimelineControls.marker => TimelineMarkerControls(
-        key: const ValueKey('timeline_controls_marker'),
-        playheadPosition: playheadPosition,
-      ),
       // Frame multi-select on a stop-motion composition; clip multi-select
       // everywhere else.
       _TimelineControls.multiSelect when isStopMotion =>

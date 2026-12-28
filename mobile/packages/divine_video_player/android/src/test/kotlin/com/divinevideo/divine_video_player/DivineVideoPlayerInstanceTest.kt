@@ -925,6 +925,39 @@ class DivineVideoPlayerInstanceTest {
         assertEquals(1920, states.last()["videoHeight"])
     }
 
+    private fun setFrameEffects(vararg ids: String) = instance.onMethodCall(
+        MethodCall("setFrameEffects", mapOf("effects" to ids.map { mapOf("id" to it) })),
+        mockk(relaxed = true),
+    )
+
+    private fun pause() = instance.onMethodCall(MethodCall("pause", null), mockk(relaxed = true))
+
+    @Test
+    fun `a pause right after the frame effects changed redraws the frame once`() {
+        var playWhenReady = true
+        every { mockPlayer.playWhenReady } answers { playWhenReady }
+        every { mockPlayer.pause() } answers { playWhenReady = false }
+        every { mockPlayer.currentPosition } returns 500L
+        materializePlayer()
+        setFrameEffects("comic")
+        // Playing, the next frame would show it.
+        setFrameEffects()
+        clearMocks(mockPlayer, answers = false, recordedCalls = true)
+
+        pause()
+
+        verifyOrder {
+            mockPlayer.pause()
+            mockPlayer.seekTo(0, 499L)
+            mockPlayer.seekTo(0, 500L)
+        }
+
+        clearMocks(mockPlayer, answers = false, recordedCalls = true)
+        pause()
+
+        verify(exactly = 0) { mockPlayer.seekTo(any(), any()) }
+    }
+
     @Test
     fun `MEDIA_ITEM_TRANSITION_REASON_AUTO forces surface detach then reattach`() {
         every { mockProducer.surface } returns mockSurface

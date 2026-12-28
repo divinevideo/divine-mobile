@@ -18819,6 +18819,12 @@ abstract class AppLocalizations {
   /// **'Favorites'**
   String get videoEditorEffectCategoryFavorites;
 
+  /// Title over the effects that are already on the video, at the top of the video effects picker. A tap on one of them switches it off or on again.
+  ///
+  /// In en, this message translates to:
+  /// **'On this video'**
+  String get videoEditorEffectCategoryOnVideo;
+
   /// Title over the row of effects the creator used last, at the top of the video effects picker under the Favorites tab.
   ///
   /// In en, this message translates to:
@@ -21777,6 +21783,42 @@ abstract class AppLocalizations {
   /// **'Other scripts'**
   String get videoEditorFontCategoryOtherScripts;
 
+  /// Category of the photographic stickers in the video editor: party, music, stage and film. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Party & Music'**
+  String get videoEditorStickerCategoryParty;
+
+  /// Category of the photographic stickers in the video editor: hands, faces and hearts. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Hands & Faces'**
+  String get videoEditorStickerCategoryHands;
+
+  /// Category of the photographic stickers in the video editor: old and new gadgets. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Retro & Tech'**
+  String get videoEditorStickerCategoryRetro;
+
+  /// Category of the photographic stickers in the video editor: sport, summer and travel. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Sport & Travel'**
+  String get videoEditorStickerCategoryTravel;
+
+  /// Category of the photographic stickers in the video editor: road signs, warnings and app symbols. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Signs'**
+  String get videoEditorStickerCategorySigns;
+
+  /// Category of the photographic stickers in the video editor: things around the house and beauty. A short tab and heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyday & Beauty'**
+  String get videoEditorStickerCategoryEveryday;
+
   /// No description provided for @videoEditorNoStickersFound.
   ///
   /// In en, this message translates to:
@@ -24129,17 +24171,11 @@ abstract class AppLocalizations {
   /// **'Timeline'**
   String get videoEditorTimelineLabel;
 
-  /// No description provided for @videoEditorShowTimelineSemanticLabel.
+  /// Short label of the button in the dock over the video editor's timeline that leads back to the large video. Its counterpart there is videoEditorTimelineLabel. One short word.
   ///
   /// In en, this message translates to:
-  /// **'Show timeline'**
-  String get videoEditorShowTimelineSemanticLabel;
-
-  /// No description provided for @videoEditorHideTimelineSemanticLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide timeline'**
-  String get videoEditorHideTimelineSemanticLabel;
+  /// **'Video'**
+  String get videoEditorVideoLabel;
 
   /// No description provided for @videoEditorFeedPreviewContent.
   ///
@@ -27826,7 +27862,7 @@ abstract class AppLocalizations {
   /// **'Remove timeline marker'**
   String get videoEditorRemoveTimelineMarkerSemanticLabel;
 
-  /// Semantic label for the marker-mode bottom-bar delete button, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart.
+  /// Semantic label for the marker button in the timeline dock while the playhead sits on a marker, which immediately removes the marker at the current playhead position. Distinct from videoEditorRemoveTimelineMarkerSemanticLabel (the per-marker dot, which asks for confirmation) so screen-reader users can tell the two delete controls apart.
   ///
   /// In en, this message translates to:
   /// **'Remove marker at playhead'**

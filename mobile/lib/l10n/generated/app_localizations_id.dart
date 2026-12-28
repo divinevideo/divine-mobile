@@ -11098,6 +11098,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectCategoryFavorites => 'Favorit';
 
   @override
+  String get videoEditorEffectCategoryOnVideo => 'Di video ini';
+
+  @override
   String get videoEditorEffectCategoryRecent => 'Terbaru';
 
   @override
@@ -12645,6 +12648,24 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorFontCategoryOtherScripts => 'Aksara lain';
 
   @override
+  String get videoEditorStickerCategoryParty => 'Pesta & Musik';
+
+  @override
+  String get videoEditorStickerCategoryHands => 'Tangan & Wajah';
+
+  @override
+  String get videoEditorStickerCategoryRetro => 'Retro & Teknologi';
+
+  @override
+  String get videoEditorStickerCategoryTravel => 'Olahraga & Perjalanan';
+
+  @override
+  String get videoEditorStickerCategorySigns => 'Rambu';
+
+  @override
+  String get videoEditorStickerCategoryEveryday => 'Sehari-hari & Kecantikan';
+
+  @override
   String get videoEditorNoStickersFound => 'Stiker tidak ditemukan';
 
   @override
@@ -14003,10 +14024,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorTimelineLabel => 'Timeline';
 
   @override
-  String get videoEditorShowTimelineSemanticLabel => 'Tampilkan timeline';
-
-  @override
-  String get videoEditorHideTimelineSemanticLabel => 'Sembunyikan timeline';
+  String get videoEditorVideoLabel => 'Video';
 
   @override
   String get videoEditorFeedPreviewContent =>

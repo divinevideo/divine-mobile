@@ -13,13 +13,14 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
-import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
+import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_editor/video_editor_tool.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_actions_sheet.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -28,9 +29,8 @@ import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import '../../../helpers/text_lines.dart';
 import '../../../helpers/video_editor_tool_icons.dart';
 
-class _MockVideoEditorMainBloc
-    extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
-    implements VideoEditorMainBloc {}
+class _MockLastEditorToolCubit extends MockCubit<VideoEditorTool>
+    implements LastEditorToolCubit {}
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
     implements ClipEditorBloc {}
@@ -53,40 +53,31 @@ class _MockProImageEditorState extends Mock implements ProImageEditorState {
       '_MockProImageEditorState';
 }
 
-/// [ClipEditorState.totalDuration] is derived from clips; this fake supplies it
-/// directly so tests don't need to construct clip fixtures.
-class _FakeClipEditorState extends ClipEditorState {
-  const _FakeClipEditorState(this._total);
-
-  final Duration _total;
-
-  @override
-  Duration get totalDuration => _total;
-}
-
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
 
   setUpAll(() {
     registerFallbackValue(const VideoEditorTuneSessionStarted());
-    registerFallbackValue(const VideoEditorMarkerModeChanged(isActive: false));
+    registerFallbackValue(VideoEditorTool.audio);
   });
 
   group(VideoEditorMainActionsSheet, () {
-    late _MockVideoEditorMainBloc mainBloc;
+    late _MockLastEditorToolCubit lastToolCubit;
     late _MockClipEditorBloc clipBloc;
     late _MockTimelineOverlayBloc timelineOverlayBloc;
     late _MockVideoEditorTuneBloc tuneBloc;
     late _MockVideoEditorDrawBloc drawBloc;
 
     setUp(() {
-      mainBloc = _MockVideoEditorMainBloc();
+      lastToolCubit = _MockLastEditorToolCubit();
       clipBloc = _MockClipEditorBloc();
       timelineOverlayBloc = _MockTimelineOverlayBloc();
       tuneBloc = _MockVideoEditorTuneBloc();
       drawBloc = _MockVideoEditorDrawBloc();
 
-      when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+      when(
+        () => lastToolCubit.toolPicked(any()),
+      ).thenAnswer((_) async {});
       when(() => clipBloc.state).thenReturn(const ClipEditorState());
       when(
         () => timelineOverlayBloc.state,
@@ -102,7 +93,7 @@ void main() {
     testWidgets('renders all action labels', (tester) async {
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
         ),
@@ -118,13 +109,14 @@ void main() {
       expect(find.text(l10n.videoEditorCensorLabel), findsOneWidget);
       expect(find.text(l10n.videoEditorFilterLabel), findsOneWidget);
       expect(find.text(l10n.videoEditorStickers), findsOneWidget);
-      expect(find.text(l10n.videoEditorMarkerLabel), findsOneWidget);
+      // Set from the dock itself.
+      expect(find.text(l10n.videoEditorMarkerLabel), findsNothing);
     });
 
     testWidgets('gives every tool an icon of its own', (tester) async {
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           onAddAudioVisualizer: () {},
@@ -138,7 +130,7 @@ void main() {
         ))
           icon.icon,
       ];
-      expect(icons, hasLength(16));
+      expect(icons, hasLength(15));
       expect(icons.toSet(), hasLength(icons.length));
       expect(icons.toSet().intersection(iconsWithAnotherMeaning), isEmpty);
     });
@@ -155,7 +147,7 @@ void main() {
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           await tester.pumpWidget(
             _buildShowHost(
-              mainBloc: mainBloc,
+              lastToolCubit: lastToolCubit,
               clipBloc: clipBloc,
               timelineOverlayBloc: timelineOverlayBloc,
               tuneBloc: tuneBloc,
@@ -197,7 +189,7 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await tester.pumpWidget(
           _buildShowHost(
-            mainBloc: mainBloc,
+            lastToolCubit: lastToolCubit,
             clipBloc: clipBloc,
             timelineOverlayBloc: timelineOverlayBloc,
             tuneBloc: tuneBloc,
@@ -230,7 +222,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         _buildShowHost(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           tuneBloc: tuneBloc,
@@ -264,7 +256,7 @@ void main() {
         final de = lookupAppLocalizations(const Locale('de'));
         await tester.pumpWidget(
           _buildShowHost(
-            mainBloc: mainBloc,
+            lastToolCubit: lastToolCubit,
             clipBloc: clipBloc,
             timelineOverlayBloc: timelineOverlayBloc,
             tuneBloc: tuneBloc,
@@ -315,7 +307,7 @@ void main() {
         );
         await tester.pumpWidget(
           _buildShowHost(
-            mainBloc: mainBloc,
+            lastToolCubit: lastToolCubit,
             clipBloc: clipBloc,
             timelineOverlayBloc: timelineOverlayBloc,
             tuneBloc: tuneBloc,
@@ -359,7 +351,7 @@ void main() {
       );
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           onAlignLoop: () => aligned = true,
@@ -397,7 +389,7 @@ void main() {
         addTearDown(openerVisible.dispose);
         await tester.pumpWidget(
           _buildShowHost(
-            mainBloc: mainBloc,
+            lastToolCubit: lastToolCubit,
             clipBloc: clipBloc,
             timelineOverlayBloc: timelineOverlayBloc,
             tuneBloc: tuneBloc,
@@ -426,7 +418,7 @@ void main() {
     testWidgets('Align loop is disabled without clips', (tester) async {
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
         ),
@@ -470,7 +462,7 @@ void main() {
       );
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
         ),
@@ -489,48 +481,12 @@ void main() {
       );
     });
 
-    testWidgets('hides the marker action for a stop-motion composition', (
-      tester,
-    ) async {
-      when(() => clipBloc.state).thenReturn(
-        ClipEditorState(
-          clips: [
-            DivineVideoClip(
-              id: 'sm1',
-              stopMotionFrames: const [
-                StopMotionClipFrame(
-                  path: '/frames/f0.jpg',
-                  duration: Duration(milliseconds: 83),
-                ),
-              ],
-              duration: const Duration(milliseconds: 83),
-              recordedAt: DateTime(2024),
-              targetAspectRatio: model.AspectRatio.vertical,
-              originalAspectRatio: 9 / 16,
-            ),
-          ],
-        ),
-      );
-
-      await tester.pumpWidget(
-        _buildWidget(
-          mainBloc: mainBloc,
-          clipBloc: clipBloc,
-          timelineOverlayBloc: timelineOverlayBloc,
-        ),
-      );
-
-      expect(find.text(l10n.videoEditorMarkerLabel), findsNothing);
-      // The rest of the actions stay available.
-      expect(find.text(l10n.videoEditorCameraLabel), findsOneWidget);
-    });
-
     testWidgets('tap on Clips triggers onOpenClipsEditor', (tester) async {
       var openedClips = false;
 
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           onOpenClipsEditor: () => openedClips = true,
@@ -550,7 +506,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           onOpenMusicLibrary: () => openedMusic = true,
@@ -570,7 +526,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           onOpenVoiceOver: () => openedVoiceOver = true,
@@ -590,7 +546,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           onOpenCaptions: () => openedCaptions = true,
@@ -610,7 +566,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           onOpenEffects: () => openedEffects = true,
@@ -630,7 +586,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           onAddStickers: () => addedStickers = true,
@@ -652,7 +608,7 @@ void main() {
 
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
           onAddAudioVisualizer: () => addedVisualizer = true,
@@ -675,7 +631,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         _buildWidget(
-          mainBloc: mainBloc,
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
         ),
@@ -684,50 +640,27 @@ void main() {
       expect(find.text(l10n.videoEditorAudioVisualizerLabel), findsNothing);
     });
 
-    testWidgets('tap on Marker enters marker mode', (tester) async {
-      when(
-        () => clipBloc.state,
-      ).thenReturn(const _FakeClipEditorState(Duration(seconds: 5)));
-
+    testWidgets('remembers the picked tool for the dock', (tester) async {
       await tester.pumpWidget(
-        _buildWidget(
-          mainBloc: mainBloc,
+        _buildShowHost(
+          lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
+          tuneBloc: tuneBloc,
+          drawBloc: drawBloc,
         ),
       );
+      await tester.tap(find.byKey(const Key('open-sheet')));
+      await tester.pumpAndSettle();
 
       await tester.tap(
-        find.bySemanticsLabel(l10n.videoEditorAddTimelineMarkerSemanticLabel),
+        find.bySemanticsLabel(l10n.videoEditorOpenStickerSemanticLabel),
       );
       await tester.pumpAndSettle();
 
       verify(
-        () => mainBloc.add(
-          const VideoEditorMarkerModeChanged(isActive: true),
-        ),
+        () => lastToolCubit.toolPicked(VideoEditorTool.stickers),
       ).called(1);
-    });
-
-    testWidgets('tap on Marker does nothing when there is no duration', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _buildWidget(
-          mainBloc: mainBloc,
-          clipBloc: clipBloc,
-          timelineOverlayBloc: timelineOverlayBloc,
-        ),
-      );
-
-      await tester.tap(
-        find.bySemanticsLabel(l10n.videoEditorAddTimelineMarkerSemanticLabel),
-      );
-      await tester.pumpAndSettle();
-
-      verifyNever(
-        () => mainBloc.add(any(that: isA<VideoEditorMarkerModeChanged>())),
-      );
     });
 
     // Regression: the sheet opens on a separate route, so `show` must
@@ -739,7 +672,7 @@ void main() {
       (tester) async {
         await tester.pumpWidget(
           _buildShowHost(
-            mainBloc: mainBloc,
+            lastToolCubit: lastToolCubit,
             clipBloc: clipBloc,
             timelineOverlayBloc: timelineOverlayBloc,
             tuneBloc: tuneBloc,
@@ -771,7 +704,7 @@ void main() {
         final editor = _MockProImageEditorState();
         await tester.pumpWidget(
           _buildShowHost(
-            mainBloc: mainBloc,
+            lastToolCubit: lastToolCubit,
             clipBloc: clipBloc,
             timelineOverlayBloc: timelineOverlayBloc,
             tuneBloc: tuneBloc,
@@ -799,7 +732,7 @@ void main() {
       (tester) async {
         await tester.pumpWidget(
           _buildShowHost(
-            mainBloc: mainBloc,
+            lastToolCubit: lastToolCubit,
             clipBloc: clipBloc,
             timelineOverlayBloc: timelineOverlayBloc,
             tuneBloc: tuneBloc,
@@ -872,7 +805,7 @@ VideoEditorScope _scope({
 /// [VideoEditorMainActionsSheet.show], so the sheet's own `MultiBlocProvider`
 /// (not the host's) is what resolves the blocs each action reads.
 Widget _buildShowHost({
-  required _MockVideoEditorMainBloc mainBloc,
+  required _MockLastEditorToolCubit lastToolCubit,
   required _MockClipEditorBloc clipBloc,
   required _MockTimelineOverlayBloc timelineOverlayBloc,
   required _MockVideoEditorTuneBloc tuneBloc,
@@ -885,7 +818,7 @@ Widget _buildShowHost({
   locale: locale,
   child: MultiBlocProvider(
     providers: [
-      BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
+      BlocProvider<LastEditorToolCubit>.value(value: lastToolCubit),
       BlocProvider<ClipEditorBloc>.value(value: clipBloc),
       BlocProvider<TimelineOverlayBloc>.value(value: timelineOverlayBloc),
       BlocProvider<VideoEditorTuneBloc>.value(value: tuneBloc),
@@ -926,7 +859,7 @@ class _SheetOpener extends StatelessWidget {
 /// reads its scope from the constructor, so no `VideoEditorScope` ancestor is
 /// needed here (unlike [_buildShowHost], where `show` reads it via context).
 Widget _buildWidget({
-  required _MockVideoEditorMainBloc mainBloc,
+  required _MockLastEditorToolCubit lastToolCubit,
   required _MockClipEditorBloc clipBloc,
   required _MockTimelineOverlayBloc timelineOverlayBloc,
   VoidCallback? onOpenClipsEditor,
@@ -941,7 +874,7 @@ Widget _buildWidget({
 }) => _app(
   child: MultiBlocProvider(
     providers: [
-      BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
+      BlocProvider<LastEditorToolCubit>.value(value: lastToolCubit),
       BlocProvider<ClipEditorBloc>.value(value: clipBloc),
       BlocProvider<TimelineOverlayBloc>.value(value: timelineOverlayBloc),
     ],

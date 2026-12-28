@@ -135,6 +135,7 @@ class DraftUploadMaterializer {
           // loudness ceiling too (#10252).
           maxLoudness: VideoEditorConstants.maxExportLoudness,
         ),
+        purpose: .joinForUpload,
       );
       Log.info(
         '✅ Video merge completed: $mergedPath',

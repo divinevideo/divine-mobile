@@ -75,6 +75,7 @@ class VideoEditorTransformService {
           shouldOptimizeForNetworkUse: true,
           transform: transform,
         ),
+        purpose: .transform,
       );
     } catch (e) {
       if (outputFile.existsSync()) {
