@@ -9852,55 +9852,74 @@ void main() {
         },
       );
 
-      test(
-        'throws BadgeReadIncompleteException when cached deletions saturate a '
-        'single timestamp second',
-        () async {
-          nostrClient.saved = [
-            for (var i = 0; i < 500; i++)
-              _event(
-                id: _eventId(5200 + i),
-                pubkey: _pubkey(1),
-                kind: EventKind.eventDeletion,
-                createdAt: 2000,
-                tags: [
-                  ['e', _eventId(3833)],
+      for (final scenario in [
+        (
+          name: 'the same second repeats without new IDs',
+          rows: 500,
+          timestamp: (int _) => 2000,
+        ),
+        (
+          // The first page contains 499 of the 500 events at the boundary.
+          // The next adds an ID but cannot move the time cursor.
+          name: 'a full second overlaps a newer deletion',
+          rows: 501,
+          timestamp: (int i) => i == 0 ? 2001 : 2000,
+        ),
+        (
+          name: 'twenty full pages leave history unverified',
+          rows: 10000,
+          timestamp: (int i) => 20000 - i,
+        ),
+      ]) {
+        test(
+          'refuses to revoke when ${scenario.name}',
+          () async {
+            nostrClient.saved = [
+              for (var i = 0; i < scenario.rows; i++)
+                _event(
+                  id: _eventId(5200 + i),
+                  pubkey: _pubkey(1),
+                  kind: EventKind.eventDeletion,
+                  createdAt: scenario.timestamp(i),
+                  tags: [
+                    ['e', _eventId(3833)],
+                  ],
+                ),
+            ];
+            _stubPagedReads(nostrClient, (invocation) async {
+              final filter = invocation.positionalArguments.single as Filter;
+              if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
+                return const PagedQueryResult(
+                  events: [],
+                  isComplete: true,
+                  pages: 1,
+                );
+              }
+              return PagedQueryResult(
+                events: [
+                  _awardEvent(
+                    id: _eventId(3833),
+                    issuerPubkey: _pubkey(1),
+                    definitionCoordinate: coordinate.value,
+                    recipients: [_pubkey(2)],
+                  ),
                 ],
-              ),
-          ];
-          _stubPagedReads(nostrClient, (invocation) async {
-            final filter = invocation.positionalArguments.single as Filter;
-            if (filter.kinds?.contains(EventKind.eventDeletion) == true) {
-              return const PagedQueryResult(
-                events: [],
                 isComplete: true,
                 pages: 1,
               );
-            }
-            return PagedQueryResult(
-              events: [
-                _awardEvent(
-                  id: _eventId(3833),
-                  issuerPubkey: _pubkey(1),
-                  definitionCoordinate: coordinate.value,
-                  recipients: [_pubkey(2)],
-                ),
-              ],
-              isComplete: true,
-              pages: 1,
-            );
-          });
+            });
 
-          await expectLater(
-            repository.revokeAward(
-              coordinate: coordinate,
-              recipientPubkey: _pubkey(2),
-            ),
-            throwsA(isA<BadgeReadIncompleteException>()),
-          );
-          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
-        },
-      );
+            await expectLater(
+              repository.revokeAward(
+                coordinate: coordinate,
+                recipientPubkey: _pubkey(2),
+              ),
+              throwsA(isA<BadgeReadIncompleteException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+      }
 
       test(
         'ignores a non-deletion issuer event referencing an award with an e tag',
