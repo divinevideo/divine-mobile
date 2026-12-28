@@ -37,6 +37,7 @@ void main() {
       Future<List<VideoEvent>> Function()? load,
       List<VideoEvent>? queue,
       bool fallback = false,
+      bool protectStarters = true,
     }) async {
       final videos = queue ?? classics;
       session = ClassicFeedSession(
@@ -47,7 +48,7 @@ void main() {
         ),
         canPersonalize: () => allowed,
         filter: (items) => items.where((v) => !blocked.contains(v.id)).toList(),
-        isProtectedPrefix: (v) => v.isVerifiedArchive,
+        isProtectedPrefix: (v) => protectStarters && v.isVerifiedArchive,
         highlights: ClassicFeedHighlights(
           warmupViews: () => watched,
           load: () async {
@@ -230,5 +231,56 @@ void main() {
       await session.settled;
       expect(session.state.videos[session.state.currentIndex], originals.first);
     });
+
+    test(
+      'retains the pick when adaptation replaces the general tail',
+      () async {
+        await open(protectStarters: false);
+        await advance(10);
+        expect(session.state.videos[12], originals.first);
+        session.recordInteraction(
+          ClassicFeedInteraction(
+            videoId: classics[10].id,
+            signal: ClassicFeedSignal.positive,
+          ),
+        );
+        await session.settled;
+        expect(session.state.videos.take(12), classics.take(12));
+        expect(session.state.videos[12], originals.first);
+        expect(picks(), hasLength(1));
+      },
+    );
+
+    test(
+      'replays favor a shared sound and less excludes the last pick',
+      () async {
+        final queue = [...classics];
+        queue[0] = queue[0].copyWith(audioEventId: _id(700));
+        queue[1] = queue[1].copyWith(hashtags: ['music']);
+        queue[2] = queue[2].copyWith(hashtags: ['art']);
+        final shared = originals[2].copyWith(audioEventId: _id(700));
+        final completed = originals[1].copyWith(hashtags: ['music']);
+        await open(
+          queue: queue,
+          load: () async => [
+            originals.first.copyWith(hashtags: ['art']),
+            completed,
+            shared,
+          ],
+        );
+        await advance(3);
+        for (final (i, signal) in [
+          ClassicFeedSignal.replay,
+          ClassicFeedSignal.completed,
+          ClassicFeedSignal.less,
+        ].indexed) {
+          session.recordInteraction(
+            ClassicFeedInteraction(videoId: queue[i].id, signal: signal),
+          );
+        }
+        await advance(28);
+        expect(picks(), [shared, completed]);
+      },
+    );
   });
 }
