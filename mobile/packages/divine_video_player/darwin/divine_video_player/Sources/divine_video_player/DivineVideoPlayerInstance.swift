@@ -336,6 +336,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private var errorMessage: String?
     private var errorCode: String?
     private var firstFrameRendered: Bool = false
+    private var sourceEpoch = 0
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
     /// While paused after an exact seek or composition swap, AVPlayer can settle
@@ -611,6 +612,15 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             return
         }
 
+        let incomingEpoch = (args["sourceEpoch"] as? NSNumber)?.intValue ?? sourceEpoch
+        if incomingEpoch != sourceEpoch {
+            // Retire the old item before the asynchronous composition build.
+            clearMedia()
+            textureOutput?.resetForReuse()
+            videoWidth = 0
+            videoHeight = 0
+            sourceEpoch = incomingEpoch
+        }
         invalidatePendingSeek()
         playsWhenLeavingEnd = false
         resumesSeekOnForeground = false
@@ -1787,6 +1797,13 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     // MARK: - Stop
 
     private func handleStop(result: @escaping FlutterResult) {
+        clearMedia()
+        sendStateUpdate()
+        result(nil)
+    }
+
+    /// Retire the clip while keeping the player, texture and channels alive.
+    private func clearMedia() {
         setClipsGeneration += 1
         playbackLifecycle.forgetResume()
         resumesSeekOnForeground = false
@@ -1819,8 +1836,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         errorMessage = nil  // clear stale error so sendStateUpdate never emits
                             // status="error" after media has been released.
         errorCode = nil
-        sendStateUpdate()
-        result(nil)
     }
 
     // MARK: - Audio overlay tracks
@@ -2773,6 +2788,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             "volume": volume,
             "playbackSpeed": speed,
             "isFirstFrameRendered": firstFrameRendered,
+            "sourceEpoch": sourceEpoch,
             "videoWidth": videoWidth,
             "videoHeight": videoHeight,
         ]
@@ -2883,7 +2899,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func updateVideoSize(from item: AVPlayerItem) {
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            // A reset can replace the item before this main-actor task runs.
+            guard let self, item === self.player?.currentItem else { return }
             let size = item.presentationSize
             guard size.isPositive else { return }
             self.videoWidth = Int(abs(size.width))

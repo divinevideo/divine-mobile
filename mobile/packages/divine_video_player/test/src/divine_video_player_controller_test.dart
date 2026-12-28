@@ -858,6 +858,139 @@ void main() {
       });
 
       test(
+        'reuse retires the old frame wait before a new clip renders',
+        () async {
+          await controller.setSource(const VideoClip.file('/first.mp4'));
+          final outgoing = controller.firstFrameRendered;
+          await controller.prepareForReuse();
+          await controller.setSource(const VideoClip.file('/second.mp4'));
+          final incoming = controller.firstFrameRendered;
+          expect(incoming, isNot(same(outgoing)));
+          expect(await outgoing, isFalse);
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                'divine_video_player/player_${controller.playerId}/events',
+                const StandardMethodCodec().encodeSuccessEnvelope({
+                  'status': 'ready',
+                  'isFirstFrameRendered': true,
+                  'sourceEpoch': 1,
+                }),
+                (_) {},
+              );
+          expect(await incoming, isTrue);
+        },
+      );
+
+      test(
+        'prepareForReuse resets state and drops stale source events',
+        () async {
+          const codec = StandardMethodCodec();
+          final eventChannelName =
+              'divine_video_player/player_${controller.playerId}/events';
+
+          // Simulate a previously rendered frame at epoch 0.
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                eventChannelName,
+                codec.encodeSuccessEnvelope(<Object?, Object?>{
+                  'status': 'playing',
+                  'videoWidth': 720,
+                  'videoHeight': 1280,
+                  'isFirstFrameRendered': true,
+                  'sourceEpoch': 0,
+                }),
+                (_) {},
+              );
+          expect(controller.state.isFirstFrameRendered, isTrue);
+          expect(controller.state.videoHeight, equals(1280));
+
+          await controller.prepareForReuse();
+
+          expect(controller.state.isFirstFrameRendered, isFalse);
+          expect(controller.state.videoWidth, equals(0));
+          expect(controller.state.videoHeight, equals(0));
+          expect(controller.state.status, equals(PlaybackStatus.idle));
+
+          // A late event from epoch 0 must be ignored after prepareForReuse.
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                eventChannelName,
+                codec.encodeSuccessEnvelope(<Object?, Object?>{
+                  'status': 'playing',
+                  'videoWidth': 720,
+                  'videoHeight': 1280,
+                  'isFirstFrameRendered': true,
+                  'sourceEpoch': 0,
+                }),
+                (_) {},
+              );
+          expect(controller.state.isFirstFrameRendered, isFalse);
+
+          // Next setSource carries the bumped sourceEpoch (1), and epoch 1
+          // events update state and complete firstFrameRendered normally.
+          await controller.setSource(
+            const VideoClip(uri: 'https://example.com/next.mp4'),
+          );
+          expect(playerCalls.last.method, equals('setClips'));
+          expect(playerCalls.last.arguments, containsPair('sourceEpoch', 1));
+
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                eventChannelName,
+                codec.encodeSuccessEnvelope(<Object?, Object?>{
+                  'status': 'ready',
+                  'videoWidth': 720,
+                  'videoHeight': 1280,
+                  'isFirstFrameRendered': true,
+                  'sourceEpoch': 1,
+                }),
+                (_) {},
+              );
+          expect(controller.state.isFirstFrameRendered, isTrue);
+          expect(await controller.firstFrameRendered, isTrue);
+        },
+      );
+
+      test(
+        'reuse cancels a pending play while a sibling is pausing',
+        () async {
+          final sibling = DivineVideoPlayerController();
+          addTearDown(sibling.dispose);
+          await sibling.initialize();
+          final pauseReceived = Completer<void>();
+          final pauseGate = Completer<void>();
+          final channel = MethodChannel(
+            'divine_video_player/player_${sibling.playerId}',
+          );
+          final messenger =
+              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                ..setMockMethodCallHandler(channel, (call) async {
+                  if (call.method == 'pause') {
+                    pauseReceived.complete();
+                    await pauseGate.future;
+                  }
+                  return null;
+                });
+          addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+          final play = controller.play();
+          await pauseReceived.future;
+          await controller.prepareForReuse();
+          await controller.setSource(const VideoClip.file('/next.mp4'));
+          pauseGate.complete();
+          await play;
+          expect(playerCalls.where((call) => call.method == 'play'), isEmpty);
+        },
+      );
+
+      test(
         'prepareForReuse resets frame state and firstFrameRendered without '
         'calling stop',
         () async {

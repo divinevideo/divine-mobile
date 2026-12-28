@@ -36,6 +36,38 @@ void main() {
 
   group(DiskPrefetcher, () {
     group('run', () {
+      test('a cancelled final download cannot clear its replacement', () async {
+        final first = _ProgressOperation();
+        final replacement = _ProgressOperation();
+        final videos = [
+          _makeVideo('a', url: 'https://example.com/a.mp4'),
+          _makeVideo('b', url: 'https://example.com/b.mp4'),
+        ];
+        when(() => cache.getCachedFileSync(any())).thenReturn(null);
+        when(
+          () => cache.cacheFileCancellable(any(), key: 'a'),
+        ).thenReturn(first);
+        when(
+          () => cache.cacheFileCancellable(any(), key: 'b'),
+        ).thenReturn(replacement);
+
+        Future<void> download(int index) => prefetcher.run(
+          startIndex: index,
+          endIndex: index,
+          videos: videos,
+          resolveUrls: (video) => [video.videoUrl!],
+        );
+
+        final oldCycle = download(1);
+        prefetcher.cancelCycle();
+        final newCycle = download(0);
+        await oldCycle;
+        expect(prefetcher.activeIndex, 0);
+        prefetcher.cancelCycle();
+        expect(first.isCancelled, isTrue);
+        await newCycle;
+      });
+
       test('skips already-cached entries', () async {
         final mockFile = _MockFile();
         when(() => cache.getCachedFileSync('id1')).thenReturn(mockFile);
@@ -324,7 +356,7 @@ void main() {
 
           final run = slowPrefetcher.run(
             startIndex: 2,
-            endIndex: 2,
+            endIndex: 3,
             videos: videos,
             resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
           );
@@ -343,6 +375,7 @@ void main() {
 
           completer.complete(null);
           await run;
+          verifyNever(() => slowCache.cacheFileCancellable(any(), key: 'v3'));
           slowPrefetcher.dispose();
         },
       );

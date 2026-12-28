@@ -91,7 +91,7 @@ class DiskPrefetcher {
     cancelActive();
   }
 
-  /// Cancels the active download if it is fetching [index] (for example when
+  /// Stops the cycle if it is fetching [index] (for example when
   /// [index] enters the live player window and begins streaming directly), so
   /// the prefetcher never duplicates bytes the player is already downloading.
   void cancelIfDownloadingIndex(int index) {
@@ -99,7 +99,7 @@ class DiskPrefetcher {
       _log(
         'Prefetch cancelling index $index — claimed by live player window',
       );
-      cancelActive();
+      cancelCycle();
     }
   }
 
@@ -192,6 +192,8 @@ class DiskPrefetcher {
       await _downloadWithFallbacks(i, video.id, urls, generation);
     }
 
+    // A shorter replacement range may have ended the old loop.
+    if (_generation != generation) return;
     _log('Prefetch cycle #$generation finished');
     _active = null;
     _activeIndex = null;

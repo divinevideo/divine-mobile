@@ -413,6 +413,8 @@ class DivineVideoPlayerController {
   // A newer command can supersede Play while a sibling is still pausing,
   // even if the host never lost focus (e.g. a feed warning just arrived).
   int _playbackRevision = 0;
+  // A native event can still be in transit when the feed changes owners.
+  int _sourceEpoch = 0;
 
   /// Whether this player requires explicit foreground eligibility and does
   /// not auto-resume after the host loses focus, hides, or sleeps.
@@ -617,6 +619,7 @@ class DivineVideoPlayerController {
     try {
       await _methodChannel.invokeMethod<void>('setClips', {
         'clips': clips.map((c) => c.toMap()).toList(),
+        if (_sourceEpoch != 0) 'sourceEpoch': _sourceEpoch,
         if (startPosition != null && startPosition > Duration.zero)
           'startPositionMs': startPosition.inMilliseconds,
       });
@@ -682,9 +685,10 @@ class DivineVideoPlayerController {
     );
     if (exclusivePlayback) {
       final epoch = _hostPlaybackEpoch;
+      final sourceEpoch = _sourceEpoch;
       final revision = ++_playbackRevision;
       await _pauseOtherLiveControllers();
-      if (_disposed) return;
+      if (_disposed || sourceEpoch != _sourceEpoch) return;
       if (requiresExplicitPlayback &&
           (epoch != _hostPlaybackEpoch || revision != _playbackRevision)) {
         return;
@@ -744,8 +748,11 @@ class DivineVideoPlayerController {
     _ensureInitialized();
     _playbackRevision++;
     final wasPlaying = _state.isPlaying;
-    if (_linuxBackend is! DesktopVideoFrameReadiness &&
-        _firstFrameCompleter.isCompleted) {
+    _sourceEpoch++;
+    if (_linuxBackend is! DesktopVideoFrameReadiness) {
+      if (!_firstFrameCompleter.isCompleted) {
+        _firstFrameCompleter.complete(false);
+      }
       _firstFrameCompleter = Completer<bool>();
     }
     _state = DivineVideoPlayerState(
@@ -1102,6 +1109,8 @@ class DivineVideoPlayerController {
       }
       return;
     }
+    final eventEpoch = map['sourceEpoch'];
+    if (eventEpoch is int && eventEpoch != _sourceEpoch) return;
     final update = DivineVideoPlayerState.fromMap(map);
     // A listener that attaches later must never replay a completed lap.
     _state = update.didCompleteLoop ? update.copyWith() : update;

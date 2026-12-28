@@ -1206,6 +1206,41 @@ void main() {
   });
 
   group('activation optimization regressions', () {
+    testWidgets('a jump to a cold page stops the previous disk cycle', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedNetworkLink(bytesPerMs: 500);
+      final cache = _SimulatedMediaCache(
+        link: link,
+        fileBytes: 1500 * 1024,
+        rttMs: 60,
+        preCachedIds: {'vid_0', 'vid_1'},
+      );
+      final harness = _BenchmarkHarness(tester, link: link)..install();
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: InfiniteVideoFeed(
+            key: key,
+            videos: _makeVideos(6),
+            cache: cache,
+          ),
+        ),
+      );
+      await _advanceSimulation(tester, link, harness, 500);
+      final beforeJump = link.prefetchBytesDownloaded;
+      expect(beforeJump, greaterThan(0));
+      key.currentState!.debugActivatePage(3);
+      await _advanceSimulation(tester, link, harness, 300);
+      expect(link.playerBytesDownloaded, greaterThan(0));
+      expect(link.prefetchBytesDownloaded, beforeJump);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _advanceSimulation(tester, link, harness, 50);
+    });
+
     testWidgets('abandoned unrendered network load is disposed immediately '
         'on swipe', (tester) async {
       DivineVideoPlayerController.resetIdCounterForTesting();

@@ -500,7 +500,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   // Last volume applied to each live/recycled controller so unchanged volume
   // does not incur an extra platform-channel round-trip on reuse.
-  final _appliedVolumeByController = <DivineVideoPlayerController, double>{};
+  final _appliedVolumeByController = Expando<double>();
 
   // Rapid-swipe detection: consecutive quick swipes defer speculative network
   // preloads (next network stream & disk prefetch) until the viewer settles,
@@ -670,6 +670,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // Per-index generation token used by _initController to cancel stale
   // async work when ownership changes while awaits are in flight.
   final _controllerInitGenerations = <int, int>{};
+  int _nextInitGeneration = 0;
 
   // Pending automatic-retry timers and per-index attempt counters for the
   // active errored video. Only the visible index is auto-retried; the
@@ -1066,7 +1067,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // the changed tail first lets _onIndexChanged re-init any stale controller
     // that falls inside the live window; out-of-window ones it disposes itself.
     if (commonPrefix > _currentIndex) {
-      _prefetcher.cancelActive();
+      if (commonPrefix < oldWidget.videos.length) {
+        // The old cycle still holds the previous list until the new window
+        // finishes preparing. Cancelling only its current download would
+        // let it advance into the removed tail.
+        _prefetcher.cancelCycle();
+      }
       _clearChangedTailPlaybackState(oldWidget, widget, commonPrefix);
       _controllers.keys
           .where((index) => index >= commonPrefix)
@@ -1240,7 +1246,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
     _controllers.clear();
     _sourceReadyIndices.clear();
-    _appliedVolumeByController.clear();
     _controllerInitGenerations.clear();
     _selectedBunnyPaths.clear();
     super.dispose();
@@ -1387,10 +1392,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   void _fullyReleaseWhileInactive() {
     if (_controllers.isEmpty && _needsReinitOnActivate) return;
     _log('Releasing all players while inactive (codec-heavy surface open)');
-    // Stop the whole prefetch cycle, not just the active download
-    // (_teardownAllControllers only cancels the active op), so a backgrounded
-    // feed downloads nothing while the codec-heavy surface is open.
-    _prefetcher.cancelCycle();
     _teardownAllControllers();
     _needsReinitOnActivate = true;
     _rebuild();
@@ -1434,6 +1435,16 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   void _resumeCurrentPlaybackIfReady({bool explicitPlay = false}) {
     final controller = _controllers[_currentIndex];
     if (controller == null || !controller.isInitialized) return;
+    if (!_sourceReadyIndices.contains(_currentIndex)) {
+      // Preserve a viewer's Play while the source is still opening. The
+      // initializer rechecks the gate and foreground before starting.
+      if (explicitPlay &&
+          widget.isHostForeground &&
+          _canAutoPlayGateAllows(_currentIndex)) {
+        _awaitingExplicitResume = false;
+      }
+      return;
+    }
     unawaited(
       _activateCurrentController(
         controller,
@@ -1512,7 +1523,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     // Unlike ownsInit()/ownsRetry(), `mounted` is intentionally omitted:
     // dispose() clears [_controllers] before super.dispose(), so the identity
     // check already fails after unmount.
+    final generation = _controllerInitGenerations[index];
     bool stillOwnsController() =>
+        _controllerInitGenerations[index] == generation &&
         _isActive &&
         index == _currentIndex &&
         identical(_controllers[index], controller);
@@ -1825,7 +1838,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         keepNeighbours &&
         nextTarget != null &&
         !_controllers.containsKey(nextTarget) &&
-        !_restoreTerminalErrorAt(nextTarget) &&
+        !_hasTerminalError(nextTarget) &&
         (!_isInRapidSwipeBurst || nextTargetCachedInBurst);
     final canRecycleImmediately =
         needsControllerForCurrent || needsControllerForNext;
@@ -2042,7 +2055,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _cancelRapidSwipeSettleTimer();
     _rapidSwipeStreak = 0;
     _lastAbandonedNetworkIndex = null;
-    _prefetcher.cancelActive();
+    _prefetcher.cancelCycle();
     _playerWindowGeneration++;
 
     _watchdog.disposeAll();
@@ -2075,11 +2088,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _networkSubscriptions.clear();
 
     for (final controller in _controllers.values) {
-      _appliedVolumeByController.remove(controller);
       unawaited(controller.dispose());
     }
     _controllers.clear();
-    _appliedVolumeByController.clear();
     _controllerInitGenerations.clear();
     _selectedBunnyPaths.clear();
   }
@@ -2134,7 +2145,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       unawaited(controller.prepareForReuse().catchError((Object _) {}));
       recycled = controller;
     } else if (controller != null) {
-      _appliedVolumeByController.remove(controller);
       unawaited(controller.dispose());
     }
     _rebuildPage(index);
@@ -2155,7 +2165,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     final video = widget.videos[index];
 
-    final initGeneration = (_controllerInitGenerations[index] ?? 0) + 1;
+    final initGeneration = ++_nextInitGeneration;
     _controllerInitGenerations[index] = initGeneration;
 
     var playbackSources = _playbackSources(video, index: index);
@@ -2205,11 +2215,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       // production, but not reproducible in package widget tests without
       // microsecond-precise control over native platform-channel timing.
       _log('Abort stale init at index $index (${video.id}) during $step');
-      if (identical(_controllers[index], controller)) {
-        _controllers.remove(index);
+      // A swipe can hand the controller straight to another slot while
+      // the previous owner is still awaiting play.
+      if (!_controllers.containsValue(controller)) {
+        unawaited(controller.dispose());
       }
-      _appliedVolumeByController.remove(controller);
-      unawaited(controller.dispose());
       return false;
       // coverage:ignore-end
     }
@@ -2321,6 +2331,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
             );
           }
         } on Object catch (cacheError, cacheStackTrace) {
+          if (!guardInitOwnership('cache error')) return false;
           // The cached file is unreadable at init time — evict it from the
           // cache so future loads don't replay the corrupt bytes, then
           // fall through to the network path.
@@ -2403,7 +2414,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           );
         }
       }
-      _sourceReadyIndices.add(index);
       _firstFrameTimerFor(index)?.markSourceReady();
 
       if (_appliedVolumeByController[controller] != _volume) {
@@ -2412,6 +2422,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         _appliedVolumeByController[controller] = targetVolume;
         if (!guardInitOwnership('setVolume')) return false;
       }
+      _sourceReadyIndices.add(index);
 
       if (index == _currentIndex && _isActive) {
         _log('Playing index $index (${video.id})');
@@ -2459,6 +2470,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         errorCode: nativePlayerErrorCodeFromError(e),
         errorMessage: e.toString(),
       );
+      _sourceReadyIndices.remove(index);
       unawaited(_controllers.remove(index)?.dispose());
       if (_isTerminalPlaybackFailure(e) ||
           _canaryStopsFallback(
@@ -2566,7 +2578,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _subscriptions.unsubscribe(index);
     final removed = _controllers.remove(index);
     if (removed != null) {
-      _appliedVolumeByController.remove(removed);
       unawaited(removed.dispose());
     }
     _rebuildPage(index);
