@@ -128,7 +128,12 @@ class VideoEditorMainBloc
     VideoEditorPlayerReady event,
     Emitter<VideoEditorMainState> emit,
   ) {
-    emit(state.copyWith(isPlayerReady: event.isReady));
+    emit(
+      state.copyWith(
+        isPlayerReady: event.isReady,
+        hasPlayerLoadFailed: event.hasLoadFailed,
+      ),
+    );
   }
 
   void _onExternalPauseRequested(

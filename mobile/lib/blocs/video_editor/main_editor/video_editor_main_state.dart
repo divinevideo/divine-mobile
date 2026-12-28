@@ -25,6 +25,7 @@ class VideoEditorMainState extends Equatable {
     this.isLayerOverRemoveArea = false,
     this.isPlaying = false,
     this.isPlayerReady = false,
+    this.hasPlayerLoadFailed = false,
     this.isExternalPauseRequested = false,
     this.playbackRestartCounter = 0,
     this.playbackToggleCounter = 0,
@@ -75,6 +76,9 @@ class VideoEditorMainState extends Equatable {
 
   /// Whether the video player is ready for playback.
   final bool isPlayerReady;
+
+  /// Whether the video player could not load its clips. Play loads them again.
+  final bool hasPlayerLoadFailed;
 
   /// Whether an external component has requested playback pause.
   final bool isExternalPauseRequested;
@@ -231,6 +235,7 @@ class VideoEditorMainState extends Equatable {
     bool? isVolumeEditMode,
     bool? isPlaying,
     bool? isPlayerReady,
+    bool? hasPlayerLoadFailed,
     bool? isExternalPauseRequested,
     int? playbackRestartCounter,
     int? playbackToggleCounter,
@@ -270,6 +275,7 @@ class VideoEditorMainState extends Equatable {
           isLayerOverRemoveArea ?? this.isLayerOverRemoveArea,
       isPlaying: isPlaying ?? this.isPlaying,
       isPlayerReady: isPlayerReady ?? this.isPlayerReady,
+      hasPlayerLoadFailed: hasPlayerLoadFailed ?? this.hasPlayerLoadFailed,
       isExternalPauseRequested:
           isExternalPauseRequested ?? this.isExternalPauseRequested,
       playbackRestartCounter:
@@ -318,6 +324,7 @@ class VideoEditorMainState extends Equatable {
     isLayerOverRemoveArea,
     isPlaying,
     isPlayerReady,
+    hasPlayerLoadFailed,
     isExternalPauseRequested,
     playbackRestartCounter,
     playbackToggleCounter,
