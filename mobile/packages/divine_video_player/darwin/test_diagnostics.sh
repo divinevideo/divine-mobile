@@ -6,7 +6,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCES="$SCRIPT_DIR/divine_video_player/Sources/divine_video_player"
 DIAGNOSTICS_DIR="$(mktemp -d)"
-trap 'rm -f "$DIAGNOSTICS_DIR/playback_network_tests" "$DIAGNOSTICS_DIR/http_playback_error_tests" "$DIAGNOSTICS_DIR/tests" "$DIAGNOSTICS_DIR/loop_pcm_tests" "$DIAGNOSTICS_DIR/audio_overlay_fade_tests" "$DIAGNOSTICS_DIR/audio_overlay_entry_tests" "$DIAGNOSTICS_DIR/audio_overlay_seek_lead_tests" "$DIAGNOSTICS_DIR/audio_equalizer_tests" "$DIAGNOSTICS_DIR/equalized_audio_file_tests" "$DIAGNOSTICS_DIR/video_frame_effects_tests" "$DIAGNOSTICS_DIR/clip_audio_loop_tests" "$DIAGNOSTICS_DIR/shown_frame_tests" "$DIAGNOSTICS_DIR/reported_playback_status_tests" "$DIAGNOSTICS_DIR/frozen_picture_tests" "$DIAGNOSTICS_DIR/data_wait_tests" "$DIAGNOSTICS_DIR/paused_frame_pull_tests" "$DIAGNOSTICS_DIR/paused_frame_redelivery_tests" "$DIAGNOSTICS_DIR/player_buffer_tests" "$DIAGNOSTICS_DIR/texture_lifecycle_tests" "$DIAGNOSTICS_DIR/composition_audio_tracks_tests" "$DIAGNOSTICS_DIR/playback_lifecycle_tests"; rmdir "$DIAGNOSTICS_DIR"' EXIT
+trap 'rm -f "$DIAGNOSTICS_DIR/playback_network_tests" "$DIAGNOSTICS_DIR/http_playback_error_tests" "$DIAGNOSTICS_DIR/tests" "$DIAGNOSTICS_DIR/loop_pcm_tests" "$DIAGNOSTICS_DIR/audio_overlay_fade_tests" "$DIAGNOSTICS_DIR/audio_overlay_entry_tests" "$DIAGNOSTICS_DIR/audio_overlay_seek_lead_tests" "$DIAGNOSTICS_DIR/audio_equalizer_tests" "$DIAGNOSTICS_DIR/equalized_audio_file_tests" "$DIAGNOSTICS_DIR/video_frame_effects_tests" "$DIAGNOSTICS_DIR/clip_audio_loop_tests" "$DIAGNOSTICS_DIR/shown_frame_tests" "$DIAGNOSTICS_DIR/reported_playback_status_tests" "$DIAGNOSTICS_DIR/frozen_picture_tests" "$DIAGNOSTICS_DIR/data_wait_tests" "$DIAGNOSTICS_DIR/paused_frame_pull_tests" "$DIAGNOSTICS_DIR/paused_frame_redelivery_tests" "$DIAGNOSTICS_DIR/player_buffer_tests" "$DIAGNOSTICS_DIR/texture_lifecycle_tests" "$DIAGNOSTICS_DIR/player_startup_tests" "$DIAGNOSTICS_DIR/composition_audio_tracks_tests" "$DIAGNOSTICS_DIR/playback_lifecycle_tests"; rmdir "$DIAGNOSTICS_DIR"' EXIT
 
 xcrun swiftc -parse-as-library "$SOURCES/PlaybackLifecycle.swift" \
   "$SCRIPT_DIR/Tests/PlaybackLifecycleTests.swift" \
@@ -126,6 +126,11 @@ xcrun swiftc -target "$(uname -m)-apple-macos13.0" \
   "$SOURCES"/*.swift "$SCRIPT_DIR/Tests/VideoTextureLifecycleTests.swift" \
   -o "$DIAGNOSTICS_DIR/texture_lifecycle_tests"
 "$DIAGNOSTICS_DIR/texture_lifecycle_tests"
+xcrun swiftc -target "$(uname -m)-apple-macos13.0" \
+  -F "$MAC_FRAMEWORKS" -framework FlutterMacOS -Xlinker -rpath -Xlinker "$MAC_FRAMEWORKS" \
+  "$SOURCES"/*.swift "$SCRIPT_DIR/Tests/PlayerStartupTests.swift" \
+  -o "$DIAGNOSTICS_DIR/player_startup_tests"
+"$DIAGNOSTICS_DIR/player_startup_tests"
 xcrun --sdk iphonesimulator swiftc -typecheck \
   -target arm64-apple-ios16.0-simulator \
   -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \

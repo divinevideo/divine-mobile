@@ -3,7 +3,37 @@
 
 part of '../curated_list_service.dart';
 
+final _scopedListIdPattern = RegExp('^[0-9a-fA-F]{64}:');
+
 extension _CuratedListDraftRecovery on CuratedListService {
+  /// Resolves the canonical per-list operation lane key so mutations on an
+  /// owned or unpublished local list share one lane with relay sync merges.
+  String _operationLaneId(String listId, {required String? owner}) {
+    if (listId == CuratedListService._createListOperationId) return listId;
+    final existing = getListById(listId);
+    if (existing != null) {
+      if (existing.pubkey == null &&
+          owner != null &&
+          !isSubscribedToList(existing.id)) {
+        return '$owner:${existing.id}';
+      }
+      return existing.authorScopedId;
+    }
+    if (owner != null && !listId.startsWith('$owner:')) {
+      if (listId.startsWith(':')) {
+        final dTag = listId.substring(1);
+        if (dTag.isNotEmpty && !isSubscribedToList(dTag)) {
+          return '$owner:$dTag';
+        }
+        return listId;
+      }
+      if (!_scopedListIdPattern.hasMatch(listId)) {
+        return '$owner:$listId';
+      }
+    }
+    return listId;
+  }
+
   Future<T> _serializeListOperation<T>(
     String listId,
     Future<T> Function() operation, {
@@ -12,17 +42,37 @@ extension _CuratedListDraftRecovery on CuratedListService {
     bool allowOfflineDraft = false,
     bool allowSeries = true,
     bool readUncachedOwnedList = false,
+  }) => _serializeListOperationWithLane<T>(
+    listId,
+    (_) => operation(),
+    cancelled: cancelled,
+    recovering: recovering,
+    allowOfflineDraft: allowOfflineDraft,
+    allowSeries: allowSeries,
+    readUncachedOwnedList: readUncachedOwnedList,
+  );
+
+  Future<T> _serializeListOperationWithLane<T>(
+    String listId,
+    Future<T> Function(String laneId) operation, {
+    T? cancelled,
+    bool recovering = false,
+    bool allowOfflineDraft = false,
+    bool allowSeries = true,
+    bool readUncachedOwnedList = false,
   }) {
     if (!isReadyForMutations) return Future.value(cancelled as T);
     final owner = _relayGateway.currentAuthenticatedPubkey();
+    final laneId = _operationLaneId(listId, owner: owner);
     return _afterDraftRestoration(
       owner,
       () => _sessionLease.runListOperation(
-        getListById(listId)?.authorScopedId ?? listId,
+        laneId,
         () async {
           if (!await _reconcileListBeforeMutation(
             listId,
             owner,
+            activeLaneId: laneId,
             recovering: recovering,
             allowOfflineDraft: allowOfflineDraft,
             readUncachedOwnedList: readUncachedOwnedList,
@@ -38,7 +88,8 @@ extension _CuratedListDraftRecovery on CuratedListService {
               );
               return cancelled;
             }
-            return await operation();
+            _supersededAcceptedPublications.remove(laneId);
+            return await operation(laneId);
           } finally {
             _offlineListOperations.remove(listId);
           }
@@ -140,7 +191,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
   /// Saves [updatedList] and, while signed in, publishes it. True means it was
   /// sent, or with [confirmed] that a relay accepted it; signed out, only that
   /// it was saved. Signed in, an offline draft is saved but not sent, and
-  /// returns false. An edit no relay took stays queued for the next sync; with
+  /// returns false. A blocked draft waits for explicit recovery. With
   /// [queueUnsent] false it is saved only once a relay accepted it, so a
   /// failure or a closed app leaves nothing to replay. Editors that can
   /// discard the failed edit use [rollbackOnStorageError] to keep an
@@ -150,6 +201,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     bool confirmed = false,
     bool queueUnsent = true,
     bool rollbackOnStorageError = false,
+    void Function({required bool blocked})? onPublicationRejected,
   }) async {
     final listIndex = _lists.indexWhere(
       (list) => list.authorScopedId == updatedList.authorScopedId,
@@ -244,6 +296,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
         !await _publishListToNostr(
           ownedUpdate.copyWith(localEditDraft: draft),
           confirmed: confirmed,
+          onPublicationRejected: onPublicationRejected,
         )) {
       final currentIndex = _lists.indexWhere(
         (list) => list.authorScopedId == ownedUpdate.authorScopedId,
@@ -276,6 +329,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     return _sessionLease.runListOperation<bool>(
       original.authorScopedId,
       () async {
+        _supersededAcceptedPublications.remove(original.authorScopedId);
         final current = getListById(original.authorScopedId);
         if (current == null ||
             current != original ||
@@ -308,15 +362,19 @@ extension _CuratedListDraftRecovery on CuratedListService {
               .toList();
           final draft = current.localEditDraft;
           if (events.isEmpty &&
-              current.nostrEventId == null &&
               draft != null &&
-              draft.baseline.nostrEventId == null &&
+              (draft.relayBlocked ||
+                  (current.nostrEventId == null &&
+                      draft.baseline.nostrEventId == null)) &&
               _relayEvidence.allows(current) &&
               _defaultAuthority.canMutate(current)) {
-            // No remote replacement exists. The original local list is the
-            // only proven baseline for this explicit discard choice.
+            // No remote replacement exists (never published, or hidden by a
+            // moderation address ban). The saved baseline is the only proven
+            // copy for this explicit discard choice, and must not auto-replay.
             final replacement = draft.baseline.copyWith(
               createdAt: current.createdAt,
+              pendingRepublish:
+                  !draft.relayBlocked && draft.baseline.pendingRepublish,
               pendingPlaintextEventIds: current.pendingPlaintextEventIds,
               clearLocalEditDraft: true,
               hasRelayConflict: false,

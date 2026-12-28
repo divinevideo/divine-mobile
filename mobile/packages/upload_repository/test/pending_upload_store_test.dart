@@ -748,6 +748,59 @@ void main() {
         expect(owned.map((item) => item.id), [upload.id]);
       });
 
+      test('unfinishedUploadsOfAllOwners opens the box and returns every '
+          "account's uploads except published ones", () async {
+        final box = await _openUploadsBox();
+        final store = _newStore(
+          scopeUploadsToCurrentUser: true,
+          currentNostrPubkey: _pubkeyB,
+        );
+        addTearDown(store.disposeStore);
+        final uploads = await seedTwoAccounts(store);
+        final failed = PendingUpload.create(
+          localVideoPath: '${tempDir.path}/failed.mp4',
+          nostrPubkey: _pubkeyA,
+        ).copyWith(status: UploadStatus.failed);
+        final published = PendingUpload.create(
+          localVideoPath: '${tempDir.path}/published.mp4',
+          nostrPubkey: _pubkeyA,
+        ).copyWith(status: UploadStatus.published);
+        await box.put(failed.id, failed);
+        await box.put(published.id, published);
+
+        final unfinished = await store.unfinishedUploadsOfAllOwners();
+
+        expect(
+          unfinished.map((upload) => upload.id),
+          unorderedEquals([uploads['a']!.id, uploads['b']!.id, failed.id]),
+        );
+      });
+
+      test('unfinishedUploadsOfAllOwners fails until the box opens and then '
+          'includes uploads still waiting to be saved', () async {
+        var storageAvailable = false;
+        final store = _newStore(
+          scopeUploadsToCurrentUser: true,
+          currentNostrPubkey: _pubkeyB,
+          openBox: ({bool forceReinit = false}) =>
+              storageAvailable ? _openUploadsBox() : _failingBox(),
+        );
+        addTearDown(store.disposeStore);
+        final waiting = PendingUpload.create(
+          localVideoPath: '${tempDir.path}/waiting.mp4',
+          nostrPubkey: _pubkeyA,
+        );
+        await expectLater(store.save(waiting), throwsA(isA<Exception>()));
+
+        await expectLater(
+          store.unfinishedUploadsOfAllOwners(),
+          throwsA(isA<UploadStorageUnavailableException>()),
+        );
+
+        storageAvailable = true;
+        expect(await store.unfinishedUploadsOfAllOwners(), [waiting]);
+      });
+
       test('deleteAllForOwner removes only the requested owner', () async {
         final store = await _openStore(
           scopeUploadsToCurrentUser: true,

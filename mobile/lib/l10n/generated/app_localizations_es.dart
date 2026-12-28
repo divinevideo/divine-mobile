@@ -10,6 +10,9 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Nuevo creador';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -702,6 +705,12 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get profileShareFailed =>
       'No se pudo compartir el perfil. Probá de nuevo.';
+
+  @override
+  String get profileShowLessForYou => 'Ver menos de esta cuenta en Para ti';
+
+  @override
+  String get profileRestoreForYou => 'Restaurar esta cuenta en Para ti';
 
   @override
   String get profileCopyPublicKey => 'Copiar clave pública (npub)';
@@ -5974,6 +5983,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get supportContactSupport => 'Contactar a soporte';
 
   @override
+  String get supportAppealEmailSubject => 'Apelación de cuenta';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Les pido que revisen la decisión sobre mi cuenta.\n\nMi nombre de usuario (opcional)\n\nQué pasó';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Empezá una conversación o mirá los mensajes anteriores';
 
@@ -6320,6 +6336,38 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get seriesMakePublicSubtitle =>
       'Dejá que otras personas vean esta serie';
+
+  @override
+  String get seriesSaveVideoAction => 'Guardar como un solo video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Todos tus episodios seguidos, en un solo video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Ahora solo hay $available de $total episodios disponibles. Los demás no van a estar en el video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Descargando episodios: $done de $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Uniendo tus episodios';
+
+  @override
+  String get seriesSaveVideoKeepOpen =>
+      'Dejá Divine abierto hasta que termine.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'No pudimos descargar todos los episodios. Revisá tu conexión y probá de nuevo.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'No pudimos guardar tu serie como un solo video. Probá de nuevo.';
 
   @override
   String get seriesDeleteAction => 'Eliminar serie';
@@ -8143,6 +8191,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Los videos que guardes como borrador aparecerán aquí';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Todavía no guardaste ningún clip';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Acá van a aparecer los clips de otras personas que guardás.';
 
   @override
   String get libraryNoClipsYetTitle => 'Aún no hay clips';
@@ -12132,8 +12187,34 @@ class AppLocalizationsEs extends AppLocalizations {
       'Los textos que ya usan este estilo conservan su look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Estilos de efectos guardados';
+  String get videoEditorEffectStylesTitle => 'Estilos de efectos';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Listos para usar';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video casero';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Cine mudo';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Ensueño';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Atardecer de verano';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Noche de club';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Lluvia de neón';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Noche embrujada';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Acción de cómic';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13906,6 +13987,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Escalar desde';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Bucle';
 
   @override
@@ -14046,6 +14130,9 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get videoEditorDrawToolCalligraphySemanticLabel =>
       'Herramienta caligrafía';
+
+  @override
+  String get videoEditorTimelineLabel => 'Línea de tiempo';
 
   @override
   String get videoEditorShowTimelineSemanticLabel => 'Mostrar línea de tiempo';
@@ -15059,6 +15146,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Audiencia';
+
+  @override
+  String get videoAudienceEveryone => 'Todo el mundo';
+
+  @override
+  String get videoAudienceOnlyMe => 'Solo yo';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Se guarda en Borradores solo en este dispositivo. Elige «Todo el mundo» para publicar.';
+
+  @override
   String get videoMetadataTitleLabel => 'Título';
 
   @override
@@ -15473,6 +15573,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get badgeDetailMadeBy => 'Creada por';
 
   @override
+  String get badgeDetailWatchSeriesAction =>
+      'Ver la serie de momentos destacados';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Entregada a';
 
   @override
@@ -15565,6 +15669,18 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle =>
+      'Bloquear a quienes la reclamen en el futuro';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Este dispositivo busca nuevas aceptaciones cuando vuelves. Los bloqueos se sincronizan entre dispositivos. Desactivar esta opción en Seguridad conserva los bloqueos actuales.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'El bloqueo automático está activado para esta insignia.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17543,6 +17659,23 @@ class AppLocalizationsEs extends AppLocalizations {
       'Publicá tu npub en tu cuenta y después pegá el enlace a esa publicación.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'Tu npub';
 
   @override
@@ -19048,6 +19181,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Sincronizar ahora';
+
+  @override
+  String get listRelayBlocked =>
+      'El relay rechazó este cambio. Tus cambios quedaron guardados en este dispositivo.';
 
   @override
   String get listConflictNotice =>
@@ -20770,4 +20907,30 @@ class AppLocalizationsEs extends AppLocalizations {
   ) {
     return 'Seguido por $first, $second y $count más';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Perfil confirmado';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Mirá cómo está confirmado este perfil';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Este perfil confirmó el control de las cuentas de abajo.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'La confirmación de Divine confirma el control de cuentas vinculadas, no la identidad legal.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Abrir el perfil de $platform de $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Cuentas vinculadas';
 }

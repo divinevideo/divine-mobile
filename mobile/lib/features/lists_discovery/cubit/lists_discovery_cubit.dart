@@ -434,7 +434,12 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
       addError(error, stackTrace);
       emitIfOpen(
         settlesColumn && cursor == null
-            ? state.copyWith(peopleStatus: ListsDiscoveryColumnStatus.failure)
+            // Keep useful cards from an earlier load, as videos do.
+            ? state.copyWith(
+                peopleStatus: state.peopleLists.isEmpty
+                    ? ListsDiscoveryColumnStatus.failure
+                    : ListsDiscoveryColumnStatus.success,
+              )
             : state.copyWith(
                 peopleStatus: settlesColumn
                     ? ListsDiscoveryColumnStatus.success

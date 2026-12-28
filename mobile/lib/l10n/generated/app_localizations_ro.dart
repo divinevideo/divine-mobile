@@ -10,6 +10,9 @@ class AppLocalizationsRo extends AppLocalizations {
   AppLocalizationsRo([String locale = 'ro']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Creator nou';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -720,6 +723,13 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get profileShareFailed =>
       'Nu am putut partaja profilul. Încearcă din nou.';
+
+  @override
+  String get profileShowLessForYou =>
+      'Arată mai puține clipuri din acest cont în Pentru tine';
+
+  @override
+  String get profileRestoreForYou => 'Restabilește acest cont în Pentru tine';
 
   @override
   String get profileCopyPublicKey => 'Copiază cheia publică (npub)';
@@ -6066,6 +6076,13 @@ class AppLocalizationsRo extends AppLocalizations {
   String get supportContactSupport => 'Contactează asistența';
 
   @override
+  String get supportAppealEmailSubject => 'Contestație privind contul';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Vă rog să reanalizați decizia privind contul meu.\n\nNumele meu de utilizator (opțional)\n\nCe s-a întâmplat';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Începe o conversație sau vezi mesajele trecute';
 
@@ -6419,6 +6436,37 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get seriesMakePublicSubtitle =>
       'Lasă-i pe alții să vadă această serie';
+
+  @override
+  String get seriesSaveVideoAction => 'Salvează ca un singur videoclip';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Toate episoadele tale unul după altul, într-un singur videoclip.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Episoade disponibile acum: $available din $total. Celelalte nu vor fi în videoclip.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Se descarcă episoadele: $done din $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Se unesc episoadele tale';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Ține Divine deschis până se termină.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Nu am putut descărca toate episoadele. Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Nu ți-am putut salva seria ca un singur videoclip. Încearcă din nou.';
 
   @override
   String get seriesDeleteAction => 'Șterge seria';
@@ -8253,6 +8301,13 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Videoclipurile salvate ca ciornă apar aici';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Încă nu ai clipuri salvate';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Aici vor apărea clipurile altor persoane pe care le salvezi.';
 
   @override
   String get libraryNoClipsYetTitle => 'Încă nu ai clipuri';
@@ -12249,8 +12304,34 @@ class AppLocalizationsRo extends AppLocalizations {
       'Textele care folosesc deja acest stil își păstrează look-ul.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Stiluri de efecte salvate';
+  String get videoEditorEffectStylesTitle => 'Stiluri de efecte';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Gata de folosit';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Video de familie';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Film mut';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Reverie';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Seară de vară';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Noapte în club';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Ploaie de neon';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Noapte bântuită';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Bandă desenată';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -14031,6 +14112,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Scalare de la';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Buclă';
 
   @override
@@ -14171,6 +14255,9 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorDrawToolCalligraphySemanticLabel =>
       'Instrument caligrafie';
+
+  @override
+  String get videoEditorTimelineLabel => 'Cronologie';
 
   @override
   String get videoEditorShowTimelineSemanticLabel => 'Afișează cronologia';
@@ -15185,6 +15272,19 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Public';
+
+  @override
+  String get videoAudienceEveryone => 'Oricine';
+
+  @override
+  String get videoAudienceOnlyMe => 'Doar eu';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Se salvează în ciorne doar pe acest dispozitiv. Alege Oricine pentru a publica.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titlu';
 
   @override
@@ -15599,6 +15699,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get badgeDetailMadeBy => 'Creată de';
 
   @override
+  String get badgeDetailWatchSeriesAction =>
+      'Vezi seria cu cele mai bune momente';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Acordată';
 
   @override
@@ -15693,6 +15797,17 @@ class AppLocalizationsRo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Blochează viitorii deținători';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Acest dispozitiv verifică cine a acceptat insigna când revii. Blocările se sincronizează între dispozitive. Dacă dezactivezi opțiunea în Siguranță, blocările existente rămân active.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Blocarea automată este activă pentru această insignă.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17672,6 +17787,23 @@ class AppLocalizationsRo extends AppLocalizations {
       'Postează-ți npub-ul pe cont, apoi lipește linkul către acea postare.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'npub-ul tău';
 
   @override
@@ -19179,6 +19311,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Sincronizează acum';
+
+  @override
+  String get listRelayBlocked =>
+      'Releul a respins această modificare. Modificările tale sunt salvate pe acest dispozitiv.';
 
   @override
   String get listConflictNotice =>
@@ -20903,4 +21039,30 @@ class AppLocalizationsRo extends AppLocalizations {
   ) {
     return 'Urmărit de $first, $second și încă $count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Profil confirmat';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Vezi cum este confirmat acest profil';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Acest profil a confirmat controlul asupra conturilor de mai jos.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation confirmă controlul asupra conturilor legate, nu identitatea legală.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Deschide profilul $platform pentru $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Conturi legate';
 }

@@ -765,12 +765,18 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                 // the feed. It wraps the refresh indicator, so a scroll in the
                 // panel never pulls the feed to refresh, and the mode switch,
                 // so the feed's top bar stays over the feed.
+                final peopleBoundary =
+                    state.source.type == VideoFeedSourceType.forYou &&
+                        state.videos.firstOrNull?.homePlacement?.cold == true
+                    ? 5
+                    : FeedPeopleInterstitialCubit.insertBeforeIndex;
                 Widget feedVideos({
                   required bool staged,
                 }) => FeedTuningSwipeGate(
                   enabled: feedTuningEnabled && !_isPeopleCardVisible,
                   onTuned: _onTuned,
                   child: FeedPeopleSuggestionsHost(
+                    boundary: peopleBoundary,
                     sessionKey: (
                       state.source,
                       state.feedSessionRevision,
@@ -779,7 +785,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     isFeedActive: _isNewFeedActive,
                     onContinue: () => unawaited(
                       _feedVideosKey.currentState?.advanceFromUserAction(
-                            FeedPeopleInterstitialCubit.insertBeforeIndex,
+                            peopleBoundary,
                           ) ??
                           Future<void>.value(),
                     ),
@@ -822,6 +828,41 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                       // are indistinguishable in view_traffic_sources.
                       sourceDetail: state.source.type.analyticsTag,
                       feedSessionRevision: state.feedSessionRevision,
+                      onPlaybackSwipe: (id, index, watched) {
+                        if (state.source.type == VideoFeedSourceType.forYou &&
+                            state.videos
+                                    .elementAtOrNull(index)
+                                    ?.homePlacement
+                                    ?.cold ==
+                                true) {
+                          final bloc = context.read<VideoFeedBloc>();
+                          final video = state.videos[index];
+                          unawaited(
+                            ref
+                                .read(likesRepositoryProvider)
+                                .isLikedResolvingCoordinate(
+                                  eventId: id,
+                                  addressableId: video.addressableId,
+                                )
+                                .onError((_, _) => false)
+                                .then((liked) {
+                                  if (mounted &&
+                                      !bloc.isClosed &&
+                                      bloc.state.feedSessionRevision ==
+                                          state.feedSessionRevision) {
+                                    bloc.add(
+                                      VideoFeedSwipeMeasured(
+                                        id,
+                                        index,
+                                        watched,
+                                        liked: liked,
+                                      ),
+                                    );
+                                  }
+                                }),
+                          );
+                        }
+                      },
                       onActiveVideoChanged: (_, index) {
                         peopleSlot.onVideoChanged?.call(index);
                         final isTuningAutoAdvance =

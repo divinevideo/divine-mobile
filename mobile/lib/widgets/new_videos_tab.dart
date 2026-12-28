@@ -15,6 +15,7 @@ import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
 import 'package:openvine/providers/new_videos_feed_provider.dart';
+import 'package:openvine/providers/readiness_gate_providers.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -169,6 +170,11 @@ class _NewVideosTabState extends ConsumerState<NewVideosTab> {
         videos: videos,
         isLoadingMore: feedState.isLoadingMore,
         hasMoreContent: feedState.hasMoreContent,
+        fillViewport:
+            !newVideosAsync.isLoading &&
+            !feedState.isRefreshing &&
+            feedState.error == null &&
+            ref.watch(appReadyProvider),
       );
     }
 
@@ -256,6 +262,7 @@ class _NewVideosContent extends ConsumerStatefulWidget {
   const _NewVideosContent({
     required this.feed,
     required this.videos,
+    required this.fillViewport,
     this.isLoadingMore = false,
     this.hasMoreContent = false,
   });
@@ -264,6 +271,7 @@ class _NewVideosContent extends ConsumerStatefulWidget {
   final List<VideoEvent> videos;
   final bool isLoadingMore;
   final bool hasMoreContent;
+  final bool fillViewport;
 
   @override
   ConsumerState<_NewVideosContent> createState() => _NewVideosContentState();
@@ -332,6 +340,7 @@ class _NewVideosContentState extends ConsumerState<_NewVideosContent> {
       },
       isLoadingMore: widget.isLoadingMore,
       hasMoreContent: widget.hasMoreContent,
+      fillViewport: widget.fillViewport,
       emptyBuilder: () => _NewVideosEmptyState(feed: widget.feed),
     );
   }

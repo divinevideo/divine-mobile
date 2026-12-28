@@ -7251,6 +7251,24 @@ void main() {
 }
 ''';
 
+      for (final variant in ['treatment', 'control']) {
+        test('respects the $variant arm for Home placements', () async {
+          final response = validResponse.replaceFirst(
+            '"source"',
+            '"runway_video_ids":["rec123"],"cold_start":true,'
+                '"exploration_variant":"$variant","source"',
+          );
+          when(
+            () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+          ).thenAnswer((_) async => http.Response(response, 200));
+          final result = await client.getRecommendations(pubkey: testPubkey);
+          expect(
+            result.videos.single.homePlacement,
+            variant == 'treatment' ? (cold: true, runway: true) : null,
+          );
+        });
+      }
+
       test('returns recommendations on success', () async {
         when(
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),

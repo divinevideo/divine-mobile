@@ -47,7 +47,7 @@ final moderationPresentationResolverProvider =
     });
 
 /// How the DM surfaces present [pubkeyHex]: Divine's official name and
-/// wordmark, a neutral "former moderation account", or an ordinary account.
+/// brand mark, a neutral "former moderation account", or an ordinary account.
 ///
 /// Official branding follows recorded custody (#9963). Presentation only: the
 /// safety behaviours (closed composer, withheld decline action, removal

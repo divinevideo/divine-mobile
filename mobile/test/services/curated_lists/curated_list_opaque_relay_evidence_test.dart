@@ -89,6 +89,7 @@ class _Harness {
 
   Future<Event> encryptedRemote({
     String? plaintext,
+    List<List<String>> publicItems = const [],
     int at = 1700000000,
   }) async {
     final content = await signer.nip44Encrypt(
@@ -104,6 +105,7 @@ class _Harness {
       [
         ['d', _opaqueId],
         ['title', 'Remote private collection'],
+        ...publicItems,
       ],
       content!,
       createdAt: at,
@@ -356,6 +358,39 @@ void main() {
         )).succeeded,
         isTrue,
       );
+    });
+
+    test('a list with public videos and sealed items refuses every write, '
+        'so the sealed items survive', () async {
+      final h = await _makeHarness();
+      addTearDown(h.service.dispose);
+      final source = await h.encryptedRemote(
+        publicItems: const [
+          ['e', _localVideo],
+        ],
+      );
+      await h.readAndBackfill();
+      h.expectHealthyListBackedUp();
+      final id = h.coordinate(_opaqueId);
+      expect(h.service.getListById(id)!.videoEventIds, [_localVideo]);
+      h.signed.clear();
+      h.sent.clear();
+
+      expect(
+        (await h.service.updateListWithResult(
+          listId: id,
+          name: 'Edited',
+        )).succeeded,
+        isFalse,
+      );
+      expect(await h.service.addVideoToList(id, _healthyVideo), isFalse);
+      expect(await h.service.removeVideoFromList(id, _localVideo), isFalse);
+      expect(await h.service.retryListSync(id), isFalse);
+      expect(await h.service.deleteOwnedList(id), isFalse);
+
+      expect(h.remote[id]!.toJson(), source.toJson());
+      expect(h.signed, isEmpty);
+      expect(h.sent, isEmpty);
     });
 
     test(

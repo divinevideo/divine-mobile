@@ -18,9 +18,10 @@ part 'video_editor_main_state.dart';
 class VideoEditorMainBloc
     extends Bloc<VideoEditorMainEvent, VideoEditorMainState> {
   VideoEditorMainBloc({
+    bool startWithQuickTools = false,
     Future<void> Function(Iterable<String> texts)? loadStickerFonts,
   }) : _loadStickerFonts = loadStickerFonts ?? loadStickerEmojiFontFor,
-       super(const VideoEditorMainState()) {
+       super(VideoEditorMainState(isQuickEdit: startWithQuickTools)) {
     on<VideoEditorMainCapabilitiesChanged>(_onCapabilitiesChanged);
     on<VideoEditorLayerInteractionStarted>(_onLayerInteractionStarted);
     on<VideoEditorLayerInteractionEnded>(_onLayerInteractionEnded);
@@ -42,6 +43,9 @@ class VideoEditorMainBloc
     on<VideoEditorDurationChanged>(_onDurationChanged);
     on<VideoEditorVolumeEditModeToggled>(_onVolumeEditModeToggled);
     on<VideoEditorReorderingChanged>(_onReorderingChanged);
+    on<VideoEditorTimelineOpened>((event, emit) {
+      emit(state.copyWith(isQuickEdit: false, isTimelineHiddenByUser: false));
+    });
     on<VideoEditorTimelineVisibilityToggled>(_onTimelineVisibilityToggled);
     on<VideoEditorMarkerModeChanged>(_onMarkerModeChanged);
     on<VideoEditorSlidePointPlacementChanged>(_onSlidePointPlacementChanged);

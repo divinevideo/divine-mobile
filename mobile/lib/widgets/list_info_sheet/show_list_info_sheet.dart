@@ -140,7 +140,9 @@ Future<ListInfoSheetOutcome> showListInfoSheet(
     if (messenger.mounted && unreported) {
       messenger.showSnackBar(
         DivineSnackbarContainer.snackBar(
-          settled.status == CuratedListInfoStatus.permissionsUnconfirmed
+          settled.relayBlocked
+              ? l10n.listRelayBlocked
+              : settled.status == CuratedListInfoStatus.permissionsUnconfirmed
               ? l10n.listPermissionsUnconfirmed
               : existingList == null
               ? l10n.listCreateFailed
@@ -149,6 +151,7 @@ Future<ListInfoSheetOutcome> showListInfoSheet(
         ),
       );
     }
+    if (settled.relayBlocked) return ListInfoSheetOutcome.dismissed;
     return switch (settled.status) {
       CuratedListInfoStatus.createdWithVideoPendingSync =>
         ListInfoSheetOutcome.createdWithVideoPendingSync,

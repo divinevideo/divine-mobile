@@ -1,6 +1,7 @@
 // ABOUTME: Widget tests for SafetySettingsScreen UI and functionality.
 // ABOUTME: Covers the content-safety shell, moderation toggles, and blocked users list.
 
+import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -15,6 +16,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/age_verification_service.dart';
@@ -187,11 +189,13 @@ void main() {
     });
 
     Widget createTestWidget({
+      BadgeClaimantRules? badgeRules,
       bool isProtectedMinor = false,
       Map<String, UserProfile?> profiles = const {},
     }) {
       final container = ProviderContainer(
         overrides: [
+          badgeClaimantRulesProvider.overrideWithValue(badgeRules),
           contentBlocklistRepositoryProvider.overrideWithValue(
             mockBlocklistRepository,
           ),
@@ -254,6 +258,40 @@ void main() {
 
       expect(find.text(l10n.settingsContentSafetyTitle), findsOneWidget);
     });
+
+    testWidgets(
+      'stopping automatic blocking keeps previous individual blocks',
+      (tester) async {
+        final badge = BadgeCoordinate(pubkey: 'd' * 64, identifier: 'badge');
+        await mockBlocklistRepository.blockUser(blockedPubkey);
+        final rules = BadgeClaimantRules(
+          owner: 'a' * 64,
+          preferences: await SharedPreferences.getInstance(),
+          blocks: mockBlocklistRepository,
+          isCurrent: () => true,
+          loadClaimants: (_) async => <String>{},
+        );
+        await rules.enable(badge, alreadyHandled: {blockedPubkey});
+        await tester.pumpWidget(createTestWidget(badgeRules: rules));
+        await tester.pumpAndSettle();
+        final remove = find.text(l10n.badgesActionRemove);
+        await scrollUntilTappable(tester, remove, 180);
+        expect(find.text(badge.identifier), findsOneWidget);
+        expect(
+          find.text(NostrKeyUtils.npubOrHex(badge.pubkey)),
+          findsOneWidget,
+        );
+        await tester.tap(remove);
+        await tester.pumpAndSettle();
+        expect(rules.enabled, isEmpty);
+        expect(find.text(badge.identifier), findsNothing);
+        await rules.close();
+        expect(
+          mockBlocklistRepository.runtimeBlockedUsers,
+          contains(blockedPubkey),
+        );
+      },
+    );
 
     testWidgets('should display the blocked users section header', (
       tester,

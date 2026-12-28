@@ -94,6 +94,9 @@ class _NativePlayerHarness {
 
   /// Every volume handed to any player, in call order.
   final List<double> volumesSet = <double>[];
+
+  /// The value of every `setLooping` call to any player, in call order.
+  final List<bool> loopingSet = <bool>[];
   final surfaceActivity = <int, bool>{};
   final Map<int, List<double>> volumesByPlayer = {};
   final Map<int, int> failSetClipsAfter = <int, int>{};
@@ -145,6 +148,9 @@ class _NativePlayerHarness {
             final volume = (call.arguments as Map)['volume'] as double;
             volumesSet.add(volume);
             (volumesByPlayer[playerId] ??= []).add(volume);
+          }
+          if (call.method == 'setLooping') {
+            loopingSet.add((call.arguments as Map)['looping'] as bool);
           }
           if (call.method == 'setClips') {
             setClipsArguments.add(
@@ -4431,12 +4437,14 @@ void main() {
           tester,
         ) async {
           await start(tester);
+          final swipes = <Duration>[];
           final key = GlobalKey<InfiniteVideoFeedState>();
           try {
             await tester.pumpWidget(
               _wrapFeed(
                 InfiniteVideoFeed(
                   key: key,
+                  onPlaybackSwipe: (_, _, watched) => swipes.add(watched),
                   videos: [_makeVideo('first'), _makeVideo('second')],
                   cache: cache,
                   prefetchCount: 0,
@@ -4449,6 +4457,7 @@ void main() {
 
             key.currentState!.debugActivatePage(1);
 
+            expect(swipes, isEmpty);
             expect(sessions, hasLength(1));
             expect(sessions.single.index, 0);
             expect(
@@ -4464,6 +4473,45 @@ void main() {
           } finally {
             await stop(tester);
           }
+        });
+
+        testWidgets('reports watched time for the item just swiped away', (
+          tester,
+        ) async {
+          await start(tester);
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          final swipes = <(String, int, Duration)>[];
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: [_makeVideo('first'), _makeVideo('second')],
+                  cache: cache,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                  onPlaybackSwipe: (id, index, watched) =>
+                      swipes.add((id, index, watched)),
+                ),
+              ),
+            );
+            await tester.pump();
+            await harness.sendEvent(0, const <Object?, Object?>{
+              'status': 'playing',
+              'positionMs': 0,
+              'isFirstFrameRendered': true,
+            });
+            await tester.pump(const Duration(milliseconds: 700));
+            key.currentState!.debugActivatePage(1);
+            expect(swipes.single, (
+              'first',
+              0,
+              const Duration(milliseconds: 700),
+            ));
+          } finally {
+            await stop(tester);
+          }
+          expect(swipes, hasLength(1));
         });
 
         for (final (platform, stallCount) in [
@@ -9831,6 +9879,97 @@ void main() {
         );
       },
     );
+
+    group('looping configuration order', () {
+      testWidgets(
+        'configures looping before setClips on network playback so native '
+        'players build their looping queue once',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: const [0]);
+
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: [_makeVideo('v0')],
+                  cache: cache,
+                  keepNextAlive: false,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            final player0Calls = harness.methodCalls
+                .where((call) => call.startsWith('player_0:'))
+                .toList();
+            final setLoopingIndex = player0Calls.indexOf('player_0:setLooping');
+            final setClipsIndex = player0Calls.indexOf('player_0:setClips');
+            final playIndex = player0Calls.indexOf('player_0:play');
+
+            expect(setLoopingIndex, greaterThanOrEqualTo(0));
+            expect(setClipsIndex, greaterThan(setLoopingIndex));
+            expect(playIndex, greaterThan(setClipsIndex));
+            expect(harness.loopingSet, equals([true]));
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'configures looping before setClips on cached playback',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: const [0]);
+          when(
+            () => cache.getCachedFileSync('cached-v0'),
+          ).thenReturn(File('/tmp/cached-v0.mp4'));
+
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: [_makeVideo('cached-v0')],
+                  cache: cache,
+                  keepNextAlive: false,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            expect(
+              harness.clipsHandedToPlayer.map((clip) => clip['uri']),
+              contains(contains('cached-v0.mp4')),
+              reason: 'The cached branch must be the one under test here.',
+            );
+            final player0Calls = harness.methodCalls
+                .where((call) => call.startsWith('player_0:'))
+                .toList();
+            final setLoopingIndex = player0Calls.indexOf('player_0:setLooping');
+            final setClipsIndex = player0Calls.indexOf('player_0:setClips');
+
+            expect(setLoopingIndex, greaterThanOrEqualTo(0));
+            expect(setClipsIndex, greaterThan(setLoopingIndex));
+            expect(harness.loopingSet, equals([true]));
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+    });
   });
 }
 

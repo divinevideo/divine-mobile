@@ -10,6 +10,9 @@ class AppLocalizationsNl extends AppLocalizations {
   AppLocalizationsNl([String locale = 'nl']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Nieuwe maker';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -699,6 +702,14 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get profileShareFailed =>
       'Profiel delen mislukt. Probeer het opnieuw.';
+
+  @override
+  String get profileShowLessForYou =>
+      'Minder van dit account tonen in Voor jou';
+
+  @override
+  String get profileRestoreForYou =>
+      'Dit account weer normaal tonen in Voor jou';
 
   @override
   String get profileCopyPublicKey => 'Publieke sleutel kopiëren (npub)';
@@ -5935,6 +5946,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get supportContactSupport => 'Contact met support';
 
   @override
+  String get supportAppealEmailSubject => 'Bezwaar tegen accountbesluit';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Willen jullie de beslissing over mijn account herzien?\n\nMijn gebruikersnaam (optioneel)\n\nWat er is gebeurd';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Start een gesprek of bekijk eerdere berichten';
 
@@ -6281,6 +6299,37 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'Laat anderen deze serie zien';
+
+  @override
+  String get seriesSaveVideoAction => 'Opslaan als één video';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'Al je afleveringen achter elkaar, in één video.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Er zijn nu maar $available van de $total afleveringen beschikbaar. De andere komen niet in de video.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Afleveringen downloaden: $done van $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Je afleveringen worden samengevoegd';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Houd Divine open tot het klaar is.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Niet alle afleveringen konden worden gedownload. Controleer je verbinding en probeer het opnieuw.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Je serie als één video opslaan is mislukt. Probeer het opnieuw.';
 
   @override
   String get seriesDeleteAction => 'Serie verwijderen';
@@ -8103,6 +8152,13 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Video\'\'s die je als concept opslaat, verschijnen hier';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Nog geen opgeslagen clips';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Clips van anderen die je opslaat, verschijnen hier.';
 
   @override
   String get libraryNoClipsYetTitle => 'Nog geen clips';
@@ -12065,8 +12121,34 @@ class AppLocalizationsNl extends AppLocalizations {
       'Tekst die deze stijl al gebruikt, houdt zijn look.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Opgeslagen effectstijlen';
+  String get videoEditorEffectStylesTitle => 'Effectstijlen';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Kant-en-klaar';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Homevideo';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Stomme film';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Dagdroom';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Zomeravond';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Clubnacht';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neonregen';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Spookuur';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Stripactie';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13833,6 +13915,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Schalen vanaf';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Lus';
 
   @override
@@ -13970,6 +14055,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoEditorDrawToolCalligraphySemanticLabel =>
       'Kalligrafiegereedschap';
+
+  @override
+  String get videoEditorTimelineLabel => 'Tijdlijn';
 
   @override
   String get videoEditorShowTimelineSemanticLabel => 'Tijdlijn tonen';
@@ -14968,6 +15056,19 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Publiek';
+
+  @override
+  String get videoAudienceEveryone => 'Iedereen';
+
+  @override
+  String get videoAudienceOnlyMe => 'Alleen ik';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Wordt alleen op dit apparaat opgeslagen in Concepten. Kies Iedereen om te plaatsen.';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override
@@ -15379,6 +15480,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get badgeDetailMadeBy => 'Gemaakt door';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Bekijk de hoogtepuntenserie';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Uitgereikt aan';
 
   @override
@@ -15471,6 +15575,17 @@ class AppLocalizationsNl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Nieuwe houders blokkeren';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Dit apparaat controleert bij terugkomst wie de badge heeft geaccepteerd. Blokkades worden gesynchroniseerd tussen apparaten. Als je dit uitschakelt bij Veiligheid, blijven bestaande blokkades staan.';
+
+  @override
+  String get badgeAutoBlockEnabled =>
+      'Automatisch blokkeren staat aan voor deze badge.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17427,6 +17542,23 @@ class AppLocalizationsNl extends AppLocalizations {
       'Post je npub op je account en plak daarna de link naar die post.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'Je npub';
 
   @override
@@ -18915,6 +19047,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Nu synchroniseren';
+
+  @override
+  String get listRelayBlocked =>
+      'De relay heeft deze wijziging geweigerd. Je wijzigingen zijn op dit apparaat opgeslagen.';
 
   @override
   String get listConflictNotice =>
@@ -20628,4 +20764,30 @@ class AppLocalizationsNl extends AppLocalizations {
   ) {
     return 'Gevolgd door $first, $second en nog $count';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Bevestigd profiel';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Bekijk hoe dit profiel is bevestigd';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Dit profiel heeft de controle over de onderstaande accounts bevestigd.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation bevestigt controle over gekoppelde accounts, niet de wettelijke identiteit.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return 'Open $platform-profiel voor $identity';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Gekoppelde accounts';
 }

@@ -249,9 +249,10 @@ void main() {
         description: 'closed-thread lock',
       );
 
-      Finder wordmarkFinder() => find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.logo,
-        description: 'bundled Divine wordmark',
+      Finder moderationMarkFinder() => find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+        description: 'bundled Divine mark',
       );
 
       testWidgets('a retired moderation request is named and badged', (
@@ -268,14 +269,14 @@ void main() {
           find.text(UserProfile.defaultDisplayNameFor(retired)),
           findsNothing,
         );
-        expect(wordmarkFinder(), findsOneWidget);
+        expect(moderationMarkFinder(), findsOneWidget);
       });
 
       testWidgets('a retired moderation request is marked closed', (
         tester,
       ) async {
         // Same shape as the inbox row: the request list also names a retired
-        // key "Divine Moderation" beside the same wordmark, so the closed
+        // key "Divine Moderation" beside the same mark, so the closed
         // sentence needs the same status affordance on both surfaces or a
         // thread reads as dead in one list and live in the other (#7847).
         await pumpTileFor(tester, kLegacyModerationPubkeys.first);
@@ -388,7 +389,7 @@ void main() {
         await pumpTileFor(tester, kModerationPubkeyHex);
 
         expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
-        expect(wordmarkFinder(), findsOneWidget);
+        expect(moderationMarkFinder(), findsOneWidget);
       });
 
       for (final (name, isRead, isDismissed, isMinor, label) in [
@@ -440,7 +441,7 @@ void main() {
           find.text(UserProfile.defaultDisplayNameFor(otherPubkey)),
           findsOneWidget,
         );
-        expect(wordmarkFinder(), findsNothing);
+        expect(moderationMarkFinder(), findsNothing);
       });
     });
 
@@ -450,9 +451,10 @@ void main() {
       final l10n = lookupAppLocalizations(const Locale('en'));
       final retired = shippedRetiredKey;
 
-      Finder wordmarkFinder() => find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.logo,
-        description: 'bundled Divine wordmark',
+      Finder moderationMarkFinder() => find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+        description: 'bundled Divine mark',
       );
 
       Future<void> pumpTileFor(
@@ -496,19 +498,19 @@ void main() {
       }
 
       for (final custody in keptCustodies) {
-        testWidgets("${custody.name}: keeps Divine's name and wordmark", (
+        testWidgets("${custody.name}: keeps Divine's name and mark", (
           tester,
         ) async {
           await pumpTileFor(tester, custody);
 
           expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
-          expect(wordmarkFinder(), findsOneWidget);
+          expect(moderationMarkFinder(), findsOneWidget);
           expect(find.text(l10n.dmFormerModerationAccountName), findsNothing);
         });
       }
 
       for (final custody in withdrawnCustodies) {
-        testWidgets('${custody.name}: neutral label, no wordmark, no picture', (
+        testWidgets('${custody.name}: neutral label, no mark, no picture', (
           tester,
         ) async {
           await pumpTileFor(tester, custody);
@@ -516,7 +518,7 @@ void main() {
           expect(find.text(l10n.dmFormerModerationAccountName), findsOneWidget);
           expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
           expect(find.text('Looks Official'), findsNothing);
-          expect(wordmarkFinder(), findsNothing);
+          expect(moderationMarkFinder(), findsNothing);
           expect(
             tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
             isNull,

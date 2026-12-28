@@ -10,6 +10,9 @@ class AppLocalizationsUr extends AppLocalizations {
   AppLocalizationsUr([String locale = 'ur']) : super(locale);
 
   @override
+  String get homeNewCreator => 'نیا تخلیق کار';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -699,6 +702,14 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get profileShareFailed =>
       'پروفائل شیئر نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔';
+
+  @override
+  String get profileShowLessForYou =>
+      'آپ کے لیے میں اس اکاؤنٹ کی کم ویڈیوز دکھائیں';
+
+  @override
+  String get profileRestoreForYou =>
+      'آپ کے لیے میں اس اکاؤنٹ کی ویڈیوز پہلے کی طرح دکھائیں';
 
   @override
   String get profileCopyPublicKey => 'عوامی کلید (npub) کاپی کریں';
@@ -5924,6 +5935,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get supportContactSupport => 'سپورٹ سے رابطہ کریں';
 
   @override
+  String get supportAppealEmailSubject => 'اکاؤنٹ کے فیصلے کے خلاف اپیل';
+
+  @override
+  String get supportAppealEmailBody =>
+      'براہ کرم میرے اکاؤنٹ کے بارے میں فیصلے پر دوبارہ غور کریں۔\n\nمیرا صارف نام (اختیاری)\n\nکیا ہوا';
+
+  @override
   String get supportContactSupportSubtitle =>
       'گفتگو شروع کریں یا پرانے پیغامات دیکھیں';
 
@@ -6261,6 +6279,37 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'دوسروں کو یہ سیریز دیکھنے دیں';
+
+  @override
+  String get seriesSaveVideoAction => 'ایک ویڈیو کے طور پر محفوظ کریں';
+
+  @override
+  String get seriesSaveVideoBody =>
+      'آپ کی تمام اقساط یکے بعد دیگرے، ایک ہی ویڈیو میں۔';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'اس وقت $total میں سے صرف $available اقساط دستیاب ہیں۔ باقی ویڈیو میں شامل نہیں ہوں گی۔';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'اقساط ڈاؤن لوڈ ہو رہی ہیں: $done از $total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'آپ کی اقساط جوڑی جا رہی ہیں';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'مکمل ہونے تک Divine کھلا رکھیں۔';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'تمام اقساط ڈاؤن لوڈ نہیں ہو سکیں۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'آپ کی سیریز ایک ویڈیو کے طور پر محفوظ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
 
   @override
   String get seriesDeleteAction => 'سیریز حذف کریں';
@@ -8071,6 +8120,13 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'جو ویڈیوز آپ مسودے میں محفوظ کریں گے وہ یہاں نظر آئیں گی';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'ابھی تک کوئی کلپ محفوظ نہیں ہے';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'دوسروں کے جو کلپس آپ محفوظ کریں گے وہ یہاں نظر آئیں گے۔';
 
   @override
   String get libraryNoClipsYetTitle => 'ابھی کوئی کلپ نہیں';
@@ -12013,8 +12069,34 @@ class AppLocalizationsUr extends AppLocalizations {
       'جو ٹیکسٹ پہلے سے یہ اسٹائل استعمال کر رہا ہے اس کا لُک برقرار رہے گا۔';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'محفوظ ایفیکٹ اسٹائلز';
+  String get videoEditorEffectStylesTitle => 'ایفیکٹ اسٹائلز';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'تیار';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'گھریلو ویڈیو';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'خاموش فلم';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'دن کا خواب';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'گرمیوں کی شام';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'کلب نائٹ';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'نیون بارش';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'آسیب زدہ رات';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'کامک ایکشن';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13781,6 +13863,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'اسکیل آغاز';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'زوم';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'لوپ';
 
   @override
@@ -13915,6 +14000,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorDrawToolCalligraphySemanticLabel => 'خطاطی ٹول';
+
+  @override
+  String get videoEditorTimelineLabel => 'ٹائم لائن';
 
   @override
   String get videoEditorShowTimelineSemanticLabel => 'ٹائم لائن دکھائیں';
@@ -14910,6 +14998,19 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'ناظرین';
+
+  @override
+  String get videoAudienceEveryone => 'سب';
+
+  @override
+  String get videoAudienceOnlyMe => 'صرف میں';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'صرف اس آلے پر مسودوں میں محفوظ ہوتا ہے۔ پوسٹ کرنے کے لیے سب منتخب کریں۔';
+
+  @override
   String get videoMetadataTitleLabel => 'عنوان';
 
   @override
@@ -15318,6 +15419,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get badgeDetailMadeBy => 'بنانے والا';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'نمایاں لمحات کی سیریز دیکھیں';
+
+  @override
   String get badgeDetailRecipientsTitle => 'دیا گیا';
 
   @override
@@ -15408,6 +15512,16 @@ class AppLocalizationsUr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'آئندہ بیج قبول کرنے والوں کو بلاک کریں';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'آپ کی واپسی پر یہ آلہ نئے بیج قبول کرنے والوں کو دیکھتا ہے۔ بلاک تمام آلات پر ہم آہنگ ہوتے ہیں۔ حفاظت میں یہ اختیار بند کرنے سے موجودہ بلاک برقرار رہتے ہیں۔';
+
+  @override
+  String get badgeAutoBlockEnabled => 'اس بیج کے لیے خودکار بلاک فعال ہے۔';
 
   @override
   String get badgeDetailBlockClaimantsSuccess =>
@@ -17342,6 +17456,23 @@ class AppLocalizationsUr extends AppLocalizations {
       'اپنا npub اپنے اکاؤنٹ پر پوسٹ کریں، پھر اس پوسٹ کا لنک یہاں چسپاں کریں۔';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'آپ کا npub';
 
   @override
@@ -18822,6 +18953,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'اب ہم آہنگ کریں';
+
+  @override
+  String get listRelayBlocked =>
+      'ریلے نے یہ تبدیلی مسترد کر دی۔ آپ کی ترامیم اس ڈیوائس پر محفوظ ہیں۔';
 
   @override
   String get listConflictNotice =>
@@ -20529,4 +20664,30 @@ class AppLocalizationsUr extends AppLocalizations {
   ) {
     return '$first، $second اور $count مزید فالو کرتے ہیں';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'تصدیق شدہ پروفائل';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'دیکھیں کہ اس پروفائل کی تصدیق کیسے ہوئی';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'اس پروفائل نے نیچے دیے گئے اکاؤنٹس کے کنٹرول کی تصدیق کی ہے۔';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation منسلک اکاؤنٹس کے کنٹرول کی تصدیق کرتا ہے، قانونی شناخت کی نہیں۔';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity کے لیے $platform پروفائل کھولیں';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'منسلک اکاؤنٹس';
 }

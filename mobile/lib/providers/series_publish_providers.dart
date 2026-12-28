@@ -258,6 +258,8 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
           SeriesEpisodeAppended() ||
           SeriesEpisodeAppendedLocally() ||
           SeriesEpisodeAlreadyInSeries() => SeriesEpisodeOutcome.settled,
+          SeriesAppendFailed(relayBlocked: true) =>
+            SeriesEpisodeOutcome.unavailable,
           SeriesAppendFailed() ||
           SeriesAppendUnauthenticated() ||
           SeriesAppendSeriesUnavailable(

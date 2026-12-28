@@ -463,6 +463,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     BuildContext context,
     DivineVideoDraft requestedDraft,
   ) async {
+    if (requestedDraft.isLocalOnly) return;
     var draft = requestedDraft;
     // A parked series is itself the source now, even when its original
     // session used the reusable autosave slot.

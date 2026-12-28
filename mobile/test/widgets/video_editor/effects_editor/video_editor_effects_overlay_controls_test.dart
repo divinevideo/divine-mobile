@@ -568,7 +568,7 @@ void main() {
     });
 
     group('styles button', () {
-      final stylesLabel = l10n.videoEditorEffectStylesButtonSemanticLabel;
+      final stylesLabel = l10n.videoEditorEffectStylesTitle;
 
       Widget buildWithStyles(SavedEffectStyleRepository repository) =>
           ProviderScope(

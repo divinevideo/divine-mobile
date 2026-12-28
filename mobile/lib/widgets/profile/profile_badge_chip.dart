@@ -120,19 +120,10 @@ class _ProfileBadgeImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final label =
         semanticLabel ?? context.l10n.profileBadgeFallbackSemanticLabel;
-    final fallback = DecoratedBox(
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        color: VineTheme.vineGreen,
-      ),
-      child: Center(
-        child: ExcludeSemantics(
-          child: Text(
-            'B',
-            style: VineTheme.labelSmallFont(color: VineTheme.primaryDarkGreen),
-          ),
-        ),
-      ),
+    final fallback = DivineIcon(
+      icon: DivineIconName.medal,
+      size: size,
+      color: context.vineColors.accentBrand,
     );
 
     return Semantics(
