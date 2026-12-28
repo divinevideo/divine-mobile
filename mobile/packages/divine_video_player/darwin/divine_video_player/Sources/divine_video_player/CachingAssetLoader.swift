@@ -303,6 +303,7 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// Set once a suspended download was dropped part-way: what arrived is
     /// still answered from the file, and the rest is fetched on its own.
     private var proxiesPastReceived = false
+    private var supportsRangeProbes = true
     private struct ProxiedRequest {
         let request: AVAssetResourceLoadingRequest
         let task: URLSessionDataTask
@@ -469,6 +470,20 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
                     return
                 }
                 if http.statusCode == 200 {
+                    // An origin that ignores Range is sending the entire clip.
+                    // Rejoin the kept download before consuming that second body.
+                    // A dropped download or a proxy-only asset has no such fallback.
+                    if !proxying && !proxiesPastReceived {
+                        supportsRangeProbes = false
+                        proxied[dataTask.taskIdentifier] = nil
+                        cancelTask(dataTask)
+                        completionHandler(.cancel)
+                        if !proxy.request.isCancelled {
+                            pending.append(proxy.request)
+                            serve()
+                        }
+                        return
+                    }
                     proxied[dataTask.taskIdentifier]?.fullBodyOffset = 0
                 }
             }
@@ -557,7 +572,7 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
                 let requestEnd = dataRequest.requestsAllDataToEndOfResource
                     ? (contentLength ?? Int64.max)
                     : dataRequest.requestedOffset + Int64(dataRequest.requestedLength)
-                if dataRequest.currentOffset < requestEnd {
+                if dataRequest.currentOffset < min(requestEnd, contentLength ?? Int64.max) {
                     proxy(entry.request)
                 } else {
                     entry.request.finishLoading()
@@ -666,7 +681,7 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
                 proxy(request)
                 return true
             }
-            if reached > received + Self.farAheadProxyThresholdBytes {
+            if supportsRangeProbes && reached > received + Self.farAheadProxyThresholdBytes {
                 proxy(request, maxLength: Self.farAheadProbeBytes)
                 return true
             }
@@ -712,13 +727,13 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         var cappedProbe = false
         if let dataRequest = request.dataRequest {
             let start = dataRequest.currentOffset
-            let fullEnd: Int64? = dataRequest.requestsAllDataToEndOfResource
-                ? contentLength.map { $0 - 1 }
-                : dataRequest.requestedOffset + Int64(dataRequest.requestedLength) - 1
             let range: String
-            if let maxLength, maxLength > 0 {
+            if let maxLength, let contentLength {
+                let fullEnd = dataRequest.requestsAllDataToEndOfResource
+                    ? contentLength - 1
+                    : min(contentLength, dataRequest.requestedOffset + Int64(dataRequest.requestedLength)) - 1
                 let cappedEnd = start + maxLength - 1
-                if let fullEnd, fullEnd <= cappedEnd {
+                if fullEnd <= cappedEnd {
                     range = "bytes=\(start)-\(fullEnd)"
                 } else {
                     range = "bytes=\(start)-\(cappedEnd)"

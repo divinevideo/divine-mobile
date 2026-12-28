@@ -148,6 +148,8 @@ enum HTTPPlaybackErrorTests {
         try await checkResourceLoaderHTTPDenials()
         try await checkDroppedSuspendedDownloadRecovers(supportsRanges: true)
         try await checkDroppedSuspendedDownloadRecovers(supportsRanges: false)
+        try await checkTailProbe(supportsRanges: true)
+        try await checkTailProbe(supportsRanges: false)
 
         print("HTTP playback error tests passed")
     }
@@ -286,14 +288,10 @@ private func checkIdleFeedDownloadDemand() {
     precondition(suspends == 2)
 }
 
-/// A feed neighbour's kept GET can sit suspended for minutes, long enough for
-/// the server or the network to drop it. What arrived must still play, and
-/// the rest must come from ranged requests rather than failing the item.
-private func checkDroppedSuspendedDownloadRecovers(supportsRanges: Bool) async throws {
-    let fixture = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()
-        .appendingPathComponent("../../test/fixtures/desktop_audio_portrait.mp4")
-        .standardizedFileURL
+private func withFixtureServer(
+    fixture: URL, supportsRanges: Bool, dropDownload: Bool,
+    test: (URL) async throws -> Void
+) async throws {
     let server = Process()
     let stdout = Pipe()
     server.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -303,6 +301,7 @@ private func checkDroppedSuspendedDownloadRecovers(supportsRanges: Bool) async t
 
         body = open(sys.argv[1], "rb").read()
         supports_ranges = sys.argv[2] == "true"
+        drop_download = sys.argv[3] == "true"
         # The moov atom ends at byte 1840, so the duration loads from this.
         cut = 2400
 
@@ -317,6 +316,15 @@ private func checkDroppedSuspendedDownloadRecovers(supportsRanges: Bool) async t
                     self.send_header("Content-Type", "video/mp4")
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
+                    if not drop_download:
+                        try:
+                            for i in range(0, len(body), 16384):
+                                self.wfile.write(body[i:i + 16384])
+                                self.wfile.flush()
+                                time.sleep(0.01)
+                        except (BrokenPipeError, ConnectionResetError):
+                            pass  # The loader cancelled a redundant probe.
+                        return
                     if match is not None:
                         self.wfile.write(body)
                         return
@@ -337,7 +345,7 @@ private func checkDroppedSuspendedDownloadRecovers(supportsRanges: Bool) async t
         with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as http:
             print(http.server_port)
             http.serve_forever()
-        """, fixture.path, String(supportsRanges)]
+        """, fixture.path, String(supportsRanges), String(dropDownload)]
     server.standardOutput = stdout
     try server.run()
     defer {
@@ -347,6 +355,63 @@ private func checkDroppedSuspendedDownloadRecovers(supportsRanges: Bool) async t
     let port = String(decoding: stdout.fileHandleForReading.availableData, as: UTF8.self)
         .trimmingCharacters(in: .whitespacesAndNewlines)
     let url = URL(string: "http://127.0.0.1:\(port)/clip.mp4")!
+    try await test(url)
+}
+
+/// The tail metadata must load without consuming a second full response
+/// when the server ignores Range. Count bytes received by the loader.
+private func checkTailProbe(supportsRanges: Bool) async throws {
+    let directory = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .appendingPathComponent("../../../../assets/seed_media/videos")
+        .standardizedFileURL
+    let clips = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+    let fixture = try clips.first { url in
+        guard url.pathExtension == "mp4" else { return false }
+        let data = try Data(contentsOf: url)
+        return (data.range(of: Data("moov".utf8))?.lowerBound ?? 0) > 512 * 1024
+    }!
+    let size = try Data(contentsOf: fixture).count
+    try await withFixtureServer(fixture: fixture, supportsRanges: supportsRanges, dropDownload: false) { url in
+        let (samples, continuation) = AsyncStream<Int>.makeStream()
+        let loader = CachingAssetLoader(
+            remoteURL: url,
+            headers: ["X-Playback-Load-ID": "12345678-1234-4123-8123-123456789abc"],
+            wantsCompleteFile: false,
+            onPlaybackNetwork: { sample in
+                if let bytes = sample["network_bytes"] as? Int { continuation.yield(bytes) }
+            }
+        )!
+        defer { loader.cancel() }
+        let duration = try await loader.asset.load(.duration)
+        precondition(duration.seconds > 0)
+        loader.onDownloaded = { _ in continuation.finish() }
+        loader.setWantsCompleteFile(true)
+        let timeout = Task {
+            try await Task.sleep(nanoseconds: 10_000_000_000)
+            continuation.finish()
+        }
+        defer { timeout.cancel() }
+        var bytes = 0
+        for await count in samples { bytes += count }
+        precondition(bytes >= size && bytes < size + 128 * 1024, "unexpected bytes for tail probe: \(bytes)")
+    }
+}
+
+/// A feed neighbour's kept GET can sit suspended for minutes, long enough for
+/// the server or the network to drop it. What arrived must still play, and
+/// the rest must come from ranged requests rather than failing the item.
+private func checkDroppedSuspendedDownloadRecovers(supportsRanges: Bool) async throws {
+    let fixture = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .appendingPathComponent("../../test/fixtures/desktop_audio_portrait.mp4")
+        .standardizedFileURL
+    try await withFixtureServer(fixture: fixture, supportsRanges: supportsRanges, dropDownload: true) { url in
+        try await checkRecoveredPlayback(url: url, fixture: fixture, supportsRanges: supportsRanges)
+    }
+}
+
+private func checkRecoveredPlayback(url: URL, fixture: URL, supportsRanges: Bool) async throws {
     let loader = CachingAssetLoader(remoteURL: url, headers: [:], wantsCompleteFile: false)!
     defer { loader.cancel() }
 
