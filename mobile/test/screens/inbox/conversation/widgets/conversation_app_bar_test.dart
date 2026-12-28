@@ -127,8 +127,6 @@ void main() {
       });*/
     });
 
-    // A group thread passes no `onTitleTap`: its title names the room, and
-    // there is no single profile for it to open.
     group('accessibility', () {
       testWidgets('offers the name and handle as one button when '
           'onTitleTap is set', (tester) async {

@@ -1814,7 +1814,7 @@ void main() {
         verifyNever(() => goRouter.push<void>(firstMemberProfilePath));
       });
 
-      testWidgets('exposes the room title to assistive tech as a control', (
+      testWidgets('exposes the room title to assistive tech as a button', (
         tester,
       ) async {
         final semantics = tester.ensureSemantics();
@@ -1829,7 +1829,7 @@ void main() {
 
         expect(
           tester.getSemantics(inAppBar(find.text(roomTitle))),
-          isSemantics(label: roomTitle, hasTapAction: true),
+          isSemantics(label: roomTitle, isButton: true, hasTapAction: true),
         );
         semantics.dispose();
       });
