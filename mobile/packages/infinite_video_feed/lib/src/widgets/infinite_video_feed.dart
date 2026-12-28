@@ -525,6 +525,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   // Do not immediately restart a skipped stream as the previous neighbour.
   int? _lastAbandonedNetworkIndex;
+  Timer? _previousLoadExpiry;
   final _rapidSwipeSettleTimers = <Timer, Completer<void>>{};
 
   // UI-facing state — drives build(). Stays on the State.
@@ -1788,6 +1789,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (!entry.value.isCompleted) entry.value.complete();
     }
     _rapidSwipeSettleTimers.clear();
+    _previousLoadExpiry?.cancel();
+    _previousLoadExpiry = null;
   }
 
   void _completeAllPrefetchPromotions() {
@@ -3305,19 +3308,31 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _watchdog.stop(previousIndex);
     _staleDetector.stop();
 
-    // Release an abandoned network stream immediately. Keep a decoded or
-    // cached page warm so the viewer can swipe back without another fetch.
+    // A reverse swipe makes the outgoing clip the next preload. Keep it
+    // open. Allow a brief reversal after one forward swipe. During a
+    // forward burst, drop each skipped network load immediately.
     final prevController = _controllers[previousIndex];
+    _lastAbandonedNetworkIndex = null;
+    if (prevController != null && prevController.isInitialized) {
+      unawaited(prevController.pause());
+    }
     if (previousIndex != index &&
         prevController != null &&
         _streamingNetworkIndices.contains(previousIndex) &&
-        !prevController.state.isFirstFrameRendered) {
+        !prevController.state.isFirstFrameRendered &&
+        !(previousIndex == index + 1 && widget.keepNextAlive)) {
       _lastAbandonedNetworkIndex = previousIndex;
-      _disposeAt(previousIndex);
-    } else {
-      _lastAbandonedNetworkIndex = null;
-      if (prevController != null && prevController.isInitialized) {
-        unawaited(prevController.pause());
+      if (!_rapidSwipe &&
+          previousIndex == index - 1 &&
+          widget.keepPreviousAlive) {
+        _previousLoadExpiry = Timer(_rapidSwipeSettleDelay, () {
+          if (identical(_controllers[previousIndex], prevController) &&
+              !prevController.state.isFirstFrameRendered) {
+            _disposeAt(previousIndex);
+          }
+        });
+      } else {
+        _disposeAt(previousIndex);
       }
     }
 

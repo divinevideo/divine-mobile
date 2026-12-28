@@ -69,9 +69,11 @@ class _SharedLink {
   final List<_SimTransfer> _transfers = [];
   int totalBytesDownloaded = 0;
   int cancelledPrefetchBytes = 0;
+  final playerOpens = <String>[];
   final Map<String, Set<String>> sourcesByVideo = {};
 
   _SimTransfer start(_SimTransfer t) {
+    if (t.kind == 'player') playerOpens.add(t.videoKey);
     _transfers.add(t);
     (sourcesByVideo[t.videoKey] ??= {}).add(t.kind);
     return t;
@@ -1132,6 +1134,89 @@ void main() {
         },
       );
     }
+    testWidgets('reversing before the first frame keeps both sources open', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedLink(bandwidthBytesPerSec: 375000);
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: InfiniteVideoFeed(
+            key: key,
+            videos: _makeVideos(4),
+            cache: _SimMediaCache(link: link, videoSizeBytes: 1500000),
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await players.advanceMs(150);
+      expect(link.playerOpens, ['vid_0']);
+      key.currentState!.debugActivatePage(1);
+      await players.advanceMs(150);
+      expect(link.playerOpens, ['vid_0', 'vid_1']);
+      key.currentState!.debugActivatePage(0);
+      await players.advanceMs(2000);
+      expect(link.playerOpens, ['vid_0', 'vid_1']);
+      expect(key.currentState!.debugLiveControllerIndices, {0, 1});
+      final playing = players._players.values.singleWhere((p) => p.playing);
+      expect(playing.transfer?.videoKey, 'vid_0');
+      expect(playing.firstFrameSent, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('pausing during swipe settle still warms the next clip', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final link = _SharedLink(bandwidthBytesPerSec: 375000);
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: InfiniteVideoFeed(
+            key: key,
+            videos: _makeVideos(4),
+            cache: _SimMediaCache(
+              link: link,
+              videoSizeBytes: 1500000,
+              preCachedKeys: {'vid_0', 'vid_1', 'vid_2'},
+            ),
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await players.advanceMs(300);
+      key.currentState!.debugActivatePage(1);
+      await players.advanceMs(200);
+      key.currentState!.debugActivatePage(2);
+      await players.advanceMs(100);
+      expect(link.playerOpens, isEmpty);
+      key.currentState!.pauseActive();
+      await players.advanceMs(300);
+      key.currentState!.resumeActive();
+      await players.advanceMs(300);
+      expect(link.playerOpens, ['vid_3']);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
     testWidgets('a cached next page warms during a rapid network swipe', (
       tester,
     ) async {

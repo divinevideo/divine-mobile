@@ -947,6 +947,40 @@ class DivineVideoPlayerInstanceTest {
         )
 
     @Test
+    fun `resetForReuse clears the old frame and reports the new source epoch`() {
+        val listener = capturePlayerListener()
+        val sink = mockk<EventChannel.EventSink>(relaxed = true)
+        val state = slot<Any>()
+        every { sink.success(capture(state)) } just runs
+        instance.onListen(null, sink)
+
+        fun load(epoch: Int) {
+            val clip = mapOf("uri" to "file:///tmp/$epoch.mp4", "startMs" to 0, "endMs" to 1000)
+            val args = mapOf("clips" to listOf(clip), "sourceEpoch" to epoch)
+            instance.onMethodCall(MethodCall("setClips", args), mockk(relaxed = true))
+            listener.onPlaybackStateChanged(Player.STATE_READY)
+        }
+
+        load(1)
+        listener.onRenderedFirstFrame()
+        val first = state.captured as Map<*, *>
+        assertEquals(1, first["sourceEpoch"])
+        assertEquals(true, first["isFirstFrameRendered"])
+
+        instance.onMethodCall(MethodCall("resetForReuse", null), mockk(relaxed = true))
+        verify { mockPlayer.clearMediaItems() }
+        load(2)
+        val next = state.captured as Map<*, *>
+        assertEquals(2, next["sourceEpoch"])
+        assertEquals(false, next["isFirstFrameRendered"])
+
+        listener.onRenderedFirstFrame()
+        val rendered = state.captured as Map<*, *>
+        assertEquals(2, rendered["sourceEpoch"])
+        assertEquals(true, rendered["isFirstFrameRendered"])
+    }
+
+    @Test
     fun `setClips keeps a clip above 100 percent at full player volume`() {
         capturePlayerListener()
 
