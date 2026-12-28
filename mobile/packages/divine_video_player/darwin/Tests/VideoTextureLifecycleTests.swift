@@ -9,6 +9,7 @@ enum VideoTextureLifecycleTests {
         restoresTheFirstFrameDecodedWhileHidden(afterResume: true)
         ignoresThePreviousAttachmentOnRestore(prewarmed: false)
         ignoresThePreviousAttachmentOnRestore(prewarmed: true)
+        publishesTheFirstFrameOfAReusedHiddenTexture()
         print("Texture foreground delivery tests passed")
     }
 
@@ -75,6 +76,29 @@ enum VideoTextureLifecycleTests {
         precondition(output.deliverFrame(current, at: .zero, frameTime: .zero))
         precondition(registry.frames == 1 && firstFrames == 1)
         precondition(output.copyPixelBuffer()?.takeRetainedValue() === current)
+    }
+
+    static func publishesTheFirstFrameOfAReusedHiddenTexture() {
+        let registry = CountingRegistry()
+        var firstFrames = 0
+        let output = VideoTextureOutput(registry: registry) { firstFrames += 1 }
+        defer { output.dispose() }
+        output.attach(to: AVPlayerItem(asset: AVMutableComposition()))
+        precondition(output.deliverFrame(buffer(), at: .zero, frameTime: .zero))
+        output.suspendFrameDelivery()
+        output.resumeFrameDelivery()
+
+        output.resetForReuse()
+        precondition(output.copyPixelBuffer() == nil, "reuse must drop the outgoing picture")
+        output.attach(to: AVPlayerItem(asset: AVMutableComposition()))
+        precondition(output.deliverFrame(buffer(), at: .zero, frameTime: .zero))
+        precondition(registry.frames == 2 && firstFrames == 2, "a preload must announce its first frame")
+
+        output.suspendFrameDelivery()
+        output.resetForReuse()
+        output.attach(to: AVPlayerItem(asset: AVMutableComposition()))
+        precondition(output.deliverFrame(buffer(), at: .zero, frameTime: .zero))
+        precondition(registry.frames == 2 && firstFrames == 2, "reuse must stay silent in the background")
     }
 
     static func buffer() -> CVPixelBuffer {

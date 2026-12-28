@@ -338,7 +338,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private var errorMessage: String?
     private var errorCode: String?
     private var firstFrameRendered: Bool = false
-    private var sourceEpoch = 0
+    private var sourceEpoch: Int = 0
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
     /// While paused after an exact seek or composition swap, AVPlayer can settle
@@ -512,6 +512,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             result(nil)
         case "stop":
             handleStop(result: result)
+        case "resetForReuse":
+            handleResetForReuse(result: result)
         case "seekTo":
             handleSeekTo(call, result: result)
         case "setVolume":
@@ -614,15 +616,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             return
         }
 
-        let incomingEpoch = (args["sourceEpoch"] as? NSNumber)?.intValue ?? sourceEpoch
-        if incomingEpoch != sourceEpoch {
-            // Retire the old item before the asynchronous composition build.
-            clearMedia()
-            textureOutput?.resetForReuse()
-            videoWidth = 0
-            videoHeight = 0
-            sourceEpoch = incomingEpoch
-        }
         invalidatePendingSeek()
         playsWhenLeavingEnd = false
         resumesSeekOnForeground = false
@@ -632,6 +625,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         seriesAnalysis = nil
         setClipsGeneration += 1
         let callGeneration = setClipsGeneration
+        let callSourceEpoch = (args["sourceEpoch"] as? NSNumber)?.intValue ?? sourceEpoch
         let pilotProvider = clipsRaw.compactMap { clip in
             playbackPilotProvider(
                 url: (clip["uri"] as? String).flatMap(URL.init(string:)),
@@ -699,6 +693,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 self.clipCount = offsets.count
                 self.totalDuration = offsets.last.map { $0 + (durations.last ?? 0) } ?? 0
                 self.firstFrameRendered = false
+                self.sourceEpoch = callSourceEpoch
                 if built.displaySize.isPositive {
                     self.videoWidth = Int(abs(built.displaySize.width))
                     self.videoHeight = Int(abs(built.displaySize.height))
@@ -836,6 +831,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 // load's failure would mark that video errored and clear its
                 // timeout.
                 guard !self.abandonsSetClips(callGeneration, result: result) else { return }
+                // Construction can fail before installation sets the epoch.
+                // The error belongs to the requested source.
+                self.sourceEpoch = callSourceEpoch
                 self.currentStatus = "error"
                 let errorCode = self.errorCode(for: error as NSError)
                 let description = self.playbackFailureDescription(
@@ -1844,6 +1842,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     }
 
     // MARK: - Stop
+
+    private func handleResetForReuse(result: @escaping FlutterResult) {
+        clearMedia()
+        textureOutput?.resetForReuse()
+        videoWidth = 0
+        videoHeight = 0
+        result(nil)
+    }
 
     private func handleStop(result: @escaping FlutterResult) {
         clearMedia()

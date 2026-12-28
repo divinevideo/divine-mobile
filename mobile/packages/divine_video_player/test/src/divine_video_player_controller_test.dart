@@ -620,9 +620,11 @@ void main() {
             fakeLinuxBackend;
 
         await controller.initialize();
+        await controller.prepareForReuse();
 
         expect(controller.usesLinuxBackend, isTrue);
         expect(fakeLinuxBackend.initializeCalls, 1);
+        expect(fakeLinuxBackend.stopCalls, 1);
       });
 
       test(
@@ -857,6 +859,24 @@ void main() {
         expect(playerCalls.last.method, equals('stop'));
       });
 
+      test('overlapping reuse requests share a single native reset', () async {
+        final first = controller.prepareForReuse();
+        final second = controller.prepareForReuse();
+        final opening = controller.setSource(const VideoClip.file('/next.mp4'));
+        expect(playerCalls.where((call) => call.method == 'setClips'), isEmpty);
+        await Future.wait([first, second, opening]);
+        expect(
+          playerCalls.where((call) => call.method == 'resetForReuse'),
+          hasLength(1),
+        );
+        expect(playerCalls.last.arguments, containsPair('sourceEpoch', 1));
+        await controller.prepareForReuse();
+        expect(
+          playerCalls.where((call) => call.method == 'resetForReuse'),
+          hasLength(2),
+        );
+      });
+
       test(
         'reuse retires the old frame wait before a new clip renders',
         () async {
@@ -884,7 +904,8 @@ void main() {
       );
 
       test(
-        'prepareForReuse resets state and drops stale source events',
+        'prepareForReuse invokes resetForReuse, resets state, and drops '
+        'stale sourceEpoch events',
         () async {
           const codec = StandardMethodCodec();
           final eventChannelName =
@@ -898,6 +919,8 @@ void main() {
                 eventChannelName,
                 codec.encodeSuccessEnvelope(<Object?, Object?>{
                   'status': 'playing',
+                  'volume': 0.75,
+                  'isLooping': true,
                   'videoWidth': 720,
                   'videoHeight': 1280,
                   'isFirstFrameRendered': true,
@@ -910,6 +933,9 @@ void main() {
 
           await controller.prepareForReuse();
 
+          expect(playerCalls.last.method, equals('resetForReuse'));
+          expect(controller.state.isLooping, isTrue);
+          expect(controller.state.volume, 0.75);
           expect(controller.state.isFirstFrameRendered, isFalse);
           expect(controller.state.videoWidth, equals(0));
           expect(controller.state.videoHeight, equals(0));
@@ -991,88 +1017,27 @@ void main() {
       );
 
       test(
-        'prepareForReuse resets frame state and firstFrameRendered without '
-        'calling stop',
+        'prepareForReuse falls back to stop when native binary lacks '
+        'resetForReuse',
         () async {
-          eventController.add({
-            'status': 'paused',
-            'positionMs': 1500,
-            'durationMs': 6000,
-            'bufferedPositionMs': 3000,
-            'currentClipIndex': 0,
-            'clipCount': 1,
-            'isLooping': true,
-            'volume': 0.75,
-            'playbackSpeed': 1.0,
-            'isFirstFrameRendered': true,
-            'videoWidth': 720,
-            'videoHeight': 1280,
-          });
-          await Future<void>.delayed(Duration.zero);
-          expect(controller.state.isFirstFrameRendered, isTrue);
-          expect(await controller.firstFrameRendered, isTrue);
+          final playerChannel = MethodChannel(
+            'divine_video_player/player_${controller.playerId}',
+          );
+          final calls = <String>[];
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(playerChannel, (call) async {
+                calls.add(call.method);
+                if (call.method == 'resetForReuse') {
+                  throw MissingPluginException();
+                }
+                return null;
+              });
 
-          playerCalls.clear();
           await controller.prepareForReuse();
 
-          expect(playerCalls.where((c) => c.method == 'stop'), isEmpty);
-          expect(playerCalls.where((c) => c.method == 'pause'), isEmpty);
-          expect(controller.state.isFirstFrameRendered, isFalse);
-          expect(controller.state.videoWidth, equals(0));
-          expect(controller.state.videoHeight, equals(0));
-          expect(controller.state.isLooping, isTrue);
-          expect(controller.state.volume, equals(0.75));
-
-          var nextRendered = false;
-          unawaited(
-            controller.firstFrameRendered.then((v) => nextRendered = v),
-          );
-          await Future<void>.delayed(Duration.zero);
-          expect(nextRendered, isFalse);
-
-          eventController.add({
-            'status': 'paused',
-            'positionMs': 0,
-            'durationMs': 6000,
-            'bufferedPositionMs': 6000,
-            'currentClipIndex': 0,
-            'clipCount': 1,
-            'isLooping': true,
-            'volume': 0.75,
-            'playbackSpeed': 1.0,
-            'isFirstFrameRendered': true,
-            'videoWidth': 1080,
-            'videoHeight': 1920,
-          });
-          await Future<void>.delayed(Duration.zero);
-          expect(nextRendered, isTrue);
+          expect(calls, equals(['resetForReuse', 'stop']));
         },
       );
-
-      test('prepareForReuse pauses when currently playing', () async {
-        eventController.add({
-          'status': 'playing',
-          'positionMs': 1000,
-          'durationMs': 6000,
-          'bufferedPositionMs': 4000,
-          'currentClipIndex': 0,
-          'clipCount': 1,
-          'isLooping': true,
-          'volume': 1.0,
-          'playbackSpeed': 1.0,
-          'isFirstFrameRendered': true,
-          'videoWidth': 720,
-          'videoHeight': 1280,
-        });
-        await Future<void>.delayed(Duration.zero);
-        expect(controller.state.isPlaying, isTrue);
-
-        playerCalls.clear();
-        await controller.prepareForReuse();
-
-        expect(playerCalls.map((c) => c.method), equals(['pause']));
-        expect(controller.state.isFirstFrameRendered, isFalse);
-      });
 
       test('seekTo sends position in milliseconds', () async {
         await controller.seekTo(const Duration(seconds: 10));
@@ -2118,6 +2083,7 @@ class _ControllerFakeLinuxBackend implements LinuxVideoPlayerBackend {
   double? lastAudioTrackVolume;
   double? lastVolume;
   int playCalls = 0;
+  int stopCalls = 0;
   Duration? lastSeekPosition;
   late void Function(DivineVideoPlayerState state) _onStateChanged;
 
@@ -2194,5 +2160,7 @@ class _ControllerFakeLinuxBackend implements LinuxVideoPlayerBackend {
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    stopCalls++;
+  }
 }

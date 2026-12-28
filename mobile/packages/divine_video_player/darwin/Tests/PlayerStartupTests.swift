@@ -20,7 +20,7 @@ enum PlayerStartupTests {
         Task { @MainActor in
             await configuresLoopingAndVolumeBeforeSetClips(mp4: mp4)
             await prerollsEveryLoadExceptALoopingFeedClip(mp4: mp4)
-            await reusedSourcePreservesPlayerAndUpdatesEpoch(mp4: mp4)
+            await resetForReusePreservesPlayerAndUpdatesSourceEpoch(mp4: mp4)
             // exit(0) would skip a defer.
             try? FileManager.default.removeItem(at: mp4)
             print("Player startup tests passed")
@@ -113,7 +113,7 @@ enum PlayerStartupTests {
     }
 
     @MainActor
-    static func reusedSourcePreservesPlayerAndUpdatesEpoch(mp4: URL) async {
+    static func resetForReusePreservesPlayerAndUpdatesSourceEpoch(mp4: URL) async {
         let messenger = TestBinaryMessenger()
         let instance = DivineVideoPlayerInstance(
             messenger: messenger,
@@ -154,6 +154,19 @@ enum PlayerStartupTests {
             }
         }
 
+        _ = await messenger.invoke(channel: channel, method: "resetForReuse", arguments: nil)
+        precondition(texture.copyPixelBuffer() == nil, "reset must discard the outgoing frame")
+        precondition(outgoing.allSatisfy { $0.outputs.isEmpty }, "reset must detach the old outputs")
+        precondition(instance.textureOutput?.textureId == textureId && !registry.unregistered)
+        precondition(
+            instance.getPlayer() === initialPlayer,
+            "resetForReuse must keep the AVQueuePlayer alive for reuse"
+        )
+        precondition(
+            ((instance.getPlayer() as? AVQueuePlayer)?.items().isEmpty ?? false),
+            "resetForReuse must drain queued items from the outgoing clip"
+        )
+
         let secondReply = await messenger.invoke(
             channel: channel,
             method: "setClips",
@@ -167,14 +180,12 @@ enum PlayerStartupTests {
             instance.getPlayer() === initialPlayer,
             "reused load must keep the same AVQueuePlayer instance"
         )
-        precondition(outgoing.allSatisfy { $0.outputs.isEmpty }, "reuse must detach the old outputs")
-        precondition(instance.textureOutput?.textureId == textureId && !registry.unregistered)
         let latestEpoch = emittedEvents.last?["sourceEpoch"] as? Int
         precondition(
             latestEpoch == 2,
             "reused load must echo sourceEpoch=2 in state updates, got \(String(describing: latestEpoch))"
         )
-
+        _ = await messenger.invoke(channel: channel, method: "resetForReuse", arguments: nil)
         let failure = await messenger.invoke(
             channel: channel,
             method: "setClips",

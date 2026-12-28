@@ -628,6 +628,7 @@ class _BenchmarkHarness {
             p.play();
           case 'pause':
             p.pause();
+          case 'resetForReuse':
           case 'stop':
             p.stop();
         }
@@ -1279,8 +1280,8 @@ void main() {
       },
     );
 
-    testWidgets('abandoned unrendered network load is disposed immediately '
-        'on swipe', (tester) async {
+    testWidgets('a single swipe allows reversal while rapid skips cancel '
+        'unrendered streams immediately', (tester) async {
       DivineVideoPlayerController.resetIdCounterForTesting();
       final link = _SharedNetworkLink(bytesPerMs: 125); // 1 Mbps (slow)
       final cache = _SimulatedMediaCache(
@@ -1318,12 +1319,16 @@ void main() {
         feedKey.currentState!.debugActivatePage(1);
         await _advanceSimulation(tester, link, harness, 50);
 
-        // Unrendered network load at index 0 must be cancelled immediately
-        // instead of lingering in keepPreviousAlive.
-        expect(
-          feedKey.currentState!.debugLiveControllerIndices,
-          isNot(contains(0)),
-        );
+        // Allow a quick reversal, then retire the unfinished stream.
+        expect(feedKey.currentState!.debugLiveControllerIndices, {0, 1});
+        await _advanceSimulation(tester, link, harness, 200);
+        expect(feedKey.currentState!.debugLiveControllerIndices, {1});
+
+        // A second forward swipe within 450 ms starts a burst. Release
+        // this skipped stream immediately to prioritize the active player.
+        feedKey.currentState!.debugActivatePage(2);
+        await _advanceSimulation(tester, link, harness, 50);
+        expect(feedKey.currentState!.debugLiveControllerIndices, {2});
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await _advanceSimulation(tester, link, harness, 50);

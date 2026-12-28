@@ -352,6 +352,221 @@ void main() {
   });
 
   group('source activation', () {
+    for (final cached in [false, true]) {
+      testWidgets(
+        cached
+            ? 'a skipped cached clip can finish opening'
+            : 'a skipped network clip cannot open after setup finishes',
+        (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          if (cached) {
+            when(
+              () => cache.getCachedFileSync('first'),
+            ).thenReturn(File('/cache/first.mp4'));
+          }
+          final setup = Completer<void>();
+          final harness = _NativePlayerHarness(tester)
+            ..callDelays['player_0:setLooping'] = setup;
+          await harness.install(firstFrameRenderedOnListen: false);
+          addTearDown(harness.dispose);
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                key: key,
+                videos: [_makeVideo('first'), _makeVideo('second')],
+                cache: cache,
+                prefetchCount: 0,
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(harness.countCallsForPlayer(0, 'setLooping'), 1);
+          key.currentState!.debugActivatePage(1);
+          await tester.pump(const Duration(milliseconds: 300));
+          setup.complete();
+          await tester.pump();
+          expect(harness.countCallsForPlayer(1, 'setClips'), 1);
+          expect(harness.countCallsForPlayer(0, 'setClips'), cached ? 1 : 0);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        },
+      );
+    }
+
+    testWidgets('a skipped retry bypassing a cached file stays cancelled', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      when(() => cache.getCachedFileSync('first')).thenReturn(
+        File('/cache/first.mp4'),
+      );
+      final setup = Completer<void>();
+      final harness = _NativePlayerHarness(tester)
+        ..callDelays['player_1:setLooping'] = setup;
+      await harness.install(firstFrameRenderedOnListen: false);
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            keepNextAlive: false,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'setClips'), 1);
+      final retry = key.currentState!.retryAt(0);
+      await tester.pump();
+      expect(harness.countCallsForPlayer(1, 'setLooping'), 1);
+      key.currentState!.debugActivatePage(1);
+      await tester.pump(const Duration(milliseconds: 300));
+      setup.complete();
+      await tester.pump();
+      await retry;
+      expect(harness.countCallsForPlayer(2, 'setClips'), 1);
+      expect(harness.countCallsForPlayer(1, 'setClips'), 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('a native error excludes a player from the reuse pool', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            keepPreviousAlive: false,
+            keepNextAlive: false,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'play'), 1);
+      await harness.sendEvent(0, const {
+        'status': 'error',
+        'errorMessage': 'decoder unavailable',
+        'isFirstFrameRendered': true,
+      });
+      key.currentState!.debugActivatePage(1);
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'resetForReuse'), 0);
+      expect(harness.countCallsForPlayer(1, 'setClips'), 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('reversing a swipe retires a play waiting on a sibling', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install(firstFrameRenderedOnListen: false);
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'play'), 1);
+      expect(harness.countCallsForPlayer(1, 'setClips'), 1);
+
+      final pause = Completer<void>();
+      harness.callDelays['player_0:pause'] = pause;
+      final pauses = harness.countCallsForPlayer(0, 'pause');
+      key.currentState!.debugActivatePage(1);
+      await tester.pump();
+      // Both the page change and exclusive play pause the old player.
+      expect(harness.countCallsForPlayer(0, 'pause'), pauses + 2);
+      harness.callDelays.clear();
+      key.currentState!.debugActivatePage(0);
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'play'), 2);
+      pause.complete();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(1, 'play'), 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('a delayed resume cannot play a recycled slot on return', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            keepNextAlive: false,
+            keepPreviousAlive: false,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(harness.countCalls('play'), 1);
+      final resume = Completer<void>();
+      harness.callDelays['player_0:setVolume'] = resume;
+      key.currentState!.resumeCurrentPlayback();
+      await tester.pump();
+      harness.callDelays.clear();
+      key.currentState!.debugActivatePage(1);
+      await tester.pump();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'play'), 2);
+      // A skipped, unrendered stream is discarded. Render this clip so
+      // the same player goes back through the pool on the reverse swipe.
+      await harness.sendEvent(0, const {
+        'sourceEpoch': 1,
+        'status': 'playing',
+        'isFirstFrameRendered': true,
+        'videoWidth': 720,
+        'videoHeight': 1280,
+      });
+      await tester.pump();
+      final opening = Completer<void>();
+      harness.setClipsDelays[0] = opening;
+      key.currentState!.debugActivatePage(0);
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'setClips'), 3);
+      resume.complete();
+      await tester.pump();
+      expect(harness.countCalls('play'), 2);
+      opening.complete();
+      await tester.pump();
+      expect(harness.countCalls('play'), 3);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('a muted web feed stays muted when the clip sets its volume', (
       tester,
     ) async {
@@ -476,6 +691,73 @@ void main() {
       opening.complete();
       await tester.pump();
       expect(harness.countCalls('play'), 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('retiring a pending cache load keeps the cached file', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      addTearDown(harness.dispose);
+      final opening = Completer<void>();
+      harness.setClipsDelays[0] = opening;
+      when(
+        () => cache.getCachedFileSync('first'),
+      ).thenReturn(File('/cache/first.mp4'));
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [
+              _makeVideo('first'),
+              _makeVideo('second'),
+              _makeVideo('third'),
+            ],
+            cache: cache,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'setClips'), 1);
+      key.currentState!.debugActivatePage(2);
+      await tester.pump();
+      opening.completeError(PlatformException(code: 'decoder_error'));
+      await tester.pump();
+      verifyNever(() => cache.removeCachedFile('first'));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('swiping during volume setup starts the neighbour once', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      addTearDown(harness.dispose);
+      final volume = Completer<void>();
+      harness.callDelays['player_1:setVolume'] = volume;
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(harness.countCallsForPlayer(1, 'setVolume'), 1);
+      key.currentState!.debugActivatePage(1);
+      await tester.pump();
+      volume.complete();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(1, 'play'), 1);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   });
@@ -10050,6 +10332,81 @@ void main() {
         );
       },
     );
+
+    group('hung load watchdog', () {
+      for (final (trigger, pauses) in [
+        ('a swipe onto it', false),
+        ('the feed resumes on it', true),
+      ]) {
+        testWidgets('reports a load that hangs after $trigger', (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final hangingLoad = Completer<void>();
+          final harness = _NativePlayerHarness(tester)
+            ..callDelays['player_1:setClips'] = hangingLoad;
+          await harness.install(playerIds: const [0, 1, 2, 3]);
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          final videos = [for (var i = 0; i < 3; i++) _makeVideo('v$i')];
+
+          Future<void> pumpFeed({bool isActive = true}) => tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                key: key,
+                videos: videos,
+                cache: cache,
+                isActive: isActive,
+                prefetchCount: 0,
+                // The watchdog measures real time, so its first check trips it.
+                slowLoadThreshold: Duration.zero,
+              ),
+            ),
+          );
+
+          Future<void> elapse(Duration duration) async {
+            const step = Duration(milliseconds: 20);
+            for (var t = Duration.zero; t < duration; t += step) {
+              await tester.pump(step);
+            }
+          }
+
+          try {
+            await pumpFeed();
+            await elapse(const Duration(seconds: 4));
+            await harness.sendEvent(1, const {'status': 'buffering'});
+            key.currentState!.jumpToPage(1);
+            if (pauses) {
+              // Pausing within the first second leaves only the resume to
+              // notice the hung load.
+              await elapse(const Duration(milliseconds: 100));
+              await pumpFeed(isActive: false);
+              await elapse(const Duration(seconds: 2));
+              expect(key.currentState!.errorTypeAt(1), isNull);
+              await pumpFeed();
+            }
+            await elapse(const Duration(milliseconds: 1500));
+
+            expect(harness.countCallsForPlayer(1, 'setClips'), greaterThan(0));
+            expect(key.currentState!.errorTypeAt(1), isNotNull);
+
+            // Apple can complete setClips with CANCELLED after the watchdog
+            // stops the player. The old load must not erase the retry.
+            hangingLoad.completeError(PlatformException(code: 'CANCELLED'));
+            await tester.pump();
+            expect(key.currentState!.errorTypeAt(1), isNotNull);
+            expect(harness.countCallsForPlayer(1, 'play'), 0);
+            final opens = harness.countCalls('setClips');
+            await elapse(const Duration(seconds: 2));
+            expect(harness.countCalls('setClips'), opens + 1);
+            expect(key.currentState!.errorTypeAt(1), isNull);
+            expect(harness.countCallsForPlayer(1, 'play'), 0);
+          } finally {
+            if (!hangingLoad.isCompleted) hangingLoad.complete();
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(seconds: 5));
+            await harness.dispose();
+          }
+        });
+      }
+    });
 
     group('looping configuration order', () {
       testWidgets(

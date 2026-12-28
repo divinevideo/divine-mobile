@@ -497,6 +497,8 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         pausedFramePull.reset()
         pausedRedelivery.reset()
         hasDeliveredFirstFrame = false
+        // The outgoing clip's repaint must not hold back the next first frame.
+        needsForegroundFrame = !isFrameDeliveryEnabled
         latestSourceBuffer = nil
         latestSourceTime = .invalid
         latestEffectsTimeUs = nil
