@@ -1005,7 +1005,13 @@ void main() {
           await players.advanceMs(50);
           expect(key.currentState!.debugLiveControllerIndices, {1, 2});
           key.currentState!.debugActivatePage(3);
-          await players.advanceMs(50);
+          // A cold player needs 45 ms to initialize and 65 ms to decode.
+          // Let the first frame land before interrupting its settle timer.
+          await players.advanceMs(125);
+          expect(
+            players._players.values.any((p) => p.playing && p.firstFrameSent),
+            isTrue,
+          );
           key.currentState!.debugActivatePage(4);
           await players.advanceMs(150);
           expect(key.currentState!.debugLiveControllerIndices, {3, 4});

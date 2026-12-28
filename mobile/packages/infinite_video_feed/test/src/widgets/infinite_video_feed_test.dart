@@ -310,6 +310,38 @@ void main() {
   });
 
   group('source activation', () {
+    testWidgets('explicit Play during source setup starts once when ready', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install(requiresExplicitPlayback: true);
+      addTearDown(harness.dispose);
+      final opening = Completer<void>();
+      harness.setClipsDelays[0] = opening;
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first')],
+            cache: cache,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(harness.countCalls('setClips'), 1);
+      key.currentState!.pauseCurrentPlayback();
+      key.currentState!.resumeCurrentPlayback(explicitPlay: true);
+      await tester.pump();
+      expect(harness.countCalls('play'), 0);
+      opening.complete();
+      await tester.pump();
+      expect(harness.countCalls('play'), 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('retiring a pending cache load keeps the cached file', (
       tester,
     ) async {
