@@ -12764,6 +12764,30 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Ocenzurowane';
 
   @override
+  String get videoEditorTextLookClouds => 'Chmury';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Płytki z literami';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Zimny ogień';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Poziomice';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Automat do gier';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Popcorn';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Trąba powietrzna';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Spadochrony';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensywność efektu';
 
   @override

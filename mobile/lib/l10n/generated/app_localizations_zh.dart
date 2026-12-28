@@ -11875,6 +11875,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextLookRedacted => '涂黑';
 
   @override
+  String get videoEditorTextLookClouds => '云朵';
+
+  @override
+  String get videoEditorTextLookWordTiles => '字母牌';
+
+  @override
+  String get videoEditorTextLookSparkler => '仙女棒';
+
+  @override
+  String get videoEditorTextLookContourLines => '等高线';
+
+  @override
+  String get videoEditorTextLookSlotMachine => '老虎机';
+
+  @override
+  String get videoEditorTextLookPopcorn => '爆米花';
+
+  @override
+  String get videoEditorTextLookWhirlwind => '旋风';
+
+  @override
+  String get videoEditorTextLookParachutes => '降落伞';
+
+  @override
   String get videoEditorTextLookStrength => '效果强度';
 
   @override

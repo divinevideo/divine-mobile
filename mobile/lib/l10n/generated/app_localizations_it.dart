@@ -12668,6 +12668,30 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Censurato';
 
   @override
+  String get videoEditorTextLookClouds => 'Nuvole';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Tessere';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Stellina';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Curve di livello';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Slot machine';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Popcorn';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Turbine';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Paracadute';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensità dell\'effetto';
 
   @override

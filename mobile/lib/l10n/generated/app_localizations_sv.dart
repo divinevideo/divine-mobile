@@ -12531,6 +12531,30 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Censurerat';
 
   @override
+  String get videoEditorTextLookClouds => 'Moln';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Bokstavsbrickor';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Tomtebloss';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Höjdkurvor';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Enarmad bandit';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Popcorn';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Virvelvind';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Fallskärmar';
+
+  @override
   String get videoEditorTextLookStrength => 'Effektstyrka';
 
   @override

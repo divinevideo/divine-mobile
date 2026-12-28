@@ -12768,6 +12768,30 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Cenzurat';
 
   @override
+  String get videoEditorTextLookClouds => 'Nori';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Piese cu litere';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Artificiu';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Curbe de nivel';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Păcănea';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Popcorn';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Vârtej';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Parașute';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensitatea efectului';
 
   @override

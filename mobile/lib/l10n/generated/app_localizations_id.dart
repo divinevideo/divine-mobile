@@ -12434,6 +12434,30 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Disensor';
 
   @override
+  String get videoEditorTextLookClouds => 'Awan';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Ubin huruf';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Kembang api';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Garis kontur';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Mesin slot';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Popcorn';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Angin puyuh';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Parasut';
+
+  @override
   String get videoEditorTextLookStrength => 'Kekuatan efek';
 
   @override

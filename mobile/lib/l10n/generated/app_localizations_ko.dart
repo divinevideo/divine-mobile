@@ -12011,6 +12011,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextLookRedacted => '검열됨';
 
   @override
+  String get videoEditorTextLookClouds => '구름';
+
+  @override
+  String get videoEditorTextLookWordTiles => '글자 타일';
+
+  @override
+  String get videoEditorTextLookSparkler => '스파클러';
+
+  @override
+  String get videoEditorTextLookContourLines => '등고선';
+
+  @override
+  String get videoEditorTextLookSlotMachine => '슬롯머신';
+
+  @override
+  String get videoEditorTextLookPopcorn => '팝콘';
+
+  @override
+  String get videoEditorTextLookWhirlwind => '회오리바람';
+
+  @override
+  String get videoEditorTextLookParachutes => '낙하산';
+
+  @override
   String get videoEditorTextLookStrength => '효과 강도';
 
   @override

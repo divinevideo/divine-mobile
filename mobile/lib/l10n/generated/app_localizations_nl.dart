@@ -12581,6 +12581,30 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorTextLookRedacted => 'Zwartgelakt';
 
   @override
+  String get videoEditorTextLookClouds => 'Wolken';
+
+  @override
+  String get videoEditorTextLookWordTiles => 'Letterblokjes';
+
+  @override
+  String get videoEditorTextLookSparkler => 'Sterretje';
+
+  @override
+  String get videoEditorTextLookContourLines => 'Hoogtelijnen';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'Gokkast';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'Popcorn';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'Wervelwind';
+
+  @override
+  String get videoEditorTextLookParachutes => 'Parachutes';
+
+  @override
   String get videoEditorTextLookStrength => 'Effectsterkte';
 
   @override

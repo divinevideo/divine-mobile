@@ -11998,6 +11998,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTextLookRedacted => '黒塗り';
 
   @override
+  String get videoEditorTextLookClouds => '雲';
+
+  @override
+  String get videoEditorTextLookWordTiles => '文字タイル';
+
+  @override
+  String get videoEditorTextLookSparkler => '手持ち花火';
+
+  @override
+  String get videoEditorTextLookContourLines => '等高線';
+
+  @override
+  String get videoEditorTextLookSlotMachine => 'スロット';
+
+  @override
+  String get videoEditorTextLookPopcorn => 'ポップコーン';
+
+  @override
+  String get videoEditorTextLookWhirlwind => 'つむじ風';
+
+  @override
+  String get videoEditorTextLookParachutes => 'パラシュート';
+
+  @override
   String get videoEditorTextLookStrength => 'エフェクトの強さ';
 
   @override
