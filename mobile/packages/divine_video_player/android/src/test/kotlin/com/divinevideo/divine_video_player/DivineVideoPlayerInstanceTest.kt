@@ -602,6 +602,31 @@ class DivineVideoPlayerInstanceTest {
     }
 
     @Test
+    fun `reused texture drops outgoing crop and rotation before the next frame`() {
+        every { mockProducer.surface } returns mockSurface
+        instance.enableTextureOutput(mockRegistry)
+        val playerListener = slot<Player.Listener>()
+        every { mockPlayer.addListener(capture(playerListener)) } just runs
+        val (frames, states) = listenForFrames()
+        val format = paddedFormat()
+        playerListener.captured.onVideoSizeChanged(VideoSize(720, 1280))
+        frames.render(format, 90)
+        assertEquals(paddedCrop, states.last()["textureCrop"])
+        assertEquals(90, states.last()["rotationDegrees"])
+
+        instance.onMethodCall(MethodCall("resetForReuse", null), mockk(relaxed = true))
+        instance.onMethodCall(setClipsCall(), mockk(relaxed = true))
+        playerListener.captured.onVideoSizeChanged(VideoSize(1280, 720))
+        assertEquals(false, states.last().containsKey("textureCrop"))
+        assertEquals(0, states.last()["rotationDegrees"])
+
+        // The same format object can occur again on a warm decoder.
+        frames.render(format, 90)
+        assertEquals(paddedCrop, states.last()["textureCrop"])
+        assertEquals(90, states.last()["rotationDegrees"])
+    }
+
+    @Test
     fun `decoder crop is read once per output format`() {
         every { mockProducer.surface } returns mockSurface
         instance.enableTextureOutput(mockRegistry)

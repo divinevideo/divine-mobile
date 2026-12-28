@@ -156,9 +156,6 @@ internal class DivineVideoPlayerInstance(
     private val dartAppliesCrop: Boolean
         get() = surfaceProducer?.handlesCropAndRotation() == false && !routesThroughGl
 
-    /** The codec output format [decoderCrop] was read from. Playback thread only. */
-    private var decoderOutputFormat: MediaFormat? = null
-
     /** Where the picture sits in the decoder's buffers, when they are larger. */
     private var decoderCrop: DecoderCrop? = null
 
@@ -350,9 +347,6 @@ internal class DivineVideoPlayerInstance(
      */
     private var renderedRotationDegrees = 0
 
-    /** [renderedRotationDegrees] as the playback thread last posted it. */
-    private var renderedFrameRotation = 0
-
     /**
      * True only during the synchronous stop→clearMediaItems→setMediaItems→prepare
      * sequence inside [handleSetClips]. Suppresses [sendStateUpdate] so the
@@ -462,19 +456,22 @@ internal class DivineVideoPlayerInstance(
     @Volatile
     private var seekFrameGeneration = 0
 
-    /**
-     * The presentation time of the frame last handed to the surface. Written
-     * on the playback thread.
-     */
-    @Volatile
-    private var lastRenderedPtsUs = C.TIME_UNSET
+    // Swap the whole record on reuse. A frame callback already running on
+    // the playback thread can then update only the outgoing record.
+    private class RenderedFrameState {
+        // Playback-thread comparisons must start fresh for each clip.
+        var decoderOutputFormat: MediaFormat? = null
+        var rotation = 0
 
-    /**
-     * When that frame goes on screen, in [System.nanoTime]: the release time
-     * Media3 scheduled for it. Written on the playback thread.
-     */
+        @Volatile
+        var ptsUs = C.TIME_UNSET
+
+        @Volatile
+        var releaseNs = 0L
+    }
+
     @Volatile
-    private var lastRenderedReleaseNs = 0L
+    private var renderedFrame = RenderedFrameState()
 
     /**
      * The frame the picture rested on when playback started, while no later
@@ -502,22 +499,23 @@ internal class DivineVideoPlayerInstance(
      * task per frame.
      */
     private val renderedFrameListener = VideoFrameMetadataListener { presentationTimeUs, releaseTimeNs, format, mediaFormat ->
-        lastRenderedReleaseNs = releaseTimeNs
-        lastRenderedPtsUs = presentationTimeUs
+        val frame = renderedFrame
+        frame.releaseNs = releaseTimeNs
+        frame.ptsUs = presentationTimeUs
         val restPts = pictureRestPtsUs
         if (restPts != PICTURE_NOT_WAITING && presentationTimeUs != restPts) {
             pictureRestPtsUs = PICTURE_NOT_WAITING
-            mainHandler.post { onPictureAdvancing() }
+            mainHandler.post { if (frame === renderedFrame) onPictureAdvancing() }
         }
-        if (format.rotationDegrees != renderedFrameRotation) {
+        if (format.rotationDegrees != frame.rotation) {
             val rotation = format.rotationDegrees
-            renderedFrameRotation = rotation
-            mainHandler.post { onRenderedRotationChanged(rotation) }
+            frame.rotation = rotation
+            mainHandler.post { if (frame === renderedFrame) onRenderedRotationChanged(rotation) }
         }
-        if (mediaFormat != null && mediaFormat !== decoderOutputFormat) {
-            decoderOutputFormat = mediaFormat
+        if (mediaFormat != null && mediaFormat !== frame.decoderOutputFormat) {
+            frame.decoderOutputFormat = mediaFormat
             val crop = DecoderCrop.of(mediaFormat)
-            mainHandler.post { onDecoderCropChanged(crop) }
+            mainHandler.post { if (frame === renderedFrame) onDecoderCropChanged(crop) }
         }
         val armed = armedSeekGeneration
         if (!seekAwaitsFrame || armed == NO_ARMED_SEEK) return@VideoFrameMetadataListener
@@ -2356,6 +2354,14 @@ internal class DivineVideoPlayerInstance(
         videoHeight = 0
         pixelWidthHeightRatio = 1.0
         rotationDegrees = 0
+        renderedRotationDegrees = 0
+        decoderCrop = null
+        preEffectLayout = null
+        frameEffectOutputSize = null
+        strideCopySizedByTracks = false
+        renderedFrame = RenderedFrameState()
+        pictureRestPtsUs = PICTURE_NOT_WAITING
+        pictureAdvancing = false
         result.success(null)
     }
 
@@ -2543,7 +2549,7 @@ internal class DivineVideoPlayerInstance(
             // up to 50 ms early. With the moment the frame went up, Dart can
             // follow the picture rather than the clock.
             shownGlobalPlaybackMs(exoPlayer)?.let {
-                val sinceShownMs = (System.nanoTime() - lastRenderedReleaseNs) / 1_000_000L
+                val sinceShownMs = (System.nanoTime() - renderedFrame.releaseNs) / 1_000_000L
                 map["shownPositionMs"] = it
                 map["shownAtEpochMs"] = System.currentTimeMillis() - sinceShownMs
             }
@@ -2740,7 +2746,7 @@ internal class DivineVideoPlayerInstance(
      * frame of the current clip can be placed.
      */
     private fun shownGlobalPlaybackMs(exoPlayer: ExoPlayer): Long? {
-        val ptsUs = lastRenderedPtsUs
+        val ptsUs = renderedFrame.ptsUs
         val timeline = exoPlayer.currentTimeline
         if (ptsUs == C.TIME_UNSET || timeline.isEmpty) return null
         val clockMs = currentGlobalPlaybackMs(exoPlayer)
@@ -2914,7 +2920,7 @@ internal class DivineVideoPlayerInstance(
             pictureAdvancing = false
             mainHandler.removeCallbacks(pictureAdvanceTimeoutRunnable)
             if (isPlaying) {
-                pictureRestPtsUs = lastRenderedPtsUs
+                pictureRestPtsUs = renderedFrame.ptsUs
                 mainHandler.postDelayed(pictureAdvanceTimeoutRunnable, PICTURE_ADVANCE_TIMEOUT_MS)
             } else {
                 pictureRestPtsUs = PICTURE_NOT_WAITING
