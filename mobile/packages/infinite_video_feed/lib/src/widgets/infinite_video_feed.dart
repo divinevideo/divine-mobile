@@ -495,7 +495,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // The engine can keep the last image for a registered texture even when
   // the native player clears its pixel buffer. Dimensions alone cannot
   // prove that a recycled surface has a frame from its new clip.
-  final _reusedPlayers = Expando<bool>();
+  final _awaitingHandoffFrame = Expando<bool>();
 
   // Indices whose initial `setSource` / `setSourceWithFallbacks` has completed.
   // Distinguishes an initialized controller still awaiting network source
@@ -2204,7 +2204,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           bufferProfile: VideoBufferProfile.feed,
           debugLabel: 'feed[$index]',
         );
-    if (recycled != null) _reusedPlayers[controller] = true;
+    if (recycled != null) _awaitingHandoffFrame[controller] = true;
     _controllers[index] = controller;
     _sourceReadyIndices.remove(index);
 
@@ -3085,6 +3085,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         index,
         controller,
         onFirstFrame: () {
+          // This listener fires once per slot. A later source failover can
+          // reset frame readiness without changing the texture's owner.
+          _awaitingHandoffFrame[controller] = null;
           _rebuildPage(index);
           unawaited(_recordFirstFrame(index, controller));
         },
@@ -3377,7 +3380,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
         if (!hasError &&
             hasVideoSize &&
-            (_reusedPlayers[controller] != true ||
+            (_awaitingHandoffFrame[controller] != true ||
                 controller.state.isFirstFrameRendered))
           widget.videoBuilder?.call(
                 context,

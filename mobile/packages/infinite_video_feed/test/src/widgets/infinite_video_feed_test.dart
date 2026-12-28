@@ -392,7 +392,13 @@ void main() {
         _wrapFeed(
           InfiniteVideoFeed(
             key: key,
-            videos: [_makeVideo('first'), _makeVideo('second')],
+            videos: [
+              _makeVideo('first'),
+              _makeVideo(
+                'second',
+                videoUrl: 'https://media.divine.video/${'a' * 64}/720p.mp4',
+              ),
+            ],
             cache: cache,
             keepNextAlive: false,
             keepPreviousAlive: false,
@@ -417,6 +423,23 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byType(Texture), findsNothing);
+      await harness.sendEvent(0, {...size, 'isFirstFrameRendered': true});
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(Texture), findsOneWidget);
+
+      // Runtime failover reopens media on the same slot. The one-shot
+      // first-frame listener has already completed for this handoff.
+      await harness.sendEvent(0, {
+        ...size,
+        'status': 'error',
+        'errorCode': 'parse_error',
+        'errorMessage': 'parse failed',
+      });
+      await harness.sendEvent(0, {...size, 'isFirstFrameRendered': false});
+      await tester.pump();
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'setClips'), 3);
       await harness.sendEvent(0, {...size, 'isFirstFrameRendered': true});
       await tester.pump();
       await tester.pump();
