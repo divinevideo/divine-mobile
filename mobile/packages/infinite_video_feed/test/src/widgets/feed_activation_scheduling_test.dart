@@ -757,6 +757,56 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('retires a failed reset before waiting for prefetch', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final videos = _makeVideos(5);
+      final link = _SharedLink(bandwidthBytesPerSec: 625000);
+      final players = _SimNativePlayers(
+        tester: tester,
+        link: link,
+        videoSizeBytes: 1500000,
+        initialBufferBytes: 155000,
+      )..install();
+      addTearDown(players.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: InfiniteVideoFeed(
+            key: key,
+            videos: videos,
+            cache: _SimMediaCache(
+              link: link,
+              videoSizeBytes: 1500000,
+              preCachedKeys: {'vid_0', 'vid_1', 'vid_2'},
+            ),
+          ),
+        ),
+      );
+      await players.advanceMs(800);
+      key.currentState!.debugActivatePage(1);
+      await players.advanceMs(800);
+      expect(link.sourcesByVideo['vid_3'], {'prefetch'});
+      players.failNextReset = true;
+      key.currentState!.debugActivatePage(2);
+      await players.advanceMs(100);
+      expect(players.failedResetPlayers, hasLength(1));
+      expect(link.sourcesByVideo['vid_3'], {'prefetch'});
+      key.currentState!.debugActivatePage(3);
+      await players.advanceMs(800);
+      expect(tester.takeException(), isNull);
+      expect(players.loadedAfterFailedReset, isEmpty);
+      expect(
+        players._players.values.any(
+          (p) => p.playing && p.firstFrameSent && !p.disposed,
+        ),
+        isTrue,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('replaces a player whose reset fails during checkout', (
       tester,
     ) async {

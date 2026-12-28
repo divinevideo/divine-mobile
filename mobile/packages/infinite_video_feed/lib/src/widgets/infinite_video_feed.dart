@@ -2248,6 +2248,15 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
 
     try {
+      // A failed reset disposes the player. Replace it before selection or
+      // prefetch can suspend this slot while the viewer swipes onto it.
+      if (reusedFromPool) {
+        await pendingReset;
+        if (!guardInitOwnership('resetForReuse')) return false;
+        if (controller.isDisposed) {
+          return await _initController(index, skipCache: skipCache);
+        }
+      }
       final selector = widget.bunnyPlaybackSelector;
       final canSelect =
           selector != null &&
@@ -2322,13 +2331,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         '${fromCache ? 'from cache' : 'from network'}'
         '${reusedFromPool ? ' (pooled)' : ''}',
       );
-      if (reusedFromPool) {
-        await pendingReset;
-        if (!guardInitOwnership('resetForReuse')) return false;
-        if (controller.isDisposed) {
-          return await _initController(index, skipCache: skipCache);
-        }
-      } else {
+      if (!reusedFromPool) {
         await controller.initialize();
         if (!guardInitOwnership('initialize')) return false;
       }
