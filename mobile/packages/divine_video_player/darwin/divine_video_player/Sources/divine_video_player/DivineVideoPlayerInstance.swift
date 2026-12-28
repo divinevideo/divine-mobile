@@ -1776,46 +1776,21 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     // MARK: - Stop
 
-    /// Clears active media, looper, network loader, and transient state while
-    /// keeping the `AVQueuePlayer`, `VideoTextureOutput`, texture registration,
-    /// and platform channels warm for controller pooling.
     private func handleResetForReuse(result: @escaping FlutterResult) {
-        setClipsGeneration += 1
-        playbackLifecycle.forgetResume()
-        resumesSeekOnForeground = false
-        invalidatePendingSeek()
-        audioOverlayManager.pauseAndDeactivateAll()
-        clearSetClipsTimeout()
-        clearBufferingWatchdog(resetReported: true)
-        player?.pause()
-        playsWhenLeavingEnd = false
-        releaseClipAudioLoop()
-        clipLoopSource = nil
-        remoteClipLoader?.cancel()
-        remoteClipLoader = nil
-        playerLooper = nil
-        templateItem = nil
-        clipVolumeMixSource = nil
-        loadedClipVolumes = []
-        loadedClipEqualizers = []
-        compositionLoopSource = nil
-        player?.removeAllItems()
-        currentPlaybackPilotProvider = nil
-        clipOffsets = []
-        clipDurations = []
-        clipCount = 0
-        totalDuration = 0
-        firstFrameRendered = false
+        clearMedia()
         videoWidth = 0
         videoHeight = 0
-        reportedPositionOverrideMs = nil
-        currentStatus = "idle"
-        errorMessage = nil
-        errorCode = nil
         result(nil)
     }
 
     private func handleStop(result: @escaping FlutterResult) {
+        clearMedia()
+        sendStateUpdate()
+        result(nil)
+    }
+
+    /// Retire the clip while keeping the player, texture and channels alive.
+    private func clearMedia() {
         setClipsGeneration += 1
         playbackLifecycle.forgetResume()
         resumesSeekOnForeground = false
@@ -1848,8 +1823,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         errorMessage = nil  // clear stale error so sendStateUpdate never emits
                             // status="error" after media has been released.
         errorCode = nil
-        sendStateUpdate()
-        result(nil)
     }
 
     // MARK: - Audio overlay tracks
@@ -2910,7 +2883,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func updateVideoSize(from item: AVPlayerItem) {
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            // A reset can replace the item before this main-actor task runs.
+            guard let self, item === self.player?.currentItem else { return }
             let size = item.presentationSize
             guard size.isPositive else { return }
             self.videoWidth = Int(abs(size.width))
