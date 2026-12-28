@@ -42,6 +42,24 @@ void main() {
       );
     });
 
+    test('blocked drafts retain the edit and never replay after a restart', () {
+      final original = baseline();
+      final draft = CuratedListEditDraft(
+        baseline: original,
+        desired: original.copyWith(name: 'Edited'),
+        relayBlocked: true,
+      );
+      final encoded = draft.toJson();
+      expect(encoded['canReplay'], isFalse);
+      final restored = CuratedListEditDraft.fromJson(
+        encoded..remove('canReplay'),
+      );
+      expect(restored, draft);
+      expect(restored.relayBlocked, isTrue);
+      expect(restored.canReplay, isFalse);
+      expect(restored.desired.name, 'Edited');
+    });
+
     test('snapshots cannot be changed through a caller-owned member list', () {
       final original = baseline();
       final draft = CuratedListEditDraft(

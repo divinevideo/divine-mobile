@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// `rebuildQueueForLoopingChange` runs on every `setLooping` call, which the
-/// feed makes for every video it starts. It resumes at `player.currentTime()`,
+/// `rebuildQueueForLoopingChange` runs when `setLooping` is called after a clip
+/// has loaded, as the video editor does. It resumes at `player.currentTime()`,
 /// and an `AVQueuePlayer` with no current item answers an invalid time there.
 /// Seeking to an invalid time raises an Objective-C
 /// NSInvalidArgumentException that Swift cannot catch, so the app aborts.

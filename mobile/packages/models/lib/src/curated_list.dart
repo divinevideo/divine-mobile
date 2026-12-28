@@ -10,10 +10,16 @@ import 'package:text_sanitizer/text_sanitizer.dart';
 
 /// Ordering options for playlist playback.
 enum PlayOrder {
-  /// Order by date added (oldest first).
+  /// The default for a list nobody ordered by hand: newest added first.
+  ///
+  /// The name is the `playorder` value lists carry and says how the list is
+  /// stored (NIP-51 appends new items), not how it is shown. The app gives it
+  /// to every new list except a series and offers no choice. A list without
+  /// the tag reads as this too, also when its author picked "oldest first" on
+  /// divine-web, which leaves the tag out for that choice.
   chronological,
 
-  /// Reverse chronological order (newest first).
+  /// Newest added first, chosen explicitly.
   reverse,
 
   /// Custom manual order set by the user.
@@ -362,6 +368,23 @@ class CuratedList extends Equatable {
   static bool _isSeriesMarker(List<String> tag) =>
       tag.length >= 2 && tag[0] == 'series' && tag[1] == 'true';
 
+  /// [references], given as [videoEventIds] stores them, in the order the app
+  /// shows and plays them.
+  ///
+  /// New videos are stored at the end, so a list shows the end first unless
+  /// its order was arranged by hand ([PlayOrder.manual]) or it is a series,
+  /// which always runs from its first episode. [PlayOrder.shuffle] gives a new
+  /// order on each call.
+  List<String> inPlayOrder(List<String> references) {
+    if (isSeries) return List.of(references);
+    return switch (playOrder) {
+      PlayOrder.chronological ||
+      PlayOrder.reverse => references.reversed.toList(),
+      PlayOrder.manual => List.of(references),
+      PlayOrder.shuffle => List.of(references)..shuffle(),
+    };
+  }
+
   /// The episodes of a series in its creator's order: the list's kind-34236
   /// addresses by the list's own author.
   ///
@@ -666,8 +689,10 @@ class CuratedListEditDraft extends Equatable {
   CuratedListEditDraft({
     required CuratedList baseline,
     required CuratedList desired,
-    this.canReplay = true,
-  }) : baseline = _snapshot(baseline),
+    bool canReplay = true,
+    this.relayBlocked = false,
+  }) : canReplay = canReplay && !relayBlocked,
+       baseline = _snapshot(baseline),
        desired = _snapshot(desired) {
     if (baseline.authorScopedId != desired.authorScopedId) {
       throw const FormatException('List draft coordinate mismatch');
@@ -704,6 +729,7 @@ class CuratedListEditDraft extends Equatable {
       baseline: restore(baseline),
       desired: restore(desired),
       canReplay: json['canReplay'] as bool? ?? true,
+      relayBlocked: json['relayBlocked'] as bool? ?? false,
     );
   }
 
@@ -734,7 +760,10 @@ class CuratedListEditDraft extends Equatable {
   static List<List<String>> _unmodifiableTags(List<List<String>> tags) =>
       List.unmodifiable(tags.map(List<String>.unmodifiable));
 
-  /// False for older pending copies whose original delta cannot be proven.
+  /// A relay blocked this revision. Keep the edit for explicit recovery.
+  final bool relayBlocked;
+
+  /// False for blocked drafts and legacy copies without a proven delta.
   /// They require explicit discard/adopt rather than replaying a full snapshot.
   final bool canReplay;
 
@@ -750,8 +779,9 @@ class CuratedListEditDraft extends Equatable {
     'baseline': baseline.toJson(),
     'desired': desired.toJson(),
     if (!canReplay) 'canReplay': false,
+    if (relayBlocked) 'relayBlocked': true,
   };
 
   @override
-  List<Object?> get props => [baseline, desired, canReplay];
+  List<Object?> get props => [baseline, desired, canReplay, relayBlocked];
 }

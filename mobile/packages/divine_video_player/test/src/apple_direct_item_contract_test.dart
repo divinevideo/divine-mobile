@@ -14,9 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// files through the composition held 8 ms and skipped 2 of 38. So a local file
 /// takes the composition, and its sound loop is decoded from the file there.
 ///
-/// None of this has a Dart runtime surface, and the package's Swift harness
-/// cannot run an `AVPlayer`, so the invariants are pinned as a source contract
-/// the same way the composition guards are.
+/// None of this has a Dart runtime surface, so the invariants are pinned as a
+/// source contract the same way the composition guards are.
 void main() {
   group('Apple native direct-item contract', () {
     test('only a single unchanged HLS clip skips the composition', () {

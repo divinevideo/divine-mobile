@@ -1292,10 +1292,35 @@ void main() {
       },
     );
 
+    test('never overwrites a previous import at the same path', () async {
+      final service = buildService();
+      final first = await service.importToLibrary(_video());
+      final saved = File(
+        (first as VideoClipImportSuccess).clip.requireVideo.file!.path,
+      );
+      final original = saved.readAsBytesSync();
+      sourceVideo.writeAsBytesSync([8, 9]);
+
+      // The test clock produces the same clip id on both calls.
+      final second = await service.importToLibrary(_video());
+
+      expect(
+        second,
+        isA<VideoClipImportFailure>().having(
+          (result) => result.reason,
+          'reason',
+          VideoClipImportFailureReason.copyFailed,
+        ),
+      );
+      verify(() => clipLibraryService.saveClip(any())).called(1);
+      expect(saved.readAsBytesSync(), original);
+    });
+
     test('returns saveFailed when the clip cannot be saved', () async {
       when(
         () => clipLibraryService.saveClip(any()),
       ).thenThrow(Exception('save failed'));
+      final keep = File('${docsDir.path}/existing.mp4')..writeAsBytesSync([9]);
       final service = buildService();
 
       final result = await service.importToLibrary(_video());
@@ -1309,6 +1334,30 @@ void main() {
         ),
       );
       verify(() => clipLibraryService.saveClip(any())).called(1);
+      expect(docsDir.listSync().map((file) => file.path), [keep.path]);
+      expect(sourceVideo.existsSync(), isTrue);
+    });
+
+    test('cleans up a partial copy when last-frame extraction fails', () async {
+      final service = buildService(
+        extractLastFrame: ({required videoPath, required videoDuration}) async {
+          throw const FileSystemException('last frame unavailable');
+        },
+      );
+
+      final result = await service.importToLibrary(_video());
+
+      expect(
+        result,
+        isA<VideoClipImportFailure>().having(
+          (result) => result.reason,
+          'reason',
+          VideoClipImportFailureReason.copyFailed,
+        ),
+      );
+      verifyNever(() => clipLibraryService.saveClip(any()));
+      expect(docsDir.listSync(), isEmpty);
+      expect(sourceVideo.existsSync(), isTrue);
     });
 
     test(

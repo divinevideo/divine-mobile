@@ -10,6 +10,9 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get homeNewCreator => 'Yeni içerik üreticisi';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -635,6 +638,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileShareFailed => 'Profil paylaşılamadı. Lütfen tekrar dene.';
+
+  @override
+  String get profileShowLessForYou =>
+      'Senin için akışında bu hesaptan daha az göster';
+
+  @override
+  String get profileRestoreForYou =>
+      'Senin için akışında bu hesabı eskisi gibi göster';
 
   @override
   String get profileCopyPublicKey => 'Açık anahtarı (npub) kopyala';
@@ -5854,6 +5865,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get supportContactSupport => 'Destekle İletişime Geç';
 
   @override
+  String get supportAppealEmailSubject => 'Hesap kararına itiraz';
+
+  @override
+  String get supportAppealEmailBody =>
+      'Hesabımla ilgili kararı yeniden değerlendirmenizi rica ediyorum.\n\nKullanıcı adım (isteğe bağlı)\n\nNe oldu';
+
+  @override
   String get supportContactSupportSubtitle =>
       'Bir sohbet başlat veya geçmiş mesajları gör';
 
@@ -6198,6 +6216,36 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => 'Başkaları bu seriyi görebilsin';
+
+  @override
+  String get seriesSaveVideoAction => 'Tek video olarak kaydet';
+
+  @override
+  String get seriesSaveVideoBody => 'Tüm bölümlerin art arda, tek bir videoda.';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return 'Şu anda $total bölümden yalnızca $available tanesi kullanılabilir. Diğerleri videoda olmayacak.';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return 'Bölümler indiriliyor: $done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => 'Bölümlerin birleştiriliyor';
+
+  @override
+  String get seriesSaveVideoKeepOpen => 'Bitene kadar Divine\'ı açık tut.';
+
+  @override
+  String get seriesSaveVideoDownloadFailed =>
+      'Bölümlerin hepsi indirilemedi. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get seriesSaveVideoFailed =>
+      'Serin tek video olarak kaydedilemedi. Tekrar dene.';
 
   @override
   String get seriesDeleteAction => 'Seriyi sil';
@@ -7995,6 +8043,13 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get libraryNoDraftsYetSubtitle =>
       'Taslak olarak kaydettiğin videolar burada görünür';
+
+  @override
+  String get libraryNoSavedClipsTitle => 'Henüz kayıtlı klip yok';
+
+  @override
+  String get libraryNoSavedClipsSubtitle =>
+      'Diğer kişilere ait klipleri kaydettiğinde burada görebilirsin.';
 
   @override
   String get libraryNoClipsYetTitle => 'Henüz klip yok';
@@ -11934,8 +11989,34 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu stili zaten kullanan metinler görünümünü korur.';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel =>
-      'Kaydedilmiş efekt stilleri';
+  String get videoEditorEffectStylesTitle => 'Efekt stilleri';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => 'Hazır';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => 'Ev Videosu';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => 'Sessiz Film';
+
+  @override
+  String get videoEditorEffectStyleDaydream => 'Hayal';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => 'Yaz Akşamı';
+
+  @override
+  String get videoEditorEffectStyleClubNight => 'Kulüp Gecesi';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => 'Neon Yağmur';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => 'Perili Gece';
+
+  @override
+  String get videoEditorEffectStyleComicAction => 'Çizgi Roman Aksiyonu';
 
   @override
   String get videoEditorEffectStylesSaveCurrent =>
@@ -13692,6 +13773,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Ölçek başlangıcı';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Döngü';
 
   @override
@@ -13826,6 +13910,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorDrawToolCalligraphySemanticLabel => 'Kaligrafi aracı';
+
+  @override
+  String get videoEditorTimelineLabel => 'Zaman çizelgesi';
 
   @override
   String get videoEditorShowTimelineSemanticLabel => 'Zaman çizelgesini göster';
@@ -14818,6 +14905,19 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => 'Hedef kitle';
+
+  @override
+  String get videoAudienceEveryone => 'Herkes';
+
+  @override
+  String get videoAudienceOnlyMe => 'Yalnızca ben';
+
+  @override
+  String get videoAudienceLocalHelp =>
+      'Yalnızca bu cihazdaki Taslaklar bölümüne kaydedilir. Paylaşmak için Herkes seçeneğini belirle.';
+
+  @override
   String get videoMetadataTitleLabel => 'Başlık';
 
   @override
@@ -15227,6 +15327,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get badgeDetailMadeBy => 'Yapan';
 
   @override
+  String get badgeDetailWatchSeriesAction => 'Öne çıkan anlar serisini izle';
+
+  @override
   String get badgeDetailRecipientsTitle => 'Verildiği kişiler';
 
   @override
@@ -15317,6 +15420,16 @@ class AppLocalizationsTr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => 'Gelecekte rozeti kabul edenleri engelle';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      'Geri döndüğünde bu cihaz rozeti yeni kabul edenleri kontrol eder. Engeller cihazlar arasında eşitlenir. Güvenlik bölümünde bu seçeneği kapattığında mevcut engeller korunur.';
+
+  @override
+  String get badgeAutoBlockEnabled => 'Bu rozet için otomatik engelleme açık.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Rozeti taşıyanlar engellendi';
@@ -17247,6 +17360,23 @@ class AppLocalizationsTr extends AppLocalizations {
       'npub\'ını hesabında paylaş, sonra o gönderinin bağlantısını yapıştır.';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => 'npub\'ın';
 
   @override
@@ -18728,6 +18858,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get listRetrySync => 'Şimdi eşitle';
+
+  @override
+  String get listRelayBlocked =>
+      'Röle bu değişikliği reddetti. Düzenlemelerin bu cihazda kayıtlı.';
 
   @override
   String get listConflictNotice =>
@@ -20418,4 +20552,30 @@ class AppLocalizationsTr extends AppLocalizations {
   ) {
     return '$first, $second ve $count kişi daha takip ediyor';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => 'Onaylanmış profil';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint =>
+      'Bu profilin nasıl onaylandığını gör';
+
+  @override
+  String get profileConfirmedSheetSubtitle =>
+      'Bu profil aşağıdaki hesapların kontrolünü onayladı.';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation, yasal kimliği değil bağlı hesapların kontrolünü onaylar.';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '$identity için $platform profilini aç';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => 'Bağlı hesaplar';
 }

@@ -188,10 +188,15 @@ class PendingUploadStore {
     }
   }
 
-  /// Overwrite an existing [upload] record (no-op when box is not ready).
+  /// Update only a record that still belongs to this upload's owner.
   Future<void> update(PendingUpload upload) async {
-    if (_box == null) return;
-    await _box!.put(upload.id, upload);
+    final box = _box;
+    if (box == null) return;
+
+    // Account cleanup can finish while a callback waits for the OS. Hive's
+    // put also inserts, so check the current owner without yielding first.
+    if (box.get(upload.id)?.nostrPubkey != upload.nostrPubkey) return;
+    await box.put(upload.id, upload);
   }
 
   /// Delete the record with [id] from the box (no-op when box is not ready).
@@ -200,15 +205,16 @@ class PendingUploadStore {
     await _box!.delete(id);
   }
 
-  /// Opens the box if needed, because an account cleanup replayed at launch can
-  /// run before the upload manager has opened it.
-  Future<bool> _openForOwnerCleanup() async {
+  /// Opens the box if needed, because a cleanup can run before the upload
+  /// manager has opened it: an account cleanup replayed at launch, or freeing
+  /// up space after an account switch.
+  Future<bool> _openForCleanup() async {
     if (isReady) return true;
     try {
       await ensureOpen();
     } catch (e) {
       Log.warning(
-        'Unable to open pending uploads box for owner cleanup: $e',
+        'Unable to open pending uploads box for cleanup: $e',
         name: 'UploadManager',
         category: LogCategory.video,
       );
@@ -232,7 +238,7 @@ class PendingUploadStore {
       _saveQueueTimer = null;
     }
 
-    if (!await _openForOwnerCleanup()) return 0;
+    if (!await _openForCleanup()) return 0;
 
     final uploadIds = _allUploads
         .where((upload) => upload.nostrPubkey == ownerPubkey)
@@ -369,13 +375,34 @@ class PendingUploadStore {
   /// an incomplete list would let the cleanup delete the only record of a file
   /// that it missed.
   Future<List<PendingUpload>> uploadsForOwner(String ownerPubkey) async {
-    if (!await _openForOwnerCleanup()) {
+    final uploads = await _readUploadsOfAllOwners();
+    return uploads
+        .where((upload) => upload.nostrPubkey == ownerPubkey)
+        .toList();
+  }
+
+  /// The uploads of every account that are not published yet, also those still
+  /// waiting to be saved, ignoring current-user scoping.
+  ///
+  /// For cleanups that delete files, which must spare the video of an
+  /// unfinished upload whichever account is signed in. A failed upload counts
+  /// as unfinished, because trying again may read the same video.
+  ///
+  /// Throws [UploadStorageUnavailableException] when the box cannot be opened:
+  /// an incomplete list would let the cleanup delete a video that is still
+  /// needed.
+  Future<List<PendingUpload>> unfinishedUploadsOfAllOwners() async {
+    final uploads = await _readUploadsOfAllOwners();
+    return uploads
+        .where((upload) => upload.status != UploadStatus.published)
+        .toList();
+  }
+
+  Future<List<PendingUpload>> _readUploadsOfAllOwners() async {
+    if (!await _openForCleanup()) {
       throw const UploadStorageUnavailableException();
     }
-    return [
-      ..._allUploads,
-      ..._pendingSaveQueue.values,
-    ].where((upload) => upload.nostrPubkey == ownerPubkey).toList();
+    return [..._allUploads, ..._pendingSaveQueue.values];
   }
 
   bool _isVisibleToCurrentOwner(PendingUpload upload) {
@@ -416,7 +443,7 @@ class PendingUploadStore {
         continue;
       }
       if (upload.status == UploadStatus.failed &&
-          upload.resumableSession == null) {
+          (!upload.canRetry || upload.resumableSession == null)) {
         continue;
       }
       return upload;

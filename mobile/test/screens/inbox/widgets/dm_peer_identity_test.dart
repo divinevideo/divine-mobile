@@ -314,20 +314,23 @@ void main() {
       expect(avatar.imageUrl, isNull);
     });
 
-    test('substitutes the bundled wordmark for an official moderation key', () {
-      final avatar = dmPeerAvatar(
-        isVanished: false,
-        moderation: ModerationPresentation.official,
-        pictureUrl: picture,
-      );
+    test(
+      'substitutes the bundled brand mark for an official moderation key',
+      () {
+        final avatar = dmPeerAvatar(
+          isVanished: false,
+          moderation: ModerationPresentation.official,
+          pictureUrl: picture,
+        );
 
-      expect(avatar.contentOverride, isA<ModerationAvatar>());
-    });
+        expect(avatar.contentOverride, isA<ModerationAvatar>());
+      },
+    );
 
-    // Neutral means neutral: no wordmark, and not whatever picture the key's
+    // Neutral means neutral: no brand mark, and not whatever picture the key's
     // holder published either, because for a compromised key that is exactly
     // what an attacker would choose (#9963).
-    test('a former moderation key gets no wordmark and no picture', () {
+    test('a former moderation key gets no brand mark and no picture', () {
       final avatar = dmPeerAvatar(
         isVanished: false,
         moderation: ModerationPresentation.former,

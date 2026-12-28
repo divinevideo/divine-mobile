@@ -20,7 +20,9 @@ import 'package:openvine/features/hashtag_follows/data/shared_preferences_hashta
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/models/minor_account_review_status.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/repositories/email_confirmation_repository.dart';
+import 'package:openvine/repositories/for_you_creator_preferences.dart';
 import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/account_state_write_barrier.dart';
@@ -188,6 +190,94 @@ void main() {
       }
     });
 
+    group('For You creator choices', () {
+      test(
+        'account deletion clears only its own remembered preferences',
+        () async {
+          final removed = testPubkeyFromSeed(301);
+          final kept = testPubkeyFromSeed(302);
+          await prefs.setStringList(
+            ForYouCreatorPreferences.storageKey(removed),
+            [
+              'creator-a',
+            ],
+          );
+          await prefs.setStringList(ForYouCreatorPreferences.storageKey(kept), [
+            'creator-b',
+          ]);
+
+          await service.deleteAccountData(
+            removed,
+            userNpub: NostrKeyUtils.encodePubKey(removed),
+            preserveActiveSession: true,
+          );
+
+          expect(
+            prefs.containsKey(ForYouCreatorPreferences.storageKey(removed)),
+            isFalse,
+          );
+          expect(
+            prefs.getStringList(ForYouCreatorPreferences.storageKey(kept)),
+            [
+              'creator-b',
+            ],
+          );
+        },
+      );
+
+      test(
+        'a sign-out that deletes the data clears only its own preferences',
+        () async {
+          final signedOut = testPubkeyFromSeed(304);
+          final kept = testPubkeyFromSeed(305);
+          await prefs.setStringList(
+            ForYouCreatorPreferences.storageKey(signedOut),
+            [
+              'creator-a',
+            ],
+          );
+          await prefs.setStringList(ForYouCreatorPreferences.storageKey(kept), [
+            'creator-b',
+          ]);
+
+          await service.clearUserSpecificData(
+            deleteUserData: true,
+            userPubkey: signedOut,
+          );
+
+          expect(
+            prefs.containsKey(ForYouCreatorPreferences.storageKey(signedOut)),
+            isFalse,
+          );
+          expect(
+            prefs.getStringList(ForYouCreatorPreferences.storageKey(kept)),
+            [
+              'creator-b',
+            ],
+          );
+        },
+      );
+
+      test("an account switch keeps every account's preferences", () async {
+        final owner = testPubkeyFromSeed(303);
+        await prefs.setStringList(ForYouCreatorPreferences.storageKey(owner), [
+          'creator-a',
+        ]);
+
+        await service.clearUserSpecificData(
+          isIdentityChange: true,
+          userPubkey: owner,
+        );
+
+        expect(
+          prefs.getStringList(ForYouCreatorPreferences.storageKey(owner)),
+          [
+            'creator-a',
+          ],
+        );
+      });
+    });
+
     group('series start nudges', () {
       test('account removal clears only its own remembered nudges', () async {
         final removed = testPubkeyFromSeed(301);
@@ -256,6 +346,48 @@ void main() {
           'series-a',
         ]);
       });
+    });
+
+    group('badge claimant rules', () {
+      for (final removing in [false, true]) {
+        test(
+          'clears the right rule history on ${removing ? 'account removal' : 'destructive sign-out'}',
+          () async {
+            final owner = testPubkeyFromSeed(307);
+            final other = testPubkeyFromSeed(308);
+            await prefs.setString(
+              BadgeClaimantRules.storageKey(owner),
+              'rules',
+            );
+            await prefs.setString(BadgeClaimantRules.storageKey(other), 'kept');
+            await service.clearUserSpecificData(isIdentityChange: true);
+            expect(
+              prefs.getString(BadgeClaimantRules.storageKey(owner)),
+              'rules',
+            );
+            if (removing) {
+              await service.deleteAccountData(
+                owner,
+                userNpub: NostrKeyUtils.encodePubKey(owner),
+                preserveActiveSession: true,
+              );
+            } else {
+              await service.clearUserSpecificData(
+                deleteUserData: true,
+                userPubkey: owner,
+              );
+            }
+            expect(
+              prefs.containsKey(BadgeClaimantRules.storageKey(owner)),
+              isFalse,
+            );
+            expect(
+              prefs.getString(BadgeClaimantRules.storageKey(other)),
+              'kept',
+            );
+          },
+        );
+      }
     });
 
     group('unbound account projections', () {

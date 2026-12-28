@@ -2873,10 +2873,10 @@ void main() {
         final retired = shippedRetiredKey;
         const claimedNip05 = 'moderation@looks-official.example';
 
-        Finder wordmarkFinder() => find.byWidgetPredicate(
+        Finder moderationMarkFinder() => find.byWidgetPredicate(
           (widget) =>
-              widget is DivineIcon && widget.icon == DivineIconName.logo,
-          description: 'bundled Divine wordmark',
+              widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+          description: 'bundled Divine mark',
         );
 
         Future<void> pumpThreadFor(
@@ -2905,19 +2905,19 @@ void main() {
         }
 
         for (final custody in keptCustodies) {
-          testWidgets('${custody.name}: titled as Divine, with the wordmark', (
+          testWidgets('${custody.name}: titled as Divine, with the mark', (
             tester,
           ) async {
             await pumpThreadFor(tester, custody);
 
             expect(find.text(l10n.inboxSupportRowTitle), findsWidgets);
-            expect(wordmarkFinder(), findsOneWidget);
+            expect(moderationMarkFinder(), findsOneWidget);
             expect(find.text(l10n.dmFormerModerationAccountName), findsNothing);
           });
         }
 
         for (final custody in withdrawnCustodies) {
-          testWidgets('${custody.name}: neutral title, no wordmark, no '
+          testWidgets('${custody.name}: neutral title, no mark, no '
               'picture', (tester) async {
             await pumpThreadFor(tester, custody);
 
@@ -2927,7 +2927,7 @@ void main() {
             );
             expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
             expect(find.text('Looks Official'), findsNothing);
-            expect(wordmarkFinder(), findsNothing);
+            expect(moderationMarkFinder(), findsNothing);
             expect(
               tester.widget<UserAvatar>(find.byType(UserAvatar).first).imageUrl,
               isNull,

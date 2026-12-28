@@ -696,8 +696,19 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     triggerAutosave();
   }
 
+  /// A local draft cannot also ask for a scheduled delivery.
+  void setLocalOnly({required bool value}) {
+    if (state.localOnly == value || state.isPosting || state.isSavingDraft) {
+      return;
+    }
+    if (value && !state.canChooseAudience) return;
+    state = state.copyWith(localOnly: value, clearScheduledAt: value);
+    triggerAutosave();
+  }
+
   /// Set when the post should go live; null posts it right away (#3538).
   void setScheduledAt(DateTime? scheduledAt) {
+    if (state.localOnly) return;
     Log.debug(
       '📅 Set scheduled time: ${scheduledAt?.toIso8601String() ?? 'now'}',
       name: 'VideoEditorNotifier',
@@ -1039,6 +1050,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       audioShareAttribution: state.audioShareAttribution,
       expireTime: state.expiration.value,
       scheduledAt: state.scheduledAt,
+      localOnly: state.localOnly,
       collabRoomId: ref.read(collabRoomPostProvider),
       selectedApproach: 'video',
       editorStateHistory: state.editorStateHistory,
@@ -1555,7 +1567,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // Save for Later must never fork it or delete an unrelated camera slot.
     final originalId = this.draftId;
     final series = _clipManager.postsAsSeries && !keepAutosave;
-    final draftId = enforceCreateNewDraft && !series
+    // A local save must replace a named draft. Forking it would leave the
+    // previous row eligible for posting and sharing until autosave runs.
+    final updatingLocal =
+        state.localOnly && originalId != VideoEditorConstants.autoSaveId;
+    final draftId = enforceCreateNewDraft && !series && !updatingLocal
         ? 'draft_${DateTime.now().microsecondsSinceEpoch}'
         : originalId;
 
@@ -1566,6 +1582,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     );
 
     try {
+      if (updatingLocal) {
+        // Don't let a write started before the audience changed win the race.
+        final current = currentDraftGuard();
+        _autosaveTimer?.cancel();
+        await Future.wait(_activeAutosaves.toList());
+        if (!current()) return DraftSaveOutcome.alreadyInProgress;
+      }
       // Written outside the autosave memo: the next autosave reads the row.
       _ownedFilesMemo.forget();
       final storage = _draftService;
@@ -1592,7 +1615,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // wipe the recovery point of whatever editor session is active by then,
       // corrupting that session. Blocking here (the button stays disabled until
       // it lands) is the safe trade-off; only the write above needs a timeout.
-      if (!keepAutosave && !series) {
+      if (!keepAutosave && !series && !updatingLocal) {
         // An autosave finishing after the delete would write the video back,
         // and so would a render, which autosaves when it is done.
         final session = _autosaveSession;
@@ -1859,8 +1882,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       audioShareAttribution: draft.audioShareAttribution,
       shareReplyToFeed: draft.shareReplyToFeed,
       expiration: VideoMetadataExpiration.fromDuration(draft.expireTime),
+      localOnly: draft.isLocalOnly,
       scheduledAt: restoredScheduledAt,
-      clearScheduledAt: restoredScheduledAt == null,
+      clearScheduledAt: draft.isLocalOnly || restoredScheduledAt == null,
       seriesSelection: recovered ?? draft.seriesSelection,
       clearSeriesSelection: recovered == null && draft.seriesSelection == null,
       pendingSeries: draft.pendingSeries,
@@ -2828,6 +2852,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///   and saved, a 60s recording is a video reply or a challenge entry, or
   ///   this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
+    if (state.localOnly) return;
     final createSeries = ref.read(createSeriesForPublishProvider);
     // Null while series are off: a kept series is then not published.
     if (createSeries == null) return;

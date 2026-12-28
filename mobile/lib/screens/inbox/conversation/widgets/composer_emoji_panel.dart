@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/composer_edit_range.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/full_reaction_emoji_picker_sheet.dart';
 import 'package:pro_image_editor/emoji_picker.dart'
     show
@@ -354,7 +355,7 @@ TextEditingValue _typeAtSelection(
   String text, {
   required int? maxLength,
 }) {
-  final selection = _validSelection(value);
+  final selection = composerEditRange(value);
   final typed = value.text.replaceRange(selection.start, selection.end, text);
   final offset = selection.start + text.length;
   return LengthLimitingTextInputFormatter(maxLength).formatEditUpdate(
@@ -369,7 +370,7 @@ TextEditingValue _typeAtSelection(
 /// [value] with its selection removed, or, when nothing is selected, the
 /// character before its cursor.
 TextEditingValue _deleteBackward(TextEditingValue value) {
-  final selection = _validSelection(value);
+  final selection = composerEditRange(value);
   if (!selection.isCollapsed) return _withoutRange(value, selection);
   final before = selection.textBefore(value.text);
   if (before.isEmpty) return value;
@@ -386,7 +387,7 @@ TextEditingValue _deleteBackward(TextEditingValue value) {
 /// Any whitespace ends a word, line breaks and tabs included, so the delete
 /// never reaches into the line above.
 TextEditingValue _deleteWordBackward(TextEditingValue value) {
-  final selection = _validSelection(value);
+  final selection = composerEditRange(value);
   if (!selection.isCollapsed) return _withoutRange(value, selection);
   final before = selection.textBefore(value.text).trimRight();
   final lastSpace = before.lastIndexOf(_whitespace);
@@ -401,11 +402,6 @@ TextEditingValue _deleteWordBackward(TextEditingValue value) {
 
 /// Any whitespace character, the separator between words.
 final RegExp _whitespace = RegExp(r'\s');
-
-/// The selection of [value], or a cursor at its end when it has none.
-TextSelection _validSelection(TextEditingValue value) => value.selection.isValid
-    ? value.selection
-    : TextSelection.collapsed(offset: value.text.length);
 
 /// [value] without the text in [range], with the cursor where it was.
 TextEditingValue _withoutRange(TextEditingValue value, TextRange range) {

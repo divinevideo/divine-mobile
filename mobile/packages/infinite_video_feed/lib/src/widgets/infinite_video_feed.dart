@@ -90,6 +90,7 @@ class InfiniteVideoFeed extends StatefulWidget {
     this.nearEndThreshold = 15,
     this.prefetchOnMount = false,
     this.onVideoLoopCompleted,
+    this.onPlaybackSwipe,
     this.onVideoStalled,
     this.slowLoadThreshold = const Duration(seconds: 8),
     this.preloadGracePeriod = const Duration(seconds: 3),
@@ -366,6 +367,10 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// The `currentIndex` argument is the feed index of the video that looped.
   /// Use this to implement auto-advance logic in the owning widget.
   final void Function(int currentIndex)? onVideoLoopCompleted;
+
+  /// Local to this player. Failed starts and visibility changes are not swipes.
+  final void Function(String videoId, int index, Duration watched)?
+  onPlaybackSwipe;
 
   /// Called when the active video stalls — all source fallbacks are
   /// exhausted or the load watchdog times out without a source to retry.
@@ -1620,7 +1625,17 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final timer = _activeFirstFrameTimer;
     if (timer == null) return;
     _activeFirstFrameTimer = null;
-    timer.end(reason, loadedFromCache: _loadedFromCache.contains(timer.index));
+    final session = timer.end(
+      reason,
+      loadedFromCache: _loadedFromCache.contains(timer.index),
+    );
+    if (reason == FeedPlaybackSessionEnd.swipe && session?.watched != null) {
+      widget.onPlaybackSwipe?.call(
+        timer.videoId,
+        timer.index,
+        session!.watched!,
+      );
+    }
   }
 
   void _beginFirstFrameMeasurement(int index) {
@@ -2022,6 +2037,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         _telemetryLoads[index]?.observeNetwork(sample);
       });
       _firstFrameTimerFor(index)?.markControllerInitialized();
+      // Before the source: on iOS and macOS, turning looping on after the load
+      // rebuilds the queue and seeks a second time.
+      await controller.setLooping(looping: true);
+      if (!guardInitOwnership('setLooping')) return false;
 
       // coverage:ignore-start
       // Native controller initialization and source selection require the
@@ -2143,8 +2162,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       }
       _firstFrameTimerFor(index)?.markSourceReady();
 
-      await controller.setLooping(looping: true);
-      if (!guardInitOwnership('setLooping')) return false;
       await controller.setVolume(_volume);
       if (!guardInitOwnership('setVolume')) return false;
 

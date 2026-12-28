@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -23,9 +24,11 @@ import 'package:openvine/config/badge_issuers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
+import 'package:openvine/repositories/badge_claimant_rules.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/screens/badges/badge_detail_screen.dart';
 import 'package:openvine/screens/badges/widgets/badge_recipient_row.dart';
+import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -114,6 +117,14 @@ void main() {
             path: OtherProfileScreen.pathWithNpub,
             builder: (_, state) => Scaffold(
               body: Text('profile ${state.pathParameters.values.single}'),
+            ),
+          ),
+          GoRoute(
+            path: CuratedListByAuthorScreen.path,
+            builder: (_, state) => Scaffold(
+              body: Text(
+                'series ${state.pathParameters['pubkey']}/${state.pathParameters['listId']}',
+              ),
             ),
           ),
           GoRoute(
@@ -646,6 +657,47 @@ void main() {
       expect(find.text(l10n.badgesActionRemove), findsOneWidget);
       expect(find.text(l10n.badgesActionAccept), findsNothing);
     });
+
+    testWidgets(
+      'future blocking requires opt-in and confirmation even with no current claimants',
+      (tester) async {
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
+          (_) async => _detail(definition: _definition(), isOwner: false),
+        );
+        when(() => repository.loadClaimantPubkeys(any()))
+            .thenAnswer((_) async => <String>{});
+        final rules = BadgeClaimantRules(
+          owner: _pubkey(5),
+          preferences: createMockSharedPreferences(),
+          blocks: contentBlocklistRepository,
+          isCurrent: () => true,
+          loadClaimants: repository.loadClaimantPubkeys,
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            overrides: [
+              badgeClaimantRulesProvider.overrideWithValue(rules),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.badgeDetailBlockClaimantsAction));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.badgeAutoBlockHelp), findsOneWidget);
+        expect(rules.enabled, isEmpty);
+        await tester.tap(find.text(l10n.badgeAutoBlockTitle));
+        await tester.pumpAndSettle();
+        expect(rules.enabled, isEmpty);
+        await tester.tap(
+          find.widgetWithText(DivineButton, l10n.badgeAutoBlockTitle),
+        );
+        await tester.pumpAndSettle();
+        expect(rules.enabled, {_coordinate});
+        expect(find.text(l10n.badgeAutoBlockEnabled), findsOneWidget);
+        verifyNever(() => contentBlocklistRepository.blockUsers(any()));
+        await rules.close();
+      },
+    );
 
     testWidgets('blocks badge claimants only after confirmation', (
       tester,
@@ -1652,6 +1704,64 @@ void main() {
       expect(find.text(l10n.badgeDetailLoadError), findsOneWidget);
       expect(find.text(l10n.commonRetry), findsOneWidget);
     });
+
+    testWidgets(
+      'opens linked kind-30005 highlight series when badge carries a series tag',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 800);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final curator = _pubkey(9);
+        const listId = 'highlights:week 1 ';
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
+          (_) async => _detail(
+            isOwner: false,
+            definition: _definition(
+              tags: [
+                [
+                  'a',
+                  '30005:$curator:$listId',
+                  'wss://relay.divine.video',
+                  'series',
+                ],
+              ],
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        final action = find.text(l10n.badgeDetailWatchSeriesAction);
+        expect(
+          tester.renderObject<RenderParagraph>(action).didExceedMaxLines,
+          isFalse,
+        );
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('series $curator/$listId'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'hides highlight series button when badge has no kind-30005 link',
+      (tester) async {
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
+          (_) async => _detail(isOwner: false, definition: _definition()),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        expect(find.text('Scene Stealer'), findsWidgets);
+        expect(find.text(l10n.badgeDetailWatchSeriesAction), findsNothing);
+      },
+    );
   });
 }
 
@@ -1684,9 +1794,12 @@ BadgeRecipientViewData _recipient({bool isViewer = false}) {
   );
 }
 
-Nip58BadgeDefinition _definition({String? pubkey}) {
+Nip58BadgeDefinition _definition({
+  String? pubkey,
+  List<List<String>> tags = const [],
+}) {
   return Nip58BadgeDefinition(
-    event: _event(kind: EventKind.badgeDefinition, pubkey: pubkey),
+    event: _event(kind: EventKind.badgeDefinition, pubkey: pubkey, tags: tags),
     coordinate: _coordinate.value,
     dTag: _coordinate.identifier,
     name: 'Scene Stealer',
@@ -1701,13 +1814,17 @@ Nip58BadgeAward _award() {
   );
 }
 
-Event _event({required int kind, String? pubkey}) {
+Event _event({
+  required int kind,
+  String? pubkey,
+  List<List<String>> tags = const [],
+}) {
   return Event.fromJson({
     'id': '1'.padLeft(64, '0'),
     'pubkey': pubkey ?? _pubkey(1),
     'created_at': 1000,
     'kind': kind,
-    'tags': <List<String>>[],
+    'tags': tags,
     'content': '',
     'sig': '',
   });

@@ -231,9 +231,10 @@ void main() {
     group('moderation accounts', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
 
-      Finder wordmarkFinder() => find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.logo,
-        description: 'bundled Divine wordmark',
+      Finder moderationMarkFinder() => find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+        description: 'bundled Divine mark',
       );
 
       // A key's holder controls its kind-0, so the tests give it one that
@@ -252,7 +253,7 @@ void main() {
 
       // Before #9963 this strip named an official moderation key but
       // pictured it with a generic placeholder, so the two disagreed.
-      testWidgets('names the current account Divine over the wordmark', (
+      testWidgets('names the current account Divine over the mark', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -267,7 +268,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
-        expect(wordmarkFinder(), findsOneWidget);
+        expect(moderationMarkFinder(), findsOneWidget);
         expect(find.text('Looks Official'), findsNothing);
       });
 
@@ -300,7 +301,7 @@ void main() {
           expect(find.byType(UserAvatar), findsOneWidget);
           expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
           expect(find.text(l10n.dmFormerModerationAccountName), findsNothing);
-          expect(wordmarkFinder(), findsNothing);
+          expect(moderationMarkFinder(), findsNothing);
         });
       }
 
@@ -334,7 +335,7 @@ void main() {
           expect(find.text('Alice'), findsOneWidget);
           expect(find.text('Looks Official'), findsNothing);
           expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
-          expect(wordmarkFinder(), findsNothing);
+          expect(moderationMarkFinder(), findsNothing);
         },
       );
     });

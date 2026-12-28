@@ -209,6 +209,30 @@ void main() {
         expect(retrieved.uploadProgress, equals(0.5));
       });
 
+      test(
+        'update() cannot overwrite a different owner at the same id',
+        () async {
+          final store = await _openStore();
+          addTearDown(store.disposeStore);
+          final stale = PendingUpload.create(
+            localVideoPath: '${tempDir.path}/a.mp4',
+            nostrPubkey: _pubkeyA,
+          );
+          final current = stale.copyWith(
+            nostrPubkey: _pubkeyB,
+            localVideoPath: '${tempDir.path}/b.mp4',
+          );
+          await store.save(current);
+
+          await store.update(stale.copyWith(status: UploadStatus.failed));
+
+          final saved = store.getUpload(current.id);
+          expect(saved?.nostrPubkey, _pubkeyB);
+          expect(saved?.localVideoPath, current.localVideoPath);
+          expect(saved?.status, current.status);
+        },
+      );
+
       test('delete() removes the record', () async {
         final store = await _openStore();
         addTearDown(store.disposeStore);
@@ -678,6 +702,59 @@ void main() {
         ]);
       });
 
+      test('unfinishedUploadsOfAllOwners opens the box and returns every '
+          "account's uploads except published ones", () async {
+        final box = await _openUploadsBox();
+        final store = _newStore(
+          scopeUploadsToCurrentUser: true,
+          currentNostrPubkey: _pubkeyB,
+        );
+        addTearDown(store.disposeStore);
+        final uploads = await seedTwoAccounts(store);
+        final failed = PendingUpload.create(
+          localVideoPath: '${tempDir.path}/failed.mp4',
+          nostrPubkey: _pubkeyA,
+        ).copyWith(status: UploadStatus.failed);
+        final published = PendingUpload.create(
+          localVideoPath: '${tempDir.path}/published.mp4',
+          nostrPubkey: _pubkeyA,
+        ).copyWith(status: UploadStatus.published);
+        await box.put(failed.id, failed);
+        await box.put(published.id, published);
+
+        final unfinished = await store.unfinishedUploadsOfAllOwners();
+
+        expect(
+          unfinished.map((upload) => upload.id),
+          unorderedEquals([uploads['a']!.id, uploads['b']!.id, failed.id]),
+        );
+      });
+
+      test('unfinishedUploadsOfAllOwners fails until the box opens and then '
+          'includes uploads still waiting to be saved', () async {
+        var storageAvailable = false;
+        final store = _newStore(
+          scopeUploadsToCurrentUser: true,
+          currentNostrPubkey: _pubkeyB,
+          openBox: ({bool forceReinit = false}) =>
+              storageAvailable ? _openUploadsBox() : _failingBox(),
+        );
+        addTearDown(store.disposeStore);
+        final waiting = PendingUpload.create(
+          localVideoPath: '${tempDir.path}/waiting.mp4',
+          nostrPubkey: _pubkeyA,
+        );
+        await expectLater(store.save(waiting), throwsA(isA<Exception>()));
+
+        await expectLater(
+          store.unfinishedUploadsOfAllOwners(),
+          throwsA(isA<UploadStorageUnavailableException>()),
+        );
+
+        storageAvailable = true;
+        expect(await store.unfinishedUploadsOfAllOwners(), [waiting]);
+      });
+
       test('deleteAllForOwner removes only the requested owner', () async {
         final store = await _openStore(
           scopeUploadsToCurrentUser: true,
@@ -844,6 +921,44 @@ void main() {
         final result = store.findReusableUpload(videoFile.path);
         expect(result, isNotNull);
       });
+
+      test(
+        'an exhausted session does not hide an older publishable upload',
+        () async {
+          final store = await _openStore();
+          addTearDown(store.disposeStore);
+          final ready = PendingUpload(
+            id: 'ready',
+            localVideoPath: videoFile.path,
+            nostrPubkey: _pubkeyA,
+            createdAt: DateTime.utc(2026),
+            status: UploadStatus.readyToPublish,
+            retryCount: 3,
+            videoId: 'ready-video',
+            cdnUrl: 'https://media.example.com/video.mp4',
+            thumbnailPath: 'https://media.example.com/thumb.jpg',
+          );
+          await store.save(ready);
+          await store.save(
+            PendingUpload(
+              id: 'failed',
+              localVideoPath: videoFile.path,
+              nostrPubkey: _pubkeyA,
+              createdAt: DateTime.utc(2026, 1, 2),
+              status: UploadStatus.failed,
+              retryCount: 3,
+              resumableSession: const BlossomResumableUploadSession(
+                uploadId: 'up_2',
+                uploadUrl: 'https://upload.example.com/sessions/up_2',
+                chunkSize: 8,
+                nextOffset: 8,
+              ),
+            ),
+          );
+
+          expect(store.findReusableUpload(videoFile.path)?.id, ready.id);
+        },
+      );
 
       test('skips pending and published uploads', () async {
         final store = await _openStore();

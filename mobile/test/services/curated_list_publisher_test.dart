@@ -1568,7 +1568,39 @@ void main() {
     test(
       'late ACK cannot overwrite a newer in-service relay replacement',
       () async {
-        final list = await seed();
+        final signer = LocalNostrSigner('1'.padLeft(64, '0'));
+        final signedOwner = (await signer.getPublicKey())!;
+        when(() => auth.currentPublicKeyHex).thenReturn(signedOwner);
+        await prefs.setString('current_user_pubkey_hex', signedOwner);
+        await stubCommittedListAccount(
+          auth: auth,
+          preferences: prefs,
+          replaceLiveAccount: true,
+        );
+        when(() => client.signer).thenReturn(signer);
+        when(
+          () => auth.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer((invocation) async {
+          final event = Event(
+            signedOwner,
+            invocation.namedArguments[#kind] as int,
+            invocation.namedArguments[#tags] as List<List<String>>,
+            invocation.namedArguments[#content] as String,
+            createdAt: invocation.namedArguments[#createdAt] as int?,
+          );
+          await signer.signEvent(event);
+          return event;
+        });
+        final list = (await seed()).copyWith(pubkey: signedOwner);
+        await prefs.setString(
+          CuratedListService.listsStorageKey,
+          jsonEncode([list.toJson()]),
+        );
         final current = open();
         final started = Completer<Event>();
         final decision = Completer<PublishOutcome>();
@@ -1588,7 +1620,7 @@ void main() {
         final sentEvent = await started.future;
         final collaborator = 'd' * 64;
         final newer = Event(
-          _owner,
+          signedOwner,
           30005,
           [
             ['d', list.id],
@@ -1600,22 +1632,28 @@ void main() {
           'Newer description',
           createdAt: sentEvent.createdAt + 10,
         );
+        await signer.signEvent(newer);
+        final observed = Completer<void>();
         when(
           () => client.subscribe(
             any(),
             closeOnEose: true,
             onEose: any(named: 'onEose'),
           ),
-        ).thenAnswer(
-          (invocation) => completedOwnedListSnapshot(invocation, [newer]),
-        );
-        await current.fetchUserListsFromRelays(force: true);
+        ).thenAnswer((invocation) async* {
+          yield* completedOwnedListSnapshot(invocation, [newer]);
+          if (!observed.isCompleted) observed.complete();
+        });
+        final refresh = current.fetchUserListsFromRelays(force: true);
+        await observed.future;
+        await pumpEventQueue();
+        decision.complete(acceptedOutcome(sentEvent));
+        expect(await saving, isFalse);
+        await refresh;
         final winning = current.getListById(list.id)!;
         expect(winning.name, 'Newer relay');
         expect(winning.isPublic, isTrue);
         expect(winning.allowedCollaborators, [collaborator]);
-        decision.complete(acceptedOutcome(sentEvent));
-        expect(await saving, isFalse);
         expect(unknown, 0, reason: 'The older event was actually acknowledged');
         expect(current.getListById(list.id), winning);
         await restart();
@@ -1628,9 +1666,15 @@ void main() {
           prefs: prefs,
           runCurrent: (op) => op(),
         );
-        expect(journal.record(_owner, list.id)!.visibility, isNull);
-        expect(journal.record(_owner, list.id)!.plaintextEventIds, [_oldEvent]);
-        expect(journal.record(_owner, list.id)!.requiresPrivateCommit, isTrue);
+        expect(journal.record(signedOwner, list.id)!.visibility, isNull);
+        expect(
+          journal.record(signedOwner, list.id)!.plaintextEventIds,
+          [_oldEvent],
+        );
+        expect(
+          journal.record(signedOwner, list.id)!.requiresPrivateCommit,
+          isTrue,
+        );
         expect(sent.where((event) => event.kind == 5), isEmpty);
       },
     );

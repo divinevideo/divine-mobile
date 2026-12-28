@@ -539,7 +539,7 @@ void main() {
         expect(find.byType(VineCachedImage), findsNothing);
       });
 
-      testWidgets('gives the moderation account its bundled wordmark', (
+      testWidgets('gives the moderation account its bundled brand mark', (
         tester,
       ) async {
         await pumpPickerWith(
@@ -870,7 +870,7 @@ void main() {
         );
       });
 
-      testWidgets("keeps Divine's name and wordmark on the moderation "
+      testWidgets("keeps Divine's name and brand mark on the moderation "
           "account's chip", (tester) async {
         await openSheet(
           tester,

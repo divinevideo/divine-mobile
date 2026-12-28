@@ -219,6 +219,7 @@ class VideoClipImportService {
     }
 
     final importedAt = _now();
+    final written = <String>[];
 
     try {
       final clip = await _clipOfPublishedVideo(
@@ -226,8 +227,8 @@ class VideoClipImportService {
         source: downloaded,
         c2paManifestId: proof.c2paManifestId,
         documentsPath: documentsPath,
-        clipId: _clipIdFor(video, importedAt),
         importedAt: importedAt,
+        written: written,
         libraryTitle: libraryTitle,
       );
 
@@ -239,6 +240,7 @@ class VideoClipImportService {
         name: _logName,
         category: LogCategory.video,
       );
+      await _deleteAllQuietly(written);
       return const VideoClipImportFailure(
         VideoClipImportFailureReason.copyFailed,
       );
@@ -248,6 +250,7 @@ class VideoClipImportService {
         name: _logName,
         category: LogCategory.video,
       );
+      await _deleteAllQuietly(written);
       return const VideoClipImportFailure(
         VideoClipImportFailureReason.saveFailed,
       );
@@ -711,7 +714,7 @@ class VideoClipImportService {
         vine,
         source: source,
         documentsPath: documentsPath,
-        clipId: clipId,
+        receivedClipId: clipId,
         importedAt: _now(),
         written: written,
       );
@@ -1085,27 +1088,32 @@ class VideoClipImportService {
   }
 
   /// Copies [source], the file of the published [video], into
-  /// [documentsPath] as [clipId], and describes the copy as a clip of that
-  /// post. Every file it writes is added to [written], so a failed import
+  /// [documentsPath] using a new id or the message's [receivedClipId].
+  /// Every file it writes is added to [written], so a failed import
   /// can delete them. A [source] that passed the C2PA check is stored with a
   /// proof record naming its [c2paManifestId].
   Future<DivineVideoClip> _clipOfPublishedVideo(
     models.VideoEvent video, {
     required File source,
     required String documentsPath,
-    required String clipId,
     required DateTime importedAt,
+    required List<String> written,
+    String? receivedClipId,
     String? libraryTitle,
     String? c2paManifestId,
-    List<String>? written,
   }) async {
     await Directory(documentsPath).create(recursive: true);
-    final copiedVideo = await _copyVideoIntoDocuments(
-      source,
-      documentsPath,
-      clipId,
-    );
-    written?.add(copiedVideo.path);
+    final clipId = receivedClipId ?? _clipIdFor(video, importedAt);
+    final target = _videoCopyPath(source, documentsPath, clipId);
+    // A new import owns only the file it creates. Reserve it before copying
+    // so a collision cannot overwrite or later delete a saved clip. Received
+    // clips reuse their message's path when the recipient retries the import.
+    if (receivedClipId == null) {
+      await File(target).create(exclusive: true);
+      written.add(target);
+    }
+    final copiedVideo = await source.copy(target);
+    if (receivedClipId != null) written.add(target);
 
     final metadata = await _probeMetadata(copiedVideo);
     final duration = _durationFor(video, metadata);
@@ -1114,12 +1122,12 @@ class VideoClipImportService {
       videoPath: copiedVideo.path,
       targetTimestamp: _thumbnailTimestampFor(duration),
     );
-    if (thumbnail != null) written?.add(thumbnail.path);
+    if (thumbnail != null) written.add(thumbnail.path);
     final ghostFramePath = await _extractLastFrame(
       videoPath: copiedVideo.path,
       videoDuration: duration,
     );
-    if (ghostFramePath != null) written?.add(ghostFramePath);
+    if (ghostFramePath != null) written.add(ghostFramePath);
 
     final actualRatio = _resolveAspectRatio(video, metadata);
 
@@ -1238,11 +1246,12 @@ class VideoClipImportService {
     File source,
     String documentsPath,
     String clipId,
-  ) {
+  ) => source.copy(_videoCopyPath(source, documentsPath, clipId));
+
+  String _videoCopyPath(File source, String documentsPath, String clipId) {
     final sourceExtension = p.extension(source.path);
     final extension = sourceExtension.isEmpty ? '.mp4' : sourceExtension;
-    final targetPath = p.join(documentsPath, '$clipId$extension');
-    return source.copy(targetPath);
+    return p.join(documentsPath, '$clipId$extension');
   }
 
   /// The id of the clip added from the received video DM [messageId].

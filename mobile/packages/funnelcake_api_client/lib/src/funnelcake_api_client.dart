@@ -221,13 +221,16 @@ class FunnelcakeApiClient {
   /// almost the whole budget intact and still get every attempt.
   Future<http.Response> _get(Uri uri) => _retryRead(uri, () => _sendGet(uri));
 
-  Future<http.Response> _sendGet(Uri uri) => _httpClient.get(
-    uri,
-    headers: {
-      'Accept': 'application/json',
-      ...buildDivineClientHeaders(appVersion: _appVersion),
-    },
-  );
+  Future<http.Response> _sendGet(Uri uri, {String? sessionTopics}) =>
+      _httpClient.get(
+        uri,
+        headers: {
+          if (sessionTopics != null && sessionTopics.isNotEmpty)
+            'X-Divine-Session-Topics': sessionTopics,
+          'Accept': 'application/json',
+          ...buildDivineClientHeaders(appVersion: _appVersion),
+        },
+      );
 
   /// Retries an idempotent read within one shared timeout budget.
   Future<http.Response> _retryRead(
@@ -641,6 +644,7 @@ class FunnelcakeApiClient {
     int limit = 50,
     int? offset,
     int? before,
+    bool compact = false,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -656,6 +660,9 @@ class FunnelcakeApiClient {
     }
     if (before != null) {
       queryParams['before'] = before.toString();
+    }
+    if (compact) {
+      queryParams['view'] = 'compact';
     }
 
     final uri = Uri.parse(
@@ -1393,6 +1400,68 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Fetches top creators from the pre-aggregated `/api/users/top` ranking.
+  ///
+  /// [limit] is the maximum number of creators to return (1-100, default 20).
+  /// [platform] optionally filters by origin platform (for example `'vine'`).
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeApiException] if the request fails with a non-success status.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors.
+  Future<List<TopCreator>> getTopCreators({
+    int limit = 20,
+    String? platform,
+  }) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    final queryParams = <String, String>{
+      'limit': limit.clamp(1, 100).toString(),
+    };
+    final trimmedPlatform = platform?.trim();
+    if (trimmedPlatform != null && trimmedPlatform.isNotEmpty) {
+      queryParams['platform'] = trimmedPlatform;
+    }
+
+    final uri = Uri.parse(
+      '$_baseUrl/api/users/top',
+    ).replace(queryParameters: queryParams);
+
+    try {
+      final response = await _get(uri);
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        final items = switch (decoded) {
+          final List<dynamic> list => list,
+          {'users': final List<dynamic> list} => list,
+          {'creators': final List<dynamic> list} => list,
+          _ => const <dynamic>[],
+        };
+        return items
+            .whereType<Map<String, dynamic>>()
+            .map(TopCreator.fromJson)
+            .where((c) => c.pubkey.isNotEmpty)
+            .toList();
+      }
+
+      throw FunnelcakeApiException(
+        message: 'Failed to fetch top creators',
+        statusCode: response.statusCode,
+        url: uri.toString(),
+      );
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to fetch top creators: $e');
+    }
+  }
+
   /// Fetches the home feed for a specific user.
   ///
   /// Returns videos from accounts the user follows, with cursor-based
@@ -1798,6 +1867,7 @@ class FunnelcakeApiClient {
     required String pubkey,
     int limit = 50,
     int offset = 0,
+    bool compact = false,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -1810,6 +1880,7 @@ class FunnelcakeApiClient {
     final queryParams = _videoQueryParameters({
       'limit': limit.toString(),
       if (offset > 0) 'offset': offset.toString(),
+      if (compact) 'view': 'compact',
     });
 
     final uri = Uri.parse(
@@ -4083,6 +4154,7 @@ class FunnelcakeApiClient {
     String? cursor,
     String? seed,
     String? seedVideoId,
+    String? sessionTopics,
     List<String> preferredLanguages = const [],
     String? viewerCountry,
   }) async {
@@ -4123,7 +4195,7 @@ class FunnelcakeApiClient {
     try {
       final response = await _retryRead(
         uri,
-        () => _sendGet(uri),
+        () => _sendGet(uri, sessionTopics: sessionTopics),
         // Funnelcake's recommendations handler spends up to ~11s of internal
         // budget before returning 500 when its fallback pool times out.
         // Retrying 500 inside a 15s total budget leaves too little time for a
@@ -4144,8 +4216,19 @@ class FunnelcakeApiClient {
             (raw['data'] as List<dynamic>?) ??
             <dynamic>[];
 
+        final ids = raw['runway_video_ids'];
+        final treatment = raw['exploration_variant'] == 'treatment';
+        final runwayIds = treatment && ids is List
+            ? ids.whereType<String>().toSet()
+            : const <String>{};
         final videos = videosData
-            .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
+            .map(
+              (v) => VideoStats.fromJson(
+                v as Map<String, dynamic>,
+                runwayIds: runwayIds,
+                coldOpening: treatment && raw['cold_start'] == true,
+              ),
+            )
             .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
             .toList();
 

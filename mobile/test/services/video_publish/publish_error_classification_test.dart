@@ -1,6 +1,8 @@
 // ABOUTME: Tests classifyPublishErrorMessage + the drift guard that every
 // ABOUTME: upload error category maps to a stable kind.
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart'
@@ -9,6 +11,7 @@ import 'package:openvine/services/video_publish/publish_error_classification.dar
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:rsvp_repository/rsvp_repository.dart'
     show RsvpRestrictedException;
+import 'package:sqlite3/common.dart' show SqliteException;
 import 'package:upload_repository/upload_repository.dart'
     show UploadConnectivity, UploadProgressReporter;
 
@@ -51,6 +54,50 @@ void main() {
           const DraftOverlayRestoreException('history unreadable'),
         ),
         PublishErrorKind.overlaysUnavailable,
+      );
+    });
+
+    // An iPhone path holds a random container id, so its digits can read as an
+    // HTTP status. The type has to be checked before the text.
+    test('maps a file that no longer fits on the phone to low storage, '
+        'whatever digits its path has', () {
+      const error = FileSystemException(
+        'writeFrom failed',
+        '/Application/9D1B7A52-1C3E-4040-8B2D-0A1B2C3D4E5F/uploads.hive',
+        OSError('No space left on device', 28),
+      );
+
+      expect(
+        classifyPublishErrorMessage(error.toString()),
+        PublishErrorKind.serverNotFound,
+        reason: 'the text alone reads the 404 in the path',
+      );
+      expect(classifyPublishErrorObject(error), PublishErrorKind.lowStorage);
+    });
+
+    test('maps a database that no longer fits on the phone to low '
+        'storage', () {
+      expect(
+        classifyPublishErrorObject(
+          SqliteException(
+            extendedResultCode: 13,
+            message: 'database or disk is full',
+          ),
+        ),
+        PublishErrorKind.lowStorage,
+      );
+    });
+
+    test('returns null for a file error other than a full phone', () {
+      expect(
+        classifyPublishErrorObject(
+          const FileSystemException(
+            'open failed',
+            '/video.mp4',
+            OSError('No such file or directory', 2),
+          ),
+        ),
+        isNull,
       );
     });
 

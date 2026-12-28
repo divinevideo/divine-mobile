@@ -2398,9 +2398,10 @@ void main() {
         await openMessages(tester);
       }
 
-      final wordmarkFinder = find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.logo,
-        description: 'bundled Divine wordmark',
+      final moderationMarkFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.divineMark,
+        description: 'bundled Divine mark',
       );
 
       testWidgets('renders the moderation title from l10n, never a '
@@ -3649,7 +3650,7 @@ void main() {
         },
       );
 
-      testWidgets('renders the bundled wordmark rather than the account '
+      testWidgets('renders the bundled mark rather than the account '
           'picture', (tester) async {
         // The moderation account's kind-0 picture is divine-logo.svg, which
         // colours itself through a <style> block. flutter_svg's parser has no
@@ -3665,10 +3666,10 @@ void main() {
         );
         await openMessages(tester);
 
-        expect(wordmarkFinder, findsOneWidget);
+        expect(moderationMarkFinder, findsOneWidget);
       });
 
-      testWidgets('renders no wordmark when there is no pin', (tester) async {
+      testWidgets('renders no mark when there is no pin', (tester) async {
         await tester.pumpWidget(
           buildSubject(
             state: const ConversationListState(
@@ -3678,7 +3679,7 @@ void main() {
         );
         await openMessages(tester);
 
-        expect(wordmarkFinder, findsNothing);
+        expect(moderationMarkFinder, findsNothing);
       });
 
       // Defence in depth: if the action is reached anyway, the repository

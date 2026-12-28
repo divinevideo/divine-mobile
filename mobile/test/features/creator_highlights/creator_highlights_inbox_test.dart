@@ -22,7 +22,6 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -96,9 +95,7 @@ void main() {
                       'pubkey': _owner,
                       'kind': 34236,
                       'created_at': now,
-                      'tags': [
-                        ['d', 'a-tiny-dance'],
-                      ],
+                      'd_tag': 'a-tiny-dance',
                       'video_url': 'https://example.com/video.mp4',
                       'title': 'A tiny dance',
                       'views': 3,
@@ -119,7 +116,7 @@ void main() {
             );
           }),
         );
-        Object? receivedExtra;
+        late GoRouterState videoRoute;
         final router = GoRouter(
           routes: [
             GoRoute(
@@ -138,7 +135,7 @@ void main() {
             GoRoute(
               path: '${RoutePaths.videoDetailBase}/:id',
               builder: (context, state) {
-                receivedExtra = state.extra;
+                videoRoute = state;
                 return const Scaffold(body: Text('Video destination'));
               },
             ),
@@ -263,10 +260,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Video destination'), findsOneWidget);
-        expect(receivedExtra, isA<VideoDetailRouteExtra>());
         expect(
-          (receivedExtra! as VideoDetailRouteExtra).initialVideo?.id,
-          _video,
+          videoRoute.uri,
+          Uri.parse(RoutePaths.videoDetailForId(_video, author: _owner)),
+        );
+        expect(
+          videoRoute.extra,
+          isNull,
+          reason: 'Compact rows must go through the full video lookup.',
         );
         router.pop();
         await tester.pumpAndSettle();

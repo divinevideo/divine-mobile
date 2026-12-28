@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +31,7 @@ import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/follow_list_button.dart';
 import 'package:openvine/widgets/list_owner_action_tile.dart';
+import 'package:openvine/widgets/list_playback_layers.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/rounded_grid_viewport.dart';
@@ -231,11 +233,13 @@ class _MemberVideoPlayback extends ConsumerWidget {
     required this.userList,
     required this.videoKey,
     required this.onExit,
+    required this.onVideoShown,
   });
 
   final UserList userList;
   final String videoKey;
   final VoidCallback onExit;
+  final ValueChanged<VideoEvent> onVideoShown;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -252,6 +256,7 @@ class _MemberVideoPlayback extends ConsumerWidget {
               activeIndex: index == -1 ? videos.length : index,
               listName: userList.name,
               onExit: onExit,
+              onVideoShown: onVideoShown,
               unavailableMessage: l10n.peopleListsVideoNotAvailable,
             );
           },
@@ -417,6 +422,20 @@ class _UserListPeopleView extends ConsumerStatefulWidget {
 
 class _UserListPeopleViewState extends ConsumerState<_UserListPeopleView> {
   String? _activeVideoKey;
+
+  /// The video the player moved on to, for the grid behind it to follow.
+  final _revealedVideo = ValueNotifier<VideoEvent?>(null);
+
+  @override
+  void dispose() {
+    _revealedVideo.dispose();
+    super.dispose();
+  }
+
+  void _exitVideoMode() {
+    _revealedVideo.value = null;
+    setState(() => _activeVideoKey = null);
+  }
 
   void _openMembers(UserList userList) {
     runDetached(
@@ -595,55 +614,34 @@ class _UserListPeopleViewState extends ConsumerState<_UserListPeopleView> {
       if (shareOwner != null && (!userList.isEditable || userList.isPublic))
         ShareListButton(onPressed: () => _shareList(userList, shareOwner)),
     ];
-    // Fullscreen playback draws its own chrome over the whole screen.
-    final PreferredSizeWidget? appBar;
-    final Widget body;
     final activeVideoKey = _activeVideoKey;
-    if (activeVideoKey == null) {
-      appBar = DiVineAppBar(
-        // The list title lives in the hero header below; the empty widget
-        // satisfies the bar's title-or-titleWidget contract without drawing
-        // anything.
-        titleWidget: const SizedBox.shrink(),
-        showBackButton: true,
-        onBackPressed: context.safePop,
-        actions: [
-          if (userList.isEditable)
-            DiVineAppBarAction(
-              icon: SvgIconSource(DivineIconName.dotsThree.assetPath),
-              tooltip: context.l10n.peopleListsActionsTooltip,
-              onPressed: () => _showOwnerActions(userList),
-            )
-          else if (_reportTarget(userList) case final target?)
-            DiVineAppBarAction(
-              icon: SvgIconSource(DivineIconName.dotsThree.assetPath),
-              tooltip: context.l10n.peopleListsActionsTooltip,
-              onPressed: () => runDetached(
-                _showViewerActions(userList, target),
-                'open people list viewer actions',
-                logName: 'UserListPeopleScreen',
-                category: LogCategory.ui,
-              ),
+    final appBar = DiVineAppBar(
+      // The list title lives in the hero header below; the empty widget
+      // satisfies the bar's title-or-titleWidget contract without drawing
+      // anything.
+      titleWidget: const SizedBox.shrink(),
+      showBackButton: true,
+      onBackPressed: context.safePop,
+      actions: [
+        if (userList.isEditable)
+          DiVineAppBarAction(
+            icon: SvgIconSource(DivineIconName.dotsThree.assetPath),
+            tooltip: context.l10n.peopleListsActionsTooltip,
+            onPressed: () => _showOwnerActions(userList),
+          )
+        else if (_reportTarget(userList) case final target?)
+          DiVineAppBarAction(
+            icon: SvgIconSource(DivineIconName.dotsThree.assetPath),
+            tooltip: context.l10n.peopleListsActionsTooltip,
+            onPressed: () => runDetached(
+              _showViewerActions(userList, target),
+              'open people list viewer actions',
+              logName: 'UserListPeopleScreen',
+              category: LogCategory.ui,
             ),
-        ],
-      );
-      body = _MemberVideos(
-        userList: userList,
-        ownerPubkey: widget.ownerPubkey,
-        actions: headerButtons,
-        onVideoTap: (video) => setState(() {
-          // A relay update can insert a video before playback builds.
-          _activeVideoKey = video.feedDedupKey;
-        }),
-      );
-    } else {
-      appBar = null;
-      body = _MemberVideoPlayback(
-        userList: userList,
-        videoKey: activeVideoKey,
-        onExit: () => setState(() => _activeVideoKey = null),
-      );
-    }
+          ),
+      ],
+    );
     return BlocProvider<PeopleListMembersCubit>(
       key: ValueKey((
         profileRepository,
@@ -659,11 +657,34 @@ class _UserListPeopleViewState extends ConsumerState<_UserListPeopleView> {
         unawaited(cubit.load());
         return cubit;
       },
-      child: Scaffold(
-        // One surface for app bar, hero and grid, like the video list screen.
-        backgroundColor: context.vineColors.nav,
-        appBar: appBar,
-        body: body,
+      child: ListPlaybackLayers(
+        list: Scaffold(
+          // One surface for app bar, hero and grid, like the video list screen.
+          backgroundColor: context.vineColors.nav,
+          appBar: appBar,
+          body: _MemberVideos(
+            userList: userList,
+            ownerPubkey: widget.ownerPubkey,
+            actions: headerButtons,
+            revealedVideo: _revealedVideo,
+            onVideoTap: (video) => setState(() {
+              // A relay update can insert a video before playback builds.
+              _activeVideoKey = video.feedDedupKey;
+            }),
+          ),
+        ),
+        // Fullscreen playback draws its own chrome over the whole screen.
+        player: activeVideoKey == null
+            ? null
+            : Scaffold(
+                backgroundColor: context.vineColors.nav,
+                body: _MemberVideoPlayback(
+                  userList: userList,
+                  videoKey: activeVideoKey,
+                  onExit: _exitVideoMode,
+                  onVideoShown: (video) => _revealedVideo.value = video,
+                ),
+              ),
       ),
     );
   }
@@ -679,6 +700,7 @@ class _MemberVideos extends ConsumerWidget {
     required this.userList,
     required this.ownerPubkey,
     required this.actions,
+    required this.revealedVideo,
     required this.onVideoTap,
   });
 
@@ -687,6 +709,9 @@ class _MemberVideos extends ConsumerWidget {
 
   /// Buttons for the last row of the hero header, right above the grid.
   final List<Widget> actions;
+
+  /// See [ComposableVideoGrid.revealedVideo].
+  final ValueListenable<VideoEvent?> revealedVideo;
   final ValueChanged<VideoEvent> onVideoTap;
 
   @override
@@ -714,6 +739,7 @@ class _MemberVideos extends ConsumerWidget {
             ),
           ),
         ],
+        revealedVideo: revealedVideo,
         onVideoTap: (videoList, index, _) {
           final video = videoList[index];
           Log.info(

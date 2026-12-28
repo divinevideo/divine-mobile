@@ -18,12 +18,18 @@ typedef SupportContactActionBuilder = Widget Function(
 class SupportContactAction extends StatelessWidget {
   const SupportContactAction({
     required this.builder,
+    this.emailSubject,
+    this.emailBody,
     this.openSupportMessages,
     this.composeEmail,
     super.key,
   });
 
   final SupportContactActionBuilder builder;
+
+  /// Optional localized copy for the editable fallback draft only.
+  final String? emailSubject;
+  final String? emailBody;
   final OpenSupportMessages? openSupportMessages;
   final ComposeSupportEmail? composeEmail;
 
@@ -34,13 +40,24 @@ class SupportContactAction extends StatelessWidget {
         openSupportMessages: openSupportMessages,
         composeEmail: composeEmail,
       ),
-      child: _SupportContactActionView(builder: builder),
+      child: _SupportContactActionView(
+        builder: builder,
+        emailSubject: emailSubject,
+        emailBody: emailBody,
+      ),
     );
   }
 }
 
 class _SupportContactActionView extends StatelessWidget {
-  const _SupportContactActionView({required this.builder});
+  const _SupportContactActionView({
+    required this.builder,
+    required this.emailSubject,
+    required this.emailBody,
+  });
+
+  final String? emailSubject;
+  final String? emailBody;
 
   final SupportContactActionBuilder builder;
 
@@ -63,8 +80,8 @@ class _SupportContactActionView extends StatelessWidget {
         () => context.read<SupportContactCubit>().open(
           SupportContactEmailRequest(
             toEmail: AppConstants.supportEmail,
-            subject: l10n.supportContactSupport,
-            body: l10n.supportContactSupportSubtitle,
+            subject: emailSubject ?? l10n.supportContactSupport,
+            body: emailBody ?? l10n.supportContactSupportSubtitle,
             messagingUnavailableNote: l10n.supportChatNotAvailable,
             messagingFailedNote: l10n.supportCouldNotOpenMessages,
             sharePositionOrigin: shareAnchorForContext(context),

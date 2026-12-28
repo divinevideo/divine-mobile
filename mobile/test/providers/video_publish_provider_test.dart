@@ -491,6 +491,29 @@ void main() {
     });
 
     testWidgets(
+      'a direct request cannot turn a local recording into an upload',
+      (tester) async {
+        final storage = _MockDraftStorageService();
+        final container = ProviderContainer(
+          overrides: [draftStorageServiceProvider.overrideWithValue(storage)],
+        );
+        addTearDown(container.dispose);
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        final notifier = container.read(videoPublishProvider.notifier);
+        final draft = _renderedDraft().copyWith(
+          publishStatus: PublishStatus.localOnly,
+        );
+        await notifier.publishVideo(context, draft);
+        expect(
+          container.read(videoPublishProvider).publishState,
+          isNot(VideoPublishState.preparing),
+        );
+        verifyZeroInteractions(storage);
+      },
+    );
+
+    testWidgets(
       'reset during an in-flight publish does not reopen the gate for '
       'the same source draft',
       (tester) async {

@@ -710,6 +710,12 @@ const _knownUntranslatedDebt = <String>{
 
   // Library reaction shortcut; uses English until translated.
   'libraryRecordReaction',
+  // Verify: optional proof post preview, English until translated.
+  'verifyPreviewPost',
+  'verifyShowOnlyNpub',
+  'verifyCopyPost',
+  'verifyPostCopied',
+  'verifyPostTemplate',
   // Verify: renewing a sign-in link in place; translation debt.
   'verifyConnectSignInLifetime',
   'verifySignInAgain',

@@ -16,6 +16,7 @@ class VideoLoopsState extends Equatable {
     this.isActive = false,
     this.isRefreshing = false,
     this.generation = 0,
+    this.localLoops = 0,
   });
 
   /// Latest visible total, or null until playback or server data is known.
@@ -30,20 +31,31 @@ class VideoLoopsState extends Equatable {
   /// Invalidates requests from an earlier active playback interval.
   final int generation;
 
+  /// Playthroughs from the local player only.
+  final int localLoops;
+
   VideoLoopsState copyWith({
     int? count,
     bool? isActive,
     bool? isRefreshing,
     int? generation,
+    int? localLoops,
   }) => VideoLoopsState(
     count: count ?? this.count,
     isActive: isActive ?? this.isActive,
     isRefreshing: isRefreshing ?? this.isRefreshing,
     generation: generation ?? this.generation,
+    localLoops: localLoops ?? this.localLoops,
   );
 
   @override
-  List<Object?> get props => [count, isActive, isRefreshing, generation];
+  List<Object?> get props => [
+    count,
+    isActive,
+    isRefreshing,
+    generation,
+    localLoops,
+  ];
 }
 
 /// The display is a high-water mark, not server total plus pending loops:
@@ -118,7 +130,12 @@ class VideoLoopsCubit extends Cubit<VideoLoopsState> {
   /// Immediately reflects a completed playthrough reported by the player.
   void loopCompleted() {
     if (isClosed || !state.isActive) return;
-    emit(state.copyWith(count: (state.count ?? 0) + 1));
+    emit(
+      state.copyWith(
+        count: (state.count ?? 0) + 1,
+        localLoops: state.localLoops + 1,
+      ),
+    );
   }
 
   /// Raises the display from server totals without re-adding local loops.

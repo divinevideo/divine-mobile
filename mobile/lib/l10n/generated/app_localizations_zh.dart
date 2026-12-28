@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get homeNewCreator => '新创作者';
+
+  @override
   String get crosspostingUnavailable =>
       'Crossposting is unavailable right now.';
 
@@ -639,6 +642,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileShareFailed => '分享主页失败，请重试。';
+
+  @override
+  String get profileShowLessForYou => '在“为你推荐”中减少这位创作者的视频';
+
+  @override
+  String get profileRestoreForYou => '在“为你推荐”中恢复这位创作者的视频推荐频率';
 
   @override
   String get profileCopyPublicKey => '复制公钥（npub）';
@@ -5545,6 +5554,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get supportContactSupport => '联系客服';
 
   @override
+  String get supportAppealEmailSubject => '账号申诉';
+
+  @override
+  String get supportAppealEmailBody => '请重新审核对我账号的处理决定。\n\n我的用户名（可选）\n\n事情经过';
+
+  @override
   String get supportContactSupportSubtitle => '开始咨询或查看历史消息';
 
   @override
@@ -5862,6 +5877,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get seriesMakePublicSubtitle => '让其他人看到此系列';
+
+  @override
+  String get seriesSaveVideoAction => '保存为一个视频';
+
+  @override
+  String get seriesSaveVideoBody => '你的所有剧集依次播放，合成一个视频。';
+
+  @override
+  String seriesSaveVideoMissingEpisodes(String available, String total) {
+    return '目前 $total 集中只有 $available 集可用。其余的不会出现在视频中。';
+  }
+
+  @override
+  String seriesSaveVideoDownloading(String done, String total) {
+    return '正在下载剧集：$done/$total';
+  }
+
+  @override
+  String get seriesSaveVideoJoining => '正在合并你的剧集';
+
+  @override
+  String get seriesSaveVideoKeepOpen => '完成前请保持 Divine 打开。';
+
+  @override
+  String get seriesSaveVideoDownloadFailed => '无法下载全部剧集。请检查网络连接后重试。';
+
+  @override
+  String get seriesSaveVideoFailed => '无法将你的系列保存为一个视频。请重试。';
 
   @override
   String get seriesDeleteAction => '删除系列';
@@ -7597,6 +7640,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryNoDraftsYetSubtitle => '存为草稿的视频会显示在这里';
+
+  @override
+  String get libraryNoSavedClipsTitle => '还没有保存的片段';
+
+  @override
+  String get libraryNoSavedClipsSubtitle => '你保存的其他人的片段会显示在这里。';
 
   @override
   String get libraryNoClipsYetTitle => '还没有片段';
@@ -11374,7 +11423,34 @@ class AppLocalizationsZh extends AppLocalizations {
       '已经使用此样式的文字会保持原样。';
 
   @override
-  String get videoEditorEffectStylesButtonSemanticLabel => '已保存的特效样式';
+  String get videoEditorEffectStylesTitle => '特效样式';
+
+  @override
+  String get videoEditorEffectStylesReadyMade => '现成样式';
+
+  @override
+  String get videoEditorEffectStyleHomeVideo => '家庭录像';
+
+  @override
+  String get videoEditorEffectStyleSilentMovie => '默片';
+
+  @override
+  String get videoEditorEffectStyleDaydream => '白日梦';
+
+  @override
+  String get videoEditorEffectStyleSummerEvening => '夏日傍晚';
+
+  @override
+  String get videoEditorEffectStyleClubNight => '夜店之夜';
+
+  @override
+  String get videoEditorEffectStyleNeonRain => '霓虹雨夜';
+
+  @override
+  String get videoEditorEffectStyleHauntedNight => '幽灵之夜';
+
+  @override
+  String get videoEditorEffectStyleComicAction => '漫画动作';
 
   @override
   String get videoEditorEffectStylesSaveCurrent => '保存此视频的特效';
@@ -13018,6 +13094,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => '起始缩放';
 
   @override
+  String get videoEditorLayerAnimationZoom => '放大';
+
+  @override
   String get videoEditorLayerAnimationLoop => '循环';
 
   @override
@@ -13146,6 +13225,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorDrawToolCalligraphySemanticLabel => '书法工具';
+
+  @override
+  String get videoEditorTimelineLabel => '时间线';
 
   @override
   String get videoEditorShowTimelineSemanticLabel => '显示时间线';
@@ -14073,6 +14155,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoAudienceLabel => '可见范围';
+
+  @override
+  String get videoAudienceEveryone => '所有人';
+
+  @override
+  String get videoAudienceOnlyMe => '仅自己';
+
+  @override
+  String get videoAudienceLocalHelp => '仅保存在此设备的草稿中。要发布，请选择“所有人”。';
+
+  @override
   String get videoMetadataTitleLabel => '标题';
 
   @override
@@ -14448,6 +14542,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get badgeDetailMadeBy => '创建者';
 
   @override
+  String get badgeDetailWatchSeriesAction => '观看精彩集锦系列';
+
+  @override
   String get badgeDetailRecipientsTitle => '已颁发给';
 
   @override
@@ -14534,6 +14631,16 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAutoBlockTitle => '屏蔽今后认领此徽章的人';
+
+  @override
+  String get badgeAutoBlockHelp =>
+      '你返回时，此设备会检查新认领徽章的人。屏蔽记录会在各设备间同步。在“安全”中关闭此功能后，现有的屏蔽仍然有效。';
+
+  @override
+  String get badgeAutoBlockEnabled => '已为此徽章开启自动屏蔽。';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => '已屏蔽佩戴该徽章的人';
@@ -16334,6 +16441,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get verifyConnectProofExplainer => '在你的账号上发布你的 npub，然后把那条帖子的链接贴进来。';
 
   @override
+  String get verifyPreviewPost => 'Preview proof post';
+
+  @override
+  String get verifyShowOnlyNpub => 'Show only my npub';
+
+  @override
+  String get verifyCopyPost => 'Copy proof post';
+
+  @override
+  String get verifyPostCopied => 'Proof post copied';
+
+  @override
+  String verifyPostTemplate(String profileUrl, String npub) {
+    return 'I\'m on Divine, bringing back six-second loops made by real people.\n\n$profileUrl\n\nMy Divine public key is $npub';
+  }
+
+  @override
   String get verifyNpubLabel => '你的 npub';
 
   @override
@@ -17737,6 +17861,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get listRetrySync => '立即同步';
+
+  @override
+  String get listRelayBlocked => '中继拒绝了这次更改。你的修改已保存在此设备上。';
 
   @override
   String get listConflictNotice => '此列表已在其他地方更改。你在此设备上的编辑仍保存在这里。';
@@ -19318,4 +19445,28 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '$first、$second 和另外 $count 人已关注';
   }
+
+  @override
+  String get profileConfirmedBadgeTitle => '已确认主页';
+
+  @override
+  String get profileConfirmedBadgeSemanticHint => '查看此主页的确认方式';
+
+  @override
+  String get profileConfirmedSheetSubtitle => '此主页已确认对以下账号的控制权。';
+
+  @override
+  String get profileConfirmedAccountControlDisclaimer =>
+      'Divine Confirmation 仅确认对已关联账号的控制权，而非法律身份。';
+
+  @override
+  String profileConfirmedAccountOpenSemanticLabel(
+    String platform,
+    String identity,
+  ) {
+    return '打开 $identity 的 $platform 主页';
+  }
+
+  @override
+  String get profileLinkedAccountsHeading => '已关联账号';
 }

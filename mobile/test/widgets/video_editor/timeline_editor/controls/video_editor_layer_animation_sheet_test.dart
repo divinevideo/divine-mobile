@@ -46,6 +46,7 @@ void main() {
       Offset? initialLeavePoint,
       Offset layerAnchor = Offset.zero,
       bool canPickPoint = true,
+      editor.AnimationPhase initialPhase = editor.AnimationPhase.animateIn,
     }) async {
       result = null;
       returned = false;
@@ -86,6 +87,7 @@ void main() {
                               initialLeavePoint: initialLeavePoint,
                               layerAnchor: layerAnchor,
                               canPickPoint: canPickPoint,
+                              initialPhase: initialPhase,
                             ),
                           ),
                         ),
@@ -124,7 +126,8 @@ void main() {
         (widget) =>
             widget is Opacity && widget.opacity > 0 && widget.opacity < 1,
       );
-      expect(visibleFade, findsOneWidget);
+      // The fade and the zoom both fade their placeholder.
+      expect(visibleFade, findsNWidgets(2));
       await tester.pumpAndSettle();
       expect(tester.binding.transientCallbackCount, 0);
     });
@@ -189,7 +192,7 @@ void main() {
         const colors = VineTheme.lightColors;
         // The type tiles are the only width-2 borders in this sheet, so the
         // rings can be asserted by predicate: "None" is selected initially,
-        // while Fade/Slide/Scale/Bounce/Wiggle/Spin/Flip are not.
+        // while Fade/Slide/Scale/Zoom/Bounce/Wiggle/Spin/Flip are not.
         Finder tileRings(Color ring) => find.byWidgetPredicate((w) {
           if (w is! DecoratedBox || w.decoration is! BoxDecoration) {
             return false;
@@ -201,7 +204,7 @@ void main() {
         });
 
         expect(tileRings(colors.accentBrand), findsOneWidget);
-        expect(tileRings(colors.controlOutline), findsNWidgets(7));
+        expect(tileRings(colors.controlOutline), findsNWidgets(8));
       },
     );
 
@@ -272,6 +275,134 @@ void main() {
       expect(result?.enter.single.type, editor.LayerAnimationType.fade);
       expect(result?.leave.single.type, editor.LayerAnimationType.scale);
       expect(result?.leave.single.phase, editor.AnimationPhase.animateOut);
+    });
+
+    group('zoom', () {
+      Future<void> tapDone(WidgetTester tester) async {
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+      }
+
+      testWidgets('leaves towards the viewer, growing while it fades', (
+        tester,
+      ) async {
+        await openPicker(tester);
+
+        await tester.tap(find.text(l10n.videoEditorLayerAnimationLeave));
+        await tester.pump();
+        await tester.tap(find.text(l10n.videoEditorLayerAnimationZoom));
+        await tester.pump();
+        await tapDone(tester);
+
+        expect(result?.leave.map((a) => a.type), [
+          editor.LayerAnimationType.fade,
+          editor.LayerAnimationType.scale,
+        ]);
+        expect(
+          result?.leave.map((a) => a.phase),
+          everyElement(editor.AnimationPhase.animateOut),
+        );
+        expect(result?.leave.last.scaleFrom, 3);
+        expect(result?.enter, isEmpty);
+      });
+
+      testWidgets('takes the place of a scale and a fade', (tester) async {
+        await openPicker(tester);
+
+        await tester.tap(find.text(l10n.videoEditorLayerAnimationFade));
+        await tester.pump();
+        await tester.tap(find.text(l10n.videoEditorLayerAnimationScale));
+        await tester.pump();
+        await tester.tap(find.text(l10n.videoEditorLayerAnimationZoom));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          find.text(l10n.videoEditorLayerAnimationScaleFrom),
+          findsNothing,
+        );
+        await tapDone(tester);
+
+        expect(result?.enter.map((a) => a.type), [
+          editor.LayerAnimationType.fade,
+          editor.LayerAnimationType.scale,
+        ]);
+        expect(result?.enter.last.scaleFrom, 3);
+      });
+
+      testWidgets('gives way to a scale', (tester) async {
+        await openPicker(tester);
+
+        await tester.tap(find.text(l10n.videoEditorLayerAnimationZoom));
+        await tester.pump();
+        await tester.tap(find.text(l10n.videoEditorLayerAnimationScale));
+        await tester.pump();
+        await tapDone(tester);
+
+        expect(result?.enter.single.type, editor.LayerAnimationType.scale);
+        expect(result?.enter.single.scaleFrom, 0);
+      });
+
+      testWidgets('keeps the size it was opened with', (tester) async {
+        await openPicker(
+          tester,
+          initialPhase: editor.AnimationPhase.animateOut,
+          initialLeave: const [
+            editor.LayerAnimation(
+              type: editor.LayerAnimationType.fade,
+              phase: editor.AnimationPhase.animateOut,
+              duration: Duration(milliseconds: 700),
+            ),
+            editor.LayerAnimation(
+              type: editor.LayerAnimationType.scale,
+              phase: editor.AnimationPhase.animateOut,
+              duration: Duration(milliseconds: 700),
+              scaleFrom: 2.5,
+            ),
+          ],
+        );
+
+        expect(find.text(l10n.videoEditorDropsSizeLabel), findsOneWidget);
+        expect(find.text('250%'), findsOneWidget);
+        await tapDone(tester);
+
+        expect(result?.leave.map((a) => a.type), [
+          editor.LayerAnimationType.fade,
+          editor.LayerAnimationType.scale,
+        ]);
+        expect(result?.leave.last.scaleFrom, 2.5);
+        expect(
+          result?.leave.last.duration,
+          const Duration(milliseconds: 700),
+        );
+      });
+
+      testWidgets('grows as far as the slider says', (tester) async {
+        await openPicker(tester);
+        await tester.tap(find.text(l10n.videoEditorLayerAnimationZoom));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        tester
+            .widgetList<DivineSlider>(find.byType(DivineSlider))
+            .last
+            .onChanged!(500);
+        await tester.pump();
+        expect(find.text('500%'), findsOneWidget);
+        await tapDone(tester);
+
+        expect(result?.enter.last.scaleFrom, 5);
+      });
+
+      testWidgets('is not offered in a loop', (tester) async {
+        await openPicker(tester);
+
+        await tester.tap(find.text(l10n.videoEditorLayerAnimationLoop));
+        await tester.pump();
+
+        expect(find.text(l10n.videoEditorLayerAnimationZoom), findsNothing);
+      });
     });
 
     group('loop', () {
