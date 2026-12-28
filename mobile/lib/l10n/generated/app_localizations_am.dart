@@ -16652,6 +16652,14 @@ class AppLocalizationsAm extends AppLocalizations {
       'ዕቅዶች እስኪሰረዙ ድረስ በሚታየው ዋጋ በራስ-ሰር ይታደሳሉ። ከሚቀጥለው እድሳት ቢያንስ 24 ሰዓት በፊት በGoogle Play የደንበኝነት ምዝገባ ቅንብሮች ውስጥ በማንኛውም ጊዜ መሰረዝ ይቻላል።';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'የDivine ደጋፊ ሲሆኑ Divine ማረጋገጫ ይካተታል። ለሁለቱም እንዳይከፍሉ ደጋፊ ከሆኑ በኋላ በApp Store ቅንብሮች ውስጥ የተለየውን የDivine ማረጋገጫ ምዝገባ ይሰርዙ።';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'የDivine ደጋፊ ሲሆኑ Divine ማረጋገጫ ይካተታል። ለሁለቱም እንዳይከፍሉ ደጋፊ ከሆኑ በኋላ በGoogle Play ቅንብሮች ውስጥ የተለየውን የDivine ማረጋገጫ ምዝገባ ይሰርዙ።';
+
+  @override
   String get supporterDismissError => 'ስህተቱን አሰናብት';
 
   @override
@@ -16901,13 +16909,16 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'በመገለጫዎ ላይ የተገናኙ መለያዎችዎን የሚያሳይ የማረጋገጫ ምልክት ያግኙ። ወደ መለያዎችዎ በመግባት ያገናኟቸው።';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'ምን ይካተታል?';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark => 'በመገለጫዎ ላይ የማረጋገጫ ምልክት';
+
+  @override
+  String get verifyConfirmationIncludedSignIn => 'በመግባት መለያዎችን ማገናኘት';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -16965,7 +16976,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Divine ማረጋገጫ ያግኙ';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

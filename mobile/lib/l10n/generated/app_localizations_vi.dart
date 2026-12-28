@@ -16950,6 +16950,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Các gói sẽ tự động gia hạn với mức giá hiển thị cho đến khi bạn hủy. Bạn có thể hủy bất cứ lúc nào trong phần cài đặt gói đăng ký của Google Play, ít nhất 24 giờ trước kỳ gia hạn tiếp theo.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Gói Người ủng hộ đã bao gồm Divine Confirmation. Sau khi trở thành Người ủng hộ, hãy hủy gói Divine Confirmation riêng trong phần cài đặt của App Store để không bị tính phí cả hai gói.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Gói Người ủng hộ đã bao gồm Divine Confirmation. Sau khi trở thành Người ủng hộ, hãy hủy gói Divine Confirmation riêng trong phần cài đặt của Google Play để không bị tính phí cả hai gói.';
+
+  @override
   String get supporterDismissError => 'Bỏ qua lỗi';
 
   @override
@@ -17209,13 +17217,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Nhận dấu xác nhận trên hồ sơ để hiển thị các tài khoản bạn đã liên kết. Liên kết tài khoản bằng cách đăng nhập vào từng tài khoản.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Các tính năng đi kèm';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'Dấu xác nhận trên hồ sơ của bạn';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'Liên kết tài khoản bằng cách đăng nhập';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17273,7 +17286,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Nhận Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

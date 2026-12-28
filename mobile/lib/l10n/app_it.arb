@@ -4516,6 +4516,8 @@
   "supporterTermsOfUse": "Termini d'uso",
   "supporterAutoRenewNoticeAppStore": "I piani si rinnovano automaticamente al prezzo indicato finché non li disdici. Puoi disdire in qualsiasi momento dalle impostazioni degli abbonamenti di App Store, almeno 24 ore prima del prossimo rinnovo.",
   "supporterAutoRenewNoticeGooglePlay": "I piani si rinnovano automaticamente al prezzo indicato finché non li disdici. Puoi disdire in qualsiasi momento dalle impostazioni degli abbonamenti di Google Play, almeno 24 ore prima del prossimo rinnovo.",
+  "supporterConfirmationUpgradeNoticeAppStore": "Divine Confirmation è incluso nell’abbonamento per sostenitori. Dopo aver attivato l’abbonamento per sostenitori, disdici l’abbonamento separato a Divine Confirmation nelle impostazioni di App Store per evitare di pagare entrambi.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Divine Confirmation è incluso nell’abbonamento per sostenitori. Dopo aver attivato l’abbonamento per sostenitori, disdici l’abbonamento separato a Divine Confirmation nelle impostazioni di Google Play per evitare di pagare entrambi.",
   "supporterDismissError": "Ignora l'errore",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -6507,6 +6509,11 @@
   "verifyHowItWorksOtherSide": "Il tuo account Twitter conferma: «Sì, quel profilo Divine è mio».",
   "verifyHowItWorksBothSides": "Controlliamo entrambi i lati. Se combaciano, sei verificato. Falsificarlo non si può: nome e foto si copiano, postare dal tuo account vero no.",
   "verifyHowItWorksOwnership": "I collegamenti stanno sulla tua identità Nostr, quindi puoi rimuoverli da qui quando vuoi.",
+  "verifyConfirmationHeroBody": "Ottieni un segno di spunta sul tuo profilo che mostra gli account collegati. Collega gli account accedendo a ciascuno di essi.",
+  "verifyConfirmationIncludedTitle": "Cosa include",
+  "verifyConfirmationIncludedCheckmark": "Segno di spunta di conferma sul tuo profilo",
+  "verifyConfirmationIncludedSignIn": "Collega gli account accedendo",
+  "verifyGetConfirmation": "Ottieni Divine Confirmation",
   "generalSettingsSectionIdentity": "Identità",
   "libraryFilterAll": "Tutti",
   "libraryFilterArchive": "Archivio",

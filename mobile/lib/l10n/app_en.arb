@@ -15078,6 +15078,14 @@
   "@supporterAutoRenewNoticeGooglePlay": {
     "description": "Auto-renewal disclosure shown under the supporter plan buttons on Android. Store policy requires telling people the plan renews until cancelled and where to cancel."
   },
+  "supporterConfirmationUpgradeNoticeAppStore": "Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your App Store settings so you aren't billed for both.",
+  "@supporterConfirmationUpgradeNoticeAppStore": {
+    "description": "Notice on the Supporter screen for iOS/macOS users who currently hold a standalone Divine Confirmation subscription, reminding them to cancel it in App Store settings after upgrading to Supporter."
+  },
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your Google Play settings so you aren't billed for both.",
+  "@supporterConfirmationUpgradeNoticeGooglePlay": {
+    "description": "Notice on the Supporter screen for Android users who currently hold a standalone Divine Confirmation subscription, reminding them to cancel it in Google Play settings after upgrading to Supporter."
+  },
   "supporterDismissError": "Dismiss error",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -15321,17 +15329,21 @@
   "@verifyConfirmationTitle": {
     "description": "App bar title and headline of the Divine Confirmation screen. Placeholder until #8278."
   },
-  "verifyConfirmationHeroBody": "Divine Confirmation lets you link your accounts on other platforms by signing in to them.",
+  "verifyConfirmationHeroBody": "Get a Confirmed checkmark on your profile that shows your linked accounts, and link accounts by signing in.",
   "@verifyConfirmationHeroBody": {
-    "description": "Short pitch under the headline of the Divine Confirmation screen. Placeholder until #8278."
+    "description": "Short pitch under the headline of the Divine Confirmation screen."
   },
   "verifyConfirmationIncludedTitle": "What's included",
   "@verifyConfirmationIncludedTitle": {
-    "description": "Heading of the list of what Divine Confirmation includes. Placeholder until #8278."
+    "description": "Heading of the list of what Divine Confirmation includes."
+  },
+  "verifyConfirmationIncludedCheckmark": "Confirmed checkmark on your profile",
+  "@verifyConfirmationIncludedCheckmark": {
+    "description": "List item on the Divine Confirmation screen: clickable Confirmed checkmark on the user's profile."
   },
   "verifyConfirmationIncludedSignIn": "Link accounts by signing in",
   "@verifyConfirmationIncludedSignIn": {
-    "description": "List item on the Divine Confirmation screen: linking accounts by signing in. Placeholder until #8278."
+    "description": "List item on the Divine Confirmation screen: linking accounts by signing in."
   },
   "verifyConfirmationUnavailable": "Divine Confirmation isn't available to buy here yet.",
   "@verifyConfirmationUnavailable": {

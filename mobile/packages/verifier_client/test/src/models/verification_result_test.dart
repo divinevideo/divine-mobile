@@ -230,5 +230,44 @@ void main() {
         expect(withClean(identity: 'a'), isNot(withClean(identity: 'b')));
       });
     });
+
+    group('confirmed', () {
+      test('parses true and false when sent', () {
+        final confirmed = VerificationResult.fromJson(const {
+          'platform': 'bluesky',
+          'identity': 'alice.bsky.social',
+          'verified': true,
+          'confirmed': true,
+          'checked_at': 1,
+          'cached': false,
+        });
+        final unpaid = VerificationResult.fromJson(const {
+          'platform': 'bluesky',
+          'identity': 'alice.bsky.social',
+          'verified': true,
+          'confirmed': false,
+          'checked_at': 1,
+          'cached': false,
+        });
+
+        expect(confirmed.confirmed, isTrue);
+        expect(unpaid.confirmed, isFalse);
+        expect(confirmed, isNot(unpaid));
+      });
+
+      test('is null when omitted or malformed', () {
+        for (final raw in <Object?>[null, 'true', 1, <String, dynamic>{}]) {
+          final result = VerificationResult.fromJson({
+            'platform': 'bluesky',
+            'identity': 'alice.bsky.social',
+            'verified': true,
+            'confirmed': ?raw,
+            'checked_at': 1,
+            'cached': false,
+          });
+          expect(result.confirmed, isNull);
+        }
+      });
+    });
   });
 }

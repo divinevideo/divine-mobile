@@ -175,20 +175,32 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
         isOwnProfile && !isVanished && verifiedClaims.isNotEmpty
         ? ref.watch(ownConfirmationAccessProvider).value
         : null;
-    // Active Divine Confirmation or Supporter + at least one verified external
-    // link activates the clickable Confirmed checkmark. On another user's
-    // profile, PublicSupporterCubit currently covers public Supporters; once
-    // the verifier exposes a public confirmation-access signal backed by
-    // divine-supporters /v1/confirmation-access/:pubkey (divine-supporters#22),
-    // wire it alongside isPublicSupporter here.
+    // The public verifier can confirm a creator who does not show a
+    // Supporter halo. For our own profile the signed access check wins.
+    final verifiedAccess = isOwnProfile
+        ? context.select<MyProfileBloc?, bool>(
+            (bloc) => switch (bloc?.state) {
+              MyProfileLoading(:final isConfirmed) ||
+              MyProfileLoaded(:final isConfirmed) ||
+              MyProfileUpdated(:final isConfirmed) => isConfirmed,
+              _ => false,
+            },
+          )
+        : context.select<OtherProfileBloc?, bool>(
+            (bloc) => switch (bloc?.state) {
+              OtherProfileLoading(:final isConfirmed) ||
+              OtherProfileLoaded(:final isConfirmed) => isConfirmed,
+              _ => false,
+            },
+          );
     final hasConfirmationAccess = isOwnProfile
         ? switch (ownConfirmationAccess) {
             ConfirmationAccess.has => true,
             ConfirmationAccess.hasNot => false,
             ConfirmationAccess.unknown ||
-            null => isOwnActiveSupporter || isPublicSupporter,
+            null => isOwnActiveSupporter || isPublicSupporter || verifiedAccess,
           }
-        : isPublicSupporter;
+        : isPublicSupporter || verifiedAccess;
     final isConfirmedProfile =
         !isVanished && verifiedClaims.isNotEmpty && hasConfirmationAccess;
     // The beta chit yields to both the checkmark and the OG Viner chit, so a
@@ -197,6 +209,7 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
     final isOgBetaTester =
         !isVanished &&
         !isOgViner &&
+        !isConfirmedProfile &&
         !showCheckmark &&
         (ref.watch(ogDivinerEligibilityProvider(userIdHex)).value ?? false);
     final name = isVanished
@@ -257,7 +270,16 @@ class _ProfileHeaderNameRow extends ConsumerWidget {
         children: [
           Flexible(child: name),
           if (isConfirmedProfile)
-            _ProfileConfirmedCheckmarkButton(claims: verifiedClaims),
+            _ProfileConfirmedCheckmarkButton(
+              claims: verifiedClaims,
+              isOwnProfile: isOwnProfile,
+              showGetConfirmationCta:
+                  !isOwnProfile &&
+                  ref.watch(
+                    isFeatureEnabledProvider(FeatureFlag.confirmationSignIn),
+                  ) &&
+                  ref.watch(supporterStoreBillingAvailableProvider),
+            ),
           if (showCheckmark)
             const _ProfileHeaderBadgeExplanationButton(
               type: ProfileBadgeExplanationType.profileCheckmark,
@@ -384,7 +406,13 @@ const double _checkmarkRing = 4;
 /// Clickable Confirmed checkmark in the header name row that opens the
 /// confirmation detail sheet listing verified external accounts.
 class _ProfileConfirmedCheckmarkButton extends StatelessWidget {
-  const _ProfileConfirmedCheckmarkButton({required this.claims});
+  const _ProfileConfirmedCheckmarkButton({
+    required this.claims,
+    required this.isOwnProfile,
+    required this.showGetConfirmationCta,
+  });
+  final bool isOwnProfile;
+  final bool showGetConfirmationCta;
 
   final List<IdentityClaim> claims;
 
@@ -398,10 +426,28 @@ class _ProfileConfirmedCheckmarkButton extends StatelessWidget {
       child: Material(
         type: MaterialType.transparency,
         child: InkResponse(
-          onTap: () => showProfileConfirmationSheet(
-            context,
-            claims: claims,
-          ),
+          onTap: () {
+            final router = showGetConfirmationCta
+                ? GoRouter.maybeOf(context)
+                : null;
+            unawaited(
+              showProfileConfirmationSheet(
+                context,
+                claims: claims,
+                isOwnProfile: isOwnProfile,
+                onGetConfirmation: router == null
+                    ? null
+                    : () => _runProfileDetached(
+                        _awaitProfileResult(
+                          router.push<Object?>(
+                            const VerifyConfirmationRouteData().location,
+                          ),
+                        ),
+                        'open confirmation purchase screen',
+                      ),
+              ),
+            );
+          },
           child: Tooltip(
             message: l10n.profileConfirmedBadgeTitle,
             excludeFromSemantics: true,

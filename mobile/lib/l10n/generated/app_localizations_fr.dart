@@ -17305,6 +17305,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les formules se renouvellent automatiquement au prix indiqué jusqu\'à ce que tu les résilies. Tu peux résilier à tout moment dans les réglages d\'abonnement de Google Play, au moins 24 heures avant le prochain renouvellement.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Divine Confirmation est inclus dans l’abonnement Supporter. Une fois ton abonnement Supporter actif, résilie ton abonnement séparé à Divine Confirmation dans les réglages de App Store pour éviter de payer les deux.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Divine Confirmation est inclus dans l’abonnement Supporter. Une fois ton abonnement Supporter actif, résilie ton abonnement séparé à Divine Confirmation dans les réglages de Google Play pour éviter de payer les deux.';
+
+  @override
   String get supporterDismissError => 'Masquer l\'erreur';
 
   @override
@@ -17568,13 +17576,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Obtiens une coche de confirmation sur ton profil qui affiche tes comptes liés. Lie tes comptes en te connectant à chacun d’eux.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Ce qui est inclus';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'Coche de confirmation sur ton profil';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'Lier des comptes en se connectant';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17632,7 +17645,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Obtenir Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

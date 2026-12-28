@@ -16943,6 +16943,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Planlar, iptal edene kadar gösterilen fiyattan otomatik olarak yenilenir. İstediğin zaman Google Play abonelik ayarlarından, bir sonraki yenilemeden en az 24 saat önce iptal edebilirsin.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Destekçi aboneliğine Divine Confirmation dahildir. Destekçi olduktan sonra iki abonelik için de ücret ödememek için ayrı Divine Confirmation aboneliğini App Store ayarlarından iptal et.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Destekçi aboneliğine Divine Confirmation dahildir. Destekçi olduktan sonra iki abonelik için de ücret ödememek için ayrı Divine Confirmation aboneliğini Google Play ayarlarından iptal et.';
+
+  @override
   String get supporterDismissError => 'Hatayı kapat';
 
   @override
@@ -17200,13 +17208,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Profilinde bağlı hesaplarını gösteren bir onay işareti al. Hesaplarına giriş yaparak onları bağla.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Neler dahil?';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark => 'Profilinde onay işareti';
+
+  @override
+  String get verifyConfirmationIncludedSignIn => 'Giriş yaparak hesap bağlama';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17264,7 +17275,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Divine Confirmation al';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';
