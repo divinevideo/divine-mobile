@@ -403,6 +403,7 @@ void main() {
           reload.complete();
           await settle(tester);
           expect(players[0].loadedVolume, 0.5);
+          expect(mainBloc.state.isPlayerReady, isFalse);
           expect(players[0].methods, isNot(contains('setLooping')));
           expect(players[0].methods, isNot(contains('play')));
 
@@ -457,6 +458,38 @@ void main() {
             mainBloc.state.currentPosition,
             const Duration(seconds: 2),
           );
+
+          await unmount(tester);
+        },
+      );
+
+      testWidgets(
+        'edit recovery does not snap playhead back after audio sync finishes',
+        (tester) async {
+          players[0].load = _failToLoad;
+          await pumpCanvas(tester);
+          expect(mainBloc.state.hasPlayerLoadFailed, isTrue);
+          players[0].calls.clear();
+
+          players[0].load = () async {};
+          final audioSync = Completer<void>();
+          players[0].clearAudioTracks = () => audioSync.future;
+
+          edits.add(ClipEditorState(clips: [clip.copyWith(volume: 0.5)]));
+          await settle(tester);
+          expect(mainBloc.state.isPlayerReady, isTrue);
+
+          // Scrub to 2s and converge before _syncAudioTracks finishes.
+          mainBloc.add(const VideoEditorSeekRequested(Duration(seconds: 2)));
+          await settle(tester);
+          players[0].report('paused', positionMs: 2000);
+          await settle(tester);
+          expect(mainBloc.state.currentPosition, const Duration(seconds: 2));
+
+          // Finishing audio sync must not overwrite the 2s playhead back to 0s.
+          audioSync.complete();
+          await settle(tester);
+          expect(mainBloc.state.currentPosition, const Duration(seconds: 2));
 
           await unmount(tester);
         },

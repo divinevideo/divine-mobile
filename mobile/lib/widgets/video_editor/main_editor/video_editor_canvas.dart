@@ -1699,9 +1699,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     }
 
     try {
-      final loaded = await _setClipsSafely(player, [
-        ..._composition.buildPlayerClips(clips),
-      ], startPosition: _composition.timelineToPlayer(position));
+      late final bool loaded;
+      try {
+        loaded = await _setClipsSafely(player, [
+          ..._composition.buildPlayerClips(clips),
+        ], startPosition: _composition.timelineToPlayer(position));
+      } catch (_) {
+        _endClipLoad(generation, isReady: false);
+        rethrow;
+      }
       if (!mounted || !identical(_videoPlayer, player)) return;
       if (loaded &&
           _videoPlayerSubscription == null &&
@@ -1720,9 +1726,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         releaseSeek();
         _endClipLoad(generation, isReady: loaded);
       }
-    } catch (_) {
-      _endClipLoad(generation, isReady: false);
-      rethrow;
     } finally {
       releaseSeek();
     }
@@ -2429,38 +2432,40 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     List<DivineVideoClip>? editorClips,
     VoidCallback? onBeforeReady,
   }) async {
+    late final bool loaded;
     try {
-      final loaded = await _setClipsSafely(
+      loaded = await _setClipsSafely(
         player,
         clips,
         startPosition: startPosition,
       );
-      if (loaded &&
-          player != null &&
-          mounted &&
-          identical(_videoPlayer, player) &&
-          _videoPlayerSubscription == null &&
-          VideoEditorCanvas.shouldPublishClipLoad(
-            generation: generation,
-            currentGeneration: _clipLoadGeneration,
-          )) {
-        // An edit succeeded after the player's first load failed, which cut
-        // setup short before looping, state listening, or audio sync ran.
-        await _finishPlayerSetup(
-          player,
-          editorClips ?? context.read<ClipEditorBloc>().state.clips,
-          generation: generation,
-          onBeforeReady: onBeforeReady,
-        );
-      } else {
-        onBeforeReady?.call();
-        _endClipLoad(generation, isReady: loaded);
-      }
-      return loaded;
     } catch (_) {
       _endClipLoad(generation, isReady: false);
       rethrow;
     }
+    final isCurrent =
+        loaded &&
+        player != null &&
+        mounted &&
+        identical(_videoPlayer, player) &&
+        VideoEditorCanvas.shouldPublishClipLoad(
+          generation: generation,
+          currentGeneration: _clipLoadGeneration,
+        );
+    if (mounted && isCurrent && _videoPlayerSubscription == null) {
+      // An edit succeeded after the player's first load failed, which cut
+      // setup short before looping, state listening, or audio sync ran.
+      await _finishPlayerSetup(
+        player,
+        editorClips ?? context.read<ClipEditorBloc>().state.clips,
+        generation: generation,
+        onBeforeReady: onBeforeReady,
+      );
+    } else {
+      if (isCurrent) onBeforeReady?.call();
+      _endClipLoad(generation, isReady: loaded);
+    }
+    return loaded;
   }
 
   /// Initializes (or reinitializes) the native video player with [clips].
@@ -4252,14 +4257,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             }
 
             try {
-              final loaded = await _setClipsForGeneration(
+              await _setClipsForGeneration(
                 generation,
                 _videoPlayer,
                 [..._composition.buildPlayerClips(state.clips)],
                 startPosition: _composition.timelineToPlayer(currentPosition),
                 editorClips: state.clips,
                 onBeforeReady: () {
-                  if (mounted) {
+                  if (mounted && _seekEpoch == ownerEpoch) {
                     _lastReportedPosition = currentPosition;
                     _pendingSeekTarget = currentPosition;
                     _setLayerPlayTime(currentPosition);
@@ -4267,14 +4272,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   releaseSeek();
                 },
               );
-              if (!loaded) return;
-
-              if (!mounted) return;
-              if (holdsSeek) {
-                _lastReportedPosition = currentPosition;
-                _pendingSeekTarget = currentPosition;
-                _setLayerPlayTime(currentPosition);
-              }
             } finally {
               releaseSeek();
             }
@@ -4358,32 +4355,27 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             }
 
             try {
-              final loaded = await _setClipsForGeneration(
+              await _setClipsForGeneration(
                 generation,
                 _videoPlayer,
                 [..._composition.buildPlayerClips(state.clips)],
                 startPosition: _composition.timelineToPlayer(startPosition),
                 editorClips: state.clips,
                 onBeforeReady: () {
-                  _lastReportedPosition = startPosition;
-                  _pendingSeekTarget = startPosition;
+                  if (mounted && _seekEpoch == ownerEpoch) {
+                    _lastReportedPosition = startPosition;
+                    _pendingSeekTarget = startPosition;
+                    VideoEditorCanvas.syncPositionAfterTrimRelease(
+                      mainBloc: bloc,
+                      proVideoController: _proVideoController,
+                      startPosition: startPosition,
+                      trimEndAlreadyDispatched: trimEndPosition != null,
+                    );
+                  }
                   releaseSeek();
                 },
               );
-              if (!loaded) return;
-              if (mounted) {
-                VideoEditorCanvas.syncPositionAfterTrimRelease(
-                  mainBloc: bloc,
-                  proVideoController: _proVideoController,
-                  startPosition: startPosition,
-                  trimEndAlreadyDispatched: trimEndPosition != null,
-                );
-              }
             } finally {
-              if (holdsSeek) {
-                _lastReportedPosition = startPosition;
-                _pendingSeekTarget = startPosition;
-              }
               releaseSeek();
             }
           },
