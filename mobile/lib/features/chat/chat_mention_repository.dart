@@ -229,6 +229,9 @@ class ChatMentionRepository implements LocalNotificationSource {
     reevaluate();
   }
 
+  /// Only enrolled rooms need a timeline for the mention feed.
+  bool isEnrolled(String channel) => !_closed && _rooms.containsKey(channel);
+
   /// Replaces [channel]'s buffered messages with [messages] and rebuilds rows.
   void updateRoom(String channel, List<ChatMessage> messages) {
     if (_closed || !_rooms.containsKey(channel)) return;

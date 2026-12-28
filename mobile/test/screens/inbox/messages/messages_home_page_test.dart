@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/features/chat/chat_mention_providers.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/room_activity_provider.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
@@ -137,6 +138,8 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           roomActivityRepositoryProvider.overrideWithValue(activity),
+          if (activity != null)
+            chatMentionRepositoryProvider.overrideWithValue(null),
           if (enabled == null)
             concordRoomCatalogProvider.overrideWith(
               (ref) => Stream.error(
@@ -381,14 +384,15 @@ void main() {
         addTearDown(() => tester.runAsync(activity.close));
         await pumpPage(tester, account: _own, activity: activity);
         final rooms = l10n.messagesRoomsWithUnread('5+');
+        expect(find.text(rooms), findsNothing);
+        await tester.tap(find.text(l10n.messagesRooms));
+        await tester.pumpAndSettle();
         expect(find.text(rooms), findsOneWidget);
-        await tester.tap(find.text(rooms));
-        await tester.pump();
         expect(find.text(l10n.messagesRoomNewCount(2, '2')), findsOneWidget);
         expect(find.text(l10n.messagesRoomNewCount(3, '3+')), findsOneWidget);
       });
 
-      testWidgets('starts room activity when Messages opens', (tester) async {
+      testWidgets('only starts room activity inside Rooms', (tester) async {
         // Built in the test zone: the page starts it there, and its timers
         // must be cancelled by close before the test ends.
         final activity = RoomActivityRepository(
@@ -398,9 +402,17 @@ void main() {
             await _room('introductions', seed: 2, unread: 0),
           ],
         );
-        await pumpPage(tester, account: _own, activity: activity);
+        final c = await pumpPage(tester, account: _own, activity: activity);
         await tester.pump();
+        expect(c.exists(roomActivityRepositoryProvider), isFalse);
+        expect(c.exists(concordRoomCatalogProvider), isFalse);
+        await tester.tap(find.text(l10n.messagesRooms));
+        await tester.pumpAndSettle();
         expect(find.text(l10n.messagesRoomsWithUnread('2')), findsOneWidget);
+        await tester.tap(find.text(l10n.messagesDirect));
+        await tester.pumpAndSettle();
+        expect(c.exists(concordRoomCatalogProvider), isFalse);
+        expect(find.text(l10n.messagesRoomsWithUnread('2')), findsNothing);
         // close cancels the room timers synchronously; the pump drains the
         // rest of its work, which nothing flushes after the last pump.
         unawaited(activity.close());
