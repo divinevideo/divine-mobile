@@ -2589,7 +2589,6 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       ensureAttempt();
       return await importFromHex(privateKeyHex);
     } on Nip49Exception {
-      _setAuthState(AuthState.unauthenticated);
       return AuthResult.incorrectPassword();
     }
   }

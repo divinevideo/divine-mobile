@@ -493,6 +493,30 @@ void main() {
         expect(result.failureReason, AuthFailureReason.incorrectPassword);
         expect(authService.isAuthenticated, isFalse);
       });
+
+      test('leaves a signed-in account alone on a wrong password', () async {
+        final ncryptsec = await Nip49.encode(
+          generatePrivateKey(),
+          'correct horse',
+          logN: 4,
+        );
+        final authService = createAuthService();
+        addTearDown(authService.dispose);
+        await ignoringDiscoveryErrors(
+          () => authService.importFromHex(generatePrivateKey()),
+        );
+        final signedInPubkey = authService.currentPublicKeyHex;
+        expect(signedInPubkey, isNotNull);
+
+        final result = await authService.importFromNcryptsec(
+          ncryptsec,
+          'wrong password',
+        );
+
+        expect(result.failureReason, AuthFailureReason.incorrectPassword);
+        expect(authService.isAuthenticated, isTrue);
+        expect(authService.currentPublicKeyHex, equals(signedInPubkey));
+      });
     });
   });
 }
