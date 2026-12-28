@@ -560,7 +560,10 @@ class TransitionSeamRenderService {
   /// an earlier seam lost it partway through.
   /// v10: seams carry per-source clip motion; the preview no longer moves
   /// their blended texture again, and ramp bodies bake it before retiming.
-  static const _seamCacheVersion = 10;
+  /// v11: pro_video_editor 2.67.1 scales and centers both clips of an overlap
+  /// blend on iOS/macOS, where an earlier seam drew an incoming clip of
+  /// another size unscaled in the top left corner or stretched.
+  static const _seamCacheVersion = 11;
 
   String _key(
     DivineVideoClip clipA,
