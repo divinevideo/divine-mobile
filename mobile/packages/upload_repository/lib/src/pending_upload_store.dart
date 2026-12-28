@@ -188,10 +188,15 @@ class PendingUploadStore {
     }
   }
 
-  /// Overwrite an existing [upload] record (no-op when box is not ready).
+  /// Update only a record that still belongs to this upload's owner.
   Future<void> update(PendingUpload upload) async {
-    if (_box == null) return;
-    await _box!.put(upload.id, upload);
+    final box = _box;
+    if (box == null) return;
+
+    // Account cleanup can finish while a callback waits for the OS. Hive's
+    // put also inserts, so check the current owner without yielding first.
+    if (box.get(upload.id)?.nostrPubkey != upload.nostrPubkey) return;
+    await box.put(upload.id, upload);
   }
 
   /// Delete the record with [id] from the box (no-op when box is not ready).

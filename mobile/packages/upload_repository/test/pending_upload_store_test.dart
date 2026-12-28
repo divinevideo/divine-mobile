@@ -209,6 +209,30 @@ void main() {
         expect(retrieved.uploadProgress, equals(0.5));
       });
 
+      test(
+        'update() cannot overwrite a different owner at the same id',
+        () async {
+          final store = await _openStore();
+          addTearDown(store.disposeStore);
+          final stale = PendingUpload.create(
+            localVideoPath: '${tempDir.path}/a.mp4',
+            nostrPubkey: _pubkeyA,
+          );
+          final current = stale.copyWith(
+            nostrPubkey: _pubkeyB,
+            localVideoPath: '${tempDir.path}/b.mp4',
+          );
+          await store.save(current);
+
+          await store.update(stale.copyWith(status: UploadStatus.failed));
+
+          final saved = store.getUpload(current.id);
+          expect(saved?.nostrPubkey, _pubkeyB);
+          expect(saved?.localVideoPath, current.localVideoPath);
+          expect(saved?.status, current.status);
+        },
+      );
+
       test('delete() removes the record', () async {
         final store = await _openStore();
         addTearDown(store.disposeStore);
