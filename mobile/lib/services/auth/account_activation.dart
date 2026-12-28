@@ -242,6 +242,7 @@ extension AccountActivationAuthority on AuthService {
   Future<_AccountActivationEntry> _prepareAccountRestoreActivation(
     String ownerPubkey, {
     bool replaceLiveAccount = false,
+    bool replacesPrimary = false,
   }) async {
     final state = _activation;
     if (state.awaitsHost) {
@@ -279,6 +280,7 @@ extension AccountActivationAuthority on AuthService {
       }
       final coordinator = AccountActivationCoordinator.forPreferences(prefs);
       state.coordinator = coordinator;
+      if (replacesPrimary) await _backUpPrimaryBeforeActivation(ownerPubkey);
       final ticket = await coordinator.begin(
         ownerPubkey: ownerPubkey,
         previousTicket: previousTicket,
@@ -325,14 +327,18 @@ extension AccountActivationAuthority on AuthService {
   /// account when null, writes its activation record. A refusal after that
   /// write would leave a record that admits only the refused account.
   ///
-  /// Does nothing when an earlier record admits only another account: that
-  /// attempt will be refused, so it must leave key storage as it is.
+  /// Skips the backup when an earlier record admits only another account: that
+  /// attempt will be refused, so it must leave key storage as it is. Throws
+  /// [AccountActivationRetiredException] when another auth action took over.
   Future<void> _backUpPrimaryBeforeActivation([String? ownerPubkey]) async {
+    final ensureAttempt = _captureAuthAttempt();
     final admittedOwner = AccountActivationCoordinator.forPreferences(
       await SharedPreferences.getInstance(),
     ).soleAdmittedOwnerPubkey;
-    if (admittedOwner != null && admittedOwner != ownerPubkey) return;
-    await _keyStorage.backUpPrimaryKey(replacementPubkey: ownerPubkey);
+    if (admittedOwner == null || admittedOwner == ownerPubkey) {
+      await _keyStorage.backUpPrimaryKey(replacementPubkey: ownerPubkey);
+    }
+    ensureAttempt();
   }
 
   /// Imports and real generation fence the device before mutating PRIMARY.

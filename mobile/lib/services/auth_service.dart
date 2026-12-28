@@ -1763,7 +1763,13 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   }) async {
     final continuingSession = _captureContinuingAccountSession();
     clearError();
-    final activationEntry = await _prepareAccountRestoreActivation(pubkeyHex);
+    final activationEntry = await _prepareAccountRestoreActivation(
+      pubkeyHex,
+      // The other sources leave the active key where it is.
+      replacesPrimary:
+          authSource == AuthenticationSource.importedKeys ||
+          authSource == AuthenticationSource.automatic,
+    );
     activationEntry.ensureCurrent();
     Log.info(
       'signInForAccount: pubkey=${pubkeyForLogs(pubkeyHex)}, source=${authSource.name}',
@@ -2629,7 +2635,6 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       return AuthResult.failure(_lastError!);
     }
 
-    final ensureAttempt = _captureAuthAttempt();
     var signInStarted = false;
     try {
       final expectedKeys = expectedKeyFactory();
@@ -2641,7 +2646,6 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       }
       // A refusal here changes nothing: a signed-in account stays signed in.
       await _backUpPrimaryBeforeActivation(expectedOwner);
-      ensureAttempt();
       signInStarted = true;
       _setAuthState(AuthState.authenticating);
       final mutation = await _mutateAccountPrimary(expectedOwner, store);

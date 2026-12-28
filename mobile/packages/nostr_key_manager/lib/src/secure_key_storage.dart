@@ -884,17 +884,15 @@ class SecureKeyStorage {
     _log.info('Deleted identity for ${pubkeyForLogs(npub)}');
   }
 
-  /// Switch to a different identity
+  /// Switch to a different identity.
+  ///
+  /// Backs up the active key first. Returns false and leaves that key in place
+  /// when it cannot be backed up or read, or when [npub] has no saved key.
   Future<bool> switchToIdentity(String npub) async {
     try {
-      // Save current identity first
-      final currentContainer = await getKeyContainer();
-      if (currentContainer != null) {
-        await storeIdentityKeyContainer(
-          currentContainer.npub,
-          currentContainer,
-        );
-      }
+      // Throws on an unreadable key, which backUpPrimaryKey would let go.
+      await getKeyContainer();
+      await backUpPrimaryKey();
 
       // Get target identity
       final targetContainer = await getIdentityKeyContainer(npub);

@@ -1,5 +1,5 @@
 // ABOUTME: Replacing the active key must never destroy its only copy.
-// ABOUTME: Drives import and generation against failing platform storage.
+// ABOUTME: Drives import, generation and switching against failing storage.
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -152,6 +152,64 @@ void main() {
         });
       });
     }
+
+    group('switchToIdentity', () {
+      late String otherNpub;
+
+      setUp(() async {
+        final other = SecureKeyContainer.fromPrivateKeyHex(
+          generatePrivateKey(),
+        );
+        otherNpub = other.npub;
+        await storage.storeIdentityKeyContainer(otherNpub, other);
+      });
+
+      test('saves the old key before replacing it', () async {
+        expect(await storage.switchToIdentity(otherNpub), isTrue);
+
+        expect(await storedActiveNpub(), equals(otherNpub));
+        final saved = await openStorage().getIdentityKeyContainer(oldNpub);
+        expect(saved?.npub, equals(oldNpub));
+      });
+
+      test('keeps the old key when it cannot be saved', () async {
+        failingWrites.add(oldSlot);
+
+        expect(await storage.switchToIdentity(otherNpub), isFalse);
+
+        expect(await storedActiveNpub(), equals(oldNpub));
+      });
+
+      test('keeps the old key when the save did not take', () async {
+        droppedWrites.add(oldSlot);
+
+        expect(await storage.switchToIdentity(otherNpub), isFalse);
+
+        expect(await storedActiveNpub(), equals(oldNpub));
+      });
+
+      test('replaces an already saved key while saving fails', () async {
+        await storage.storeIdentityKeyContainer(
+          oldNpub,
+          (await storage.getKeyContainer())!,
+        );
+        failingWrites.add(oldSlot);
+
+        expect(await storage.switchToIdentity(otherNpub), isTrue);
+
+        expect(await storedActiveNpub(), equals(otherNpub));
+      });
+
+      test('keeps a key that cannot be read', () async {
+        storage = openStorage();
+        failingReads.add(primary);
+
+        expect(await storage.switchToIdentity(otherNpub), isFalse);
+
+        failingReads.clear();
+        expect(await storedActiveNpub(), equals(oldNpub));
+      });
+    });
 
     test('saves the key when its saved copy holds no private key', () async {
       final withoutKey = SecureKeyContainer.fromPublicKey(
