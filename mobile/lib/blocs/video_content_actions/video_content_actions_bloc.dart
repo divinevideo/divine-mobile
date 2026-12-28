@@ -14,8 +14,8 @@ import 'package:openvine/blocs/video_content_actions/reportable_sites.dart';
 import 'package:openvine/blocs/video_content_actions/video_content_action_rules.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/published_clip_repository.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
-import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'video_content_actions_event.dart';
@@ -32,13 +32,13 @@ class VideoContentActionsBloc
     required VideoEvent video,
     required String relayUrl,
     BookmarksRepository? bookmarksRepository,
-    VideoClipImportService? videoClipImportService,
+    PublishedClipRepository? publishedClipRepository,
     RemixConsentRepository? remixConsentRepository,
     String? viewerPubkey,
   }) : _video = video,
        _relayUrl = relayUrl,
        _bookmarksRepository = bookmarksRepository,
-       _videoClipImportService = videoClipImportService,
+       _publishedClipRepository = publishedClipRepository,
        _remixConsentRepository = remixConsentRepository,
        _viewerPubkey = viewerPubkey,
        super(const VideoContentActionsState()) {
@@ -63,7 +63,7 @@ class VideoContentActionsBloc
   final VideoEvent _video;
   final String _relayUrl;
   final BookmarksRepository? _bookmarksRepository;
-  final VideoClipImportService? _videoClipImportService;
+  final PublishedClipRepository? _publishedClipRepository;
   final RemixConsentRepository? _remixConsentRepository;
 
   /// The signed-in viewer, or null when signed out. A viewer may always use
@@ -71,10 +71,9 @@ class VideoContentActionsBloc
   /// consent.
   final String? _viewerPubkey;
 
-  /// Default library title for adding this video to clips, so widgets do not
-  /// need to import the import service.
+  /// Default library title for adding this video to clips.
   String get defaultClipTitle =>
-      VideoClipImportService.defaultLibraryTitleFor(_video);
+      PublishedClipRepository.defaultLibraryTitleFor(_video);
 
   void _addUnexpectedError(
     Object error,
@@ -245,7 +244,7 @@ class VideoContentActionsBloc
     // downloads.
     emit(state.copyWith(isImportingClip: true, clearActionResult: true));
 
-    final importer = _videoClipImportService;
+    final importer = _publishedClipRepository;
     if (importer == null) {
       Log.warning(
         'Video clip importer unavailable',
@@ -377,7 +376,7 @@ class VideoContentActionsBloc
   /// import left in the library, restored first if it was archived, or else a
   /// fresh import under [defaultClipTitle].
   Future<VideoContentActionResult> _prepareRemix() async {
-    final importer = _videoClipImportService;
+    final importer = _publishedClipRepository;
     if (importer == null) {
       Log.warning(
         'Video clip importer unavailable — cannot remix',

@@ -84,6 +84,31 @@ void main() {
         await cubit.close();
       },
     );
+
+    test(
+      'updates stale zero and null view counts when hydrated stats arrive '
+      'after mount',
+      () async {
+        final staleZero = videoWithoutSnapshot.copyWith(
+          rawTags: const {'views': '0'},
+        );
+        final cubit = VideoLoopsCubit(
+          video: staleZero,
+          videosRepository: repository,
+        );
+        expect(cubit.state.count, 0);
+
+        cubit.syncVideo(
+          staleZero.copyWith(
+            rawTags: const {'views': '18'},
+            liveLoops: 18,
+            loopCountSnapshot: (count: 18, fetchedAt: seededAt),
+          ),
+        );
+        expect(cubit.state.count, 18);
+        await cubit.close();
+      },
+    );
   });
 
   group('loopCompleted', () {

@@ -335,8 +335,14 @@ class _NewVideosContentState extends ConsumerState<_NewVideosContent> {
         await newVideosFeedNotifier.refresh();
       },
       onLoadMore: () async {
-        Log.info('📜 NewVideosTab: Loading more', category: LogCategory.video);
-        await newVideosFeedNotifier.loadMore();
+        // The feed ignores a second call while a page loads. Awaiting this one
+        // would drop the grid's next request after a refresh replaces it.
+        runDetached(
+          newVideosFeedNotifier.loadMore(),
+          'load more new videos',
+          logName: 'NewVideosTab',
+          category: LogCategory.video,
+        );
       },
       isLoadingMore: widget.isLoadingMore,
       hasMoreContent: widget.hasMoreContent,

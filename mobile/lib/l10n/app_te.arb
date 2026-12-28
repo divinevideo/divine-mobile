@@ -7664,8 +7664,8 @@
       }
     }
   },
-  "badgeAutoBlockTitle": "ఇకపై బ్యాడ్జ్‌ను స్వీకరించేవారిని బ్లాక్ చేయండి",
-  "badgeAutoBlockHelp": "మీరు తిరిగి వచ్చినప్పుడు ఈ పరికరం కొత్తగా బ్యాడ్జ్‌ను స్వీకరించిన వారిని తనిఖీ చేస్తుంది. బ్లాక్‌లు పరికరాల మధ్య సమకాలీకరించబడతాయి. భద్రతలో దీన్ని ఆపినా ప్రస్తుత బ్లాక్‌లు కొనసాగుతాయి.",
+  "badgeAutoBlockTitle": "ఇకపై బ్యాడ్జ్‌ను క్లెయిమ్ చేసేవారిని బ్లాక్ చేయండి",
+  "badgeAutoBlockHelp": "మీరు తిరిగి వచ్చినప్పుడు ఈ పరికరం కొత్తగా బ్యాడ్జ్‌ను క్లెయిమ్ చేసిన వారిని తనిఖీ చేస్తుంది. బ్లాక్‌లు పరికరాల మధ్య సమకాలీకరించబడతాయి. భద్రతలో దీన్ని ఆపినా ప్రస్తుత బ్లాక్‌లు కొనసాగుతాయి.",
   "badgeAutoBlockEnabled": "ఈ బ్యాడ్జ్‌కు ఆటోమేటిక్ బ్లాకింగ్ ఆన్ అయింది.",
   "badgeDetailBlockClaimantsSuccess": "బ్యాడ్జ్ హక్కుదారులు బ్లాక్ చేయబడ్డారు",
   "badgeDetailBlockClaimantsFailure": "బ్యాడ్జ్ హక్కుదారులను బ్లాక్ చేయడం సాధ్యపడలేదు",
@@ -8613,6 +8613,8 @@
   "supporterTermsOfUse": "వినియోగ నిబంధనలు",
   "supporterAutoRenewNoticeAppStore": "మీరు రద్దు చేసే వరకు ప్లాన్‌లు చూపిన ధరకు ఆటోమేటిక్‌గా పునరుద్ధరించబడతాయి. తదుపరి పునరుద్ధరణకు కనీసం 24 గంటల ముందు App Store సబ్‌స్క్రిప్షన్ సెట్టింగ్‌లలో మీరు ఎప్పుడైనా రద్దు చేయవచ్చు.",
   "supporterAutoRenewNoticeGooglePlay": "మీరు రద్దు చేసే వరకు ప్లాన్‌లు చూపిన ధరకు ఆటోమేటిక్‌గా పునరుద్ధరించబడతాయి. తదుపరి పునరుద్ధరణకు కనీసం 24 గంటల ముందు Google Play సబ్‌స్క్రిప్షన్ సెట్టింగ్‌లలో మీరు ఎప్పుడైనా రద్దు చేయవచ్చు.",
+  "supporterConfirmationUpgradeNoticeAppStore": "మద్దతుదారుల సభ్యత్వంలో Divine Confirmation ఉంటుంది. మీరు మద్దతుదారుగా చేరిన తర్వాత, రెండింటికీ చెల్లించాల్సి రాకుండా App Store సెట్టింగ్‌లలో మీ ప్రత్యేక Divine Confirmation సభ్యత్వాన్ని రద్దు చేయండి.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "మద్దతుదారుల సభ్యత్వంలో Divine Confirmation ఉంటుంది. మీరు మద్దతుదారుగా చేరిన తర్వాత, రెండింటికీ చెల్లించాల్సి రాకుండా Google Play సెట్టింగ్‌లలో మీ ప్రత్యేక Divine Confirmation సభ్యత్వాన్ని రద్దు చేయండి.",
   "supporterDismissError": "దోషాన్ని తీసివేయండి",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -9006,6 +9008,11 @@
     "description": "Explains that both sides are checked and why an impersonator cannot fake it."
   },
   "verifyHowItWorksOwnership": "లింక్‌లు మీ స్వంత Nostr గుర్తింపుపై ఆధారపడి ఉంటాయి, కాబట్టి మీకు కావలసినప్పుడు వాటిలో దేనినైనా ఇక్కడ తీసివేయవచ్చు.",
+  "verifyConfirmationHeroBody": "మీరు లింక్ చేసిన ఖాతాలను చూపించే ధృవీకరణ గుర్తును మీ ప్రొఫైల్‌లో పొందండి. మీ ఖాతాలకు సైన్ ఇన్ చేసి వాటిని లింక్ చేయండి.",
+  "verifyConfirmationIncludedTitle": "ఏమేమి ఉంటాయి",
+  "verifyConfirmationIncludedCheckmark": "మీ ప్రొఫైల్‌లో ధృవీకరణ గుర్తు",
+  "verifyConfirmationIncludedSignIn": "సైన్ ఇన్ చేసి ఖాతాలను లింక్ చేయడం",
+  "verifyGetConfirmation": "Divine Confirmation పొందండి",
   "@verifyHowItWorksOwnership": {
     "description": "Notes that the links live on the user's own Nostr identity and can be removed again."
   },

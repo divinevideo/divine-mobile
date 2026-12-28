@@ -14,6 +14,7 @@ import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/social_sign_in_providers.dart';
 import 'package:openvine/screens/auth/social_mailbox_code_screen.dart';
+import 'package:openvine/screens/auth/social_marketing_consent_sheet.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/auth/auth_terms_notice.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -57,18 +58,36 @@ class SocialSignInScope extends ConsumerWidget {
         );
         return cubit;
       },
-      child: BlocListener<SocialSignInCubit, SocialSignInState>(
-        listenWhen: (previous, current) =>
-            current.needsMailboxCode && !previous.needsMailboxCode,
-        listener: (context, _) => runDetached(
-          SocialMailboxCodeScreen.show(
-            context,
-            context.read<SocialSignInCubit>(),
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<SocialSignInCubit, SocialSignInState>(
+            listenWhen: (previous, current) =>
+                current.needsMailboxCode && !previous.needsMailboxCode,
+            listener: (context, _) => runDetached(
+              SocialMailboxCodeScreen.show(
+                context,
+                context.read<SocialSignInCubit>(),
+              ),
+              'show social sign-in code screen',
+              logName: 'SocialSignInScope',
+              category: LogCategory.auth,
+            ),
           ),
-          'show social sign-in code screen',
-          logName: 'SocialSignInScope',
-          category: LogCategory.auth,
-        ),
+          BlocListener<SocialSignInCubit, SocialSignInState>(
+            listenWhen: (previous, current) =>
+                current.needsMarketingConsent &&
+                !previous.needsMarketingConsent,
+            listener: (context, _) => runDetached(
+              SocialMarketingConsentSheet.show(
+                context,
+                context.read<SocialSignInCubit>(),
+              ),
+              'show social marketing consent sheet',
+              logName: 'SocialSignInScope',
+              category: LogCategory.auth,
+            ),
+          ),
+        ],
         child: SocialSignInFailureListener(child: child),
       ),
     );

@@ -4396,6 +4396,19 @@ class AppLocalizationsDe extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
+
+  @override
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
+
+  @override
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
+
+  @override
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
   String get authContinueWithEmail => 'Mit E-Mail fortfahren';
 
   @override
@@ -15678,15 +15691,15 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get badgeAutoBlockTitle => 'Künftige Inhaber blockieren';
+  String get badgeAutoBlockTitle => 'Künftige Badge-Träger blockieren';
 
   @override
   String get badgeAutoBlockHelp =>
-      'Dieses Gerät prüft bei deiner Rückkehr, wer das Abzeichen neu angenommen hat. Blockierungen werden synchronisiert. Beim Ausschalten unter Sicherheit bleiben bestehende Blockierungen erhalten.';
+      'Dieses Gerät prüft bei deiner Rückkehr, wer das Badge neu angenommen hat. Blockierungen werden synchronisiert. Beim Ausschalten unter Sicherheit bleiben bestehende Blockierungen erhalten.';
 
   @override
   String get badgeAutoBlockEnabled =>
-      'Automatisches Blockieren ist für dieses Abzeichen aktiv.';
+      'Automatisches Blockieren ist für dieses Badge aktiv.';
 
   @override
   String get badgeDetailBlockClaimantsSuccess => 'Badge-Träger blockiert';
@@ -17213,6 +17226,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Pläne verlängern sich automatisch zum angezeigten Preis, bis du kündigst. Du kannst jederzeit in deinen Google-Play-Abo-Einstellungen kündigen, spätestens 24 Stunden vor der nächsten Verlängerung.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Divine Confirmation ist im Supporter-Abo enthalten. Sobald du das Supporter-Abo hast, kündige dein separates Abo für Divine Confirmation in den Einstellungen von App Store, damit du nicht für beide zahlst.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Divine Confirmation ist im Supporter-Abo enthalten. Sobald du das Supporter-Abo hast, kündige dein separates Abo für Divine Confirmation in den Einstellungen von Google Play, damit du nicht für beide zahlst.';
+
+  @override
   String get supporterDismissError => 'Fehler ausblenden';
 
   @override
@@ -17476,13 +17497,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Hol dir ein Bestätigungshäkchen für dein Profil, das deine verknüpften Konten zeigt. Verknüpfe Konten, indem du dich bei ihnen anmeldest.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Das ist enthalten';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'Bestätigungshäkchen in deinem Profil';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'Konten durch Anmelden verknüpfen';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17540,7 +17566,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Divine Confirmation holen';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

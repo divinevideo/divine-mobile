@@ -10,7 +10,13 @@ sealed class MyFollowersEvent {
 
 /// Request to load current user's followers list.
 final class MyFollowersListLoadRequested extends MyFollowersEvent {
-  const MyFollowersListLoadRequested();
+  const MyFollowersListLoadRequested() : profileOwner = null;
+
+  /// The profile header only needs the count and known local relationships.
+  const MyFollowersListLoadRequested.forProfile(String owner)
+    : profileOwner = owner;
+
+  final String? profileOwner;
 }
 
 /// Notification that the blocklist has changed, requiring re-filtering.

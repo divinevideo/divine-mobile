@@ -36,6 +36,7 @@ import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid_skeleton.dart';
 import 'package:openvine/widgets/profile/profile_videos_load_failed.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:riverpod/misc.dart' show Override;
 
@@ -297,6 +298,26 @@ void main() {
         );
 
         expect(find.byType(ProfileMasonryGrid), findsOneWidget);
+      });
+
+      testWidgets('reveals video thumbnails with a short fade', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _otherPubkey,
+            videos: _createTestVideos(pubkey: _otherPubkey, count: 1),
+          ),
+        );
+
+        final image = tester.widget<PassiveAuthThumbnailImage>(
+          find.descendant(
+            of: find.byType(ProfileTabThumbnail),
+            matching: find.byType(PassiveAuthThumbnailImage),
+          ),
+        );
+        expect(image.fadeInDuration, const Duration(milliseconds: 120));
+        expect(image.fadeOutDuration, const Duration(milliseconds: 1000));
       });
 
       testWidgets('sizes each tile from its video dimensions', (tester) async {

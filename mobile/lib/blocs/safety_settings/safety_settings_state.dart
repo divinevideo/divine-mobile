@@ -13,7 +13,8 @@ enum SafetySettingsStatus { loading, ready }
 /// [isPeopleIFollowEnabled], [showDivineHostedOnly], [showVerifiedOnly],
 /// [blurDmVideoPreviews]) plus two reactive lists
 /// ([customLabelers], [blockedUsers]) that the cubit refreshes from streams
-/// and after every mutation (label add/remove, block/unblock). The previous
+/// and after every mutation (label add/remove, block/unblock), and
+/// [badgeRules], which it reads on load and after removing one. The previous
 /// `_buildBlockedUsersSection` `ref.watch(blocklistVersionProvider)` rebuild
 /// hook is replaced by a `stateStream` subscription on
 /// `ContentBlocklistRepository` so the UI no longer needs to read the

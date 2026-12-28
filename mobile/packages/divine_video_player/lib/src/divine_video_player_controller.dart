@@ -413,6 +413,8 @@ class DivineVideoPlayerController {
   // A newer command can supersede Play while a sibling is still pausing,
   // even if the host never lost focus (e.g. a feed warning just arrived).
   int _playbackRevision = 0;
+  // A native event can still be in transit when the feed changes owners.
+  int _sourceEpoch = 0;
 
   /// Whether this player requires explicit foreground eligibility and does
   /// not auto-resume after the host loses focus, hides, or sleeps.
@@ -617,6 +619,7 @@ class DivineVideoPlayerController {
     try {
       await _methodChannel.invokeMethod<void>('setClips', {
         'clips': clips.map((c) => c.toMap()).toList(),
+        if (_sourceEpoch != 0) 'sourceEpoch': _sourceEpoch,
         if (startPosition != null && startPosition > Duration.zero)
           'startPositionMs': startPosition.inMilliseconds,
       });
@@ -682,9 +685,10 @@ class DivineVideoPlayerController {
     );
     if (exclusivePlayback) {
       final epoch = _hostPlaybackEpoch;
+      final sourceEpoch = _sourceEpoch;
       final revision = ++_playbackRevision;
       await _pauseOtherLiveControllers();
-      if (_disposed) return;
+      if (_disposed || sourceEpoch != _sourceEpoch) return;
       if (requiresExplicitPlayback &&
           (epoch != _hostPlaybackEpoch || revision != _playbackRevision)) {
         return;
@@ -726,6 +730,38 @@ class DivineVideoPlayerController {
     if (_isLinuxBackend) return _linuxBackend!.stop();
     await _methodChannel.invokeMethod<void>('stop');
     _settleDesktopFirstFrame();
+  }
+
+  /// Resets client-side media state so an initialized controller can be
+  /// recycled for another feed item without tearing down and recreating
+  /// the native player, hardware decoder, texture, or platform channels.
+  ///
+  /// Synchronously clears rendered-frame and dimension flags and resets
+  /// [firstFrameRendered] so the next owner waits for the new video's frame
+  /// instead of observing the retired video's completed state. Preserves
+  /// [DivineVideoPlayerState.isLooping] and [DivineVideoPlayerState.volume]
+  /// so unchanged native configuration does not need to be re-sent.
+  ///
+  /// Avoids calling [stop] so Android Media3 can replace the playlist in-place
+  /// via [setClips] and reuse its hardware codec and surface without a reset.
+  Future<void> prepareForReuse() async {
+    _ensureInitialized();
+    _playbackRevision++;
+    final wasPlaying = _state.isPlaying;
+    _sourceEpoch++;
+    if (_linuxBackend is! DesktopVideoFrameReadiness) {
+      if (!_firstFrameCompleter.isCompleted) {
+        _firstFrameCompleter.complete(false);
+      }
+      _firstFrameCompleter = Completer<bool>();
+    }
+    _state = DivineVideoPlayerState(
+      isLooping: _state.isLooping,
+      volume: _state.volume,
+    );
+    if (wasPlaying) {
+      await pause();
+    }
   }
 
   /// Seeks to [position] on the global timeline.
@@ -1073,6 +1109,8 @@ class DivineVideoPlayerController {
       }
       return;
     }
+    final eventEpoch = map['sourceEpoch'];
+    if (eventEpoch is int && eventEpoch != _sourceEpoch) return;
     final update = DivineVideoPlayerState.fromMap(map);
     // A listener that attaches later must never replay a completed lap.
     _state = update.didCompleteLoop ? update.copyWith() : update;

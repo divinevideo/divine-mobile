@@ -33,7 +33,6 @@ class DesktopStage extends StatefulWidget {
     this.suspended = false,
     this.onPreviousVideo,
     this.onNextVideo,
-    this.onInteraction,
     super.key,
   });
 
@@ -52,10 +51,6 @@ class DesktopStage extends StatefulWidget {
 
   /// Shows the video after the current one.
   final VoidCallback? onNextVideo;
-
-  /// Reports that the viewer did something with the video from its menu or
-  /// the keyboard.
-  final VoidCallback? onInteraction;
 
   @override
   State<DesktopStage> createState() => _DesktopStageState();
@@ -136,7 +131,6 @@ class _DesktopStageState extends State<DesktopStage> {
           child: DesktopStageActions(
             onPreviousVideo: onPrevious,
             onNextVideo: onNext,
-            onInteraction: widget.onInteraction,
             child: Row(
               children: [
                 Expanded(
@@ -147,10 +141,7 @@ class _DesktopStageState extends State<DesktopStage> {
                       child: Stack(
                         children: [
                           Positioned.fill(
-                            child: DesktopStageContextMenu(
-                              onOpen: widget.onInteraction,
-                              child: widget.feed,
-                            ),
+                            child: DesktopStageContextMenu(child: widget.feed),
                           ),
                           Positioned(
                             top: 0,
@@ -188,10 +179,7 @@ class _DesktopStageState extends State<DesktopStage> {
 /// The bar over the stage's top edge: the feed picker at its start and the
 /// playback toggles at its end.
 class DesktopStageTopBar extends StatelessWidget {
-  const DesktopStageTopBar({this.onInteraction, super.key});
-
-  /// Reports activation of the picker or a toggle.
-  final VoidCallback? onInteraction;
+  const DesktopStageTopBar({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -202,14 +190,13 @@ class DesktopStageTopBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: LayoutBuilder(
             builder: (context, constraints) => FeedModePicker(
-              onInteraction: onInteraction,
               // Reserve space for the picker and its caret even when the
               // localized playback labels would fill the whole bar.
               trailing: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: constraints.maxWidth * 2 / 3,
                 ),
-                child: FeedPlaybackToggleBar(onInteraction: onInteraction),
+                child: const FeedPlaybackToggleBar(),
               ),
             ),
           ),

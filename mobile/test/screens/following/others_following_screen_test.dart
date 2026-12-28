@@ -13,9 +13,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/others_following/others_following_bloc.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/following/others_following_screen.dart';
+import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/user_profile_tile.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -205,6 +207,70 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('says the list could not load, without a count, and loads it '
+        'on Retry', (tester) async {
+      final retry = StreamController<CacheResult<FollowingSnapshot>>();
+      // Not awaited: its future waits for a listener, which a failure before
+      // the tap never adds.
+      addTearDown(() => unawaited(retry.close()));
+      var loads = 0;
+      when(
+        () => mockFollowRepository.watchOthersFollowingCached(
+          any(),
+          forceRefresh: any(named: 'forceRefresh'),
+        ),
+      ).thenAnswer((_) {
+        loads++;
+        return loads == 1
+            ? Stream.error(const IncompleteFollowingLookupException())
+            : retry.stream;
+      });
+      await tester.pumpWidget(
+        testMaterialApp(
+          home: const OthersFollowingScreen(
+            pubkey: targetPubkey,
+            displayName: 'Alice',
+          ),
+          mockProfileRepository: createMockProfileRepository(),
+          nostrSession: const NostrSessionReadiness.identityKnown(
+            pubkey: currentUserPubkey,
+          ),
+          mockNostrService: mockNostrClient,
+          mockFollowRepository: mockFollowRepository,
+          additionalOverrides: [
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              mockBlocklistRepository,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      expect(find.text(l10n.followingFailedToLoadList), findsOneWidget);
+      expect(find.text(l10n.followingEmptyTitle), findsNothing);
+      expect(find.text(l10n.profileFollowerCountUsers(0)), findsNothing);
+
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pump();
+
+      expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+      expect(find.text(l10n.followingFailedToLoadList), findsNothing);
+      expect(find.text(l10n.profileFollowerCountUsers(0)), findsNothing);
+
+      retry.add(
+        const CacheResult.live(
+          FollowingSnapshot(pubkeys: [followingOne, followingTwo], count: 2),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(UserProfileTile), findsNWidgets(2));
+      expect(find.text(l10n.profileFollowerCountUsers(2)), findsOneWidget);
     });
 
     testWidgets('tapping Follow on a row follows it, never unfollows it', (

@@ -11,6 +11,8 @@ export 'src/latest_addressable_events.dart';
 export 'src/models/models.dart';
 export 'src/nip89_client_tag.dart';
 export 'src/nostr_client.dart';
+export 'src/priority_query_pool.dart'
+    show QueryPriority, currentNostrQueryPriority, runWithNostrQueryPriority;
 export 'src/publish_result.dart';
 export 'src/refusal_retrying_subscription.dart';
 export 'src/relay_manager.dart';

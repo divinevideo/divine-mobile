@@ -143,7 +143,6 @@ void main() {
               body: DesktopStageActions(
                 onPreviousVideo: () => calls.add('previous'),
                 onNextVideo: () => calls.add('next'),
-                onInteraction: () => calls.add('interaction'),
                 child: Column(
                   children: [
                     const TextField(),
@@ -177,9 +176,7 @@ void main() {
     }
 
     group('shortcuts', () {
-      testWidgets('L likes the video and reports the interaction', (
-        tester,
-      ) async {
+      testWidgets('L likes the video', (tester) async {
         await pumpStage(tester);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.keyL);
@@ -187,7 +184,6 @@ void main() {
         verify(
           () => interactions.add(const VideoInteractionsLikeToggled()),
         ).called(1);
-        expect(calls, equals(['interaction']));
       });
 
       testWidgets('Shift+R revines, and R alone does not', (tester) async {
@@ -245,7 +241,6 @@ void main() {
 
         expect(tester.takeException(), isNull);
         verifyNever(() => interactions.add(any()));
-        expect(calls, isEmpty);
       });
     });
 

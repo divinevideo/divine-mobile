@@ -7594,6 +7594,8 @@
   "supporterTermsOfUse": "使用条款",
   "supporterAutoRenewNoticeAppStore": "方案会按显示的价格自动续订，直到你取消为止。你可以随时在 App Store 的订阅设置中取消，但需在下次续订前至少 24 小时操作。",
   "supporterAutoRenewNoticeGooglePlay": "方案会按显示的价格自动续订，直到你取消为止。你可以随时在 Google Play 的订阅设置中取消，但需在下次续订前至少 24 小时操作。",
+  "supporterConfirmationUpgradeNoticeAppStore": "支持者订阅已包含 Divine Confirmation。成为支持者后，请在 App Store 设置中取消单独的 Divine Confirmation 订阅，以免重复付费。",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "支持者订阅已包含 Divine Confirmation。成为支持者后，请在 Google Play 设置中取消单独的 Divine Confirmation 订阅，以免重复付费。",
   "supporterDismissError": "忽略错误",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -7761,6 +7763,11 @@
   "verifyHowItWorksOtherSide": "你的 Twitter 账号确认：“是的，那个 Divine 资料是我的。”",
   "verifyHowItWorksBothSides": "我们两边都核对。对得上，你就通过了。这没法伪造——名字和照片可以抄，但没法从你真正的账号发帖。",
   "verifyHowItWorksOwnership": "这些关联存在你自己的 Nostr 身份里，你随时可以在这里移除。",
+  "verifyConfirmationHeroBody": "在你的主页上获得确认标记，展示已关联的账号。登录各个账号即可关联。",
+  "verifyConfirmationIncludedTitle": "包含的功能",
+  "verifyConfirmationIncludedCheckmark": "主页上的确认标记",
+  "verifyConfirmationIncludedSignIn": "登录并关联账号",
+  "verifyGetConfirmation": "获取 Divine Confirmation",
   "generalSettingsSectionIdentity": "身份",
   "libraryFilterAll": "全部",
   "libraryFilterArchive": "归档",

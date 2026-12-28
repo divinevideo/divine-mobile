@@ -11,6 +11,7 @@ import 'package:follow_repository/src/followers_snapshot.dart';
 import 'package:follow_repository/src/following_cache_record.dart';
 import 'package:follow_repository/src/following_snapshot.dart';
 import 'package:follow_repository/src/incomplete_follower_lookup_exception.dart';
+import 'package:follow_repository/src/incomplete_following_lookup_exception.dart';
 import 'package:follow_repository/src/my_followers_sync_state.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:meta/meta.dart';
@@ -637,6 +638,9 @@ class FollowRepository {
   Future<void>? _initializing;
   ({String owner, Future<void> load})? _localFollowingLoad;
 
+  /// Emits an account whenever its known follower count or list was updated.
+  final _followerSummaryChanges = StreamController<String>.broadcast();
+
   // In-memory cache — my followers (populated after first fetch)
   List<String> _cachedMyFollowersPubkeys = [];
   List<String>? _myFollowersLookupSource;
@@ -798,6 +802,7 @@ class FollowRepository {
   /// Dispose resources (idempotent — safe to call multiple times).
   Future<void> dispose() async {
     _isDisposed = true;
+    unawaited(_followerSummaryChanges.close());
     unawaited(_contactListSubscription?.cancel());
     if (_contactListSubscriptionId != null) {
       await _nostrClient.unsubscribe(_contactListSubscriptionId!);
@@ -921,6 +926,7 @@ class FollowRepository {
     _cachedMyFollowersDatedCount = ordered.datedCount;
     _hasMyFollowersCache = true;
     _myFollowersOwner = owner;
+    if (!_isDisposed) _followerSummaryChanges.add(owner);
   }
 
   Future<void> _loadPersistedMyFollowers(String owner) async {
@@ -1251,6 +1257,48 @@ class FollowRepository {
     return count;
   }
 
+  /// The profile header needs the aggregate and only the followers already
+  /// known locally for block filtering. Fetching the list here would download
+  /// every follower's contact list even if the user never opens Followers.
+  ///
+  /// Keep up with local hydration and independent syncs without starting one.
+  /// Emits nothing while the count is unknown, or when [owner] is not the
+  /// signed-in account.
+  Stream<FollowersSnapshot> watchMyFollowerSummary(String owner) async* {
+    if (await _nostrClient.resolvePublicKey() != owner ||
+        !_isCurrentFollowerOwner(owner)) {
+      return;
+    }
+    // Confirming a zero takes several seconds, so show the last one meanwhile.
+    if (_foundNoFollowers.contains(owner)) {
+      yield const FollowersSnapshot(pubkeys: [], count: 0);
+    }
+    await getFollowerCount(owner);
+    if (!_isCurrentFollowerOwner(owner)) return;
+
+    yield* _followerSummaryChanges.stream
+        .startWith(owner)
+        .takeWhile((_) => _isCurrentFollowerOwner(owner))
+        .where((key) => key == owner)
+        // A running lookup clears the cached count, so the last one is kept.
+        .scan<int?>(
+          (last, _, _) =>
+              _followerStatsCache[owner]?.stats.followers ??
+              last ??
+              (_foundNoFollowers.contains(owner) ? 0 : null),
+          null,
+        )
+        .whereType<int>()
+        .map(
+          (count) => FollowersSnapshot(
+            count: count,
+            pubkeys: _myFollowersOwner == owner
+                ? List.unmodifiable(_cachedMyFollowersPubkeys)
+                : const [],
+          ),
+        );
+  }
+
   /// Progressively streams the current user's followers.
   ///
   /// Yields cached data immediately when available (from a previous fetch),
@@ -1322,28 +1370,65 @@ class FollowRepository {
   /// contact list event from Nostr relays.
   ///
   /// Returns a [FollowingSnapshot] with the deduplicated list of followed
-  /// pubkeys. Returns an empty snapshot if no event is found.
+  /// pubkeys. It is empty when the contact list names nobody, or when a relay
+  /// answered that it holds none and no other relay may still have one to send.
+  ///
+  /// Throws an [IncompleteFollowingLookupException] when no contact list was
+  /// found and the relays' answers do not show that there is none.
+  ///
+  /// If the first read settles empty while a relay can still answer, the
+  /// second read waits for all participating relays or its own deadline,
+  /// even if one of them returns a contact list first.
   Future<FollowingSnapshot> getOthersFollowing(String pubkey) async {
-    final events = await _nostrClient
-        .queryEvents([
-          Filter(
-            authors: [pubkey],
-            kinds: const [EventKind.contactList],
-            limit: 1,
-          ),
-        ])
-        .timeout(_fetchFollowersTimeout);
+    final filters = [
+      Filter(
+        authors: [pubkey],
+        kinds: const [EventKind.contactList],
+        limit: 1,
+      ),
+    ];
+    var read = await _nostrClient.readEvents(
+      filters,
+      timeout: _fetchFollowersTimeout,
+    );
+    // One relay answering that it has no list ends this read about a second
+    // later, even while the relay that holds the list is still working on it.
+    if (read.events.isEmpty &&
+        read.unansweredRelayCount > 0 &&
+        read.endedBy != QueryEnd.deadline) {
+      read = await _nostrClient.readEvents(
+        filters,
+        requireAllRelaysSettled: true,
+        timeout: _fetchFollowersTimeout,
+      );
+    }
 
-    if (events.isEmpty) {
+    if (read.events.isEmpty) {
+      if (!_showsNoContactList(read)) {
+        throw const IncompleteFollowingLookupException();
+      }
       return const FollowingSnapshot(pubkeys: [], count: 0);
     }
 
     final follows = _followsOf(
-      events.first,
+      read.events.first,
       source: 'Kind 3 event from $pubkey',
     );
     return FollowingSnapshot(pubkeys: follows, count: follows.length);
   }
+
+  /// Whether [read], which found no contact list, shows that there is none:
+  /// a relay answered so, and no relay that took the request held events back
+  /// or may still send one.
+  ///
+  /// Unlike in [_isConclusiveNetworkAnswer], a relay that could not be asked
+  /// or refuses to serve this viewer does not matter. One such relay in the
+  /// viewer's own list would otherwise turn every account that follows nobody
+  /// into a failed lookup.
+  static bool _showsNoContactList(QueryResult read) =>
+      read.answeredNetworkRelayCount > 0 &&
+      !read.hasCapEvidence &&
+      (read.isComplete || NostrClient.isSettledByRefusals(read));
 
   // ---- CacheSync-backed stale-while-revalidate watchers --------------------
   //
@@ -1752,6 +1837,11 @@ class FollowRepository {
   /// Short-lived in-memory cache for follower/following counts.
   final Map<String, _CachedFollowerStats> _followerStatsCache = {};
 
+  /// Accounts last seen with no followers. That may only mean "not counted
+  /// yet", so lookups ignore this: only the profile header shows the zero at
+  /// once, while it asks again.
+  final _foundNoFollowers = <String>{};
+
   /// Load persisted follower stats from the Drift database.
   ///
   /// Returns null if no persisted data exists for this pubkey.
@@ -1891,6 +1981,10 @@ class FollowRepository {
       // Fetch from network
       final fetch = await _fetchFollowerStats(pubkey);
       final freshStats = fetch.stats;
+      if (fetch.restAnswered && freshStats.followers == 0) {
+        _foundNoFollowers.add(pubkey);
+        if (!_isDisposed) _followerSummaryChanges.add(pubkey);
+      }
 
       if (fetch.followersAuthoritative && fetch.followingAuthoritative) {
         // Both REST fields carry signal, so they are definitive (#8197): a
@@ -1995,6 +2089,8 @@ class FollowRepository {
 
   void _cacheFollowerStats(String pubkey, FollowerStats stats) {
     _followerStatsCache[pubkey] = (stats: stats, cachedAt: _now());
+    if (stats.followers > 0) _foundNoFollowers.remove(pubkey);
+    if (!_isDisposed) _followerSummaryChanges.add(pubkey);
   }
 
   /// Fetch follower stats from the network.
@@ -2008,6 +2104,7 @@ class FollowRepository {
       FollowerStats stats,
       bool followersAuthoritative,
       bool followingAuthoritative,
+      bool restAnswered,
     })
   >
   _fetchFollowerStats(String pubkey) async {
@@ -2039,6 +2136,7 @@ class FollowRepository {
         stats: authoritativeRestResult,
         followersAuthoritative: true,
         followingAuthoritative: true,
+        restAnswered: true,
       );
     }
     if (restResult != null) {
@@ -2080,6 +2178,7 @@ class FollowRepository {
       stats: FollowerStats(followers: followers, following: following),
       followersAuthoritative: followersAuthoritative,
       followingAuthoritative: followingAuthoritative,
+      restAnswered: restResult != null,
     );
   }
 

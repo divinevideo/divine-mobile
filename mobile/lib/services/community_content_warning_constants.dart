@@ -38,6 +38,12 @@ abstract class CommunityContentWarningConstants {
   /// URL-only list thumbnails each have a queue of this size.
   static const int previewLookupSlots = 2;
 
+  /// Maximum number of videos queried together in one batched NIP-32 relay REQ.
+  ///
+  /// Keeps an entire visible grid (Explore, Profile, Search) inside a single
+  /// relay round-trip while staying well below relay filter-array limits.
+  static const int batchLookupMaxVideos = 40;
+
   /// Videos whose label results are cached at once; the oldest-inserted
   /// result is evicted first.
   static const int labelCacheMaxVideos = 500;

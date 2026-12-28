@@ -4623,6 +4623,8 @@
   "supporterTermsOfUse": "Условия за ползване",
   "supporterAutoRenewNoticeAppStore": "Плановете се подновяват автоматично на показаната цена, докато не ги откажеш. Можеш да откажеш по всяко време от настройките за абонаменти в App Store, поне 24 часа преди следващото подновяване.",
   "supporterAutoRenewNoticeGooglePlay": "Плановете се подновяват автоматично на показаната цена, докато не ги откажеш. Можеш да откажеш по всяко време от настройките за абонаменти в Google Play, поне 24 часа преди следващото подновяване.",
+  "supporterConfirmationUpgradeNoticeAppStore": "Потвърждението на Divine е включено в абонамента за поддръжници. След като станеш поддръжник, отмени отделния абонамент за потвърждение на Divine в настройките на App Store, за да не плащаш и за двата.",
+  "supporterConfirmationUpgradeNoticeGooglePlay": "Потвърждението на Divine е включено в абонамента за поддръжници. След като станеш поддръжник, отмени отделния абонамент за потвърждение на Divine в настройките на Google Play, за да не плащаш и за двата.",
   "supporterDismissError": "Отхвърли грешката",
   "@supporterDismissError": {
     "description": "Accessibility label for the button that dismisses the supporter error banner."
@@ -6621,6 +6623,11 @@
   "verifyHowItWorksOtherSide": "Твоят Twitter профил потвърждава: „Да, този Divine профил е мой“.",
   "verifyHowItWorksBothSides": "Проверяваме и двете страни. Съвпаднат ли, си потвърден. Не може да се подправи — име и снимка се копират, публикуване от истинския ти профил не.",
   "verifyHowItWorksOwnership": "Връзките стоят в твоята собствена Nostr идентичност, така че можеш да ги махнеш оттук когато поискаш.",
+  "verifyConfirmationHeroBody": "Получаваш отметка за потвърждение в профила си, която показва свързаните ти акаунти. Свържи акаунтите си, като влезеш в тях.",
+  "verifyConfirmationIncludedTitle": "Какво е включено",
+  "verifyConfirmationIncludedCheckmark": "Отметка за потвърждение в профила ти",
+  "verifyConfirmationIncludedSignIn": "Свързване на акаунти чрез вход",
+  "verifyGetConfirmation": "Вземи потвърждение от Divine",
   "generalSettingsSectionIdentity": "Самоличност",
   "libraryFilterAll": "Всички",
   "libraryFilterArchive": "Архив",

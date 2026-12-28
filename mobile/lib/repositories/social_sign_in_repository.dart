@@ -70,13 +70,16 @@ class SocialSignInRepository {
     required SocialIdentityService identityService,
     required KeycastOAuth oauthClient,
     required SharedPreferences preferences,
+    String? appVersion,
   }) : _identityService = identityService,
        _oauthClient = oauthClient,
-       _preferences = preferences;
+       _preferences = preferences,
+       _appVersion = appVersion;
 
   final SocialIdentityService _identityService;
   final KeycastOAuth _oauthClient;
   final SharedPreferences _preferences;
+  final String? _appVersion;
 
   /// Whether a sign-in button for [provider] belongs on this device.
   bool isAvailable(SocialProvider provider) =>
@@ -118,6 +121,7 @@ class SocialSignInRepository {
       rawNonce: token.rawNonce,
       authorizationCode: token.authorizationCode,
       mailboxProof: true,
+      appVersion: _appVersion,
     );
     if (result.failure == SocialLoginFailure.mailboxCodeSent) {
       throw SocialMailboxCodeRequired(
@@ -148,9 +152,20 @@ class SocialSignInRepository {
       mailboxProof: true,
       mailboxCode: code.trim(),
       verifier: challenge._verifier,
+      appVersion: _appVersion,
     );
     return _complete(result, verifier);
   }
+
+  /// Records the person's post-signup email marketing consent choice in Keycast.
+  Future<bool> recordEmailMarketingConsent({
+    required String accessToken,
+    required bool marketingConsent,
+  }) => _oauthClient.recordEmailMarketingConsent(
+    accessToken: accessToken,
+    marketingConsent: marketingConsent,
+    appVersion: _appVersion,
+  );
 
   Future<SocialSignInResult> _complete(
     SocialLoginResult result,

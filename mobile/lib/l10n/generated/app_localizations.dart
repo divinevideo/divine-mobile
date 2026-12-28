@@ -7178,6 +7178,30 @@ abstract class AppLocalizations {
   /// **'Get Divine app updates and news'**
   String get authCreateAccountMarketingOptIn;
 
+  /// Title of the post-signup email marketing consent sheet shown after creating a new account with Google or Apple.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay in the loop?'**
+  String get authSocialMarketingConsentTitle;
+
+  /// Explanation on the post-signup email marketing consent sheet shown after creating a new account with Google or Apple.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.'**
+  String get authSocialMarketingConsentBody;
+
+  /// Affirmative opt-in button on the post-signup email marketing consent sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, email me updates'**
+  String get authSocialMarketingConsentOptIn;
+
+  /// Explicit decline button on the post-signup email marketing consent sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks'**
+  String get authSocialMarketingConsentDecline;
+
   /// No description provided for @authContinueWithEmail.
   ///
   /// In en, this message translates to:
@@ -28714,6 +28738,18 @@ abstract class AppLocalizations {
   /// **'Plans renew automatically at the price shown until you cancel. Cancel anytime in your Google Play subscription settings, at least 24 hours before the next renewal.'**
   String get supporterAutoRenewNoticeGooglePlay;
 
+  /// Notice on the Supporter screen for iOS/macOS users who currently hold a standalone Divine Confirmation subscription, reminding them to cancel it in App Store settings after upgrading to Supporter.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your App Store settings so you aren\'t billed for both.'**
+  String get supporterConfirmationUpgradeNoticeAppStore;
+
+  /// Notice on the Supporter screen for Android users who currently hold a standalone Divine Confirmation subscription, reminding them to cancel it in Google Play settings after upgrading to Supporter.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine Confirmation is included with Supporter. After you become a Supporter, cancel your separate Divine Confirmation subscription in your Google Play settings so you aren\'t billed for both.'**
+  String get supporterConfirmationUpgradeNoticeGooglePlay;
+
   /// Accessibility label for the button that dismisses the supporter error banner.
   ///
   /// In en, this message translates to:
@@ -29152,19 +29188,25 @@ abstract class AppLocalizations {
   /// **'Divine Confirmation'**
   String get verifyConfirmationTitle;
 
-  /// Short pitch under the headline of the Divine Confirmation screen. Placeholder until #8278.
+  /// Short pitch under the headline of the Divine Confirmation screen.
   ///
   /// In en, this message translates to:
-  /// **'Divine Confirmation lets you link your accounts on other platforms by signing in to them.'**
+  /// **'Get a Confirmed checkmark on your profile that shows your linked accounts, and link accounts by signing in.'**
   String get verifyConfirmationHeroBody;
 
-  /// Heading of the list of what Divine Confirmation includes. Placeholder until #8278.
+  /// Heading of the list of what Divine Confirmation includes.
   ///
   /// In en, this message translates to:
   /// **'What\'s included'**
   String get verifyConfirmationIncludedTitle;
 
-  /// List item on the Divine Confirmation screen: linking accounts by signing in. Placeholder until #8278.
+  /// List item on the Divine Confirmation screen: clickable Confirmed checkmark on the user's profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed checkmark on your profile'**
+  String get verifyConfirmationIncludedCheckmark;
+
+  /// List item on the Divine Confirmation screen: linking accounts by signing in.
   ///
   /// In en, this message translates to:
   /// **'Link accounts by signing in'**

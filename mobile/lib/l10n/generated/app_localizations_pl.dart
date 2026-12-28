@@ -4479,6 +4479,19 @@ class AppLocalizationsPl extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
+
+  @override
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
+
+  @override
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
+
+  @override
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
   String get authContinueWithEmail => 'Kontynuuj przez e-mail';
 
   @override
@@ -17359,6 +17372,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Plany odnawiają się automatycznie w podanej cenie, dopóki ich nie anulujesz. Możesz anulować w dowolnym momencie w ustawieniach subskrypcji Google Play, co najmniej 24 godziny przed kolejnym odnowieniem.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Abonament dla wspierających obejmuje Divine Confirmation. Po wykupieniu abonamentu dla wspierających anuluj osobną subskrypcję Divine Confirmation w ustawieniach App Store, żeby nie płacić za obie.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Abonament dla wspierających obejmuje Divine Confirmation. Po wykupieniu abonamentu dla wspierających anuluj osobną subskrypcję Divine Confirmation w ustawieniach Google Play, żeby nie płacić za obie.';
+
+  @override
   String get supporterDismissError => 'Zamknij błąd';
 
   @override
@@ -17621,13 +17642,18 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Zyskaj na profilu znaczek potwierdzenia, który pokazuje połączone konta. Połącz konta, logując się na każde z nich.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Co obejmuje subskrypcja';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'Znaczek potwierdzenia na profilu';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'Łączenie kont przez logowanie';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17685,7 +17711,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Wykup Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

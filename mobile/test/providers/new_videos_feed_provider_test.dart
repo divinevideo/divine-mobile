@@ -72,10 +72,11 @@ void main() {
       bool overrideAppReady = true,
       Override? repositoryOverride,
       Override? environmentOverride,
+      NostrClient? nostrClient,
     }) {
       final container = ProviderContainer(
         overrides: [
-          ...getStandardTestOverrides(),
+          ...getStandardTestOverrides(mockNostrService: nostrClient),
           if (overrideAppReady) appReadyProvider.overrideWithValue(true),
           ?environmentOverride,
           repositoryOverride ??
@@ -798,6 +799,110 @@ void main() {
               .hasMoreContent,
           isFalse,
         );
+      });
+
+      for (final fails in [false, true]) {
+        test(
+          'keeps page-1 enrichment that arrives before page 2 '
+          '${fails ? 'fails' : 'loads'}',
+          () async {
+            final first = _videos(1).single;
+            final nextPage = Completer<HomeFeedResult>();
+            when(
+              () => videosRepository.getNewVideos(
+                limit: any(named: 'limit'),
+                until: any(named: 'until'),
+                cursor: any(named: 'cursor'),
+                skipCache: any(named: 'skipCache'),
+              ),
+            ).thenAnswer((call) async {
+              if (call.namedArguments[#cursor] != null) return nextPage.future;
+              return HomeFeedResult(
+                videos: [first],
+                hasMore: true,
+                paginationCursor: 'next-page',
+              );
+            });
+            final relayEvents = Completer<List<Event>>();
+            final nostrClient = _MockNostrClient();
+            when(
+              () => nostrClient.queryEvents(any()),
+            ).thenAnswer((_) => relayEvents.future);
+            final container = createContainer(nostrClient: nostrClient);
+            final provider = newVideosFeedProvider(PublicationFeed.latest);
+            await container.read(provider.future);
+
+            final loading = container.read(provider.notifier).loadMore();
+            await pumpEventQueue();
+            relayEvents.complete([
+              Event(
+                first.pubkey,
+                EventKind.videoVertical,
+                [
+                  ['d', 'first'],
+                  ['url', first.videoUrl!],
+                  ['title', 'Relay title'],
+                ],
+                '',
+                createdAt: first.createdAt,
+              )..id = first.id,
+            ]);
+            await pumpEventQueue();
+            expect(
+              container.read(provider).requireValue.videos.single.title,
+              equals('Relay title'),
+            );
+
+            if (fails) {
+              nextPage.completeError(Exception('offline'));
+            } else {
+              nextPage.complete(
+                HomeFeedResult(videos: _videos(1, idPrefix: 'next')),
+              );
+            }
+            await loading;
+
+            final state = container.read(provider).requireValue;
+            expect(state.error, fails ? isNotNull : isNull);
+            expect(state.videos, hasLength(fails ? 1 : 2));
+            expect(state.videos.first.title, equals('Relay title'));
+          },
+        );
+      }
+
+      test('drops a page that lands while a reload is pending', () async {
+        stubPages(
+          first: HomeFeedResult(videos: _videos(1), hasMore: true),
+        );
+        final oldPage = Completer<HomeFeedResult>();
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until', that: isNotNull),
+          ),
+        ).thenAnswer((_) => oldPage.future);
+        final replacement = _repositoryHidingNothing();
+        when(
+          () => replacement.getNewVideos(limit: any(named: 'limit')),
+        ).thenAnswer((_) => Completer<HomeFeedResult>().future);
+        final repositories = [videosRepository, replacement];
+        final container = createContainer(
+          repositoryOverride: videosRepositoryProvider.overrideWith(
+            (_) => repositories.removeAt(0),
+          ),
+        );
+        final provider = newVideosFeedProvider(PublicationFeed.latest);
+        await container.read(provider.future);
+        final loading = container.read(provider.notifier).loadMore();
+        await pumpEventQueue();
+
+        container.invalidate(videosRepositoryProvider);
+        oldPage.complete(HomeFeedResult(videos: _videos(1, idPrefix: 'old')));
+        await loading;
+
+        final state = container.read(provider);
+        expect(state.isLoading, isTrue);
+        expect(state.value?.videos.map((v) => v.id), ['new-0']);
       });
     });
 

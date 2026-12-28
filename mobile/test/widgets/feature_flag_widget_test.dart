@@ -36,9 +36,9 @@ void main() {
 
     testWidgets('should show child when flag enabled', (tester) async {
       // Set flag as enabled
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -48,7 +48,7 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: FeatureFlagWidget(
-              flag: FeatureFlag.blueskyPublishing,
+              flag: FeatureFlag.accountSwitching,
               child: Text('Enabled Content'),
             ),
           ),
@@ -75,7 +75,7 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: FeatureFlagWidget(
-              flag: FeatureFlag.blueskyPublishing,
+              flag: FeatureFlag.accountSwitching,
               disabled: Text('Disabled Content'),
               child: Text('Enabled Content'),
             ),
@@ -102,7 +102,7 @@ void main() {
                 children: [
                   const Text('Before'),
                   FeatureFlagWidget(
-                    flag: FeatureFlag.blueskyPublishing,
+                    flag: FeatureFlag.accountSwitching,
                     child: Container(
                       height: 100,
                       width: 100,
@@ -133,7 +133,7 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: FeatureFlagWidget(
-              flag: FeatureFlag.blueskyPublishing,
+              flag: FeatureFlag.accountSwitching,
               disabled: Text('Disabled Content'),
               child: Text('Enabled Content'),
             ),
@@ -148,9 +148,9 @@ void main() {
       expect(find.text('Enabled Content'), findsNothing);
 
       // Enable the flag
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       // Trigger a rebuild by getting the service and changing the flag
@@ -158,7 +158,7 @@ void main() {
         tester.element(find.byType(FeatureFlagWidget)),
       );
       final service = container.read(featureFlagServiceProvider);
-      await service.setFlag(FeatureFlag.blueskyPublishing, true);
+      await service.setFlag(FeatureFlag.accountSwitching, true);
 
       await tester.pumpAndSettle();
 
@@ -169,9 +169,9 @@ void main() {
 
     testWidgets('should handle multiple flags independently', (tester) async {
       // Set up different states for different flags
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -183,14 +183,14 @@ void main() {
             home: Column(
               children: [
                 FeatureFlagWidget(
-                  flag: FeatureFlag.blueskyPublishing,
-                  disabled: Text('Camera UI Disabled'),
-                  child: Text('Camera UI Enabled'),
-                ),
-                FeatureFlagWidget(
                   flag: FeatureFlag.accountSwitching,
                   disabled: Text('Account Switching Disabled'),
                   child: Text('Account Switching Enabled'),
+                ),
+                FeatureFlagWidget(
+                  flag: FeatureFlag.integratedApps,
+                  disabled: Text('Integrated Apps Disabled'),
+                  child: Text('Integrated Apps Enabled'),
                 ),
               ],
             ),
@@ -207,10 +207,10 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Camera UI Enabled'), findsOneWidget);
-      expect(find.text('Camera UI Disabled'), findsNothing);
-      expect(find.text('Account Switching Enabled'), findsNothing);
-      expect(find.text('Account Switching Disabled'), findsOneWidget);
+      expect(find.text('Account Switching Enabled'), findsOneWidget);
+      expect(find.text('Account Switching Disabled'), findsNothing);
+      expect(find.text('Integrated Apps Enabled'), findsNothing);
+      expect(find.text('Integrated Apps Disabled'), findsOneWidget);
     });
 
     testWidgets('should handle loading state gracefully', (tester) async {
@@ -222,7 +222,7 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: FeatureFlagWidget(
-              flag: FeatureFlag.blueskyPublishing,
+              flag: FeatureFlag.accountSwitching,
               disabled: Text('Disabled Content'),
               loading: CircularProgressIndicator(),
               child: Text('Enabled Content'),

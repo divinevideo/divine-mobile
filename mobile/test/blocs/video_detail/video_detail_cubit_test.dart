@@ -59,6 +59,7 @@ void main() {
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
             expectedAuthor: any(named: 'expectedAuthor'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) => answer());
       }
@@ -176,6 +177,7 @@ void main() {
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
             expectedAuthor: any(named: 'expectedAuthor'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => VideoRouteHiddenByFilter(_video));
       });
@@ -344,6 +346,7 @@ void main() {
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
             expectedAuthor: any(named: 'expectedAuthor'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async => results.removeAt(0));
         final cubit = VideoDetailCubit(
@@ -364,6 +367,7 @@ void main() {
           _routeId,
           fallbackRouteIds: any(named: 'fallbackRouteIds'),
           expectedAuthor: any(named: 'expectedAuthor'),
+          onPlayable: any(named: 'onPlayable'),
         ),
       ).callCount;
 
@@ -412,6 +416,7 @@ void main() {
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
             expectedAuthor: any(named: 'expectedAuthor'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer(
           (_) async => hiddenReason == null
@@ -581,6 +586,183 @@ void main() {
 
         expect(await cubit.verifyAge(), VerifyAgeOutcome.answered);
         expect(asks, 0);
+      });
+    });
+
+    group('progressive hydration', () {
+      test('renders cached video immediately via onPlayable and updates state '
+          'when late stats hydration resolves (>3s)', () async {
+        final repository = _MockVideosRepository();
+        final lookupCompleter = Completer<VideoRouteLookupResult>();
+        final lateHydration = Completer<VideoRouteLookupResult?>();
+        final cachedVideo = _video.copyWith(
+          rawTags: const {'views': '0'},
+          nostrLikeCount: 0,
+          nostrCommentCount: 0,
+          nostrRepostCount: 0,
+        );
+        final hydratedVideo = _video.copyWith(
+          rawTags: const {'views': '24'},
+          liveLoops: 24,
+          nostrLikeCount: 9,
+          nostrCommentCount: 3,
+          nostrRepostCount: 2,
+        );
+
+        when(
+          () => repository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            expectedAuthor: any(named: 'expectedAuthor'),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        ).thenAnswer((invocation) {
+          final onPlayable =
+              invocation.namedArguments[#onPlayable]
+                  as void Function(VideoEvent)?;
+          onPlayable?.call(cachedVideo);
+          return lookupCompleter.future;
+        });
+
+        final cubit = VideoDetailCubit(
+          videosRepository: () => repository,
+          isRelayReady: () => true,
+          relayReadyStream: () => const Stream<bool>.empty(),
+          visibilityOf: (_) => const VideoVisibility(),
+        );
+        addTearDown(cubit.close);
+
+        final emitted = <VideoDetailState>[];
+        final sub = cubit.stream.listen(emitted.add);
+        addTearDown(sub.cancel);
+
+        cubit.search(routeId: _routeId);
+        await pumpEventQueue();
+
+        // Cached video is immediately ready before lookup/stats settle.
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(cubit.state.video?.nostrLikeCount, equals(0));
+        expect(cubit.state.video?.rawTags['views'], equals('0'));
+
+        // Lookup hits 3s timeout and returns with background hydration.
+        lookupCompleter.complete(
+          VideoRouteFound(cachedVideo, hydration: lateHydration.future),
+        );
+        await pumpEventQueue();
+
+        // Background bulk-stats completes later with live counts.
+        lateHydration.complete(VideoRouteFound(hydratedVideo));
+        await pumpEventQueue();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(cubit.state.video?.nostrLikeCount, equals(9));
+        expect(cubit.state.video?.nostrCommentCount, equals(3));
+        expect(cubit.state.video?.nostrRepostCount, equals(2));
+        expect(cubit.state.video?.rawTags['views'], equals('24'));
+        expect(cubit.state.video?.totalLoops, equals(24));
+        // VideoDetailState must emit a distinct state even though
+        // VideoEvent.== compares only by id.
+        expect(
+          emitted.where((s) => s.status == VideoDetailStatus.ready).length,
+          greaterThanOrEqualTo(2),
+        );
+      });
+
+      test('ignores stale late hydration after cancelSearch', () async {
+        final repository = _MockVideosRepository();
+        final lateHydration = Completer<VideoRouteLookupResult?>();
+        final cachedVideo = _video.copyWith(nostrLikeCount: 0);
+        final hydratedVideo = _video.copyWith(nostrLikeCount: 15);
+
+        when(
+          () => repository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            expectedAuthor: any(named: 'expectedAuthor'),
+            onPlayable: any(named: 'onPlayable'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              VideoRouteFound(cachedVideo, hydration: lateHydration.future),
+        );
+
+        final cubit = VideoDetailCubit(
+          videosRepository: () => repository,
+          isRelayReady: () => true,
+          relayReadyStream: () => const Stream<bool>.empty(),
+          visibilityOf: (_) => const VideoVisibility(),
+        )..search(routeId: _routeId);
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+
+        cubit.cancelSearch();
+        lateHydration.complete(VideoRouteFound(hydratedVideo));
+        await pumpEventQueue();
+
+        expect(cubit.state.video?.nostrLikeCount, equals(0));
+      });
+
+      group('when the late stats hide the video', () {
+        const hidden = VideoVisibility(
+          hiddenReason: HiddenVideoReason.otherContentFilter,
+        );
+        late Completer<VideoRouteLookupResult?> lateHydration;
+        late VideoVisibility visibility;
+
+        Future<VideoDetailCubit> openPlayingVideo() async {
+          final repository = _MockVideosRepository();
+          lateHydration = Completer<VideoRouteLookupResult?>();
+          visibility = const VideoVisibility();
+          when(
+            () => repository.lookupVideoForRouteId(
+              any(),
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+              expectedAuthor: any(named: 'expectedAuthor'),
+              onPlayable: any(named: 'onPlayable'),
+            ),
+          ).thenAnswer(
+            (_) async =>
+                VideoRouteFound(_video, hydration: lateHydration.future),
+          );
+          final cubit = VideoDetailCubit(
+            videosRepository: () => repository,
+            isRelayReady: () => true,
+            relayReadyStream: () => const Stream<bool>.empty(),
+            visibilityOf: (_) => visibility,
+          )..search(routeId: _routeId);
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.status, VideoDetailStatus.ready);
+          return cubit;
+        }
+
+        Future<void> rejectVideo() async {
+          visibility = hidden;
+          lateHydration.complete(VideoRouteHiddenByFilter(_video));
+          await pumpEventQueue();
+        }
+
+        test('replaces the playing video with the hidden notice', () async {
+          final cubit = await openPlayingVideo();
+
+          await rejectVideo();
+
+          expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
+        });
+
+        test(
+          'keeps playing a video the viewer chose to watch anyway',
+          () async {
+            final cubit = await openPlayingVideo();
+            visibility = hidden;
+            cubit.showHiddenVideoAnyway();
+            expect(cubit.state.filterOverridden, isTrue);
+
+            await rejectVideo();
+
+            expect(cubit.state.status, VideoDetailStatus.ready);
+          },
+        );
       });
     });
   });

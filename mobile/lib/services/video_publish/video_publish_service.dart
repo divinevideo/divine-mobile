@@ -435,22 +435,20 @@ class VideoPublishService {
       }
 
       // Check if we have a background upload ID and its status.
-      if (_backgroundUploadId != null) {
-        final error = await _handleActiveUpload(draft.id);
+      if (_backgroundUploadId case final uploadId?) {
+        final owner = authService.currentPublicKeyHex;
+        final error = await _handleActiveUpload(draft, uploadId);
+        // Resolving the output file or waiting for an active transfer can
+        // outlive the session that owns the draft.
+        if (authService.currentPublicKeyHex != owner) {
+          _backgroundUploadId = null;
+          return const PublishError(.accountChanged);
+        }
         if (error != null) return error;
       }
 
       final publishing = draft.copyWith(publishStatus: .publishing);
       await draftService.saveDraft(publishing);
-
-      // Log-only: prefer the rendered clip (a stop-motion draft's clips.first
-      // is a frames-only clip whose mp4 lives in finalRenderedClip). The real
-      // upload-path resolution happens in _getOrCreateUpload.
-      final videoPath = await _resolveVideoPath(draft);
-      Log.info(
-        '📝 Publishing video: ${videoPath ?? '<pending>'}',
-        category: .video,
-      );
 
       // Verify user is fully authenticated
       if (!authService.isAuthenticated) {
@@ -1010,10 +1008,18 @@ class VideoPublishService {
     DivineVideoDraft draft, {
     required List<String> hashtags,
   }) async {
+    final videoPath = await _resolveVideoPath(draft);
+    Log.info(
+      '📝 Publishing video: ${videoPath ?? '<pending>'}',
+      category: .video,
+    );
+
     // 1. Check in-memory ID (covers same-session retry)
     if (_backgroundUploadId != null) {
       final existingUpload = uploadManager.getUpload(_backgroundUploadId!);
-      if (existingUpload != null && existingUpload.status == .readyToPublish) {
+      if (existingUpload != null &&
+          existingUpload.localVideoPath == videoPath &&
+          existingUpload.status == .readyToPublish) {
         Log.info(
           '📝 Using existing upload: ${existingUpload.id}',
           category: .video,
@@ -1023,7 +1029,6 @@ class VideoPublishService {
     }
 
     // 2. Search for reusable upload by video path (covers app restart)
-    final videoPath = await _resolveVideoPath(draft);
     if (videoPath != null) {
       final reusable = uploadManager.findReusableUpload(videoPath);
       if (reusable != null) {
@@ -1041,14 +1046,9 @@ class VideoPublishService {
     return _startNewUpload(pubkey, draft, hashtags: hashtags);
   }
 
-  /// Resolves the video file path from a draft, mirroring the materializer.
-  ///
-  /// Note: when `finalRenderedClip` is absent and the draft has multiple
-  /// clips, this returns the first source clip path. However,
-  /// [DraftUploadMaterializer] merges multiple clips into a temp file at a
-  /// different path, so [findReusableUpload] will not
-  /// match in that case. The caller falls through to a new upload, which
-  /// is the correct behavior since the merged file is ephemeral.
+  /// Only a complete draft output can identify a reusable upload. Without
+  /// a saved render, [DraftUploadMaterializer] merges multiple clips into
+  /// a new file. An upload of the first source would omit the other clips.
   Future<String?> _resolveVideoPath(DivineVideoDraft draft) async {
     try {
       final rendered = draft.finalRenderedClip;
@@ -1056,8 +1056,8 @@ class VideoPublishService {
         final path = await rendered.requireVideo.safeFilePath();
         if (File(path).existsSync()) return path;
       }
-      if (draft.clips.isNotEmpty) {
-        return await draft.clips.first.requireVideo.safeFilePath();
+      if (draft.clips.length == 1 && !draft.clips.single.isStopMotion) {
+        return await draft.clips.single.requireVideo.safeFilePath();
       }
     } catch (e) {
       Log.warning('⚠️ Could not resolve video path: $e', category: .video);
@@ -1126,9 +1126,18 @@ class VideoPublishService {
 
   /// Handles an active background upload.
   /// Returns [PublishError] if there was an error, null to continue.
-  Future<PublishError?> _handleActiveUpload(String draftId) async {
-    final upload = uploadManager.getUpload(_backgroundUploadId!);
-    if (upload == null) return null;
+  Future<PublishError?> _handleActiveUpload(
+    DivineVideoDraft draft,
+    String uploadId,
+  ) async {
+    // A previous publish can still refer to a source clip the creator has
+    // since combined with other clips. Don't wait on or reuse that transfer.
+    final videoPath = await _resolveVideoPath(draft);
+    final upload = uploadManager.getUpload(uploadId);
+    if (upload == null || upload.localVideoPath != videoPath) {
+      _backgroundUploadId = null;
+      return null;
+    }
 
     Log.debug(
       '📤 Checking active upload: ${upload.id}, status: ${upload.status}',
@@ -1146,9 +1155,9 @@ class VideoPublishService {
 
     // Wait for upload to complete
     if (upload.status == .uploading || upload.status == .processing) {
-      final result = await _pollUploadProgress(draftId, _backgroundUploadId!);
+      final result = await _pollUploadProgress(draft.id, upload.id);
       if (!result) {
-        final failedUpload = uploadManager.getUpload(_backgroundUploadId!);
+        final failedUpload = uploadManager.getUpload(upload.id);
         _backgroundUploadId = null; // Clear failed upload ID
         return _publishErrorFor(failedUpload?.errorMessage ?? 'Upload failed');
       }

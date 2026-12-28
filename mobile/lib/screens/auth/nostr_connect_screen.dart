@@ -257,8 +257,10 @@ class _NostrConnectScreenState extends ConsumerState<NostrConnectScreen> {
     if (_switchedToBunker) return;
 
     if (result.success) {
-      // Navigate to home on success
-      context.go(VideoFeedPage.pathForIndex(0));
+      // The auth redirect may already have left this screen.
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        context.go(VideoFeedPage.pathForIndex(0));
+      }
     } else {
       // Drive the UI state from the reason so the failure actually renders.
       // timeout/cancelled keep their dedicated UI branches; everything else
@@ -439,7 +441,9 @@ class _NostrConnectScreenState extends ConsumerState<NostrConnectScreen> {
       if (!mounted) return;
 
       if (authResult.success) {
-        context.go(VideoFeedPage.pathForIndex(0));
+        if (ModalRoute.of(context)?.isCurrent == true) {
+          context.go(VideoFeedPage.pathForIndex(0));
+        }
       } else {
         setState(() {
           _sessionState = NostrConnectState.error;

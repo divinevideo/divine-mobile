@@ -28,23 +28,38 @@ class VideoGridPreview extends ConsumerWidget {
   final bool captureThumbnail;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => CommunityWarningPreview(
-    video: video,
-    resolvedWarnings: video.warnLabels.isNotEmpty
-        ? video.warnLabels
-        : ref.watch(videoGridWarningsProvider)(video),
-    placeholder: _CoveredThumbnail(video: video),
-    warningBuilder: (warnings) => _CoveredThumbnail(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<String> resolvedWarnings;
+    if (video.warnLabels.isNotEmpty) {
+      resolvedWarnings = video.warnLabels;
+    } else {
+      // Select only this video's raw moderation-label signature (pure Map
+      // lookup, safe inside `.select(...)`) so label updates for unrelated
+      // videos never rebuild clean grid tiles.
+      ref.watch(
+        videoGridLabelSnapshotProvider.select(
+          (snapshot) =>
+              moderationLabelSignatureForVideo(snapshot.service, video),
+        ),
+      );
+      resolvedWarnings = ref.watch(videoGridWarningResolverProvider)(video);
+    }
+    return CommunityWarningPreview(
       video: video,
-      labels: contentWarningOverlayLabels(
-        contentWarningLabels: video.contentWarningLabels,
-        warnLabels: warnings,
+      resolvedWarnings: resolvedWarnings,
+      placeholder: _CoveredThumbnail(video: video),
+      warningBuilder: (warnings) => _CoveredThumbnail(
+        video: video,
+        labels: contentWarningOverlayLabels(
+          contentWarningLabels: video.contentWarningLabels,
+          warnLabels: warnings,
+        ),
       ),
-    ),
-    child: captureThumbnail
-        ? VideoTileThumbnailBoundary(key: ValueKey(video.id), child: child)
-        : child,
-  );
+      child: captureThumbnail
+          ? VideoTileThumbnailBoundary(key: ValueKey(video.id), child: child)
+          : child,
+    );
+  }
 }
 
 class _CoveredThumbnail extends StatelessWidget {

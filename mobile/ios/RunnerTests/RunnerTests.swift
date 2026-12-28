@@ -14,6 +14,7 @@ import Flutter
 @testable import LibProofMode
 import ImageIO
 import Metal
+import Network
 import ObjectivePGP
 import UIKit
 @testable import pro_video_editor
@@ -1602,6 +1603,84 @@ final class DivineVideoPlayerEngineTeardownTests: XCTestCase {
   }
 }
 
+/// An HLS stream served from this device whose playlist loads and whose media
+/// is missing. Requests for the media wait until [failMedia], so a test can
+/// get ready for the failure. With [holdsPlaylist] the playlist waits too, so
+/// the stream stays in preparation.
+private final class StreamWithoutMedia {
+  private static let playlist = """
+    #EXTM3U
+    #EXT-X-TARGETDURATION:2
+    #EXT-X-PLAYLIST-TYPE:VOD
+    #EXTINF:2,
+    media.ts
+    #EXT-X-ENDLIST
+
+    """
+
+  private(set) var url = ""
+  private let listener: NWListener
+  private let queue = DispatchQueue(label: "StreamWithoutMedia")
+  private let holdsPlaylist: Bool
+  private var mediaFails = false
+  private var waiting: [NWConnection] = []
+
+  init(holdsPlaylist: Bool = false) throws {
+    self.holdsPlaylist = holdsPlaylist
+    let parameters = NWParameters.tcp
+    parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+    listener = try NWListener(using: parameters)
+    let ready = DispatchSemaphore(value: 0)
+    listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+    listener.newConnectionHandler = { [weak self] in self?.serve($0) }
+    listener.start(queue: queue)
+    XCTAssertEqual(ready.wait(timeout: .now() + 60), .success, "the stream must be served")
+    url = "http://127.0.0.1:\(try XCTUnwrap(listener.port).rawValue)/clip.m3u8"
+  }
+
+  func failMedia() {
+    queue.async { [self] in
+      mediaFails = true
+      waiting.forEach { answer($0, "404 Not Found") }
+      waiting = []
+    }
+  }
+
+  /// Keeps requests for the media waiting again.
+  func holdMedia() {
+    queue.async { [self] in mediaFails = false }
+  }
+
+  func stop() {
+    listener.cancel()
+    queue.async { [self] in waiting.forEach { $0.cancel() } }
+  }
+
+  private func serve(_ connection: NWConnection) {
+    connection.start(queue: queue)
+    connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) {
+      [weak self] data, _, _, _ in
+      guard let self else { return }
+      let request = String(decoding: data ?? Data(), as: UTF8.self)
+      if request.hasPrefix("GET /clip.m3u8 "), !holdsPlaylist {
+        answer(connection, "200 OK", Self.playlist)
+      } else if mediaFails {
+        answer(connection, "404 Not Found")
+      } else {
+        waiting.append(connection)
+      }
+    }
+  }
+
+  private func answer(_ connection: NWConnection, _ status: String, _ body: String = "") {
+    let response = "HTTP/1.1 \(status)\r\nContent-Type: application/vnd.apple.mpegurl\r\n"
+      + "Content-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+    connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in
+      connection.cancel()
+    })
+  }
+}
+
 /// A non-looping player that has played to its end has to come back from a
 /// seek the way the Android one does. The editor's detached clips are exactly
 /// such players, driven by seeks: on iOS they froze once they had run out,
@@ -2839,6 +2918,123 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     try waitForState("the looping clip plays") { $0["status"] as? String == "playing" }
     XCTAssertGreaterThan(player.rate, 0)
     return player
+  }
+
+  /// Once a lap fails, the loop ends and its queue empties in a main-thread
+  /// step of its own. That step often comes before the player looks at the
+  /// failure (#12666); holding the main thread for a moment lets it.
+  func testLoopingStreamWithMissingMediaReportsAnError() throws {
+    let stream = try StreamWithoutMedia()
+    defer { stream.stop() }
+    let lap = try load(stream, looping: true)
+    let holdOnFailure = lap.observe(\.status) { lap, _ in
+      if lap.status == .failed { Thread.sleep(forTimeInterval: 0.05) }
+    }
+    defer { holdOnFailure.invalidate() }
+
+    _ = try invoke("play")
+    stream.failMedia()
+
+    try waitForState("the missing media is reported") { $0["status"] as? String == "error" }
+    XCTAssertEqual(latestState()?["errorCode"] as? String, "not_found")
+  }
+
+  /// Most screens turn looping on right after a load. A failure in between is
+  /// one of the item the loop is built from, not of a lap.
+  func testStreamThatFailsAsLoopingIsTurnedOnReportsAnError() throws {
+    let stream = try StreamWithoutMedia()
+    defer { stream.stop() }
+    let item = try load(stream, looping: false)
+    let turnedOn = try send("setLooping", ["looping": true], onFailureOf: item, from: stream)
+
+    stream.failMedia()
+    try pollUntil("looping is turned on", turnedOn)
+
+    try waitForState("the missing media is reported") { $0["status"] as? String == "error" }
+    XCTAssertEqual(latestState()?["errorCode"] as? String, "not_found")
+  }
+
+  func testLoopingStreamThatFailsAsItIsStoppedReportsNoError() throws {
+    let stream = try StreamWithoutMedia()
+    defer { stream.stop() }
+    let lap = try load(stream, looping: true)
+    let stopped = try send("stop", onFailureOf: lap, from: stream)
+
+    _ = try invoke("play")
+    stream.failMedia()
+    try pollUntil("the player is stopped", stopped)
+
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    XCTAssertEqual(latestState()?["status"] as? String, "idle")
+  }
+
+  /// A series loads its changed episodes over the loop that is playing. If that
+  /// loop fails meanwhile, an error would end playing the series as one video.
+  func testLoopingStreamThatFailsWhileItsReplacementLoadsReportsNoError() throws {
+    let stream = try StreamWithoutMedia()
+    defer { stream.stop() }
+    let replacement = try StreamWithoutMedia(holdsPlaylist: true)
+    defer { replacement.stop() }
+    _ = try load(stream, looping: true)
+
+    try startLoading(replacement)
+    // Starts the old loop over, so the player watches this lap only from here.
+    _ = try invoke("setLooping", ["looping": true])
+    let lap = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer()?.currentItem)
+    let sent = registrar.fakeMessenger.sentMessages.count
+    stream.failMedia()
+    try pollUntil("the old loop fails") { lap.status == .failed }
+
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    // A replacement that takes too long to load gives up with another error.
+    let errors = states(since: sent).filter { $0["status"] as? String == "error" }
+    XCTAssertFalse(errors.contains { $0["errorCode"] as? String == "not_found" })
+  }
+
+  /// Moves the player on to [stream], the way the feed moves on to a video's
+  /// next source, and returns the item that plays first.
+  private func load(_ stream: StreamWithoutMedia, looping: Bool) throws -> AVPlayerItem {
+    _ = try invoke("stop")
+    _ = try invoke("setLooping", ["looping": looping])
+    try startLoading(stream)
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    try pollUntil("the stream has an item to play") { player.currentItem != nil }
+    return try XCTUnwrap(player.currentItem)
+  }
+
+  /// Loads [stream] without waiting for the answer: a player that already had
+  /// a clip gives it only once the media arrives or fails.
+  private func startLoading(_ stream: StreamWithoutMedia) throws {
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips", arguments: ["clips": [["uri": stream.url]]]
+    ))) { _ in }
+  }
+
+  /// Calls [method] once [item] has failed, but one main-thread step before the
+  /// player looks at the failure: the observer added last is called first.
+  /// [stream] then holds its media again, so nothing else fails. The result
+  /// tells whether the call has been answered.
+  private func send(
+    _ method: String,
+    _ arguments: Any? = nil,
+    onFailureOf item: AVPlayerItem,
+    from stream: StreamWithoutMedia
+  ) throws -> () -> Bool {
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    var answered = false
+    let observation = item.observe(\.status) { [weak self] item, _ in
+      guard item.status == .failed else { return }
+      stream.holdMedia()
+      DispatchQueue.main.async { [weak self] in
+        XCTAssertNotEqual(self?.latestState()?["status"] as? String, "error", "\(method) is late")
+        handler(Self.codec.encode(FlutterMethodCall(
+          methodName: method, arguments: arguments
+        ))) { _ in answered = true }
+      }
+    }
+    addTeardownBlock { observation.invalidate() }
+    return { answered }
   }
 
   func testSeekBeforeAnyMediaIsLoadedIsAnswered() throws {

@@ -109,13 +109,10 @@ void main() {
       tester,
     ) async {
       final labels = _MockCommunityLabels();
-      final clear = Completer<Set<String>>();
-      final warned = Completer<Set<String>>();
+      final batch = Completer<Map<String, CommunityLabelLookupOutcome>>();
       final second = testVideo.copyWith(id: 'v2');
-      when(() => labels.communityLabelsForVideo(testVideo))
-          .thenAnswer((_) => clear.future);
-      when(() => labels.communityLabelsForVideo(second))
-          .thenAnswer((_) => warned.future);
+      when(() => labels.communityLabelsForVideos(any()))
+          .thenAnswer((_) => batch.future);
       when(() => mockBloc.state).thenReturn(
         VideoSearchState(
           status: VideoSearchStatus.success,
@@ -135,12 +132,17 @@ void main() {
         RegExp(AppLocalizationsEn().contentWarningProfanity),
       );
       expect(warning, findsNothing);
-      warned.complete({'profanity'});
-      clear.complete({});
+      batch.complete({
+        testVideo.id: const CommunityLabelLookupOutcome.complete({}),
+        second.id: const CommunityLabelLookupOutcome.complete({'profanity'}),
+      });
       await tester.pumpAndSettle();
       expect(find.byType(VideoTileThumbnailBoundary), findsOneWidget);
       expect(find.byKey(ValueKey(testVideo.id)), findsOneWidget);
       expect(warning, findsOneWidget);
+      verify(
+        () => labels.communityLabelsForVideos([testVideo, second]),
+      ).called(1);
     });
 
     group('opens a search result', () {

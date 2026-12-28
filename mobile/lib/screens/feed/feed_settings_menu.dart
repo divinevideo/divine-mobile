@@ -37,7 +37,6 @@ class FeedSettingsMenu extends ConsumerStatefulWidget {
   const FeedSettingsMenu({
     super.key,
     this.video,
-    this.onInteraction,
     this.onOpenChanged,
     this.allowAutoAdvanceWithReducedMotion = false,
   });
@@ -46,9 +45,6 @@ class FeedSettingsMenu extends ConsumerStatefulWidget {
 
   /// See [FeedPlaybackTogglesPill.allowAutoAdvanceWithReducedMotion].
   final bool allowAutoAdvanceWithReducedMotion;
-
-  /// Reports activation of the trigger or a control in its popover.
-  final VoidCallback? onInteraction;
 
   /// Called with true when the popover opens and false when it closes.
   final ValueChanged<bool>? onOpenChanged;
@@ -107,7 +103,6 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   }
 
   void _toggle() {
-    widget.onInteraction?.call();
     if (_controller.isShowing) {
       _close();
       return;
@@ -244,7 +239,6 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
               return _FeedSettingsOverlay(
                 link: _link,
                 onClose: _close,
-                onInteraction: widget.onInteraction,
                 allowAutoAdvanceWithReducedMotion:
                     widget.allowAutoAdvanceWithReducedMotion,
                 isOwnVideo: isOwnVideo,
@@ -286,7 +280,6 @@ class _FeedSettingsOverlay extends StatelessWidget {
   const _FeedSettingsOverlay({
     required this.link,
     required this.onClose,
-    required this.onInteraction,
     required this.allowAutoAdvanceWithReducedMotion,
     required this.isOwnVideo,
     required this.isDeleting,
@@ -298,7 +291,6 @@ class _FeedSettingsOverlay extends StatelessWidget {
 
   final LayerLink link;
   final VoidCallback onClose;
-  final VoidCallback? onInteraction;
   final bool allowAutoAdvanceWithReducedMotion;
   final bool isOwnVideo;
   final bool isDeleting;
@@ -325,10 +317,7 @@ class _FeedSettingsOverlay extends StatelessWidget {
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () {
-                onInteraction?.call();
-                onClose();
-              },
+              onTap: onClose,
             ),
           ),
           CompositedTransformFollower(
@@ -345,27 +334,15 @@ class _FeedSettingsOverlay extends StatelessWidget {
                   if (isOwnVideo) ...[
                     _OwnerVideoActionsPill(
                       isAddingToSeries: isAddingToSeries,
-                      onAddToSeries: onAddToSeries == null
-                          ? null
-                          : () {
-                              onInteraction?.call();
-                              onAddToSeries!();
-                            },
-                      onEditVideo: () {
-                        onInteraction?.call();
-                        onEditVideo();
-                      },
-                      onDeleteVideo: () {
-                        onInteraction?.call();
-                        onDeleteVideo();
-                      },
+                      onAddToSeries: onAddToSeries,
+                      onEditVideo: onEditVideo,
+                      onDeleteVideo: onDeleteVideo,
                       isDeleting: isDeleting,
                     ),
                     const SizedBox(height: 8),
                   ],
                   FeedPlaybackTogglesPill(
                     onAutoAdvanceToggled: onClose,
-                    onInteraction: onInteraction,
                     allowAutoAdvanceWithReducedMotion:
                         allowAutoAdvanceWithReducedMotion,
                   ),

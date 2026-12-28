@@ -4,9 +4,22 @@ import 'dart:convert';
 import 'package:concord_protocol/concord_protocol.dart';
 import 'package:concord_repository/concord_repository.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:openvine/features/chat/concord_configuration.dart';
+import 'package:pool/pool.dart';
+
+// Share the bound across catalog, inbox, foreground and mention observers.
+// A history replay can otherwise spawn hundreds of isolates at once.
+final _roomWorkers = Pool(2);
+
+Future<T> runConcordWork<T>(Future<T> Function() job) =>
+    _roomWorkers.withResource(
+      () => compute(_execute<T>, job, debugLabel: 'Rooms verification'),
+    );
+
+Future<T> _execute<T>(Future<T> Function() job) => job();
 
 const _defaultConcordRelay = 'wss://relay.staging.dvines.org';
 
@@ -69,6 +82,7 @@ ConcordRepository buildConcordRepository({
   final relay = WebSocketRelayGateway(concordRelayUrl);
   final sealed = signer != null && pubkey != null
       ? SealedChatTransport(
+          runWork: runConcordWork,
           relay: relay,
           signer: (template) async {
             // A restored account can gain its live RPC signer without its auth

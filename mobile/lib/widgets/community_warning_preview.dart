@@ -60,7 +60,11 @@ class CommunityWarningPreview extends ConsumerWidget {
     );
     if (!enabled) return child;
 
-    final labels = ref.watch(communityContentLabelServiceProvider);
+    // Select only the service instance identity so unrelated notifyListeners()
+    // calls on other videos do not rebuild every mounted grid tile.
+    final labels = ref.watch(
+      communityContentLabelServiceProvider.select((service) => service),
+    );
     return _CheckedPreview(
       // A changed video or account must start with its own lookup and timer.
       key: ValueKey((video.id, labels)),
@@ -144,13 +148,26 @@ class _CheckedPreviewState extends ConsumerState<_CheckedPreview> {
 
   @override
   Widget build(BuildContext context) {
-    final labels = ref.watch(communityContentLabelServiceProvider);
-    final warnings = labels.warnLabelsFor(widget.video);
+    // Re-evaluate cached community warnings when the viewer changes their
+    // content-filter preferences (e.g. warn -> show) even when the parent
+    // grid tile skipped rebuilding.
+    ref.watch(contentFilterVersionProvider);
+    // Select only this video's raw cache state (pure Map read, no ref.read
+    // inside select) so unrelated notifyListeners() on other videos do not
+    // rebuild this tile.
+    final cacheState = ref.watch(
+      communityContentLabelServiceProvider.select(
+        (service) => service.cacheStateFor(widget.video),
+      ),
+    );
+    final warnings = ref
+        .read(communityContentLabelServiceProvider)
+        .warnLabelsFor(widget.video);
     if (warnings.isNotEmpty) {
       return widget.warningBuilder?.call(warnings.toList()) ??
           widget.placeholder;
     }
-    if (!labels.hasCompleteResultFor(widget.video)) return widget.placeholder;
+    if (!cacheState.complete) return widget.placeholder;
     return widget.child;
   }
 }

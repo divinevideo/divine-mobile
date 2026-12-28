@@ -74,6 +74,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
         failureReason: state.failureReason,
         mailboxStep: state.mailboxStep,
         mailboxCodeRejected: state.mailboxCodeRejected,
+        marketingConsentStep: state.marketingConsentStep,
       ),
     );
   }
@@ -225,7 +226,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
         return;
       }
       stage = AuthAnalyticsFailureStage.sessionActivation;
-      await _activate(provider, result, attempt);
+      await _afterAuthenticated(provider, result, attempt);
     });
   }
 
@@ -306,8 +307,95 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       // The person left the code step while the code was checked.
       if (!_isConfirming(step)) return;
       stage = AuthAnalyticsFailureStage.sessionActivation;
-      await _activate(provider, result, step.attempt);
+      await _afterAuthenticated(provider, result, step.attempt);
     });
+  }
+
+  Future<void> _afterAuthenticated(
+    SocialProvider provider,
+    SocialSignInResult result,
+    PendingAuthAttempt attempt,
+  ) async {
+    final accessToken = result.session.accessToken;
+    if (result.created && accessToken != null && accessToken.isNotEmpty) {
+      _ensureCurrent(attempt);
+      emitIfOpen(
+        state.copyWith(
+          status: SocialSignInStatus.awaitingMarketingConsent,
+          marketingConsentStep: SocialMarketingConsentStep(
+            provider: provider,
+            result: result,
+            attempt: attempt,
+          ),
+        ),
+      );
+      return;
+    }
+    await _activate(provider, result, attempt);
+  }
+
+  /// Records the person's post-signup email marketing consent answer (best-effort)
+  /// and finishes signing them in. A network failure never blocks sign-in.
+  Future<void> submitMarketingConsent(bool optedIn) async {
+    final step = state.marketingConsentStep;
+    if (state.status != SocialSignInStatus.awaitingMarketingConsent ||
+        step == null) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        status: SocialSignInStatus.submittingMarketingConsent,
+        marketingConsentStep: step,
+      ),
+    );
+    await _guard(
+      step.provider,
+      () => AuthAnalyticsFailureStage.sessionActivation,
+      () async {
+        _ensureCurrent(step.attempt);
+        final token = step.result.session.accessToken;
+        if (token != null && token.isNotEmpty) {
+          try {
+            await _repository.recordEmailMarketingConsent(
+              accessToken: token,
+              marketingConsent: optedIn,
+            );
+          } catch (e) {
+            Log.warning(
+              'Post-signup email consent record failed (${e.runtimeType}); continuing sign-in',
+              name: 'SocialSignInCubit',
+              category: LogCategory.auth,
+            );
+          }
+        }
+        _ensureCurrent(step.attempt);
+        await _activate(step.provider, step.result, step.attempt);
+      },
+    );
+  }
+
+  /// Finishes sign-in without recording a marketing consent answer when the
+  /// sheet is dismissed.
+  Future<void> skipMarketingConsent() async {
+    final step = state.marketingConsentStep;
+    if (state.status != SocialSignInStatus.awaitingMarketingConsent ||
+        step == null) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        status: SocialSignInStatus.submittingMarketingConsent,
+        marketingConsentStep: step,
+      ),
+    );
+    await _guard(
+      step.provider,
+      () => AuthAnalyticsFailureStage.sessionActivation,
+      () async {
+        _ensureCurrent(step.attempt);
+        await _activate(step.provider, step.result, step.attempt);
+      },
+    );
   }
 
   /// Drops the paused sign-in when the person leaves the code screen,

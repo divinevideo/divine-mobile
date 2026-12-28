@@ -11,7 +11,7 @@ How to get before/after numbers for a change that should make the app cheaper to
 - **Profile or release builds** of both sides, built from the same base: `main` at a commit, and the change on top of that commit. Debug builds run Dart in JIT mode and cost far more CPU.
 - **Alternate the runs**: before, after, before, after. Start each run at a similar temperature, since a warm phone throttles.
 - **Same scenario and content**: the same profile, draft or feed position. Let the screen settle, then measure at least 60 s. Drive taps and swipes with `adb shell input` so every run repeats them exactly, and leave the phone alone during idle windows.
-- **Confirm the scenario state** with a screenshot at the start and end of every window. A run can look cheap because playback never started. The feed also pauses itself after ten unattended plays (#11615), so a long feed window ends paused unless something swipes.
+- **Confirm the scenario state** with a screenshot at the start and end of every window. A run can look cheap because playback never started.
 - **Measure a quiet reference** in the same session, such as the home screen or a static app screen. On the S26 at brightness 59 a quiet screen drew 160–180 mA. Measuring a comparable app the same way shows what is normal for a screen.
 - **Report** device, OS version, brightness, window length, the build commits, and whether the phone was on battery. #11800 and #11808 are examples.
 

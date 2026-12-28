@@ -318,6 +318,7 @@ internal class DivineVideoPlayerInstance(
     private var volume = 1.0
     private var speed = 1.0
     private var firstFrameRendered = false
+    private var sourceEpoch = 0
 
     /**
      * Consecutive re-prepare attempts made after a transient decoder error,
@@ -995,6 +996,11 @@ internal class DivineVideoPlayerInstance(
         // without that overhead. isResettingPlayer suppresses intermediate
         // state events fired while ExoPlayer processes the new items.
         isResettingPlayer = true
+        val incomingEpoch = call.argument<Number>("sourceEpoch")?.toInt() ?: sourceEpoch
+        if (incomingEpoch != sourceEpoch) {
+            exoPlayer.pause()
+            sourceEpoch = incomingEpoch
+        }
         recordFrameEffectsMove(startIndex, startLocalMs)
         exoPlayer.setMediaItems(mediaItems, startIndex, startLocalMs)
         exoPlayer.prepare()
@@ -2461,6 +2467,7 @@ internal class DivineVideoPlayerInstance(
             "volume" to volume,
             "playbackSpeed" to speed,
             "isFirstFrameRendered" to firstFrameRendered,
+            "sourceEpoch" to sourceEpoch,
             "isPictureAdvancing" to (exoPlayer.isPlaying && pictureAdvancing),
             "videoWidth" to layout.width,
             "videoHeight" to layout.height,

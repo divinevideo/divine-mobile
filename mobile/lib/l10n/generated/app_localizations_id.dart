@@ -4276,6 +4276,19 @@ class AppLocalizationsId extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
+
+  @override
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
+
+  @override
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
+
+  @override
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
   String get authContinueWithEmail => 'Lanjutkan dengan email';
 
   @override
@@ -15410,11 +15423,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get badgeAutoBlockTitle => 'Blokir penerima lencana berikutnya';
+  String get badgeAutoBlockTitle => 'Blokir pengklaim lencana berikutnya';
 
   @override
   String get badgeAutoBlockHelp =>
-      'Saat kamu kembali, perangkat ini memeriksa siapa yang baru menerima lencana. Blokir disinkronkan antarperangkat. Menonaktifkannya di Keamanan tidak menghapus blokir yang sudah ada.';
+      'Saat kamu kembali, perangkat ini memeriksa siapa yang baru mengklaim lencana. Blokir disinkronkan antarperangkat. Menonaktifkannya di Keamanan tidak menghapus blokir yang sudah ada.';
 
   @override
   String get badgeAutoBlockEnabled =>
@@ -16903,6 +16916,14 @@ class AppLocalizationsId extends AppLocalizations {
       'Paket diperpanjang otomatis dengan harga yang ditampilkan sampai kamu membatalkannya. Batalkan kapan saja di pengaturan langganan Google Play, paling lambat 24 jam sebelum perpanjangan berikutnya.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Divine Confirmation termasuk dalam langganan Pendukung. Setelah jadi Pendukung, batalkan langganan terpisah Divine Confirmation di pengaturan App Store agar kamu tidak ditagih untuk keduanya.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Divine Confirmation termasuk dalam langganan Pendukung. Setelah jadi Pendukung, batalkan langganan terpisah Divine Confirmation di pengaturan Google Play agar kamu tidak ditagih untuk keduanya.';
+
+  @override
   String get supporterDismissError => 'Tutup kesalahan';
 
   @override
@@ -17162,13 +17183,17 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Dapatkan tanda centang konfirmasi di profilmu yang menampilkan akun tertaut. Tautkan akun dengan masuk ke masing-masing akun.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Yang kamu dapatkan';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'Tanda centang konfirmasi di profilmu';
+
+  @override
+  String get verifyConfirmationIncludedSignIn => 'Tautkan akun dengan masuk';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17226,7 +17251,7 @@ class AppLocalizationsId extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Dapatkan Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

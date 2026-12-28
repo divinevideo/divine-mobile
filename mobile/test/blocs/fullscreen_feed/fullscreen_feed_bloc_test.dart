@@ -256,7 +256,7 @@ void main() {
         expect(state.props, [
           FullscreenFeedStatus.ready,
           [
-            '${video.id}|${video.stableId}|${video.videoUrl ?? ''}|${video.thumbnailUrl ?? ''}|${video.originalLoops ?? ''}|${video.liveLoops ?? ''}|${video.rawTags['views'] ?? ''}|${video.isVerifiedArchive}',
+            '${video.id}|${video.stableId}|${video.videoUrl ?? ''}|${video.thumbnailUrl ?? ''}|${video.originalLoops ?? ''}|${video.liveLoops ?? ''}|${video.loopCountSnapshot?.count ?? ''}|${video.rawTags['views'] ?? ''}|${video.nostrLikeCount ?? ''}|${video.nostrCommentCount ?? ''}|${video.nostrRepostCount ?? ''}|${video.isVerifiedArchive}',
           ],
           2,
           true,

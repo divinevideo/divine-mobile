@@ -9,20 +9,21 @@ import 'package:openvine/blocs/close_guard.dart';
 
 class RoomsCubit extends Cubit<Map<String, RoomActivitySummary>>
     with CloseGuardedEmit<Map<String, RoomActivitySummary>> {
-  RoomsCubit(this._repository) : super(_repository.summaries) {
-    _updates = _repository.changes.listen((_) {
-      emitIfOpen(_repository.summaries);
+  RoomsCubit(this._repository) : super(_repository?.summaries ?? const {}) {
+    final repository = _repository;
+    _updates = repository?.changes.listen((_) {
+      emitIfOpen(repository.summaries);
     });
   }
 
-  final RoomActivityRepository _repository;
-  late final StreamSubscription<void> _updates;
+  final RoomActivityRepository? _repository;
+  late final StreamSubscription<void>? _updates;
 
-  Future<void> start() => _repository.start();
+  Future<void> start() => _repository?.start() ?? Future.value();
 
   @override
   Future<void> close() async {
-    await _updates.cancel();
+    await _updates?.cancel();
     return super.close();
   }
 }

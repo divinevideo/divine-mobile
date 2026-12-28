@@ -36,6 +36,38 @@ void main() {
 
   group(DiskPrefetcher, () {
     group('run', () {
+      test('a cancelled final download cannot clear its replacement', () async {
+        final first = _ProgressOperation();
+        final replacement = _ProgressOperation();
+        final videos = [
+          _makeVideo('a', url: 'https://example.com/a.mp4'),
+          _makeVideo('b', url: 'https://example.com/b.mp4'),
+        ];
+        when(() => cache.getCachedFileSync(any())).thenReturn(null);
+        when(
+          () => cache.cacheFileCancellable(any(), key: 'a'),
+        ).thenReturn(first);
+        when(
+          () => cache.cacheFileCancellable(any(), key: 'b'),
+        ).thenReturn(replacement);
+
+        Future<void> download(int index) => prefetcher.run(
+          startIndex: index,
+          endIndex: index,
+          videos: videos,
+          resolveUrls: (video) => [video.videoUrl!],
+        );
+
+        final oldCycle = download(1);
+        prefetcher.cancelCycle();
+        final newCycle = download(0);
+        await oldCycle;
+        expect(prefetcher.activeIndex, 0);
+        prefetcher.cancelCycle();
+        expect(first.isCancelled, isTrue);
+        await newCycle;
+      });
+
       test('skips already-cached entries', () async {
         final mockFile = _MockFile();
         when(() => cache.getCachedFileSync('id1')).thenReturn(mockFile);
@@ -232,6 +264,118 @@ void main() {
           ).called(1);
 
           downloadCompleter.complete(null);
+          slowPrefetcher.dispose();
+        },
+      );
+
+      test(
+        'cancels active download at startIndex - 1 to avoid duplicating '
+        'live player window',
+        () async {
+          final slowCache = _MockMediaCacheManager();
+          final logs2 = <String>[];
+          final slowPrefetcher = DiskPrefetcher(
+            cache: slowCache,
+            log: logs2.add,
+          );
+
+          final firstCompleter = _ManualCompleter<File?>();
+          final secondCompleter = _ManualCompleter<File?>();
+          final ops = <_PendingOperation>[];
+          when(() => slowCache.getCachedFileSync(any())).thenReturn(null);
+          when(
+            () => slowCache.cacheFileCancellable(any(), key: any(named: 'key')),
+          ).thenAnswer((_) {
+            final op = _PendingOperation(
+              ops.isEmpty ? firstCompleter.future : secondCompleter.future,
+            );
+            ops.add(op);
+            return op;
+          });
+
+          final videos = List.generate(
+            10,
+            (i) => _makeVideo('v$i', url: 'http://example.com/$i.mp4'),
+          );
+
+          // Active prefetch starts at index 2 (when viewer is on index 0).
+          final firstRun = slowPrefetcher.run(
+            startIndex: 2,
+            endIndex: 6,
+            videos: videos,
+            resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
+          );
+          await Future<void>.delayed(Duration.zero);
+          expect(slowPrefetcher.activeIndex, equals(2));
+
+          // Viewer swipes to index 1: index 2 is now `nextTarget` (index + 1),
+          // so prefetch shifts to [3..7]. Index 2 is startIndex - 1 and MUST
+          // be cancelled rather than colliding with the player's own download.
+          final secondRun = slowPrefetcher.run(
+            startIndex: 3,
+            endIndex: 7,
+            videos: videos,
+            resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
+          );
+          await Future<void>.delayed(Duration.zero);
+
+          expect(ops.first.isCancelled, isTrue);
+          expect(slowPrefetcher.activeIndex, equals(3));
+
+          firstCompleter.complete(null);
+          secondCompleter.complete(null);
+          await firstRun;
+          slowPrefetcher.cancelCycle();
+          await secondRun;
+          expect(slowPrefetcher.activeIndex, isNull);
+          slowPrefetcher.dispose();
+        },
+      );
+
+      test(
+        'cancelIfDownloadingIndex only cancels when active index matches',
+        () async {
+          final slowCache = _MockMediaCacheManager();
+          final logs2 = <String>[];
+          final slowPrefetcher = DiskPrefetcher(
+            cache: slowCache,
+            log: logs2.add,
+          );
+
+          final completer = _ManualCompleter<File?>();
+          late _PendingOperation op;
+          when(() => slowCache.getCachedFileSync(any())).thenReturn(null);
+          when(
+            () => slowCache.cacheFileCancellable(any(), key: any(named: 'key')),
+          ).thenAnswer((_) => op = _PendingOperation(completer.future));
+
+          final videos = List.generate(
+            5,
+            (i) => _makeVideo('v$i', url: 'http://example.com/$i.mp4'),
+          );
+
+          final run = slowPrefetcher.run(
+            startIndex: 2,
+            endIndex: 3,
+            videos: videos,
+            resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
+          );
+          await Future<void>.delayed(Duration.zero);
+          expect(slowPrefetcher.activeIndex, equals(2));
+
+          // Different index: no-op.
+          slowPrefetcher.cancelIfDownloadingIndex(1);
+          expect(op.isCancelled, isFalse);
+          expect(slowPrefetcher.activeIndex, equals(2));
+
+          // Matching index: cancels immediately.
+          slowPrefetcher.cancelIfDownloadingIndex(2);
+          expect(op.isCancelled, isTrue);
+          expect(slowPrefetcher.activeIndex, isNull);
+
+          completer.complete(null);
+          await run;
+          verifyNever(() => slowCache.cacheFileCancellable(any(), key: 'v3'));
           slowPrefetcher.dispose();
         },
       );

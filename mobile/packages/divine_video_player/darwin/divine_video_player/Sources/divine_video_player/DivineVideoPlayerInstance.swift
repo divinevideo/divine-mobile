@@ -119,6 +119,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// publishing its mix earlier would let prewarm stamp that mix onto the
     /// item still looping — and answers CANCELLED, as on Android.
     private var setClipsGeneration = 0
+    /// The [setClipsGeneration] of the clip installed now. A newer load or a
+    /// stop leaves it behind.
+    private var installedGeneration = 0
 
     /// The looping clip's audio, played outside the player once decoded; see
     /// [ClipAudioLoop]. The player is muted while it plays.
@@ -172,6 +175,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         let item: AVPlayerItem
         let offsets: [Double]
         let durations: [Double]
+        var displaySize: CGSize = .zero
         var loopTimeRange: CMTimeRange?
         var firstFrameStart: CMTime?
         var loopSource: ClipAudioLoop.Source?
@@ -334,6 +338,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private var errorMessage: String?
     private var errorCode: String?
     private var firstFrameRendered: Bool = false
+    private var sourceEpoch = 0
     private var videoWidth: Int = 0
     private var videoHeight: Int = 0
     /// While paused after an exact seek or composition swap, AVPlayer can settle
@@ -493,6 +498,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 cancelPendingPreroll()
                 player?.play()
                 player?.rate = Float(speed)
+                updateFeedDownloadDemand()
                 audioOverlayManager.resumeActive(speed: speed)
             }
             result(nil)
@@ -608,6 +614,15 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             return
         }
 
+        let incomingEpoch = (args["sourceEpoch"] as? NSNumber)?.intValue ?? sourceEpoch
+        if incomingEpoch != sourceEpoch {
+            // Retire the old item before the asynchronous composition build.
+            clearMedia()
+            textureOutput?.resetForReuse()
+            videoWidth = 0
+            videoHeight = 0
+            sourceEpoch = incomingEpoch
+        }
         invalidatePendingSeek()
         playsWhenLeavingEnd = false
         resumesSeekOnForeground = false
@@ -684,6 +699,13 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 self.clipCount = offsets.count
                 self.totalDuration = offsets.last.map { $0 + (durations.last ?? 0) } ?? 0
                 self.firstFrameRendered = false
+                if built.displaySize.isPositive {
+                    self.videoWidth = Int(abs(built.displaySize.width))
+                    self.videoHeight = Int(abs(built.displaySize.height))
+                } else {
+                    self.videoWidth = 0
+                    self.videoHeight = 0
+                }
 
                 // Prevent pitch distortion when clips play at a speed other
                 // than 1×. .timeDomain preserves pitch across the editor's
@@ -693,6 +715,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 // as dropped or stuttering frames during sped-up preview.
                 playerItem.audioTimePitchAlgorithm = .timeDomain
                 self.bufferProfile.configure(playerItem)
+                self.installedGeneration = callGeneration
                 self.templateItem = playerItem
                 // Whole published clips opt into common-track trimming. An
                 // editor timeline has its own cuts and must keep them.
@@ -962,7 +985,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // That exception is not a Swift Error, so the enclosing do/catch
         // can't catch it and the process aborts (SIGABRT). Rejecting the
         // bad values here surfaces the failure as a FlutterError instead.
-        guard (videoComposition?.renderSize ?? composition.naturalSize).isPositive else {
+        let resolvedDisplaySize = videoComposition?.renderSize ?? composition.naturalSize
+        guard resolvedDisplaySize.isPositive else {
             throw CompositionError.invalidRenderSize
         }
         if let videoComposition {
@@ -973,7 +997,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             playerItem.videoComposition = videoComposition
         }
         if let audioMix { playerItem.audioMix = audioMix }
-        var built = BuiltItem(item: playerItem, offsets: build.offsets, durations: build.durations)
+        var built = BuiltItem(
+            item: playerItem,
+            offsets: build.offsets,
+            durations: build.durations,
+            displaySize: resolvedDisplaySize
+        )
         built.volumeMixSource = build.volumeMixSource
         built.clipVolumes = build.clipVolumes
         built.clipEqualizers = build.clipEqualizers
@@ -1817,8 +1846,16 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     // MARK: - Stop
 
     private func handleStop(result: @escaping FlutterResult) {
+        clearMedia()
+        sendStateUpdate()
+        result(nil)
+    }
+
+    /// Retire the clip while keeping the player, texture and channels alive.
+    private func clearMedia() {
         seriesAnalysis?.cancel()
         seriesAnalysis = nil
+        seriesFadeOuts.removeAll()
         setClipsGeneration += 1
         playbackLifecycle.forgetResume()
         resumesSeekOnForeground = false
@@ -1851,8 +1888,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         errorMessage = nil  // clear stale error so sendStateUpdate never emits
                             // status="error" after media has been released.
         errorCode = nil
-        sendStateUpdate()
-        result(nil)
     }
 
     // MARK: - Audio overlay tracks
@@ -2159,7 +2194,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func updateFeedDownloadDemand() {
         if bufferProfile == .feed {
-            remoteClipLoader?.setWantsCompleteFile(!isBackgrounded && player?.timeControlStatus == .playing)
+            let activePlayback = player?.timeControlStatus == .playing
+                || player?.timeControlStatus == .waitingToPlayAtSpecifiedRate
+                || (player?.rate ?? 0) > 0
+            remoteClipLoader?.setWantsCompleteFile(!isBackgrounded && activePlayback)
         }
     }
 
@@ -2489,12 +2527,20 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func observeStatus(for item: AVPlayerItem) {
         statusObservation?.invalidate()
+        let generation = installedGeneration
         statusObservation = item.observe(
             \.status,
             options: [.new]
         ) { [weak self] item, _ in
             DispatchQueue.main.async { [weak self] in
-                guard let self, item === self.player?.currentItem else { return }
+                // A failure counts as long as its clip is wanted, even if the
+                // item is no longer current: once a lap fails, the loop ends
+                // and its queue empties, often before this runs.
+                guard let self, !self.diagnosticDisposed,
+                    item.status == .failed
+                        ? generation == self.setClipsGeneration
+                        : item === self.player?.currentItem
+                else { return }
                 switch item.status {
                 case .readyToPlay:
                     self.clearSetClipsTimeout()
@@ -2794,6 +2840,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             "volume": volume,
             "playbackSpeed": speed,
             "isFirstFrameRendered": firstFrameRendered,
+            "sourceEpoch": sourceEpoch,
             "videoWidth": videoWidth,
             "videoHeight": videoHeight,
         ]
@@ -2904,7 +2951,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func updateVideoSize(from item: AVPlayerItem) {
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            // A reset can replace the item before this main-actor task runs.
+            guard let self, item === self.player?.currentItem else { return }
             let size = item.presentationSize
             guard size.isPositive else { return }
             self.videoWidth = Int(abs(size.width))
@@ -3013,6 +3061,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 cancelPendingPreroll()
                 player?.play()
                 player?.rate = Float(speed)
+                updateFeedDownloadDemand()
                 audioOverlayManager.resumeActive(speed: speed)
             }
         }

@@ -293,7 +293,9 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
       if (!mounted) return;
 
       if (result.success) {
-        context.go(RoutePaths.root);
+        if (ModalRoute.of(context)?.isCurrent == true) {
+          context.go(RoutePaths.root);
+        }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -357,7 +359,9 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
       if (!mounted) return;
 
       if (result.success) {
-        context.go(RoutePaths.root);
+        if (ModalRoute.of(context)?.isCurrent == true) {
+          context.go(RoutePaths.root);
+        }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

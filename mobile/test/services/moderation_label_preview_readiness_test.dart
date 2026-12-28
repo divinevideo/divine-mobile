@@ -34,6 +34,7 @@ class _Client extends Mock implements NostrClient {
     int? maxCollectedEvents,
     int? maxCollectedBytes,
     bool preserveAllPageEvents = false,
+    QueryPriority? priority,
   }) async {
     historyReads++;
     if (historyRead case final read?) return read(filters);
@@ -2306,9 +2307,7 @@ void main() {
       await service.initialize();
       completeTail();
       await pumpEventQueue();
-      final first =
-          Completer<({List<Event> events, bool timedOut, bool noRelays})>();
-      final second =
+      final batch =
           Completer<({List<Event> events, bool timedOut, bool noRelays})>();
       final firstKey = '11' * 32;
       final secondKey = '22' * 32;
@@ -2318,23 +2317,24 @@ void main() {
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
         ),
-      ).thenAnswer((_) => requested++ == 0 ? first.future : second.future);
+      ).thenAnswer((_) {
+        requested++;
+        return batch.future;
+      });
       final sync = service.setFollowingModerationEnabled(
         true,
         followedPubkeys: {firstKey, secondKey},
       );
       await pumpEventQueue();
+      expect(requested, 1);
       expect(service.previewLabelsReady(), isFalse);
-      first.complete((events: <Event>[], timedOut: false, noRelays: false));
-      await pumpEventQueue();
-      expect(requested, 2);
       expect(
         service.previewLabelsReady(
           confirmedFollowedPubkeys: {firstKey, secondKey},
         ),
         isFalse,
       );
-      second.complete((events: <Event>[], timedOut: false, noRelays: false));
+      batch.complete((events: <Event>[], timedOut: false, noRelays: false));
       await sync;
       completeTail();
       await pumpEventQueue();

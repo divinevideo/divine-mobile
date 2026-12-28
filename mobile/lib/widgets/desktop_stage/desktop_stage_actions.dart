@@ -77,16 +77,11 @@ class DesktopStageActions extends StatefulWidget {
     required this.child,
     this.onPreviousVideo,
     this.onNextVideo,
-    this.onInteraction,
     super.key,
   });
 
   final VoidCallback? onPreviousVideo;
   final VoidCallback? onNextVideo;
-
-  /// Called when the viewer does something with the video, as the buttons
-  /// beside it report.
-  final VoidCallback? onInteraction;
 
   final Widget child;
 
@@ -149,7 +144,6 @@ class _DesktopStageActionsState extends State<DesktopStageActions> {
   void _perform(DesktopStageAction action) {
     final item = _item;
     if (item == null) return;
-    widget.onInteraction?.call();
     final video = item.video;
     final interactions = item.interactions;
     switch (action) {
@@ -255,7 +249,6 @@ class _DesktopStageActionsState extends State<DesktopStageActions> {
   void _toggleReactions() {
     final cubit = context.read<FeedReactionsCubit?>();
     if (cubit == null) return;
-    widget.onInteraction?.call();
     toggleFeedReactions(context, cubit);
   }
 
@@ -389,13 +382,10 @@ Future<void> _switchBrowserContextMenu({required bool enabled}) => enabled
 class DesktopStageContextMenu extends StatefulWidget {
   const DesktopStageContextMenu({
     required this.child,
-    this.onOpen,
     @visibleForTesting
     this.browserContextMenu = kIsWeb ? _switchBrowserContextMenu : null,
     super.key,
   });
-
-  final VoidCallback? onOpen;
 
   /// Turns the browser's own menu off while the pointer is over [child],
   /// where it would open over this one, and back on when it leaves, so the
@@ -555,7 +545,6 @@ class _DesktopStageContextMenuState extends State<DesktopStageContextMenu> {
       child: DesktopMenuAnchor(
         controller: _menu,
         entriesBuilder: _entries,
-        onOpen: widget.onOpen,
         child: child,
       ),
     );

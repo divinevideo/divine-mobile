@@ -144,6 +144,29 @@ void main() {
       expect(snapshot.paidThrough, paidThrough);
     });
 
+    test('parses confirmation.isActive from /v1/me snapshots', () {
+      final active = SupporterAccountSnapshot.fromJson({
+        'status': 'none',
+        'entitlement': {'isActive': false},
+        'confirmation': {'isActive': true},
+      });
+      expect(active.entitlement.isSupporter, isFalse);
+      expect(active.confirmationActive, isTrue);
+
+      final absent = SupporterAccountSnapshot.fromJson({
+        'status': 'none',
+        'entitlement': {'isActive': false},
+      });
+      expect(absent.confirmationActive, isFalse);
+
+      final malformed = SupporterAccountSnapshot.fromJson({
+        'status': 'none',
+        'entitlement': {'isActive': false},
+        'confirmation': {'isActive': 'yes'},
+      });
+      expect(malformed.confirmationActive, isFalse);
+    });
+
     test(
       'fetchMe signs the exact Worker URL and maps canonical state',
       () async {

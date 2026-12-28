@@ -4365,6 +4365,19 @@ class AppLocalizationsAr extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
+
+  @override
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
+
+  @override
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
+
+  @override
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
   String get authContinueWithEmail => 'المتابعة بالبريد الإلكتروني';
 
   @override
@@ -17087,6 +17100,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'تتجدد الخطط تلقائيًا بالسعر المعروض إلى حين الإلغاء. يمكن الإلغاء في أي وقت من إعدادات الاشتراكات في Google Play، قبل 24 ساعة على الأقل من التجديد التالي.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'تشمل عضوية داعمي Divine ميزة Divine Confirmation. بعد الانضمام إلى الداعمين، يُرجى إلغاء الاشتراك المنفصل في Divine Confirmation من إعدادات App Store لتجنّب دفع رسوم الاشتراكين.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'تشمل عضوية داعمي Divine ميزة Divine Confirmation. بعد الانضمام إلى الداعمين، يُرجى إلغاء الاشتراك المنفصل في Divine Confirmation من إعدادات Google Play لتجنّب دفع رسوم الاشتراكين.';
+
+  @override
   String get supporterDismissError => 'تجاهل الخطأ';
 
   @override
@@ -17342,13 +17363,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'احصل على علامة تأكيد في ملفك الشخصي تعرض حساباتك المرتبطة، واربط حساباتك بتسجيل الدخول إليها.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'ما الذي يشمله الاشتراك؟';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'علامة تأكيد في ملفك الشخصي';
+
+  @override
+  String get verifyConfirmationIncludedSignIn => 'ربط الحسابات بتسجيل الدخول';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17406,7 +17431,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'الحصول على Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

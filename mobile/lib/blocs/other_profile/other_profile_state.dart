@@ -27,7 +27,11 @@ final class OtherProfileInitial extends OtherProfileState {
 
 /// Loading state - may contain cached profile while fetching fresh.
 final class OtherProfileLoading extends OtherProfileState {
-  const OtherProfileLoading({this.profile, this.verifiedClaims = const []});
+  const OtherProfileLoading({
+    this.profile,
+    this.verifiedClaims = const [],
+    this.isConfirmed = false,
+  });
 
   /// Cached profile to display while loading fresh data.
   /// Null if no cached profile exists.
@@ -37,8 +41,11 @@ final class OtherProfileLoading extends OtherProfileState {
   /// during a refresh (#3936).
   final List<IdentityClaim> verifiedClaims;
 
+  /// Whether this profile holds Divine Confirmation and verified links.
+  final bool isConfirmed;
+
   @override
-  List<Object?> get props => [profile, verifiedClaims];
+  List<Object?> get props => [profile, verifiedClaims, isConfirmed];
 }
 
 /// Successfully loaded profile state.
@@ -47,6 +54,7 @@ final class OtherProfileLoaded extends OtherProfileState {
     required this.profile,
     required this.isFresh,
     this.verifiedClaims = const [],
+    this.isConfirmed = false,
   });
 
   /// The loaded user profile.
@@ -63,14 +71,20 @@ final class OtherProfileLoaded extends OtherProfileState {
   /// removal.
   final List<IdentityClaim> verifiedClaims;
 
+  /// Whether this profile holds Divine Confirmation (standalone or Supporter)
+  /// backed by at least one verified external link.
+  final bool isConfirmed;
+
   /// Returns a copy of this state with the given fields replaced.
   OtherProfileLoaded copyWith({
     UserProfile? profile,
     List<IdentityClaim>? verifiedClaims,
+    bool? isConfirmed,
   }) => OtherProfileLoaded(
     profile: profile ?? this.profile,
     isFresh: isFresh,
     verifiedClaims: verifiedClaims ?? this.verifiedClaims,
+    isConfirmed: isConfirmed ?? this.isConfirmed,
   );
 
   @override
@@ -80,6 +94,7 @@ final class OtherProfileLoaded extends OtherProfileState {
     profile,
     isFresh,
     verifiedClaims,
+    isConfirmed,
     profile.rawData[divineMonetizationLinksKey],
     profile.rawTags,
   ];

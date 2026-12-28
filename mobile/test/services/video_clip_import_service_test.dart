@@ -13,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as models;
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/repositories/published_clip_repository.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -905,7 +906,7 @@ void main() {
 
   group('defaultLibraryTitleFor', () {
     test('uses a timestamp fallback when metadata has no title text', () {
-      final title = VideoClipImportService.defaultLibraryTitleFor(
+      final title = PublishedClipRepository.defaultLibraryTitleFor(
         _video(title: '', content: '', textTrackContent: ''),
         fallbackTime: DateTime(2026, 6, 13, 15, 45),
       );
@@ -914,7 +915,7 @@ void main() {
     });
 
     test('normalizes whitespace and truncates long library titles', () {
-      final title = VideoClipImportService.defaultLibraryTitleFor(
+      final title = PublishedClipRepository.defaultLibraryTitleFor(
         _video(
           title: '  This title has     extra spaces and it keeps going past the eighty character limit for local clip names  ',
           content: 'fallback description',
@@ -934,7 +935,7 @@ void main() {
     // clip title was rendered. Truncation now counts grapheme clusters, so the
     // emoji is either kept whole or dropped whole.
     test('truncates long library titles without splitting an emoji', () {
-      final title = VideoClipImportService.defaultLibraryTitleFor(
+      final title = PublishedClipRepository.defaultLibraryTitleFor(
         _video(
           title: '${'a' * 76}\u{1F600} trailing text past the eighty limit',
           content: 'fallback description',
@@ -954,7 +955,7 @@ void main() {
     test('sanitizes a lone surrogate carried in a subtitle cue', () {
       final loneSurrogate = String.fromCharCode(0xD83D);
 
-      final title = VideoClipImportService.defaultLibraryTitleFor(
+      final title = PublishedClipRepository.defaultLibraryTitleFor(
         _video(
           title: '',
           content: '',
@@ -1292,10 +1293,35 @@ void main() {
       },
     );
 
+    test('never overwrites a previous import at the same path', () async {
+      final service = buildService();
+      final first = await service.importToLibrary(_video());
+      final saved = File(
+        (first as VideoClipImportSuccess).clip.requireVideo.file!.path,
+      );
+      final original = saved.readAsBytesSync();
+      sourceVideo.writeAsBytesSync([8, 9]);
+
+      // The test clock produces the same clip id on both calls.
+      final second = await service.importToLibrary(_video());
+
+      expect(
+        second,
+        isA<VideoClipImportFailure>().having(
+          (result) => result.reason,
+          'reason',
+          VideoClipImportFailureReason.copyFailed,
+        ),
+      );
+      verify(() => clipLibraryService.saveClip(any())).called(1);
+      expect(saved.readAsBytesSync(), original);
+    });
+
     test('returns saveFailed when the clip cannot be saved', () async {
       when(
         () => clipLibraryService.saveClip(any()),
       ).thenThrow(Exception('save failed'));
+      final keep = File('${docsDir.path}/existing.mp4')..writeAsBytesSync([9]);
       final service = buildService();
 
       final result = await service.importToLibrary(_video());
@@ -1309,6 +1335,30 @@ void main() {
         ),
       );
       verify(() => clipLibraryService.saveClip(any())).called(1);
+      expect(docsDir.listSync().map((file) => file.path), [keep.path]);
+      expect(sourceVideo.existsSync(), isTrue);
+    });
+
+    test('cleans up a partial copy when last-frame extraction fails', () async {
+      final service = buildService(
+        extractLastFrame: ({required videoPath, required videoDuration}) async {
+          throw const FileSystemException('last frame unavailable');
+        },
+      );
+
+      final result = await service.importToLibrary(_video());
+
+      expect(
+        result,
+        isA<VideoClipImportFailure>().having(
+          (result) => result.reason,
+          'reason',
+          VideoClipImportFailureReason.copyFailed,
+        ),
+      );
+      verifyNever(() => clipLibraryService.saveClip(any()));
+      expect(docsDir.listSync(), isEmpty);
+      expect(sourceVideo.existsSync(), isTrue);
     });
 
     test(

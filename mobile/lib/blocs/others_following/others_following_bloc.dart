@@ -15,8 +15,8 @@ part 'others_following_state.dart';
 /// BLoC for displaying another user's following list.
 ///
 /// Delegates fetching to [FollowRepository.watchOthersFollowingCached] which
-/// uses stale-while-revalidate: cached pubkeys are served immediately
-/// ([isRefreshing] = true) while a fresh fetch runs.
+/// uses stale-while-revalidate. Nonempty cached lists appear immediately.
+/// An empty cached list stays hidden until the stream finishes successfully.
 ///
 /// Filters out blocked users and hides the current user from the target's
 /// following list when the current user has blocked the target.
@@ -72,11 +72,9 @@ class OthersFollowingBloc
 
   /// Handle request to load another user's following list.
   ///
-  /// Delegates to [FollowRepository.watchOthersFollowingCached] for
-  /// stale-while-revalidate: cached pubkeys are served immediately
-  /// ([isRefreshing] = true) while the live fetch runs. A cache entry still
-  /// within its TTL ends the stream without a fetch, so [isRefreshing] is
-  /// cleared once the stream is done.
+  /// A cache entry within its TTL ends the stream without a live fetch.
+  /// Otherwise a failed refresh keeps a nonempty cached list visible and
+  /// reports failure if the only cached result was empty.
   Future<void> _onLoadRequested(
     OthersFollowingListLoadRequested event,
     Emitter<OthersFollowingState> emit,
@@ -85,6 +83,7 @@ class OthersFollowingBloc
         state.targetPubkey != event.targetPubkey) {
       emit(
         state.copyWith(
+          status: OthersFollowingStatus.initial,
           targetPubkey: event.targetPubkey,
           followingPubkeys: state.targetPubkey == event.targetPubkey
               ? state.followingPubkeys
@@ -100,10 +99,15 @@ class OthersFollowingBloc
           forceRefresh: event.forceRefresh,
         ),
         onData: (result) {
+          final pubkeys = result.data.pubkeys;
+          // Older builds could cache an unanswered lookup as an empty list.
+          final isUnconfirmed = result.isStale && pubkeys.isEmpty;
           return state.copyWith(
-            status: OthersFollowingStatus.success,
-            rawFollowingPubkeys: result.data.pubkeys,
-            followingPubkeys: _visiblePubkeys(result.data.pubkeys),
+            status: isUnconfirmed
+                ? state.status
+                : OthersFollowingStatus.success,
+            rawFollowingPubkeys: pubkeys,
+            followingPubkeys: _visiblePubkeys(pubkeys),
             isRefreshing: result.isStale,
           );
         },
@@ -124,7 +128,12 @@ class OthersFollowingBloc
         },
       );
       if (!emit.isDone && state.isRefreshing) {
-        emit(state.copyWith(isRefreshing: false));
+        emit(
+          state.copyWith(
+            status: OthersFollowingStatus.success,
+            isRefreshing: false,
+          ),
+        );
       }
     } catch (e, stackTrace) {
       Log.error(

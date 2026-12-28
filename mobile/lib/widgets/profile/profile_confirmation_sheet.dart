@@ -25,6 +25,8 @@ Future<bool> _defaultLauncher(Uri uri) =>
 Future<void> showProfileConfirmationSheet(
   BuildContext context, {
   required List<IdentityClaim> claims,
+  bool isOwnProfile = false,
+  VoidCallback? onGetConfirmation,
   ChipUrlLauncher launcher = _defaultLauncher,
 }) {
   return context.showVideoPausingVineBottomSheet<void>(
@@ -33,6 +35,7 @@ Future<void> showProfileConfirmationSheet(
       ProfileConfirmationSheetContent(
         claims: claims,
         launcher: launcher,
+        onGetConfirmation: isOwnProfile ? null : onGetConfirmation,
       ),
     ],
   );
@@ -43,6 +46,7 @@ class ProfileConfirmationSheetContent extends StatefulWidget {
   /// Creates [ProfileConfirmationSheetContent] for [claims].
   const ProfileConfirmationSheetContent({
     required this.claims,
+    this.onGetConfirmation,
     this.launcher = _defaultLauncher,
     super.key,
   });
@@ -53,6 +57,9 @@ class ProfileConfirmationSheetContent extends StatefulWidget {
 
   /// External URL launcher, injectable for tests.
   final ChipUrlLauncher launcher;
+
+  /// Opens the purchase screen when sign-in linking is available.
+  final VoidCallback? onGetConfirmation;
 
   @override
   State<ProfileConfirmationSheetContent> createState() =>
@@ -187,6 +194,17 @@ class _ProfileConfirmationSheetContentState
             ),
           ),
           const SizedBox(height: 20),
+          if (widget.onGetConfirmation case final onGetConfirmation?) ...[
+            DivineButton(
+              label: l10n.verifyGetConfirmation,
+              expanded: true,
+              onPressed: () {
+                Navigator.of(context).pop();
+                onGetConfirmation();
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: DivineButton(

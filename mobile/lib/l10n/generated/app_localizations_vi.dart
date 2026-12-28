@@ -4309,6 +4309,19 @@ class AppLocalizationsVi extends AppLocalizations {
       'Get Divine app updates and news';
 
   @override
+  String get authSocialMarketingConsentTitle => 'Stay in the loop?';
+
+  @override
+  String get authSocialMarketingConsentBody =>
+      'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.';
+
+  @override
+  String get authSocialMarketingConsentOptIn => 'Yes, email me updates';
+
+  @override
+  String get authSocialMarketingConsentDecline => 'No thanks';
+
+  @override
   String get authContinueWithEmail => 'Tiếp tục bằng email';
 
   @override
@@ -15450,11 +15463,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get badgeAutoBlockTitle => 'Chặn người nhận huy hiệu sau này';
+  String get badgeAutoBlockTitle => 'Chặn người gắn huy hiệu sau này';
 
   @override
   String get badgeAutoBlockHelp =>
-      'Thiết bị này kiểm tra người mới nhận huy hiệu khi bạn quay lại. Danh sách chặn được đồng bộ giữa các thiết bị. Tắt tùy chọn này trong mục An toàn sẽ giữ nguyên các lượt chặn hiện có.';
+      'Thiết bị này kiểm tra người mới gắn huy hiệu khi bạn quay lại. Danh sách chặn được đồng bộ giữa các thiết bị. Tắt tùy chọn này trong mục An toàn sẽ giữ nguyên các lượt chặn hiện có.';
 
   @override
   String get badgeAutoBlockEnabled =>
@@ -16937,6 +16950,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Các gói sẽ tự động gia hạn với mức giá hiển thị cho đến khi bạn hủy. Bạn có thể hủy bất cứ lúc nào trong phần cài đặt gói đăng ký của Google Play, ít nhất 24 giờ trước kỳ gia hạn tiếp theo.';
 
   @override
+  String get supporterConfirmationUpgradeNoticeAppStore =>
+      'Gói Người ủng hộ đã bao gồm Divine Confirmation. Sau khi trở thành Người ủng hộ, hãy hủy gói Divine Confirmation riêng trong phần cài đặt của App Store để không bị tính phí cả hai gói.';
+
+  @override
+  String get supporterConfirmationUpgradeNoticeGooglePlay =>
+      'Gói Người ủng hộ đã bao gồm Divine Confirmation. Sau khi trở thành Người ủng hộ, hãy hủy gói Divine Confirmation riêng trong phần cài đặt của Google Play để không bị tính phí cả hai gói.';
+
+  @override
   String get supporterDismissError => 'Bỏ qua lỗi';
 
   @override
@@ -17196,13 +17217,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get verifyConfirmationHeroBody =>
-      'Divine Confirmation lets you link your accounts on other platforms by signing in to them.';
+      'Nhận dấu xác nhận trên hồ sơ để hiển thị các tài khoản bạn đã liên kết. Liên kết tài khoản bằng cách đăng nhập vào từng tài khoản.';
 
   @override
-  String get verifyConfirmationIncludedTitle => 'What\'s included';
+  String get verifyConfirmationIncludedTitle => 'Các tính năng đi kèm';
 
   @override
-  String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
+  String get verifyConfirmationIncludedCheckmark =>
+      'Dấu xác nhận trên hồ sơ của bạn';
+
+  @override
+  String get verifyConfirmationIncludedSignIn =>
+      'Liên kết tài khoản bằng cách đăng nhập';
 
   @override
   String get verifyConfirmationUnavailable =>
@@ -17260,7 +17286,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'One-tap linking is part of Divine Confirmation.';
 
   @override
-  String get verifyGetConfirmation => 'Get Divine Confirmation';
+  String get verifyGetConfirmation => 'Nhận Divine Confirmation';
 
   @override
   String get verifyProofAlwaysAvailable => 'Proof posts are always available';

@@ -96,7 +96,9 @@ MERGEABLE_CHECK="$REPO_ROOT/scripts/check_branch_mergeable.sh"
 if [ -f "$MERGEABLE_CHECK" ]; then
     if [ "${#PUSH_UPDATES[@]}" -eq 0 ]; then
         # Manual invocation has no baseline: preserve the strict HEAD check.
-        if [ "$CURRENT_BRANCH" != "main" ]; then
+        # Shorebird release-patch lines stay rooted at their release baseline
+        # and never merge or rebase main (.claude/rules/agent_workflow.md).
+        if [ "$CURRENT_BRANCH" != "main" ] && [[ "$CURRENT_BRANCH" != shorebird-patch/* ]]; then
             bash "$MERGEABLE_CHECK" "$BASE_BRANCH" || exit 1
         fi
     else
@@ -106,6 +108,9 @@ if [ -f "$MERGEABLE_CHECK" ]; then
             [[ "$local_sha" =~ ^0+$ ]] && continue
             [[ "$remote_ref" == refs/heads/* ]] || continue
             if [ "$local_ref" = refs/heads/main ] && [ "$remote_ref" = refs/heads/main ]; then continue; fi
+            # Shorebird release-patch lines stay rooted at their release baseline
+            # and never merge or rebase main (.claude/rules/agent_workflow.md).
+            [[ "$remote_ref" == refs/heads/shorebird-patch/* ]] && continue
             echo "Checking $remote_ref for merge conflicts with main..."
             # Zero/missing remote SHAs do not resolve: the script keeps conflicts
             # blocking when there is no usable baseline, including new branches.
