@@ -854,5 +854,229 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'cancels pending rapid-swipe settle timer when another swipe lands '
+      'during the settle window',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final link = _SharedLink(bandwidthBytesPerSec: 625000);
+        final videos = _makeVideos(6);
+        final cache = _SimMediaCache(
+          link: link,
+          videoSizeBytes: 1500000,
+          preCachedKeys: videos.map((v) => v.id).toSet(),
+        );
+        final players = _SimNativePlayers(
+          tester: tester,
+          link: link,
+          videoSizeBytes: 1500000,
+          initialBufferBytes: 155000,
+        )..install();
+        final key = GlobalKey<InfiniteVideoFeedState>();
+
+        Future<void> advanceMs(int totalMs) async {
+          const step = 25;
+          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
+            link.tick(step);
+            players.tick(step);
+            await tester.pump(const Duration(milliseconds: step));
+          }
+        }
+
+        try {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: MediaQuery(
+                data: const MediaQueryData(),
+                child: InfiniteVideoFeed(
+                  key: key,
+                  videos: videos,
+                  cache: cache,
+                  prefetchCount: 4,
+                ),
+              ),
+            ),
+          );
+
+          await advanceMs(200);
+          // Build a rapid-swipe streak >= 2, then swipe again within < 180ms
+          // while the rapid-swipe settle timer is actively armed.
+          key.currentState!.debugActivatePage(1);
+          await advanceMs(100);
+          key.currentState!.debugActivatePage(2);
+          await advanceMs(50);
+          key.currentState!.debugActivatePage(3);
+          await advanceMs(50);
+          key.currentState!.debugActivatePage(4);
+          await advanceMs(300);
+
+          expect(key.currentState!.currentIndex, equals(4));
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(players.disposeCount, equals(players.createCount));
+        } finally {
+          await players.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'promotes an off-screen prefetch coalesce wait on early swipe and '
+      'completes pending promotions on deactivation',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final link = _SharedLink(bandwidthBytesPerSec: 625000);
+        final videos = _makeVideos(8);
+        final cache = _SimMediaCache(link: link, videoSizeBytes: 1500000);
+        final players = _SimNativePlayers(
+          tester: tester,
+          link: link,
+          videoSizeBytes: 1500000,
+          initialBufferBytes: 155000,
+        )..install();
+        final key = GlobalKey<InfiniteVideoFeedState>();
+
+        Future<void> advanceMs(int totalMs) async {
+          const step = 25;
+          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
+            link.tick(step);
+            players.tick(step);
+            await tester.pump(const Duration(milliseconds: step));
+          }
+        }
+
+        Widget buildFeed({
+          required List<VideoEvent> list,
+          bool isActive = true,
+        }) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(),
+            child: InfiniteVideoFeed(
+              key: key,
+              videos: list,
+              cache: cache,
+              prefetchCount: 4,
+              isActive: isActive,
+              releaseNeighboursWhenInactive: true,
+            ),
+          ),
+        );
+
+        try {
+          await tester.pumpWidget(buildFeed(list: videos));
+          // Dwell long enough for index 0 and 1 to finish preparing and for
+          // DiskPrefetcher to be actively downloading index 2 (>384 KB).
+          await advanceMs(2600);
+          // Swipe to 1 (normal dwell -> streak == 0): index 2 enters prefetch
+          // coalescing wait because DiskPrefetcher is mid-download of vid_2.
+          key.currentState!.debugActivatePage(1);
+          await advanceMs(100);
+          // Swipe onto 2 while index 2 is waiting to coalesce -> hits
+          // _promotePrefetchWait(2) immediately.
+          key.currentState!.debugActivatePage(2);
+          await advanceMs(2800);
+
+          // Now index 2 is playing, index 3 is preloaded, and DiskPrefetcher
+          // is downloading index 4. Replace tail starting at index 4 so
+          // didUpdateWidget cancels the stale active prefetch at >=
+          // commonPrefix.
+          final replacedTail = [
+            ...videos.sublist(0, 4),
+            ..._makeVideos(4).map(
+              (v) => v.copyWith(
+                id: 'tail_${v.id}',
+                videoUrl: 'https://media.divine.video/tail_${v.id}.mp4',
+              ),
+            ),
+          ];
+          await tester.pumpWidget(buildFeed(list: replacedTail));
+          // Advance ~1.2s so index 4 ('tail_vid_0') is actively mid-download
+          // in DiskPrefetcher (~750 KB of 1.5 MB) when we swipe to index 3.
+          await advanceMs(1200);
+
+          // Swipe to index 3 and deactivate the feed cleanly.
+          key.currentState!.debugActivatePage(3);
+          await tester.pump();
+          await tester.pumpWidget(
+            buildFeed(list: replacedTail, isActive: false),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(key.currentState!.debugRecycledControllerCount, equals(0));
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(players.disposeCount, equals(players.createCount));
+        } finally {
+          await players.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'completes pending prefetch coalesce waits when feed becomes inactive',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final link = _SharedLink(bandwidthBytesPerSec: 625000);
+        final videos = _makeVideos(6);
+        final cache = _SimMediaCache(link: link, videoSizeBytes: 1500000);
+        final players = _SimNativePlayers(
+          tester: tester,
+          link: link,
+          videoSizeBytes: 1500000,
+          initialBufferBytes: 155000,
+        )..install();
+        final key = GlobalKey<InfiniteVideoFeedState>();
+
+        Future<void> advanceMs(int totalMs) async {
+          const step = 25;
+          for (var elapsed = 0; elapsed < totalMs; elapsed += step) {
+            link.tick(step);
+            players.tick(step);
+            await tester.pump(const Duration(milliseconds: step));
+          }
+        }
+
+        Widget buildFeed({required bool isActive}) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(),
+            child: InfiniteVideoFeed(
+              key: key,
+              videos: videos,
+              cache: cache,
+              prefetchCount: 4,
+              isActive: isActive,
+              releaseNeighboursWhenInactive: true,
+            ),
+          ),
+        );
+
+        try {
+          await tester.pumpWidget(buildFeed(isActive: true));
+          // Wait until index 2 is mid-download in DiskPrefetcher (>384 KB).
+          await advanceMs(2600);
+          // Swipe to index 1 so index 2 registers in
+          // _prefetchCoalescePromotions.
+          key.currentState!.debugActivatePage(1);
+          await tester.pump();
+          // Deactivate while index 2 is still awaiting coalesce completion.
+          await tester.pumpWidget(buildFeed(isActive: false));
+          await tester.pump(const Duration(milliseconds: 50));
+
+          expect(key.currentState!.debugRecycledControllerCount, equals(0));
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(players.disposeCount, equals(players.createCount));
+        } finally {
+          await players.dispose();
+        }
+      },
+    );
   });
 }

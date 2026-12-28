@@ -99,6 +99,7 @@ class _NativePlayerHarness {
   final WidgetTester tester;
   final Map<int, List<String>> callsByPlayer = <int, List<String>>{};
   final Set<int> _installedPlayerIds = <int>{};
+  int? lastPlayedPlayerId;
 
   /// A Mac-hosted player shows no frame before its first `play`.
   bool _firstFrameRendered = true;
@@ -112,6 +113,7 @@ class _NativePlayerHarness {
   }) {
     DivineVideoPlayerController.resetIdCounterForTesting();
     _firstFrameRendered = !requiresExplicitPlayback;
+    lastPlayedPlayerId = null;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       _globalChannel,
       (call) async => call.method == 'create'
@@ -130,6 +132,7 @@ class _NativePlayerHarness {
         (call) async {
           (callsByPlayer[playerId] ??= <String>[]).add(call.method);
           if (call.method == 'play') {
+            lastPlayedPlayerId = playerId;
             _firstFrameRendered = true;
             _report(eventChannelName, 'playing');
           }
@@ -682,7 +685,7 @@ void main() {
           );
 
           for (var episode = 0; episode < 12; episode++) {
-            await finishPlays(tester, episode, 1);
+            await finishPlays(tester, harness.lastPlayedPlayerId!, 1);
             expect(feed.currentIndex, equals(episode + 1));
           }
 

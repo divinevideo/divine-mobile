@@ -86,6 +86,13 @@ void main() {
         expect(fakeWeb.stopCalls, equals(1));
       });
 
+      test('prepareForReuse delegates to web backend stop', () async {
+        await controller.prepareForReuse();
+
+        expect(fakeWeb.stopCalls, equals(1));
+        expect(controller.state.status, equals(PlaybackStatus.idle));
+      });
+
       test('seekTo delegates to web backend', () async {
         await controller.seekTo(const Duration(seconds: 5));
 

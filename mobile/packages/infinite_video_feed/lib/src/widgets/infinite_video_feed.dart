@@ -2165,8 +2165,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         recycled = candidate;
         break;
       }
+      // coverage:ignore-start
+      // Defensive cleanup if a pooled controller was disposed externally
+      // while parked in the pool.
       unawaited(_pendingReuseResets.remove(candidate));
       unawaited(candidate.dispose());
+      // coverage:ignore-end
     }
     final reusedFromPool = recycled != null;
 

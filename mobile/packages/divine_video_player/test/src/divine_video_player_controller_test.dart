@@ -620,9 +620,11 @@ void main() {
             fakeLinuxBackend;
 
         await controller.initialize();
+        await controller.prepareForReuse();
 
         expect(controller.usesLinuxBackend, isTrue);
         expect(fakeLinuxBackend.initializeCalls, 1);
+        expect(fakeLinuxBackend.stopCalls, 1);
       });
 
       test(
@@ -2002,6 +2004,7 @@ class _ControllerFakeLinuxBackend implements LinuxVideoPlayerBackend {
   double? lastAudioTrackVolume;
   double? lastVolume;
   int playCalls = 0;
+  int stopCalls = 0;
   Duration? lastSeekPosition;
   late void Function(DivineVideoPlayerState state) _onStateChanged;
 
@@ -2078,5 +2081,7 @@ class _ControllerFakeLinuxBackend implements LinuxVideoPlayerBackend {
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    stopCalls++;
+  }
 }
