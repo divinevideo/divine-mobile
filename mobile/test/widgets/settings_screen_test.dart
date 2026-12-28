@@ -167,6 +167,7 @@ void main() {
       List<KnownAccount> knownAccounts = const [],
       _MockBackgroundPublishBloc? publishBloc,
       bool developerMode = false,
+      bool? blueskyPublishing,
       CrosspostingAvailability sharing = CrosspostingAvailability.unavailable,
       AccountEnforcementKind? enforcement,
       Widget? child,
@@ -215,6 +216,10 @@ void main() {
           ),
           if (developerMode)
             isDeveloperModeEnabledProvider.overrideWithValue(true),
+          if (blueskyPublishing != null)
+            isFeatureEnabledProvider(
+              FeatureFlag.blueskyPublishing,
+            ).overrideWithValue(blueskyPublishing),
           if (enforcement != null)
             accountEnforcementStatusProvider.overrideWith(
               (ref) async => AccountEnforcementStatus(kind: enforcement),
@@ -1084,10 +1089,39 @@ void main() {
       await tester.pump();
     });
 
+    testWidgets('shows Bluesky Publishing in Create & share by default', (
+      tester,
+    ) async {
+      when(() => mockAuthService.isRegistered).thenReturn(false);
+      when(() => mockAuthService.userRelays).thenReturn([]);
+
+      await tester.pumpWidget(
+        buildSubject(child: const CreatingSettingsScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await scrollUntilTappable(
+        tester,
+        find.text(l10n.settingsBlueskyPublishing),
+        200,
+        scrollable: scrollable,
+      );
+      expect(find.text(l10n.settingsBlueskyPublishing), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+
     testWidgets('hides Bluesky Publishing tile when feature flag is off', (
       tester,
     ) async {
-      await tester.pumpWidget(buildSubject());
+      await tester.pumpWidget(buildSubject(blueskyPublishing: false));
       await tester.pumpAndSettle();
 
       expect(find.text('Bluesky Publishing'), findsNothing);

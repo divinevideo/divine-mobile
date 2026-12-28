@@ -85,7 +85,10 @@ bool getDefault(FeatureFlag flag) {
     case FeatureFlag.debugTools:
       return const bool.fromEnvironment('FF_DEBUG_TOOLS');
     case FeatureFlag.blueskyPublishing:
-      return const bool.fromEnvironment('FF_BLUESKY_PUBLISHING');
+      return const bool.fromEnvironment(
+        'FF_BLUESKY_PUBLISHING',
+        defaultValue: true,
+      );
     // ... other flags
   }
 }
@@ -114,7 +117,7 @@ The service gracefully handles storage errors:
 
 ## Testing
 
-The widget tests use the Bluesky flag to exercise both enabled and disabled states. The service tests cover reading and writing saved overrides. [Widget tests](../../../test/widgets/feature_flag_widget_test.dart) · [Service tests](../../../test/services/feature_flag_service_test.dart)
+The widget tests exercise both enabled and disabled states. The service tests cover reading and writing saved overrides. [Widget tests](../../../test/widgets/feature_flag_widget_test.dart) · [Service tests](../../../test/services/feature_flag_service_test.dart)
 
 ## Best Practices
 

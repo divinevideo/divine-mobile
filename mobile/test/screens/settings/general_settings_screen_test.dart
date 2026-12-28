@@ -106,7 +106,16 @@ void main() {
       (tester) async {
         final labels = l10n();
 
-        await tester.pumpWidget(wrap(const GeneralSettingsScreen()));
+        await tester.pumpWidget(
+          wrap(
+            const GeneralSettingsScreen(),
+            overrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.blueskyPublishing,
+              ).overrideWithValue(false),
+            ],
+          ),
+        );
         await tester.pumpAndSettle();
 
         expect(
@@ -154,20 +163,11 @@ void main() {
     );
 
     testWidgets(
-      'shows Connected accounts when Bluesky publishing is enabled',
+      'shows Connected accounts with Bluesky publishing by default',
       (tester) async {
         final labels = l10n();
 
-        await tester.pumpWidget(
-          wrap(
-            const GeneralSettingsScreen(),
-            overrides: [
-              isFeatureEnabledProvider(
-                FeatureFlag.blueskyPublishing,
-              ).overrideWithValue(true),
-            ],
-          ),
-        );
+        await tester.pumpWidget(wrap(const GeneralSettingsScreen()));
         await tester.pumpAndSettle();
 
         expect(

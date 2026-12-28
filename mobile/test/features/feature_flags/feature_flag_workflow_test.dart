@@ -92,18 +92,18 @@ void main() {
 
       // Verify settings screen loaded
       expect(find.text('Feature Flags'), findsOneWidget);
-      expect(find.text('Bluesky Publishing'), findsOneWidget);
+      expect(find.text('Account Switching'), findsOneWidget);
 
       // Enable the feature flag
       // Update mock to return true when getBool is called after toggle
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       final flagSwitch = find.descendant(
         of: find.ancestor(
-          of: find.text('Bluesky Publishing'),
+          of: find.text('Account Switching'),
           matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
@@ -112,7 +112,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify persistence call was made
-      verify(() => mockPrefs.setBool('ff_blueskyPublishing', true)).called(1);
+      verify(() => mockPrefs.setBool('ff_accountSwitching', true)).called(1);
 
       // Navigate back to home
       await tester.tap(find.byType(DivineAppBarIconButton).first);
@@ -125,9 +125,9 @@ void main() {
 
     testWidgets('should handle multiple flags independently', (tester) async {
       // Set up mixed initial state
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -145,7 +145,7 @@ void main() {
               body: Column(
                 children: [
                   const FeatureFlagWidget(
-                    flag: FeatureFlag.blueskyPublishing,
+                    flag: FeatureFlag.accountSwitching,
                     disabled: Text('Standard Camera'),
                     child: Text('Enhanced Camera'),
                   ),
@@ -193,7 +193,7 @@ void main() {
       );
 
       // Verify the feature flag list items are present
-      expect(find.text('Bluesky Publishing'), findsOneWidget);
+      expect(find.text('Account Switching'), findsOneWidget);
     });
 
     testWidgets('should persist flag changes across app restarts', (
@@ -224,15 +224,15 @@ void main() {
       await service1.initialize();
       await tester.pumpAndSettle();
 
-      // Change a flag - find the blueskyPublishing switch specifically
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      // Change a flag - find the accountSwitching switch specifically
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       final flagSwitch = find.descendant(
         of: find.ancestor(
-          of: find.text('Bluesky Publishing'),
+          of: find.text('Account Switching'),
           matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
@@ -241,12 +241,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify persistence call
-      verify(() => mockPrefs.setBool('ff_blueskyPublishing', true)).called(1);
+      verify(() => mockPrefs.setBool('ff_accountSwitching', true)).called(1);
 
       // Simulate app restart by setting up persistence response
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       // Create new app instance (simulating restart)
@@ -281,9 +281,9 @@ void main() {
 
     testWidgets('should handle flag reset functionality', (tester) async {
       // Set up flags with user overrides
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -301,7 +301,7 @@ void main() {
               body: Column(
                 children: [
                   FeatureFlagWidget(
-                    flag: FeatureFlag.blueskyPublishing,
+                    flag: FeatureFlag.accountSwitching,
                     disabled: Text('Standard Camera'),
                     child: Text('Enhanced Camera'),
                   ),
@@ -357,9 +357,9 @@ void main() {
 
     testWidgets('renders a stored override as the row state', (tester) async {
       // Set up one flag with user override; every other flag keeps its default.
-      when(() => mockPrefs.getBool('ff_blueskyPublishing')).thenReturn(true);
+      when(() => mockPrefs.getBool('ff_accountSwitching')).thenReturn(true);
       when(
-        () => mockPrefs.containsKey('ff_blueskyPublishing'),
+        () => mockPrefs.containsKey('ff_accountSwitching'),
       ).thenReturn(true);
 
       await tester.pumpWidget(
@@ -389,7 +389,7 @@ void main() {
       // The row's own switch is the override indicator — a flag forced on
       // reads on, and every flag left at its default reads off.
       final overriddenRow = find.ancestor(
-        of: find.text(FeatureFlag.blueskyPublishing.displayName),
+        of: find.text(FeatureFlag.accountSwitching.displayName),
         matching: find.byType(DivineListItem),
       );
       final overriddenSwitch = tester.widget<DivineSwitch>(
@@ -397,7 +397,7 @@ void main() {
       );
       expect(overriddenSwitch.value, isTrue);
 
-      // integratedApps shares blueskyPublishing's false build default but has
+      // integratedApps shares accountSwitching's false build default but has
       // no stored override, so it stays off.
       final defaultedRow = find.ancestor(
         of: find.text(FeatureFlag.integratedApps.displayName),
@@ -423,7 +423,7 @@ void main() {
               body: Column(
                 children: [
                   const FeatureFlagWidget(
-                    flag: FeatureFlag.blueskyPublishing,
+                    flag: FeatureFlag.accountSwitching,
                     disabled: Text('Standard Camera'),
                     child: Text('Enhanced Camera'),
                   ),
@@ -480,7 +480,7 @@ void main() {
       // Try to toggle a flag - should not crash the app but should update UI
       final flagSwitch = find.descendant(
         of: find.ancestor(
-          of: find.text('Bluesky Publishing'),
+          of: find.text('Account Switching'),
           matching: find.byType(DivineListItem),
         ),
         matching: find.byType(Switch),
@@ -514,7 +514,7 @@ class TestHomeScreen extends ConsumerWidget {
       body: Column(
         children: [
           const FeatureFlagWidget(
-            flag: FeatureFlag.blueskyPublishing,
+            flag: FeatureFlag.accountSwitching,
             disabled: Text('Standard Camera UI'),
             child: Text('Enhanced Camera UI'),
           ),
@@ -536,7 +536,7 @@ class TestContentScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return const Scaffold(
       body: FeatureFlagWidget(
-        flag: FeatureFlag.blueskyPublishing,
+        flag: FeatureFlag.accountSwitching,
         disabled: Text('Standard Camera'),
         child: Text('New Camera Feature Enabled'),
       ),

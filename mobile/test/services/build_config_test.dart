@@ -22,7 +22,25 @@ void main() {
 
       // When the env vars are not set, these flags default to false
       expect(config.getDefault(FeatureFlag.accountSwitching), isFalse);
-      expect(config.getDefault(FeatureFlag.blueskyPublishing), isFalse);
+    });
+
+    test('blueskyPublishing defaults on with a build-time off switch', () {
+      const config = BuildConfiguration();
+
+      expect(
+        config.getDefault(FeatureFlag.blueskyPublishing),
+        equals(
+          const bool.fromEnvironment(
+            'FF_BLUESKY_PUBLISHING',
+            defaultValue: true,
+          ),
+        ),
+      );
+      expect(config.getDefault(FeatureFlag.blueskyPublishing), isTrue);
+      expect(
+        config.getEnvironmentKey(FeatureFlag.blueskyPublishing),
+        equals('FF_BLUESKY_PUBLISHING'),
+      );
     });
 
     test('keeps debug tools off unless the build turns them on', () {
