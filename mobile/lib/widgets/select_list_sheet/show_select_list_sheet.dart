@@ -25,10 +25,12 @@ import 'package:unified_logger/unified_logger.dart';
 /// The picks are written when the check is tapped, so one visit can put the
 /// video in several lists and take it out of others. Completes once the
 /// sheet has closed. Reports on the screen underneath, and does not open,
-/// when the lists cannot be loaded.
+/// when the lists cannot be loaded. Supply [onRetry] to reopen through
+/// the caller's busy guard when the viewer retries a failed load.
 Future<void> showSelectListSheet(
   BuildContext context, {
   required VideoEvent video,
+  Future<void> Function()? onRetry,
 }) async {
   final l10n = context.l10n;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -64,7 +66,7 @@ Future<void> showSelectListSheet(
             messenger.hideCurrentSnackBar();
             container.invalidate(curatedListsStateProvider);
             runDetached(
-              showSelectListSheet(context, video: video),
+              onRetry?.call() ?? showSelectListSheet(context, video: video),
               'retry loading list picker',
               logName: 'SelectListSheet',
               category: LogCategory.ui,
