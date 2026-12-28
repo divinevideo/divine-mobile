@@ -2,13 +2,22 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Each server below is asked only for the groups it hosts. Gradle stops
+        // at the first server error, and Flutter's own repository comes later,
+        // so without the filters an outage here also breaks builds that need
+        // nothing from these servers.
         // Guardian Project Maven repo for ProofMode library
         maven {
             url = uri("https://raw.githubusercontent.com/guardianproject/gpmaven/master")
+            content { includeGroup("org.witness") }
         }
         // Zendesk Maven repo for Support SDK
         maven {
             url = uri("https://zendesk.jfrog.io/zendesk/repo")
+            content {
+                includeGroup("com.zendesk")
+                includeGroup("com.zendesk.belvedere2")
+            }
         }
     }
 }
