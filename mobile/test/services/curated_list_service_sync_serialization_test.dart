@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -1383,6 +1384,169 @@ void main() {
           expect(h.service.getListById(h.scoped('shared_dtag')), isNull);
           expect(h.service.wasListDeleted(h.scoped('shared_dtag')), isTrue);
         },
+      );
+
+      test(
+        'adopts NIP-01 equal-second tiebreak winner when draftless createList publish is superseded',
+        () => withClock(Clock.fixed(DateTime.utc(2026, 6, 1, 12, 0, 10)), () async {
+          final h = await _createHarness();
+          Future<void>? competingSync;
+          Event? tieWinner;
+          String? createdListId;
+          String? tieWinnerName;
+
+          when(() => h.client.publishEventAwaitOk(any())).thenAnswer((
+            invocation,
+          ) async {
+            final event = invocation.positionalArguments.single as Event;
+            h.publishedEvents.add(event);
+            createdListId = event.dTagValue;
+            // Construct a competing signed event at the exact same second with
+            // a lexicographically smaller event ID (NIP-01 tiebreak winner).
+            for (var nonce = 0; nonce < 4096; nonce++) {
+              final candidateName = 'Tie Winner $nonce';
+              final candidate = await _signedPublicListEvent(
+                h.signer,
+                owner: h.owner,
+                id: createdListId!,
+                name: candidateName,
+                videos: const [_videoRemote],
+                createdAt: event.createdAt,
+              );
+              if (candidate.id.compareTo(event.id) < 0) {
+                tieWinner = candidate;
+                tieWinnerName = candidateName;
+                break;
+              }
+            }
+            expect(tieWinner, isNotNull);
+
+            when(
+              () => h.client.subscribe(
+                any(),
+                closeOnEose: true,
+                onEose: any(named: 'onEose'),
+              ),
+            ).thenAnswer(
+              (subInvocation) =>
+                  completedOwnedListSnapshot(subInvocation, [tieWinner!]),
+            );
+            competingSync = h.service.fetchUserListsFromRelays(force: true);
+            await pumpEventQueue();
+            return acceptedOutcome(event);
+          });
+
+          final created = await h.service.createList(
+            name: 'Local Created List',
+          );
+          expect(created, isNotNull);
+          expect(competingSync, isNotNull);
+          await competingSync;
+
+          final saved = h.service.getListById(h.scoped(createdListId!))!;
+          expect(saved.nostrEventId, tieWinner!.id);
+          expect(saved.name, tieWinnerName);
+          expect(saved.videoEventIds, [_videoRemote]);
+          expect(saved.pendingRepublish, isFalse);
+          expect(saved.hasRelayConflict, isFalse);
+          expect(h.publishedEvents, hasLength(1));
+        }),
+      );
+
+      test(
+        'adopts NIP-01 equal-second tiebreak winner when draftless pendingRepublish row is superseded',
+        () => withClock(
+          Clock.fixed(DateTime.utc(2026, 6, 1, 12, 0, 10)),
+          () async {
+            final ts = DateTime.fromMillisecondsSinceEpoch(1700000010 * 1000);
+            final h = await _createHarness();
+            final olderEvent = await _signedPublicListEvent(
+              h.signer,
+              owner: h.owner,
+              id: 'legacy_pending',
+              name: 'Older Legacy',
+              videos: const [_videoA],
+              createdAt: 1700000010,
+            );
+            final legacyRow = CuratedList(
+              id: 'legacy_pending',
+              name: 'Pending Legacy Edit',
+              pubkey: h.owner,
+              videoEventIds: const [_videoA, _videoB],
+              createdAt: ts,
+              updatedAt: ts,
+              nostrEventId: olderEvent.id,
+              pendingRepublish: true,
+            );
+            await h.prefs.setString(
+              CuratedListService.listsStorageKey,
+              jsonEncode([legacyRow.toJson()]),
+            );
+            h.service.dispose();
+            final service = CuratedListService(
+              nostrService: h.client,
+              authService: h.auth,
+              prefs: h.prefs,
+            );
+            addTearDown(service.dispose);
+
+            Future<void>? competingSync;
+            Event? tieWinner;
+            String? tieWinnerName;
+
+            when(() => h.client.publishEventAwaitOk(any())).thenAnswer((
+              invocation,
+            ) async {
+              final event = invocation.positionalArguments.single as Event;
+              h.publishedEvents.add(event);
+              for (var nonce = 0; nonce < 4096; nonce++) {
+                final candidateName = 'Legacy Tie Winner $nonce';
+                final candidate = await _signedPublicListEvent(
+                  h.signer,
+                  owner: h.owner,
+                  id: 'legacy_pending',
+                  name: candidateName,
+                  videos: const [_videoRemote],
+                  createdAt: event.createdAt,
+                );
+                if (candidate.id.compareTo(event.id) < 0) {
+                  tieWinner = candidate;
+                  tieWinnerName = candidateName;
+                  break;
+                }
+              }
+              expect(tieWinner, isNotNull);
+
+              when(
+                () => h.client.subscribe(
+                  any(),
+                  closeOnEose: true,
+                  onEose: any(named: 'onEose'),
+                ),
+              ).thenAnswer(
+                (subInvocation) =>
+                    completedOwnedListSnapshot(subInvocation, [tieWinner!]),
+              );
+              competingSync = service.fetchUserListsFromRelays(force: true);
+              await pumpEventQueue();
+              return acceptedOutcome(event);
+            });
+
+            expect(
+              await service.retryListSync(h.scoped('legacy_pending')),
+              isFalse,
+            );
+            expect(competingSync, isNotNull);
+            await competingSync;
+
+            final saved = service.getListById(h.scoped('legacy_pending'))!;
+            expect(saved.nostrEventId, tieWinner!.id);
+            expect(saved.name, tieWinnerName);
+            expect(saved.videoEventIds, [_videoRemote]);
+            expect(saved.pendingRepublish, isFalse);
+            expect(saved.hasRelayConflict, isFalse);
+          },
+        ),
       );
     },
   );

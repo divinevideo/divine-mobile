@@ -576,6 +576,38 @@ extension _CuratedListRelaySync on CuratedListService {
       return true;
     }
     if (existing != null &&
+        supersededByIncoming &&
+        (existing.pendingRepublish ||
+            existing.nostrEventId == superseded.acceptedEventId) &&
+        existing.unresolvedDescription == null &&
+        existing.nostrEventId != event.id) {
+      if (!_relayEvidence.decoded(event, unsealedItemTags)) return false;
+      if (decoded.id == CuratedListService.defaultListId &&
+          !_defaultAuthority.hasReadableRevision(event)) {
+        return false;
+      }
+      consumeSupersededIfMatched();
+      _publishClock.observe(decoded);
+      if (decoded.id == CuratedListService.defaultListId &&
+          _cacheStore.wasDefaultListDeleted()) {
+        return true;
+      }
+      final plaintextIds = <String>{
+        ...existing.pendingPlaintextEventIds,
+        if (existing.isPublic &&
+            !decoded.isPublic &&
+            existing.nostrEventId != null)
+          existing.nostrEventId!,
+      };
+      _restoreList(
+        decoded.copyWith(
+          createdAt: existing.createdAt,
+          pendingPlaintextEventIds: plaintextIds.toList(growable: false),
+        ),
+      );
+      return true;
+    }
+    if (existing != null &&
         CuratedListRelayMerger.hasConflictingPendingRevision(
           existing,
           decoded,
