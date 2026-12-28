@@ -143,12 +143,25 @@ void main() {
     PostLiveActivityRepository? liveActivity,
     bool Function(DivineVideoDraft)? scheduled,
     String? Function()? owner,
+    void Function(PublishResult result)? onRetrySettled,
+    PublishResult retryResult = _failure,
   }) => BackgroundPublishBloc(
-    videoPublishServiceFactory: factory,
+    videoPublishServiceFactory:
+        ({required OnProgressChanged onProgress}) async {
+          final service = _MockVideoPublishService();
+          when(
+            () => service.publishVideo(
+              draft: any(named: 'draft'),
+              seriesControl: any(named: 'seriesControl'),
+            ),
+          ).thenAnswer((_) async => retryResult);
+          return service;
+        },
     draftStorageService: storage,
     liveActivity: liveActivity ?? repo,
     currentOwnerPubkey: owner ?? () => _owner,
     isScheduledDraft: scheduled ?? (_) => false,
+    onRetrySettled: onRetrySettled,
   );
 
   Future<void> settle() => pumpEventQueue(times: 50);
@@ -471,5 +484,89 @@ void main() {
       expect(repo.starts, isEmpty);
       expect(bloc.state.recentlyPublished, hasLength(1));
     });
+
+    test(
+      'a retry succeeding with a warning notifies onRetrySettled once, '
+      'starts one activity for the current owner, and marks it live',
+      () async {
+        final retrySuccess = PublishSuccess(
+          stableId: 'ignored',
+          eventId: 'ignored',
+          signedEventBody: _signedBody(),
+          audioReuseDegraded: true,
+        );
+        final settled = <PublishResult>[];
+        final bloc = build(
+          onRetrySettled: settled.add,
+          retryResult: retrySuccess,
+        );
+        addTearDown(bloc.close);
+        final draft = _draft('d-retry');
+
+        // Initial failed publish ends its activity and does not invoke
+        // onRetrySettled (only retries notify it).
+        bloc.add(
+          BackgroundPublishRequested(
+            draft: draft,
+            publishmentProcess: Future.value(_failure),
+          ),
+        );
+        await settle();
+        expect(settled, isEmpty);
+        expect(repo.starts, hasLength(1));
+        expect(repo.calls, contains('end d-retry'));
+        repo.starts.clear();
+        repo.lives.clear();
+        repo.calls.clear();
+
+        bloc.add(BackgroundPublishRetryRequested(draftId: 'd-retry'));
+        await settle();
+
+        expect(settled, [same(retrySuccess)]);
+        expect(repo.starts, hasLength(1));
+        expect(repo.starts.single.key, equals('d-retry'));
+        expect(repo.starts.single.owner, equals(_owner));
+        expect(repo.lives, hasLength(1));
+        expect(repo.lives.single.coordinate, equals('34236:$_owner:dtag'));
+        expect(repo.lives.single.eventId, equals(_eventId));
+      },
+    );
+
+    test(
+      'a retry of a scheduled draft with a warning notifies onRetrySettled '
+      'once and starts no activity',
+      () async {
+        final retryResult = PublishScheduled(
+          eventId: _eventId,
+          publishAt: DateTime.utc(2026, 12),
+          submitted: true,
+          audioReuseDegraded: true,
+        );
+        final settled = <PublishResult>[];
+        final bloc = build(
+          scheduled: (_) => true,
+          onRetrySettled: settled.add,
+          retryResult: retryResult,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(
+          BackgroundPublishRequested(
+            draft: _draft('d-sched'),
+            publishmentProcess: Future.value(_failure),
+          ),
+        );
+        await settle();
+        expect(repo.starts, isEmpty);
+        expect(settled, isEmpty);
+
+        bloc.add(BackgroundPublishRetryRequested(draftId: 'd-sched'));
+        await settle();
+
+        expect(settled, [same(retryResult)]);
+        expect(repo.starts, isEmpty);
+        expect(repo.lives, isEmpty);
+      },
+    );
   });
 }
