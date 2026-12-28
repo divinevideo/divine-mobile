@@ -18,9 +18,8 @@ typedef PrefetchUrlsResolver = List<String> Function(VideoEvent video);
 /// Sequentially prefetches videos to disk via a [MediaCacheManager],
 /// nearest first, with at most one active HTTP download at a time.
 ///
-/// Each call to [run] cancels any in-flight cycle and starts a new one
-/// scoped to the requested range. Cycles bump an internal generation so
-/// late-arriving completions can detect they are stale and exit early.
+/// [run] extends an overlapping cycle or starts a new one. A generation
+/// prevents late completions from clearing the replacement download.
 class DiskPrefetcher {
   /// Creates a prefetcher backed by [cache]. [log] receives diagnostic
   /// messages for the active cycle. [stallTimeout] is the maximum time a
@@ -114,9 +113,8 @@ class DiskPrefetcher {
   /// Starts a new prefetch cycle covering `[startIndex..endIndex]`
   /// (inclusive). Indices outside `[0, videos.length)` are silently ignored.
   ///
-  /// If there is already an active download whose index falls within
-  /// `[startIndex..endIndex]`, the cycle is kept alive and the new call
-  /// returns immediately instead of cancelling the in-flight download.
+  /// An active download in `[startIndex - 1..endIndex]` continues unless
+  /// its index is in [excludeIndices], which the cycle skips.
   ///
   /// Resolves each video's download URLs via [resolveUrls]. Skips entries
   /// that are already cached or that resolve to an empty URL list.
@@ -202,6 +200,9 @@ class DiskPrefetcher {
       await _downloadWithFallbacks(i, video.id, urls, generation);
     }
 
+    // The last download can finish after a new cycle has shortened the
+    // range, bypassing the generation check at the top of the loop.
+    if (_generation != generation) return;
     _log('Prefetch cycle #$generation finished');
     _active = null;
     _activeIndex = null;

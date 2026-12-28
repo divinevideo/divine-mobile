@@ -36,6 +36,40 @@ void main() {
 
   group(DiskPrefetcher, () {
     group('run', () {
+      test('a cancelled final download cannot clear its replacement', () async {
+        final first = _ProgressOperation();
+        final replacement = _ProgressOperation();
+        final videos = [
+          _makeVideo('a', url: 'https://example.com/a.mp4'),
+          _makeVideo('b', url: 'https://example.com/b.mp4'),
+        ];
+        when(() => cache.getCachedFileSync(any())).thenReturn(null);
+        when(
+          () => cache.cacheFileCancellable(any(), key: 'a'),
+        ).thenReturn(first);
+        when(
+          () => cache.cacheFileCancellable(any(), key: 'b'),
+        ).thenReturn(replacement);
+
+        Future<void> download(int index) => prefetcher.run(
+          startIndex: index,
+          endIndex: index,
+          videos: videos,
+          resolveUrls: (video) => [video.videoUrl!],
+        );
+
+        final oldCycle = download(1);
+        prefetcher.cancelCycle();
+        final newCycle = download(0);
+        await oldCycle;
+        first.reportProgress(400000);
+        expect(prefetcher.activeOperationFor('a'), same(first));
+        expect(prefetcher.activeDownloadedBytes, 400000);
+        prefetcher.cancelCycle();
+        expect(first.isCancelled, isTrue);
+        await newCycle;
+      });
+
       test('skips already-cached entries', () async {
         final mockFile = _MockFile();
         when(() => cache.getCachedFileSync('id1')).thenReturn(mockFile);
@@ -633,10 +667,7 @@ void main() {
       );
     });
 
-    group('dispose', () {
-      test('cancels active operation without throwing', () {
-        expect(() => prefetcher.dispose(), returnsNormally);
-      });
+    group('active downloads', () {
       test(
         'exposes activeIndex, activeVideoId, and activeOperationFor while '
         'downloading',
@@ -658,8 +689,6 @@ void main() {
             videos: videos,
             resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
           );
-          await Future<void>.delayed(Duration.zero);
-
           expect(prefetcher.activeIndex, equals(1));
           expect(prefetcher.activeVideoId, equals('v1'));
           expect(prefetcher.activeDownloadedBytes, equals(0));
@@ -692,11 +721,8 @@ void main() {
             videos: [_makeVideo('v0', url: 'https://example.com/0.mp4')],
             resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
           );
-          await Future<void>.delayed(Duration.zero);
-
           expect(prefetcher.activeDownloadedBytes, equals(0));
           operation.reportProgress(512 * 1024);
-          await Future<void>.delayed(Duration.zero);
           expect(prefetcher.activeDownloadedBytes, equals(512 * 1024));
 
           prefetcher.cancelActive();
@@ -736,7 +762,6 @@ void main() {
             videos: videos,
             resolveUrls: (v) => [if (v.videoUrl != null) v.videoUrl!],
           );
-          await Future<void>.delayed(Duration.zero);
           expect(prefetcher.activeIndex, equals(2));
 
           // Viewer moved forward: index 2 is now streaming directly in a live
@@ -768,6 +793,12 @@ void main() {
           ).called(1);
         },
       );
+    });
+
+    group('dispose', () {
+      test('cancels active operation without throwing', () {
+        expect(() => prefetcher.dispose(), returnsNormally);
+      });
     });
   });
 }
