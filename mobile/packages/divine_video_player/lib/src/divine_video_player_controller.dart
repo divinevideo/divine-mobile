@@ -728,6 +728,35 @@ class DivineVideoPlayerController {
     _settleDesktopFirstFrame();
   }
 
+  /// Resets client-side media state so an initialized controller can be
+  /// recycled for another feed item without tearing down and recreating
+  /// the native player, hardware decoder, texture, or platform channels.
+  ///
+  /// Synchronously clears rendered-frame and dimension flags and resets
+  /// [firstFrameRendered] so the next owner waits for the new video's frame
+  /// instead of observing the retired video's completed state. Preserves
+  /// [DivineVideoPlayerState.isLooping] and [DivineVideoPlayerState.volume]
+  /// so unchanged native configuration does not need to be re-sent.
+  ///
+  /// Avoids calling [stop] so Android Media3 can replace the playlist in-place
+  /// via [setClips] and reuse its hardware codec and surface without a reset.
+  Future<void> prepareForReuse() async {
+    _ensureInitialized();
+    _playbackRevision++;
+    final wasPlaying = _state.isPlaying;
+    if (_linuxBackend is! DesktopVideoFrameReadiness &&
+        _firstFrameCompleter.isCompleted) {
+      _firstFrameCompleter = Completer<bool>();
+    }
+    _state = DivineVideoPlayerState(
+      isLooping: _state.isLooping,
+      volume: _state.volume,
+    );
+    if (wasPlaying) {
+      await pause();
+    }
+  }
+
   /// Seeks to [position] on the global timeline.
   Future<void> seekTo(Duration position) async {
     _ensureInitialized();
