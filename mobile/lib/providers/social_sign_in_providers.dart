@@ -11,6 +11,7 @@ import 'package:openvine/features/hosted_sign_in/sign_in_window_stub.dart'
     if (dart.library.js_interop) 'package:openvine/features/hosted_sign_in/sign_in_window_web.dart';
 import 'package:openvine/features/oauth/app_oauth_callback.dart';
 import 'package:openvine/features/oauth/app_oauth_support.dart';
+import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -32,6 +33,7 @@ final socialSignInRepositoryProvider = Provider<SocialSignInRepository>(
     identityService: ref.watch(socialIdentityServiceProvider),
     oauthClient: ref.watch(oauthClientProvider),
     preferences: ref.watch(sharedPreferencesProvider),
+    appVersion: ref.watch(appVersionProvider),
   ),
 );
 

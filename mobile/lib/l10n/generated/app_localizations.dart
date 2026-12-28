@@ -7178,6 +7178,30 @@ abstract class AppLocalizations {
   /// **'Get Divine app updates and news'**
   String get authCreateAccountMarketingOptIn;
 
+  /// Title of the post-signup email marketing consent sheet shown after creating a new account with Google or Apple.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay in the loop?'**
+  String get authSocialMarketingConsentTitle;
+
+  /// Explanation on the post-signup email marketing consent sheet shown after creating a new account with Google or Apple.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Divine Weekly highlights and app updates by email. No spam, unsubscribe anytime.'**
+  String get authSocialMarketingConsentBody;
+
+  /// Affirmative opt-in button on the post-signup email marketing consent sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, email me updates'**
+  String get authSocialMarketingConsentOptIn;
+
+  /// Explicit decline button on the post-signup email marketing consent sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks'**
+  String get authSocialMarketingConsentDecline;
+
   /// No description provided for @authContinueWithEmail.
   ///
   /// In en, this message translates to:

@@ -719,6 +719,8 @@ class KeycastOAuth {
     bool mailboxProof = false,
     String? mailboxCode,
     String? verifier,
+    bool? marketingConsent,
+    String? appVersion,
   }) async {
     final pkceVerifier = verifier ?? Pkce.generateVerifier();
     final body = <String, dynamic>{
@@ -734,6 +736,8 @@ class KeycastOAuth {
       'code_challenge': Pkce.generateChallenge(pkceVerifier),
       'code_challenge_method': 'S256',
       'state': ?state,
+      'marketing_consent': ?marketingConsent,
+      'app_version': ?appVersion,
     };
 
     try {
@@ -1743,6 +1747,37 @@ class KeycastOAuth {
         ChangeEmailFailure.network,
         message: 'Network error: $e',
       );
+    }
+  }
+
+  /// Records a one-time post-signup email marketing consent choice for the
+  /// signed-in user behind [accessToken].
+  ///
+  /// Best-effort: returns `true` when Keycast records the choice (HTTP 200),
+  /// and `false` if already recorded (HTTP 409), unsupported, or on network
+  /// failure. Never throws.
+  Future<bool> recordEmailMarketingConsent({
+    required String accessToken,
+    required bool marketingConsent,
+    String? appVersion,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('${config.serverUrl}/api/user/email-marketing-consent'),
+            headers: {
+              'Authorization': 'Bearer $accessToken',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(<String, dynamic>{
+              'marketing_consent': marketingConsent,
+              'app_version': ?appVersion,
+            }),
+          )
+          .timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
     }
   }
 

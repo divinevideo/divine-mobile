@@ -15,6 +15,13 @@ enum SocialSignInStatus {
   /// The emailed code is being checked.
   confirmingMailboxCode,
 
+  /// A brand-new Google/Apple account was created; waiting for the person's
+  /// email marketing consent choice before entering the app.
+  awaitingMarketingConsent,
+
+  /// Recording the email marketing consent answer and finishing sign-in.
+  submittingMarketingConsent,
+
   /// Signed in. The router leaves the screen on its own.
   signedIn,
 
@@ -67,6 +74,24 @@ class SocialMailboxStep {
   String toString() => 'SocialMailboxStep(${challenge.provider.name})';
 }
 
+/// A newly created social sign-in paused for an explicit email marketing
+/// consent choice before entering the app.
+class SocialMarketingConsentStep {
+  const SocialMarketingConsentStep({
+    required this.provider,
+    required this.result,
+    required this.attempt,
+  });
+
+  final SocialProvider provider;
+  final SocialSignInResult result;
+  final PendingAuthAttempt attempt;
+
+  /// Names only the provider so session credentials never reach crash reports.
+  @override
+  String toString() => 'SocialMarketingConsentStep(${provider.name})';
+}
+
 class SocialSignInState extends Equatable {
   const SocialSignInState({
     required this.availableProviders,
@@ -75,6 +100,7 @@ class SocialSignInState extends Equatable {
     this.failureReason,
     this.mailboxStep,
     this.mailboxCodeRejected = false,
+    this.marketingConsentStep,
   });
 
   /// Providers to offer, in display order. Empty when the feature is off.
@@ -94,25 +120,37 @@ class SocialSignInState extends Equatable {
   /// Whether Keycast rejected the last code entered as wrong or expired.
   final bool mailboxCodeRejected;
 
+  /// Set only while [status] is [SocialSignInStatus.awaitingMarketingConsent]
+  /// or [SocialSignInStatus.submittingMarketingConsent].
+  final SocialMarketingConsentStep? marketingConsentStep;
+
   /// Whether the code screen belongs on top.
   bool get needsMailboxCode =>
       status == SocialSignInStatus.awaitingMailboxCode ||
       status == SocialSignInStatus.confirmingMailboxCode;
 
+  /// Whether the post-signup email marketing consent sheet belongs on top.
+  bool get needsMarketingConsent =>
+      status == SocialSignInStatus.awaitingMarketingConsent ||
+      status == SocialSignInStatus.submittingMarketingConsent;
+
   /// Whether the buttons must stay disabled.
   bool get isBusy =>
       status == SocialSignInStatus.inProgress ||
       status == SocialSignInStatus.signedIn ||
-      needsMailboxCode;
+      needsMailboxCode ||
+      needsMarketingConsent;
 
-  /// [failureReason], [mailboxStep] and [mailboxCodeRejected] are not
-  /// carried over: each belongs only to the status it is passed with.
+  /// [failureReason], [mailboxStep], [mailboxCodeRejected], and
+  /// [marketingConsentStep] are not carried over: each belongs only to the
+  /// status it is passed with.
   SocialSignInState copyWith({
     SocialSignInStatus? status,
     SocialProvider? activeProvider,
     SocialSignInFailureReason? failureReason,
     SocialMailboxStep? mailboxStep,
     bool mailboxCodeRejected = false,
+    SocialMarketingConsentStep? marketingConsentStep,
   }) => SocialSignInState(
     availableProviders: availableProviders,
     status: status ?? this.status,
@@ -120,6 +158,7 @@ class SocialSignInState extends Equatable {
     failureReason: failureReason,
     mailboxStep: mailboxStep,
     mailboxCodeRejected: mailboxCodeRejected,
+    marketingConsentStep: marketingConsentStep,
   );
 
   @override
@@ -130,5 +169,6 @@ class SocialSignInState extends Equatable {
     failureReason,
     mailboxStep,
     mailboxCodeRejected,
+    marketingConsentStep,
   ];
 }
