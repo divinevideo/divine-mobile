@@ -860,6 +860,32 @@ void main() {
       });
 
       test(
+        'reuse retires the old frame wait before a new clip renders',
+        () async {
+          await controller.setSource(const VideoClip.file('/first.mp4'));
+          final outgoing = controller.firstFrameRendered;
+          await controller.prepareForReuse();
+          await controller.setSource(const VideoClip.file('/second.mp4'));
+          final incoming = controller.firstFrameRendered;
+          expect(incoming, isNot(same(outgoing)));
+          expect(await outgoing, isFalse);
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                'divine_video_player/player_${controller.playerId}/events',
+                const StandardMethodCodec().encodeSuccessEnvelope({
+                  'status': 'ready',
+                  'isFirstFrameRendered': true,
+                  'sourceEpoch': 1,
+                }),
+                (_) {},
+              );
+          expect(await incoming, isTrue);
+        },
+      );
+
+      test(
         'prepareForReuse invokes resetForReuse, resets state, and drops '
         'stale sourceEpoch events',
         () async {
@@ -934,6 +960,37 @@ void main() {
               );
           expect(controller.state.isFirstFrameRendered, isTrue);
           expect(await controller.firstFrameRendered, isTrue);
+        },
+      );
+
+      test(
+        'reuse cancels a pending play while a sibling is pausing',
+        () async {
+          final sibling = DivineVideoPlayerController();
+          await sibling.initialize();
+          addTearDown(sibling.dispose);
+          final pauseReceived = Completer<void>();
+          final pauseGate = Completer<void>();
+          final channel = MethodChannel(
+            'divine_video_player/player_${sibling.playerId}',
+          );
+          final messenger =
+              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+          messenger.setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'pause') {
+              pauseReceived.complete();
+              await pauseGate.future;
+            }
+            return null;
+          });
+          addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+          final play = controller.play();
+          await pauseReceived.future;
+          await controller.prepareForReuse();
+          await controller.setSource(const VideoClip.file('/next.mp4'));
+          pauseGate.complete();
+          await play;
+          expect(playerCalls.where((call) => call.method == 'play'), isEmpty);
         },
       );
 

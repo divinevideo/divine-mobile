@@ -460,6 +460,8 @@ class DivineVideoPlayerController {
   /// native surface.
   ///
   /// Resets each time [setClips] or [setSource] loads new media.
+  /// [prepareForReuse] completes a pending wait with false for the outgoing
+  /// clip before creating a new wait for the next owner.
   /// Safe to await multiple times — a completed future stays completed
   /// until the next source change.
   /// On Linux, follows the accepted output while a replacement validates,
@@ -690,9 +692,10 @@ class DivineVideoPlayerController {
     );
     if (exclusivePlayback) {
       final epoch = _hostPlaybackEpoch;
+      final sourceEpoch = _sourceEpoch;
       final revision = ++_playbackRevision;
       await _pauseOtherLiveControllers();
-      if (_disposed) return;
+      if (_disposed || sourceEpoch != _sourceEpoch) return;
       if (requiresExplicitPlayback &&
           (epoch != _hostPlaybackEpoch || revision != _playbackRevision)) {
         return;
@@ -734,8 +737,10 @@ class DivineVideoPlayerController {
       volume: _state.volume,
       isLooping: _state.isLooping,
     );
-    if (_linuxBackend is! DesktopVideoFrameReadiness &&
-        _firstFrameCompleter.isCompleted) {
+    if (_linuxBackend is! DesktopVideoFrameReadiness) {
+      if (!_firstFrameCompleter.isCompleted) {
+        _firstFrameCompleter.complete(false);
+      }
       _firstFrameCompleter = Completer<bool>();
     }
     if (!_stateController.isClosed) {
@@ -753,7 +758,6 @@ class DivineVideoPlayerController {
           await _methodChannel.invokeMethod<void>('stop');
         }
       }
-      _settleDesktopFirstFrame();
     } finally {
       _reusingResetInFlight = false;
     }
