@@ -9301,6 +9301,46 @@ void main() {
       );
 
       test(
+        'revokes a recent award despite a full second of stale saved awards',
+        () async {
+          final now = DateTime.utc(2026, 12, 27, 21);
+          final cutoff = NostrTimestamp.fromDateTime(
+            now.subtract(const Duration(minutes: 5)),
+          );
+          nostrClient.saved = [
+            _awardEvent(
+              id: _eventId(6000),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(2)],
+              createdAt: cutoff,
+            ),
+            for (var i = 1; i <= 500; i++)
+              _awardEvent(
+                id: _eventId(6000 + i),
+                issuerPubkey: _pubkey(1),
+                definitionCoordinate: coordinate.value,
+                recipients: [_pubkey(2)],
+                createdAt: cutoff - 1,
+              ),
+          ];
+
+          await withClock(
+            Clock.fixed(now),
+            () => repository.revokeAward(
+              coordinate: coordinate,
+              recipientPubkey: _pubkey(2),
+            ),
+          );
+
+          expect(lastSignedEvent()!.tags, [
+            ['e', _eventId(6000)],
+            ['k', '${EventKind.badgeAward}'],
+          ]);
+        },
+      );
+
+      test(
         'ignores a stale saved award past the grace window when relays do not '
         'serve it',
         () async {

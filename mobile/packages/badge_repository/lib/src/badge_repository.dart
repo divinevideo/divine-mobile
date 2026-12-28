@@ -2829,20 +2829,26 @@ class BadgeRepository {
     // awards inside the grace window so an immediate revoke, retry, or badge
     // delete still sees them, without reviving awards already deleted on this
     // or another device.
-    final recentSavedEvents =
-        (await _readAllSavedEvents(
-              filter,
-              failureMessage: 'Saved badge awards could not be loaded',
-            ))
-            .where(
-              (event) =>
-                  !relayAwardIds.contains(event.id) &&
-                  _mayNotBeServedYet(event),
-            )
-            .toList(growable: false);
+    // Apply the cutoff before paging so stale history cannot exhaust the
+    // cache budget or stall the cursor on an old second.
+    final cutoff = clock.now().subtract(_publishedDefinitionGrace);
+    final saved = await _readAllSavedEvents(
+      Filter(
+        authors: filter.authors,
+        kinds: filter.kinds,
+        a: filter.a,
+        since: NostrTimestamp.fromDateTime(cutoff),
+      ),
+      failureMessage: 'Saved badge awards could not be loaded',
+    );
     final recentSavedAwards = _parseAwardsForCoordinate(
       coordinate,
-      recentSavedEvents,
+      [
+        for (final event in saved)
+          if (!relayAwardIds.contains(event.id) &&
+              !NostrTimestamp.toDateTime(event.createdAt).isBefore(cutoff))
+            event,
+      ],
     );
 
     final awardIdsToCheck = [
