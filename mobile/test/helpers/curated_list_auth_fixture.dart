@@ -17,7 +17,12 @@ import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _KeyStorage extends Mock implements SecureKeyStorage {}
+class _KeyStorage extends Mock implements SecureKeyStorage {
+  @override
+  Future<void> backUpPrimaryKey({String? replacementPubkey}) async {
+    // Backing up is tested against real key storage, not this mock.
+  }
+}
 
 class _Discovery extends Mock implements RelayDiscoveryService {}
 

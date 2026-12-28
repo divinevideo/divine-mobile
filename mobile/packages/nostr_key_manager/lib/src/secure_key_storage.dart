@@ -269,7 +269,9 @@ class SecureKeyStorage {
     }
   }
 
-  /// Generate and store a new secure key pair
+  /// Generate and store a new secure key pair.
+  ///
+  /// Backs up the active key first and throws what [backUpPrimaryKey] throws.
   Future<SecureKeyContainer> generateAndStoreKeys({
     PrimaryKeyPersistenceGuard? primaryWriteGuard,
   }) async {
@@ -295,6 +297,7 @@ class SecureKeyStorage {
       Future<void>? launched;
       Future<void> persistNative() async {
         try {
+          await backUpPrimaryKey();
           final result = await _platformStorage.storeKey(
             keyId: _primaryKeyId,
             keyContainer: keyContainer,
@@ -387,7 +390,9 @@ class SecureKeyStorage {
     }
   }
 
-  /// Import keys from nsec (bech32 private key)
+  /// Import keys from nsec (bech32 private key).
+  ///
+  /// Backs up the active key first and throws what [backUpPrimaryKey] throws.
   Future<SecureKeyContainer> importFromNsec(String nsec) async {
     await _ensureInitialized();
 
@@ -403,25 +408,7 @@ class SecureKeyStorage {
 
       _log.fine('📱 Imported key for: ${pubkeyForLogs(keyContainer.npub)}');
 
-      // Save current identity before overwriting PRIMARY (prevents data
-      // loss). Same pattern as switchToIdentity — archives the current
-      // key to nostr_identity_<npub> so it can be restored later.
-      try {
-        final currentContainer = await getKeyContainer();
-        if (currentContainer != null &&
-            currentContainer.npub != keyContainer.npub) {
-          await storeIdentityKeyContainer(
-            currentContainer.npub,
-            currentContainer,
-          );
-          _log.fine(
-            '📱 Archived previous identity: '
-            '${pubkeyForLogs(currentContainer.npub)}',
-          );
-        }
-      } on Exception catch (e) {
-        _log.warning('Could not archive current identity before import: $e');
-      }
+      await backUpPrimaryKey(replacementPubkey: keyContainer.publicKeyHex);
 
       // Store in platform-specific secure storage
       final result = await _platformStorage.storeKey(
@@ -495,7 +482,9 @@ class SecureKeyStorage {
     }
   }
 
-  /// Import keys from hex private key
+  /// Import keys from hex private key.
+  ///
+  /// Backs up the active key first and throws what [backUpPrimaryKey] throws.
   Future<SecureKeyContainer> importFromHex(String privateKeyHex) async {
     await _ensureInitialized();
 
@@ -511,23 +500,7 @@ class SecureKeyStorage {
 
       _log.fine('📱 Imported key for: ${pubkeyForLogs(keyContainer.npub)}');
 
-      // Save current identity before overwriting PRIMARY (prevents data loss)
-      try {
-        final currentContainer = await getKeyContainer();
-        if (currentContainer != null &&
-            currentContainer.npub != keyContainer.npub) {
-          await storeIdentityKeyContainer(
-            currentContainer.npub,
-            currentContainer,
-          );
-          _log.fine(
-            '📱 Archived previous identity: '
-            '${pubkeyForLogs(currentContainer.npub)}',
-          );
-        }
-      } on Exception catch (e) {
-        _log.warning('Could not archive current identity before import: $e');
-      }
+      await backUpPrimaryKey(replacementPubkey: keyContainer.publicKeyHex);
 
       // Store in platform-specific secure storage
       final result = await _platformStorage.storeKey(
@@ -832,6 +805,59 @@ class SecureKeyStorage {
       _log.severe('Error retrieving identity: $e');
       return null;
     }
+  }
+
+  /// Makes sure replacing the active key cannot destroy its only copy.
+  ///
+  /// Saves the key in its account's identity slot, unless that slot already
+  /// holds it, and reads the copy back. Does nothing when no key is active or
+  /// [replacementPubkey], the full hex public key about to be stored, is the
+  /// active account. It also lets an unreadable key be replaced, because
+  /// refusing would keep its owner from importing a working one.
+  ///
+  /// Throws [SecureKeyStorageException] with code `primary_backup_failed` when
+  /// the copy cannot be confirmed. The active key is then still in place.
+  Future<void> backUpPrimaryKey({String? replacementPubkey}) async {
+    final SecureKeyContainer? active;
+    try {
+      active = await getKeyContainer();
+    } on SecureKeyStorageException catch (e) {
+      Log.warning(
+        'Active key is unreadable, so it cannot be backed up: $e',
+        name: 'SecureKeyStorage',
+        category: LogCategory.auth,
+      );
+      return;
+    }
+    if (active == null || active.publicKeyHex == replacementPubkey) return;
+
+    final npub = active.npub;
+    if (await _hasSavedKey(npub)) return;
+    try {
+      await storeIdentityKeyContainer(npub, active);
+    } on SecureKeyStorageException catch (e) {
+      throw SecureKeyStorageException(
+        // The platform error can echo the key it was asked to store.
+        active.withPrivateKey(
+          (privateKeyHex) => 'Could not back up the active key: ${e.message}'
+              .replaceAll(privateKeyHex, '[redacted]'),
+        ),
+        code: 'primary_backup_failed',
+      );
+    }
+    if (!await _hasSavedKey(npub)) {
+      throw const SecureKeyStorageException(
+        'Could not back up the active key: its saved copy does not read back',
+        code: 'primary_backup_failed',
+      );
+    }
+  }
+
+  Future<bool> _hasSavedKey(String npub) async {
+    final saved = await getIdentityKeyContainer(npub);
+    final matches = saved?.npub == npub;
+    saved?.dispose();
+    return matches;
   }
 
   /// Delete a key container archived for a specific identity.

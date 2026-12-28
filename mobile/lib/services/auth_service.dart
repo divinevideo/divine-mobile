@@ -1391,6 +1391,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     final ensureGenerationAttempt = _beginAuthAttempt();
 
     try {
+      await _backUpPrimaryBeforeActivation();
       _AccountPrimaryMutation<void>? generatedMutation;
       var guardStarted = false;
       final keyContainer = await _keyStorage.generateAndStoreKeys(
@@ -2628,7 +2629,8 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       return AuthResult.failure(_lastError!);
     }
 
-    _setAuthState(AuthState.authenticating);
+    final ensureAttempt = _captureAuthAttempt();
+    var signInStarted = false;
     try {
       final expectedKeys = expectedKeyFactory();
       late String expectedOwner;
@@ -2637,6 +2639,11 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       } finally {
         expectedKeys.dispose();
       }
+      // A refusal here changes nothing: a signed-in account stays signed in.
+      await _backUpPrimaryBeforeActivation(expectedOwner);
+      ensureAttempt();
+      signInStarted = true;
+      _setAuthState(AuthState.authenticating);
       final mutation = await _mutateAccountPrimary(expectedOwner, store);
       mutation.entry.ensureCurrent();
       final keyContainer = mutation.value;
@@ -2678,7 +2685,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         reason: reason,
         logMessage: 'Key import failed after validation: $reason',
       );
-      _setAuthState(AuthState.unauthenticated);
+      if (signInStarted) _setAuthState(AuthState.unauthenticated);
       return _authFailureResult(e);
     }
   }

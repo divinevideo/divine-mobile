@@ -321,6 +321,20 @@ extension AccountActivationAuthority on AuthService {
     }
   }
 
+  /// Backs up the active key before a sign-in as [ownerPubkey], or as a new
+  /// account when null, writes its activation record. A refusal after that
+  /// write would leave a record that admits only the refused account.
+  ///
+  /// Does nothing when an earlier record admits only another account: that
+  /// attempt will be refused, so it must leave key storage as it is.
+  Future<void> _backUpPrimaryBeforeActivation([String? ownerPubkey]) async {
+    final admittedOwner = AccountActivationCoordinator.forPreferences(
+      await SharedPreferences.getInstance(),
+    ).soleAdmittedOwnerPubkey;
+    if (admittedOwner != null && admittedOwner != ownerPubkey) return;
+    await _keyStorage.backUpPrimaryKey(replacementPubkey: ownerPubkey);
+  }
+
   /// Imports and real generation fence the device before mutating PRIMARY.
   /// The lease includes archive writes, cache updates and a PRIMARY readback,
   /// which reads storage unless [primaryReadBeforeFence] is set.
@@ -337,6 +351,8 @@ extension AccountActivationAuthority on AuthService {
     _AccountActivationEntry? preparedEntry,
   }) => _mutateAccountNative<T>(ownerPubkey, (ensureCurrent) async {
     if (clearPrimaryFirst) {
+      await _keyStorage.backUpPrimaryKey();
+      ensureCurrent();
       await _keyStorage.deleteKeys();
       ensureCurrent();
     }
