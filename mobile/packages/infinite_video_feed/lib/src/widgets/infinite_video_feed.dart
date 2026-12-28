@@ -2148,6 +2148,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _streamingNetworkIndices.remove(index);
     final hadError = _errors.contains(index);
     final hadFailover = _failoverInFlight.contains(index);
+    final wasRetrying = _processingRetryInFlight.contains(index);
     _subscriptions.unsubscribe(index);
     _watchdog.stop(index);
     if (index == _currentIndex) _staleDetector.stop();
@@ -2172,6 +2173,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           allowRecycle &&
           !hadError &&
           !hadFailover &&
+          !wasRetrying &&
+          !controller.state.hasError &&
           controller.isInitialized &&
           !controller.isDisposed &&
           _recycledControllers.length < _maxRecycledControllers;
@@ -3292,6 +3295,21 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   // ─── Page changes ───────────────────────────────────────────────────────
 
+  // Initialization and source selection can still be awaiting a reply
+  // before the network transfer is registered. Retire a skipped cold open
+  // during that interval too, but let a local file finish opening.
+  bool _usesNetworkOrOpeningUncached(int index) {
+    if (_streamingNetworkIndices.contains(index)) return true;
+    if (_sourceReadyIndices.contains(index) ||
+        _loadedFromCache.contains(index)) {
+      return false;
+    }
+    final video = widget.videos[index];
+    return _hasViewerHeaders(index) ||
+        widget.cache.getCachedFileSync(video.id) == null ||
+        _bypassesDiskCache(_playbackSources(video, index: index));
+  }
+
   // coverage:ignore-start
   // Page-change side effects are coupled to controller readiness on native
   // players. Existing tests cover page replacement and callback wiring, but
@@ -3333,9 +3351,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
     if (previousIndex != index &&
         prevController != null &&
-        _streamingNetworkIndices.contains(previousIndex) &&
         !prevController.state.isFirstFrameRendered &&
-        !(previousIndex == index + 1 && widget.keepNextAlive)) {
+        !(previousIndex == index + 1 && widget.keepNextAlive) &&
+        _usesNetworkOrOpeningUncached(previousIndex)) {
       _lastAbandonedNetworkIndex = previousIndex;
       if (!_rapidSwipe &&
           previousIndex == index - 1 &&

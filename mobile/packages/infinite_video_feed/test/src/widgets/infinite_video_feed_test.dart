@@ -352,6 +352,85 @@ void main() {
   });
 
   group('source activation', () {
+    for (final cached in [false, true]) {
+      testWidgets(
+        cached
+            ? 'a skipped cached clip can finish opening'
+            : 'a skipped network clip cannot open after setup finishes',
+        (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          if (cached) {
+            when(
+              () => cache.getCachedFileSync('first'),
+            ).thenReturn(File('/cache/first.mp4'));
+          }
+          final setup = Completer<void>();
+          final harness = _NativePlayerHarness(tester)
+            ..callDelays['player_0:setLooping'] = setup;
+          await harness.install(firstFrameRenderedOnListen: false);
+          addTearDown(harness.dispose);
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                key: key,
+                videos: [_makeVideo('first'), _makeVideo('second')],
+                cache: cache,
+                prefetchCount: 0,
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(harness.countCallsForPlayer(0, 'setLooping'), 1);
+          key.currentState!.debugActivatePage(1);
+          await tester.pump(const Duration(milliseconds: 300));
+          setup.complete();
+          await tester.pump();
+          expect(harness.countCallsForPlayer(1, 'setClips'), 1);
+          expect(harness.countCallsForPlayer(0, 'setClips'), cached ? 1 : 0);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        },
+      );
+    }
+
+    testWidgets('a native error excludes a player from the reuse pool', (
+      tester,
+    ) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install();
+      addTearDown(harness.dispose);
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      await tester.pumpWidget(
+        _wrapFeed(
+          InfiniteVideoFeed(
+            key: key,
+            videos: [_makeVideo('first'), _makeVideo('second')],
+            cache: cache,
+            keepPreviousAlive: false,
+            keepNextAlive: false,
+            prefetchCount: 0,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'play'), 1);
+      await harness.sendEvent(0, const {
+        'status': 'error',
+        'errorMessage': 'decoder unavailable',
+        'isFirstFrameRendered': true,
+      });
+      key.currentState!.debugActivatePage(1);
+      await tester.pump();
+      expect(harness.countCallsForPlayer(0, 'resetForReuse'), 0);
+      expect(harness.countCallsForPlayer(1, 'setClips'), 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
     testWidgets('reversing a swipe retires a play waiting on a sibling', (
       tester,
     ) async {
