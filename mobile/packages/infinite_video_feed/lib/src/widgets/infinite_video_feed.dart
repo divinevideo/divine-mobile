@@ -2292,9 +2292,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       if (!isRecycled) {
         await Future.wait<void>([
           controller.setLooping(looping: true),
-          controller.setVolume(targetVolume),
+          if (!controller.usesWebBackend) controller.setVolume(targetVolume),
         ]);
-        _appliedVolumeByController[controller] = targetVolume;
+        if (!controller.usesWebBackend) {
+          _appliedVolumeByController[controller] = targetVolume;
+        }
         if (!guardInitOwnership('setLooping')) return false;
       } else if (_appliedVolumeByController[controller] != targetVolume) {
         await controller.setVolume(targetVolume);
@@ -2423,7 +2425,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       }
       _firstFrameTimerFor(index)?.markSourceReady();
 
-      if (_appliedVolumeByController[controller] != _volume) {
+      // Loading a web clip resets the HTML element to the clip's volume,
+      // even if a mute request arrived while the source was loading.
+      if (controller.usesWebBackend ||
+          _appliedVolumeByController[controller] != _volume) {
         final targetVolume = _volume;
         await controller.setVolume(targetVolume);
         _appliedVolumeByController[controller] = targetVolume;
@@ -3253,7 +3258,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           _activateCurrentController(
             curr,
             index,
-            applyVolume: _appliedVolumeByController[curr] != _volume,
+            applyVolume:
+                curr.usesWebBackend ||
+                _appliedVolumeByController[curr] != _volume,
           ),
         );
       }
