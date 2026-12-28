@@ -47,7 +47,9 @@ class FeedPeopleSuggestionsHost extends ConsumerWidget {
   final int Function() currentVideoIndex;
   final bool isFeedActive;
   final int boundary;
-  final VoidCallback onContinue;
+
+  /// Resume at the card's actual slot, which stays fixed while it is visible.
+  final ValueChanged<int> onContinue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,7 +60,7 @@ class FeedPeopleSuggestionsHost extends ConsumerWidget {
     final repository = ref.watch(findPeopleRepositoryProvider);
     final follows = ref.watch(followRepositoryProvider);
     return _PeopleSession(
-      key: ValueKey((repository, follows, boundary)),
+      key: ValueKey((repository, follows)),
       configuration: this,
       createCubit: () {
         final cubit = FindPeopleCubit(
@@ -108,12 +110,20 @@ class _PeopleSessionState extends State<_PeopleSession> {
       _cardVisible.value = false;
       _policy.reset(
         initialVideoIndex: widget.configuration.currentVideoIndex(),
+        boundary: widget.configuration.boundary,
       );
       if (_people.state.policyUnavailable) {
         _policy.clearForPolicy();
       } else {
         _policy.availabilityChanged(_people.state.suggestions.isNotEmpty);
       }
+    } else if (oldWidget.configuration.boundary !=
+            widget.configuration.boundary &&
+        !_cardVisible.value) {
+      _policy.boundaryChanged(
+        widget.configuration.boundary,
+        currentVideoIndex: widget.configuration.currentVideoIndex(),
+      );
     }
   }
 
@@ -127,6 +137,7 @@ class _PeopleSessionState extends State<_PeopleSession> {
 
   @override
   Widget build(BuildContext context) {
+    final slot = _policy.state;
     return BlocListener<FindPeopleCubit, FindPeopleState>(
       bloc: _people,
       listenWhen: (before, after) =>
@@ -143,23 +154,26 @@ class _PeopleSessionState extends State<_PeopleSession> {
         }
       },
       child:
-          BlocSelector<
+          BlocListener<
             FeedPeopleInterstitialCubit,
-            FeedPeopleInterstitialState,
-            bool
+            FeedPeopleInterstitialState
           >(
             bloc: _policy,
-            selector: (state) => state.armed,
-            builder: (context, armed) => widget.configuration.builder(
+            listenWhen: (before, after) =>
+                before.armed != after.armed ||
+                before.boundary != after.boundary,
+            listener: (_, _) => setState(() {}),
+            child: widget.configuration.builder(
               context,
               FeedPeopleSlot(
-                boundary: _policy.boundary,
-                builder: armed
+                boundary: slot.boundary,
+                builder: slot.armed
                     ? (context) => _FeedPeopleCard(
                         people: _people,
                         cardVisible: _cardVisible,
                         isFeedActive: widget.configuration.isFeedActive,
-                        onContinue: widget.configuration.onContinue,
+                        onContinue: () =>
+                            widget.configuration.onContinue(slot.boundary),
                       )
                     : null,
                 onVisibilityChanged: (visible) => _cardVisible.value = visible,

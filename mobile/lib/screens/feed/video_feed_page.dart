@@ -776,9 +776,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     ),
                     currentVideoIndex: () => _currentIndex,
                     isFeedActive: _isNewFeedActive,
-                    onContinue: () => unawaited(
+                    onContinue: (index) => unawaited(
                       _feedVideosKey.currentState?.advanceFromUserAction(
-                            peopleBoundary,
+                            index,
                           ) ??
                           Future<void>.value(),
                     ),
