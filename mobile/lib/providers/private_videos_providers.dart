@@ -31,6 +31,8 @@ final privateVideosRepositoryProvider = Provider<PrivateVideosRepository?>((
     nip98AuthService: ref.watch(nip98AuthServiceProvider),
     ownerPubkey: ownerPubkey,
     mediaServerUrl: ref.watch(currentEnvironmentProvider).blossomUrl,
+    postVideo: (event) =>
+        ref.read(videoEventPublisherProvider).publishPrivateEvent(event),
   );
   ref.onDispose(repository.dispose);
   return repository;

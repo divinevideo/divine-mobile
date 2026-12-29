@@ -72,6 +72,7 @@ class DivineVideoDraft {
     this.allowAudioReuse = false,
     this.allowVideoReuse = true,
     this.expireTime,
+    this.postsPrivately = false,
     this.scheduledAt,
     this.proofManifestJson,
     this.editorStateHistory = const {},
@@ -268,6 +269,7 @@ class DivineVideoDraft {
           : PublishStatus.draft, // Migration: default for old drafts
       allowAudioReuse: json['allowAudioReuse'] as bool? ?? false,
       allowVideoReuse: json['allowVideoReuse'] as bool? ?? true,
+      postsPrivately: json['postsPrivately'] as bool? ?? false,
       publishError: json['publishError'] as String?,
       publishAttempts: json['publishAttempts'] as int? ?? 0,
       sourceDraftId: json['sourceDraftId'] as String?,
@@ -433,6 +435,11 @@ class DivineVideoDraft {
   final DateTime createdAt;
   final DateTime lastModified;
   final Duration? expireTime;
+
+  /// Whether publishing uploads the video for its creator alone instead of
+  /// posting it. Kept with the draft, so a retry after a restart never posts
+  /// it to everyone.
+  final bool postsPrivately;
 
   /// The requested publish time (UTC), or null to post immediately.
   ///
@@ -695,6 +702,8 @@ class DivineVideoDraft {
     bool clearChallengeContext = false,
     String? publishedVideoEvent,
     Duration? expireTime,
+    bool clearExpireTime = false,
+    bool? postsPrivately,
     DateTime? scheduledAt,
     bool clearScheduledAt = false,
     bool? allowAudioReuse,
@@ -744,7 +753,8 @@ class DivineVideoDraft {
     selectedApproach: selectedApproach,
     createdAt: createdAt,
     lastModified: skipUpdateLastModified ? lastModified : DateTime.now(),
-    expireTime: expireTime ?? this.expireTime,
+    expireTime: clearExpireTime ? null : (expireTime ?? this.expireTime),
+    postsPrivately: postsPrivately ?? this.postsPrivately,
     scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
     allowAudioReuse: allowAudioReuse ?? this.allowAudioReuse,
     allowVideoReuse: allowVideoReuse ?? this.allowVideoReuse,
@@ -862,6 +872,7 @@ class DivineVideoDraft {
       createdAt: now,
       lastModified: now,
       expireTime: expireTime,
+      postsPrivately: postsPrivately,
       allowAudioReuse: allowAudioReuse,
       allowVideoReuse: allowVideoReuse,
       publishStatus: isLocalOnly
@@ -925,6 +936,7 @@ class DivineVideoDraft {
     'createdAt': createdAt.toIso8601String(),
     'lastModified': lastModified.toIso8601String(),
     if (expireTime != null) 'expireTime': expireTime!.inMilliseconds,
+    if (postsPrivately) 'postsPrivately': true,
     if (scheduledAt != null)
       'scheduledAt': scheduledAt!.toUtc().toIso8601String(),
     'allowAudioReuse': allowAudioReuse,
@@ -1029,6 +1041,30 @@ class DivineVideoDraft {
   bool get hasHashtags => hashtags.isNotEmpty;
   bool get isLocalOnly => publishStatus == PublishStatus.localOnly;
   bool get canRetry => publishStatus == PublishStatus.failed;
+
+  /// Whether the video can be uploaded for its creator alone. A reply, a
+  /// Together post, a challenge entry and a series are made for others.
+  bool get canPostPrivately =>
+      !postsAsSeries &&
+      videoReplyContext == null &&
+      collabRoomId == null &&
+      challengeContext == null;
+
+  /// This draft, to be uploaded for its creator alone.
+  ///
+  /// It drops the choices the editor hides for "Only me": each of them would
+  /// reach other people while the video is private.
+  DivineVideoDraft asPrivatePost() => copyWith(
+    publishStatus: PublishStatus.draft,
+    postsPrivately: true,
+    clearExpireTime: true,
+    clearScheduledAt: true,
+    allowAudioReuse: false,
+    collaboratorPubkeys: const {},
+    seriesSelection: null,
+    pendingSeries: null,
+    skipUpdateLastModified: true,
+  );
   bool get isPublishing => publishStatus == PublishStatus.publishing;
   bool get isScheduled => publishStatus == PublishStatus.scheduled;
 

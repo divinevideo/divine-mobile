@@ -24,6 +24,7 @@ import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/only_me_uploads_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
@@ -65,9 +66,11 @@ void main() {
       VideoReplyContext? replyContext,
       String? collabRoomId,
       List<ClipSourceCredit> clipCredits = const [],
+      bool onlyMeUploads = false,
     }) {
       return ProviderScope(
         overrides: [
+          onlyMeUploadsProvider.overrideWithValue(onlyMeUploads),
           authServiceProvider.overrideWithValue(
             createMockAuthService(currentPublicKeyHex: _viewer),
           ),
@@ -150,6 +153,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.videoAudienceLocalHelp), findsNothing);
       expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+    });
+
+    testWidgets('Only me says that it uploads where it does', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(localOnly: true),
+          onlyMeUploads: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.videoAudiencePrivateHelp), findsOneWidget);
+      expect(find.text(l10n.videoAudienceLocalHelp), findsNothing);
+      // Nobody else sees the post, so there is no time to post it at.
+      expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
     });
 
     testWidgets('cannot offer local-only for a partly published series', (

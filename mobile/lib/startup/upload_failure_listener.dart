@@ -72,6 +72,10 @@ class _UploadFailureListenerState extends State<UploadFailureListener> {
         final container = ProviderScope.containerOf(context);
         final authService = container.read(authServiceProvider);
 
+        if (state.recentlyKeptPrivate case final kept?) {
+          _showKeptPrivate(fileLinkStillWorks: kept.fileLinkStillWorks);
+        }
+
         // Use the bloc's own recentlyPublished so we never confuse a
         // BackgroundPublishVanished removal with a true publish success.
         final newlyPublished = state.recentlyPublished
@@ -193,6 +197,23 @@ class _UploadFailureListenerState extends State<UploadFailureListener> {
           );
     }
   }
+}
+
+/// Says that a video is up for its creator alone. It offers no link to view or
+/// share it, which would show others nothing.
+void _showKeptPrivate({required bool fileLinkStillWorks}) {
+  final navContext = NavigatorKeys.root.currentContext;
+  if (navContext == null || !navContext.mounted) return;
+  final l10n = Localizations.of<AppLocalizations>(navContext, AppLocalizations);
+  final messenger = ScaffoldMessenger.maybeOf(navContext);
+  if (l10n == null || messenger == null) return;
+  messenger.showSnackBar(
+    DivineSnackbarContainer.snackBar(
+      fileLinkStillWorks
+          ? l10n.privateVideoHiddenLinkWorks
+          : l10n.privateVideoUploaded,
+    ),
+  );
 }
 
 /// Confirms that [count] background uploads completed.

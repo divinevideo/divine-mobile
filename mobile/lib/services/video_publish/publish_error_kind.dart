@@ -100,8 +100,12 @@ enum PublishErrorKind {
   /// apart from an unreachable relay.
   audioReuseNotPermitted,
 
-  /// The draft is restricted to its creator's device.
+  /// The draft is restricted to its creator's device, or can only go to
+  /// everyone while private posts are off.
   localOnly,
+
+  /// The account already hides as many videos as it may.
+  privateLimitReached,
 
   /// A previous upload was interrupted (surfaced on resume).
   interrupted,

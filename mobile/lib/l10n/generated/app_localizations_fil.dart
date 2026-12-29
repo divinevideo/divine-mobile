@@ -15258,6 +15258,14 @@ class AppLocalizationsFil extends AppLocalizations {
       'Sa Mga Draft lang sa device na ito mase-save. Piliin ang Lahat para mag-post.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Ina-upload ang video, pero ikaw lang ang makakakita nito sa Divine. Puwede mo itong gawing public mamaya.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Na-upload na ang video mo, at ikaw lang ang makakakita nito. May kandado ito sa profile mo.';
+
+  @override
   String get privateVideoHideTitle => 'Gawing private ang video na ito?';
 
   @override
@@ -15308,6 +15316,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Makikita ulit ito ng lahat, kasama ang mga like, komento, at loop. Puwedeng umabot ng 10 minuto bago ito lumabas kahit saan.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Ipo-post na ito ngayon, at makikita ito ng lahat.';
 
   @override
   String get privateVideoShowConfirm => 'Gawing public';

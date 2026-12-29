@@ -20,6 +20,7 @@ import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/owner_media_player.dart';
 import 'package:openvine/widgets/owner_video_actions_sheet.dart';
+import 'package:openvine/widgets/owner_video_delete_confirmation_dialog.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class PrivateVideoPage extends ConsumerWidget {
@@ -106,9 +107,7 @@ class PrivateVideoView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final isBusy = context.select(
-      (PrivateVideoCubit cubit) =>
-          cubit.state.status == PrivateVideoStatus.publishing ||
-          cubit.state.status == PrivateVideoStatus.lockingFiles,
+      (PrivateVideoCubit cubit) => cubit.state.isBusy,
     );
     return PopScope(
       canPop: !isBusy,
@@ -132,11 +131,7 @@ class PrivateVideoView extends StatelessWidget {
               if (entry != null) {
                 return _Content(
                   entry: entry,
-                  isPublishing: state.status == PrivateVideoStatus.publishing,
-                  isLockingFiles:
-                      state.status == PrivateVideoStatus.lockingFiles,
-                  isFullyHidden:
-                      state.status != PrivateVideoStatus.notFullyHidden,
+                  status: state.status,
                   onDeleted: onDeleted,
                 );
               }
@@ -174,9 +169,24 @@ class PrivateVideoView extends StatelessWidget {
         logName: 'PrivateVideoPage',
         category: LogCategory.ui,
       );
+    } else if (state.status == PrivateVideoStatus.deleteFailure) {
+      messenger.showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          l10n.shareMenuDeleteFailedGeneric,
+          error: true,
+        ),
+      );
     } else if (state.status == PrivateVideoStatus.public) {
       final snackBar = DivineSnackbarContainer.snackBar(
-        l10n.privateVideoPublicAgain,
+        state.entry?.wasPosted ?? true
+            ? l10n.privateVideoPublicAgain
+            : l10n.uploadPublishedCountMessage(1),
+      );
+      _leavePrivateVideoPage(context);
+      messenger.showSnackBar(snackBar);
+    } else if (state.status == PrivateVideoStatus.deleted) {
+      final snackBar = DivineSnackbarContainer.snackBar(
+        l10n.shareMenuDeleteCleanupConfirmed,
       );
       _leavePrivateVideoPage(context);
       messenger.showSnackBar(snackBar);
@@ -245,16 +255,12 @@ class _Message extends StatelessWidget {
 class _Content extends StatelessWidget {
   const _Content({
     required this.entry,
-    required this.isPublishing,
-    required this.isLockingFiles,
-    required this.isFullyHidden,
+    required this.status,
     required this.onDeleted,
   });
 
   final PrivateVideo entry;
-  final bool isPublishing;
-  final bool isLockingFiles;
-  final bool isFullyHidden;
+  final PrivateVideoStatus status;
   final VoidCallback onDeleted;
 
   @override
@@ -267,7 +273,7 @@ class _Content extends StatelessWidget {
         crossAxisAlignment: .stretch,
         spacing: 12,
         children: [
-          if (isFullyHidden)
+          if (status != PrivateVideoStatus.notFullyHidden)
             DivineInfoCard(
               message: l10n.privateVideoNotice,
               icon: DivineIconName.lockSimple,
@@ -290,13 +296,8 @@ class _Content extends StatelessWidget {
                 color: context.vineColors.primaryText,
               ),
             ),
-          _Stats(entry: entry),
-          _Actions(
-            entry: entry,
-            isPublishing: isPublishing,
-            isLockingFiles: isLockingFiles,
-            onDeleted: onDeleted,
-          ),
+          if (entry.wasPosted) _Stats(entry: entry),
+          _Actions(entry: entry, status: status, onDeleted: onDeleted),
         ],
       ),
     );
@@ -340,25 +341,27 @@ class _Stats extends StatelessWidget {
 class _Actions extends StatelessWidget {
   const _Actions({
     required this.entry,
-    required this.isPublishing,
-    required this.isLockingFiles,
+    required this.status,
     required this.onDeleted,
   });
 
   final PrivateVideo entry;
-  final bool isPublishing;
-  final bool isLockingFiles;
+  final PrivateVideoStatus status;
   final VoidCallback onDeleted;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isDeleting = context.select(
-      (OwnerVideoActionsCubit cubit) =>
-          cubit.state.forVideo(entry.video.id).deleteStatus ==
-          OwnerVideoDeleteStatus.deleting,
-    );
-    final isBusy = isPublishing || isDeleting || isLockingFiles;
+    final isDeleting =
+        status == PrivateVideoStatus.deleting ||
+        context.select(
+          (OwnerVideoActionsCubit cubit) =>
+              cubit.state.forVideo(entry.video.id).deleteStatus ==
+              OwnerVideoDeleteStatus.deleting,
+        );
+    final isPublishing = status == PrivateVideoStatus.publishing;
+    final isBusy =
+        isPublishing || isDeleting || status == PrivateVideoStatus.lockingFiles;
     return Row(
       crossAxisAlignment: .end,
       spacing: 10,
@@ -407,7 +410,9 @@ class _Actions extends StatelessWidget {
       context: context,
       sticker: DivineStickerName.skeletonKey,
       title: l10n.privateVideoShowTitle,
-      subtitle: l10n.privateVideoShowMessage,
+      subtitle: entry.wasPosted
+          ? l10n.privateVideoShowMessage
+          : l10n.privateVideoPostMessage,
       primaryButtonText: l10n.privateVideoShowConfirm,
       onPrimaryPressed: () => navigator.pop(true),
       secondaryButtonText: l10n.shareMenuCancel,
@@ -416,15 +421,23 @@ class _Actions extends StatelessWidget {
     if (confirmed ?? false) await cubit.makePublic();
   }
 
-  Future<void> _delete(BuildContext context) => confirmAndDeleteOwnerVideo(
-    context: context,
-    video: entry.video,
-    cubit: context.read<OwnerVideoActionsCubit>(),
-    onDeleted: () async {
-      onDeleted();
-      if (context.mounted) _leavePrivateVideoPage(context);
-    },
-  );
+  Future<void> _delete(BuildContext context) async {
+    if (entry.wasPosted) {
+      return confirmAndDeleteOwnerVideo(
+        context: context,
+        video: entry.video,
+        cubit: context.read<OwnerVideoActionsCubit>(),
+        onDeleted: () async {
+          onDeleted();
+          if (context.mounted) _leavePrivateVideoPage(context);
+        },
+      );
+    }
+    final cubit = context.read<PrivateVideoCubit>();
+    if (await showOwnerVideoDeleteConfirmationDialog(context)) {
+      await cubit.deleteUnposted();
+    }
+  }
 }
 
 void _leavePrivateVideoPage(BuildContext context) {

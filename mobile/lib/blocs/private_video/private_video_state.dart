@@ -20,8 +20,13 @@ enum PrivateVideoStatus {
   /// Hiding whatever others may still see or open.
   lockingFiles,
 
-  /// Everyone can see the video again.
+  /// Everyone can see the video.
   public,
+
+  /// A video that was never posted is being deleted.
+  deleting,
+  deleteFailure,
+  deleted,
 }
 
 /// State for the [PrivateVideoCubit].
@@ -33,6 +38,12 @@ class PrivateVideoState extends Equatable {
 
   final PrivateVideoStatus status;
   final PrivateVideo? entry;
+
+  /// Whether a change is running that must end before the page may close.
+  bool get isBusy =>
+      status == PrivateVideoStatus.publishing ||
+      status == PrivateVideoStatus.lockingFiles ||
+      status == PrivateVideoStatus.deleting;
 
   @override
   List<Object?> get props => [status, entry];

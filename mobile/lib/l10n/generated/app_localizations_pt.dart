@@ -15289,6 +15289,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Salvo nos rascunhos apenas neste dispositivo. Escolha Todo mundo para publicar.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Envia o vídeo, mas só você pode vê-lo no Divine. Você pode torná-lo público depois.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Seu vídeo foi enviado, e só você pode vê-lo. No seu perfil, ele tem um cadeado.';
+
+  @override
   String get privateVideoHideTitle => 'Tornar este vídeo privado?';
 
   @override
@@ -15340,6 +15348,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Todo mundo pode ver de novo, com curtidas, comentários e loops. Pode levar até 10 minutos para aparecer em todo lugar.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Ele será publicado agora, e todo mundo poderá vê-lo.';
 
   @override
   String get privateVideoShowConfirm => 'Tornar público';

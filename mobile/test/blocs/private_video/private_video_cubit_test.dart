@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/blocs/private_video/private_video_cubit.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/services/video_event_service.dart';
@@ -41,6 +42,75 @@ void main() {
       when(
         () => repository.hasOpenFiles(entry.video),
       ).thenAnswer((_) async => false);
+    });
+
+    group('a video that was never posted', () {
+      final unposted = PrivateVideo(
+        video: entry.video,
+        hiddenAt: entry.hiddenAt,
+        unpostedEvent: Event(testPubkeyFromSeed(1), 34236, const [], ''),
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'is posted without bringing back the event it was kept with',
+        setUp: () =>
+            when(() => repository.show(unposted)).thenAnswer((_) async {}),
+        build: () => build(prefetched: unposted),
+        act: (cubit) => cubit.makePublic(),
+        expect: () => [
+          PrivateVideoState(
+            status: PrivateVideoStatus.publishing,
+            entry: unposted,
+          ),
+          PrivateVideoState(status: PrivateVideoStatus.public, entry: unposted),
+        ],
+        verify: (_) => verifyNever(
+          () => videoEventService.restoreRemovedVideo(unposted.video),
+        ),
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'is deleted on the server that keeps it',
+        setUp: () => when(
+          () => repository.deleteUnposted(unposted),
+        ).thenAnswer((_) async {}),
+        build: () => build(prefetched: unposted),
+        act: (cubit) => cubit.deleteUnposted(),
+        expect: () => [
+          PrivateVideoState(
+            status: PrivateVideoStatus.deleting,
+            entry: unposted,
+          ),
+          PrivateVideoState(
+            status: PrivateVideoStatus.deleted,
+            entry: unposted,
+          ),
+        ],
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'stays when deleting it fails',
+        setUp: () => when(() => repository.deleteUnposted(unposted)).thenThrow(
+          unavailable,
+        ),
+        build: () => build(prefetched: unposted),
+        act: (cubit) => cubit.deleteUnposted(),
+        skip: 1,
+        expect: () => [
+          PrivateVideoState(
+            status: PrivateVideoStatus.deleteFailure,
+            entry: unposted,
+          ),
+        ],
+        errors: () => [unavailable],
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'leaves deleting a posted video to its deletion request',
+        build: () => build(prefetched: entry),
+        act: (cubit) => cubit.deleteUnposted(),
+        expect: () => const <PrivateVideoState>[],
+      );
     });
 
     group('load', () {
@@ -135,7 +205,7 @@ void main() {
         'closes no file while the video is being made public',
         setUp: () {
           leaveFilesOpen(HiddenFilesAccess.ownerOnly);
-          when(() => repository.show(entry.video)).thenAnswer((_) async {});
+          when(() => repository.show(entry)).thenAnswer((_) async {});
         },
         build: () => build(prefetched: entry),
         act: (cubit) => Future.wait([cubit.load(), cubit.makePublic()]),
@@ -147,7 +217,7 @@ void main() {
       blocTest<PrivateVideoCubit, PrivateVideoState>(
         'brings the video back into the feeds',
         setUp: () => when(
-          () => repository.show(entry.video),
+          () => repository.show(entry),
         ).thenAnswer((_) async {}),
         build: () => build(prefetched: entry),
         act: (cubit) => cubit.makePublic(),
@@ -164,8 +234,7 @@ void main() {
 
       blocTest<PrivateVideoCubit, PrivateVideoState>(
         'keeps the video out of the feeds when it stays hidden',
-        setUp: () =>
-            when(() => repository.show(entry.video)).thenThrow(unavailable),
+        setUp: () => when(() => repository.show(entry)).thenThrow(unavailable),
         build: () => build(prefetched: entry),
         act: (cubit) => cubit.makePublic(),
         skip: 1,
@@ -183,7 +252,7 @@ void main() {
 
       blocTest<PrivateVideoCubit, PrivateVideoState>(
         'reports notFullyHidden when rollback could not close the files',
-        setUp: () => when(() => repository.show(entry.video)).thenThrow(
+        setUp: () => when(() => repository.show(entry)).thenThrow(
           const PrivateVideoException(PrivateVideoFailure.notFullyHidden),
         ),
         build: () => build(prefetched: entry),
@@ -203,7 +272,7 @@ void main() {
       blocTest<PrivateVideoCubit, PrivateVideoState>(
         're-hides post and locks files, returning to ready on success',
         setUp: () => when(
-          () => repository.hide(entry.video),
+          () => repository.hideAgain(entry),
         ).thenAnswer((_) async => HiddenFilesAccess.ownerOnly),
         build: () => build(prefetched: entry),
         act: (cubit) => cubit.lockFiles(),
@@ -219,7 +288,7 @@ void main() {
       blocTest<PrivateVideoCubit, PrivateVideoState>(
         'stays in notFullyHidden when locking fails again',
         setUp: () => when(
-          () => repository.hide(entry.video),
+          () => repository.hideAgain(entry),
         ).thenAnswer((_) async => HiddenFilesAccess.notSwitched),
         build: () => build(prefetched: entry),
         act: (cubit) => cubit.lockFiles(),
@@ -238,7 +307,7 @@ void main() {
       blocTest<PrivateVideoCubit, PrivateVideoState>(
         'stays in notFullyHidden when re-hiding the post fails',
         setUp: () =>
-            when(() => repository.hide(entry.video)).thenThrow(unavailable),
+            when(() => repository.hideAgain(entry)).thenThrow(unavailable),
         build: () => build(prefetched: entry),
         act: (cubit) => cubit.lockFiles(),
         expect: () => [

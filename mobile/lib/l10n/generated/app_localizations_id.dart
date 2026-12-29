@@ -15046,6 +15046,14 @@ class AppLocalizationsId extends AppLocalizations {
       'Disimpan di Draf hanya di perangkat ini. Pilih Semua orang untuk memposting.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Mengunggah video, tapi hanya kamu yang bisa melihatnya di Divine. Kamu bisa menjadikannya publik nanti.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Videomu sudah diunggah, dan hanya kamu yang bisa melihatnya. Di profilmu ada ikon gemboknya.';
+
+  @override
   String get privateVideoHideTitle => 'Jadikan video ini privat?';
 
   @override
@@ -15096,6 +15104,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Semua orang bisa melihatnya lagi, lengkap dengan suka, komentar, dan loop. Butuh waktu hingga 10 menit sampai muncul di mana-mana.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Video akan diposting sekarang, dan semua orang bisa melihatnya.';
 
   @override
   String get privateVideoShowConfirm => 'Jadikan publik';

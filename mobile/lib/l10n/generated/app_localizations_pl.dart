@@ -15420,6 +15420,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zapis tylko w szkicach na tym urządzeniu. Aby opublikować, wybierz „Każda osoba”.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Przesyła film, ale na Divine widzisz go tylko ty. Możesz go później upublicznić.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Twój film jest przesłany i widzisz go tylko ty. Na twoim profilu ma kłódkę.';
+
+  @override
   String get privateVideoHideTitle => 'Ustawić ten film jako prywatny?';
 
   @override
@@ -15470,6 +15478,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Znów zobaczą go wszyscy, razem z polubieniami, komentarzami i pętlami. Może minąć do 10 minut, zanim pojawi się wszędzie.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Zostanie teraz opublikowany i każdy będzie mógł go zobaczyć.';
 
   @override
   String get privateVideoShowConfirm => 'Ustaw jako publiczny';

@@ -14474,6 +14474,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoAudienceLocalHelp => 'この端末の下書きにのみ保存されます。投稿するには「全員」を選んでください。';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      '動画はアップロードされますが、Divineで見られるのはあなただけです。あとで公開できます。';
+
+  @override
+  String get privateVideoUploaded =>
+      '動画をアップロードしました。見られるのはあなただけです。プロフィールでは鍵マークが付きます。';
+
+  @override
   String get privateVideoHideTitle => 'この動画を非公開にしますか？';
 
   @override
@@ -14520,6 +14528,9 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'いいね、コメント、ループ数とともに、もう一度全員が見られるようになります。すべての場所に表示されるまで最大10分かかることがあります。';
+
+  @override
+  String get privateVideoPostMessage => '今すぐ投稿され、だれでも見られるようになります。';
 
   @override
   String get privateVideoShowConfirm => '公開する';

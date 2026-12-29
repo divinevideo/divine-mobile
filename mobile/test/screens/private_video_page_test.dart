@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
 import 'package:openvine/blocs/private_video/private_video_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
@@ -44,6 +45,11 @@ void main() {
       reposts: 1,
       loops: 480,
     );
+    final unposted = PrivateVideo(
+      video: entry.video,
+      hiddenAt: entry.hiddenAt,
+      unpostedEvent: Event(testPubkeyFromSeed(1), 34236, const [], ''),
+    );
     late _MockPrivateVideoCubit cubit;
     late MockGoRouter goRouter;
 
@@ -59,6 +65,7 @@ void main() {
       when(() => goRouter.go(any())).thenReturn(null);
       when(cubit.makePublic).thenAnswer((_) async {});
       when(cubit.lockFiles).thenAnswer((_) async {});
+      when(cubit.deleteUnposted).thenAnswer((_) async {});
       when(cubit.load).thenAnswer((_) async {});
       whenListen(cubit, Stream.fromIterable(then), initialState: initial);
       final actions = _MockOwnerVideoActionsCubit();
@@ -230,6 +237,106 @@ void main() {
         find.byWidgetPredicate((w) => w is PopScope),
       );
       expect(popScope.canPop, isFalse);
+    });
+
+    group('a video that was never posted', () {
+      testWidgets('has no numbers yet and says that it will be posted', (
+        tester,
+      ) async {
+        await pumpWith(
+          tester,
+          PrivateVideoState(status: PrivateVideoStatus.ready, entry: unposted),
+        );
+        expect(find.text(l10n.privateVideoNotice), findsOneWidget);
+        expect(find.text(l10n.listLoopsCount(0, '0')), findsNothing);
+
+        await tester.tap(
+          find.bySemanticsIdentifier(SemanticIds.privateVideoMakePublicButton),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.privateVideoPostMessage), findsOneWidget);
+        expect(find.text(l10n.privateVideoShowMessage), findsNothing);
+      });
+
+      testWidgets('is confirmed as posted, not as visible again', (
+        tester,
+      ) async {
+        await pumpWith(
+          tester,
+          PrivateVideoState(
+            status: PrivateVideoStatus.publishing,
+            entry: unposted,
+          ),
+          then: [
+            PrivateVideoState(
+              status: PrivateVideoStatus.public,
+              entry: unposted,
+            ),
+          ],
+        );
+        await tester.pump();
+
+        expect(find.text(l10n.uploadPublishedCountMessage(1)), findsOneWidget);
+        expect(find.text(l10n.privateVideoPublicAgain), findsNothing);
+      });
+
+      testWidgets('is deleted once that is confirmed', (tester) async {
+        await pumpWith(
+          tester,
+          PrivateVideoState(status: PrivateVideoStatus.ready, entry: unposted),
+        );
+        await tester.tap(find.text(l10n.shareMenuDeleteVideo));
+        await tester.pumpAndSettle();
+        verifyNever(() => cubit.deleteUnposted());
+
+        await tester.tap(find.text(l10n.shareMenuDelete).last);
+        await tester.pumpAndSettle();
+
+        verify(() => cubit.deleteUnposted()).called(1);
+      });
+
+      testWidgets('leaves the page when it is gone', (tester) async {
+        await pumpWith(
+          tester,
+          PrivateVideoState(
+            status: PrivateVideoStatus.deleting,
+            entry: unposted,
+          ),
+          then: [
+            PrivateVideoState(
+              status: PrivateVideoStatus.deleted,
+              entry: unposted,
+            ),
+          ],
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.shareMenuDeleteCleanupConfirmed),
+          findsOneWidget,
+        );
+        verify(() => goRouter.pop<Object?>()).called(1);
+      });
+
+      testWidgets('stays open when deleting it fails', (tester) async {
+        await pumpWith(
+          tester,
+          PrivateVideoState(
+            status: PrivateVideoStatus.deleting,
+            entry: unposted,
+          ),
+          then: [
+            PrivateVideoState(
+              status: PrivateVideoStatus.deleteFailure,
+              entry: unposted,
+            ),
+          ],
+        );
+        await tester.pump();
+
+        expect(find.text(l10n.shareMenuDeleteFailedGeneric), findsOneWidget);
+        verifyNever(() => goRouter.pop<Object?>());
+      });
     });
 
     testWidgets('says when a link names no hidden video', (tester) async {

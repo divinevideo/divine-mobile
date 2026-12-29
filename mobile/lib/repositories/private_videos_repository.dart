@@ -1,7 +1,8 @@
-// ABOUTME: Hides the account's own posted videos from others and shows them again.
+// ABOUTME: The account's own videos that only it sees, and how they go public.
 // ABOUTME: Switches the post on Divine's API and its files on the media server.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:equatable/equatable.dart';
@@ -53,7 +54,7 @@ enum HiddenFilesAccess {
   notSwitched,
 }
 
-/// A posted video that only its owner sees on Divine.
+/// A video that only its owner sees on Divine.
 class PrivateVideo extends Equatable {
   const PrivateVideo({
     required this.video,
@@ -62,6 +63,7 @@ class PrivateVideo extends Equatable {
     this.comments = 0,
     this.reposts = 0,
     this.loops = 0,
+    this.unpostedEvent,
   });
 
   final VideoEvent video;
@@ -71,6 +73,12 @@ class PrivateVideo extends Equatable {
   final int reposts;
   final int loops;
 
+  /// The signed event of a video that was never posted, or null for a posted
+  /// video that was hidden later.
+  final Event? unpostedEvent;
+
+  bool get wasPosted => unpostedEvent == null;
+
   @override
   List<Object?> get props => [
     video.id,
@@ -79,16 +87,22 @@ class PrivateVideo extends Equatable {
     comments,
     reposts,
     loops,
+    unpostedEvent?.id,
   ];
 }
+
+/// Posts a video that was never posted, and returns whether a relay took it.
+typedef PostUnpostedVideo = Future<bool> Function(Event event);
 
 /// A page of hidden videos, last hidden first.
 typedef PrivateVideosPage = ({List<PrivateVideo> videos, String? nextCursor});
 
-/// The signed-in account's posted videos that only it sees on Divine.
+/// The signed-in account's videos that only it sees on Divine.
 ///
-/// Hiding keeps the post, so its likes, comments and loops are back when it is
-/// public again. It covers Divine's own servers only: other relays may hold
+/// A video can start out private: Divine then keeps its signed event apart
+/// from every post, and it is posted only once it is made public. Hiding a
+/// posted video keeps the post, so its likes, comments and loops are back when
+/// it is public again. It covers Divine's own servers only: other relays may hold
 /// copies, and no deletion is sent to them, because a deletion request anyone
 /// can pass on would delete the hidden video here too.
 class PrivateVideosRepository {
@@ -98,19 +112,27 @@ class PrivateVideosRepository {
     required Nip98AuthService nip98AuthService,
     required String ownerPubkey,
     required String mediaServerUrl,
+    required PostUnpostedVideo postVideo,
   }) : _apiClient = apiClient,
        _mediaService = mediaService,
        _nip98AuthService = nip98AuthService,
        _ownerPubkey = ownerPubkey,
+       _postVideo = postVideo,
        _mediaServerUrl = extractMediaServerUrl(mediaServerUrl);
 
   static const int _pageSize = 50;
+
+  /// The refusals with status 409 that are not about the account's limit.
+  static final RegExp _otherConflicts = RegExp(
+    'revision_limit|already_posted',
+  );
 
   final FunnelcakeApiClient _apiClient;
   final BlossomUploadService _mediaService;
   final Nip98AuthService _nip98AuthService;
   final String _ownerPubkey;
   final String? _mediaServerUrl;
+  final PostUnpostedVideo _postVideo;
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
@@ -125,6 +147,39 @@ class PrivateVideosRepository {
   /// Whether [video] is one this account can hide.
   bool canHide(VideoEvent video) => _addressOf(video) != null;
 
+  /// Keeps the signed [event] of a new video for its owner alone. It is not
+  /// posted anywhere.
+  ///
+  /// The files go first, so the video is never listed while others can open
+  /// them. Throws [PrivateVideoException] when nothing was kept.
+  Future<HiddenFilesAccess> keepUnposted(Event event) async {
+    final access = await _hideFiles(VideoEvent.fromNostrEvent(event));
+    if (access == HiddenFilesAccess.notSwitched) {
+      throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+    }
+    final uri = _apiClient.privatePostsUri(pubkey: _ownerPubkey);
+    final body = jsonEncode(event.toJson());
+    await _guard(
+      () async => _apiClient.keepPrivatePost(
+        requestUri: uri,
+        body: body,
+        authHeaders: await _sign(uri, HttpMethod.put, payload: body),
+      ),
+    );
+    _notifyChanged();
+    return access;
+  }
+
+  /// Deletes a video that was never posted, with its files.
+  Future<void> deleteUnposted(PrivateVideo entry) async {
+    await _forgetUnposted(entry);
+    for (final sha256 in _filesOf(entry.video).hashes) {
+      // Nobody else can open a file that stays behind.
+      await _mediaService.deleteBlob(sha256: sha256);
+    }
+    _notifyChanged();
+  }
+
   /// Hides [video] from everyone else, then its files.
   ///
   /// The post goes first: with only the files hidden, everyone would see a
@@ -133,6 +188,14 @@ class PrivateVideosRepository {
   Future<HiddenFilesAccess> hide(VideoEvent video) async {
     await _switchPost(video, isPrivate: true);
     final access = await _hideFiles(video);
+    _notifyChanged();
+    return access;
+  }
+
+  /// Hides [entry] again after [show] stopped halfway, then its files.
+  Future<HiddenFilesAccess> hideAgain(PrivateVideo entry) async {
+    await _hidePost(entry);
+    final access = await _hideFiles(entry.video);
     _notifyChanged();
     return access;
   }
@@ -150,7 +213,8 @@ class PrivateVideosRepository {
     return false;
   }
 
-  /// Shows [video] to everyone again, its files first.
+  /// Shows [entry] to everyone, its files first. A video that was never posted
+  /// is posted now.
   ///
   /// If opening a later file fails before the post is switched, closes any
   /// files that may have been opened. If showing the post fails ambiguously,
@@ -158,11 +222,11 @@ class PrivateVideosRepository {
   /// once the post is confirmed hidden again are opened files closed. Throws
   /// [PrivateVideoFailure.notFullyHidden] when closing them cannot be confirmed,
   /// otherwise throws the underlying [PrivateVideoException].
-  Future<void> show(VideoEvent video) async {
+  Future<void> show(PrivateVideo entry) async {
     final toRollback = <String>[];
     var postSwitchAttempted = false;
     try {
-      for (final sha256 in _filesOf(video).hashes) {
+      for (final sha256 in _filesOf(entry.video).hashes) {
         final result = await _mediaService.setBlobVisibility(
           sha256: sha256,
           visibility: BlobVisibility.public,
@@ -180,12 +244,12 @@ class PrivateVideosRepository {
         }
       }
       postSwitchAttempted = true;
-      await _switchPost(video, isPrivate: false);
+      await _showPost(entry);
       _notifyChanged();
     } on PrivateVideoException catch (original) {
       if (postSwitchAttempted) {
         try {
-          await _switchPost(video, isPrivate: true);
+          await _hidePost(entry);
         } on PrivateVideoException {
           // Could not confirm the post is hidden again; leave the files open
           // so nobody sees a public post that does not play, and warn so the
@@ -281,6 +345,55 @@ class PrivateVideosRepository {
     return null;
   }
 
+  Future<void> _showPost(PrivateVideo entry) async {
+    final unposted = entry.unpostedEvent;
+    if (unposted == null) {
+      return _switchPost(entry.video, isPrivate: false);
+    }
+    var isPosted = false;
+    try {
+      isPosted = await _postVideo(unposted);
+    } on Exception catch (error) {
+      Log.warning(
+        'Posting a private video failed: $error',
+        name: 'PrivateVideosRepository',
+        category: LogCategory.video,
+      );
+    }
+    if (!isPosted) {
+      throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+    }
+    try {
+      await _forgetUnposted(entry);
+    } on PrivateVideoException {
+      // The server leaves out a kept video that has been posted by now.
+    }
+  }
+
+  Future<void> _hidePost(PrivateVideo entry) async {
+    try {
+      await _switchPost(entry.video, isPrivate: true);
+    } on PrivateVideoException catch (error) {
+      // It did not get posted, so there is nothing to hide.
+      if (entry.wasPosted || error.failure != PrivateVideoFailure.notFound) {
+        rethrow;
+      }
+    }
+  }
+
+  Future<void> _forgetUnposted(PrivateVideo entry) async {
+    final uri = _apiClient.privatePostsUri(
+      pubkey: _ownerPubkey,
+      dTag: entry.video.stableId,
+    );
+    await _guard(
+      () async => _apiClient.forgetPrivatePost(
+        requestUri: uri,
+        authHeaders: await _sign(uri, HttpMethod.delete),
+      ),
+    );
+  }
+
   Future<void> _switchPost(VideoEvent video, {required bool isPrivate}) async {
     final address = _addressOf(video);
     if (address == null) {
@@ -328,7 +441,8 @@ class PrivateVideosRepository {
   ({Set<String> hashes, bool hasOthers}) _filesOf(VideoEvent video) {
     final hashes = <String>{};
     var hasOthers = false;
-    for (final url in [video.videoUrl, video.thumbnailUrl]) {
+    final captions = video.textTrackRefs.where((ref) => ref.startsWith('http'));
+    for (final url in [video.videoUrl, video.thumbnailUrl, ...captions]) {
       if (url == null || url.isEmpty) continue;
       final sha256 = extractSha256FromBlossomUrl(url);
       if (sha256 != null && extractMediaServerUrl(url) == _mediaServerUrl) {
@@ -354,8 +468,10 @@ class PrivateVideosRepository {
 
   PrivateVideo? _parse(PrivateVideoEntry entry) {
     try {
+      final event = Event.fromJson(entry.event);
       return PrivateVideo(
-        video: VideoEvent.fromNostrEvent(Event.fromJson(entry.event)),
+        video: VideoEvent.fromNostrEvent(event),
+        unpostedEvent: entry.isPosted ? null : event,
         hiddenAt: DateTime.fromMillisecondsSinceEpoch(entry.hiddenAt * 1000),
         likes: entry.stats.reactions,
         comments: entry.stats.comments,
@@ -403,7 +519,7 @@ class PrivateVideosRepository {
       throw PrivateVideoException(switch (error.statusCode) {
         404 => PrivateVideoFailure.notFound,
         409 =>
-          (error.responseBody?.contains('revision_limit') ?? false)
+          (error.responseBody?.contains(_otherConflicts) ?? false)
               ? PrivateVideoFailure.unavailable
               : PrivateVideoFailure.limitReached,
         _ => PrivateVideoFailure.unavailable,

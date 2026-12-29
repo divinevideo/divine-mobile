@@ -3831,6 +3831,54 @@ class BlossomUploadService {
     }
   }
 
+  /// Deletes the account's file [sha256] from Divine's media server, and
+  /// returns whether the server no longer has it.
+  Future<bool> deleteBlob({
+    required String sha256,
+    Duration authTtl = _defaultAuthTtl,
+  }) async {
+    if (!authProvider.isAuthenticated) return false;
+    try {
+      final expiration =
+          DateTime.now().add(authTtl).millisecondsSinceEpoch ~/ 1000;
+      final signedEvent = await authProvider.createAndSignEvent(
+        kind: 24242,
+        content: 'Delete a file',
+        tags: [
+          ['t', 'delete'],
+          ['x', sha256],
+          ['expiration', expiration.toString()],
+        ],
+      );
+      if (signedEvent == null) return false;
+      final response = await dio.delete<dynamic>(
+        '$_defaultServerUrl/$sha256',
+        options: Options(
+          headers: {'Authorization': _buildAuthHeader(signedEvent)},
+          sendTimeout: _visibilityTimeout,
+          receiveTimeout: _visibilityTimeout,
+          validateStatus: (_) => true,
+        ),
+      );
+      final isGone = response.statusCode == 200 || response.statusCode == 404;
+      if (!isGone) {
+        Log.warning(
+          'Deleting $sha256 returned ${response.statusCode}',
+          name: 'BlossomUploadService',
+          category: LogCategory.video,
+        );
+      }
+      return isGone;
+    } on Object catch (e) {
+      Log.warning(
+        'Deleting $sha256 failed: $e',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+      return false;
+    }
+  }
+
   /// Whether anyone can fetch the file [sha256] from Divine's media server.
   ///
   /// Asks without a signature, so a file that only its owner may fetch reads

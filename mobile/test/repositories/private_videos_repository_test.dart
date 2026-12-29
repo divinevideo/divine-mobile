@@ -1,6 +1,8 @@
 // ABOUTME: Tests how a posted video and its files are hidden and shown again.
 // ABOUTME: Covers the order of the two servers and what a failure leaves behind.
 
+import 'dart:convert';
+
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
@@ -64,6 +66,15 @@ VideoEvent _video({
   permissive: true,
 );
 
+PrivateVideo _hidden(VideoEvent video) =>
+    PrivateVideo(video: video, hiddenAt: DateTime(2026, 12, 29));
+
+PrivateVideo _unposted() => PrivateVideo(
+  video: _video(),
+  hiddenAt: DateTime(2026, 12, 29),
+  unpostedEvent: _event(),
+);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(Uri());
@@ -76,6 +87,7 @@ void main() {
     late _MockMediaService media;
     late _MockNip98AuthService nip98;
     late PrivateVideosRepository repository;
+    late PostUnpostedVideo postVideo;
 
     /// Every request in the order it was sent.
     late List<String> sent;
@@ -145,7 +157,9 @@ void main() {
         nip98AuthService: nip98,
         ownerPubkey: _owner,
         mediaServerUrl: _media,
+        postVideo: (event) => postVideo(event),
       );
+      postVideo = (_) async => fail('posted a video that was hidden before');
     });
 
     tearDown(() => repository.dispose());
@@ -289,7 +303,7 @@ void main() {
 
     group('show', () {
       test('opens the files first, then the post', () async {
-        await repository.show(_video());
+        await repository.show(_hidden(_video()));
         expect(
           sent,
           equals([
@@ -303,7 +317,7 @@ void main() {
       test('keeps the post hidden while its video is still locked', () async {
         answerFile(_videoHash, BlobVisibilityResult.failed);
         await expectLater(
-          repository.show(_video()),
+          repository.show(_hidden(_video())),
           throwsA(
             isA<PrivateVideoException>().having(
               (e) => e.failure,
@@ -318,7 +332,7 @@ void main() {
       test('rolls back a 503-pendingPurge file when show fails', () async {
         answerFile(_videoHash, BlobVisibilityResult.pendingPurge);
         await expectLater(
-          repository.show(_video()),
+          repository.show(_hidden(_video())),
           throwsA(
             isA<PrivateVideoException>().having(
               (e) => e.failure,
@@ -347,7 +361,7 @@ void main() {
           });
 
           await expectLater(
-            repository.show(_video()),
+            repository.show(_hidden(_video())),
             throwsA(
               isA<PrivateVideoException>().having(
                 (e) => e.failure,
@@ -382,7 +396,7 @@ void main() {
           );
 
           await expectLater(
-            repository.show(_video()),
+            repository.show(_hidden(_video())),
             throwsA(
               isA<PrivateVideoException>().having(
                 (e) => e.failure,
@@ -406,7 +420,7 @@ void main() {
       test('opens the post of a file another account uploaded too', () async {
         answerFile(_videoHash, BlobVisibilityResult.shared);
 
-        await repository.show(_video());
+        await repository.show(_hidden(_video()));
 
         expect(sent.last, equals('{"d_tag":"clip","private":false}'));
       });
@@ -419,7 +433,7 @@ void main() {
         );
 
         await expectLater(
-          repository.show(_video()),
+          repository.show(_hidden(_video())),
           throwsA(
             isA<PrivateVideoException>().having(
               (e) => e.failure,
@@ -456,7 +470,7 @@ void main() {
           });
 
           await expectLater(
-            repository.show(_video()),
+            repository.show(_hidden(_video())),
             throwsA(
               isA<PrivateVideoException>().having(
                 (e) => e.failure,
@@ -478,6 +492,183 @@ void main() {
           );
         },
       );
+    });
+
+    group('a video that was never posted', () {
+      void answerKeep({int? failure}) {
+        final answer = failure == null
+            ? null
+            : FunnelcakeApiException(message: 'refused', statusCode: failure);
+        when(
+          () => api.privatePostsUri(
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+          ),
+        ).thenReturn(Uri.parse('https://api.example.com/private-posts'));
+        when(
+          () => api.keepPrivatePost(
+            requestUri: any(named: 'requestUri'),
+            body: any(named: 'body'),
+            authHeaders: any(named: 'authHeaders'),
+          ),
+        ).thenAnswer((invocation) async {
+          sent.add('keep ${invocation.namedArguments[#body]}');
+          if (answer != null) throw answer;
+        });
+        when(
+          () => api.forgetPrivatePost(
+            requestUri: any(named: 'requestUri'),
+            authHeaders: any(named: 'authHeaders'),
+          ),
+        ).thenAnswer((_) async {
+          sent.add('forget');
+          if (answer != null) throw answer;
+        });
+      }
+
+      Matcher failsWith(PrivateVideoFailure failure) => throwsA(
+        isA<PrivateVideoException>().having(
+          (e) => e.failure,
+          'failure',
+          failure,
+        ),
+      );
+
+      test('closes the files before the server keeps the post', () async {
+        answerKeep();
+        final changed = expectLater(repository.changes, emits(anything));
+        final event = _event();
+
+        expect(
+          await repository.keepUnposted(event),
+          equals(HiddenFilesAccess.ownerOnly),
+        );
+
+        expect(
+          sent,
+          equals([
+            'ab owner',
+            'cd owner',
+            'keep ${jsonEncode(event.toJson())}',
+          ]),
+        );
+        await changed;
+      });
+
+      test('is not kept while a file is still open', () async {
+        answerKeep();
+        answerFile(_videoHash, BlobVisibilityResult.failed);
+
+        await expectLater(
+          repository.keepUnposted(_event()),
+          failsWith(PrivateVideoFailure.unavailable),
+        );
+        expect(sent, equals(['ab owner']));
+      });
+
+      test('says when the account keeps too many', () async {
+        answerKeep(failure: 409);
+        await expectLater(
+          repository.keepUnposted(_event()),
+          failsWith(PrivateVideoFailure.limitReached),
+        );
+      });
+
+      test('is posted once its files are open, then forgotten', () async {
+        answerKeep();
+        postVideo = (event) async {
+          expect(event.dTagValue, equals('clip'));
+          sent.add('post');
+          return true;
+        };
+
+        await repository.show(_unposted());
+
+        expect(sent, equals(['ab public', 'cd public', 'post', 'forget']));
+      });
+
+      test('counts as public even if forgetting it fails', () async {
+        answerKeep(failure: 500);
+        postVideo = (_) async => true;
+
+        await repository.show(_unposted());
+
+        expect(sent, equals(['ab public', 'cd public', 'forget']));
+      });
+
+      for (final (name, attempt) in <(String, PostUnpostedVideo)>[
+        ('no relay takes it', (_) async => false),
+        ('posting throws', (_) async => throw Exception('signer gone')),
+      ]) {
+        test('stays private when $name', () async {
+          answerKeep();
+          postVideo = attempt;
+          // The server knows no post to hide, which is what must not count as
+          // a failed rollback.
+          answerPost(
+            () async => throw const FunnelcakeApiException(
+              message: 'not found',
+              statusCode: 404,
+            ),
+          );
+
+          await expectLater(
+            repository.show(_unposted()),
+            failsWith(PrivateVideoFailure.unavailable),
+          );
+          expect(
+            sent,
+            equals([
+              'ab public',
+              'cd public',
+              '{"d_tag":"clip","private":true}',
+              'ab owner',
+              'cd owner',
+            ]),
+          );
+        });
+      }
+
+      test('is hidden again although the server knows no post', () async {
+        answerPost(
+          () async => throw const FunnelcakeApiException(
+            message: 'not found',
+            statusCode: 404,
+          ),
+        );
+        expect(
+          await repository.hideAgain(_unposted()),
+          equals(HiddenFilesAccess.ownerOnly),
+        );
+        await expectLater(
+          repository.hideAgain(_hidden(_video())),
+          failsWith(PrivateVideoFailure.notFound),
+        );
+      });
+
+      test('is deleted with its files', () async {
+        answerKeep();
+        when(
+          () => media.deleteBlob(sha256: any(named: 'sha256')),
+        ).thenAnswer((invocation) async {
+          final sha256 = invocation.namedArguments[#sha256] as String;
+          sent.add('delete ${sha256.substring(0, 2)}');
+          return true;
+        });
+
+        await repository.deleteUnposted(_unposted());
+
+        expect(sent, equals(['forget', 'delete ab', 'delete cd']));
+      });
+
+      test('keeps its files when it could not be deleted', () async {
+        answerKeep(failure: 500);
+        await expectLater(
+          repository.deleteUnposted(_unposted()),
+          failsWith(PrivateVideoFailure.unavailable),
+        );
+        verifyNever(() => media.deleteBlob(sha256: any(named: 'sha256')));
+      });
     });
 
     group('hasOpenFiles', () {

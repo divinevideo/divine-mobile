@@ -13607,11 +13607,19 @@
   },
   "videoAudienceOnlyMe": "Only me",
   "@videoAudienceOnlyMe": {
-    "description": "Device-only recording option and Library status."
+    "description": "Audience option for a recording only its creator sees, and Library status of one kept on the device."
   },
   "videoAudienceLocalHelp": "Save to Drafts on this device only. Choose Everyone to post.",
   "@videoAudienceLocalHelp": {
     "description": "Explains device-only storage and the choice required to publish."
+  },
+  "videoAudiencePrivateHelp": "Uploads the video, but only you can see it on Divine. You can make it public later.",
+  "@videoAudiencePrivateHelp": {
+    "description": "Shown under the audience choice when Only me uploads the video for its creator alone."
+  },
+  "privateVideoUploaded": "Your video is uploaded, and only you can see it. On your profile it has a lock.",
+  "@privateVideoUploaded": {
+    "description": "Confirms the upload of a new video that only its creator can see."
   },
   "privateVideoHideTitle": "Make this video private?",
   "@privateVideoHideTitle": {
@@ -13668,6 +13676,10 @@
   "privateVideoShowMessage": "Everyone can see it again, with its likes, comments and loops. It can take up to 10 minutes to show up everywhere.",
   "@privateVideoShowMessage": {
     "description": "Explains what making a hidden video public does."
+  },
+  "privateVideoPostMessage": "It will be posted now, and everyone can see it.",
+  "@privateVideoPostMessage": {
+    "description": "Asks before a private video that was never posted is made public."
   },
   "privateVideoShowConfirm": "Make public",
   "@privateVideoShowConfirm": {

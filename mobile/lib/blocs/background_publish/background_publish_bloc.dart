@@ -302,6 +302,20 @@ class BackgroundPublishBloc
       return;
     }
 
+    if (result is PublishedPrivately) {
+      _endLiveActivity(event.draft.id);
+      emit(
+        state.copyWith(
+          uploads: state.uploads
+              .where((upload) => upload.draft.id != event.draft.id)
+              .toList(),
+          recentlyKeptPrivate: result,
+        ),
+      );
+      await _deletePublishedDrafts(event.draft);
+      return;
+    }
+
     if (result is PublishScheduled) {
       _endLiveActivity(event.draft.id);
       // The media is up and the signed event waits for its time (#3538).

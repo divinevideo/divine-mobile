@@ -15087,6 +15087,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chỉ lưu vào Bản nháp trên thiết bị này. Chọn Mọi người để đăng.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Tải video lên, nhưng chỉ bạn xem được trên Divine. Bạn có thể đặt công khai sau.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Video của bạn đã được tải lên và chỉ bạn xem được. Trên hồ sơ của bạn, video có biểu tượng ổ khóa.';
+
+  @override
   String get privateVideoHideTitle => 'Đặt video này ở chế độ riêng tư?';
 
   @override
@@ -15137,6 +15145,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Mọi người lại xem được video, cùng lượt thích, bình luận và loop. Có thể mất tới 10 phút để video xuất hiện ở mọi nơi.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Video sẽ được đăng ngay và mọi người đều xem được.';
 
   @override
   String get privateVideoShowConfirm => 'Công khai';

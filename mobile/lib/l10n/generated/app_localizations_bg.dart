@@ -15262,6 +15262,14 @@ class AppLocalizationsBg extends AppLocalizations {
       'Запазва се в „Чернови“ само на това устройство. За да публикуваш, избери „Всички“.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Качва видеото, но само ти го виждаш в Divine. По-късно можеш да го направиш публично.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Видеото ти е качено и само ти го виждаш. В профила ти е с катинарче.';
+
+  @override
   String get privateVideoHideTitle => 'Да стане ли това видео лично?';
 
   @override
@@ -15312,6 +15320,10 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Всички ще го виждат отново, с харесванията, коментарите и луповете. Може да отнеме до 10 минути, докато се появи навсякъде.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Ще бъде публикувано сега и всички ще могат да го видят.';
 
   @override
   String get privateVideoShowConfirm => 'Направи публично';

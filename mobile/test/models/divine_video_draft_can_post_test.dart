@@ -56,6 +56,40 @@ void main() {
         },
       );
 
+      test('a private post stays private through a restart and a retry', () {
+        final private = _draft()
+            .copyWith(
+              publishStatus: PublishStatus.localOnly,
+              expireTime: const Duration(days: 1),
+              allowAudioReuse: true,
+              collaboratorPubkeys: {'someone'},
+            )
+            .asPrivatePost();
+        expect(private.publishStatus, PublishStatus.draft);
+        expect(private.expireTime, isNull);
+        expect(private.allowAudioReuse, isFalse);
+        expect(private.collaboratorPubkeys, isEmpty);
+
+        final failed = private.copyWith(publishStatus: PublishStatus.failed);
+        final restored = DivineVideoDraft.fromJson(failed.toJson(), '/tmp');
+        expect(restored.postsPrivately, isTrue);
+        expect(restored.duplicate().postsPrivately, isTrue);
+        expect(
+          DivineVideoDraft.fromJson(_draft().toJson(), '/tmp').postsPrivately,
+          isFalse,
+        );
+      });
+
+      test('a post made for others cannot be private', () {
+        expect(_draft().canPostPrivately, isTrue);
+        expect(
+          _draft()
+              .copyWith(maxOutputDuration: const Duration(minutes: 1))
+              .canPostPrivately,
+          isFalse,
+        );
+      });
+
       test('old recordings still default to a regular draft', () {
         final stored = _draft().toJson()..remove('publishStatus');
         final restored = DivineVideoDraft.fromJson(stored, '/tmp');

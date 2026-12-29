@@ -15464,6 +15464,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ పరికరంలో మాత్రమే డ్రాఫ్ట్‌లలో సేవ్ అవుతుంది. పోస్ట్ చేయడానికి అందరూ ఎంచుకోండి.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'వీడియోను అప్‌లోడ్ చేస్తుంది, కానీ Divine‌లో మీరు మాత్రమే దాన్ని చూడగలరు. తర్వాత దాన్ని పబ్లిక్ చేయవచ్చు.';
+
+  @override
+  String get privateVideoUploaded =>
+      'మీ వీడియో అప్‌లోడ్ అయింది, దాన్ని మీరు మాత్రమే చూడగలరు. మీ ప్రొఫైల్‌లో దానికి తాళం గుర్తు ఉంటుంది.';
+
+  @override
   String get privateVideoHideTitle => 'ఈ వీడియోను ప్రైవేట్‌గా మార్చాలా?';
 
   @override
@@ -15514,6 +15522,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'ఇష్టాలు, వ్యాఖ్యలు, లూప్‌లతో సహా అందరూ దీన్ని మళ్లీ చూడగలరు. అన్ని చోట్లా కనిపించడానికి 10 నిమిషాల వరకు పట్టవచ్చు.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'ఇది ఇప్పుడు పోస్ట్ అవుతుంది, అందరూ దీన్ని చూడగలరు.';
 
   @override
   String get privateVideoShowConfirm => 'పబ్లిక్ చేయండి';

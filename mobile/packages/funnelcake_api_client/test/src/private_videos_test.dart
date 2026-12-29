@@ -41,6 +41,48 @@ void main() {
       });
     });
 
+    group('private posts', () {
+      test('sends the signed event as it was signed', () async {
+        late http.Request sent;
+        final client = clientAnswering((request) {
+          sent = request;
+          return http.Response('{"d_tag":"clip","event_id":"one"}', 200);
+        });
+        final uri = client.privatePostsUri(pubkey: pubkey);
+
+        await client.keepPrivatePost(
+          requestUri: uri,
+          body: '{"id":"one"}',
+          authHeaders: auth,
+        );
+
+        expect(sent.method, equals('PUT'));
+        expect(
+          sent.url.toString(),
+          equals('https://api.example.com/api/users/$pubkey/private-posts'),
+        );
+        expect(sent.body, equals('{"id":"one"}'));
+        expect(sent.headers['Authorization'], equals('Nostr token'));
+        expect(sent.headers['Content-Type'], startsWith('application/json'));
+      });
+
+      test('forgets the post named in the path', () async {
+        late http.Request sent;
+        final client = clientAnswering((request) {
+          sent = request;
+          return http.Response('{"d_tag":"a/b"}', 200);
+        });
+
+        await client.forgetPrivatePost(
+          requestUri: client.privatePostsUri(pubkey: pubkey, dTag: 'a/b'),
+          authHeaders: auth,
+        );
+
+        expect(sent.method, equals('DELETE'));
+        expect(sent.url.toString(), endsWith('/private-posts/a%2Fb'));
+      });
+    });
+
     group('getPrivateVideos', () {
       test('sends the signed request and parses the page', () async {
         late http.Request sent;
@@ -61,6 +103,7 @@ void main() {
                 },
                 {
                   'event': {'id': 'two'},
+                  'posted': false,
                 },
               ],
               'next_cursor': '42',
@@ -78,6 +121,10 @@ void main() {
         expect(sent.method, equals('GET'));
         expect(sent.url, equals(uri));
         expect(sent.headers['Authorization'], equals('Nostr token'));
+        expect(
+          page.videos.map((entry) => entry.isPosted),
+          equals([true, false]),
+        );
         expect(page.nextCursor, equals('42'));
         expect(page.videos.map((v) => v.event['id']), equals(['one', 'two']));
         expect(page.videos.first.hiddenAt, equals(1798500000));

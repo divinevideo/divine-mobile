@@ -15425,6 +15425,14 @@ class AppLocalizationsRo extends AppLocalizations {
       'Se salvează în ciorne doar pe acest dispozitiv. Alege Oricine pentru a publica.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Încarcă videoclipul, dar numai tu îl poți vedea pe Divine. Îl poți face public mai târziu.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Videoclipul tău este încărcat și numai tu îl poți vedea. Pe profilul tău are un lacăt.';
+
+  @override
   String get privateVideoHideTitle => 'Faci acest videoclip privat?';
 
   @override
@@ -15475,6 +15483,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Îl poate vedea din nou oricine, cu aprecieri, comentarii și bucle. Poate dura până la 10 minute până apare peste tot.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Va fi postat acum și toată lumea îl va putea vedea.';
 
   @override
   String get privateVideoShowConfirm => 'Fă-l public';

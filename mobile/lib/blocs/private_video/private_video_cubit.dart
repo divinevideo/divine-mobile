@@ -91,21 +91,17 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
     );
   }
 
-  /// Shows the video to everyone again.
+  /// Shows the video to everyone, posting it if it never was.
   Future<void> makePublic() async {
     final entry = state.entry;
-    if (entry == null ||
-        state.status == PrivateVideoStatus.publishing ||
-        state.status == PrivateVideoStatus.lockingFiles) {
-      return;
-    }
+    if (entry == null || state.isBusy) return;
     emit(
       PrivateVideoState(status: PrivateVideoStatus.publishing, entry: entry),
     );
     final videoEventService = _videoEventService();
     try {
-      await _repository.show(entry.video);
-      videoEventService.restoreRemovedVideo(entry.video);
+      await _repository.show(entry);
+      if (entry.wasPosted) videoEventService.restoreRemovedVideo(entry.video);
       emitIfOpen(
         PrivateVideoState(status: PrivateVideoStatus.public, entry: entry),
       );
@@ -122,22 +118,39 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
     }
   }
 
+  /// Deletes a video that was never posted.
+  Future<void> deleteUnposted() async {
+    final entry = state.entry;
+    if (entry == null || entry.wasPosted || state.isBusy) return;
+    emit(PrivateVideoState(status: PrivateVideoStatus.deleting, entry: entry));
+    try {
+      await _repository.deleteUnposted(entry);
+      emitIfOpen(
+        PrivateVideoState(status: PrivateVideoStatus.deleted, entry: entry),
+      );
+    } on PrivateVideoException catch (error, stackTrace) {
+      addError(error, stackTrace);
+      emitIfOpen(
+        PrivateVideoState(
+          status: PrivateVideoStatus.deleteFailure,
+          entry: entry,
+        ),
+      );
+    }
+  }
+
   /// Tries again to hide the post and its files after a change that may have
   /// left them open to others.
   Future<void> lockFiles() async {
     final entry = state.entry;
-    if (entry == null ||
-        state.status == PrivateVideoStatus.publishing ||
-        state.status == PrivateVideoStatus.lockingFiles) {
-      return;
-    }
+    if (entry == null || state.isBusy) return;
     emit(
       PrivateVideoState(status: PrivateVideoStatus.lockingFiles, entry: entry),
     );
     try {
       // Re-hide the post first, then lock the files, so retrying after an
       // unconfirmed show failure never locks files behind a public post.
-      final access = await _repository.hide(entry.video);
+      final access = await _repository.hideAgain(entry);
       emitIfOpen(
         PrivateVideoState(
           status: access == HiddenFilesAccess.notSwitched

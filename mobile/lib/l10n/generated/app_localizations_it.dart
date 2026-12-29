@@ -15325,6 +15325,14 @@ class AppLocalizationsIt extends AppLocalizations {
       'Si salva nelle bozze solo su questo dispositivo. Scegli Chiunque per pubblicare.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Carica il video, ma solo tu puoi vederlo su Divine. Potrai renderlo pubblico più tardi.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Il tuo video è caricato e solo tu puoi vederlo. Sul tuo profilo ha un lucchetto.';
+
+  @override
   String get privateVideoHideTitle => 'Rendere privato questo video?';
 
   @override
@@ -15375,6 +15383,10 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Tutti possono vederlo di nuovo, con mi piace, commenti e loop. Può volerci fino a 10 minuti prima che compaia ovunque.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Verrà pubblicato ora e tutti potranno vederlo.';
 
   @override
   String get privateVideoShowConfirm => 'Rendi pubblico';

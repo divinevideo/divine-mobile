@@ -32,13 +32,14 @@ class PrivateVideoStats {
   final int views;
 }
 
-/// One of the signed-in account's posted videos that it hides from others.
+/// One of the signed-in account's videos that it hides from others.
 class PrivateVideoEntry {
   /// Creates a hidden video.
   const PrivateVideoEntry({
     required this.event,
     required this.hiddenAt,
     this.stats = const PrivateVideoStats(),
+    this.isPosted = true,
   });
 
   /// Parses one entry, throwing when the signed event is missing.
@@ -54,6 +55,7 @@ class PrivateVideoEntry {
       stats: stats is Map<String, dynamic>
           ? PrivateVideoStats.fromJson(stats)
           : const PrivateVideoStats(),
+      isPosted: json['posted'] as bool? ?? true,
     );
   }
 
@@ -65,6 +67,10 @@ class PrivateVideoEntry {
 
   /// The engagement it kept.
   final PrivateVideoStats stats;
+
+  /// Whether the video was posted before it was hidden. False for one the
+  /// server keeps without ever having published it.
+  final bool isPosted;
 }
 
 /// A page of the account's hidden videos, last hidden first.

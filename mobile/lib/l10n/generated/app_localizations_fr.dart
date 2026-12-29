@@ -15369,6 +15369,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Enregistré dans les brouillons sur cet appareil uniquement. Choisis « Tout le monde » pour publier.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Envoie la vidéo, mais toi seul·e peux la voir sur Divine. Tu pourras la rendre publique plus tard.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Ta vidéo est en ligne, et toi seul·e peux la voir. Sur ton profil, elle a un cadenas.';
+
+  @override
   String get privateVideoHideTitle => 'Rendre cette vidéo privée ?';
 
   @override
@@ -15420,6 +15428,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Tout le monde peut la revoir, avec ses J\'aime, commentaires et loops. Il peut falloir jusqu\'à 10 minutes pour qu\'elle apparaisse partout.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Elle sera publiée maintenant, et tout le monde pourra la voir.';
 
   @override
   String get privateVideoShowConfirm => 'Rendre publique';

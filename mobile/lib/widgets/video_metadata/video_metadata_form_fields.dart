@@ -7,6 +7,7 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/features/publishing_ideas/publishing_ideas.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/only_me_uploads_provider.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
@@ -410,7 +411,9 @@ class _AudienceSelector extends ConsumerWidget {
         ),
         if (local)
           Text(
-            l10n.videoAudienceLocalHelp,
+            ref.watch(onlyMeUploadsProvider)
+                ? l10n.videoAudiencePrivateHelp
+                : l10n.videoAudienceLocalHelp,
             style: VineTheme.bodySmallFont(
               color: context.vineColors.onSurfaceVariant,
             ),

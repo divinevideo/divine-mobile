@@ -14302,6 +14302,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoAudienceLocalHelp => '仅保存在此设备的草稿中。要发布，请选择“所有人”。';
 
   @override
+  String get videoAudiencePrivateHelp => '视频会上传，但在 Divine 上只有你能看到。你可以稍后将其设为公开。';
+
+  @override
+  String get privateVideoUploaded => '你的视频已上传，只有你能看到。在你的个人主页上，它带有锁标记。';
+
+  @override
   String get privateVideoHideTitle => '将此视频设为私密？';
 
   @override
@@ -14344,6 +14350,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       '所有人都能再次看到它，以及它的点赞、评论和循环次数。最多可能需要 10 分钟才能在各处显示。';
+
+  @override
+  String get privateVideoPostMessage => '视频会立即发布，所有人都能看到。';
 
   @override
   String get privateVideoShowConfirm => '公开';

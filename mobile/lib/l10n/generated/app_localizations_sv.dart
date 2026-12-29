@@ -15159,6 +15159,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Sparas i Utkast bara på den här enheten. Välj Alla för att publicera.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Laddar upp videon, men bara du kan se den på Divine. Du kan göra den offentlig senare.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Din video är uppladdad och bara du kan se den. På din profil har den ett lås.';
+
+  @override
   String get privateVideoHideTitle => 'Göra videon privat?';
 
   @override
@@ -15209,6 +15217,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Alla kan se den igen, med gillamarkeringar, kommentarer och loopar. Det kan ta upp till 10 minuter innan den syns överallt.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Den läggs upp nu, och alla kan se den.';
 
   @override
   String get privateVideoShowConfirm => 'Gör offentlig';

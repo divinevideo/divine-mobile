@@ -15170,6 +15170,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'يُحفظ في المسودات على هذا الجهاز فقط. اختر «الجميع» للنشر.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'يرفع الفيديو، لكنك وحدك من يراه على Divine. يمكنك جعله عامًا لاحقًا.';
+
+  @override
+  String get privateVideoUploaded =>
+      'تم رفع الفيديو، وأنت وحدك من يراه. يظهر عليه قفل في ملفك الشخصي.';
+
+  @override
   String get privateVideoHideTitle => 'هل تريد جعل هذا الفيديو خاصًا؟';
 
   @override
@@ -15220,6 +15228,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'سيتمكن الجميع من رؤيته مجددًا مع الإعجابات والتعليقات والتكرارات. قد يستغرق ظهوره في كل مكان حتى 10 دقائق.';
+
+  @override
+  String get privateVideoPostMessage => 'سيُنشر الآن، ويمكن للجميع مشاهدته.';
 
   @override
   String get privateVideoShowConfirm => 'جعله عامًا';

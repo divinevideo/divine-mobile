@@ -1882,9 +1882,12 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       audioShareAttribution: draft.audioShareAttribution,
       shareReplyToFeed: draft.shareReplyToFeed,
       expiration: VideoMetadataExpiration.fromDuration(draft.expireTime),
-      localOnly: draft.isLocalOnly,
+      localOnly: draft.isLocalOnly || draft.postsPrivately,
       scheduledAt: restoredScheduledAt,
-      clearScheduledAt: draft.isLocalOnly || restoredScheduledAt == null,
+      clearScheduledAt:
+          draft.isLocalOnly ||
+          draft.postsPrivately ||
+          restoredScheduledAt == null,
       seriesSelection: recovered ?? draft.seriesSelection,
       clearSeriesSelection: recovered == null && draft.seriesSelection == null,
       pendingSeries: draft.pendingSeries,

@@ -18,6 +18,7 @@ import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_publish/video_publish_state.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
@@ -70,6 +71,7 @@ class VideoPublishService {
     this.rerenderDraft,
     this.checkFlashes,
     this.scheduledPostsRepository,
+    this.privateVideosRepository,
     Future<void> Function(String roomId, String videoAddress)?
     onCollabVideoPublished,
     AppendSeriesEpisode? appendToSeries,
@@ -122,6 +124,10 @@ class VideoPublishService {
   /// draft with a `scheduledAt` fails as [PublishErrorKind.scheduleRejected]
   /// rather than posting now.
   final ScheduledPostsRepository? scheduledPostsRepository;
+
+  /// Keeps videos that are uploaded for their creator alone. Without it a
+  /// draft that [DivineVideoDraft.postsPrivately] is refused, never posted.
+  final PrivateVideosRepository? privateVideosRepository;
 
   final PublishedRoomNotification _roomNotification;
   final PublishedSeriesEpisode _seriesEpisode;
@@ -216,7 +222,9 @@ class VideoPublishService {
     required DivineVideoDraft draft,
     SeriesPublishControl? seriesControl,
   }) async {
-    if (draft.isLocalOnly) {
+    if (draft.isLocalOnly ||
+        (draft.postsPrivately &&
+            (privateVideosRepository == null || !draft.canPostPrivately))) {
       return const PublishError(PublishErrorKind.localOnly);
     }
     if (draft.publishStatus == PublishStatus.published) {
@@ -340,6 +348,7 @@ class VideoPublishService {
       timeline.finish(
         outcome: switch (result) {
           PublishSuccess() => 'success',
+          PublishedPrivately() => 'private',
           PublishScheduled() => 'scheduled',
           PublishError(:final kind) => 'error:${kind.name}',
           null => 'threw',
@@ -391,6 +400,13 @@ class VideoPublishService {
       if (exceedsLimit) {
         _backgroundUploadId = null;
         return const PublishError(PublishErrorKind.metadataLimitReached);
+      }
+      // Both would be posted for everyone ahead of the video.
+      if (draft.postsPrivately &&
+          (stickerCredits.poll != null ||
+              stickerCredits.calendarEvent != null)) {
+        _backgroundUploadId = null;
+        return const PublishError(PublishErrorKind.localOnly);
       }
       // Validated storage loads clear old renders but retain their version.
       // Startup retries enter here directly, bypassing the editor/provider's
@@ -535,7 +551,11 @@ class VideoPublishService {
       final textTrackRefs = captionTrack != null
           ? await timeline.measure(
               PublishPhases.subtitles,
-              () => _publishSubtitleAssets(captionTrack, pendingUpload),
+              () => _publishSubtitleAssets(
+                captionTrack,
+                pendingUpload,
+                isPrivate: draft.postsPrivately,
+              ),
             )
           : const <String>[];
 
@@ -558,6 +578,7 @@ class VideoPublishService {
       final expireTime = draft.expireTime;
       Event? scheduledEvent;
       Event? publishedEvent;
+      Event? privateEvent;
       final published = await timeline.measure(
         PublishPhases.nostr,
         () => videoEventPublisher.publishVideoEvent(
@@ -612,6 +633,9 @@ class VideoPublishService {
           onScheduledEventSigned: scheduledAt == null
               ? null
               : (event) => scheduledEvent = event,
+          onPrivateEventSigned: draft.postsPrivately
+              ? (event) => privateEvent = event
+              : null,
         ),
       );
 
@@ -625,6 +649,15 @@ class VideoPublishService {
       }
 
       _seriesParts.report(draftId: draft.id, progress: _progressAfterNostr);
+
+      if (draft.postsPrivately) {
+        final result = await timeline.measure(
+          PublishPhases.private,
+          () => _keepPrivate(pendingUpload, privateEvent!),
+        );
+        _seriesParts.report(draftId: draft.id, progress: 1);
+        return result;
+      }
 
       if (scheduledAt != null) {
         // The publisher hands a scheduled event over before it returns true.
@@ -729,6 +762,30 @@ class VideoPublishService {
     return scheduledAt;
   }
 
+  /// Closes the uploaded files and has the server keep the signed [event].
+  Future<PublishResult> _keepPrivate(PendingUpload upload, Event event) async {
+    try {
+      final access = await privateVideosRepository!.keepUnposted(event);
+      await uploadManager.updateUploadStatus(
+        upload.id,
+        UploadStatus.published,
+      );
+      return PublishedPrivately(
+        fileLinkStillWorks: access == HiddenFilesAccess.linkStillWorks,
+      );
+    } on PrivateVideoException catch (error) {
+      Log.warning(
+        'Could not keep the video private: $error',
+        category: .video,
+      );
+      return PublishError(
+        error.failure == PrivateVideoFailure.limitReached
+            ? PublishErrorKind.privateLimitReached
+            : PublishErrorKind.nostrPublishFailed,
+      );
+    }
+  }
+
   /// Stores the signed [event] and hands it to the relay's hold queue.
   Future<PublishResult> _scheduleSignedEvent({
     required DivineVideoDraft draft,
@@ -779,13 +836,17 @@ class VideoPublishService {
   /// Uploads the VTT to Blossom and publishes the Kind 39307 subtitle event
   /// for [track], returning the `text-track` refs for the video event.
   ///
+  /// With [isPrivate] no event is published: it would show the words of the
+  /// video to everyone.
+  ///
   /// Captions are best-effort: any failure logs a warning and returns the
   /// refs collected so far (possibly empty) so the video publish proceeds
   /// without captions rather than failing.
   Future<List<String>> _publishSubtitleAssets(
     CaptionTrack track,
-    PendingUpload upload,
-  ) async {
+    PendingUpload upload, {
+    required bool isPrivate,
+  }) async {
     try {
       final vineId = upload.videoId;
       if (vineId == null || vineId.isEmpty) return const [];
@@ -809,6 +870,7 @@ class VideoPublishService {
         );
         return const [];
       }
+      if (isPrivate) return [blossomUrl];
 
       try {
         final coordsRef = await videoEventPublisher

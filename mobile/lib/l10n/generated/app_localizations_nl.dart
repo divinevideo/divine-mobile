@@ -15209,6 +15209,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Wordt alleen op dit apparaat opgeslagen in Concepten. Kies Iedereen om te plaatsen.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Uploadt de video, maar alleen jij kunt hem op Divine zien. Je kunt hem later openbaar maken.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Je video is geüpload en alleen jij kunt hem zien. Op je profiel heeft hij een slotje.';
+
+  @override
   String get privateVideoHideTitle => 'Deze video privé maken?';
 
   @override
@@ -15259,6 +15267,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Iedereen kan hem weer zien, met likes, reacties en loops. Het kan tot 10 minuten duren voor hij overal verschijnt.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Hij wordt nu geplaatst, en iedereen kan hem zien.';
 
   @override
   String get privateVideoShowConfirm => 'Openbaar maken';

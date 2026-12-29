@@ -28,6 +28,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
@@ -68,6 +69,9 @@ class MockCollaboratorInviteService extends Mock
 
 class MockMentionResolutionService extends Mock
     implements MentionResolutionService {}
+
+class _MockPrivateVideosRepository extends Mock
+    implements PrivateVideosRepository {}
 
 class _MockScheduledPostsRepository extends Mock
     implements ScheduledPostsRepository {}
@@ -129,6 +133,7 @@ void main() {
   late List<double> progressChanges;
 
   setUpAll(() {
+    registerFallbackValue(UploadStatus.pending);
     // Register fallback values for mocktail
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(File(''));
@@ -4171,6 +4176,201 @@ void main() {
           expect(error.rawFallback, message);
         },
       );
+    });
+
+    group('posts for their creator alone', () {
+      late _MockPrivateVideosRepository privateVideos;
+      final signed = Event(
+        'a' * 64,
+        34236,
+        const [
+          ['d', 'test_video_id'],
+        ],
+        'Test description',
+      );
+
+      VideoPublishService privateService({
+        PrivateVideosRepository? repository,
+      }) => VideoPublishService(
+        isDmRestricted: () => dmRestricted,
+        draftMaterializer: mockDraftMaterializer,
+        uploadManager: mockUploadManager,
+        authService: mockAuthService,
+        videoEventPublisher: mockVideoEventPublisher,
+        blossomService: mockBlossomService,
+        draftService: mockDraftService,
+        collaboratorInviteService: mockCollaboratorInviteService,
+        privateVideosRepository: repository,
+        onProgressChanged: ({required draftId, required progress}) {},
+      );
+
+      DivineVideoDraft privateDraft({
+        Map<String, dynamic>? editorEditingParameters,
+      }) => _createTestDraft(
+        editorEditingParameters: editorEditingParameters,
+      ).copyWith(publishStatus: PublishStatus.localOnly).asPrivatePost();
+
+      setUp(() {
+        privateVideos = _MockPrivateVideosRepository();
+        _setupSuccessfulPublish(
+          mockAuthService: mockAuthService,
+          mockUploadManager: mockUploadManager,
+          mockDraftService: mockDraftService,
+          mockVideoEventPublisher: mockVideoEventPublisher,
+        );
+        when(
+          () => mockUploadManager.updateUploadStatus(any(), any()),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockVideoEventPublisher.publishVideoEvent(
+            allowVideoReuse: any(named: 'allowVideoReuse'),
+            upload: any(named: 'upload'),
+            title: any(named: 'title'),
+            description: any(named: 'description'),
+            hashtags: any(named: 'hashtags'),
+            expirationTimestamp: any(named: 'expirationTimestamp'),
+            allowAudioReuse: any(named: 'allowAudioReuse'),
+            collaboratorPubkeys: any(named: 'collaboratorPubkeys'),
+            mentionedPubkeys: any(named: 'mentionedPubkeys'),
+            linkUrls: any(named: 'linkUrls'),
+            stickerRegions: any(named: 'stickerRegions'),
+            creditedSounds: any(named: 'creditedSounds'),
+            inspiredByAddressableId: any(named: 'inspiredByAddressableId'),
+            inspiredByRelayUrl: any(named: 'inspiredByRelayUrl'),
+            inspiredByNpubs: any(named: 'inspiredByNpubs'),
+            clipSourceCredits: any(named: 'clipSourceCredits'),
+            selectedAudio: any(named: 'selectedAudio'),
+            audioShareAttribution: any(named: 'audioShareAttribution'),
+            selectedAudioEventId: any(named: 'selectedAudioEventId'),
+            selectedAudioRelay: any(named: 'selectedAudioRelay'),
+            language: any(named: 'language'),
+            contentWarning: any(named: 'contentWarning'),
+            thumbnailTimestamp: any(named: 'thumbnailTimestamp'),
+            replyContext: any(named: 'replyContext'),
+            addReplyToFeed: any(named: 'addReplyToFeed'),
+            textTrackRefs: any(named: 'textTrackRefs'),
+            textTrackLang: any(named: 'textTrackLang'),
+            onEventSigned: any(named: 'onEventSigned'),
+            onPublishedEvent: any(named: 'onPublishedEvent'),
+            onAudioReuseDegraded: any(named: 'onAudioReuseDegraded'),
+            onPrivateEventSigned: any(named: 'onPrivateEventSigned'),
+            seriesCoordinate: any(named: 'seriesCoordinate'),
+            scheduledAt: any(named: 'scheduledAt'),
+            onScheduledEventSigned: any(named: 'onScheduledEventSigned'),
+          ),
+        ).thenAnswer((invocation) async {
+          final onSigned =
+              invocation.namedArguments[#onPrivateEventSigned]
+                  as void Function(Event)?;
+          expect(onSigned, isNotNull, reason: 'the video would be posted');
+          onSigned!(signed);
+          return true;
+        });
+      });
+
+      for (final (access, linkStillWorks) in [
+        (HiddenFilesAccess.ownerOnly, false),
+        (HiddenFilesAccess.linkStillWorks, true),
+      ]) {
+        test('are kept on the server when files are ${access.name}', () async {
+          when(
+            () => privateVideos.keepUnposted(signed),
+          ).thenAnswer((_) async => access);
+
+          final result = await privateService(
+            repository: privateVideos,
+          ).publishVideo(draft: privateDraft());
+
+          expect(
+            result,
+            equals(PublishedPrivately(fileLinkStillWorks: linkStillWorks)),
+          );
+          verify(() => privateVideos.keepUnposted(signed)).called(1);
+        });
+      }
+
+      for (final (failure, kind) in [
+        (
+          PrivateVideoFailure.limitReached,
+          PublishErrorKind.privateLimitReached,
+        ),
+        (PrivateVideoFailure.unavailable, PublishErrorKind.nostrPublishFailed),
+      ]) {
+        test('fail as ${kind.name} on ${failure.name}', () async {
+          when(
+            () => privateVideos.keepUnposted(signed),
+          ).thenThrow(PrivateVideoException(failure));
+
+          expect(
+            await privateService(
+              repository: privateVideos,
+            ).publishVideo(draft: privateDraft()),
+            isA<PublishError>().having((e) => e.kind, 'kind', kind),
+          );
+        });
+      }
+
+      test('are refused, not posted, once private videos are off', () async {
+        expect(
+          await privateService().publishVideo(draft: privateDraft()),
+          equals(const PublishError(PublishErrorKind.localOnly)),
+        );
+        verifyZeroInteractions(mockUploadManager);
+        verifyZeroInteractions(mockVideoEventPublisher);
+      });
+
+      test('upload their captions without an event for them', () async {
+        when(
+          () => privateVideos.keepUnposted(signed),
+        ).thenAnswer((_) async => HiddenFilesAccess.ownerOnly);
+        when(
+          () => mockBlossomService.uploadSubtitleVtt(
+            bytes: any(named: 'bytes'),
+          ),
+        ).thenAnswer(
+          (_) async => const BlossomUploadResult(
+            success: true,
+            url: 'https://media.divine.video/vtt123',
+          ),
+        );
+
+        final result = await privateService(repository: privateVideos)
+            .publishVideo(
+              draft: privateDraft(
+                editorEditingParameters: {
+                  'meta': {
+                    'captions': const CaptionTrack(
+                      presetId: 'classic',
+                      languageTag: 'de-CH',
+                      cues: [
+                        CaptionCue(
+                          id: 'cue-0',
+                          text: 'Hallo.',
+                          start: Duration.zero,
+                          end: Duration(seconds: 1),
+                        ),
+                      ],
+                    ).toJson(),
+                  },
+                },
+              ),
+            );
+
+        expect(result, isA<PublishedPrivately>());
+        verify(
+          () => mockBlossomService.uploadSubtitleVtt(
+            bytes: any(named: 'bytes'),
+          ),
+        ).called(1);
+        verifyNever(
+          () => mockVideoEventPublisher.publishSubtitleTrack(
+            vineId: any(named: 'vineId'),
+            vttContent: any(named: 'vttContent'),
+            blossomUrl: any(named: 'blossomUrl'),
+            lang: any(named: 'lang'),
+          ),
+        );
+      });
     });
 
     group('scheduled posts', () {

@@ -445,6 +445,39 @@ void main() {
       },
     );
 
+    for (final linkStillWorks in [false, true]) {
+      testWidgets(
+        'says who can see a private upload, link still works: $linkStillWorks',
+        (tester) async {
+          stubPublishBloc(const BackgroundPublishState());
+          when(() => authService.isAuthenticated).thenReturn(true);
+          await tester.pumpWidget(
+            _buildHarness(publishBloc: publishBloc, authService: authService),
+          );
+
+          publishStream.add(
+            BackgroundPublishState(
+              recentlyKeptPrivate: PublishedPrivately(
+                fileLinkStillWorks: linkStillWorks,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(
+            find.text(l10n.privateVideoUploaded),
+            linkStillWorks ? findsNothing : findsOneWidget,
+          );
+          expect(
+            find.text(l10n.privateVideoHiddenLinkWorks),
+            linkStillWorks ? findsOneWidget : findsNothing,
+          );
+          expect(find.text(l10n.uploadPublishedCountMessage(1)), findsNothing);
+        },
+      );
+    }
+
     testWidgets('shows plural snackbar when multiple uploads succeed', (
       tester,
     ) async {

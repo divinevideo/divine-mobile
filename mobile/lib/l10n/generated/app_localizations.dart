@@ -25804,7 +25804,7 @@ abstract class AppLocalizations {
   /// **'Everyone'**
   String get videoAudienceEveryone;
 
-  /// Device-only recording option and Library status.
+  /// Audience option for a recording only its creator sees, and Library status of one kept on the device.
   ///
   /// In en, this message translates to:
   /// **'Only me'**
@@ -25815,6 +25815,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save to Drafts on this device only. Choose Everyone to post.'**
   String get videoAudienceLocalHelp;
+
+  /// Shown under the audience choice when Only me uploads the video for its creator alone.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploads the video, but only you can see it on Divine. You can make it public later.'**
+  String get videoAudiencePrivateHelp;
+
+  /// Confirms the upload of a new video that only its creator can see.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video is uploaded, and only you can see it. On your profile it has a lock.'**
+  String get privateVideoUploaded;
 
   /// Title of the confirmation before a posted video is hidden from everyone but its owner.
   ///
@@ -25899,6 +25911,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Everyone can see it again, with its likes, comments and loops. It can take up to 10 minutes to show up everywhere.'**
   String get privateVideoShowMessage;
+
+  /// Asks before a private video that was never posted is made public.
+  ///
+  /// In en, this message translates to:
+  /// **'It will be posted now, and everyone can see it.'**
+  String get privateVideoPostMessage;
 
   /// Button that makes the hidden video public.
   ///

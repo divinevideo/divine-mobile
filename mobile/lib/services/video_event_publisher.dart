@@ -261,6 +261,7 @@ class VideoEventPublisher {
     void Function()? onAudioReuseDegraded,
     DateTime? scheduledAt,
     void Function(Event event)? onScheduledEventSigned,
+    void Function(Event event)? onPrivateEventSigned,
     void Function(Event event)? onPublishedEvent,
   }) async {
     // Create a temporary upload with updated metadata
@@ -303,6 +304,7 @@ class VideoEventPublisher {
       onAudioReuseDegraded: onAudioReuseDegraded,
       scheduledAt: scheduledAt,
       onScheduledEventSigned: onScheduledEventSigned,
+      onPrivateEventSigned: onPrivateEventSigned,
       onPublishedEvent: onPublishedEvent,
     );
   }
@@ -331,6 +333,11 @@ class VideoEventPublisher {
   /// [scheduledAt] already. A [poll] or [calendarEvent] the video points to
   /// is the exception: it is broadcast at once, ahead of the held video, so
   /// an RSVP's title and start are public before the video is.
+  ///
+  /// With [onPrivateEventSigned] the event is handed to it and nothing at all
+  /// is broadcast or kept for a retry: the video is for its creator alone. A
+  /// catalog sound then goes uncredited by its own event, which would be
+  /// public and name the video.
   ///
   /// Throws:
   ///
@@ -378,6 +385,7 @@ class VideoEventPublisher {
     void Function()? onAudioReuseDegraded,
     DateTime? scheduledAt,
     void Function(Event event)? onScheduledEventSigned,
+    void Function(Event event)? onPrivateEventSigned,
     void Function(Event event)? onPublishedEvent,
   }) async {
     final isNormalVideo = videoKind == NIP71VideoKinds.addressableNormalVideo;
@@ -448,6 +456,7 @@ class VideoEventPublisher {
       onAudioReuseDegraded: onAudioReuseDegraded,
       scheduledAt: scheduledAt,
       onScheduledEventSigned: onScheduledEventSigned,
+      onPrivateEventSigned: onPrivateEventSigned,
       onPublishedEvent: (event) => publishedEvent = event,
     ).then((success) => (success: success, event: publishedEvent));
     _inFlightDirectPublishes[coordinate] = publish;
@@ -499,6 +508,7 @@ class VideoEventPublisher {
     required void Function()? onAudioReuseDegraded,
     required DateTime? scheduledAt,
     required void Function(Event event)? onScheduledEventSigned,
+    required void Function(Event event)? onPrivateEventSigned,
     required void Function(Event event)? onPublishedEvent,
   }) async {
     // Validate that at least one video URL is publishable. This prevents
@@ -535,7 +545,8 @@ class VideoEventPublisher {
       // A scheduled post never reuses a cached event: its id is bound to the
       // chosen time, and the cached one would be a different post.
       final cachedId = upload.nostrEventId;
-      final cached = scheduledAt == null && cachedId != null
+      final isPrivate = onPrivateEventSigned != null;
+      final cached = scheduledAt == null && !isPrivate && cachedId != null
           ? _personalEventCache?.getEventById(cachedId)
           : null;
       final replacedEvent = signedVideoOf(upload, cached, kind: videoKind);
@@ -612,7 +623,7 @@ class VideoEventPublisher {
         signedVideo: replacedEvent,
         attribution: audioShareAttribution,
       );
-      final reusedEvent = scheduledAt == null
+      final reusedEvent = scheduledAt == null && !isPrivate
           ? await reusableRetryEvent(
               upload: upload,
               cached: cached,
@@ -633,13 +644,15 @@ class VideoEventPublisher {
           creditedSounds
               .where((sound) => sound.isExternalProviderSound)
               .firstOrNull;
+      final publishesSoundEvent =
+          audioForCredit?.isExternalProviderSound ?? false;
       final audio = await _audioPublisher.resolveForPublish(
         upload: upload,
         videoDTag: dTag,
-        allowAudioReuse: offersAudioReuse,
+        allowAudioReuse: offersAudioReuse && !isPrivate,
         videoIsSigned: reusedEvent != null,
         keepSoundOf: soundCreditChanged ? null : replacedEvent,
-        selectedAudio: audioForCredit,
+        selectedAudio: isPrivate && publishesSoundEvent ? null : audioForCredit,
         audioShareAttribution: audioShareAttribution,
         selectedAudioEventId: selectedAudioEventId,
         selectedAudioRelay: selectedAudioRelay,
@@ -778,6 +791,11 @@ class VideoEventPublisher {
       // caller gets a step here rather than waiting out the whole phase. Kept
       // below the null check so a failed signing cannot advance the bar.
       onEventSigned?.call();
+
+      if (onPrivateEventSigned != null) {
+        onPrivateEventSigned(event);
+        return true;
+      }
 
       if (scheduledCreatedAt != null) {
         // A remote signer that re-stamps `created_at` returns a
@@ -929,6 +947,33 @@ class VideoEventPublisher {
   /// Makes a relay-confirmed [event] visible locally: local echo, the
   /// discovery cache, the upload's published status, and the profile stats
   /// invalidation that bumps the creator's video count.
+  /// Posts a video whose signed event was kept private until now, and returns
+  /// whether a relay took it.
+  ///
+  /// It is signed again with the current time, because the feeds order posts
+  /// by it and the video is new to everyone else.
+  Future<bool> publishPrivateEvent(Event kept) async {
+    final now =
+        DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond;
+    final event = await _authService?.createAndSignEvent(
+      kind: kept.kind,
+      content: kept.content,
+      tags: [
+        for (final tag in kept.tags)
+          if (tag.firstOrNull == 'published_at')
+            ['published_at', '$now']
+          else
+            tag,
+      ],
+      createdAt: now,
+    );
+    if (event == null || event.pubkey != kept.pubkey) return false;
+    final outcome = await _relayPublisher.publish(event);
+    if (outcome != EventPublishOutcome.published) return false;
+    await _recordConfirmedPublish(null, event, addToDiscoveryCache: true);
+    return true;
+  }
+
   Future<void> _recordConfirmedPublish(
     PendingUpload? upload,
     Event event, {

@@ -4799,6 +4799,49 @@ class FunnelcakeApiClient {
     ),
   );
 
+  /// The address a video that was never posted is kept at, for signing the
+  /// request. With [dTag] it names the kept video to forget.
+  Uri privatePostsUri({required String pubkey, String? dTag}) => Uri.parse(
+    '$_baseUrl/api/users/$pubkey/private-posts'
+    '${dTag == null ? '' : '/${Uri.encodeComponent(dTag)}'}',
+  );
+
+  /// Keeps a signed video post for its author alone, without publishing it.
+  ///
+  /// [body] is the signed event as JSON, and [authHeaders] are signed for
+  /// exactly that string. Repeating a request replaces the kept post.
+  ///
+  /// Throws the same exceptions as [getPrivateVideos].
+  Future<void> keepPrivatePost({
+    required Uri requestUri,
+    required String body,
+    required Map<String, String> authHeaders,
+  }) => _sendPrivateVideosRequest(
+    requestUri,
+    (headers) => _httpClient.put(
+      requestUri,
+      headers: {...headers, 'Content-Type': 'application/json'},
+      body: body,
+    ),
+    authHeaders: authHeaders,
+    action: 'keep a private post',
+    parse: (_) {},
+  );
+
+  /// Forgets a kept post. Repeating a request is safe.
+  ///
+  /// Throws the same exceptions as [getPrivateVideos].
+  Future<void> forgetPrivatePost({
+    required Uri requestUri,
+    required Map<String, String> authHeaders,
+  }) => _sendPrivateVideosRequest(
+    requestUri,
+    (headers) => _httpClient.delete(requestUri, headers: headers),
+    authHeaders: authHeaders,
+    action: 'forget a private post',
+    parse: (_) {},
+  );
+
   Future<T> _sendPrivateVideosRequest<T>(
     Uri uri,
     Future<http.Response> Function(Map<String, String> headers) send, {

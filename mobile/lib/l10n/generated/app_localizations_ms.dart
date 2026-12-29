@@ -15148,6 +15148,14 @@ class AppLocalizationsMs extends AppLocalizations {
       'Disimpan dalam Draf pada peranti ini sahaja. Pilih Semua orang untuk menyiarkan.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Memuat naik video, tetapi hanya anda boleh melihatnya di Divine. Anda boleh menjadikannya awam kemudian.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Video anda telah dimuat naik, dan hanya anda boleh melihatnya. Di profil anda ada ikon kunci padanya.';
+
+  @override
   String get privateVideoHideTitle => 'Jadikan video ini peribadi?';
 
   @override
@@ -15198,6 +15206,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Semua orang boleh melihatnya semula, bersama sukaan, komen dan loop. Ia boleh mengambil masa sehingga 10 minit untuk muncul di merata tempat.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Ia akan disiarkan sekarang, dan semua orang boleh melihatnya.';
 
   @override
   String get privateVideoShowConfirm => 'Jadikan awam';

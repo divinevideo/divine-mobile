@@ -15150,6 +15150,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'صرف اس آلے پر مسودوں میں محفوظ ہوتا ہے۔ پوسٹ کرنے کے لیے سب منتخب کریں۔';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'ویڈیو اپ لوڈ ہوتی ہے، مگر Divine پر اسے صرف آپ دیکھ سکتے ہیں۔ آپ بعد میں اسے عوامی بنا سکتے ہیں۔';
+
+  @override
+  String get privateVideoUploaded =>
+      'آپ کی ویڈیو اپ لوڈ ہو گئی ہے اور اسے صرف آپ دیکھ سکتے ہیں۔ آپ کی پروفائل پر اس پر تالا ہے۔';
+
+  @override
   String get privateVideoHideTitle => 'کیا یہ ویڈیو نجی بنائیں؟';
 
   @override
@@ -15200,6 +15208,10 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'سب اسے پسندوں، تبصروں اور لوپس کے ساتھ دوبارہ دیکھ سکیں گے۔ ہر جگہ نظر آنے میں 10 منٹ تک لگ سکتے ہیں۔';
+
+  @override
+  String get privateVideoPostMessage =>
+      'یہ ابھی پوسٹ ہوگی اور سب اسے دیکھ سکیں گے۔';
 
   @override
   String get privateVideoShowConfirm => 'عوامی بنائیں';

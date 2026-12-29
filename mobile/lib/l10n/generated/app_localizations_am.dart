@@ -14812,6 +14812,14 @@ class AppLocalizationsAm extends AppLocalizations {
       'በዚህ መሣሪያ ላይ ብቻ በረቂቆች ውስጥ ይቀመጣል። ለመለጠፍ ሁሉም የሚለውን ይምረጡ።';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'ቪዲዮውን ይጭናል፣ ግን Divine ላይ ሊያዩት የሚችሉት እርስዎ ብቻ ነዎት። በኋላ ይፋዊ ማድረግ ይችላሉ።';
+
+  @override
+  String get privateVideoUploaded =>
+      'ቪዲዮዎ ተጭኗል፣ እና እርስዎ ብቻ ነዎት ሊያዩት የሚችሉት። በመገለጫዎ ላይ ቁልፍ አለው።';
+
+  @override
   String get privateVideoHideTitle => 'ይህ ቪዲዮ የግል ይሁን?';
 
   @override
@@ -14860,6 +14868,9 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'ሁሉም ሰው ከመውደዶች፣ ከአስተያየቶች እና ከሉፖች ጋር እንደገና ሊያየው ይችላል። በሁሉም ቦታ እስኪታይ እስከ 10 ደቂቃ ሊወስድ ይችላል።';
+
+  @override
+  String get privateVideoPostMessage => 'አሁን ይለጠፋል፣ እና ሁሉም ሰው ሊያየው ይችላል።';
 
   @override
   String get privateVideoShowConfirm => 'ይፋዊ ያድርጉ';

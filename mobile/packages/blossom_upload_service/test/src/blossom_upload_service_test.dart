@@ -2381,6 +2381,91 @@ void main() {
       });
     });
 
+    group('deleteBlob', () {
+      final hash = 'ab' * 32;
+      late _MockDio mockDio;
+
+      Future<bool> delete() => BlossomUploadService(
+        authProvider: mockAuthProvider,
+        dio: mockDio,
+      ).deleteBlob(sha256: hash);
+
+      void signWith(BlossomSignedEvent? event) {
+        when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
+        when(
+          () => mockAuthProvider.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer((_) async => event);
+      }
+
+      setUp(() {
+        mockDio = _MockDio();
+        signWith(_signedEvent(_testPublicKey, 24242, const [], ''));
+      });
+
+      for (final (statusCode, isGone) in [
+        (200, true),
+        (404, true),
+        (403, false),
+        (500, false),
+      ]) {
+        test('reads $statusCode as ${isGone ? 'gone' : 'kept'}', () async {
+          when(
+            () =>
+                mockDio.delete<dynamic>(any(), options: any(named: 'options')),
+          ).thenAnswer(
+            (_) async => Response<dynamic>(
+              requestOptions: RequestOptions(path: '/$hash'),
+              statusCode: statusCode,
+            ),
+          );
+
+          expect(await delete(), equals(isGone));
+          final tags =
+              verify(
+                    () => mockAuthProvider.createAndSignEvent(
+                      kind: 24242,
+                      content: any(named: 'content'),
+                      tags: captureAny(named: 'tags'),
+                    ),
+                  ).captured.single
+                  as List<List<String>>;
+          expect(tags, contains(equals(['t', 'delete'])));
+          expect(tags, contains(equals(['x', hash])));
+          final options =
+              verify(
+                    () => mockDio.delete<dynamic>(
+                      '${BlossomUploadService.defaultBlossomServer}/$hash',
+                      options: captureAny(named: 'options'),
+                    ),
+                  ).captured.single
+                  as Options;
+          expect(options.headers!['Authorization'], startsWith('Nostr '));
+          expect(options.validateStatus!(500), isTrue);
+        });
+      }
+
+      test('keeps the file when signed out or not signed', () async {
+        when(() => mockAuthProvider.isAuthenticated).thenReturn(false);
+        expect(await delete(), isFalse);
+        signWith(null);
+        expect(await delete(), isFalse);
+        verifyZeroInteractions(mockDio);
+      });
+
+      test('keeps the file when the server does not answer', () async {
+        when(
+          () => mockDio.delete<dynamic>(any(), options: any(named: 'options')),
+        ).thenThrow(
+          DioException(requestOptions: RequestOptions(path: '/$hash')),
+        );
+        expect(await delete(), isFalse);
+      });
+    });
+
     group('setBlobVisibility', () {
       final hash = 'ab' * 32;
       late _MockDio mockDio;

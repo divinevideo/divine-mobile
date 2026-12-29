@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/only_me_uploads_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/routes/library_routes.dart';
@@ -123,7 +124,8 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
     if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
     final editor = ref.read(videoEditorProvider);
-    if (editor.localOnly || editor.isPosting || editor.isSavingDraft) return;
+    if (editor.isPosting || editor.isSavingDraft) return;
+    if (editor.localOnly && !ref.read(onlyMeUploadsProvider)) return;
     final isCurrent = notifier.currentDraftGuard();
     notifier.setPosting(value: true);
     try {
@@ -131,7 +133,7 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
       // it failed does not copy the video twice.
       await notifier.createRequestedSeries();
       if (!context.mounted || !isCurrent()) return;
-      if (!retrySeriesMembership) {
+      if (!retrySeriesMembership && !editor.localOnly) {
         await saveToGallery(context, ref);
         if (!context.mounted || !isCurrent()) return;
       }
@@ -162,7 +164,9 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final localOnly = ref.watch(videoEditorProvider.select((s) => s.localOnly));
+    final savesLocally =
+        ref.watch(videoEditorProvider.select((s) => s.localOnly)) &&
+        !ref.watch(onlyMeUploadsProvider);
     final textScaler = MediaQuery.textScalerOf(
       context,
     ).clamp(maxScaleFactor: 1.15);
@@ -174,7 +178,7 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
           crossAxisAlignment: .end,
           spacing: 10,
           children: [
-            if (localOnly)
+            if (savesLocally)
               Expanded(
                 child: _SaveLocalButton(
                   onTap: () => _onSaveForLater(context, ref),
@@ -305,6 +309,9 @@ class _PostButton extends ConsumerWidget {
       (false, null) => null,
       _ => l10n.videoMetadataScheduleButton,
     };
+    final isPrivate = ref.watch(
+      videoEditorProvider.select((s) => s.localOnly),
+    );
     final String hint;
     if (isPosting) {
       hint = l10n.videoMetadataPostingVideoHint;
@@ -316,6 +323,8 @@ class _PostButton extends ConsumerWidget {
       hint = l10n.videoMetadataScheduleVideoHint(
         formatScheduledDateTime(context, scheduledAt),
       );
+    } else if (isPrivate) {
+      hint = l10n.videoAudiencePrivateHelp;
     } else {
       hint = l10n.videoMetadataPublishVideoHint;
     }

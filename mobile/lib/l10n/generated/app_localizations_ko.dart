@@ -14490,6 +14490,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 기기의 임시 보관함에만 저장돼요. 게시하려면 ‘모두’를 선택하세요.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      '영상을 업로드하지만 Divine에서 나만 볼 수 있어요. 나중에 공개할 수 있어요.';
+
+  @override
+  String get privateVideoUploaded => '영상이 업로드되었고 나만 볼 수 있어요. 프로필에 자물쇠가 표시돼요.';
+
+  @override
   String get privateVideoHideTitle => '이 영상을 비공개로 바꿀까요?';
 
   @override
@@ -14537,6 +14544,9 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       '좋아요, 댓글, 루프와 함께 모두가 다시 볼 수 있어요. 모든 곳에 표시되기까지 최대 10분이 걸릴 수 있어요.';
+
+  @override
+  String get privateVideoPostMessage => '지금 게시되며 모두가 볼 수 있어요.';
 
   @override
   String get privateVideoShowConfirm => '공개로 바꾸기';

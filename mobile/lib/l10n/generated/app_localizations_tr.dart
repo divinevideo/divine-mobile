@@ -15056,6 +15056,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yalnızca bu cihazdaki Taslaklar bölümüne kaydedilir. Paylaşmak için Herkes seçeneğini belirle.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Videoyu yükler, ama Divine\'da onu yalnızca sen görebilirsin. Daha sonra herkese açık yapabilirsin.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Videon yüklendi ve onu yalnızca sen görebilirsin. Profilinde kilit simgesiyle görünür.';
+
+  @override
   String get privateVideoHideTitle => 'Bu video gizlensin mi?';
 
   @override
@@ -15106,6 +15114,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get privateVideoShowMessage =>
       'Beğenileri, yorumları ve döngüleriyle birlikte herkes tekrar görebilir. Her yerde görünmesi 10 dakikayı bulabilir.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Şimdi paylaşılacak ve herkes görebilecek.';
 
   @override
   String get privateVideoShowConfirm => 'Herkese aç';
