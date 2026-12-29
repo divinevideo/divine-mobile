@@ -25,7 +25,7 @@ void main() {
         );
         expect(bloc.state.selectedIndex, 0);
         expect(bloc.state.values, isEmpty);
-        expect(bloc.state.selectedValue, 0);
+        expect(bloc.state.valueOf(bloc.state.selectedAdjustment.id), 0);
         await bloc.close();
       },
     );
@@ -112,9 +112,11 @@ void main() {
         ),
         act: (bloc) => bloc.add(const VideoEditorTuneValueChanged(0.3)),
         expect: () => [
-          isA<VideoEditorTuneState>()
-              .having((s) => s.values['contrast'], 'contrast', 0.3)
-              .having((s) => s.selectedValue, 'selectedValue', 0.3),
+          isA<VideoEditorTuneState>().having(
+            (s) => s.values['contrast'],
+            'contrast',
+            0.3,
+          ),
         ],
       );
 

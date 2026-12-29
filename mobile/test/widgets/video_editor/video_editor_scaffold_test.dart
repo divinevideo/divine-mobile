@@ -24,6 +24,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_editor/style_clipboard/style_clipboard_cubit.dart';
 import 'package:openvine/blocs/video_editor/text_wrap_hint/text_wrap_hint_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
+import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -50,6 +51,8 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dar
 import 'package:openvine/widgets/video_editor/mask_editor/video_editor_mask_editor_view.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_clip_strip.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline.dart';
+import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_bottom_bar.dart';
+import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_curve_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_scaffold.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     hide VideoEditorRemoveArea;
@@ -140,10 +143,12 @@ void main() {
       ProImageEditorState? editorOverride,
       VideoEditorEffectsCubit? effectsCubit,
       VideoEditorDrawBloc? drawBloc,
+      VideoEditorTuneBloc? tuneBloc,
       LoopSuggestionCubit? loopSuggestionCubit,
       ValueNotifier<double>? maskPanelHeight,
       ThemeData? theme,
       bool largeScreenLayout = false,
+      bool reduceMotion = false,
     }) {
       final editorKey = GlobalKey<ProImageEditorState>();
       final removeAreaKey = GlobalKey();
@@ -211,6 +216,8 @@ void main() {
                 ),
               if (drawBloc != null)
                 BlocProvider<VideoEditorDrawBloc>.value(value: drawBloc),
+              if (tuneBloc != null)
+                BlocProvider<VideoEditorTuneBloc>.value(value: tuneBloc),
               if (effectsCubit != null) ...[
                 BlocProvider<VideoEditorEffectsCubit>.value(
                   value: effectsCubit,
@@ -226,9 +233,16 @@ void main() {
               theme: theme,
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: largeScreenLayout
-                  ? AdaptiveLayoutScope(child: scaffold)
-                  : scaffold,
+              home: Builder(
+                builder: (context) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(disableAnimations: reduceMotion),
+                  child: largeScreenLayout
+                      ? AdaptiveLayoutScope(child: scaffold)
+                      : scaffold,
+                ),
+              ),
             ),
           ),
         ),
@@ -941,6 +955,135 @@ void main() {
           },
         );
       }
+    });
+
+    group('tune bar', () {
+      late VideoEditorMainBloc mainBloc;
+      late VideoEditorTuneBloc tuneBloc;
+
+      final sliderHeight = VideoEditorTuneBottomBar.heightFor(.slider);
+      final curveHeight = VideoEditorTuneBottomBar.heightFor(.curve);
+
+      Future<void> openTuneBar(
+        WidgetTester tester, {
+        bool reduceMotion = false,
+      }) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(400, 800);
+        addTearDown(tester.view.reset);
+        // Created inside the test, as in the voice-over test above.
+        mainBloc = VideoEditorMainBloc();
+        addTearDown(mainBloc.close);
+        tuneBloc = VideoEditorTuneBloc();
+        addTearDown(tuneBloc.close);
+        await tester.pumpWidget(
+          buildWidget(
+            isLoading: true,
+            mainBlocOverride: mainBloc,
+            tuneBloc: tuneBloc,
+            reduceMotion: reduceMotion,
+          ),
+        );
+        mainBloc.add(const VideoEditorMainOpenSubEditor(.tune));
+        // The loading scaffold spins forever, so settle the switch by hand.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      double previewBottom(WidgetTester tester) =>
+          tester.getRect(find.byType(BrandedLoadingScaffold)).bottom;
+
+      testWidgets('moves the preview up in steps as the Curve section opens, '
+          'and down again as it closes', (tester) async {
+        await openTuneBar(tester);
+        expect(previewBottom(tester), 800 - sliderHeight);
+
+        tuneBloc.add(const VideoEditorTuneCurveChannelSelected(.rgb));
+        await tester.pump();
+        expect(previewBottom(tester), 800 - sliderHeight);
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(
+          previewBottom(tester),
+          allOf(
+            lessThan(800 - sliderHeight),
+            greaterThan(800 - curveHeight),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(previewBottom(tester), moreOrLessEquals(800 - curveHeight));
+
+        tuneBloc.add(const VideoEditorTuneAdjustmentSelected(0));
+        await tester.pump();
+        expect(previewBottom(tester), moreOrLessEquals(800 - curveHeight));
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(
+          previewBottom(tester),
+          allOf(
+            lessThan(800 - sliderHeight),
+            greaterThan(800 - curveHeight),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(previewBottom(tester), moreOrLessEquals(800 - sliderHeight));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('keeps the chips in place while its height changes', (
+        tester,
+      ) async {
+        await openTuneBar(tester);
+        final chip = find.text(l10n.videoEditorTuneBrightness);
+        final place = tester.getRect(chip);
+
+        tuneBloc.add(const VideoEditorTuneCurveChannelSelected(.rgb));
+        await tester.pump();
+        expect(tester.getRect(chip), place);
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(tester.getRect(chip), place);
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tester.getRect(chip), place);
+        expect(find.byType(VideoEditorTuneCurvePanel), findsOneWidget);
+      });
+
+      testWidgets('opens at the height of the slider after a session that '
+          'ended in the Curve section', (tester) async {
+        await openTuneBar(tester);
+        tuneBloc.add(const VideoEditorTuneCurveChannelSelected(.rgb));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        mainBloc.add(const VideoEditorMainSubEditorClosed());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        tuneBloc.add(const VideoEditorTuneSessionStarted());
+        mainBloc.add(const VideoEditorMainOpenSubEditor(.tune));
+        await tester.pump();
+
+        expect(
+          tester.getSize(find.byType(VideoEditorTuneBottomBar)).height,
+          sliderHeight,
+        );
+        final section = find
+            .ancestor(
+              of: find.byType(VideoEditorTuneBottomBar),
+              matching: find.byType(TweenAnimationBuilder<double>),
+            )
+            .first;
+        expect(tester.getSize(section).height, sliderHeight);
+      });
+
+      testWidgets('jumps to its new height under reduced motion', (
+        tester,
+      ) async {
+        await openTuneBar(tester, reduceMotion: true);
+
+        tuneBloc.add(const VideoEditorTuneCurveChannelSelected(.rgb));
+        // With nothing spinning, the first pump only delivers the state.
+        await tester.pump();
+        await tester.pump();
+
+        expect(previewBottom(tester), moreOrLessEquals(800 - curveHeight));
+      });
     });
 
     group('captions editor', () {
