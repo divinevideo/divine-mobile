@@ -655,11 +655,13 @@ void main() {
     });
 
     group('syncFromServer', () {
-      test('lists a video from another device without its sound', () async {
+      test('lists videos from another device without their sound', () async {
         final videoId = 'f' * 64;
+        final legacyVideoId = 'c' * 64;
         when(() => client.list()).thenAnswer(
           (_) async => ScheduleListLoaded([
             entry(videoId, ScheduledPostServerState.schedule),
+            entry(legacyVideoId, ScheduledPostServerState.schedule, kind: 22),
             entry('e' * 64, ScheduledPostServerState.schedule, kind: 1063),
             entry('d' * 64, ScheduledPostServerState.schedule, kind: 39307),
           ]),
@@ -667,7 +669,10 @@ void main() {
 
         final result = await repository.syncFromServer();
 
-        expect(result.serverOnly.map((post) => post.eventId), [videoId]);
+        expect(
+          result.serverOnly.map((post) => post.eventId),
+          unorderedEquals([videoId, legacyVideoId]),
+        );
       });
 
       test('maps every relay state onto the matching local rows', () async {
