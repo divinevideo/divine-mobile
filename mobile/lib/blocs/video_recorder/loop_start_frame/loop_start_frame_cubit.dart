@@ -1,5 +1,5 @@
-// ABOUTME: Extracts the first visible frame of the video's first clip, which
-// ABOUTME: the recorder's loop-start ghost lays over the live preview.
+// ABOUTME: Extracts the first visible frame of the video's first clip, for the
+// ABOUTME: recorder's loop-start ghost and the editor's loading picture.
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -8,6 +8,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+
+part 'loop_start_frame_state.dart';
 
 /// Extracts the first frame [clip] shows when the video plays, as JPEG bytes,
 /// or returns `null` when there is none to show.
@@ -19,32 +21,45 @@ typedef LoopStartFrameExtractor = Future<Uint8List?> Function(
 );
 
 /// Holds the frame the video loops back to: the first frame of its first
-/// clip, after that clip's trim. `null` until the frame is extracted, and
-/// for good when it cannot be.
+/// clip, after that clip's trim.
 ///
 /// The frame is held in memory rather than written to disk: it is one small
-/// JPEG, only needed while the recorder shows it, and replaced whenever the
-/// first clip changes. Create one per clip; the extraction starts at once.
-class LoopStartFrameCubit extends Cubit<Uint8List?>
-    with CloseGuardedEmit<Uint8List?> {
+/// JPEG, only needed while the recorder or the opening editor shows it. Create
+/// one per clip; the extraction starts at once.
+class LoopStartFrameCubit extends Cubit<LoopStartFrameState>
+    with CloseGuardedEmit<LoopStartFrameState> {
   LoopStartFrameCubit({
-    required DivineVideoClip clip,
+    required this.clip,
     LoopStartFrameExtractor? frameExtractor,
   }) : _frameExtractor = frameExtractor ?? _extractLoopStartFrame,
-       super(null) {
+       super(const LoopStartFrameExtracting()) {
     unawaited(_resolve(clip));
   }
 
+  /// The clip the frame is taken from.
+  final DivineVideoClip clip;
+
   final LoopStartFrameExtractor _frameExtractor;
+
+  /// Whether [other] starts on the same frame as [clip]: the same file, played
+  /// from the same position.
+  bool startsLike(DivineVideoClip other) =>
+      other.video == clip.video && other.trimStart == clip.trimStart;
 
   Future<void> _resolve(DivineVideoClip clip) async {
     try {
       final frame = await _frameExtractor(clip);
-      if (frame != null && frame.isNotEmpty) emitIfOpen(frame);
+      emitIfOpen(
+        frame == null || frame.isEmpty
+            ? const LoopStartFrameUnavailable()
+            : LoopStartFrameExtracted(frame),
+      );
     } catch (error, stackTrace) {
-      // A missing or unreadable file leaves the ghost empty; the recorder
-      // keeps working without it.
-      if (!isClosed) addError(error, stackTrace);
+      // A missing or unreadable file only costs the picture; the recorder and
+      // the editor keep working without it.
+      if (isClosed) return;
+      addError(error, stackTrace);
+      emit(const LoopStartFrameUnavailable());
     }
   }
 
