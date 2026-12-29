@@ -2,6 +2,7 @@
 // ABOUTME: Covers avatar rendering, the upload progress indicator, and the
 // ABOUTME: pick → crop → dispatch path via the imageCropLauncherProvider seam.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -282,17 +283,31 @@ void main() {
       // on mobile; force a mobile platform so the mocked image_picker channel
       // is exercised. The sources moved behind the pencil, so each pick is now
       // two taps: open the sheet, then choose the row.
-      Future<void> pickFromGallery(WidgetTester tester) async {
+      Future<void> pickFromGallery(
+        WidgetTester tester, {
+        _FakeCropLauncher? launcher,
+      }) async {
         await tester.tap(find.byType(DivineIconButton));
         await tester.pumpAndSettle();
         await tester.tap(find.text(l10n.profileSetupImageUploadFromCameraRoll));
-        // Close the sheet so _pickImage starts, then let native dart:ui image
-        // decoding finish outside FakeAsync before pumping the result.
+        // Close the sheet so _pickImage starts, then yield to the real event
+        // loop until native dart:ui image decoding settles.
         await tester.pumpAndSettle();
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        for (var i = 0; i < 50; i++) {
+          if ((launcher?.callCount ?? 0) > 0 ||
+              find
+                  .text(l10n.profileSetupImageSelectionFailed)
+                  .evaluate()
+                  .isNotEmpty) {
+            break;
+          }
+          await tester.runAsync(() {
+            final yielded = Completer<void>();
+            Timer.run(yielded.complete);
+            return yielded.future;
+          });
+          await tester.pumpAndSettle();
+        }
       }
 
       testWidgets(
@@ -305,7 +320,7 @@ void main() {
             final launcher = _FakeCropLauncher(croppedBytes);
             await pump(tester, cropLauncher: launcher.launch);
 
-            await pickFromGallery(tester);
+            await pickFromGallery(tester, launcher: launcher);
 
             expect(launcher.callCount, 1);
             expect(launcher.lastKind, ImageCropKind.avatar);
@@ -334,7 +349,7 @@ void main() {
           final launcher = _FakeCropLauncher(null);
           await pump(tester, cropLauncher: launcher.launch);
 
-          await pickFromGallery(tester);
+          await pickFromGallery(tester, launcher: launcher);
 
           expect(launcher.callCount, 1);
           verifyNever(() => bloc.add(any()));

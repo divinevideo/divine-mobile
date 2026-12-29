@@ -2,6 +2,7 @@
 // ABOUTME: Covers the pick → crop → dispatch path via the
 // ABOUTME: imageCropLauncherProvider seam, including rejected empty picks.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -100,17 +101,31 @@ void main() {
 
     /// Opens the banner sheet from its own pencil — the avatar has one too —
     /// and picks the gallery row.
-    Future<void> pickBannerFromGallery(WidgetTester tester) async {
+    Future<void> pickBannerFromGallery(
+      WidgetTester tester, {
+      _FakeCropLauncher? launcher,
+    }) async {
       await tester.tap(findByTooltip(l10n.profileSetupEditBannerLabel));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.profileSetupImageUploadFromCameraRoll));
-      // Close the sheet so picking starts, then let native dart:ui image
-      // decoding finish outside FakeAsync before pumping the result.
+      // Close the sheet so picking starts, then yield to the real event loop
+      // until native dart:ui image decoding settles.
       await tester.pumpAndSettle();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pumpAndSettle();
+      for (var i = 0; i < 50; i++) {
+        if ((launcher?.callCount ?? 0) > 0 ||
+            find
+                .text(l10n.profileSetupImageSelectionFailed)
+                .evaluate()
+                .isNotEmpty) {
+          break;
+        }
+        await tester.runAsync(() {
+          final yielded = Completer<void>();
+          Timer.run(yielded.complete);
+          return yielded.future;
+        });
+        await tester.pumpAndSettle();
+      }
     }
 
     testWidgets('dispatches $ProfileBannerUploadRequested with the cropped '
@@ -120,7 +135,7 @@ void main() {
       final launcher = _FakeCropLauncher(croppedBytes);
       await pump(tester, launcher.launch);
 
-      await pickBannerFromGallery(tester);
+      await pickBannerFromGallery(tester, launcher: launcher);
 
       expect(launcher.callCount, 1);
       expect(launcher.lastKind, ImageCropKind.banner);
@@ -188,7 +203,7 @@ void main() {
       await pump(tester, launcher.launch);
       when(() => bloc.isClosed).thenReturn(true);
 
-      await pickBannerFromGallery(tester);
+      await pickBannerFromGallery(tester, launcher: launcher);
 
       expect(launcher.callCount, 1);
       verifyNever(() => bloc.add(any()));
