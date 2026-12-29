@@ -9,7 +9,18 @@ import 'package:test/test.dart';
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
-class MockNostrClient extends Mock implements NostrClient {}
+class MockNostrClient extends Mock implements NostrClient {
+  /// Answers every read with a relay that finished and holds nothing.
+  MockNostrClient() {
+    when(
+      () => readEvents(
+        any(),
+        requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer((_) async => _answered([]));
+  }
+}
 
 class MockRepostsLocalStorage extends Mock implements RepostsLocalStorage {}
 
@@ -36,6 +47,7 @@ void main() {
       ),
     );
     registerFallbackValue(<Filter>[]);
+    registerFallbackValue(Duration.zero);
     registerFallbackValue('');
   });
 
@@ -560,7 +572,10 @@ void main() {
         when(
           () => mockLocalStorage.getAllRepostRecords(),
         ).thenThrow(storageFailure);
-        when(() => mockNostrClient.readEvents(any())).thenAnswer(
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer(
           (_) async => _answered([
             createMockEvent(
               id: testRepostEventId,
@@ -588,7 +603,10 @@ void main() {
         when(
           () => mockLocalStorage.saveRepostRecordsBatch(any()),
         ).thenThrow(storageFailure);
-        when(() => mockNostrClient.readEvents(any())).thenAnswer(
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer(
           (_) async => _answered([
             createMockEvent(
               id: testRepostEventId,
@@ -1028,6 +1046,364 @@ void main() {
         expect(result, equals('pending_repost_$testAddressableId'));
         expect(queueCalls, equals(1));
         expect(repository.isRepostedSync(testAddressableId), isTrue);
+      });
+
+      group('checks the relays first (#10810)', () {
+        Event liveRepost() => createMockEvent(
+          id: 'live_repost_id',
+          kind: EventKind.genericRepost,
+          createdAt: 1700000000,
+          tags: [
+            ['k', '34236'],
+            ['a', testAddressableId],
+            ['p', testAuthorPubkey],
+          ],
+        );
+
+        /// Answers the reads that name the video from [events].
+        void answerCheck(Future<QueryResult> Function() answer) => when(
+          () => mockNostrClient.readEvents(
+            any(
+              that: predicate<List<Filter>>(
+                (filters) => filters.single.a?.isNotEmpty ?? false,
+              ),
+            ),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((_) => answer());
+
+        void verifyNothingPublished() => verifyNever(
+          () => mockNostrClient.sendGenericRepost(
+            addressableId: any(named: 'addressableId'),
+            targetKind: any(named: 'targetKind'),
+            authorPubkey: any(named: 'authorPubkey'),
+          ),
+        );
+
+        test(
+          'starts up again after the signer failed the first time',
+          () async {
+            when(
+              mockNostrClient.resolvePublicKey,
+            ).thenAnswer((_) async => throw StateError('signer gone'));
+            final repository = RepostsRepository(nostrClient: mockNostrClient);
+            await expectLater(repository.initialize(), throwsStateError);
+            when(
+              mockNostrClient.resolvePublicKey,
+            ).thenAnswer((_) async => testPubkey);
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                requireAllRelaysSettled: true,
+              ),
+            ).thenAnswer((invocation) async {
+              final filter =
+                  (invocation.positionalArguments.first as List<Filter>).single;
+              return _answered([
+                if (filter.kinds!.contains(EventKind.genericRepost))
+                  liveRepost(),
+              ]);
+            });
+
+            await repository.initialize();
+
+            expect(repository.isRepostedSync(testAddressableId), isTrue);
+          },
+        );
+
+        test('queues the repost when the check throws', () async {
+          answerCheck(() async => throw StateError('client disposed'));
+          var queueCalls = 0;
+          final repository = RepostsRepository(
+            nostrClient: mockNostrClient,
+            queueOfflineAction:
+                ({
+                  required isRepost,
+                  required addressableId,
+                  required originalAuthorPubkey,
+                  eventId,
+                }) async {
+                  queueCalls++;
+                },
+          );
+
+          await repository.repostVideo(
+            addressableId: testAddressableId,
+            originalAuthorPubkey: testAuthorPubkey,
+          );
+
+          expect(queueCalls, equals(1));
+          verifyNothingPublished();
+        });
+
+        for (final isCapped in [true, false]) {
+          test('queues the repost when the answer '
+              '${isCapped ? 'may stop at a relay limit' : 'fills the '
+                        'limit it was asked for'}', () async {
+            final other = createMockEvent(
+              id: 'other_video_repost',
+              kind: EventKind.genericRepost,
+              createdAt: 1700000000,
+              tags: [
+                ['a', '34236:author_pubkey:other'],
+                ['p', testAuthorPubkey],
+              ],
+            );
+            answerCheck(
+              () async => QueryResult(
+                events: List.filled(isCapped ? 1 : 500, other),
+                endedBy: QueryEnd.complete,
+                answeredNetworkRelayCount: 1,
+                possiblyCapped: isCapped,
+              ),
+            );
+            var queueCalls = 0;
+            final repository = RepostsRepository(
+              nostrClient: mockNostrClient,
+              queueOfflineAction:
+                  ({
+                    required isRepost,
+                    required addressableId,
+                    required originalAuthorPubkey,
+                    eventId,
+                  }) async {
+                    queueCalls++;
+                  },
+            );
+
+            await repository.repostVideo(
+              addressableId: testAddressableId,
+              originalAuthorPubkey: testAuthorPubkey,
+            );
+
+            expect(queueCalls, equals(1));
+            verifyNothingPublished();
+          });
+        }
+
+        test('ignores a repost by someone else or of another video', () async {
+          final foreign = liveRepost();
+          when(() => foreign.pubkey).thenReturn(testAuthorPubkey);
+          final other = createMockEvent(
+            id: 'other_video_repost',
+            kind: EventKind.genericRepost,
+            createdAt: 1700000000,
+            tags: [
+              ['a', '34236:author_pubkey:other'],
+              ['p', testAuthorPubkey],
+            ],
+          );
+          answerCheck(() async => _answered([foreign, other]));
+          final repository = RepostsRepository(nostrClient: mockNostrClient);
+
+          final id = await repository.repostVideo(
+            addressableId: testAddressableId,
+            originalAuthorPubkey: testAuthorPubkey,
+          );
+
+          expect(id, equals(testRepostEventId));
+        });
+
+        test('leaves the count alone when it adopts a repost', () async {
+          when(() => mockNostrClient.countEvents(any())).thenAnswer(
+            (_) async => const CountResult(isComplete: true, count: 10),
+          );
+          answerCheck(() async => _answered([liveRepost()]));
+          final repository = RepostsRepository(nostrClient: mockNostrClient);
+          await repository.getRepostCount(testAddressableId);
+
+          await expectLater(
+            repository.repostVideo(
+              addressableId: testAddressableId,
+              originalAuthorPubkey: testAuthorPubkey,
+            ),
+            throwsA(isA<AlreadyRepostedException>()),
+          );
+
+          expect(
+            await repository.getRepostCount(testAddressableId),
+            equals(10),
+          );
+        });
+
+        test('asks for the count again when a queued repost turns out to be '
+            'live already', () async {
+          when(() => mockNostrClient.countEvents(any())).thenAnswer(
+            (_) async => const CountResult(isComplete: true, count: 10),
+          );
+          when(
+            () => mockNostrClient.readEvents(
+              any(),
+              requireAllRelaysSettled: true,
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((_) async => _answered([]));
+          var isOnline = false;
+          final repository = RepostsRepository(
+            nostrClient: mockNostrClient,
+            isOnline: () => isOnline,
+            queueOfflineAction:
+                ({
+                  required isRepost,
+                  required addressableId,
+                  required originalAuthorPubkey,
+                  eventId,
+                }) async {},
+          );
+          await repository.getRepostCount(testAddressableId);
+          await repository.repostVideo(
+            addressableId: testAddressableId,
+            originalAuthorPubkey: testAuthorPubkey,
+          );
+          expect(
+            await repository.getRepostCount(testAddressableId),
+            equals(11),
+          );
+          isOnline = true;
+          when(
+            () => mockNostrClient.readEvents(
+              any(
+                that: predicate<List<Filter>>(
+                  (filters) => filters.single.a?.isNotEmpty ?? false,
+                ),
+              ),
+              requireAllRelaysSettled: true,
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((_) async => _answered([liveRepost()]));
+
+          await repository.executeRepostAction(
+            addressableId: testAddressableId,
+            originalAuthorPubkey: testAuthorPubkey,
+          );
+
+          expect(
+            await repository.getRepostCount(testAddressableId),
+            equals(10),
+          );
+          verifyNothingPublished();
+        });
+
+        test('takes an older repost of the video off the count too', () async {
+          when(() => mockNostrClient.countEvents(any())).thenAnswer(
+            (_) async => const CountResult(isComplete: true, count: 10),
+          );
+          when(() => mockNostrClient.deleteEvent(any())).thenAnswer(
+            (_) async => createMockEvent(
+              id: 'deletion_id',
+              kind: EventKind.eventDeletion,
+              createdAt: 1700000001,
+            ),
+          );
+          final repository = RepostsRepository(nostrClient: mockNostrClient);
+          await repository.getRepostCount(testAddressableId);
+          await repository.repostVideo(
+            addressableId: testAddressableId,
+            originalAuthorPubkey: testAuthorPubkey,
+          );
+          answerCheck(() async => _answered([liveRepost()]));
+
+          await repository.unrepostVideo(testAddressableId);
+          await pumpEventQueue();
+
+          verify(() => mockNostrClient.deleteEvent('live_repost_id')).called(1);
+          expect(await repository.getRepostCount(testAddressableId), equals(9));
+        });
+
+        for (final (deletionSent, count) in [(true, 10), (false, 11)]) {
+          test('shows $count of 10 after a take-back during the publish when '
+              'the deletion ${deletionSent ? 'is sent' : 'fails'}', () async {
+            when(() => mockNostrClient.countEvents(any())).thenAnswer(
+              (_) async => const CountResult(isComplete: true, count: 10),
+            );
+            final deletion = createMockEvent(
+              id: 'deletion_id',
+              kind: EventKind.eventDeletion,
+              createdAt: 1700000001,
+            );
+            when(
+              () => mockNostrClient.deleteEvent('live_repost_id'),
+            ).thenAnswer((_) async => deletionSent ? deletion : null);
+            final sent = Completer<Event?>();
+            when(
+              () => mockNostrClient.sendGenericRepost(
+                addressableId: any(named: 'addressableId'),
+                targetKind: any(named: 'targetKind'),
+                authorPubkey: any(named: 'authorPubkey'),
+              ),
+            ).thenAnswer((_) => sent.future);
+            final repository = RepostsRepository(nostrClient: mockNostrClient);
+            await repository.getRepostCount(testAddressableId);
+            final settled = expectLater(
+              repository.repostVideo(
+                addressableId: testAddressableId,
+                originalAuthorPubkey: testAuthorPubkey,
+              ),
+              deletionSent
+                  ? completion('pending_repost_$testAddressableId')
+                  : throwsA(isA<UnrepostFailedException>()),
+            );
+            await pumpEventQueue();
+
+            await repository.unrepostVideo(testAddressableId);
+            sent.complete(liveRepost());
+            await settled;
+
+            expect(
+              await repository.getRepostCount(testAddressableId),
+              equals(count),
+            );
+            expect(
+              repository.isRepostedSync(testAddressableId),
+              equals(!deletionSent),
+            );
+          });
+        }
+
+        for (final (deletionSent, count) in [(true, 9), (false, 10)]) {
+          test('shows $count of 10 after a take-back during the check when the '
+              'deletion ${deletionSent ? 'is sent' : 'fails'}', () async {
+            when(() => mockNostrClient.countEvents(any())).thenAnswer(
+              (_) async => const CountResult(isComplete: true, count: 10),
+            );
+            final deletion = createMockEvent(
+              id: 'deletion_id',
+              kind: EventKind.eventDeletion,
+              createdAt: 1700000001,
+            );
+            when(
+              () => mockNostrClient.deleteEvent('live_repost_id'),
+            ).thenAnswer((_) async => deletionSent ? deletion : null);
+            final answer = Completer<QueryResult>();
+            answerCheck(() => answer.future);
+            final repository = RepostsRepository(nostrClient: mockNostrClient);
+            await repository.getRepostCount(testAddressableId);
+            final repost = repository.repostVideo(
+              addressableId: testAddressableId,
+              originalAuthorPubkey: testAuthorPubkey,
+            );
+            final settled = expectLater(
+              repost,
+              deletionSent
+                  ? completion('pending_repost_$testAddressableId')
+                  : throwsA(isA<UnrepostFailedException>()),
+            );
+            await pumpEventQueue();
+
+            await repository.unrepostVideo(testAddressableId);
+            answer.complete(_answered([liveRepost()]));
+            await settled;
+
+            expect(
+              await repository.getRepostCount(testAddressableId),
+              equals(count),
+            );
+            expect(
+              repository.isRepostedSync(testAddressableId),
+              equals(!deletionSent),
+            );
+          });
+        }
       });
     });
 
@@ -1685,7 +2061,10 @@ void main() {
             () => mockNostrClient.resolvePublicKey(),
           ).thenAnswer((_) async => testPubkey);
           when(
-            () => mockNostrClient.readEvents(any()),
+            () => mockNostrClient.readEvents(
+              any(),
+              requireAllRelaysSettled: true,
+            ),
           ).thenAnswer(
             (_) async => _answered([]),
           );
@@ -1697,7 +2076,10 @@ void main() {
           await repository.syncUserReposts();
 
           final captured = verify(
-            () => mockNostrClient.readEvents(captureAny()),
+            () => mockNostrClient.readEvents(
+              captureAny(),
+              requireAllRelaysSettled: true,
+            ),
           ).captured.cast<List<Filter>>();
           expect(captured, isNotEmpty);
           for (final filters in captured) {
@@ -1728,7 +2110,13 @@ void main() {
           );
           final result = await repository.syncUserReposts();
 
-          verifyNever(() => mockNostrClient.readEvents(any()));
+          verifyNever(
+            () => mockNostrClient.readEvents(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          );
           expect(result.orderedAddressableIds, contains(testAddressableId));
         },
       );
@@ -1755,7 +2143,13 @@ void main() {
           );
           final result = await repository.syncUserReposts();
 
-          verifyNever(() => mockNostrClient.readEvents(any()));
+          verifyNever(
+            () => mockNostrClient.readEvents(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          );
           expect(result.orderedAddressableIds, contains(testAddressableId));
         },
       );
@@ -1764,7 +2158,8 @@ void main() {
     group('syncUserReposts', () {
       test('loads from local storage first', () async {
         when(
-          () => mockNostrClient.readEvents(any()),
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
         ).thenAnswer(
           (_) async => _answered([]),
         );
@@ -1795,7 +2190,8 @@ void main() {
         ];
 
         when(
-          () => mockNostrClient.readEvents(any()),
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
         ).thenAnswer(
           (_) async => _answered(events),
         );
@@ -1823,7 +2219,8 @@ void main() {
           () => mockLocalStorage.getAllRepostRecords(),
         ).thenAnswer((_) async => [record]);
         when(
-          () => mockNostrClient.readEvents(any()),
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
         ).thenThrow(Exception('Network error'));
 
         final repository = RepostsRepository(
@@ -1840,7 +2237,10 @@ void main() {
         'throws SyncFailedException when no local data and relay fails',
         () async {
           when(
-            () => mockNostrClient.readEvents(any()),
+            () => mockNostrClient.readEvents(
+              any(),
+              requireAllRelaysSettled: true,
+            ),
           ).thenThrow(Exception('Network error'));
 
           final repository = RepostsRepository(
@@ -1884,7 +2284,10 @@ void main() {
           );
 
           when(
-            () => mockNostrClient.readEvents(any()),
+            () => mockNostrClient.readEvents(
+              any(),
+              requireAllRelaysSettled: true,
+            ),
           ).thenAnswer(
             (_) async => _answered([newEvent]),
           );
@@ -1909,6 +2312,97 @@ void main() {
           ).called(1);
         },
       );
+    });
+
+    group('syncUserReposts deletion lookup (#10810)', () {
+      test("ignores someone else's deletion of the repost", () async {
+        final repost = createMockEvent(
+          id: testRepostEventId,
+          kind: EventKind.genericRepost,
+          createdAt: 1700000000,
+          tags: [
+            ['a', testAddressableId],
+            ['p', testAuthorPubkey],
+          ],
+        );
+        final deletion = createMockEvent(
+          id: 'foreign_deletion',
+          kind: EventKind.eventDeletion,
+          createdAt: 1700000060,
+          tags: [
+            ['e', testRepostEventId],
+          ],
+        );
+        when(() => deletion.pubkey).thenReturn(testAuthorPubkey);
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer((invocation) async {
+          final filter =
+              (invocation.positionalArguments.first as List<Filter>).single;
+          return _answered([
+            if (filter.kinds!.contains(EventKind.eventDeletion))
+              deletion
+            else
+              repost,
+          ]);
+        });
+        final repository = RepostsRepository(nostrClient: mockNostrClient);
+
+        final result = await repository.syncUserReposts();
+
+        expect(result.orderedAddressableIds, equals([testAddressableId]));
+      });
+
+      test('asks about more than 500 reposts in several reads', () async {
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer((invocation) async {
+          final filter =
+              (invocation.positionalArguments.first as List<Filter>).single;
+          if (filter.kinds!.contains(EventKind.eventDeletion)) {
+            return _answered([]);
+          }
+          return _answered([
+            for (var i = 0; i < 500; i++)
+              createMockEvent(
+                id: 'repost_$i',
+                kind: EventKind.genericRepost,
+                createdAt: 1700000000,
+                tags: [
+                  ['a', '34236:author1:video$i'],
+                  ['p', 'author1'],
+                ],
+              ),
+          ]);
+        });
+        when(() => mockLocalStorage.getAllRepostRecords()).thenAnswer(
+          (_) async => [
+            RepostRecord(
+              addressableId: testAddressableId,
+              repostEventId: 'held_repost',
+              originalAuthorPubkey: testAuthorPubkey,
+              createdAt: DateTime(2026),
+            ),
+          ],
+        );
+        final repository = RepostsRepository(
+          nostrClient: mockNostrClient,
+          localStorage: mockLocalStorage,
+        );
+
+        await repository.syncUserReposts();
+
+        final asked = verify(
+          () => mockNostrClient.readEvents(
+            captureAny(),
+            requireAllRelaysSettled: true,
+          ),
+        ).captured.cast<List<Filter>>().expand((f) => f.single.e ?? <String>[]);
+        expect(asked, hasLength(501));
+        expect(asked, contains('held_repost'));
+      });
     });
 
     group('fetchUserReposts', () {
@@ -3058,6 +3552,29 @@ void main() {
         await repository.initialize();
 
         expect(await repository.isReposted(testAddressableId), isTrue);
+      });
+
+      test('starts over when it is called again after a failure', () async {
+        when(
+          () => mockNostrClient.resolvePublicKey(),
+        ).thenThrow(Exception('signer unavailable'));
+        final repository = RepostsRepository(
+          nostrClient: mockNostrClient,
+          localStorage: mockLocalStorage,
+        );
+        await expectLater(repository.initialize(), throwsException);
+        when(
+          () => mockNostrClient.resolvePublicKey(),
+        ).thenAnswer((_) async => testPubkey);
+
+        await repository.initialize();
+
+        verify(
+          () => mockNostrClient.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+          ),
+        ).called(1);
       });
 
       test('sets up subscription when the client resolves a key', () async {

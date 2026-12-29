@@ -46,7 +46,8 @@ class PendingActionRetryConfig {
 /// This service handles:
 /// - Queuing actions when offline (likes, reposts, follows)
 /// - Automatic sync when connectivity is restored
-/// - Cancellation of opposite actions (e.g., like then unlike on same target)
+/// - Cancellation of opposite actions (e.g., like then unlike on same target),
+///   except that a repost never cancels a take-back
 /// - Exponential backoff retry for failed syncs
 /// - Persistent storage via Drift database
 class PendingActionService extends ChangeNotifier {
@@ -66,6 +67,9 @@ class PendingActionService extends ChangeNotifier {
   final PendingActionRetryConfig _retryConfig;
 
   bool _isInitialized = false;
+
+  /// The running [initialize], which every overlapping call joins.
+  Future<void>? _initialization;
   bool _isSyncing = false;
   bool _disposed = false;
   StreamSubscription<List<PendingAction>>? _dbSubscription;
@@ -129,10 +133,23 @@ class PendingActionService extends ChangeNotifier {
     _failureHandlers[type] = handler;
   }
 
-  /// Initialize the service
+  /// Initialize the service.
+  ///
+  /// Calls that overlap share one run. A run that failed can be repeated.
+  ///
+  /// Does nothing once the service is disposed: another one may be replaying
+  /// the actions by then.
   Future<void> initialize() async {
-    if (_isInitialized) return;
+    if (_isInitialized || _disposed) return;
+    final running = _initialization ??= _initialize();
+    try {
+      await running;
+    } finally {
+      if (identical(_initialization, running)) _initialization = null;
+    }
+  }
 
+  Future<void> _initialize() async {
     Log.info(
       'Initializing PendingActionService',
       name: 'PendingActionService',
@@ -142,10 +159,13 @@ class PendingActionService extends ChangeNotifier {
     try {
       // Resume any actions that were syncing when app closed
       await _dao.resetSyncingToPending(_userPubkey);
+      await _dropTakenBackReposts();
 
       // Load initial data
       _cachedPendingActions = await _dao.getPendingActions(_userPubkey);
       _cachedAllActions = await _dao.getAllActions(_userPubkey);
+      // Nothing would cancel the subscriptions below.
+      if (_disposed) return;
       _emitPendingActions();
 
       // Subscribe to database changes
@@ -188,10 +208,16 @@ class PendingActionService extends ChangeNotifier {
     }
   }
 
-  /// Queue an action for later sync
+  /// Queue an action for later sync, once the service is initialized.
   ///
-  /// If a conflicting action exists (e.g., liking then unliking same target),
-  /// both actions are cancelled out.
+  /// An action cancels its opposite that is still waiting for the same target
+  /// (e.g., an unlike after a like), and neither is sent.
+  ///
+  /// Reposts differ, because the video may have an earlier repost on the relays
+  /// and the queue cannot tell (#10810). A take-back drops the reposts that
+  /// wait but is still sent itself, and a repost does not cancel a take-back.
+  ///
+  /// Throws what [initialize] throws when the queue cannot be loaded.
   Future<void> queueAction({
     required PendingActionType type,
     required String targetId,
@@ -199,26 +225,29 @@ class PendingActionService extends ChangeNotifier {
     String? addressableId,
     int? targetKind,
   }) async {
-    if (!_isInitialized) {
-      throw StateError('PendingActionService not initialized');
+    await initialize();
+    final unsettled = [
+      for (final action in await _dao.getAllActions(_userPubkey))
+        if (action.targetId == targetId && _isUnsettled(action.status)) action,
+    ];
+    final isSettled = switch (type) {
+      PendingActionType.repost => switch (unsettled.lastOrNull) {
+        final last? => last.type == type && _isWaiting(last),
+        null => false,
+      },
+      PendingActionType.unrepost => false,
+      _ => await _cancelOpposites(type, unsettled),
+    };
+    if (type == PendingActionType.unrepost) {
+      // An earlier take-back too: this one covers what it had to delete.
+      for (final action in unsettled.where(_isWaiting)) {
+        await _dao.deleteAction(action.id);
+      }
     }
-
-    // Find opposite action type
-    final oppositeType = _getOppositeType(type);
-
-    // Check for cancelling opposite action
-    final existingAction = await _dao.findConflictingAction(
-      _userPubkey,
-      targetId,
-      oppositeType,
-    );
-
-    if (existingAction != null) {
-      // Actions cancel out - remove the existing one
-      await _dao.deleteAction(existingAction.id);
+    if (isSettled) {
       await _refreshCache();
       Log.info(
-        'Action cancelled out: ${existingAction.type} on $targetId',
+        'No action to queue: $type on $targetId',
         name: 'PendingActionService',
         category: LogCategory.system,
       );
@@ -246,6 +275,46 @@ class PendingActionService extends ChangeNotifier {
       category: LogCategory.system,
     );
   }
+
+  /// Deletes the waiting opposites of [type] among [actions] and returns
+  /// whether that settles it. One that is being replayed may still be sent, so
+  /// it needs an action of its own.
+  Future<bool> _cancelOpposites(
+    PendingActionType type,
+    List<PendingAction> actions,
+  ) async {
+    final oppositeType = _getOppositeType(type);
+    final opposites = [
+      for (final action in actions)
+        if (action.type == oppositeType) action,
+    ];
+    for (final action in opposites.where(_isWaiting)) {
+      await _dao.deleteAction(action.id);
+    }
+    return opposites.isNotEmpty && opposites.every(_isWaiting);
+  }
+
+  /// Drops the reposts that wait although the user took them back later.
+  ///
+  /// [queueAction] cannot drop one that is being replayed. It waits again when
+  /// its replay fails or the app is closed, and would then be published after
+  /// the take-back has found nothing to delete (#10810).
+  Future<void> _dropTakenBackReposts() async {
+    final takenBack = <String>{};
+    final actions = await _dao.getAllActions(_userPubkey);
+    for (final action in actions.reversed) {
+      if (action.type == PendingActionType.unrepost) {
+        takenBack.add(action.targetId);
+      } else if (action.type == PendingActionType.repost &&
+          _isWaiting(action) &&
+          takenBack.contains(action.targetId)) {
+        await _dao.deleteAction(action.id);
+      }
+    }
+  }
+
+  static bool _isWaiting(PendingAction action) =>
+      action.status == PendingActionStatus.pending;
 
   /// Check if there's a pending action for a target
   bool hasPendingAction(String targetId, PendingActionType type) {
@@ -562,8 +631,13 @@ class PendingActionService extends ChangeNotifier {
       return;
     }
 
-    // Mark as syncing
-    await _dao.updateStatus(action.id, PendingActionStatus.syncing);
+    // Mark as syncing. The row is gone when the user undid the action while
+    // earlier ones were syncing.
+    final isStillQueued = await _dao.updateStatus(
+      action.id,
+      PendingActionStatus.syncing,
+    );
+    if (!isStillQueued) return;
 
     try {
       await _async.retryWithBackoff(
@@ -622,6 +696,7 @@ class PendingActionService extends ChangeNotifier {
         name: 'PendingActionService',
         category: LogCategory.system,
       );
+      await _dropTakenBackReposts();
       if (newStatus == PendingActionStatus.failed) _handOverAbandoned(action);
     }
   }
@@ -642,6 +717,7 @@ class PendingActionService extends ChangeNotifier {
 
   bool _isRetriableError(dynamic error) {
     if (error is TerminalSocialActionException) return false;
+    if (error is UnansweredSocialActionException) return false;
     final errorStr = error.toString().toLowerCase();
 
     // Network errors are retriable

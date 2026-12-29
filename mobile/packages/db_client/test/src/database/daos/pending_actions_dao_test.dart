@@ -242,6 +242,35 @@ void main() {
 
         expect(result.length, equals(3));
       });
+
+      test('returns actions of the same second in the order they were '
+          'created', () async {
+        final second = DateTime(2026, 12, 29, 12);
+        final repost = PendingAction(
+          id: '1798542000100000_1',
+          type: PendingActionType.repost,
+          targetId: testTargetId,
+          status: PendingActionStatus.pending,
+          userPubkey: testUserPubkey,
+          createdAt: second,
+        );
+        final unrepost = PendingAction(
+          id: '1798542000200000_1',
+          type: PendingActionType.unrepost,
+          targetId: testTargetId,
+          status: PendingActionStatus.pending,
+          userPubkey: testUserPubkey,
+          createdAt: second,
+        );
+        await dao.upsertAction(unrepost);
+        await dao.upsertAction(repost);
+
+        final all = await dao.getAllActions(testUserPubkey);
+        final pending = await dao.getPendingActions(testUserPubkey);
+
+        expect(all.map((a) => a.id), equals([repost.id, unrepost.id]));
+        expect(pending.map((a) => a.id), equals([repost.id, unrepost.id]));
+      });
     });
 
     group('getActionsByStatus', () {
@@ -267,55 +296,6 @@ void main() {
 
         expect(result.length, equals(1));
         expect(result.first.status, equals(PendingActionStatus.syncing));
-      });
-    });
-
-    group('findConflictingAction', () {
-      test('finds conflicting opposite action', () async {
-        final likeAction = PendingAction.create(
-          type: PendingActionType.like,
-          targetId: testTargetId,
-          userPubkey: testUserPubkey,
-        );
-
-        await dao.upsertAction(likeAction);
-
-        final conflict = await dao.findConflictingAction(
-          testUserPubkey,
-          testTargetId,
-          PendingActionType.like, // Looking for the opposite of unlike
-        );
-
-        expect(conflict, isNotNull);
-        expect(conflict!.id, equals(likeAction.id));
-      });
-
-      test('returns null when no conflict exists', () async {
-        final conflict = await dao.findConflictingAction(
-          testUserPubkey,
-          testTargetId,
-          PendingActionType.like,
-        );
-
-        expect(conflict, isNull);
-      });
-
-      test('ignores completed actions', () async {
-        final completedAction = PendingAction.create(
-          type: PendingActionType.like,
-          targetId: testTargetId,
-          userPubkey: testUserPubkey,
-        ).copyWith(status: PendingActionStatus.completed);
-
-        await dao.upsertAction(completedAction);
-
-        final conflict = await dao.findConflictingAction(
-          testUserPubkey,
-          testTargetId,
-          PendingActionType.like,
-        );
-
-        expect(conflict, isNull);
       });
     });
 

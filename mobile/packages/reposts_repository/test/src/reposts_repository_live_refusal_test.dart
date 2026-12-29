@@ -29,6 +29,15 @@ void main() {
       when(client.resolvePublicKey).thenAnswer((_) async => _pubkey);
       when(() => client.unsubscribe(any())).thenAnswer((_) async {});
       when(
+        () => client.readEvents(any(), requireAllRelaysSettled: true),
+      ).thenAnswer(
+        (_) async => const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
+      );
+      when(
         () => client.subscribe(
           any(),
           subscriptionId: any(named: 'subscriptionId'),

@@ -221,7 +221,14 @@ class PendingActionsDao extends DatabaseAccessor<AppDatabase>
     return row != null ? _rowToModel(row) : null;
   }
 
-  /// Get all pending actions for a user (status = pending)
+  /// [PendingActions.createdAt] keeps whole seconds. The id starts with the
+  /// microseconds, so it settles the order within one.
+  static final List<OrderClauseGenerator<$PendingActionsTable>> _oldestFirst = [
+    (t) => OrderingTerm(expression: t.createdAt),
+    (t) => OrderingTerm(expression: t.id),
+  ];
+
+  /// Get all pending actions for a user (status = pending), oldest first
   Future<List<PendingAction>> getPendingActions(String userPubkey) async {
     final query = select(pendingActions)
       ..where(
@@ -229,16 +236,16 @@ class PendingActionsDao extends DatabaseAccessor<AppDatabase>
             t.userPubkey.equals(userPubkey) &
             t.status.equals(PendingActionStatus.pending.name),
       )
-      ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]);
+      ..orderBy(_oldestFirst);
     final rows = await query.get();
     return rows.map(_rowToModel).toList();
   }
 
-  /// Get all actions for a user (any status)
+  /// Get all actions for a user (any status), oldest first
   Future<List<PendingAction>> getAllActions(String userPubkey) async {
     final query = select(pendingActions)
       ..where((t) => t.userPubkey.equals(userPubkey))
-      ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]);
+      ..orderBy(_oldestFirst);
     final rows = await query.get();
     return rows.map(_rowToModel).toList();
   }
@@ -255,24 +262,6 @@ class PendingActionsDao extends DatabaseAccessor<AppDatabase>
       ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]);
     final rows = await query.get();
     return rows.map(_rowToModel).toList();
-  }
-
-  /// Find a conflicting action (opposite type on same target)
-  Future<PendingAction?> findConflictingAction(
-    String userPubkey,
-    String targetId,
-    PendingActionType oppositeType,
-  ) async {
-    final query = select(pendingActions)
-      ..where(
-        (t) =>
-            t.userPubkey.equals(userPubkey) &
-            t.targetId.equals(targetId) &
-            t.type.equals(oppositeType.name) &
-            t.status.equals(PendingActionStatus.pending.name),
-      );
-    final row = await query.getSingleOrNull();
-    return row != null ? _rowToModel(row) : null;
   }
 
   /// Check if there's a pending action for a target

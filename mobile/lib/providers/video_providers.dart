@@ -1310,11 +1310,6 @@ LikesRepository likesRepository(Ref ref) {
 /// [likesRepositoryProvider] — see its doc for which signal gates what, and
 /// for why a key never arrives late on one client (#6838).
 ///
-/// One asymmetry worth knowing: `RepostsRepository.initialize()` loads local
-/// storage and subscribes, but calls no reconciliation sync. `syncUserReposts()`
-/// is a separate entry point this provider never invokes, so reposts are
-/// reconciled only where a caller asks for it.
-///
 /// `PersonalRepostsDao` below is attached only when an identity is known.
 ///
 /// Uses:
@@ -1394,17 +1389,20 @@ RepostsRepository repostsRepository(Ref ref) {
       (action) => repository.executeRepostAction(
         addressableId: action.addressableId ?? action.targetId,
         originalAuthorPubkey: action.authorPubkey ?? '',
+        requestedAt: action.createdAt,
       ),
     );
     pendingActionService.registerExecutor(
       PendingActionType.unrepost,
       (action) => repository.executeUnrepostAction(
         action.addressableId ?? action.targetId,
+        takenBackAt: action.createdAt,
       ),
     );
   }
 
-  // Initialize: load from local storage + set up persistent subscription
+  // Initialize: load from local storage, set up the persistent subscription
+  // and reconcile with the relays.
   runProviderDetached(
     repository.initialize(),
     'initialize reposts',
