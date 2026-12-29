@@ -11202,7 +11202,7 @@ void main() {
             relayStarted.complete();
             await releaseRelay.future;
           }
-          return oneRelaySilent;
+          return const CurrentVersionAbsent();
         });
         when(
           () => nostr.queryEvents(

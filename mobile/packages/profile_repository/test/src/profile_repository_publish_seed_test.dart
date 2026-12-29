@@ -2154,9 +2154,9 @@ void main() {
           when(() => api.getUserProfile(pubkey)).thenAnswer((_) async => null);
           stubBatchReportsErased(api);
           stubRelayRead(() async {
-            relayStarted.complete();
+            if (!relayStarted.isCompleted) relayStarted.complete();
             await releaseRelay.future;
-            return oneRelaySilent;
+            return const CurrentVersionAbsent();
           });
           final reading = repositoryWithApi(api);
 
