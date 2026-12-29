@@ -60,7 +60,12 @@ def _channels(platform, level, data):
     )
     yield (
         f"{platform}-testflight",
-        _newest(b for b in builds if b.get("public") and b.get("external") in BETA_PASSED),
+        _newest(
+            b
+            for b in builds
+            if b.get("public_complete", b.get("public"))
+            and b.get("external") in BETA_PASSED
+        ),
         newest,
     )
     if level == "app-store":
