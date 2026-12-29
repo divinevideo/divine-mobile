@@ -13,8 +13,8 @@ import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_emoji.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_format.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_labels.dart';
-import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_controls.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/sticker_previews.dart';
 
 /// A row of the looks the sticker can take, each shown as the sticker in it.
 class InfoStickerStylePicker extends StatelessWidget {
@@ -38,20 +38,9 @@ class InfoStickerStylePicker extends StatelessWidget {
             selected: style == data.style,
             dark: true,
             onTap: () => context.read<InfoStickerCubit>().styleChanged(style),
-            child: data.isComplete
-                ? FittedBox(
-                    child: InfoStickerView(data: data.copyWith(style: style)),
-                  )
-                // Shrinks rather than splitting a long name across lines.
-                : FittedBox(
-                    fit: .scaleDown,
-                    child: Text(
-                      l10n.infoStickerStyleLabel(style),
-                      style: VineTheme.bodySmallFont(
-                        color: VineTheme.whiteText,
-                      ),
-                    ),
-                  ),
+            child: FittedBox(
+              child: InfoStickerPreview(data: data.copyWith(style: style)),
+            ),
           );
         },
       ),

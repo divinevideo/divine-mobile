@@ -11,6 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/repositories/info_sticker_repository.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_sheet.dart';
+import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_view.dart';
 
 import '../../../helpers/text_lines.dart';
 
@@ -186,6 +187,14 @@ void main() {
           expect(
             tester.widget<DivineButton>(find.byType(DivineButton)).onPressed,
             isNull,
+          );
+
+          // The preview fills in for it, in every style as well.
+          expect(
+            tester
+                .widgetList<InfoStickerView>(find.byType(InfoStickerView))
+                .map((sticker) => sticker.isSample),
+            allOf(hasLength(greaterThan(1)), everyElement(isTrue)),
           );
 
           final isDay = initial.kind == InfoStickerKind.dayCount;

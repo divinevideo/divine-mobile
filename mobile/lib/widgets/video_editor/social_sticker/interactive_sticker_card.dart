@@ -14,24 +14,26 @@ import 'package:openvine/widgets/video_editor/info_sticker/sticker_text_scope.da
 import 'package:openvine/widgets/video_editor/social_sticker/poll_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/sticker_animation_activity.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/sticker_avatar.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/sticker_sample_scope.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// One of the latest answers or replies an Add yours or replies sticker
 /// shows: its creator's avatar and its thumbnail.
 class StickerResponsePreview extends Equatable {
   const StickerResponsePreview({
+    required this.pubkey,
     this.avatarUrl,
-    this.avatarColor,
     this.thumbnailUrl,
     this.isBlurred = false,
   });
 
+  /// Whoever posted it, which picks the color of the figure their avatar
+  /// shows while it has no picture.
+  final String pubkey;
+
   /// The avatar of whoever posted it, or `null` while there is none.
   final String? avatarUrl;
-
-  /// The color its avatar shows while it has no picture, or `null` for the
-  /// card's pale green.
-  final Color? avatarColor;
 
   /// Its thumbnail, or `null` when it has none.
   final String? thumbnailUrl;
@@ -41,7 +43,7 @@ class StickerResponsePreview extends Equatable {
   final bool isBlurred;
 
   @override
-  List<Object?> get props => [avatarUrl, avatarColor, thumbnailUrl, isBlurred];
+  List<Object?> get props => [pubkey, avatarUrl, thumbnailUrl, isBlurred];
 }
 
 /// Who joined an Add yours, replied to a video or is coming to an RSVP's
@@ -73,15 +75,16 @@ class StickerResponses extends Equatable {
 /// The most avatars an interactive card shows.
 const int maxStickerAvatars = 3;
 
-/// Who joined or replied in the editor's previews of an Add yours or replies
-/// sticker, which show it as viewers will see it once people answer: as
-/// many as the card shows avatars, each in its own color.
+/// Who joined, replied or is in for the editor's previews of an Add yours,
+/// replies or RSVP sticker, which show it as viewers will see it once people
+/// answer: as many as the card shows avatars, each a made-up person in another
+/// color.
 const StickerResponses sampleStickerResponses = StickerResponses(
   count: maxStickerAvatars,
   latest: [
-    StickerResponsePreview(avatarColor: VineTheme.accentPink),
-    StickerResponsePreview(avatarColor: VineTheme.accentBlue),
-    StickerResponsePreview(avatarColor: VineTheme.accentYellow),
+    StickerResponsePreview(pubkey: '0'),
+    StickerResponsePreview(pubkey: '1'),
+    StickerResponsePreview(pubkey: '2'),
   ],
 );
 
@@ -305,6 +308,10 @@ class _Question extends StatelessWidget {
       children: [
         StickerTextLine(
           text: data.prompt ?? '',
+          isSample: StickerSampleScope.isSample(
+            context,
+            (filledIn) => filledIn.prompt,
+          ),
           style: interactiveCardTextStyle(54),
           maxLines: 2,
           textAlign: .center,
@@ -408,12 +415,20 @@ class _AddYours extends StatelessWidget {
       children: [
         StickerTextLine(
           text: data.prompt ?? '',
+          isSample: StickerSampleScope.isSample(
+            context,
+            (filledIn) => filledIn.prompt,
+          ),
           style: interactiveCardTextStyle(54),
           maxLines: 2,
           textAlign: .center,
         ),
         StickerTextLine(
           text: '#${data.hashtag ?? ''}',
+          isSample: StickerSampleScope.isSample(
+            context,
+            (filledIn) => filledIn.hashtag,
+          ),
           style: interactiveCardTextStyle(
             36,
           ).copyWith(color: interactiveCardInk.withValues(alpha: 0.6)),
@@ -536,6 +551,10 @@ class _Rsvp extends StatelessWidget {
       children: [
         StickerTextLine(
           text: title,
+          isSample: StickerSampleScope.isSample(
+            context,
+            (filledIn) => filledIn.countdownTitle,
+          ),
           style: interactiveCardTextStyle(54),
           maxLines: 2,
           textAlign: .center,
@@ -702,6 +721,10 @@ class _Replies extends StatelessWidget {
             children: [
               StickerTextLine(
                 text: data.prompt ?? '',
+                isSample: StickerSampleScope.isSample(
+                  context,
+                  (filledIn) => filledIn.prompt,
+                ),
                 style: interactiveCardTextStyle(50),
                 maxLines: 2,
               ),
@@ -776,51 +799,14 @@ class _Avatars extends StatelessWidget {
           for (final (index, response) in shown.indexed.toList().reversed)
             Positioned(
               left: index * step,
-              child: _Avatar(
-                url: response.avatarUrl,
-                color: response.avatarColor,
+              child: StickerAvatar(
+                pubkey: response.pubkey,
+                pictureUrl: response.avatarUrl,
+                ring: interactiveCardColor,
                 size: size,
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-/// One round avatar with a white ring, in [color] or pale green while it has
-/// no picture.
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.url, required this.color, required this.size});
-
-  final String? url;
-  final Color? color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = this.url;
-    final fallback = ColoredBox(
-      color: color ?? VineTheme.vineGreenLight,
-      child: const SizedBox.expand(),
-    );
-    return Container(
-      width: size,
-      height: size,
-      padding: const .all(4),
-      decoration: const BoxDecoration(
-        color: interactiveCardColor,
-        shape: BoxShape.circle,
-      ),
-      child: ClipOval(
-        child: url == null
-            ? fallback
-            : VineCachedImage(
-                imageUrl: url,
-                fadeInDuration: Duration.zero,
-                placeholder: (_, _) => fallback,
-                errorWidget: (_, _, _) => fallback,
-              ),
       ),
     );
   }

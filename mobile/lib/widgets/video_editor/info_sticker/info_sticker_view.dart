@@ -15,15 +15,20 @@ import 'package:openvine/widgets/video_editor/info_sticker/rec_timer_painter.dar
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_pill_palette.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_text_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/sticker_sample_scope.dart';
 
 /// An info sticker as it shows on the video.
 ///
 /// Lays out at its own size; the editor's widget layer scales it to the
 /// layer's width with a `FittedBox`.
 class InfoStickerView extends StatelessWidget {
-  const InfoStickerView({required this.data, super.key});
+  const InfoStickerView({required this.data, this.isSample = false, super.key});
 
   final InfoStickerData data;
+
+  /// Whether [data] holds a sample in place of a value still to be entered,
+  /// which draws what it shows lighter.
+  final bool isSample;
 
   @override
   Widget build(BuildContext context) {
@@ -39,17 +44,25 @@ class InfoStickerView extends StatelessWidget {
             _ when data.kind == InfoStickerKind.recTimer => _RecTimer(
               style: data.style,
             ),
-            InfoStickerStyle.analog => _AnalogClock(time: data.dateTime),
-            InfoStickerStyle.digital => _DigitalClock(
-              text: InfoStickerFormat.text(data),
+            InfoStickerStyle.analog => StickerSampleFade(
+              isSample: isSample,
+              child: _AnalogClock(time: data.dateTime),
             ),
-            InfoStickerStyle.film => _FilmStamp(
-              text: InfoStickerFormat.text(data),
+            InfoStickerStyle.digital => StickerSampleFade(
+              isSample: isSample,
+              child: _DigitalClock(text: InfoStickerFormat.text(data)),
             ),
-            InfoStickerStyle.camcorder => _Camcorder(
-              text: InfoStickerFormat.upperCase(
-                data,
-                InfoStickerFormat.text(data),
+            InfoStickerStyle.film => StickerSampleFade(
+              isSample: isSample,
+              child: _FilmStamp(text: InfoStickerFormat.text(data)),
+            ),
+            InfoStickerStyle.camcorder => StickerSampleFade(
+              isSample: isSample,
+              child: _Camcorder(
+                text: InfoStickerFormat.upperCase(
+                  data,
+                  InfoStickerFormat.text(data),
+                ),
               ),
             ),
             _ => Builder(
@@ -57,7 +70,10 @@ class InfoStickerView extends StatelessWidget {
                 final palette = StickerPillPalette.of(data.style);
                 return StickerPill(
                   palette: palette,
-                  child: _LineContent(data: data, palette: palette),
+                  child: StickerSampleFade(
+                    isSample: isSample,
+                    child: _LineContent(data: data, palette: palette),
+                  ),
                 );
               },
             ),
