@@ -365,7 +365,8 @@ extension _AccountSessionSetup on AuthService {
       // An archive restore skips it: the archive supplied this identity and
       // the PRIMARY readback confirmed its owner. A PRIMARY-only restore still
       // writes it, in case the previous session stopped before saving it.
-      if (!restoredFromArchive) {
+      // A sign-in without a private key must not overwrite a saved one.
+      if (!restoredFromArchive && keyContainer.hasPrivateKey) {
         try {
           await _keyStorage.storeIdentityKeyContainer(
             keyContainer.npub,
@@ -380,10 +381,9 @@ extension _AccountSessionSetup on AuthService {
         } on AccountActivationRetiredException {
           rethrow;
         } catch (e) {
-          // Best-effort — external signers may not have local keys to store
+          // Best-effort: the session works without this copy.
           Log.debug(
-            '_setupUserSession: could not store identity keys '
-            '(expected for external signers): $e',
+            '_setupUserSession: could not store identity keys: $e',
             name: 'AuthService',
             category: LogCategory.auth,
           );

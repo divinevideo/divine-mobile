@@ -3842,8 +3842,8 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       // Try most recently used first.
       accounts.sort((a, b) => b.lastUsedAt.compareTo(a.lastUsedAt));
       for (final account in accounts) {
-        // OAuth, bunker, and amber accounts don't store per-identity local
-        // keys — they rely on archived signer info.  Use signInForAccount
+        // OAuth, bunker, and amber accounts sign in with their archived signer
+        // info, even when a local key is saved too. Use signInForAccount,
         // which handles _restoreSignerInfo + the source-specific sign-in.
         if (account.authSource == AuthenticationSource.divineOAuth ||
             account.authSource == AuthenticationSource.bunker ||

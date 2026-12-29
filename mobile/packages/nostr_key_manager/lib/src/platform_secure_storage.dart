@@ -987,9 +987,10 @@ class PlatformSecureStorage {
       final storedPubkey = fields['publicKeyHex'];
       final storedNpub = fields['npub'];
       if (privateKey.isEmpty) {
-        // Remote signers archive only public identity metadata. There is no
-        // secret to derive ownership from, so require both canonical public
-        // encodings instead. Missing or contradictory evidence stays refused.
+        // Older versions saved only public identity metadata for remote
+        // signers. There is no secret to derive ownership from, so require
+        // both canonical public encodings instead. Missing or contradictory
+        // evidence stays refused.
         if (storedPubkey is! String ||
             !RegExp(r'^[0-9a-f]{64}$').hasMatch(storedPubkey) ||
             storedNpub is! String) {

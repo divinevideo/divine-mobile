@@ -422,6 +422,10 @@ void main() {
         addTearDown(identity.dispose);
         final owner = identity.publicKeyHex;
         final archive = 'saved_identity_${identity.npub}';
+        // Older versions saved this entry for an account without a local key.
+        final publicOnly =
+            'privateKeyHex:|publicKeyHex:$owner|npub:${identity.npub}';
+        await secure.write(key: archive, value: publicOnly);
         await auth.signInWithDivineOAuth(
           KeycastSession(
             bunkerUrl: 'https://keycast.example.invalid',
@@ -432,10 +436,7 @@ void main() {
         );
         expect(auth.authState, AuthState.authenticated);
         expect(native[primaryKey], isNull);
-        expect(
-          native[archive],
-          'privateKeyHex:|publicKeyHex:$owner|npub:${identity.npub}',
-        );
+        expect(native[archive], publicOnly);
         if (retryRemoval) {
           ignoredDelete = archive;
           await expectLater(
