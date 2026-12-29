@@ -99,6 +99,7 @@ void main() {
     late bool relayTakesVideos;
     late bool signerTakesVideos;
     late Set<String> silentFiles;
+    late List<String> connected;
 
     setUpAll(() {
       registerFallbackValue(_FakeEvent());
@@ -121,6 +122,7 @@ void main() {
       relayTakesVideos = false;
       signerTakesVideos = true;
       silentFiles = {};
+      connected = const [relay];
       upload = PendingUpload(
         id: 'upload',
         localVideoPath: '${tempDir.path}/video.mp4',
@@ -202,7 +204,7 @@ void main() {
       when(() => nostrClient.configuredRelayCount).thenReturn(1);
       when(() => nostrClient.connectedRelayCount).thenReturn(1);
       when(() => nostrClient.configuredRelays).thenReturn(const [relay]);
-      when(() => nostrClient.connectedRelays).thenReturn(const [relay]);
+      when(() => nostrClient.connectedRelays).thenAnswer((_) => connected);
       when(() => nostrClient.publicKey).thenReturn(owner);
       when(
         () => nostrClient.publishEventAwaitOk(
@@ -655,6 +657,22 @@ void main() {
         expect(soundIdOf(signedVideos.single), equals(shared.id));
       });
     }
+
+    test('shares a catalogue sound once when another relay is connected first '
+        'on the retry', () async {
+      final sound = catalogueSound();
+      connected = const ['wss://other.example'];
+      signerTakesVideos = false;
+      expect(await post(const _Details(), sound: sound), isFalse);
+      connected = const [relay, 'wss://other.example'];
+      signerTakesVideos = true;
+      relayTakesVideos = true;
+
+      expect(await post(const _Details(), sound: sound), isTrue);
+
+      final shared = soundsOnRelay().single;
+      expect(soundIdOf(signedVideos.single), equals(shared.id));
+    });
 
     test('shares a recorded sound once when no relay took the poll', () async {
       final poll = Poll.choice(
