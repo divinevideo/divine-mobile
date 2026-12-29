@@ -510,6 +510,25 @@ class AppLocalizationsUr extends AppLocalizations {
   String get appearanceSettingsDark => 'ڈارک';
 
   @override
+  String get appearanceSettingsTextSize => 'متن کا سائز';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'آپ کی ڈیوائس پر سیٹ متن کے سائز کے مطابق';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'چھوٹا';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'درمیانہ';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'بڑا';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'بہت بڑا';
+
+  @override
   String get generalSettingsClosedCaptions => 'کلوزڈ کیپشنز';
 
   @override
@@ -19721,13 +19740,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'زیادہ سے زیادہ 3 دوستوں کو مدعو کریں۔ ہر کوئی اپنا حصہ فلماتا ہے، اور سب ایک اسپلٹ اسکرین ویڈیو میں جڑ جاتا ہے۔';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'زیادہ سے زیادہ 3 دوست۔ ایک اسپلٹ اسکرین ویڈیو۔';
+
+  @override
   String get collabRoomLobbyInvite => 'دوستوں کو مدعو کریں';
 
   @override
   String get collabRoomInvitePickerTitle => 'کون شامل ہے؟';
-
-  @override
-  String get collabRoomLobbyRooms => 'آپ کے روم';
 
   @override
   String get collabRoomTileHosting => 'آپ کا روم';
@@ -19736,10 +19756,20 @@ class AppLocalizationsUr extends AppLocalizations {
   String get collabRoomTileGuest => 'کسی دوست کا روم';
 
   @override
-  String get collabRoomPhaseLobby => 'لوگوں کے شامل ہونے کا انتظار';
+  String collabRoomTileOwner(String name) {
+    return '$name کا روم';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'حصے فلمائے جا رہے ہیں';
+  String get collabRoomTileInvited => 'آپ کو دعوت ملی ہے';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'حصے فلمائے جا رہے ہیں · $total میں سے $done';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'لوگوں کے شامل ہونے کا انتظار';
 
   @override
   String get collabRoomPhaseReady => 'فلم بندی کے لیے تیار';
@@ -19747,10 +19777,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'میزبان کے فلم بندی شروع کرنے کا انتظار';
-
-  @override
-  String get collabRoomPhaseInvited =>
-      'آپ کو دعوت ملی ہے۔ شامل ہونے کے لیے ٹیپ کریں۔';
 
   @override
   String get collabRoomCreateFailed =>
@@ -20013,6 +20039,10 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'کوئی ترتیب نہیں ملی۔ کوئی اور لفظ آزمائیں۔';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'فونٹ سائز زوم بڑے حروف چھوٹے حروف بڑا کریں چھوٹا کریں رسائی';
 
   @override
   String get settingsSearchAppearanceKeywords => 'تھیم تاریک موڈ روشن موڈ رنگ';

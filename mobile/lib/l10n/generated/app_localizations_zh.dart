@@ -466,6 +466,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceSettingsDark => '深色';
 
   @override
+  String get appearanceSettingsTextSize => '文字大小';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle => '跟随设备上设置的文字大小';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => '小';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => '中';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => '大';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => '特大';
+
+  @override
   String get generalSettingsClosedCaptions => '隐藏字幕';
 
   @override
@@ -18582,13 +18600,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collabRoomLobbyBody => '最多邀请 3 位朋友。每个人拍自己的部分，最后合成一个分屏视频。';
 
   @override
+  String get collabRoomLobbyBodyShort => '最多 3 位朋友，合成一个分屏视频。';
+
+  @override
   String get collabRoomLobbyInvite => '邀请朋友';
 
   @override
   String get collabRoomInvitePickerTitle => '谁来参加？';
-
-  @override
-  String get collabRoomLobbyRooms => '你的房间';
 
   @override
   String get collabRoomTileHosting => '你创建的房间';
@@ -18597,19 +18615,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collabRoomTileGuest => '朋友的房间';
 
   @override
-  String get collabRoomPhaseLobby => '正在等人加入';
+  String collabRoomTileOwner(String name) {
+    return '$name的房间';
+  }
 
   @override
-  String get collabRoomPhaseRecording => '正在拍摄各部分';
+  String get collabRoomTileInvited => '你收到了邀请';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return '正在拍摄各部分 · $done / $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => '正在等人加入';
 
   @override
   String get collabRoomPhaseReady => '可以开始拍摄了';
 
   @override
   String get collabRoomPhaseWaitingForHost => '正在等待房主开始拍摄';
-
-  @override
-  String get collabRoomPhaseInvited => '你收到了邀请，点按即可加入';
 
   @override
   String get collabRoomCreateFailed => '邀请发送失败，请重试。';
@@ -18854,6 +18879,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSearchNoResults => '未找到设置。试试其他词语。';
+
+  @override
+  String get settingsSearchTextSizeKeywords => '字体大小 字号 缩放 放大 缩小 大字 小字 无障碍';
 
   @override
   String get settingsSearchAppearanceKeywords => '主题 深色模式 浅色模式 颜色';

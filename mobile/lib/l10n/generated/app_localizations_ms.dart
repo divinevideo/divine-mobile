@@ -478,6 +478,25 @@ class AppLocalizationsMs extends AppLocalizations {
   String get appearanceSettingsDark => 'Gelap';
 
   @override
+  String get appearanceSettingsTextSize => 'Saiz teks';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Mengikut saiz teks yang ditetapkan pada peranti anda';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Kecil';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Sederhana';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Besar';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Sangat besar';
+
+  @override
   String get generalSettingsClosedCaptions => 'Sarikata Tertutup';
 
   @override
@@ -19700,13 +19719,14 @@ class AppLocalizationsMs extends AppLocalizations {
       'Jemput sehingga 3 rakan. Semua orang merakam bahagian sendiri, dan semuanya bergabung dalam satu video skrin terbahagi.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Sehingga 3 rakan. Satu video skrin terbahagi.';
+
+  @override
   String get collabRoomLobbyInvite => 'Jemput rakan';
 
   @override
   String get collabRoomInvitePickerTitle => 'Siapa yang join?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Bilik anda';
 
   @override
   String get collabRoomTileHosting => 'Bilik anda sendiri';
@@ -19715,19 +19735,26 @@ class AppLocalizationsMs extends AppLocalizations {
   String get collabRoomTileGuest => 'Bilik rakan';
 
   @override
-  String get collabRoomPhaseLobby => 'Menunggu orang menyertai';
+  String collabRoomTileOwner(String name) {
+    return 'Bilik $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Merakam bahagian';
+  String get collabRoomTileInvited => 'Anda dijemput';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Merakam bahagian · $done daripada $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Menunggu orang menyertai';
 
   @override
   String get collabRoomPhaseReady => 'Sedia untuk mula merakam';
 
   @override
   String get collabRoomPhaseWaitingForHost => 'Menunggu hos mula merakam';
-
-  @override
-  String get collabRoomPhaseInvited => 'Anda dijemput. Ketik untuk menyertai.';
 
   @override
   String get collabRoomCreateFailed =>
@@ -19991,6 +20018,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Tiada tetapan ditemui. Cuba perkataan lain.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'saiz fon huruf zum besarkan kecilkan lebih besar lebih kecil kebolehcapaian';
 
   @override
   String get settingsSearchAppearanceKeywords =>

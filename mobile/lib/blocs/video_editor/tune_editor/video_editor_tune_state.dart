@@ -78,9 +78,6 @@ class VideoEditorTuneState extends Equatable {
     return .slider;
   }
 
-  /// The value of the currently selected adjustment.
-  double get selectedValue => valueOf(selectedAdjustment.id);
-
   /// Returns the current value for the adjustment with the given [id], or `0`
   /// when it has not been adjusted.
   double valueOf(String id) => values[id] ?? 0;

@@ -1018,6 +1018,7 @@ void main() {
         final before = foldCollabRooms(messages, ownerPubkey: author).single;
         expect(before.needsBroadcast, isFalse);
         expect(before.allPartsIn, isFalse);
+        expect(before.partsInCount, 0);
         final after = foldCollabRooms([
           ...messages,
           partMessage(from: sam, createdAt: 3),
@@ -1025,7 +1026,28 @@ void main() {
         expect(after.needsBroadcast, isTrue);
         expect(after.parts.keys, [sam]);
         expect(after.allPartsIn, isFalse);
+        expect(after.partsInCount, 1);
         expect(after, isNot(before));
+      });
+
+      test('awaits an answer only from someone invited who gave none', () {
+        final join = roomMessage(
+          from: sam,
+          to: author,
+          type: CollabRoomMessageType.join,
+          createdAt: 2,
+        );
+        bool awaits(List<DmMessage> messages, String owner) =>
+            foldCollabRooms(messages, ownerPubkey: owner).single.awaitsMyAnswer;
+        final toSam = [
+          for (final message in invites())
+            if (message.conversationId ==
+                DmRepository.computeConversationId([author, sam]))
+              message,
+        ];
+        expect(awaits(toSam, sam), isTrue);
+        expect(awaits([...toSam, join], sam), isFalse);
+        expect(awaits(invites(), author), isFalse);
       });
 
       test('ignores messages from people it never invited', () {

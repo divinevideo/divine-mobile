@@ -456,6 +456,30 @@
   "appearanceSettingsSystem": "System default",
   "appearanceSettingsLight": "Light",
   "appearanceSettingsDark": "Dark",
+  "appearanceSettingsTextSize": "Text size",
+  "@appearanceSettingsTextSize": {
+    "description": "Heading on the Appearance settings screen above the choices for how large the app draws its text. Also the title of the matching result in Settings search."
+  },
+  "appearanceSettingsTextSizeSystemSubtitle": "Follows the text size set on your device",
+  "@appearanceSettingsTextSizeSystemSubtitle": {
+    "description": "Line under the \"System default\" choice for the text size: the app uses the text size set in the settings of the phone or computer."
+  },
+  "appearanceSettingsTextSizeSmall": "Small",
+  "@appearanceSettingsTextSizeSmall": {
+    "description": "A choice for the text size. Agrees with \"text size\"."
+  },
+  "appearanceSettingsTextSizeMedium": "Medium",
+  "@appearanceSettingsTextSizeMedium": {
+    "description": "A choice for the text size, the one the app is designed at. Agrees with \"text size\"."
+  },
+  "appearanceSettingsTextSizeLarge": "Large",
+  "@appearanceSettingsTextSizeLarge": {
+    "description": "A choice for the text size. Agrees with \"text size\"."
+  },
+  "appearanceSettingsTextSizeExtraLarge": "Extra large",
+  "@appearanceSettingsTextSizeExtraLarge": {
+    "description": "The largest choice for the text size. Agrees with \"text size\"."
+  },
   "generalSettingsClosedCaptions": "Closed Captions",
   "generalSettingsClosedCaptionsSubtitle": "Show captions when videos include them",
   "generalSettingsVideoShapeSquareOnly": "Square videos only",
@@ -18153,6 +18177,10 @@
   "@collabRoomLobbyBody": {
     "description": "Explains the Together camera mode."
   },
+  "collabRoomLobbyBodyShort": "Up to 3 friends. One split-screen video.",
+  "@collabRoomLobbyBodyShort": {
+    "description": "Short version of collabRoomLobbyBody, shown in the Together camera mode above the rooms you are in: who can take part and what comes out."
+  },
   "collabRoomLobbyInvite": "Invite friends",
   "@collabRoomLobbyInvite": {
     "description": "Button that opens the picker to invite friends into a new collaborative video room."
@@ -18160,10 +18188,6 @@
   "collabRoomInvitePickerTitle": "Who's in?",
   "@collabRoomInvitePickerTitle": {
     "description": "Title of the picker where you choose who to invite into a collaborative video room."
-  },
-  "collabRoomLobbyRooms": "Your rooms",
-  "@collabRoomLobbyRooms": {
-    "description": "Heading above the collaborative video rooms you are in."
   },
   "collabRoomTileHosting": "Your room",
   "@collabRoomTileHosting": {
@@ -18173,13 +18197,37 @@
   "@collabRoomTileGuest": {
     "description": "Title of a collaborative video room someone else hosts, in the list of your rooms."
   },
+  "collabRoomTileOwner": "{name}'s room",
+  "@collabRoomTileOwner": {
+    "description": "Title of a Together room someone else hosts, in the list of your rooms. {name} is the host's display name, so word it so that the name needs no case ending or gender.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Zoe"
+      }
+    }
+  },
+  "collabRoomTileInvited": "You're invited",
+  "@collabRoomTileInvited": {
+    "description": "Status of a Together room you were asked into and have not answered, in the list of your rooms, next to a Join button."
+  },
+  "collabRoomTilePartsIn": "Filming parts · {done} of {total}",
+  "@collabRoomTilePartsIn": {
+    "description": "Status of a Together room where everyone is filming their part, in the list of your rooms: {done} of the {total} people handed in theirs. Both are numbers already formatted for the locale.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "example": "1"
+      },
+      "total": {
+        "type": "String",
+        "example": "2"
+      }
+    }
+  },
   "collabRoomPhaseLobby": "Waiting for people to join",
   "@collabRoomPhaseLobby": {
     "description": "Subtitle of a collaborative video room whose host has not started filming yet."
-  },
-  "collabRoomPhaseRecording": "Filming parts",
-  "@collabRoomPhaseRecording": {
-    "description": "Subtitle of a collaborative video room where everyone is filming their part."
   },
   "collabRoomPhaseReady": "Ready to start filming",
   "@collabRoomPhaseReady": {
@@ -18188,10 +18236,6 @@
   "collabRoomPhaseWaitingForHost": "Waiting for the host to start filming",
   "@collabRoomPhaseWaitingForHost": {
     "description": "Subtitle of a collaborative video room for a guest who joined, while the host has not started filming yet."
-  },
-  "collabRoomPhaseInvited": "You're invited. Tap to join.",
-  "@collabRoomPhaseInvited": {
-    "description": "Subtitle of a collaborative video room for someone who was invited and has not joined yet. Tapping the card opens the invite."
   },
   "collabRoomCreateFailed": "Couldn't send the invites. Try again.",
   "@collabRoomCreateFailed": {
@@ -18529,6 +18573,10 @@
   },
   "@settingsSearchNoResults": {
     "description": "Empty state when no available setting matches the query."
+  },
+  "settingsSearchTextSizeKeywords": "font size zoom bigger smaller larger letters accessibility readability",
+  "@settingsSearchTextSizeKeywords": {
+    "description": "Search-only synonyms for Text size. Translate likely words people type for font size, zoom and bigger or smaller letters; never display this list as a sentence."
   },
   "settingsSearchAppearanceKeywords": "theme dark mode light mode colors",
   "@settingsSearchAppearanceKeywords": {

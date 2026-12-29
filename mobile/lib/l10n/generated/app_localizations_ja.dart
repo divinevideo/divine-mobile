@@ -436,6 +436,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appearanceSettingsDark => 'ダーク';
 
   @override
+  String get appearanceSettingsTextSize => '文字サイズ';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle => 'デバイスで設定した文字サイズに合わせます';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => '小';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => '中';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => '大';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => '特大';
+
+  @override
   String get generalSettingsClosedCaptions => '字幕';
 
   @override
@@ -18833,13 +18851,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '友達を3人まで招待できます。それぞれが自分のパートを撮り、ひとつの分割画面の動画にまとまります。';
 
   @override
+  String get collabRoomLobbyBodyShort => '友達は3人まで。ひとつの分割画面の動画になります。';
+
+  @override
   String get collabRoomLobbyInvite => '友達を招待';
 
   @override
   String get collabRoomInvitePickerTitle => '誰が参加する？';
-
-  @override
-  String get collabRoomLobbyRooms => 'あなたのルーム';
 
   @override
   String get collabRoomTileHosting => '自分のルーム';
@@ -18848,19 +18866,26 @@ class AppLocalizationsJa extends AppLocalizations {
   String get collabRoomTileGuest => '友達のルーム';
 
   @override
-  String get collabRoomPhaseLobby => '参加者を待っています';
+  String collabRoomTileOwner(String name) {
+    return '$nameのルーム';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'パートを撮影中';
+  String get collabRoomTileInvited => '招待が届いています';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'パートを撮影中 · $done / $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => '参加者を待っています';
 
   @override
   String get collabRoomPhaseReady => '撮影を始められます';
 
   @override
   String get collabRoomPhaseWaitingForHost => 'ホストの撮影開始を待っています';
-
-  @override
-  String get collabRoomPhaseInvited => '招待が届いています。タップして参加';
 
   @override
   String get collabRoomCreateFailed => '招待を送信できませんでした。もう一度お試しください。';
@@ -19108,6 +19133,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSearchNoResults => '設定が見つかりません。別の言葉を試してください。';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'フォントサイズ テキストサイズ 拡大 縮小 大きい文字 小さい文字 ズーム アクセシビリティ';
 
   @override
   String get settingsSearchAppearanceKeywords => 'テーマ ダークモード ライトモード 色';

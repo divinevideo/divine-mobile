@@ -1,5 +1,6 @@
 // ABOUTME: Pins that Play brings a failed preview player back: it loads the
-// ABOUTME: clips again where the playhead stands, then plays (#12709).
+// ABOUTME: clips again where the playhead stands, then plays (#12709). Also
+// ABOUTME: pins what the preview shows until a player exists.
 
 import 'dart:async';
 import 'dart:io';
@@ -27,7 +28,9 @@ import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_thumbnail.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -124,6 +127,10 @@ void main() {
     /// Whether the platform fails to create the first player.
     late bool failsToCreate;
 
+    /// Holds back the platform's answer to creating a player. Set from a test
+    /// body: a future made in `setUp` never completes on a test's own clock.
+    Completer<void>? creation;
+
     /// The players the canvas may build, in the order it builds them.
     late List<_NativePlayer> players;
 
@@ -134,12 +141,14 @@ void main() {
       players = [_NativePlayer(), _NativePlayer()];
       edits = StreamController<ClipEditorState>.broadcast();
       failsToCreate = false;
+      creation = null;
       DivineVideoPlayerController.resetIdCounterForTesting();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
             const MethodChannel('divine_video_player'),
             (call) async {
               if (call.method != 'create') return null;
+              await creation?.future;
               if (failsToCreate) throw PlatformException(code: 'CREATE');
               return {'textureId': 1};
             },
@@ -288,6 +297,48 @@ void main() {
       await settle(tester);
       players[0].calls.clear();
     }
+
+    // Without a texture yet, DivineVideoPlayer falls back to a platform view:
+    // an empty black one that flashed whenever the editor opened.
+    group('a player without its texture yet', () {
+      /// The editor shows its preview once it has encoded its background, which
+      /// happens on the real event loop.
+      Future<void> showPreview(WidgetTester tester) async {
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+        expect(find.byType(VideoEditorClipPreview), findsOneWidget);
+      }
+
+      testWidgets('leaves the preview on its picture until it is created', (
+        tester,
+      ) async {
+        creation = Completer<void>();
+        await pumpCanvas(tester);
+        await showPreview(tester);
+
+        expect(find.byType(VideoEditorThumbnail), findsWidgets);
+        expect(find.byType(PlatformViewLink), findsNothing);
+
+        creation!.complete();
+        await settle(tester);
+        expect(find.byType(Texture), findsOneWidget);
+
+        await unmount(tester);
+      });
+
+      testWidgets('leaves the preview on its picture when creating it fails', (
+        tester,
+      ) async {
+        failsToCreate = true;
+        await pumpCanvas(tester);
+        await showPreview(tester);
+
+        expect(find.byType(VideoEditorThumbnail), findsWidgets);
+        expect(find.byType(PlatformViewLink), findsNothing);
+
+        await unmount(tester);
+      });
+    });
 
     group('Play on a failed player', () {
       testWidgets('reloads the clips at the playhead and plays', (

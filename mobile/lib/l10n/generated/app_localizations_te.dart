@@ -516,6 +516,25 @@ class AppLocalizationsTe extends AppLocalizations {
   String get appearanceSettingsDark => 'చీకటి';
 
   @override
+  String get appearanceSettingsTextSize => 'వచన పరిమాణం';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'మీ పరికరంలో సెట్ చేసిన వచన పరిమాణాన్ని అనుసరిస్తుంది';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'చిన్నది';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'మధ్యస్థం';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'పెద్దది';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'చాలా పెద్దది';
+
+  @override
   String get generalSettingsClosedCaptions => 'సంవృత శీర్షికలు';
 
   @override
@@ -20113,13 +20132,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'గరిష్టంగా 3 మంది స్నేహితులను ఆహ్వానించండి. ప్రతి ఒక్కరూ తమ భాగాన్ని చిత్రీకరిస్తారు, అన్నీ ఒక స్ప్లిట్-స్క్రీన్ వీడియోగా కలుస్తాయి.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'గరిష్టంగా 3 మంది స్నేహితులు. ఒకే స్ప్లిట్-స్క్రీన్ వీడియో.';
+
+  @override
   String get collabRoomLobbyInvite => 'స్నేహితులను ఆహ్వానించండి';
 
   @override
   String get collabRoomInvitePickerTitle => 'ఎవరు ఉన్నారు?';
-
-  @override
-  String get collabRoomLobbyRooms => 'మీ రూమ్‌లు';
 
   @override
   String get collabRoomTileHosting => 'మీ రూమ్';
@@ -20128,10 +20148,20 @@ class AppLocalizationsTe extends AppLocalizations {
   String get collabRoomTileGuest => 'స్నేహితుని రూమ్';
 
   @override
-  String get collabRoomPhaseLobby => 'ఇతరులు చేరడం కోసం వేచి ఉంది';
+  String collabRoomTileOwner(String name) {
+    return '$name రూమ్';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'భాగాలు చిత్రీకరించబడుతున్నాయి';
+  String get collabRoomTileInvited => 'మీకు ఆహ్వానం వచ్చింది';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'భాగాలు చిత్రీకరించబడుతున్నాయి · $totalలో $done';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'ఇతరులు చేరడం కోసం వేచి ఉంది';
 
   @override
   String get collabRoomPhaseReady => 'చిత్రీకరణకు సిద్ధం';
@@ -20139,10 +20169,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'హోస్ట్ చిత్రీకరణ మొదలుపెట్టడం కోసం వేచి ఉంది';
-
-  @override
-  String get collabRoomPhaseInvited =>
-      'మీకు ఆహ్వానం వచ్చింది. చేరడానికి నొక్కండి.';
 
   @override
   String get collabRoomCreateFailed =>
@@ -20406,6 +20432,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'సెట్టింగ్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'ఫాంట్ పరిమాణం జూమ్ పెద్ద అక్షరాలు చిన్న అక్షరాలు యాక్సెసిబిలిటీ';
 
   @override
   String get settingsSearchAppearanceKeywords =>

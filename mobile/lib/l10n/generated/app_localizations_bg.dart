@@ -515,6 +515,25 @@ class AppLocalizationsBg extends AppLocalizations {
   String get appearanceSettingsDark => 'Тъмна';
 
   @override
+  String get appearanceSettingsTextSize => 'Размер на текста';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Следва размера на текста, зададен на устройството';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Малък';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Среден';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Голям';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Много голям';
+
+  @override
   String get generalSettingsClosedCaptions => 'Субтитри';
 
   @override
@@ -19875,13 +19894,14 @@ class AppLocalizationsBg extends AppLocalizations {
       'Покани до 3 приятели. Всеки заснема своята част и всичко се събира в едно видео с разделен екран.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'До 3 приятели. Едно видео с разделен екран.';
+
+  @override
   String get collabRoomLobbyInvite => 'Покани приятели';
 
   @override
   String get collabRoomInvitePickerTitle => 'Кой влиза?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Твоите стаи';
 
   @override
   String get collabRoomTileHosting => 'Твоята стая';
@@ -19890,10 +19910,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get collabRoomTileGuest => 'Стая на приятел';
 
   @override
-  String get collabRoomPhaseLobby => 'Чакаме хора да влязат';
+  String collabRoomTileOwner(String name) {
+    return 'Стаята на $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Снимат се частите';
+  String get collabRoomTileInvited => 'Имаш покана';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Снимат се частите · $done от $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Чакаме хора да влязат';
 
   @override
   String get collabRoomPhaseReady => 'Готово за снимки';
@@ -19901,9 +19931,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'Чакаме домакина да започне снимките';
-
-  @override
-  String get collabRoomPhaseInvited => 'Имаш покана. Докосни, за да влезеш.';
 
   @override
   String get collabRoomCreateFailed =>
@@ -20166,6 +20193,10 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Няма намерени настройки. Пробвай друга дума.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'размер на шрифта мащаб увеличаване по-големи по-малки букви достъпност';
 
   @override
   String get settingsSearchAppearanceKeywords =>

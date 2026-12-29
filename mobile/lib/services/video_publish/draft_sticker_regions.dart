@@ -2,6 +2,7 @@
 // ABOUTME: sound and reply targets.
 
 import 'package:models/models.dart' show VideoStickerKind, VideoStickerRegion;
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 
@@ -11,7 +12,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 /// A reply sticker is kept only on a video published as a reply to what it
 /// shows, which a viewer's tap opens through the video's reply tags.
 List<VideoStickerRegion> publishedDraftStickerRegions(DivineVideoDraft draft) {
-  final sound = draft.selectedSound;
+  final sound = draft.playedSelectedSound;
   final repliesTo = draft.videoReplyContext?.replyToEventId.toLowerCase();
   return [
     for (final region

@@ -76,7 +76,6 @@ void main() {
         BEGIN SELECT RAISE(ABORT, 'private database detail'); END
       ''');
       await LogCaptureService().clearAllLogs();
-      addTearDown(LogCaptureService().clearAllLogs);
 
       await repo.retryPendingDecryptions();
 

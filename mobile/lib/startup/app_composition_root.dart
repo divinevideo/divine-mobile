@@ -20,7 +20,9 @@ import 'package:openvine/blocs/saved_sounds/saved_sounds_scope.dart';
 import 'package:openvine/blocs/sound_requests/sound_requests_scope.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
+import 'package:openvine/features/appearance/bloc/text_size_cubit.dart';
 import 'package:openvine/features/appearance/providers/appearance_providers.dart';
+import 'package:openvine/features/appearance/repositories/text_size_repository.dart';
 import 'package:openvine/features/people_lists/people_lists.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/l10n/email_verification_error_l10n.dart';
@@ -71,8 +73,8 @@ import 'package:url_launcher/url_launcher.dart';
 /// Provides every app-wide repository, bloc and global listener, then renders
 /// [child] beneath them.
 ///
-/// [child] is the [MaterialApp]: the locale and appearance cubits it reads are
-/// provided by this tree, so the app cannot be constructed above it.
+/// [child] is the [MaterialApp]: the locale, appearance and text size cubits it
+/// reads are provided by this tree, so the app cannot be constructed above it.
 class AppCompositionRoot extends ConsumerWidget {
   const AppCompositionRoot({
     required this.packageInfo,
@@ -150,6 +152,11 @@ class AppCompositionRoot extends ConsumerWidget {
               ),
             ),
             BlocProvider.value(value: ref.read(appearanceCubitProvider)),
+            BlocProvider(
+              create: (_) => TextSizeCubit(
+                TextSizeRepository(ref.read(sharedPreferencesProvider)),
+              ),
+            ),
             BlocProvider(
               create: (_) => BackgroundPublishBloc(
                 videoPublishServiceFactory: createPublishService,

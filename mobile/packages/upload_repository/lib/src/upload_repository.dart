@@ -12,6 +12,7 @@ import 'package:models/models.dart' show NativeProofData;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import 'package:upload_repository/src/cover_replacement.dart';
 import 'package:upload_repository/src/pending_upload.dart';
 import 'package:upload_repository/src/pending_upload_store.dart';
 import 'package:upload_repository/src/thumbnail_leg_uploader.dart';
@@ -1175,6 +1176,17 @@ class UploadRepository {
       _retryPolicy.resumeInterruptedUpload(
         uploadId,
         performUpload: _performUpload,
+      );
+
+  /// Gives the finished upload [uploadId] the frame at [timestamp] as its
+  /// cover. Delegates to [replaceUploadCover].
+  Future<PendingUpload?> replaceCover(String uploadId, Duration timestamp) =>
+      replaceUploadCover(
+        uploadId,
+        timestamp,
+        store: _store,
+        thumbnailLeg: _thumbnailLeg,
+        telemetry: _telemetry,
       );
 
   // ============================================================

@@ -48,11 +48,7 @@ void main() {
 
   setUp(() => harness = ShareDeliveryHarness());
 
-  tearDown(() async {
-    await harness.dispose();
-    // LogCaptureService is process-global; later suites must not read these.
-    await LogCaptureService().clearAllLogs();
-  });
+  tearDown(() => harness.dispose());
 
   void verifyNothingPublished() => verifyNever(
     () => harness.client.publishEventAwaitOk(

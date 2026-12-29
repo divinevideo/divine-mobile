@@ -111,11 +111,9 @@ void main() {
     );
   }
 
-  // Empties the log buffer for this test and again afterwards, so one test's
-  // warnings cannot leak into another's.
+  // Empties the log buffer, so [failureWarnings] sees only what follows.
   Future<void> captureLogs() async {
     await LogCaptureService().clearAllLogs();
-    addTearDown(LogCaptureService().clearAllLogs);
   }
 
   List<LogEntry> failureWarnings() => LogCaptureService()

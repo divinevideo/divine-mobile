@@ -30,7 +30,8 @@ class CommunityWarningPreview extends ConsumerWidget {
   final Widget child;
 
   /// The full feed decision for grids that also check trusted labels and
-  /// hashtags. Other callers may have only raw creator labels.
+  /// hashtags, used in place of the labels on [video]. Empty leaves only the
+  /// community check. Other callers may have only raw creator labels.
   final List<String>? resolvedWarnings;
 
   /// Supplies the effective warning labels when a warning is known. An
@@ -39,9 +40,9 @@ class CommunityWarningPreview extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final warnings = video.warnLabels.isNotEmpty
-        ? video.warnLabels
-        : resolvedWarnings;
+    final warnings =
+        resolvedWarnings ??
+        (video.warnLabels.isNotEmpty ? video.warnLabels : null);
     if (warnings != null) {
       if (warnings.isNotEmpty) {
         return warningBuilder?.call(warnings) ?? placeholder;

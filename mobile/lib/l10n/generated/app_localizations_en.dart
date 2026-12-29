@@ -514,6 +514,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceSettingsDark => 'Dark';
 
   @override
+  String get appearanceSettingsTextSize => 'Text size';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Follows the text size set on your device';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Small';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Medium';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Large';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Extra large';
+
+  @override
   String get generalSettingsClosedCaptions => 'Closed Captions';
 
   @override
@@ -19833,13 +19852,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Invite up to 3 friends. Everyone films their own part, and it all comes together in one split-screen video.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Up to 3 friends. One split-screen video.';
+
+  @override
   String get collabRoomLobbyInvite => 'Invite friends';
 
   @override
   String get collabRoomInvitePickerTitle => 'Who\'s in?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Your rooms';
 
   @override
   String get collabRoomTileHosting => 'Your room';
@@ -19848,10 +19868,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collabRoomTileGuest => 'A friend\'s room';
 
   @override
-  String get collabRoomPhaseLobby => 'Waiting for people to join';
+  String collabRoomTileOwner(String name) {
+    return '$name\'s room';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Filming parts';
+  String get collabRoomTileInvited => 'You\'re invited';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Filming parts · $done of $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Waiting for people to join';
 
   @override
   String get collabRoomPhaseReady => 'Ready to start filming';
@@ -19859,9 +19889,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'Waiting for the host to start filming';
-
-  @override
-  String get collabRoomPhaseInvited => 'You\'re invited. Tap to join.';
 
   @override
   String get collabRoomCreateFailed => 'Couldn\'t send the invites. Try again.';
@@ -20120,6 +20147,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSearchNoResults => 'No settings found. Try another word.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'font size zoom bigger smaller larger letters accessibility readability';
 
   @override
   String get settingsSearchAppearanceKeywords =>

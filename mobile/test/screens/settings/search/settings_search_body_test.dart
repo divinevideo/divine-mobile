@@ -9,7 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/settings_search/settings_search_cubit.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
+import 'package:openvine/features/appearance/bloc/text_size_cubit.dart';
 import 'package:openvine/features/appearance/models/appearance_mode.dart';
+import 'package:openvine/features/appearance/models/text_size.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/screens/settings/appearance_settings_screen.dart';
@@ -21,6 +23,8 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 class _MockAppearanceCubit extends MockCubit<AppearanceMode>
     implements AppearanceCubit {}
 
+class _MockTextSizeCubit extends MockCubit<TextSize> implements TextSizeCubit {}
+
 void main() {
   group('Settings search', () {
     setUpAll(() => registerFallbackValue(AppearanceMode.system));
@@ -31,6 +35,8 @@ void main() {
         (tester) async {
           final cubit = _MockAppearanceCubit();
           when(() => cubit.state).thenReturn(mode);
+          final textSizeCubit = _MockTextSizeCubit();
+          when(() => textSizeCubit.state).thenReturn(TextSize.system);
           final l10n = lookupAppLocalizations(const Locale('en'));
           const item = SettingsSearchItem.appearanceSettingsDark;
           final router = GoRouter(
@@ -50,8 +56,11 @@ void main() {
           addTearDown(router.dispose);
           await tester.pumpWidget(
             ProviderScope(
-              child: BlocProvider<AppearanceCubit>.value(
-                value: cubit,
+              child: MultiBlocProvider(
+                providers: [
+                  BlocProvider<AppearanceCubit>.value(value: cubit),
+                  BlocProvider<TextSizeCubit>.value(value: textSizeCubit),
+                ],
                 child: MaterialApp.router(
                   routerConfig: router,
                   theme: mode == AppearanceMode.dark

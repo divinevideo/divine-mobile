@@ -509,6 +509,25 @@ class AppLocalizationsAm extends AppLocalizations {
   String get appearanceSettingsDark => 'ጨለማ';
 
   @override
+  String get appearanceSettingsTextSize => 'የጽሑፍ መጠን';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'በመሣሪያዎ ላይ የተቀመጠውን የጽሑፍ መጠን ይከተላል';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'ትንሽ';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'መካከለኛ';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'ትልቅ';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'በጣም ትልቅ';
+
+  @override
   String get generalSettingsClosedCaptions => 'የተዘጉ መግለጫዎች';
 
   @override
@@ -19270,13 +19289,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'እስከ 3 ጓደኞች ይጋብዙ። እያንዳንዱ ሰው የራሱን ክፍል ይቀርጻል፣ ሁሉም በአንድ የተከፈለ ማያ ቪዲዮ ይገናኛል።';
 
   @override
+  String get collabRoomLobbyBodyShort => 'እስከ 3 ጓደኞች። አንድ የተከፈለ ማያ ቪዲዮ።';
+
+  @override
   String get collabRoomLobbyInvite => 'ጓደኞችን ይጋብዙ';
 
   @override
   String get collabRoomInvitePickerTitle => 'ማን ይሳተፋል?';
-
-  @override
-  String get collabRoomLobbyRooms => 'የእርስዎ ክፍሎች';
 
   @override
   String get collabRoomTileHosting => 'የእርስዎ ክፍል';
@@ -19285,19 +19304,26 @@ class AppLocalizationsAm extends AppLocalizations {
   String get collabRoomTileGuest => 'የጓደኛ ክፍል';
 
   @override
-  String get collabRoomPhaseLobby => 'ሰዎች እስኪቀላቀሉ በመጠበቅ ላይ';
+  String collabRoomTileOwner(String name) {
+    return 'የ$name ክፍል';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'ክፍሎች እየተቀረጹ ነው';
+  String get collabRoomTileInvited => 'ተጋብዘዋል';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'ክፍሎች እየተቀረጹ ነው · $done ከ$total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'ሰዎች እስኪቀላቀሉ በመጠበቅ ላይ';
 
   @override
   String get collabRoomPhaseReady => 'ለመቅረጽ ዝግጁ';
 
   @override
   String get collabRoomPhaseWaitingForHost => 'አስተናጋጁ መቅረጽ እስኪጀምር በመጠበቅ ላይ';
-
-  @override
-  String get collabRoomPhaseInvited => 'ተጋብዘዋል። ለመቀላቀል ይንኩ።';
 
   @override
   String get collabRoomCreateFailed => 'ግብዣዎቹን መላክ አልተቻለም። እንደገና ይሞክሩ።';
@@ -19549,6 +19575,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsSearchNoResults => 'ምንም ቅንብሮች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'የፊደል መጠን ማጉላት ትልቅ ትንሽ ፊደላት ተደራሽነት';
 
   @override
   String get settingsSearchAppearanceKeywords => 'ገጽታ ጨለማ ሁነታ ብርሃን ሁነታ ቀለሞች';

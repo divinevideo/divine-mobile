@@ -15,7 +15,13 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 
-class _Client extends Mock implements NostrClient {}
+import 'support/one_shot_reads.dart';
+
+class _Client extends Mock implements NostrClient {
+  _Client() {
+    stubReadsWithoutRelay(this);
+  }
+}
 
 class _Queue extends OutgoingDmsDao {
   _Queue(super.attachedDatabase);
@@ -106,6 +112,10 @@ void main() {
     videoKind: 34236,
     videoDTag: 'shared-video',
   );
+
+  setUpAll(() {
+    registerFallbackValue(Duration.zero);
+  });
 
   setUp(() {
     db = AppDatabase.test(NativeDatabase.memory());

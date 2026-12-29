@@ -16,7 +16,34 @@ import 'package:shared_preferences/shared_preferences.dart';
 // Mock classes
 class _MockAuthProvider extends Mock implements BlossomAuthProvider {}
 
-class _MockDio extends Mock implements Dio {}
+class _MockDio extends Mock implements Dio {
+  _MockDio() {
+    // The server fails a POST or PUT unless a test stubs a response.
+    when(
+      () => post<dynamic>(
+        any(),
+        cancelToken: any(named: 'cancelToken'),
+        data: any(named: 'data'),
+        options: any(named: 'options'),
+      ),
+    ).thenThrow(_serverError());
+    when(
+      () => put<dynamic>(
+        any(),
+        cancelToken: any(named: 'cancelToken'),
+        data: any(named: 'data'),
+        options: any(named: 'options'),
+        onSendProgress: any(named: 'onSendProgress'),
+      ),
+    ).thenThrow(_serverError());
+  }
+
+  static DioException _serverError() => DioException.badResponse(
+    statusCode: 500,
+    requestOptions: RequestOptions(),
+    response: Response(requestOptions: RequestOptions(), statusCode: 500),
+  );
+}
 
 class _MockFile extends Mock implements File {}
 
@@ -158,37 +185,80 @@ void main() {
       // Divine server (media.divine.video), so there's no "not enabled"
       // error case.
 
-      test('should fail upload if no server is configured', () async {
-        // Arrange
+      test('uploads to the default server when none is configured', () async {
+        final mockDio = _MockDio();
+        service = BlossomUploadService(
+          authProvider: mockAuthProvider,
+          dio: mockDio,
+        );
         when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
+        when(
+          () => mockAuthProvider.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer(
+          (_) async => _signedEvent(_testPublicKey, 24242, const [], 'upload'),
+        );
         await service.setBlossomEnabled(true);
-        await service.setBlossomServer(
-          '',
-        ); // Set empty string to trigger "no server" error
+        await service.setBlossomServer('');
 
         final mockFile = _MockFile();
         when(() => mockFile.path).thenReturn('/test/video.mp4');
         when(mockFile.existsSync).thenReturn(true);
+        when(mockFile.lengthSync).thenReturn(3);
         when(
           mockFile.openRead,
         ).thenAnswer((_) => Stream.value(Uint8List.fromList([1, 2, 3])));
 
-        // Act
+        when(
+          () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
+        ).thenAnswer(
+          (_) async => Response(
+            requestOptions: RequestOptions(path: '/upload'),
+            statusCode: 200,
+          ),
+        );
+        when(
+          () => mockDio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+            onSendProgress: any(named: 'onSendProgress'),
+          ),
+        ).thenAnswer(
+          (_) async => Response(
+            requestOptions: RequestOptions(path: '/upload'),
+            statusCode: 200,
+            data: const <String, dynamic>{
+              'url': '${BlossomUploadService.defaultBlossomServer}/video.mp4',
+            },
+          ),
+        );
+
         final result = await service.uploadVideo(
           videoFile: mockFile,
-          nostrPubkey: 'testpubkey',
+          nostrPubkey: _testPublicKey,
           title: 'Test Video',
           description: null,
           hashtags: null,
           proofManifestJson: null,
         );
 
-        // Assert - empty server URL yields failure (code adds default server
-        // as fallback, so we may get auth/upload error instead of
-        // "not configured")
-        expect(result.success, isFalse);
-        expect(result.errorMessage, isNotNull);
-        expect(result.errorMessage!.isNotEmpty, isTrue);
+        expect(result.success, isTrue);
+        final uploadUrls = verify(
+          () => mockDio.put<dynamic>(
+            captureAny(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+            onSendProgress: any(named: 'onSendProgress'),
+          ),
+        ).captured;
+        expect(
+          uploadUrls,
+          equals(['${BlossomUploadService.defaultBlossomServer}/upload']),
+        );
       });
 
       test('should fail upload with invalid server URL', () async {
@@ -2273,6 +2343,30 @@ void main() {
             tags: any(named: 'tags'),
           ),
         ).thenAnswer((_) async => null);
+
+        final service = BlossomUploadService(authProvider: mockAuthProvider);
+
+        final result = await service.uploadSubtitleVtt(
+          bytes: Uint8List.fromList(utf8.encode('WEBVTT\n')),
+        );
+
+        expect(result.success, isFalse);
+        expect(
+          result.failureReason,
+          equals(BlossomUploadFailureReason.authUnavailable),
+        );
+      });
+
+      test('returns authUnavailable when signing the auth header '
+          'throws', () async {
+        when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
+        when(
+          () => mockAuthProvider.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenThrow(Exception('signer disconnected'));
 
         final service = BlossomUploadService(authProvider: mockAuthProvider);
 
@@ -8152,6 +8246,14 @@ void main() {
           // Upload should succeed via legacy fallback after transient
           // capability failure
           expect(result.success, isTrue);
+          verify(
+            () => mockDio.post<dynamic>(
+              any(that: endsWith('/upload/init')),
+              cancelToken: any(named: 'cancelToken'),
+              data: any(named: 'data'),
+              options: any(named: 'options'),
+            ),
+          ).called(1);
 
           await tempDir.delete(recursive: true);
         },
@@ -8217,6 +8319,14 @@ void main() {
           );
 
           expect(result.success, isTrue);
+          verify(
+            () => mockDio.post<dynamic>(
+              any(that: endsWith('/upload/init')),
+              cancelToken: any(named: 'cancelToken'),
+              data: any(named: 'data'),
+              options: any(named: 'options'),
+            ),
+          ).called(1);
 
           await tempDir.delete(recursive: true);
         },

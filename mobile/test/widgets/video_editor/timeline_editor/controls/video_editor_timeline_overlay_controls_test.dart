@@ -26,6 +26,7 @@ import 'package:openvine/blocs/video_editor/voice_effect/voice_effect_preset.dar
 import 'package:openvine/blocs/video_editor/voice_over/voice_over_cubit.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/audio_event_speed.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -2413,6 +2414,48 @@ void main() {
       );
 
       testWidgets(
+        'deleting the only sound stores that the timeline has none left',
+        (tester) async {
+          final track = AudioEvent(
+            id: 'sound-1',
+            pubkey: 'pub',
+            createdAt: 0,
+            endTime: const Duration(seconds: 5),
+          );
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.audioStateHistoryKey: [track.toJson()],
+          });
+
+          const item = TimelineOverlayItem(
+            id: 'sound-1',
+            type: TimelineOverlayType.sound,
+            startTime: Duration.zero,
+            endTime: Duration(seconds: 5),
+          );
+          await tester.pumpWidget(buildWithEditor(item, mockEditor, mainBloc));
+
+          await tester.tap(
+            find.bySemanticsLabel(
+              l10n.videoEditorDeleteSelectedItemSemanticLabel,
+            ),
+          );
+          await tester.pump();
+
+          final meta =
+              verify(
+                    () =>
+                        mockEditor.addHistory(meta: captureAny(named: 'meta')),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(
+            storedAudioTracks(meta),
+            isEmpty,
+            reason: 'without a list the export plays the camera song again',
+          );
+        },
+      );
+
+      testWidgets(
         'sound split keeps the fade in on the head and the fade out on the '
         'tail, so the cut itself plays at full volume',
         (tester) async {
@@ -2923,6 +2966,7 @@ void main() {
           when(
             () => mainBloc.state,
           ).thenReturn(const VideoEditorMainState(isPlaying: true));
+          when(() => mainBloc.isClosed).thenReturn(false);
 
           final item = TimelineOverlayItem(
             id: track.id,

@@ -7,6 +7,8 @@ import 'package:models/models.dart'
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
+import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/clip_manager_state.dart';
@@ -289,11 +291,31 @@ class VideoEditorProviderState {
   /// Currently selected sound for the video.
   /// Contains the full AudioEvent data including URL, title, and start offset.
   /// This is persisted in drafts and used for audio playback during editing.
+  ///
+  /// It stays when the song is deleted in the timeline, so an undo brings the
+  /// song back; [playedSelectedSound] is what the video plays.
   final AudioEvent? selectedSound;
+
+  /// [selectedSound] while the video still plays it, or `null` once the
+  /// timeline no longer holds it.
+  AudioEvent? get playedSelectedSound {
+    if (selectedSound == null) return null;
+    return selectedSoundIn(
+      editedAudioTracks(
+        // The order DraftEditMeta.editMeta reads a saved draft in.
+        editMeta:
+            activeEditorHistoryMeta(editorStateHistory) ??
+            editorEditingParameters?.meta ??
+            const {},
+        editorStateHistory: editorStateHistory,
+      ),
+      selectedSound,
+    );
+  }
 
   /// Audio that will be credited at publish time, including editor tracks.
   AudioEvent? get audioForAttribution {
-    if (selectedSound != null) return selectedSound;
+    if (playedSelectedSound case final sound?) return sound;
     final tracks = editorEditingParameters?.audioTracksFromMeta ?? const [];
     return tracks.isEmpty ? null : tracks.first;
   }
@@ -541,7 +563,8 @@ class VideoEditorProviderState {
   /// both the recorder selection and all editor tracks, not just the sound
   /// chosen for attribution.
   bool get soundForbidsDerivatives {
-    if (selectedSound?.externalSource?.license.allowsDerivatives == false) {
+    if (playedSelectedSound?.externalSource?.license.allowsDerivatives ==
+        false) {
       return true;
     }
     final tracks = editorEditingParameters?.audioTracksFromMeta ?? const [];
@@ -578,7 +601,7 @@ class VideoEditorProviderState {
   bool get reusesExternalAudio {
     bool isReusedFromAnotherCreator(AudioEvent audio) =>
         !audio.isClipAnchoredOriginalSound && audio.attributionEventId != null;
-    final sound = selectedSound;
+    final sound = playedSelectedSound;
     if (sound != null && isReusedFromAnotherCreator(sound)) return true;
     final tracks = editorEditingParameters?.audioTracksFromMeta ?? const [];
     return tracks.any(isReusedFromAnotherCreator);

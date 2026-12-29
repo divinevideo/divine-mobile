@@ -7,6 +7,8 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/features/appearance/models/text_size.dart';
+import 'package:openvine/features/appearance/repositories/text_size_repository.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/bug_report_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -115,6 +117,18 @@ void main() {
       );
 
       expect(report.deviceInfo['locale'], 'de');
+    });
+
+    test('reports the text size chosen in Settings', () async {
+      final service = container.read(bugReportServiceProvider);
+      await TextSizeRepository(
+        container.read(sharedPreferencesProvider),
+      ).save(TextSize.extraLarge);
+
+      expect(
+        await service.buildEnvironmentDiagnostics(),
+        contains('App Text Scale: 1.50'),
+      );
     });
   });
 }

@@ -84,10 +84,12 @@ class _UsernameCheckingIndicator extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: DivineCircularProgressIndicator(strokeWidth: 2),
+          const ExcludeSemantics(
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: DivineCircularProgressIndicator(strokeWidth: 2),
+            ),
           ),
           const SizedBox(width: 8),
           Text(
@@ -112,10 +114,12 @@ class _UsernameAvailableIndicator extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
-          DivineIcon(
-            icon: DivineIconName.checkCircle,
-            color: context.vineColors.accentPositive,
-            size: 16,
+          ExcludeSemantics(
+            child: DivineIcon(
+              icon: DivineIconName.checkCircle,
+              color: context.vineColors.accentPositive,
+              size: 16,
+            ),
           ),
           const SizedBox(width: 8),
           Text(
@@ -164,10 +168,12 @@ class _UsernameReservedIndicator extends StatelessWidget {
         children: [
           Row(
             children: [
-              const DivineIcon(
-                icon: DivineIconName.lockSimple,
-                color: VineTheme.warning,
-                size: 16,
+              const ExcludeSemantics(
+                child: DivineIcon(
+                  icon: DivineIconName.lockSimple,
+                  color: VineTheme.warning,
+                  size: 16,
+                ),
               ),
               const SizedBox(width: 8),
               Text(
@@ -262,10 +268,12 @@ class _UsernameErrorIndicator extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
-          const DivineIcon(
-            icon: DivineIconName.warningCircle,
-            color: VineTheme.error,
-            size: 16,
+          const ExcludeSemantics(
+            child: DivineIcon(
+              icon: DivineIconName.warningCircle,
+              color: VineTheme.error,
+              size: 16,
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(

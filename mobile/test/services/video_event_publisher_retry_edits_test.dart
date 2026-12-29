@@ -548,6 +548,30 @@ void main() {
       });
     }
 
+    test('publishes a changed post: cover', () async {
+      upload = upload.copyWith(
+        thumbnailPath: 'https://cdn.example.com/cover.jpg',
+      );
+      expect(await post(const _Details()), isFalse);
+
+      upload = upload.copyWith(
+        thumbnailPath: 'https://cdn.example.com/other-cover.jpg',
+      );
+      relayTakesVideos = true;
+      expect(await post(const _Details()), isTrue);
+
+      final video = onRelay.singleWhere(
+        (event) => event.kind == NIP71VideoKinds.addressableShortVideo,
+      );
+      expect(
+        tagsOf(video, 'imeta').single,
+        contains('image https://cdn.example.com/other-cover.jpg'),
+      );
+      expect(video.dTagValue, equals('video'));
+      expect(video.createdAt, greaterThan(signedVideos.first.createdAt));
+      expect(soundsOnRelay(), hasLength(1));
+    });
+
     test('sends the video signed before when nothing changed', () async {
       final details = _Details(
         contentWarning: 'nudity',

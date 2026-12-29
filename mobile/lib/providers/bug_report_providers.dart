@@ -2,6 +2,7 @@
 // ABOUTME: Lives outside social_providers so it can watch the storage service
 // ABOUTME: without creating an import cycle with storage_providers.
 
+import 'package:openvine/features/appearance/repositories/text_size_repository.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -30,6 +31,7 @@ BugReportService bugReportService(Ref ref) {
     // the device locales.
     resolvedUiLocaleLoader: () => currentAppUiLocale(preferences),
     hasLocaleOverrideLoader: () => appUiLocaleOverride(preferences) != null,
+    textSizeLoader: TextSizeRepository(preferences).load,
     supportDiagnosticsLoader: () async {
       final recovery = DatabaseRecoveryStore(preferences: preferences).read();
       final localContent = await LocalContentDiagnosticsService(

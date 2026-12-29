@@ -496,7 +496,6 @@ void main() {
       /// Starts capturing log lines for this test.
       Future<void> captureLogs() async {
         await LogCaptureService().clearAllLogs();
-        addTearDown(LogCaptureService().clearAllLogs);
       }
 
       /// The lines logged since [captureLogs], with any error text.

@@ -13,6 +13,7 @@ badge_repository 100
 blossom_upload_service 100
 blurhash_service 100
 bookmarks_repository 100
+broken_fake_guard 100
 cache_sync 100
 caption_generator 100
 cashu_client 95

@@ -10,9 +10,29 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:test/test.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-class MockNostrClient extends Mock implements NostrClient {}
+class MockNostrClient extends Mock implements NostrClient {
+  MockNostrClient() {
+    // No relay answers a read unless a test stubs an answer.
+    when(
+      () => readEvents(
+        any(),
+        requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+    );
+  }
+}
 
-class MockLikesLocalStorage extends Mock implements LikesLocalStorage {}
+class MockLikesLocalStorage extends Mock implements LikesLocalStorage {
+  MockLikesLocalStorage() {
+    // Writes succeed unless a test stubs a failure.
+    when(() => saveLikeRecord(any())).thenAnswer((_) async {});
+    when(() => saveLikeRecordsBatch(any())).thenAnswer((_) async {});
+    when(() => deleteLikeRecord(any())).thenAnswer((_) async => true);
+  }
+}
 
 class MockEvent extends Mock implements Event {}
 
@@ -431,7 +451,7 @@ void main() {
     group('unavailable local storage', () {
       // The relays hold no like for these targets unless a test says
       // otherwise, so the check before publishing proves there is none
-      // instead of failing on an unstubbed read.
+      // instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       // The local database is a cache, not a precondition. When it is
@@ -842,7 +862,7 @@ void main() {
       group('on an addressable target with no coordinate (#6980)', () {
         // The relays hold no like for these targets unless a test says
         // otherwise, so the check before publishing proves there is none
-        // instead of failing on an unstubbed read.
+        // instead of ending without an answer.
         setUp(() => mockReadEventsSequence([<Event>[]]));
 
         test('still publishes the like with its kind', () async {
@@ -1502,7 +1522,7 @@ void main() {
     group('unlikeEvent', () {
       // The relays hold no like for these targets unless a test says
       // otherwise, so the check before publishing proves there is none
-      // instead of failing on an unstubbed read.
+      // instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test(
@@ -2051,7 +2071,7 @@ void main() {
     group('toggleLike', () {
       // The relays hold no like for these targets unless a test says
       // otherwise, so the check before publishing proves there is none
-      // instead of failing on an unstubbed read.
+      // instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test('likes when not liked and returns true', () async {
@@ -2177,7 +2197,7 @@ void main() {
     group('downvoteEvent', () {
       // The relays hold no downvote for these targets unless a test says
       // otherwise, so the check before publishing or removing proves there
-      // is none instead of failing on an unstubbed read.
+      // is none instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test('logs a missing coordinate on an addressable target '
@@ -2463,7 +2483,7 @@ void main() {
     group('removeDownvote', () {
       // The relays hold no downvote for these targets unless a test says
       // otherwise, so the check before publishing or removing proves there
-      // is none instead of failing on an unstubbed read.
+      // is none instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test('publishes deletion event and removes the record', () async {
@@ -2829,7 +2849,7 @@ void main() {
     group('toggleDownvote', () {
       // The relays hold no downvote for these targets unless a test says
       // otherwise, so the check before publishing or removing proves there
-      // is none instead of failing on an unstubbed read.
+      // is none instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test('downvotes when not downvoted and returns true', () async {
@@ -2927,7 +2947,7 @@ void main() {
     group('isDownvoted / getDownvoteRecord / getDownvotedEventIds', () {
       // The relays hold no downvote for these targets unless a test says
       // otherwise, so the check before publishing or removing proves there
-      // is none instead of failing on an unstubbed read.
+      // is none instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test('isDownvoted returns false for non-downvoted event', () async {
@@ -3044,7 +3064,7 @@ void main() {
 
       // The relays hold no like for these targets unless a test says
       // otherwise, so the check before publishing proves there is none
-      // instead of failing on an unstubbed read.
+      // instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test('returns null and caches nothing when no relay answered', () async {
@@ -6492,7 +6512,7 @@ void main() {
     group('watchLikedEventIds', () {
       // The relays hold no like for these targets unless a test says
       // otherwise, so the check before publishing proves there is none
-      // instead of failing on an unstubbed read.
+      // instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test('seeds from local storage, then streams repository cache', () async {
@@ -7065,7 +7085,7 @@ void main() {
     group('executeLikeAction', () {
       // The relays hold no like for these targets unless a test says
       // otherwise, so the check before publishing proves there is none
-      // instead of failing on an unstubbed read.
+      // instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test('logs a replayed like missing its coordinate (#6980)', () async {
@@ -7434,7 +7454,7 @@ void main() {
     group('executeUnlikeAction', () {
       // The relays hold no like for these targets unless a test says
       // otherwise, so the check before publishing proves there is none
-      // instead of failing on an unstubbed read.
+      // instead of ending without an answer.
       setUp(() => mockReadEventsSequence([<Event>[]]));
 
       test('publishes deletion directly to relays', () async {

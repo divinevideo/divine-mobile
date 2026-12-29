@@ -498,6 +498,25 @@ class AppLocalizationsSv extends AppLocalizations {
   String get appearanceSettingsDark => 'Mörkt';
 
   @override
+  String get appearanceSettingsTextSize => 'Textstorlek';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Följer textstorleken på din enhet';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Liten';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Mellan';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Stor';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Extra stor';
+
+  @override
   String get generalSettingsClosedCaptions => 'Undertexter';
 
   @override
@@ -19751,13 +19770,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Bjud in upp till 3 vänner. Alla filmar sin egen del, och allt blir en video med delad skärm.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Upp till 3 vänner. En video med delad skärm.';
+
+  @override
   String get collabRoomLobbyInvite => 'Bjud in vänner';
 
   @override
   String get collabRoomInvitePickerTitle => 'Vilka är med?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Dina rum';
 
   @override
   String get collabRoomTileHosting => 'Ditt rum';
@@ -19766,10 +19786,20 @@ class AppLocalizationsSv extends AppLocalizations {
   String get collabRoomTileGuest => 'En väns rum';
 
   @override
-  String get collabRoomPhaseLobby => 'Väntar på att folk ska gå med';
+  String collabRoomTileOwner(String name) {
+    return 'Rum: $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Delar filmas';
+  String get collabRoomTileInvited => 'Du är inbjuden';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Delar filmas · $done av $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Väntar på att folk ska gå med';
 
   @override
   String get collabRoomPhaseReady => 'Redo att filma';
@@ -19777,9 +19807,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'Väntar på att värden ska börja filma';
-
-  @override
-  String get collabRoomPhaseInvited => 'Du är inbjuden. Tryck för att gå med.';
 
   @override
   String get collabRoomCreateFailed =>
@@ -20042,6 +20069,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Inga inställningar hittades. Prova ett annat ord.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'teckenstorlek typsnitt zooma förstora förminska större mindre bokstäver tillgänglighet';
 
   @override
   String get settingsSearchAppearanceKeywords =>

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -31,22 +32,8 @@ CompleteParameters completeParametersFromDraftMap(Map<String, dynamic> map) =>
 /// so two instances with identical bytes are considered unequal.
 /// This extension compares all fields with proper list/byte equality.
 extension CompleteParametersEquality on CompleteParameters {
-  List<AudioEvent> get audioTracksFromMeta {
-    try {
-      final raw = meta[VideoEditorConstants.audioStateHistoryKey];
-      if (raw is! List) return [];
-      return raw.cast<Map<String, dynamic>>().map(AudioEvent.fromJson).toList();
-    } catch (e, stackTrace) {
-      Log.error(
-        'Failed to parse audioTracks from meta',
-        name: 'CompleteParametersEquality',
-        category: LogCategory.video,
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return [];
-    }
-  }
+  List<AudioEvent> get audioTracksFromMeta =>
+      storedAudioTracks(meta) ?? const [];
 
   /// Restores the caption track from the completion metadata, or `null` when
   /// the session has no captions (or the stored value is malformed).

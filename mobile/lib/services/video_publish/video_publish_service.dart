@@ -12,6 +12,7 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/extensions/draft_audio_tracks_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
@@ -579,6 +580,7 @@ class VideoPublishService {
       Event? scheduledEvent;
       Event? publishedEvent;
       Event? privateEvent;
+      final playedSound = draft.playedSelectedSound;
       final published = await timeline.measure(
         PublishPhases.nostr,
         () => videoEventPublisher.publishVideoEvent(
@@ -607,11 +609,11 @@ class VideoPublishService {
           inspiredByNpubs: draft.inspiredByNpubs,
           clipSourceCredits: draft.clipSourceCredits,
           seriesCoordinate: seriesCoordinate,
-          selectedAudio: draft.selectedSound,
+          selectedAudio: playedSound,
           creditedSounds: draft.editorAudioTracks,
           audioShareAttribution: draft.audioShareAttribution,
-          selectedAudioEventId: draft.selectedSound?.id,
-          selectedAudioRelay: draft.selectedSound?.sourceVideoRelay,
+          selectedAudioEventId: playedSound?.id,
+          selectedAudioRelay: playedSound?.sourceVideoRelay,
           language: languagePreferenceService?.declaredContentLanguage,
           // The creator's picks plus the warnings the edit makes mandatory,
           // so a draft posted straight from the library carries them too.
@@ -1086,7 +1088,7 @@ class VideoPublishService {
           '📝 Using existing upload: ${existingUpload.id}',
           category: .video,
         );
-        return existingUpload;
+        return _withCoverOf(draft, existingUpload);
       }
     }
 
@@ -1100,12 +1102,34 @@ class VideoPublishService {
           category: .video,
         );
         _backgroundUploadId = reusable.id;
-        return _handleReusableUpload(reusable, draft);
+        return _withCoverOf(
+          draft,
+          await _handleReusableUpload(reusable, draft),
+        );
       }
     }
 
     // 3. Nothing reusable — start fresh
     return _startNewUpload(pubkey, draft, hashtags: hashtags);
+  }
+
+  /// Returns the reused [upload] with the cover of [draft].
+  ///
+  /// The creator can pick another cover after a failed post. The rendered
+  /// video stays the same file, so its upload is found again, together with
+  /// the cover it was sent with (#12746).
+  Future<PendingUpload?> _withCoverOf(
+    DivineVideoDraft draft,
+    PendingUpload? upload,
+  ) async {
+    final cover = draft.thumbnailTimestamp;
+    if (upload == null ||
+        upload.status != .readyToPublish ||
+        cover == null ||
+        cover.inMilliseconds == upload.thumbnailTimestampMillis) {
+      return upload;
+    }
+    return uploadManager.replaceCover(upload.id, cover);
   }
 
   /// Only a complete draft output can identify a reusable upload. Without

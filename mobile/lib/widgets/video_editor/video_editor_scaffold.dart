@@ -711,6 +711,9 @@ class _BottomActionsState extends State<_BottomActions> {
   /// stops the taller effects and filter bars from snapping down first.
   SubEditorType? _lastOpened;
 
+  /// The sub-editor open as of the last build, or null while none was.
+  SubEditorType? _openBefore;
+
   /// Whether focus is in the bar, as in the search field of the effects or
   /// filter picker.
   bool _hasFocus = false;
@@ -728,6 +731,9 @@ class _BottomActionsState extends State<_BottomActions> {
       (VideoEditorMainBloc b) => b.state.openSubEditor,
     );
     _lastOpened = openSubEditor ?? _lastOpened;
+    // A bar that opens does so at its own height, not from the one before it.
+    final staysOpen = openSubEditor != null && openSubEditor == _openBefore;
+    _openBefore = openSubEditor;
     final barHeight = switch (_lastOpened) {
       SubEditorType.effects => VideoEditorEffectsBottomBar.heightOf(context),
       SubEditorType.filter => VideoEditorFilterBottomBar.heightOf(context),
@@ -763,12 +769,27 @@ class _BottomActionsState extends State<_BottomActions> {
     }
 
     final mediaQuery = MediaQuery.of(context);
-    return SizedBox(
-      height: bottomInset + barHeight,
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: barHeight),
+        duration: staysOpen
+            ? _switchDuration.autoReduceMotion(context)
+            : Duration.zero,
+        curve: Curves.easeInOut,
+        // On the way to another height the bar stands at its new one, on the
+        // same foot, and the section around it clips what is still too tall.
+        builder: (context, height, child) => SizedBox(
+          height: bottomInset + height,
+          child: OverflowBox(
+            alignment: .bottomCenter,
+            minHeight: bottomInset + barHeight,
+            maxHeight: bottomInset + barHeight,
+            child: child,
+          ),
+        ),
         // The bars read the keyboard they ride on as more of the navigation
         // bar they reach under: all of it, also where a short window leaves
         // the bar lifted less than the keyboard is high, so the grid's last

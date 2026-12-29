@@ -70,10 +70,6 @@ void main() {
       );
     });
 
-    tearDown(() async {
-      await LogCaptureService().clearAllLogs();
-    });
-
     Options? capturedOptions;
 
     /// Sets up mocks for a video upload and captures the [Options] passed

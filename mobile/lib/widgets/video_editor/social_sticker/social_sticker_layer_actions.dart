@@ -75,7 +75,7 @@ Future<void> editSocialStickerLayer(
       exceptLayerId: layer.id,
     ),
     soundChoices: SocialStickerData.soundCreditsFor([
-      ?editorState.selectedSound,
+      ?editorState.playedSelectedSound,
       ...sounds,
     ]),
   );

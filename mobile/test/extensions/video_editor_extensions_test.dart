@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
@@ -191,6 +192,46 @@ void main() {
         );
 
         verify(() => editor.addHistory(meta: any(named: 'meta'))).called(1);
+      });
+
+      test(
+        'tells a timeline without sounds from one whose sounds are gone',
+        () {
+          List<AudioEvent>? storedAfterMuting(Map<String, dynamic> activeMeta) {
+            when(() => stateManager.activeMeta).thenReturn(activeMeta);
+            editor.setVolumeState(
+              clips: [_clip('clip-1').copyWith(volume: 0)],
+              audioTracks: const [],
+            );
+            return storedAudioTracks(
+              verify(
+                    () => editor.addHistory(meta: captureAny(named: 'meta')),
+                  ).captured.single
+                  as Map<String, dynamic>,
+            );
+          }
+
+          expect(storedAfterMuting(const {}), isNull);
+          expect(
+            storedAfterMuting(const {
+              VideoEditorConstants.audioStateHistoryKey: <Object>[],
+            }),
+            isEmpty,
+          );
+        },
+      );
+
+      test('writes nothing for unchanged clips without sounds', () {
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.clipsStateHistoryKey: [_clip('clip-1').toJson()],
+        });
+
+        editor.setVolumeState(
+          clips: [_clip('clip-1')],
+          audioTracks: const [],
+        );
+
+        verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
       });
 
       test('writes the layers it is given in the same entry', () {
@@ -775,6 +816,51 @@ void main() {
         isA<List<dynamic>>().having((clips) => clips.length, 'length', 1),
       );
       verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
+    });
+  });
+
+  group('addSong', () {
+    AudioEvent track(String id) =>
+        AudioEvent(id: id, pubkey: 'p', createdAt: 1, url: '/$id.mp3');
+    final song = track('song');
+    final voiceOver = track('${AudioEvent.voiceOverIdPrefix}_1');
+    final picked = track('picked');
+
+    setUp(() {
+      final layers = <Layer>[];
+      when(() => editor.activeLayers).thenReturn(layers);
+      when(() => stateManager.historyPointer).thenReturn(0);
+      when(
+        () => stateManager.stateHistory,
+      ).thenReturn([EditorStateHistory(layers: layers)]);
+      when(() => stateManager.activeMeta).thenReturn({
+        VideoEditorConstants.audioStateHistoryKey: [
+          song.toJson(),
+          voiceOver.toJson(),
+        ],
+      });
+    });
+
+    List<Object?> storedIds() {
+      final meta =
+          verify(
+                () => editor.addHistory(meta: captureAny(named: 'meta')),
+              ).captured.single
+              as Map<String, dynamic>;
+      final tracks = meta[VideoEditorConstants.audioStateHistoryKey] as List;
+      return [for (final track in tracks) (track as Map)['id']];
+    }
+
+    test('keeps the songs that are there', () {
+      editor.addSong(picked);
+
+      expect(storedIds(), equals([song.id, voiceOver.id, picked.id]));
+    });
+
+    test('takes only the replaced song away, in the same undo step', () {
+      editor.addSong(picked, replacing: song);
+
+      expect(storedIds(), equals([voiceOver.id, picked.id]));
     });
   });
 

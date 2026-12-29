@@ -520,6 +520,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appearanceSettingsDark => 'Sombre';
 
   @override
+  String get appearanceSettingsTextSize => 'Taille du texte';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Suit la taille du texte réglée sur ton appareil';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Petite';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Moyenne';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Grande';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Très grande';
+
+  @override
   String get generalSettingsClosedCaptions => 'Sous-titres';
 
   @override
@@ -15370,11 +15389,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoAudiencePrivateHelp =>
-      'Envoie la vidéo, mais toi seul·e peux la voir sur Divine. Tu pourras la rendre publique plus tard.';
+      'La vidéo est mise en ligne, mais tu es la seule personne à la voir sur Divine. Tu pourras la rendre publique plus tard.';
 
   @override
   String get privateVideoUploaded =>
-      'Ta vidéo est en ligne, et toi seul·e peux la voir. Sur ton profil, elle a un cadenas.';
+      'Ta vidéo est en ligne, et tu es la seule personne à la voir. Sur ton profil, un cadenas la signale.';
 
   @override
   String get privateVideoHideTitle => 'Rendre cette vidéo privée ?';
@@ -20025,13 +20044,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Invite jusqu\'à 3 ami·es. Chacun filme sa propre partie, et tout se retrouve dans une vidéo en écran partagé.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Jusqu\'à 3 ami·es. Une seule vidéo en écran partagé.';
+
+  @override
   String get collabRoomLobbyInvite => 'Inviter des ami·es';
 
   @override
   String get collabRoomInvitePickerTitle => 'Qui en est ?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Tes salons';
 
   @override
   String get collabRoomTileHosting => 'Ton salon';
@@ -20040,10 +20060,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get collabRoomTileGuest => 'Le salon d\'un·e ami·e';
 
   @override
-  String get collabRoomPhaseLobby => 'En attente de participants';
+  String collabRoomTileOwner(String name) {
+    return 'Le salon de $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Tournage des parties';
+  String get collabRoomTileInvited => 'Tu as une invitation';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Tournage des parties · $done sur $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'En attente de participants';
 
   @override
   String get collabRoomPhaseReady => 'Tout est prêt pour le tournage';
@@ -20051,10 +20081,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'En attente que l\'hôte lance le tournage';
-
-  @override
-  String get collabRoomPhaseInvited =>
-      'Tu as une invitation. Touche pour rejoindre.';
 
   @override
   String get collabRoomCreateFailed =>
@@ -20318,6 +20344,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Aucun paramètre trouvé. Essaie un autre mot.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'taille de police zoom agrandir réduire lettres plus grandes plus petites accessibilité';
 
   @override
   String get settingsSearchAppearanceKeywords =>

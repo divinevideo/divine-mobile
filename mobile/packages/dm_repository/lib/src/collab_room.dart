@@ -735,6 +735,14 @@ class CollabRoom extends Equatable {
   CollabRoomMember? memberInCell(int cell) =>
       participants.where((m) => m.cell == cell).firstOrNull;
 
+  /// Whether this account was asked in and has not answered yet.
+  bool get awaitsMyAnswer =>
+      !isAuthor && me?.status == CollabRoomMemberStatus.invited;
+
+  /// How many participants handed in a part.
+  int get partsInCount =>
+      participants.where((member) => parts.containsKey(member.pubkey)).length;
+
   /// Whether every participant handed in a part.
   bool get allPartsIn =>
       participants.every((member) => parts.containsKey(member.pubkey));
