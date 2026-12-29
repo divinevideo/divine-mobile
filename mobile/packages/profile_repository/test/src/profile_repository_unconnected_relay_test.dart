@@ -247,6 +247,21 @@ void main() {
         });
       });
 
+      test('a remix save does not join a read that skipped it', () {
+        final divine = ScriptedRelay(_divineUrl, events: [newest]);
+        final other = ScriptedRelay(_otherUrl, events: [older]);
+
+        withRepository([divine, other], listsDivine: false, (repository) async {
+          final load = repository.readProfileForSettingsSave(pubkey: pubkey);
+          final save = blockRemixes(repository);
+          await load;
+          await save;
+
+          expectKeepsNewestFields(divine);
+          expectKeepsNewestFields(other);
+        });
+      });
+
       test('any other save goes out without it and leaves its copy alone', () {
         final divine = ScriptedRelay(
           _divineUrl,
