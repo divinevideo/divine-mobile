@@ -1034,6 +1034,26 @@ void main() {
         expect(h.storage.records[_coord]?.repostEventId, equals(id));
       });
 
+      test('asks again about a repost from another device that arrives '
+          'after the check', () async {
+        final h = await _harness();
+        await h.repo.initialize();
+        final elsewhere = await h.repostEvent(secondsAgo: 0);
+        h.queuedDeletions = () async {
+          h.queuedDeletions = () async => {};
+          h.relay.store.add(elsewhere);
+          await h.relay.pushLive(elsewhere);
+          await pumpEventQueue();
+          return {};
+        };
+
+        await h.repost();
+        expect(h.queued, equals(['repost:$_coord']));
+
+        expect(await h.replayRepost(), equals(elsewhere.id));
+        expect(h.liveReposts, equals([elsewhere.id]));
+      });
+
       test('adopts a repost that arrives from another device while it '
           'waits', () async {
         final h = await _harness();
@@ -2102,6 +2122,23 @@ void main() {
 
         expect(h.deletedIds, equals([old.id]));
         expect(h.liveReposts, isEmpty);
+      });
+
+      test('deletes the queued event that came back from a device whose '
+          'clock runs ahead', () async {
+        final h = await _harness();
+        final ahead = await h.repostEvent(secondsAgo: -120);
+        h.relay.store.add(ahead);
+        h.hold(ahead);
+
+        await h.repo.executeUnrepostAction(
+          _coord,
+          takenBackAt: _queueNow,
+          repostEventId: ahead.id,
+        );
+
+        expect(h.liveReposts, isEmpty);
+        expect(h.storage.records, isEmpty);
       });
 
       test('deletes the live repost whose record the offline unrepost already '
