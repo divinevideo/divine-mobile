@@ -21,6 +21,7 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_provider_overrides.dart';
 
@@ -69,6 +70,10 @@ void main() {
   final flashing = video.copyWith(contentWarningLabels: ['flashing-lights']);
 
   setUpAll(() => registerFallbackValue(video));
+
+  // The real filter service loads its choices from here, and another file in
+  // the same merged run can leave some behind.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   Widget buildSubject(
     VideoEvent video, {
