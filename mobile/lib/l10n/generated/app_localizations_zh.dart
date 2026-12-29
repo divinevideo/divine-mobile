@@ -18511,13 +18511,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collabRoomLobbyBody => '最多邀请 3 位朋友。每个人拍自己的部分，最后合成一个分屏视频。';
 
   @override
+  String get collabRoomLobbyBodyShort => '最多 3 位朋友，合成一个分屏视频。';
+
+  @override
   String get collabRoomLobbyInvite => '邀请朋友';
 
   @override
   String get collabRoomInvitePickerTitle => '谁来参加？';
-
-  @override
-  String get collabRoomLobbyRooms => '你的房间';
 
   @override
   String get collabRoomTileHosting => '你创建的房间';
@@ -18526,19 +18526,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get collabRoomTileGuest => '朋友的房间';
 
   @override
-  String get collabRoomPhaseLobby => '正在等人加入';
+  String collabRoomTileOwner(String name) {
+    return '$name的房间';
+  }
 
   @override
-  String get collabRoomPhaseRecording => '正在拍摄各部分';
+  String get collabRoomTileInvited => '你收到了邀请';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return '正在拍摄各部分 · $done / $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => '正在等人加入';
 
   @override
   String get collabRoomPhaseReady => '可以开始拍摄了';
 
   @override
   String get collabRoomPhaseWaitingForHost => '正在等待房主开始拍摄';
-
-  @override
-  String get collabRoomPhaseInvited => '你收到了邀请，点按即可加入';
 
   @override
   String get collabRoomCreateFailed => '邀请发送失败，请重试。';

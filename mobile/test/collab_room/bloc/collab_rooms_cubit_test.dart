@@ -63,7 +63,7 @@ void main() {
     tearDown(() => rooms.close());
 
     blocTest<CollabRoomsCubit, CollabRoomsState>(
-      'lists only the open rooms the account is still in',
+      'lists only the open rooms the account is still in, invites first',
       build: () => CollabRoomsCubit(service: service),
       act: (_) => rooms.add([
         _room('0' * 32),
@@ -74,12 +74,71 @@ void main() {
           samStatus: CollabRoomMemberStatus.declined,
         ),
         _room('3' * 32, owner: _sam),
+        _room('5' * 32, owner: _sam),
       ]),
       verify: (cubit) => expect(
         cubit.state.rooms.map((r) => r.id),
-        ['0' * 32, '3' * 32],
+        ['3' * 32, '5' * 32, '0' * 32],
       ),
     );
+
+    group('join', () {
+      final invite = _room('3' * 32, owner: _sam);
+
+      setUpAll(() => registerFallbackValue(invite));
+
+      blocTest<CollabRoomsCubit, CollabRoomsState>(
+        'answers the invite and says which room it joined',
+        setUp: () => when(() => service.join(invite)).thenAnswer((_) async {}),
+        build: () => CollabRoomsCubit(service: service),
+        act: (cubit) => cubit.join(invite),
+        expect: () => [
+          CollabRoomsState(joinStatus: .joining, joiningRoomId: invite.id),
+          CollabRoomsState(joinStatus: .joined, joiningRoomId: invite.id),
+        ],
+      );
+
+      blocTest<CollabRoomsCubit, CollabRoomsState>(
+        'reports an answer that could not be sent, and can be tried again',
+        setUp: () {
+          var attempts = 0;
+          when(() => service.join(invite)).thenAnswer((_) async {
+            if (attempts++ == 0) throw const CollabRoomException('offline');
+          });
+        },
+        build: () => CollabRoomsCubit(service: service),
+        act: (cubit) async {
+          await cubit.join(invite);
+          await cubit.join(invite);
+        },
+        expect: () => [
+          for (final status in const <CollabRoomsJoinStatus>[
+            .joining,
+            .failed,
+            .joining,
+            .joined,
+          ])
+            CollabRoomsState(joinStatus: status, joiningRoomId: invite.id),
+        ],
+        errors: () => [isA<CollabRoomException>()],
+      );
+
+      blocTest<CollabRoomsCubit, CollabRoomsState>(
+        'sends one answer for two quick taps',
+        setUp: () => when(() => service.join(invite)).thenAnswer((_) async {}),
+        build: () => CollabRoomsCubit(service: service),
+        act: (cubit) => Future.wait([cubit.join(invite), cubit.join(invite)]),
+        verify: (_) => verify(() => service.join(invite)).called(1),
+      );
+
+      blocTest<CollabRoomsCubit, CollabRoomsState>(
+        'leaves a room that needs no answer alone',
+        build: () => CollabRoomsCubit(service: service),
+        act: (cubit) => cubit.join(_room('0' * 32)),
+        expect: () => const <CollabRoomsState>[],
+        verify: (_) => verifyNever(() => service.join(any())),
+      );
+    });
 
     blocTest<CollabRoomsCubit, CollabRoomsState>(
       'creates a room with the people picked',

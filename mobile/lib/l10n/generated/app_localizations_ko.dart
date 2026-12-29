@@ -18767,13 +18767,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '친구를 최대 3명까지 초대하세요. 모두 자기 파트를 찍고, 하나의 분할 화면 영상으로 합쳐져요.';
 
   @override
+  String get collabRoomLobbyBodyShort => '친구 최대 3명. 분할 화면 영상 하나로 완성돼요.';
+
+  @override
   String get collabRoomLobbyInvite => '친구 초대하기';
 
   @override
   String get collabRoomInvitePickerTitle => '누가 함께해요?';
-
-  @override
-  String get collabRoomLobbyRooms => '내 방';
 
   @override
   String get collabRoomTileHosting => '내가 만든 방';
@@ -18782,19 +18782,26 @@ class AppLocalizationsKo extends AppLocalizations {
   String get collabRoomTileGuest => '친구의 방';
 
   @override
-  String get collabRoomPhaseLobby => '참여자를 기다리는 중';
+  String collabRoomTileOwner(String name) {
+    return '$name님의 방';
+  }
 
   @override
-  String get collabRoomPhaseRecording => '파트 촬영 중';
+  String get collabRoomTileInvited => '초대를 받았어요';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return '파트 촬영 중 · $done / $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => '참여자를 기다리는 중';
 
   @override
   String get collabRoomPhaseReady => '촬영 시작 준비 완료';
 
   @override
   String get collabRoomPhaseWaitingForHost => '호스트가 촬영을 시작하길 기다리고 있어요';
-
-  @override
-  String get collabRoomPhaseInvited => '초대를 받았어요. 탭해서 참여하세요';
 
   @override
   String get collabRoomCreateFailed => '초대를 보내지 못했어요. 다시 해 보세요.';

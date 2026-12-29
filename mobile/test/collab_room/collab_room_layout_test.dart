@@ -20,6 +20,8 @@ CollabRoom _room({
   CollabRoomArrangement arrangement = CollabRoomArrangement.sideBySide,
   Duration? partLength,
   int? samCell = 1,
+  CollabRoomPhase phase = CollabRoomPhase.recording,
+  CollabRoomMemberStatus samStatus = CollabRoomMemberStatus.joined,
 }) => foldCollabRooms([
   DmMessage(
     id: '1' * 64,
@@ -34,7 +36,7 @@ CollabRoom _room({
       recipientPubkey: _sam,
       snapshot: CollabRoomSnapshot(
         revision: 0,
-        phase: CollabRoomPhase.recording,
+        phase: phase,
         layout: layout,
         aspectRatio: aspectRatio,
         gap: gap,
@@ -49,7 +51,7 @@ CollabRoom _room({
           ),
           CollabRoomMember(
             pubkey: _sam,
-            status: CollabRoomMemberStatus.joined,
+            status: samStatus,
             cell: samCell,
           ),
         ],
@@ -231,6 +233,40 @@ void main() {
       expect(room.cellShapes, isEmpty);
       expect(room.cellAspectRatioOf(_sam), isNull);
       expect(room.cellShapeOf(_sam), isNull);
+    });
+
+    group('preview', () {
+      test(
+        'shows people who may still join, in the first layout that fits',
+        () {
+          final room = _room(phase: .lobby, samStatus: .invited, samCell: null);
+          expect(room.previewSeats.map((m) => m.pubkey), [_author, _sam]);
+          expect(room.previewLayout, collabRoomLayoutsFor(2).first);
+          expect(room.previewSeats.map(room.isSeatReady), [isTrue, isFalse]);
+        },
+      );
+
+      test('keeps the layout the author picked while everyone fits it', () {
+        final room = _room(layout: 'stacked', phase: .lobby);
+        expect(room.previewLayout, SplitScreenLayoutPreset.stacked);
+        expect(room.previewSeats.map(room.isSeatReady), [isTrue, isTrue]);
+      });
+
+      test('has no layout for an author left alone', () {
+        final room = _room(
+          layout: 'stacked',
+          phase: .lobby,
+          samStatus: .declined,
+        );
+        expect(room.previewSeats.map((m) => m.pubkey), [_author]);
+        expect(room.previewLayout, isNull);
+      });
+
+      test("waits for everyone's part once filming started", () {
+        final room = _room(layout: 'stacked');
+        expect(room.previewSeats, hasLength(2));
+        expect(room.previewSeats.map(room.isSeatReady), [isFalse, isFalse]);
+      });
     });
   });
 }

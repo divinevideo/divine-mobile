@@ -19736,13 +19736,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Nodig tot 3 vrienden uit. Iedereen filmt een eigen deel, en alles komt samen in één splitscreenvideo.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Tot 3 vrienden. Eén splitscreenvideo.';
+
+  @override
   String get collabRoomLobbyInvite => 'Vrienden uitnodigen';
 
   @override
   String get collabRoomInvitePickerTitle => 'Wie doet mee?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Je ruimtes';
 
   @override
   String get collabRoomTileHosting => 'Jouw ruimte';
@@ -19751,10 +19752,20 @@ class AppLocalizationsNl extends AppLocalizations {
   String get collabRoomTileGuest => 'Ruimte van een vriend';
 
   @override
-  String get collabRoomPhaseLobby => 'Wachten tot mensen meedoen';
+  String collabRoomTileOwner(String name) {
+    return 'Ruimte van $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Delen worden gefilmd';
+  String get collabRoomTileInvited => 'Je bent uitgenodigd';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Delen worden gefilmd · $done van $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Wachten tot mensen meedoen';
 
   @override
   String get collabRoomPhaseReady => 'Klaar om te filmen';
@@ -19762,10 +19773,6 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'Wachten tot de host begint met filmen';
-
-  @override
-  String get collabRoomPhaseInvited =>
-      'Je bent uitgenodigd. Tik om mee te doen.';
 
   @override
   String get collabRoomCreateFailed =>

@@ -19799,13 +19799,14 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mag-imbita ng hanggang 3 kaibigan. Bawat isa ay nagfi-film ng sariling part, at magsasama-sama ito sa isang split-screen na video.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Hanggang 3 kaibigan. Isang split-screen na video.';
+
+  @override
   String get collabRoomLobbyInvite => 'Mag-imbita ng mga kaibigan';
 
   @override
   String get collabRoomInvitePickerTitle => 'Sino ang kasali?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Mga room mo';
 
   @override
   String get collabRoomTileHosting => 'Room mo';
@@ -19814,10 +19815,20 @@ class AppLocalizationsFil extends AppLocalizations {
   String get collabRoomTileGuest => 'Room ng kaibigan';
 
   @override
-  String get collabRoomPhaseLobby => 'Hinihintay na may sumali';
+  String collabRoomTileOwner(String name) {
+    return 'Room ni $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Nagfi-film ng mga part';
+  String get collabRoomTileInvited => 'Inimbitahan ka';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Nagfi-film ng mga part · $done sa $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Hinihintay na may sumali';
 
   @override
   String get collabRoomPhaseReady => 'Handa nang mag-film';
@@ -19825,9 +19836,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'Hinihintay na simulan ng host ang pag-film';
-
-  @override
-  String get collabRoomPhaseInvited => 'Inimbitahan ka. I-tap para sumali.';
 
   @override
   String get collabRoomCreateFailed =>

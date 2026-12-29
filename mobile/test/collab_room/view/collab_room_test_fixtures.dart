@@ -30,6 +30,7 @@ DmMessage joinMessage({
 /// [owner]'s view of a two-person room [author] invited [sam] into.
 CollabRoom twoPersonRoom({
   required String owner,
+  String id = roomId,
   CollabRoomPhase phase = CollabRoomPhase.lobby,
   CollabRoomMemberStatus samStatus = CollabRoomMemberStatus.invited,
 }) => foldCollabRooms([
@@ -41,7 +42,7 @@ CollabRoom twoPersonRoom({
     createdAt: 1,
     giftWrapId: '2' * 64,
     tags: collabRoomTags(
-      roomId: roomId,
+      roomId: id,
       type: CollabRoomMessageType.invite,
       recipientPubkey: sam,
       snapshot: CollabRoomSnapshot(
@@ -58,5 +59,5 @@ CollabRoom twoPersonRoom({
     ),
   ),
   if (samStatus == CollabRoomMemberStatus.joined)
-    joinMessage(from: sam, to: author, room: roomId),
+    joinMessage(from: sam, to: author, room: id),
 ], ownerPubkey: owner).single;

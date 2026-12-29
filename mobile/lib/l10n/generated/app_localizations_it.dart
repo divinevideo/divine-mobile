@@ -19890,13 +19890,14 @@ class AppLocalizationsIt extends AppLocalizations {
       'Invita fino a 3 amici. Ognuno filma la propria parte e tutto si unisce in un video a schermo diviso.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Tu e fino a 3 persone. Un solo video a schermo diviso.';
+
+  @override
   String get collabRoomLobbyInvite => 'Invita amici';
 
   @override
   String get collabRoomInvitePickerTitle => 'Chi c\'è?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Le tue stanze';
 
   @override
   String get collabRoomTileHosting => 'La tua stanza';
@@ -19905,10 +19906,20 @@ class AppLocalizationsIt extends AppLocalizations {
   String get collabRoomTileGuest => 'La stanza di un amico';
 
   @override
-  String get collabRoomPhaseLobby => 'In attesa che entrino persone';
+  String collabRoomTileOwner(String name) {
+    return 'La stanza di $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Si girano le parti';
+  String get collabRoomTileInvited => 'Hai un invito';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Si girano le parti · $done di $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'In attesa che entrino persone';
 
   @override
   String get collabRoomPhaseReady => 'Pronti a girare';
@@ -19916,9 +19927,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'In attesa che l\'host inizi a girare';
-
-  @override
-  String get collabRoomPhaseInvited => 'Hai un invito. Tocca per entrare.';
 
   @override
   String get collabRoomCreateFailed =>

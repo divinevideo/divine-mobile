@@ -19638,13 +19638,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'زیادہ سے زیادہ 3 دوستوں کو مدعو کریں۔ ہر کوئی اپنا حصہ فلماتا ہے، اور سب ایک اسپلٹ اسکرین ویڈیو میں جڑ جاتا ہے۔';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'زیادہ سے زیادہ 3 دوست۔ ایک اسپلٹ اسکرین ویڈیو۔';
+
+  @override
   String get collabRoomLobbyInvite => 'دوستوں کو مدعو کریں';
 
   @override
   String get collabRoomInvitePickerTitle => 'کون شامل ہے؟';
-
-  @override
-  String get collabRoomLobbyRooms => 'آپ کے روم';
 
   @override
   String get collabRoomTileHosting => 'آپ کا روم';
@@ -19653,10 +19654,20 @@ class AppLocalizationsUr extends AppLocalizations {
   String get collabRoomTileGuest => 'کسی دوست کا روم';
 
   @override
-  String get collabRoomPhaseLobby => 'لوگوں کے شامل ہونے کا انتظار';
+  String collabRoomTileOwner(String name) {
+    return '$name کا روم';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'حصے فلمائے جا رہے ہیں';
+  String get collabRoomTileInvited => 'آپ کو دعوت ملی ہے';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'حصے فلمائے جا رہے ہیں · $total میں سے $done';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'لوگوں کے شامل ہونے کا انتظار';
 
   @override
   String get collabRoomPhaseReady => 'فلم بندی کے لیے تیار';
@@ -19664,10 +19675,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'میزبان کے فلم بندی شروع کرنے کا انتظار';
-
-  @override
-  String get collabRoomPhaseInvited =>
-      'آپ کو دعوت ملی ہے۔ شامل ہونے کے لیے ٹیپ کریں۔';
 
   @override
   String get collabRoomCreateFailed =>
