@@ -3430,6 +3430,66 @@ void main() {
         expect(await repository.list(), isEmpty);
       });
 
+      test('keep the original sound id when a retry follows an '
+          'already-published sound and a failed video withdrawal', () async {
+        now = publishAt.add(const Duration(seconds: 30));
+        await schedulePost(
+          status: ScheduledPostStatus.scheduled,
+          handOff: HeldEventHandOff.held,
+        );
+        when(() => client.cancel(sound.id)).thenAnswer(
+          (_) async => const ScheduleCancelConflict('already_published'),
+        );
+        when(() => client.cancel(captions.id)).thenAnswer(
+          (_) async => const ScheduleCancelled(),
+        );
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            serverEntry(sound, ScheduledPostServerState.published),
+            serverEntry(video, ScheduledPostServerState.schedule),
+          ]),
+        );
+        var videoCancelAttempts = 0;
+        when(() => client.cancel(video.id)).thenAnswer((_) async {
+          videoCancelAttempts++;
+          return videoCancelAttempts == 1
+              ? const ScheduleCancelTransientFailure(
+                  'timeout',
+                  unavailable: true,
+                )
+              : const ScheduleCancelled();
+        });
+
+        final first = await coordinator.publishNow(video.id);
+
+        expect(first, ScheduledPostActionOutcome.unavailable);
+        final remaining = await heldEvents();
+        expect(
+          remaining.firstWhere((held) => held.event.id == sound.id).handOff,
+          HeldEventHandOff.held,
+        );
+
+        final second = await coordinator.publishNow(video.id);
+
+        expect(second, ScheduledPostActionOutcome.done);
+        final publishedVideo = broadcasts.firstWhere((e) => e.kind == 34236);
+        final publishedSound = broadcasts.firstWhere((e) => e.kind == 1063);
+        expect(publishedSound.id, sound.id);
+        expect(
+          publishedVideo.tags,
+          contains(
+            equals([
+              'e',
+              sound.id,
+              'wss://relay.divine.video',
+              'audio',
+            ]),
+          ),
+        );
+        expect(savedSounds.single.id, sound.id);
+        expect(await repository.list(), isEmpty);
+      });
+
       test('leave the post untouched when one cannot be signed', () async {
         signerFails = true;
         await schedulePost(

@@ -763,12 +763,16 @@ class ScheduledPostsRepository {
       );
       switch (outcome) {
         case ScheduledPostCancelOutcome.cancelled:
-        case ScheduledPostCancelOutcome.alreadyPublished:
           await _setHandOff(
             post.eventId,
             held.event.id,
             HeldEventHandOff.none,
           );
+        case ScheduledPostCancelOutcome.alreadyPublished:
+          // Keep handOff as-is: clearing it to `none` would erase the signal
+          // that the relay already published this event, letting a later retry
+          // of publishNow or reschedule re-sign a duplicate copy.
+          break;
         case ScheduledPostCancelOutcome.unavailable:
         case ScheduledPostCancelOutcome.failure:
           return outcome;
