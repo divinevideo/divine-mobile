@@ -1015,7 +1015,9 @@ It fails a test in which a mock had no answer for a call, even when the code
 dropped the error without a log line. The failure names the mock, the arguments
 and the line that called it. This counts every call, because mocktail can't tell
 where null is a valid answer: stub a `void` method or a nullable getter with
-`thenReturn(null)`.
+`thenReturn(null)`. Never call `resetMocktailState()` or
+`Mock.throwOnMissingStub()` in these packages: both switch this off for the rest
+of the test.
 
 It also reads the captured log and fails the test if it finds an error from a
 broken fake. Stub the missing call, use a broadcast stream controller, or
@@ -1025,6 +1027,8 @@ fails too when the code logs only the error's type (`_TypeError`); end it with
 the check runs after it and would find nothing. An error of a stream, a
 completer or a `Fake` that the code catches without logging stays invisible, and
 so does one logged by type alone, except `_TypeError` and `UnimplementedError`.
+The `NoSuchMethodError` of a fake that isn't a `Mock` or a `Fake` stays invisible
+even when the code logs it.
 
 If the call or the error comes from a real timer that fires after its test has
 ended, a later test usually fails instead.

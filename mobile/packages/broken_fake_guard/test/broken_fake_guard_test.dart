@@ -49,7 +49,7 @@ Future<void> _hide(FutureOr<void> Function() action) async {
 
 void main() {
   // The hook that writes calls down is global and outlives a test.
-  tearDown(resetMocktailState);
+  setUp(resetMocktailState);
 
   group('expectNoSwallowedFakeErrors', () {
     setUp(() => LogCaptureService().clearAllLogs());
@@ -166,6 +166,15 @@ void main() {
         );
       });
 
+      test('fails for a call from work that is still queued', () async {
+        unawaited(Future(() => Future(() => _hide(_MockSource().read))));
+
+        await expectLater(
+          expectNoSwallowedFakeErrors(),
+          _failsNaming("MissingStubError: 'read'"),
+        );
+      });
+
       test('names the mock and the line that called it', () async {
         await _hide(_MockSource().read);
 
@@ -233,7 +242,8 @@ void main() {
   group('guardAgainstBrokenFakes', () {
     guardAgainstBrokenFakes();
 
-    // On its own: any other test here would empty the log itself.
+    // In its own group: the tests below empty the log themselves, which would
+    // hide a missing teardown.
     group('checks', () {
       tearDownAll(() => expect(LogCaptureService().getRecentLogs(), isEmpty));
 
@@ -247,6 +257,19 @@ void main() {
     test('writes down the calls of each test', () async {
       await _hide(_MockSource().read);
 
+      await expectLater(
+        expectNoSwallowedFakeErrors(),
+        _failsNaming("MissingStubError: 'read'"),
+      );
+    });
+  });
+
+  group('guardAgainstBrokenFakes with a setUpAll after it', () {
+    setUpAll(resetMocktailState);
+    guardAgainstBrokenFakes();
+    setUpAll(() => _hide(_MockSource().read));
+
+    test('reports a call made there under the first test', () async {
       await expectLater(
         expectNoSwallowedFakeErrors(),
         _failsNaming("MissingStubError: 'read'"),

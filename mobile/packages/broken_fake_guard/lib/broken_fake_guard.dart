@@ -20,13 +20,16 @@ final _brokenFake = RegExp(
   'Future already completed',
 );
 
-/// The calls of the running test that a mock had no answer for.
-var _unanswered = <({Invocation call, StackTrace trace})>[];
+/// The calls since the last check that a mock had no answer for.
+final _unanswered = <({Invocation call, StackTrace trace})>[];
 
 /// Checks every test for a broken fake.
 ///
 /// Call it once, in the package's `test/flutter_test_config.dart`.
 void guardAgainstBrokenFakes() {
+  // Before the first `setUpAll` of a test file, and again for a test after one
+  // that called `resetMocktailState`.
+  setUpAll(recordUnansweredCalls);
   setUp(recordUnansweredCalls);
   tearDown(expectNoSwallowedFakeErrors);
 }
@@ -35,7 +38,6 @@ void guardAgainstBrokenFakes() {
 ///
 /// The mock still returns null, so the code runs as it would without this.
 void recordUnansweredCalls() {
-  _unanswered = [];
   Mock.throwOnMissingStub(
     exceptionBuilder: (call) =>
         _unanswered.add((call: call, trace: StackTrace.current)),
@@ -45,9 +47,9 @@ void recordUnansweredCalls() {
 /// Fails the running test if a mock had no answer for a call, or if the tested
 /// code caught and logged an error from a broken fake.
 ///
-/// Such a test stays green on the code's error path. The first check needs
-/// [recordUnansweredCalls]. It counts every call, because mocktail doesn't say
-/// where null is a valid answer: stub a `void` method with `thenReturn(null)`.
+/// The first check needs [recordUnansweredCalls]. It counts every call, because
+/// mocktail doesn't say where null is a valid answer: stub a `void` method or a
+/// nullable getter with `thenReturn(null)`.
 ///
 /// The second check reads the captured log and empties it. A test that feeds in
 /// broken data on purpose ends with `await LogCaptureService().clearAllLogs()`;
@@ -56,10 +58,10 @@ void recordUnansweredCalls() {
 /// one it logs by type alone, except `_TypeError` and `UnimplementedError`.
 Future<void> expectNoSwallowedFakeErrors() async {
   // Queued work calls and logs here instead of under the next test. A real
-  // timer that fires later still does so there.
+  // timer that fires later can still do so there.
   await pumpEventQueue();
   final unanswered = _unanswered.map(_describe).toSet();
-  _unanswered = [];
+  _unanswered.clear();
 
   final logs = LogCaptureService();
   final swallowed = logs
