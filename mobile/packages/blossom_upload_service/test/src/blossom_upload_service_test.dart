@@ -2463,6 +2463,31 @@ void main() {
         );
       }
 
+      test('fails without a request when signing throws', () async {
+        when(
+          () => mockAuthProvider.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenThrow(Exception('signer unavailable'));
+
+        expect(
+          await buildService().setBlobVisibility(
+            sha256: hash,
+            visibility: BlobVisibility.owner,
+          ),
+          equals(BlobVisibilityResult.failed),
+        );
+        verifyNever(
+          () => mockDio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ),
+        );
+      });
+
       test('fails when the connection does not get through', () async {
         when(
           () => mockDio.put<dynamic>(
