@@ -18,13 +18,19 @@ import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 
+import 'support/empty_conversations.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockNIP17MessageService extends Mock implements NIP17MessageService {}
 
 class _MockDirectMessagesDao extends Mock implements DirectMessagesDao {}
 
-class _MockConversationsDao extends Mock implements ConversationsDao {}
+class _MockConversationsDao extends Mock implements ConversationsDao {
+  _MockConversationsDao() {
+    stubEmptyConversations(this);
+  }
+}
 
 class _MockOutgoingDmsDao extends Mock implements OutgoingDmsDao {}
 
@@ -150,12 +156,6 @@ void main() {
         (_) async => pendingSelfWrapRow(),
       );
       when(() => outgoingDao.deleteById(any())).thenAnswer((_) async => 1);
-      // Setting credentials starts post-auth maintenance, which reads the
-      // queue to drop self-addressed rows (#8363). Left unstubbed, that read
-      // throws inside the pass and is swallowed there.
-      when(
-        () => outgoingDao.getAllForOwner(any()),
-      ).thenAnswer((_) async => const <OutgoingDm>[]);
 
       when(
         () => messageService.publishSelfWrap(

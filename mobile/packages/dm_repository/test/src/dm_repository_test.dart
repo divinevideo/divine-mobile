@@ -35,7 +35,18 @@ import 'package:unified_logger/unified_logger.dart';
 
 import 'support/live_dm_reads.dart';
 
-class _MockOutgoingDmsDao extends Mock implements OutgoingDmsDao {}
+class _MockOutgoingDmsDao extends Mock implements OutgoingDmsDao {
+  _MockOutgoingDmsDao() {
+    // The queue holds no other rows unless a test stubs some.
+    when(
+      () => getForConversation(
+        conversationId: any(named: 'conversationId'),
+        ownerPubkey: any(named: 'ownerPubkey'),
+      ),
+    ).thenAnswer((_) async => []);
+    when(() => clearUnconfirmedSelfWrap(any())).thenAnswer((_) async => true);
+  }
+}
 
 /// A local-key signer that can decrypt in an isolate, used to drive the
 /// batched history-drain decrypt path (#5391). Delegates the [NostrSigner]
@@ -248,6 +259,9 @@ class _InMemoryRemovedConversationsDao extends Mock
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     stubQuietLiveDeletions(this);
+    // No relay connects unless a test stubs one.
+    when(() => relayStatuses).thenReturn(const {});
+    when(() => relayStatusStream).thenAnswer((_) => const Stream.empty());
   }
 
   // An empty pool unless a test stubs one: history restore's own inbox read
@@ -384,9 +398,82 @@ void _stubNoNewestSubject(_MockDirectMessagesDao dao) {
   ).thenAnswer((_) async => null);
 }
 
-class _MockDirectMessagesDao extends Mock implements DirectMessagesDao {}
+class _MockDirectMessagesDao extends Mock implements DirectMessagesDao {
+  _MockDirectMessagesDao() {
+    // No message is stored unless a test stubs one, and storing one works.
+    when(
+      () => getMessageById(any(), ownerPubkey: any(named: 'ownerPubkey')),
+    ).thenAnswer((_) async => null);
+    when(
+      () => getAllMessagesForConversationIncludingDeleted(
+        any(),
+        ownerPubkey: any(named: 'ownerPubkey'),
+      ),
+    ).thenAnswer((_) async => []);
+    when(
+      () => insertMessage(
+        id: any(named: 'id'),
+        conversationId: any(named: 'conversationId'),
+        senderPubkey: any(named: 'senderPubkey'),
+        content: any(named: 'content'),
+        createdAt: any(named: 'createdAt'),
+        giftWrapId: any(named: 'giftWrapId'),
+        messageKind: any(named: 'messageKind'),
+        replyToId: any(named: 'replyToId'),
+        subject: any(named: 'subject'),
+        tagsJson: any(named: 'tagsJson'),
+        fileType: any(named: 'fileType'),
+        encryptionAlgorithm: any(named: 'encryptionAlgorithm'),
+        decryptionKey: any(named: 'decryptionKey'),
+        decryptionNonce: any(named: 'decryptionNonce'),
+        fileHash: any(named: 'fileHash'),
+        originalFileHash: any(named: 'originalFileHash'),
+        fileSize: any(named: 'fileSize'),
+        dimensions: any(named: 'dimensions'),
+        blurhash: any(named: 'blurhash'),
+        thumbnailUrl: any(named: 'thumbnailUrl'),
+        ownerPubkey: any(named: 'ownerPubkey'),
+        sendBatchId: any(named: 'sendBatchId'),
+      ),
+    ).thenAnswer((_) async => true);
+  }
+}
 
-class _MockConversationsDao extends Mock implements ConversationsDao {}
+class _MockConversationsDao extends Mock implements ConversationsDao {
+  _MockConversationsDao() {
+    // No conversation is stored unless a test stubs one, and storing one works.
+    when(
+      () => getConversation(any(), ownerPubkey: any(named: 'ownerPubkey')),
+    ).thenAnswer((_) async => null);
+    when(
+      () => upsertConversation(
+        id: any(named: 'id'),
+        participantPubkeys: any(named: 'participantPubkeys'),
+        isGroup: any(named: 'isGroup'),
+        createdAt: any(named: 'createdAt'),
+        lastMessageId: any(named: 'lastMessageId'),
+        lastMessageContent: any(named: 'lastMessageContent'),
+        lastMessageTimestamp: any(named: 'lastMessageTimestamp'),
+        lastMessageCreatedAt: any(named: 'lastMessageCreatedAt'),
+        lastMessageSenderPubkey: any(named: 'lastMessageSenderPubkey'),
+        subject: any(named: 'subject'),
+        isRead: any(named: 'isRead'),
+        currentUserHasSent: any(named: 'currentUserHasSent'),
+        ownerPubkey: any(named: 'ownerPubkey'),
+        dmProtocol: any(named: 'dmProtocol'),
+        forceUpdateLastMessage: any(named: 'forceUpdateLastMessage'),
+        isNewMessage: any(named: 'isNewMessage'),
+        ignoreOwnMessages: any(named: 'ignoreOwnMessages'),
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => clearNip04ProtocolLatch(
+        any(),
+        ownerPubkey: any(named: 'ownerPubkey'),
+      ),
+    ).thenAnswer((_) async => false);
+  }
+}
 
 class _MockDmReactionsRepository extends Mock
     implements DmReactionsRepository {}
@@ -941,15 +1028,17 @@ void main() {
     //                            decision explicitly in its own group
     //   * getAllConversations, both backfills,
     //     publishSelfApplicationMarkerDetailed
-    //                         -- production CATCHES their throw and logs it, so
-    //                            removing them keeps the suite green while
-    //                            silently running it against an error branch
+    //                         -- production CATCHES their throw and logs it,
+    //                            and the check in flutter_test_config.dart
+    //                            then fails the test
     //   * buildRumor/buildGroupRumor -- faithful fakes, not constants; they
     //                            compute real event ids from their arguments
     //
-    // Before removing anything here, check the run's logs as well as the test
-    // count: grep for `type 'Null' is not a subtype of type '` and compare
-    // against the baseline. A green suite is necessary but not sufficient.
+    // The mock classes at the top of this file answer more calls for every
+    // test, and production branches on some of those answers: no message or
+    // conversation is stored, an insert stores its message, no NIP-04 latch is
+    // cleared, no other row is queued. A test whose claim depends on one of
+    // them stubs it itself.
     setUp(() {
       mockNostrClient = _MockNostrClient();
       mockMessageService = _MockNIP17MessageService();
@@ -970,8 +1059,8 @@ void main() {
       ).thenAnswer((_) async => []);
 
       // Catch guard for the broad send/listener kind-10050 lookup surface.
-      // Without this, those tests stay green but silently exercise the failed
-      // lookup branch. RC3 re-declares the answered-empty decision by name.
+      // Without this, those tests fail on the lookup error production logs.
+      // RC3 re-declares the answered-empty decision by name.
       when(
         () => mockNostrClient.queryEventsDetailed(
           any(),
@@ -1292,6 +1381,7 @@ void main() {
             any(),
             subscriptionId: any(named: 'subscriptionId'),
             useCache: any(named: 'useCache'),
+            tempRelays: any(named: 'tempRelays'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
             timeout: any(named: 'timeout'),
             silentRelayTimeout: any(named: 'silentRelayTimeout'),
@@ -2154,22 +2244,7 @@ void main() {
           // Second send: simulate the conversation row now exists with
           // dmProtocol='nip17' (which is what the first send wrote).
           // The fallback must NOT fire again.
-          reset(mockNostrClient);
-          when(
-            () => mockNostrClient.publishEventAwaitOk(
-              any(),
-              targetRelays: any(named: 'targetRelays'),
-              timeout: any(named: 'timeout'),
-              diagnosticTag: any(named: 'diagnosticTag'),
-            ),
-          ).thenAnswer(
-            (_) async => const PublishOutcome(
-              eventId: 'nip04-fallback-copy',
-              acceptedBy: <String>[],
-              rejectedBy: <String, String>{},
-              noResponseFrom: <String>[],
-            ),
-          );
+          clearInteractions(mockNostrClient);
           when(
             () => mockConversationsDao.getConversation(
               any(),
@@ -6078,6 +6153,7 @@ void main() {
           ),
         ).thenAnswer((_) async => false);
         stubDaoInserts();
+        _stubNoNewestSubject(mockDirectMessagesDao);
 
         final controller = StreamController<Event>();
         when(
@@ -15833,7 +15909,6 @@ void main() {
 
       test('logs a warning when uninitialized', () async {
         await LogCaptureService().clearAllLogs();
-        addTearDown(LogCaptureService().clearAllLogs);
         final repository = createRepository(userPubkey: '');
 
         expect(await repository.markConversationAsRead('any-conv'), isFalse);
@@ -15851,7 +15926,6 @@ void main() {
 
       test('logs the conversation id when no row exists', () async {
         await LogCaptureService().clearAllLogs();
-        addTearDown(LogCaptureService().clearAllLogs);
         const convId = 'missing-conversation-id';
         when(
           () => mockConversationsDao.markAsRead(
@@ -16971,7 +17045,6 @@ void main() {
 
       test('logs a warning when uninitialized', () async {
         await LogCaptureService().clearAllLogs();
-        addTearDown(LogCaptureService().clearAllLogs);
         final repository = createRepository(userPubkey: '');
 
         expect(await repository.markConversationsAsRead(['a', 'b']), isFalse);
@@ -16989,7 +17062,6 @@ void main() {
 
       test('logs how many conversations a partial batch found', () async {
         await LogCaptureService().clearAllLogs();
-        addTearDown(LogCaptureService().clearAllLogs);
         when(
           () => mockConversationsDao.markMultipleAsRead(
             any(),
@@ -19317,15 +19389,6 @@ void main() {
               sendBatchId: any(named: 'sendBatchId'),
             ),
           ).thenAnswer((_) async => false);
-          // Without this stub the transaction body throws on the first
-          // unstubbed call after the guard, and `verifyNever` below would
-          // pass on the swallowed exception instead of on the guard.
-          when(
-            () => mockConversationsDao.getConversation(
-              any(),
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          ).thenAnswer((_) async => null);
 
           final controller = StreamController<Event>();
           when(
@@ -22113,6 +22176,29 @@ void main() {
             ).called(1);
           },
         );
+
+        test('completes when the preview cannot be refreshed', () async {
+          when(
+            () => mockDirectMessagesDao.getMessageById(
+              any(),
+              ownerPubkey: any(named: 'ownerPubkey'),
+            ),
+          ).thenThrow(Exception('database is locked'));
+
+          await expectLater(
+            createRepository().markMessageDeletionUnconfirmed(
+              rumorId: _rumorEventId,
+            ),
+            completes,
+          );
+
+          verify(
+            () => mockDirectMessagesDao.getMessageById(
+              _rumorEventId,
+              ownerPubkey: _validPubkeyA,
+            ),
+          ).called(1);
+        });
 
         test('leaves a retraction being retried to that retry', () async {
           // A Try again moved it back to pending and is still running: it
@@ -25939,6 +26025,71 @@ void main() {
               ownerPubkey: any(named: 'ownerPubkey'),
               tagsJson: any(named: 'tagsJson'),
               sendBatchId: any(named: 'sendBatchId'),
+            ),
+          );
+
+          await controller.close();
+          await repository.stopListening();
+        },
+      );
+
+      test(
+        'a duplicate text wrap is not queued for another decrypt when the '
+        'nip04 latch cannot be cleared',
+        () async {
+          when(
+            () => mockDirectMessagesDao.claimCrossProtocolTwin(
+              counterpart: DmDedupCounterpart.nip04Copy,
+              conversationId: any(named: 'conversationId'),
+              senderPubkey: _validPubkeyB,
+              content: 'Retried peer message',
+              createdAt: 1700000000,
+              ownerPubkey: any(named: 'ownerPubkey'),
+            ),
+          ).thenAnswer((_) async => true);
+          when(
+            () => mockConversationsDao.clearNip04ProtocolLatch(
+              any(),
+              ownerPubkey: any(named: 'ownerPubkey'),
+            ),
+          ).thenThrow(Exception('database is locked'));
+          final pendingDao = _MockPendingGiftWrapsDao();
+          when(
+            () => pendingDao.deletePending(
+              giftWrapId: any(named: 'giftWrapId'),
+              ownerPubkey: any(named: 'ownerPubkey'),
+            ),
+          ).thenAnswer((_) async {});
+          when(
+            () => pendingDao.recordFailedDecrypt(
+              giftWrapId: any(named: 'giftWrapId'),
+              ownerPubkey: any(named: 'ownerPubkey'),
+              rawJson: any(named: 'rawJson'),
+              createdAt: any(named: 'createdAt'),
+            ),
+          ).thenAnswer((_) async {});
+          final repository = createRepository(
+            pendingGiftWrapsDao: pendingDao,
+            processedGiftWrapsDao: ledger,
+            rumorDecryptor: (_, _) async => textRumor(),
+          );
+          await repository.startListening();
+
+          await deliverTwice(giftWrap());
+
+          verify(
+            () => mockConversationsDao.clearNip04ProtocolLatch(
+              any(),
+              ownerPubkey: _validPubkeyA,
+            ),
+          ).called(1);
+          expect(ledger.recorded, contains(_giftWrapEventId));
+          verifyNever(
+            () => pendingDao.recordFailedDecrypt(
+              giftWrapId: any(named: 'giftWrapId'),
+              ownerPubkey: any(named: 'ownerPubkey'),
+              rawJson: any(named: 'rawJson'),
+              createdAt: any(named: 'createdAt'),
             ),
           );
 
@@ -29884,6 +30035,43 @@ void main() {
           ),
         ).thenAnswer((_) async => null);
       });
+
+      test(
+        "publishes the sender's copy when the batch rows cannot be read",
+        () async {
+          when(
+            () => mockOutgoingDmsDao.getForConversation(
+              conversationId: any(named: 'conversationId'),
+              ownerPubkey: any(named: 'ownerPubkey'),
+            ),
+          ).thenThrow(Exception('database is locked'));
+          stubSendRumor(
+            (rumor, recipient) => NIP17SendResult.success(
+              rumorEventId: rumor.id,
+              messageEventId: 'wrap-$recipient',
+              recipientPubkey: recipient,
+            ),
+          );
+
+          final results =
+              await createRepository(
+                outgoingDmsDao: mockOutgoingDmsDao,
+              ).sendGroupMessage(
+                recipientPubkeys: [_validPubkeyB, _validPubkeyC],
+                content: 'group with an unreadable queue',
+              );
+
+          expect(results.every((r) => r.success), isTrue);
+          verify(
+            () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
+              rumorEvent: any(named: 'rumorEvent'),
+              targetRelays: any(named: 'targetRelays'),
+              prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
+            ),
+          ).called(1);
+        },
+      );
 
       test(
         'enqueues a row per recipient and deletes them all on full delivery',
@@ -33837,6 +34025,81 @@ void main() {
       );
 
       test(
+        'delivers to an advertised inbox when the nip04 latch cannot be '
+        'cleared',
+        () async {
+          when(
+            () => mockOutgoingDmsDao.getById(_rumorEventId),
+          ).thenAnswer((_) async => queuedRow());
+          when(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              subscriptionId: any(named: 'subscriptionId'),
+              useCache: any(named: 'useCache'),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              acceptRelayClosedWhenOthersAnswered: any(
+                named: 'acceptRelayClosedWhenOthersAnswered',
+              ),
+              timeout: any(named: 'timeout'),
+              silentRelayTimeout: any(named: 'silentRelayTimeout'),
+            ),
+          ).thenAnswer(
+            (_) async => answeredList([
+              Event(
+                _validPubkeyB,
+                EventKind.dmRelaysList,
+                [
+                  ['relay', 'wss://inbox.example'],
+                ],
+                '',
+                createdAt: 1700000000,
+              ),
+            ]),
+          );
+          when(
+            () => mockConversationsDao.clearNip04ProtocolLatch(
+              any(),
+              ownerPubkey: any(named: 'ownerPubkey'),
+            ),
+          ).thenThrow(Exception('database is locked'));
+          stubSendRumor(
+            (_, recipientPubkey) => NIP17SendResult.success(
+              rumorEventId: _rumorEventId,
+              messageEventId: _giftWrapEventId,
+              recipientPubkey: recipientPubkey,
+            ),
+          );
+
+          final result = await createRepository(
+            outgoingDmsDao: mockOutgoingDmsDao,
+          ).recoverFullSend(rumorId: _rumorEventId);
+
+          expect(result.success, isTrue);
+          verify(
+            () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
+              rumorEvent: any(named: 'rumorEvent'),
+              recipientPubkey: _validPubkeyB,
+              targetRelays: ['wss://inbox.example'],
+              awaitRecipientOk: true,
+              selfWrapOnSoftUnconfirmed: any(
+                named: 'selfWrapOnSoftUnconfirmed',
+              ),
+              onSelfWrapDue: any(named: 'onSelfWrapDue'),
+              onRecipientAccepted: any(named: 'onRecipientAccepted'),
+            ),
+          ).called(1);
+          verify(
+            () => mockConversationsDao.clearNip04ProtocolLatch(
+              'conv',
+              ownerPubkey: _validPubkeyA,
+            ),
+          ).called(1);
+        },
+      );
+
+      test(
         'falls back to the default pool (targetRelays null) when the '
         'recipient has no kind-10050 inbox',
         () async {
@@ -34923,6 +35186,34 @@ void main() {
           ),
         ).called(1);
       });
+    });
+
+    group('_runPostAuthMaintenance', () {
+      test(
+        'refreshes the previews when the sent-flag backfill fails',
+        () async {
+          when(
+            () => mockConversationsDao.backfillCurrentUserHasSent(any()),
+          ).thenThrow(Exception('database is locked'));
+
+          DmRepository(
+            nostrClient: mockNostrClient,
+            directMessagesDao: mockDirectMessagesDao,
+            conversationsDao: mockConversationsDao,
+          ).setCredentials(
+            userPubkey: _validPubkeyA,
+            signer: LocalNostrSigner(_validPrivateKey),
+            messageService: mockMessageService,
+          );
+          await pumpEventQueue();
+
+          verify(
+            () => mockConversationsDao.backfillLatestMessagePreviews(
+              ownerPubkey: _validPubkeyA,
+            ),
+          ).called(1);
+        },
+      );
     });
 
     group('_backfillConversationPreviews', () {

@@ -331,7 +331,6 @@ void main() {
         () async {
           final logCapture = LogCaptureService();
           await logCapture.clearAllLogs();
-          addTearDown(logCapture.clearAllLogs);
           answerRecipient(accepted: const [_divineRelay]);
           final signer = _ServerBatchSigner(
             senderKey,
@@ -363,7 +362,6 @@ void main() {
       test('logs a failed recipient slot by its code $code', () async {
         final logCapture = LogCaptureService();
         await logCapture.clearAllLogs();
-        addTearDown(logCapture.clearAllLogs);
         answerRecipient(accepted: const [_divineRelay]);
         final signer = _ServerBatchSigner(senderKey, slotError: code);
 

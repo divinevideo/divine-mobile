@@ -352,9 +352,6 @@ void main() {
       await repository.stopListening();
       await relay.close();
       await db.close();
-      // LogCaptureService is a process-global singleton; leaving entries
-      // behind would leak into every later suite in the merged isolate.
-      await LogCaptureService().clearAllLogs();
     });
 
     Future<void> settle() async {

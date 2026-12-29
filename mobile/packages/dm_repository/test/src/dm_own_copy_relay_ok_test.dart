@@ -270,7 +270,6 @@ void main() {
       test('reports an own copy it could not keep by the error type '
           'alone', () async {
         await LogCaptureService().clearAllLogs();
-        addTearDown(LogCaptureService().clearAllLogs);
         final reported = <({Object error, String site})>[];
         outgoingDao = _UnkeepableOwnCopyDao(db);
         relay = _OwnCopy.unanswered;
@@ -524,7 +523,6 @@ void main() {
           wrapJson: stored.substring(0, stored.length - 1),
         );
         await LogCaptureService().clearAllLogs();
-        addTearDown(LogCaptureService().clearAllLogs);
 
         relay = _OwnCopy.accepted;
         final recovered = await repository.recoverSelfWrap(rumorId: rowId);
