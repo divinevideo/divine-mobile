@@ -12,6 +12,7 @@ import 'package:openvine/providers/follow_relationship_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/screens/search_results/widgets/search_user_tile.dart';
 
+import '../../../helpers/finders.dart';
 import '../../../helpers/test_provider_overrides.dart';
 
 void main() {
@@ -83,6 +84,19 @@ void main() {
         tester.getSemantics(tile),
         isSemantics(isButton: false, hasTapAction: false),
       );
+    });
+
+    testWidgets('keeps "Add to list" a button of its own', (tester) async {
+      await tester.pumpWidget(buildSubject(profileWith(), onTap: () {}));
+
+      final tile = tester.getSemantics(
+        find.bySemanticsIdentifier(RegExp('^search_user_tile_')),
+      );
+      final addToList = tester.getSemantics(
+        findByTooltip(l10n.peopleListsAddToList),
+      );
+      expect(addToList, isSemantics(isButton: true, hasTapAction: true));
+      expect(addToList.id, isNot(tile.id));
     });
 
     testWidgets('positive current count wins over the ranking cache', (

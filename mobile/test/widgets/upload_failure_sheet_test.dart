@@ -332,6 +332,10 @@ void main() {
           find.semantics.byLabel(l10n.videoMetadataOpenPreviewSemanticLabel),
           findsNothing,
         );
+        expect(
+          tester.getSemantics(find.byType(DivineSticker)),
+          isSemantics(isButton: false, hasTapAction: false),
+        );
       });
 
       testWidgets('fallback image when clip has no thumbnail', (tester) async {

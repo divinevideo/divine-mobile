@@ -5767,7 +5767,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Avatar van maker';
 
   @override
-  String get userAvatarLabel => 'Avatar van profiel';
+  String get userAvatarLabel => 'Profielavatar';
 
   @override
   String userAvatarNamedLabel(String name) {

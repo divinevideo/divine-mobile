@@ -28054,13 +28054,13 @@ abstract class AppLocalizations {
   /// **'The video can\'t be played right now, but you can still fix the captions.'**
   String get subtitleEditorPreviewUnavailable;
 
-  /// Screen-reader label for a paused video that starts playing when tapped: the subtitle editor's preview and a video in a comment or message.
+  /// Screen-reader label for a paused video that starts playing when tapped: the subtitle editor's preview, a video in a comment or message, and the preview shown before a video is crossposted.
   ///
   /// In en, this message translates to:
   /// **'Play the video'**
   String get subtitleEditorPlayPreview;
 
-  /// Screen-reader label for a playing video that pauses when tapped: the subtitle editor's preview and a video in a comment or message.
+  /// Screen-reader label for a playing video that pauses when tapped: the subtitle editor's preview, a video in a comment or message, and the preview shown before a video is crossposted.
   ///
   /// In en, this message translates to:
   /// **'Pause the video'**
