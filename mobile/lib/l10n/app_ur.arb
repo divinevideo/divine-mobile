@@ -8348,6 +8348,7 @@
   "listRecoveryReadOnly": "ویڈیو فہرستوں میں محفوظ کی گئی کچھ تبدیلیوں کو بحال کرنے کی ضرورت ہے۔ آپ ویڈیو فہرستیں دیکھ سکتے ہیں، لیکن ترمیم عارضی طور پر روک دی گئی ہے۔",
   "listAddToLists": "فہرستوں میں شامل کریں",
   "accountDeletionProcessingSignOutFailed": "آپ کا اکاؤنٹ حذف کرنے کی کارروائی جاری ہے، لیکن ہم آپ کو سائن آؤٹ نہیں کر سکے۔ دوبارہ کوشش کریں۔",
+  "accountDeletionCompletedStillSignedIn": "آپ کا Divine اکاؤنٹ حذف کر دیا گیا ہے، لیکن آپ اس ڈیوائس پر اب بھی سائن ان ہیں۔ دوبارہ کوشش کریں۔",
   "videoEditorLoopRepairSmoothed": "لوپ ہموار ہو گیا",
   "videoEditorLoopRepairProgress": "آپ کا لوپ سیدھا کیا جا رہا ہے…",
   "videoEditorLoopRepairTrimmed": "لوپ ہموار ہو گیا۔ {seconds} سیکنڈ ہٹا دیے گئے۔",

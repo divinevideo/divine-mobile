@@ -7108,6 +7108,7 @@
   "listRecoveryReadOnly": "Video listelerindeki bazı kayıtlı değişikliklerin kurtarılması gerekiyor. Video listelerini görüntüleyebilirsin, ancak düzenleme duraklatıldı.",
   "listAddToLists": "Listelere ekle",
   "accountDeletionProcessingSignOutFailed": "Hesabının silinmesi işleniyor, ancak çıkışını tamamlayamadık. Tekrar dene.",
+  "accountDeletionCompletedStillSignedIn": "Divine hesabın silindi ancak bu cihazda oturumun hâlâ açık. Tekrar dene.",
   "videoEditorLoopRepairSmoothed": "Döngü yumuşatıldı",
   "videoEditorLoopRepairProgress": "Döngün hizalanıyor…",
   "videoEditorLoopRepairTrimmed": "Döngü yumuşatıldı. {seconds} sn kaldırıldı.",

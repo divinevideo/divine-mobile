@@ -19327,6 +19327,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Pinoproseso ang pag-delete ng account mo, pero hindi ka namin ma-sign out. Subukan ulit.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Na-delete na ang Divine account mo, pero naka-sign in ka pa rin sa device na ito. Subukan ulit.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Mas maayos na ang loop';
 
   @override

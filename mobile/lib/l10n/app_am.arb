@@ -7158,6 +7158,7 @@
   "listRecoveryReadOnly": "በቪዲዮ ዝርዝሮች ላይ የተቀመጡ አንዳንድ ለውጦች መመለስ ያስፈልጋቸዋል። የቪዲዮ ዝርዝሮችን ማየት ይችላሉ፣ ግን ማርትዕ ለጊዜው ቆሟል።",
   "listAddToLists": "ወደ ዝርዝሮች ያክሉ",
   "accountDeletionProcessingSignOutFailed": "መለያዎን የመሰረዝ ሂደት በመካሄድ ላይ ነው፣ ግን ማስወጣት አልቻልንም። እንደገና ይሞክሩ።",
+  "accountDeletionCompletedStillSignedIn": "የDivine መለያዎ ተሰርዟል፣ ግን በዚህ መሣሪያ ላይ አሁንም ከመለያዎ አልወጡም። እንደገና ይሞክሩ።",
   "videoEditorLoopRepairSmoothed": "ሉፑ ተስተካክሏል",
   "videoEditorLoopRepairProgress": "ዙርህን በማስተካከል ላይ…",
   "videoEditorLoopRepairTrimmed": "ሉፑ ተስተካክሏል። {seconds} ሰከንድ ተወግዷል።",

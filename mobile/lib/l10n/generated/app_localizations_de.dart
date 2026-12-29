@@ -19379,6 +19379,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein Konto wird gerade gelöscht, aber wir konnten dich nicht vollständig abmelden. Versuch es noch einmal.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Dein Divine-Konto wurde gelöscht, aber du bist auf diesem Gerät noch angemeldet. Versuch es noch einmal.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Loop geglättet';
 
   @override

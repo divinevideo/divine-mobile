@@ -9949,6 +9949,7 @@
   "listRecoveryReadOnly": "వీడియో జాబితాల్లో సేవ్ చేసిన కొన్ని మార్పులను పునరుద్ధరించాలి. మీరు వీడియో జాబితాలను చూడవచ్చు, కానీ సవరించడం తాత్కాలికంగా నిలిపివేయబడింది.",
   "listAddToLists": "జాబితాలకు జోడించండి",
   "accountDeletionProcessingSignOutFailed": "మీ ఖాతాను తొలగించే ప్రక్రియ కొనసాగుతోంది, కానీ మేము సైన్ అవుట్‌ను పూర్తి చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.",
+  "accountDeletionCompletedStillSignedIn": "మీ Divine ఖాతా తొలగించబడింది, కానీ మీరు ఈ పరికరంలో ఇంకా సైన్ ఇన్ అయి ఉన్నారు. మళ్లీ ప్రయత్నించండి.",
   "videoEditorLoopRepairSmoothed": "లూప్ సాఫీగా మారింది",
   "videoEditorLoopRepairProgress": "మీ లూప్‌ను సమలేఖనం చేస్తున్నాం…",
   "videoEditorLoopRepairTrimmed": "లూప్ సాఫీగా మారింది. {seconds} సె. తొలగించాం.",

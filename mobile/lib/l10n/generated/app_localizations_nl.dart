@@ -19263,6 +19263,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je account wordt verwijderd, maar we konden je niet volledig uitloggen. Probeer het opnieuw.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Je Divine-account is verwijderd, maar je bent nog ingelogd op dit apparaat. Probeer het opnieuw.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Loop verbeterd';
 
   @override

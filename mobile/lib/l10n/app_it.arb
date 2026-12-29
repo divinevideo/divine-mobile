@@ -7108,6 +7108,7 @@
   "listRecoveryReadOnly": "Alcune modifiche salvate alle liste di video devono essere recuperate. Puoi vedere le liste di video, ma la modifica è sospesa.",
   "listAddToLists": "Aggiungi alle liste",
   "accountDeletionProcessingSignOutFailed": "L’eliminazione del tuo account è in corso, ma non siamo riusciti a completare la disconnessione. Riprova.",
+  "accountDeletionCompletedStillSignedIn": "Il tuo account Divine è stato eliminato, ma la tua sessione è ancora aperta su questo dispositivo. Riprova.",
   "videoEditorLoopRepairSmoothed": "Loop reso più fluido",
   "videoEditorLoopRepairProgress": "Allineamento del loop…",
   "videoEditorLoopRepairTrimmed": "Loop reso più fluido. Rimossi {seconds} s.",

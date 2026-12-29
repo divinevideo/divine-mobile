@@ -32158,6 +32158,12 @@ abstract class AppLocalizations {
   /// **'Your account deletion is processing, but we couldn’t finish signing you out. Try again.'**
   String get accountDeletionProcessingSignOutFailed;
 
+  /// Shown when the server finished deleting the account but the app could not sign it out on this device, so the deleted account is still signed in. Offered with Retry, which signs out and removes the local data, and Contact Support.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Divine account was deleted, but you\'re still signed in on this device. Try again.'**
+  String get accountDeletionCompletedStillSignedIn;
+
   /// Success after a verified loop correction. Snackbar also offers normal history Undo.
   ///
   /// In en, this message translates to:

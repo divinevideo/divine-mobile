@@ -7108,6 +7108,7 @@
   "listRecoveryReadOnly": "Einige gespeicherte Änderungen an Videolisten müssen wiederhergestellt werden. Du kannst Videolisten ansehen, aber die Bearbeitung ist vorübergehend pausiert.",
   "listAddToLists": "Zu Listen hinzufügen",
   "accountDeletionProcessingSignOutFailed": "Dein Konto wird gerade gelöscht, aber wir konnten dich nicht vollständig abmelden. Versuch es noch einmal.",
+  "accountDeletionCompletedStillSignedIn": "Dein Divine-Konto wurde gelöscht, aber du bist auf diesem Gerät noch angemeldet. Versuch es noch einmal.",
   "videoEditorLoopRepairSmoothed": "Loop geglättet",
   "videoEditorLoopRepairProgress": "Dein Loop wird ausgerichtet…",
   "videoEditorLoopRepairTrimmed": "Loop geglättet. {seconds} s entfernt.",

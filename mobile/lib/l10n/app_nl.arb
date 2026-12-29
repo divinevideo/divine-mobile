@@ -7108,6 +7108,7 @@
   "listRecoveryReadOnly": "Sommige opgeslagen wijzigingen in videolijsten moeten worden hersteld. Je kunt videolijsten bekijken, maar bewerken is gepauzeerd.",
   "listAddToLists": "Toevoegen aan lijsten",
   "accountDeletionProcessingSignOutFailed": "Je account wordt verwijderd, maar we konden je niet volledig uitloggen. Probeer het opnieuw.",
+  "accountDeletionCompletedStillSignedIn": "Je Divine-account is verwijderd, maar je bent nog ingelogd op dit apparaat. Probeer het opnieuw.",
   "videoEditorLoopRepairSmoothed": "Loop verbeterd",
   "videoEditorLoopRepairProgress": "Je loop wordt uitgelijnd…",
   "videoEditorLoopRepairTrimmed": "Loop verbeterd. {seconds} s verwijderd.",

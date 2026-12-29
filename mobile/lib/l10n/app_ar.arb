@@ -7108,6 +7108,7 @@
   "listRecoveryReadOnly": "تحتاج بعض التغييرات المحفوظة في قوائم الفيديو إلى استعادة. يمكن عرض قوائم الفيديو، لكن التعديل متوقف مؤقتًا.",
   "listAddToLists": "إضافة إلى القوائم",
   "accountDeletionProcessingSignOutFailed": "حذف الحساب قيد المعالجة، لكن تعذّر إكمال تسجيل الخروج. يرجى المحاولة مجددًا.",
+  "accountDeletionCompletedStillSignedIn": "تم حذف حسابك على Divine، لكن جلستك على هذا الجهاز لا تزال مفتوحة. يرجى المحاولة مجددًا.",
   "videoEditorLoopRepairSmoothed": "تم تنعيم التكرار",
   "videoEditorLoopRepairProgress": "جارٍ محاذاة الحلقة…",
   "videoEditorLoopRepairTrimmed": "تم تنعيم التكرار. أُزيلت {seconds} ث.",

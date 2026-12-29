@@ -7108,6 +7108,7 @@
   "listRecoveryReadOnly": "Beberapa perubahan tersimpan pada daftar video perlu dipulihkan. Kamu bisa melihat daftar video, tetapi pengeditan dijeda.",
   "listAddToLists": "Tambahkan ke daftar",
   "accountDeletionProcessingSignOutFailed": "Akunmu sedang dihapus, tapi kami belum bisa mengeluarkanmu. Coba lagi.",
+  "accountDeletionCompletedStillSignedIn": "Akun Divine-mu telah dihapus, tapi kamu masih login di perangkat ini. Coba lagi.",
   "videoEditorLoopRepairSmoothed": "Loop diperhalus",
   "videoEditorLoopRepairProgress": "Menyelaraskan loop…",
   "videoEditorLoopRepairTrimmed": "Loop diperhalus. {seconds} dtk dihapus.",

@@ -19248,6 +19248,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your account deletion is processing, but we couldn’t finish signing you out. Try again.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Your Divine account was deleted, but you\'re still signed in on this device. Try again.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Loop smoothed';
 
   @override

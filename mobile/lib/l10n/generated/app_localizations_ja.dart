@@ -18301,6 +18301,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'アカウントの削除は処理中ですが、ログアウトを完了できませんでした。もう一度お試しください。';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Divineアカウントは削除されましたが、このデバイスではまだログインしたままです。もう一度お試しください。';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'ループを滑らかにしました';
 
   @override

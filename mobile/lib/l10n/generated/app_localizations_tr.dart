@@ -19069,6 +19069,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Hesabının silinmesi işleniyor, ancak çıkışını tamamlayamadık. Tekrar dene.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Divine hesabın silindi ancak bu cihazda oturumun hâlâ açık. Tekrar dene.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Döngü yumuşatıldı';
 
   @override

@@ -19527,6 +19527,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Ștergerea contului tău este în curs, dar nu am putut finaliza deconectarea. Încearcă din nou.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Contul tău Divine a fost șters, dar sesiunea ta este încă activă pe acest dispozitiv. Încearcă din nou.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Buclă netezită';
 
   @override

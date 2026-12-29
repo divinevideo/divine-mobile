@@ -19256,6 +19256,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'حذف الحساب قيد المعالجة، لكن تعذّر إكمال تسجيل الخروج. يرجى المحاولة مجددًا.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'تم حذف حسابك على Divine، لكن جلستك على هذا الجهاز لا تزال مفتوحة. يرجى المحاولة مجددًا.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'تم تنعيم التكرار';
 
   @override

@@ -19035,6 +19035,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Akunmu sedang dihapus, tapi kami belum bisa mengeluarkanmu. Coba lagi.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Akun Divine-mu telah dihapus, tapi kamu masih login di perangkat ini. Coba lagi.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Loop diperhalus';
 
   @override

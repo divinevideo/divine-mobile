@@ -7108,6 +7108,7 @@
   "listRecoveryReadOnly": "Niektóre zapisane zmiany na listach filmów wymagają odzyskania. Możesz przeglądać listy filmów, ale edycja jest wstrzymana.",
   "listAddToLists": "Dodaj do list",
   "accountDeletionProcessingSignOutFailed": "Usuwanie twojego konta trwa, ale nie udało się dokończyć wylogowania. Spróbuj ponownie.",
+  "accountDeletionCompletedStillSignedIn": "Twoje konto Divine zostało usunięte, ale twoja sesja na tym urządzeniu jest nadal aktywna. Spróbuj ponownie.",
   "videoEditorLoopRepairSmoothed": "Pętla wygładzona",
   "videoEditorLoopRepairProgress": "Wyrównywanie pętli…",
   "videoEditorLoopRepairTrimmed": "Pętla wygładzona. Usunięto {seconds} s.",

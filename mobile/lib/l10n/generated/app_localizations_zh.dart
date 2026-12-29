@@ -18060,6 +18060,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '你的账号删除请求正在处理中，但我们未能完成退出登录。请重试。';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      '你的 Divine 账号已删除，但你在此设备上仍处于登录状态。请重试。';
+
+  @override
   String get videoEditorLoopRepairSmoothed => '循环已优化';
 
   @override

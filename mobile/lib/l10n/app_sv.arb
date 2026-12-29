@@ -7108,6 +7108,7 @@
   "listRecoveryReadOnly": "Vissa sparade ändringar i videolistor behöver återställas. Du kan visa videolistor, men redigeringen är pausad.",
   "listAddToLists": "Lägg till i listor",
   "accountDeletionProcessingSignOutFailed": "Ditt konto håller på att raderas, men vi kunde inte slutföra utloggningen. Försök igen.",
+  "accountDeletionCompletedStillSignedIn": "Ditt Divine-konto har tagits bort, men du är fortfarande inloggad på den här enheten. Försök igen.",
   "videoEditorLoopRepairSmoothed": "Loopen är mjukare",
   "videoEditorLoopRepairProgress": "Justerar din loop…",
   "videoEditorLoopRepairTrimmed": "Loopen är mjukare. Tog bort {seconds} s.",

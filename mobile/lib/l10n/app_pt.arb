@@ -7108,6 +7108,7 @@
   "listRecoveryReadOnly": "Algumas alterações salvas nas listas de vídeos precisam ser recuperadas. Você pode ver as listas de vídeos, mas a edição está pausada.",
   "listAddToLists": "Adicionar às listas",
   "accountDeletionProcessingSignOutFailed": "A exclusão da sua conta está em andamento, mas não conseguimos concluir a saída. Tente de novo.",
+  "accountDeletionCompletedStillSignedIn": "Sua conta Divine foi excluída, mas sua sessão ainda está aberta neste dispositivo. Tente de novo.",
   "videoEditorLoopRepairSmoothed": "Loop suavizado",
   "videoEditorLoopRepairProgress": "Alinhando seu loop…",
   "videoEditorLoopRepairTrimmed": "Loop suavizado. {seconds} s removidos.",
