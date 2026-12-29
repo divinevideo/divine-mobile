@@ -1928,6 +1928,25 @@ void main() {
         expect(h.liveReposts, equals([live.id]));
       });
 
+      test('sends one deletion for the queued event even when a relay '
+          'still serves it', () async {
+        final h = await _harness();
+        final old = await h.repostEvent();
+        h.relay
+          ..store.add(old)
+          ..hidesDeleted = false
+          ..replies[_Read.deletions] = _Reply.closed;
+
+        await h.repo.executeUnrepostAction(
+          _coord,
+          takenBackAt: _queueNow,
+          repostEventId: old.id,
+        );
+
+        expect(h.deletedIds, equals([old.id]));
+        expect(h.liveReposts, isEmpty);
+      });
+
       test('deletes the live repost whose record the offline unrepost already '
           'removed', () async {
         final h = await _harness();
