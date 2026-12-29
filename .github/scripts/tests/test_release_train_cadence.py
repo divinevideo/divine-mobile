@@ -528,3 +528,121 @@ class ReleaseCadenceTest(unittest.TestCase):
             [a["kind"] for a in plan_tick(s, state, levels)["actions"]],
             ["app-store"],
         )
+
+    def test_manual_partial_external_submission_does_not_self_block_remaining_groups(self):
+        s = self.public_snapshot()
+        manual_submitted = NOW - 20 * 60
+        s["ios"]["builds"] = [
+            build()
+            | {
+                "id": "1114",
+                "number": 1114,
+                "version": "1.0.51",
+                "public": False,
+                "public_complete": False,
+                "groups": ["245e738b-b2d3-478e-9786-98511d085990"],
+                "external": "WAITING_FOR_BETA_REVIEW",
+                "submitted_at": manual_submitted,
+            }
+        ]
+        s["ios"]["submissions"] = [manual_submitted]
+        state = {
+            "operations": {
+                "public-beta:ios:1103": operation("public-beta", NOW - 12 * HOUR)
+            }
+        }
+        plan = plan_tick(s, state, {"ios": "testflight", "android": "off"})
+        self.assertEqual(
+            [(a["kind"], a["build"]["number"]) for a in plan["actions"]],
+            [("attach-beta-groups", 1114)],
+        )
+        self.assertFalse(
+            any("wait twelve hours" in reason for reason in plan["reasons"])
+        )
+
+    def test_manual_partial_external_submission_still_obeys_prior_public_cadence(self):
+        manual_submitted = NOW - 20 * 60
+        for label, prior_submissions, prior_public_at in [
+            ("within 12h of prior public release", [manual_submitted], NOW - 6 * HOUR),
+            (
+                "two other submissions in rolling day",
+                [NOW - 15 * HOUR, NOW - 14 * HOUR, manual_submitted],
+                NOW - 14 * HOUR,
+            ),
+        ]:
+            with self.subTest(label=label):
+                s = self.public_snapshot()
+                s["ios"]["builds"] = [
+                    build()
+                    | {
+                        "id": "1114",
+                        "number": 1114,
+                        "version": "1.0.51",
+                        "public": False,
+                        "public_complete": False,
+                        "groups": ["245e738b-b2d3-478e-9786-98511d085990"],
+                        "external": "WAITING_FOR_BETA_REVIEW",
+                        "submitted_at": manual_submitted,
+                    }
+                ]
+                s["ios"]["submissions"] = prior_submissions
+                state = {
+                    "operations": {
+                        "public-beta:ios:1103": operation("public-beta", prior_public_at)
+                    }
+                }
+                plan = plan_tick(s, state, {"ios": "testflight", "android": "off"})
+                self.assertEqual(plan["actions"], [])
+                self.assertTrue(
+                    any(
+                        "1.0.51 (1114)" in reason and "partial external groups" in reason
+                        for reason in plan["reasons"]
+                    ),
+                    plan["reasons"],
+                )
+
+    def test_manual_partial_external_submission_consumes_one_public_slot_per_tick(self):
+        s = self.public_snapshot()
+        first_submitted = NOW - 30 * 60
+        second_submitted = NOW - 10 * 60
+        s["ios"]["builds"] = [
+            build()
+            | {
+                "id": "1114",
+                "number": 1114,
+                "version": "1.0.51",
+                "public": False,
+                "public_complete": False,
+                "groups": ["friends-of-rabble"],
+                "external": "WAITING_FOR_BETA_REVIEW",
+                "submitted_at": first_submitted,
+            },
+            build()
+            | {
+                "id": "1115",
+                "number": 1115,
+                "version": "1.0.51",
+                "public": False,
+                "public_complete": False,
+                "groups": ["friends-of-rabble"],
+                "external": "WAITING_FOR_BETA_REVIEW",
+                "submitted_at": second_submitted,
+            },
+        ]
+        s["ios"]["submissions"] = [first_submitted, second_submitted]
+        state = {
+            "operations": {
+                "public-beta:ios:1103": operation("public-beta", NOW - 13 * HOUR)
+            }
+        }
+        plan = plan_tick(s, state, {"ios": "testflight", "android": "off"})
+        # The other recent submission still blocks both from exceeding 12h spacing.
+        self.assertEqual(plan["actions"], [])
+        # When only one submission is recent and the older one is >12h ago, only one attaches.
+        s["ios"]["builds"][0]["submitted_at"] = NOW - 13 * HOUR
+        s["ios"]["submissions"] = [NOW - 13 * HOUR, second_submitted]
+        plan = plan_tick(s, state, {"ios": "testflight", "android": "off"})
+        self.assertEqual(
+            [(a["kind"], a["build"]["number"]) for a in plan["actions"]],
+            [("attach-beta-groups", 1115)],
+        )
