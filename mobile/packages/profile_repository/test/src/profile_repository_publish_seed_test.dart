@@ -435,6 +435,35 @@ void main() {
         expectNoPublish();
       });
 
+      test('names a relay that answered but withheld events', () async {
+        final cached = await cacheAndReadBack(relayKind0());
+        stubRelayRead(
+          () async => const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: [
+              'wss://answering.example',
+              'wss://withholding.example',
+            ],
+            incompleteRelays: ['wss://withholding.example'],
+          ),
+        );
+
+        await expectLater(
+          repository.saveProfileEvent(
+            displayName: 'After',
+            currentProfile: cached,
+          ),
+          throwsA(
+            isA<ProfileRelaysUnansweredException>().having(
+              (error) => error.relays,
+              'relays',
+              const UnansweredProfileRelays(['wss://withholding.example']),
+            ),
+          ),
+        );
+        expectNoPublish();
+      });
+
       test('names no relay when all answered but time ran out', () async {
         final cached = await cacheAndReadBack(relayKind0());
         stubRelayRead(
