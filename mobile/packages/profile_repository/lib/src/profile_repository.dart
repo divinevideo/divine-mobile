@@ -41,10 +41,10 @@ const _divineIdentityCacheTtl = Duration(hours: 24);
 // platform's TCP timeout (~20s on Android).
 const _nameServerHttpTimeout = Duration(seconds: 10);
 
-// Bounds the whole publish seed read, so nothing blocks Save indefinitely.
-// Covers the API's own 15 s, the 10 s a strict relay read takes to name a
-// silent relay, and [_indexerWaitTimeout]: cut off any sooner, the save could
-// not say which relay it waited for.
+// Bounds the API and relay read behind a publish seed. A signing request has no
+// such limit, see [_maxSaveQueueWait]. Covers the API's own 15 s, the 10 s a
+// strict relay read takes to name a silent relay, and [_indexerWaitTimeout]:
+// with less, a save behind a slow API could not say which relay it waited for.
 const _publishSeedReadTimeout = Duration(seconds: 30);
 
 // Bounds each check that confirms a legacy seed, so an unresponsive relay, API
@@ -75,7 +75,8 @@ class _ProfileRead {
   final UserProfile? profile;
   final bool conclusive;
 
-  /// Set when a raw read stopped because a relay it needs did not answer.
+  /// Set when a raw read stopped because a relay it needs did not answer, or
+  /// because time ran out after every one had.
   final CurrentVersionFailed? relayGap;
 
   /// This read's outcome with [profile], which came from another source and so
@@ -1114,7 +1115,9 @@ class ProfileRepository implements ProfileReader {
   /// 1. Funnelcake REST API (fast, broad coverage)
   /// 2. Connected relays and indexer relays —
   ///    both fired **in parallel**, first valid result returns immediately
-  ///    and slower sources may upgrade the cache if they are newer
+  ///    and slower sources may upgrade the cache if they are newer. With
+  ///    [requireRawKind0], every relay on the user's list has to answer
+  ///    instead, connected or not
   ///
   /// Skips all fetches if the pubkey is confirmed missing.
   /// Deduplicates concurrent calls for the same pubkey —
@@ -1621,9 +1624,9 @@ class ProfileRepository implements ProfileReader {
       return vanished;
     }
 
-    // Step 2: Fire connected relays and indexer relays concurrently.
-    // Return the first valid profile immediately, then let slower
-    // sources upgrade the cache if they have a newer kind 0 event.
+    // Step 2: Ask the user's relays and the indexer relays concurrently. A
+    // display read returns the first valid profile and lets slower sources
+    // upgrade the cache; a raw read waits for every relay it needs.
     final relayRead = await _fetchFromRelaysParallel(
       pubkey,
       requireRawKind0: requireRawKind0,
@@ -1796,8 +1799,8 @@ class ProfileRepository implements ProfileReader {
           indexerCompleted = true;
           legacySeedRead?.indexerProfile = profile;
           // Preserve cache upgrades when an indexer returns a newer copy
-          // after a conclusive connected read that found a profile. A
-          // conclusive connected miss remains authoritative for raw reads.
+          // after a conclusive relay read that found a profile. A
+          // conclusive miss there remains authoritative for raw reads.
           if (profile != null &&
               connectedReadCompleted &&
               connectedReadConclusive &&

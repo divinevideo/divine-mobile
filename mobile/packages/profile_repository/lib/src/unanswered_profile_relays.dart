@@ -6,7 +6,8 @@ import 'package:equatable/equatable.dart';
 /// The relays that did not answer in full when the current profile was read.
 ///
 /// One of them may hold a newer profile than the others, so nothing is
-/// published until each answers or is removed from the user's list.
+/// published until each answers or is removed from the user's list. Divine's
+/// own relay can be one of them without being on that list.
 class UnansweredProfileRelays extends Equatable {
   /// Creates a set of relays that did not answer.
   const UnansweredProfileRelays(this.urls, {this.includesDefaultRelay = false});
