@@ -27,6 +27,7 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
 import '../../../helpers/text_lines.dart';
+import '../../../helpers/video_editor_tool_icons.dart';
 
 class _MockLastEditorToolCubit extends MockCubit<VideoEditorTool>
     implements LastEditorToolCubit {}
@@ -110,6 +111,28 @@ void main() {
       expect(find.text(l10n.videoEditorStickers), findsOneWidget);
       // Set from the dock itself.
       expect(find.text(l10n.videoEditorMarkerLabel), findsNothing);
+    });
+
+    testWidgets('gives every tool an icon of its own', (tester) async {
+      await tester.pumpWidget(
+        _buildWidget(
+          lastToolCubit: lastToolCubit,
+          clipBloc: clipBloc,
+          timelineOverlayBloc: timelineOverlayBloc,
+          onAddAudioVisualizer: () {},
+          onOpenLayout: () {},
+        ),
+      );
+
+      final icons = [
+        for (final icon in tester.widgetList<DivineIcon>(
+          find.byType(DivineIcon, skipOffstage: false),
+        ))
+          icon.icon,
+      ];
+      expect(icons, hasLength(15));
+      expect(icons.toSet(), hasLength(icons.length));
+      expect(icons.toSet().intersection(iconsWithAnotherMeaning), isEmpty);
     });
 
     for (final locale in const [Locale('en'), Locale('de')]) {
@@ -248,7 +271,7 @@ void main() {
         final loopTile = find.ancestor(
           of: find.byWidgetPredicate(
             (widget) =>
-                widget is DivineIcon && widget.icon == DivineIconName.repeat,
+                widget is DivineIcon && widget.icon == DivineIconName.alignLoop,
           ),
           matching: find.byType(AspectRatio),
         );
@@ -754,6 +777,7 @@ VideoEditorScope _scope({
   VoidCallback? onOpenEffects,
   VoidCallback? onAddStickers,
   VoidCallback? onAddAudioVisualizer,
+  VoidCallback? onOpenLayout,
 }) => VideoEditorScope(
   editorKey: GlobalKey<ProImageEditorState>(),
   editorOverride: editor,
@@ -767,6 +791,7 @@ VideoEditorScope _scope({
   onOpenCaptions: onOpenCaptions ?? () {},
   onOpenEffects: onOpenEffects ?? () {},
   onAddAudioVisualizer: onAddAudioVisualizer,
+  onOpenLayout: onOpenLayout,
   originalClipAspectRatio: 9 / 16,
   bodySizeNotifier: ValueNotifier(const Size(400, 800)),
   zoomMatrixNotifier: ValueNotifier(Matrix4.identity()),
@@ -844,6 +869,7 @@ Widget _buildWidget({
   VoidCallback? onOpenEffects,
   VoidCallback? onAddStickers,
   VoidCallback? onAddAudioVisualizer,
+  VoidCallback? onOpenLayout,
   VoidCallback? onAlignLoop,
 }) => _app(
   child: MultiBlocProvider(
@@ -862,6 +888,7 @@ Widget _buildWidget({
         onOpenEffects: onOpenEffects,
         onAddStickers: onAddStickers,
         onAddAudioVisualizer: onAddAudioVisualizer,
+        onOpenLayout: onOpenLayout,
       ),
     ),
   ),
