@@ -4025,6 +4025,8 @@
   "privateVideoHiddenLinkWorks": "Video artık Divine'da gizli, ama dosyası doğrudan bağlantıyla hâlâ açılıyor.",
   "privateVideoFileOpenTitle": "Video dosyası hâlâ açık",
   "privateVideoFileOpenMessage": "Gönderi gizli, ama dosya doğrudan bağlantıyla hâlâ oynatılabiliyor.",
+  "privateVideoNotFullyHiddenTitle": "Bu video tamamen gizlenmemiş olabilir",
+  "privateVideoNotFullyHiddenMessage": "Başkaları onu hâlâ görebilir veya dosyasını doğrudan bağlantıyla açabilir.",
   "privateVideoChangeFailed": "Bu videoyu kimin görebileceği değiştirilemedi. Tekrar dene.",
   "privateVideoLimitReached": "Gizli video sınırına ulaştın. Önce birini herkese açık yap.",
   "privateVideoNotOnDivine": "Bu video Divine'da yok, o yüzden gizlenemiyor.",

@@ -15071,6 +15071,14 @@ class AppLocalizationsId extends AppLocalizations {
       'Postingan disembunyikan, tapi filenya masih bisa diputar lewat tautan langsung.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Video ini mungkin belum sepenuhnya tersembunyi';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Orang lain mungkin masih bisa melihatnya, atau membuka filenya lewat tautan langsung.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Gagal mengubah siapa yang bisa melihat video ini. Coba lagi.';
 

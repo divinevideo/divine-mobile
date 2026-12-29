@@ -6702,6 +6702,8 @@
   "privateVideoHiddenLinkWorks": "Video kini tersembunyi di Divine, tetapi failnya masih boleh dibuka melalui pautan terus.",
   "privateVideoFileOpenTitle": "Fail video masih terbuka",
   "privateVideoFileOpenMessage": "Siaran tersembunyi, tetapi failnya masih boleh dimainkan melalui pautan terus.",
+  "privateVideoNotFullyHiddenTitle": "Video ini mungkin belum tersembunyi sepenuhnya",
+  "privateVideoNotFullyHiddenMessage": "Orang lain mungkin masih boleh melihatnya, atau membuka failnya melalui pautan terus.",
   "privateVideoChangeFailed": "Tidak dapat menukar siapa yang boleh melihat video ini. Cuba lagi.",
   "privateVideoLimitReached": "Anda sudah mencapai had video peribadi. Jadikan satu awam dahulu.",
   "privateVideoNotOnDivine": "Divine tidak mempunyai video ini, jadi ia tidak boleh disembunyikan.",

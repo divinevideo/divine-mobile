@@ -32,9 +32,14 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
   final VideoEventService Function() _videoEventService;
   final String _dTag;
 
-  /// Looks the video up, unless it is already there.
+  /// Looks the video up, unless it is already there, and closes files that an
+  /// interrupted change left open.
   Future<void> load() async {
-    if (state.entry != null) return;
+    if (state.entry == null) await _find();
+    await _closeFilesLeftOpen();
+  }
+
+  Future<void> _find() async {
     emit(const PrivateVideoState());
     try {
       final entry = await _repository.find(_dTag);
@@ -52,6 +57,38 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
         const PrivateVideoState(status: PrivateVideoStatus.loadFailure),
       );
     }
+  }
+
+  Future<void> _closeFilesLeftOpen() async {
+    final entry = state.entry;
+    if (entry == null || state.status != PrivateVideoStatus.ready) return;
+    if (!await _repository.hasOpenFiles(entry.video)) return;
+    final PrivateVideo? current;
+    try {
+      // The video may have been made public on another device since the list
+      // was read, and its files must stay open then.
+      current = await _repository.find(_dTag);
+    } on PrivateVideoException catch (error, stackTrace) {
+      addError(error, stackTrace);
+      return;
+    }
+    if (isClosed ||
+        current == null ||
+        state.status != PrivateVideoStatus.ready) {
+      return;
+    }
+    emit(
+      PrivateVideoState(status: PrivateVideoStatus.lockingFiles, entry: entry),
+    );
+    final access = await _repository.hideFiles(current.video);
+    emitIfOpen(
+      PrivateVideoState(
+        status: access == HiddenFilesAccess.notSwitched
+            ? PrivateVideoStatus.notFullyHidden
+            : PrivateVideoStatus.ready,
+        entry: entry,
+      ),
+    );
   }
 
   /// Shows the video to everyone again.
@@ -76,8 +113,8 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
       addError(error, stackTrace);
       emitIfOpen(
         PrivateVideoState(
-          status: error.failure == PrivateVideoFailure.filesLeftOpen
-              ? PrivateVideoStatus.filesLeftOpen
+          status: error.failure == PrivateVideoFailure.notFullyHidden
+              ? PrivateVideoStatus.notFullyHidden
               : PrivateVideoStatus.publishFailure,
           entry: entry,
         ),
@@ -85,8 +122,8 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
     }
   }
 
-  /// Tries again to hide the post and lock its files after a failed publish
-  /// may have left them open.
+  /// Tries again to hide the post and its files after a change that may have
+  /// left them open to others.
   Future<void> lockFiles() async {
     final entry = state.entry;
     if (entry == null ||
@@ -104,7 +141,7 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
       emitIfOpen(
         PrivateVideoState(
           status: access == HiddenFilesAccess.notSwitched
-              ? PrivateVideoStatus.filesLeftOpen
+              ? PrivateVideoStatus.notFullyHidden
               : PrivateVideoStatus.ready,
           entry: entry,
         ),
@@ -113,7 +150,7 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
       addError(error, stackTrace);
       emitIfOpen(
         PrivateVideoState(
-          status: PrivateVideoStatus.filesLeftOpen,
+          status: PrivateVideoStatus.notFullyHidden,
           entry: entry,
         ),
       );

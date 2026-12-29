@@ -6702,6 +6702,8 @@
   "privateVideoHiddenLinkWorks": "Video đã được ẩn trên Divine, nhưng tệp vẫn mở được bằng liên kết trực tiếp.",
   "privateVideoFileOpenTitle": "Tệp video vẫn còn mở",
   "privateVideoFileOpenMessage": "Bài đăng đã được ẩn, nhưng tệp vẫn phát được bằng liên kết trực tiếp.",
+  "privateVideoNotFullyHiddenTitle": "Video này có thể chưa được ẩn hoàn toàn",
+  "privateVideoNotFullyHiddenMessage": "Người khác có thể vẫn xem được, hoặc mở tệp bằng liên kết trực tiếp.",
   "privateVideoChangeFailed": "Không đổi được người có thể xem video này. Hãy thử lại.",
   "privateVideoLimitReached": "Bạn đã đạt giới hạn video riêng tư. Hãy công khai bớt một video trước.",
   "privateVideoNotOnDivine": "Divine không có video này nên không thể ẩn.",

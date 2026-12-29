@@ -4138,6 +4138,8 @@
   "privateVideoHiddenLinkWorks": "Il video ora è nascosto su Divine, ma il file si apre ancora con il link diretto.",
   "privateVideoFileOpenTitle": "Il file del video è ancora aperto",
   "privateVideoFileOpenMessage": "Il post è nascosto, ma il file si può ancora riprodurre con il link diretto.",
+  "privateVideoNotFullyHiddenTitle": "Questo video potrebbe non essere del tutto nascosto",
+  "privateVideoNotFullyHiddenMessage": "Altre persone potrebbero ancora vederlo o aprire il file con il link diretto.",
   "privateVideoChangeFailed": "Impossibile cambiare chi può vedere questo video. Riprova.",
   "privateVideoLimitReached": "Hai raggiunto il limite di video privati. Prima rendine pubblico uno.",
   "privateVideoNotOnDivine": "Divine non ha questo video, quindi non si può nascondere.",

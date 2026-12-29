@@ -15184,6 +15184,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Inlägget är dolt, men filen går fortfarande att spela med direktlänken.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Den här videon är kanske inte helt dold';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Andra kan kanske fortfarande se den, eller öppna filen med direktlänken.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Det gick inte att ändra vem som kan se videon. Försök igen.';
 

@@ -67,8 +67,31 @@ class PrivateVideoPage extends ConsumerWidget {
           ),
         ),
       ],
-      child: PrivateVideoView(onDeleted: repository.notifyDeleted),
+      child: _LoadOnSignerChange(
+        child: PrivateVideoView(onDeleted: repository.notifyDeleted),
+      ),
     );
+  }
+}
+
+/// A remote signer can come online after the page was opened from a link, and
+/// the video could not be read until then.
+class _LoadOnSignerChange extends ConsumerWidget {
+  const _LoadOnSignerChange({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(currentAuthRpcCapabilityProvider, (_, _) {
+      runDetached(
+        context.read<PrivateVideoCubit>().load(),
+        'load private video after a signer change',
+        logName: 'PrivateVideoPage',
+        category: LogCategory.video,
+      );
+    });
+    return child;
   }
 }
 
@@ -112,6 +135,8 @@ class PrivateVideoView extends StatelessWidget {
                   isPublishing: state.status == PrivateVideoStatus.publishing,
                   isLockingFiles:
                       state.status == PrivateVideoStatus.lockingFiles,
+                  isFullyHidden:
+                      state.status != PrivateVideoStatus.notFullyHidden,
                   onDeleted: onDeleted,
                 );
               }
@@ -142,7 +167,7 @@ class PrivateVideoView extends StatelessWidget {
           error: true,
         ),
       );
-    } else if (state.status == PrivateVideoStatus.filesLeftOpen) {
+    } else if (state.status == PrivateVideoStatus.notFullyHidden) {
       runDetached(
         _offerLockFilesRetry(context),
         'offer to lock the video file again',
@@ -165,8 +190,8 @@ class PrivateVideoView extends StatelessWidget {
     final retry = await VineBottomSheetPrompt.show<bool>(
       context: context,
       sticker: DivineStickerName.alert,
-      title: l10n.privateVideoFileOpenTitle,
-      subtitle: l10n.privateVideoFileOpenMessage,
+      title: l10n.privateVideoNotFullyHiddenTitle,
+      subtitle: l10n.privateVideoNotFullyHiddenMessage,
       primaryButtonText: l10n.commonRetry,
       onPrimaryPressed: () => navigator.pop(true),
       secondaryButtonText: l10n.commonNotNow,
@@ -222,12 +247,14 @@ class _Content extends StatelessWidget {
     required this.entry,
     required this.isPublishing,
     required this.isLockingFiles,
+    required this.isFullyHidden,
     required this.onDeleted,
   });
 
   final PrivateVideo entry;
   final bool isPublishing;
   final bool isLockingFiles;
+  final bool isFullyHidden;
   final VoidCallback onDeleted;
 
   @override
@@ -240,11 +267,19 @@ class _Content extends StatelessWidget {
         crossAxisAlignment: .stretch,
         spacing: 12,
         children: [
-          DivineInfoCard(
-            message: l10n.privateVideoNotice,
-            icon: DivineIconName.lockSimple,
-            compact: true,
-          ),
+          if (isFullyHidden)
+            DivineInfoCard(
+              message: l10n.privateVideoNotice,
+              icon: DivineIconName.lockSimple,
+              compact: true,
+            )
+          else
+            DivineInfoCard(
+              message: l10n.privateVideoNotFullyHiddenMessage,
+              icon: DivineIconName.warning,
+              tone: DivineInfoCardTone.warning,
+              compact: true,
+            ),
           Expanded(child: OwnerMediaPlayer(video: entry.video)),
           if (title.isNotEmpty)
             Text(

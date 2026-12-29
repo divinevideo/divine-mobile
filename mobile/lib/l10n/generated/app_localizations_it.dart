@@ -15350,6 +15350,14 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il post è nascosto, ma il file si può ancora riprodurre con il link diretto.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Questo video potrebbe non essere del tutto nascosto';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Altre persone potrebbero ancora vederlo o aprire il file con il link diretto.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Impossibile cambiare chi può vedere questo video. Riprova.';
 

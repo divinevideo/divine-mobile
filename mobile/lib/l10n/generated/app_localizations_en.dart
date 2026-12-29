@@ -15252,6 +15252,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'The post is hidden, but anyone with the direct link can still play the file.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'This video may not be fully hidden';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Others may still be able to see it, or open its file with the direct link.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Couldn’t change who can see this video. Try again.';
 

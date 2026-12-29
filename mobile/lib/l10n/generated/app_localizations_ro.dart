@@ -15450,6 +15450,14 @@ class AppLocalizationsRo extends AppLocalizations {
       'Postarea e ascunsă, dar fișierul poate fi redat în continuare cu linkul direct.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'E posibil ca acest videoclip să nu fie ascuns complet';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Alții l-ar putea vedea în continuare sau ar putea deschide fișierul cu linkul direct.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Nu am putut schimba cine vede acest videoclip. Încearcă din nou.';
 

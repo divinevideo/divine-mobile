@@ -38,6 +38,9 @@ void main() {
     setUp(() {
       repository = _MockRepository();
       videoEventService = _MockVideoEventService();
+      when(
+        () => repository.hasOpenFiles(entry.video),
+      ).thenAnswer((_) async => false);
     });
 
     group('load', () {
@@ -84,6 +87,60 @@ void main() {
         expect: () => const <PrivateVideoState>[],
         verify: (_) => verifyNever(() => repository.find(any())),
       );
+
+      void leaveFilesOpen(HiddenFilesAccess afterHiding) {
+        when(
+          () => repository.hasOpenFiles(entry.video),
+        ).thenAnswer((_) async => true);
+        when(() => repository.find('clip')).thenAnswer((_) async => entry);
+        when(
+          () => repository.hideFiles(entry.video),
+        ).thenAnswer((_) async => afterHiding);
+      }
+
+      for (final (access, status) in [
+        (HiddenFilesAccess.ownerOnly, PrivateVideoStatus.ready),
+        (HiddenFilesAccess.linkStillWorks, PrivateVideoStatus.ready),
+        (HiddenFilesAccess.notSwitched, PrivateVideoStatus.notFullyHidden),
+      ]) {
+        blocTest<PrivateVideoCubit, PrivateVideoState>(
+          'closes files an interrupted change left open, then ${status.name} '
+          'after ${access.name}',
+          setUp: () => leaveFilesOpen(access),
+          build: () => build(prefetched: entry),
+          act: (cubit) => cubit.load(),
+          expect: () => [
+            PrivateVideoState(
+              status: PrivateVideoStatus.lockingFiles,
+              entry: entry,
+            ),
+            PrivateVideoState(status: status, entry: entry),
+          ],
+        );
+      }
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'leaves the files of a video that was made public elsewhere',
+        setUp: () {
+          leaveFilesOpen(HiddenFilesAccess.ownerOnly);
+          when(() => repository.find('clip')).thenAnswer((_) async => null);
+        },
+        build: () => build(prefetched: entry),
+        act: (cubit) => cubit.load(),
+        expect: () => const <PrivateVideoState>[],
+        verify: (_) => verifyNever(() => repository.hideFiles(entry.video)),
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'closes no file while the video is being made public',
+        setUp: () {
+          leaveFilesOpen(HiddenFilesAccess.ownerOnly);
+          when(() => repository.show(entry.video)).thenAnswer((_) async {});
+        },
+        build: () => build(prefetched: entry),
+        act: (cubit) => Future.wait([cubit.load(), cubit.makePublic()]),
+        verify: (_) => verifyNever(() => repository.hideFiles(entry.video)),
+      );
     });
 
     group('makePublic', () {
@@ -125,16 +182,16 @@ void main() {
       );
 
       blocTest<PrivateVideoCubit, PrivateVideoState>(
-        'reports filesLeftOpen when rollback could not close the files',
+        'reports notFullyHidden when rollback could not close the files',
         setUp: () => when(() => repository.show(entry.video)).thenThrow(
-          const PrivateVideoException(PrivateVideoFailure.filesLeftOpen),
+          const PrivateVideoException(PrivateVideoFailure.notFullyHidden),
         ),
         build: () => build(prefetched: entry),
         act: (cubit) => cubit.makePublic(),
         skip: 1,
         expect: () => [
           PrivateVideoState(
-            status: PrivateVideoStatus.filesLeftOpen,
+            status: PrivateVideoStatus.notFullyHidden,
             entry: entry,
           ),
         ],
@@ -160,7 +217,7 @@ void main() {
       );
 
       blocTest<PrivateVideoCubit, PrivateVideoState>(
-        'stays in filesLeftOpen when locking fails again',
+        'stays in notFullyHidden when locking fails again',
         setUp: () => when(
           () => repository.hide(entry.video),
         ).thenAnswer((_) async => HiddenFilesAccess.notSwitched),
@@ -172,14 +229,14 @@ void main() {
             entry: entry,
           ),
           PrivateVideoState(
-            status: PrivateVideoStatus.filesLeftOpen,
+            status: PrivateVideoStatus.notFullyHidden,
             entry: entry,
           ),
         ],
       );
 
       blocTest<PrivateVideoCubit, PrivateVideoState>(
-        'stays in filesLeftOpen when re-hiding the post fails',
+        'stays in notFullyHidden when re-hiding the post fails',
         setUp: () =>
             when(() => repository.hide(entry.video)).thenThrow(unavailable),
         build: () => build(prefetched: entry),
@@ -190,7 +247,7 @@ void main() {
             entry: entry,
           ),
           PrivateVideoState(
-            status: PrivateVideoStatus.filesLeftOpen,
+            status: PrivateVideoStatus.notFullyHidden,
             entry: entry,
           ),
         ],

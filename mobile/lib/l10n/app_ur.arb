@@ -6702,6 +6702,8 @@
   "privateVideoHiddenLinkWorks": "ویڈیو اب Divine پر چھپی ہوئی ہے، لیکن براہ راست لنک سے اس کی فائل اب بھی کھلتی ہے۔",
   "privateVideoFileOpenTitle": "ویڈیو فائل اب بھی کھلی ہے",
   "privateVideoFileOpenMessage": "پوسٹ چھپ گئی ہے، لیکن براہ راست لنک سے فائل اب بھی چل سکتی ہے۔",
+  "privateVideoNotFullyHiddenTitle": "ہو سکتا ہے یہ ویڈیو پوری طرح چھپی ہوئی نہ ہو",
+  "privateVideoNotFullyHiddenMessage": "ہو سکتا ہے دوسرے اسے اب بھی دیکھ سکیں یا براہ راست لنک سے اس کی فائل کھول سکیں۔",
   "privateVideoChangeFailed": "یہ تبدیل نہیں ہو سکا کہ یہ ویڈیو کون دیکھ سکتا ہے۔ دوبارہ کوشش کریں۔",
   "privateVideoLimitReached": "آپ نجی ویڈیوز کی حد تک پہنچ گئے ہیں۔ پہلے کسی ایک کو عوامی بنائیں۔",
   "privateVideoNotOnDivine": "یہ ویڈیو Divine پر نہیں ہے، اس لیے چھپائی نہیں جا سکتی۔",

@@ -3781,7 +3781,9 @@ class BlossomUploadService {
         final statusCode = response.statusCode;
         final result = switch (statusCode) {
           200 => BlobVisibilityResult.changed,
-          409 => BlobVisibilityResult.shared,
+          // 403: another account, which can be the person's own second one,
+          // uploaded the same file first and owns it on the server.
+          403 || 409 => BlobVisibilityResult.shared,
           404 => BlobVisibilityResult.notFound,
           503 => BlobVisibilityResult.pendingPurge,
           final int code when code >= 500 => BlobVisibilityResult.pendingPurge,
@@ -3826,6 +3828,31 @@ class BlossomUploadService {
         category: LogCategory.video,
       );
       return BlobVisibilityResult.failed;
+    }
+  }
+
+  /// Whether anyone can fetch the file [sha256] from Divine's media server.
+  ///
+  /// Asks without a signature, so a file that only its owner may fetch reads
+  /// as closed. So does one the server did not answer for.
+  Future<bool> isBlobPublic(String sha256) async {
+    try {
+      final response = await dio.head<dynamic>(
+        '$_defaultServerUrl/$sha256',
+        options: Options(
+          sendTimeout: _visibilityTimeout,
+          receiveTimeout: _visibilityTimeout,
+          validateStatus: (_) => true,
+        ),
+      );
+      return response.statusCode == 200;
+    } on DioException catch (e) {
+      Log.warning(
+        'Could not check who can fetch $sha256: $e',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+      return false;
     }
   }
 

@@ -4138,6 +4138,8 @@
   "privateVideoHiddenLinkWorks": "De video is nu verborgen op Divine, maar het bestand gaat nog open via de directe link.",
   "privateVideoFileOpenTitle": "Het videobestand is nog open",
   "privateVideoFileOpenMessage": "Het bericht is verborgen, maar het bestand is nog af te spelen via de directe link.",
+  "privateVideoNotFullyHiddenTitle": "Deze video is misschien niet helemaal verborgen",
+  "privateVideoNotFullyHiddenMessage": "Anderen kunnen hem misschien nog zien, of het bestand openen via de directe link.",
   "privateVideoChangeFailed": "Wijzigen wie deze video kan zien is niet gelukt. Probeer het opnieuw.",
   "privateVideoLimitReached": "Je hebt de limiet voor privévideo's bereikt. Maak er eerst een openbaar.",
   "privateVideoNotOnDivine": "Divine heeft deze video niet, dus hij kan niet worden verborgen.",

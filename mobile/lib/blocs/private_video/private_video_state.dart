@@ -14,10 +14,10 @@ enum PrivateVideoStatus {
   /// The video could not be made public and is still hidden.
   publishFailure,
 
-  /// Making the video public failed and at least one file may still be open.
-  filesLeftOpen,
+  /// Others may still see the post or open one of its files.
+  notFullyHidden,
 
-  /// Re-locking the video's files after a failed publish attempt.
+  /// Hiding whatever others may still see or open.
   lockingFiles,
 
   /// Everyone can see the video again.

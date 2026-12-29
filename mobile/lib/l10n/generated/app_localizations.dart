@@ -25858,6 +25858,18 @@ abstract class AppLocalizations {
   /// **'The post is hidden, but anyone with the direct link can still play the file.'**
   String get privateVideoFileOpenMessage;
 
+  /// Title shown when a change of a private video stopped halfway, so others may see its post or open its media file.
+  ///
+  /// In en, this message translates to:
+  /// **'This video may not be fully hidden'**
+  String get privateVideoNotFullyHiddenTitle;
+
+  /// Explains what others may still be able to do with the private video. Shown with a Retry button, and as a note on the page of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Others may still be able to see it, or open its file with the direct link.'**
+  String get privateVideoNotFullyHiddenMessage;
+
   /// Error when a video could not be hidden or made public.
   ///
   /// In en, this message translates to:

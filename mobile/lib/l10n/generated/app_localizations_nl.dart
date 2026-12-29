@@ -15234,6 +15234,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Het bericht is verborgen, maar het bestand is nog af te spelen via de directe link.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Deze video is misschien niet helemaal verborgen';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Anderen kunnen hem misschien nog zien, of het bestand openen via de directe link.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Wijzigen wie deze video kan zien is niet gelukt. Probeer het opnieuw.';
 

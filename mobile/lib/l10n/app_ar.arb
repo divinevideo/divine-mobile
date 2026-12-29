@@ -4018,6 +4018,8 @@
   "privateVideoHiddenLinkWorks": "الفيديو مخفي الآن على Divine، لكن فتح ملفه ما زال ممكنًا بالرابط المباشر.",
   "privateVideoFileOpenTitle": "ملف الفيديو ما زال متاحًا",
   "privateVideoFileOpenMessage": "المنشور مخفي، لكن تشغيل الملف ما زال ممكنًا بالرابط المباشر.",
+  "privateVideoNotFullyHiddenTitle": "قد لا يكون هذا الفيديو مخفيًا بالكامل",
+  "privateVideoNotFullyHiddenMessage": "قد يظل بإمكان الآخرين مشاهدته أو فتح ملفه بالرابط المباشر.",
   "privateVideoChangeFailed": "تعذّر تغيير من يمكنه رؤية هذا الفيديو. تُرجى إعادة المحاولة.",
   "privateVideoLimitReached": "تم بلوغ الحد الأقصى للفيديوهات الخاصة. يلزم أولًا جعل أحدها عامًا.",
   "privateVideoNotOnDivine": "هذا الفيديو غير موجود على Divine، لذا لا يمكن إخفاؤه.",

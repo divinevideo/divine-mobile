@@ -866,6 +866,19 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     final privateVideosRepository = widget.isOwnProfile
         ? ref.watch(privateVideosRepositoryProvider)
         : null;
+    if (privateVideosRepository != null) {
+      // A remote signer can come online after the list could not be signed for.
+      ref.listen(currentAuthRpcCapabilityProvider, (_, _) {
+        final cubit = _privateVideosCubit;
+        if (cubit == null || !_syncedKinds.contains(ProfileTabKind.videos)) {
+          return;
+        }
+        _runDetached(
+          cubit.load(allowUserInteraction: false),
+          'load private videos after a signer change',
+        );
+      });
+    }
     final contentBlocklistRepository = ref.watch(
       contentBlocklistRepositoryProvider,
     );

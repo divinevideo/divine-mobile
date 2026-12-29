@@ -15324,6 +15324,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'La publicación está oculta, pero el archivo todavía se puede ver con el enlace directo.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Puede que este video no esté oculto del todo';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Es posible que otras personas todavía lo vean o abran el archivo con el enlace directo.';
+
+  @override
   String get privateVideoChangeFailed =>
       'No se pudo cambiar quién puede ver este video. Probá de nuevo.';
 

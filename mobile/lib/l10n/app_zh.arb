@@ -6702,6 +6702,8 @@
   "privateVideoHiddenLinkWorks": "视频已在 Divine 上隐藏，但通过直接链接仍可打开文件。",
   "privateVideoFileOpenTitle": "视频文件仍可访问",
   "privateVideoFileOpenMessage": "帖子已隐藏，但通过直接链接仍可播放文件。",
+  "privateVideoNotFullyHiddenTitle": "此视频可能尚未完全隐藏",
+  "privateVideoNotFullyHiddenMessage": "其他人可能仍能看到它，或通过直接链接打开文件。",
   "privateVideoChangeFailed": "无法更改谁可以看到此视频，请重试。",
   "privateVideoLimitReached": "私密视频已达上限，请先公开其中一个。",
   "privateVideoNotOnDivine": "Divine 上没有此视频，因此无法隐藏。",

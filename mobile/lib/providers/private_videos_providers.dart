@@ -12,7 +12,9 @@ import 'package:openvine/repositories/private_videos_repository.dart';
 
 /// The signed-in account's hidden videos, or null when it has no such list.
 ///
-/// Rebuilt on an account switch, so one account never reads another's.
+/// Rebuilt on an account switch, so one account never reads another's. Not on
+/// a signer change: that can come in the middle of a switch, whose result
+/// would be lost. Screens that read the list listen for it and read again.
 final privateVideosRepositoryProvider = Provider<PrivateVideosRepository?>((
   ref,
 ) {
@@ -23,10 +25,6 @@ final privateVideosRepositoryProvider = Provider<PrivateVideosRepository?>((
     nostrSessionProvider.select((session) => session.signedInPubkey),
   );
   if (ownerPubkey == null || ownerPubkey.isEmpty) return null;
-  // A remote signer can come online after the account is known; reading again
-  // then replaces a list that could not be signed for.
-  ref.watch(currentAuthRpcCapabilityProvider);
-
   final repository = PrivateVideosRepository(
     apiClient: ref.watch(funnelcakeApiClientProvider),
     mediaService: ref.watch(blossomUploadServiceProvider),

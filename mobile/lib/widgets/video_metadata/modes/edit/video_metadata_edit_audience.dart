@@ -231,7 +231,7 @@ class VideoMetadataEditAudienceView extends StatelessWidget {
         switch (failure) {
           PrivateVideoFailure.limitReached => l10n.privateVideoLimitReached,
           PrivateVideoFailure.notFound => l10n.privateVideoNotOnDivine,
-          PrivateVideoFailure.filesLeftOpen ||
+          PrivateVideoFailure.notFullyHidden ||
           PrivateVideoFailure.unavailable ||
           null => l10n.privateVideoChangeFailed,
         },

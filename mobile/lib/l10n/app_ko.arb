@@ -3578,6 +3578,8 @@
   "privateVideoHiddenLinkWorks": "영상은 Divine에서 숨겨졌지만, 직접 링크가 있으면 파일은 아직 열려요.",
   "privateVideoFileOpenTitle": "영상 파일이 아직 열려 있어요",
   "privateVideoFileOpenMessage": "게시물은 숨겨졌지만, 직접 링크가 있으면 파일은 아직 재생돼요.",
+  "privateVideoNotFullyHiddenTitle": "이 영상이 완전히 숨겨지지 않았을 수 있어요",
+  "privateVideoNotFullyHiddenMessage": "다른 사람이 아직 영상을 보거나 직접 링크로 파일을 열 수 있을지도 몰라요.",
   "privateVideoChangeFailed": "이 영상을 볼 수 있는 사람을 바꾸지 못했어요. 다시 시도해 주세요.",
   "privateVideoLimitReached": "비공개 영상 한도에 도달했어요. 먼저 하나를 공개해 주세요.",
   "privateVideoNotOnDivine": "Divine에 없는 영상이라 숨길 수 없어요.",

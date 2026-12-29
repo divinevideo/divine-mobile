@@ -21,15 +21,16 @@ enum PrivateVideoFailure {
   /// Divine does not have this video.
   notFound,
 
-  /// Making the video public failed after at least one file was opened and
-  /// closing that file again could not be confirmed.
-  filesLeftOpen,
+  /// Making the video public stopped halfway, and hiding it again could not be
+  /// confirmed: others may see the post or open one of its files.
+  notFullyHidden,
 
   /// No answer, no signature, or a server error. Trying again is safe.
   unavailable,
 }
 
-/// Thrown by [PrivateVideosRepository] when nothing was changed or read.
+/// Thrown by [PrivateVideosRepository] when a video could not be read or
+/// switched. After a lost answer the server may still have made the change.
 class PrivateVideoException implements Exception {
   const PrivateVideoException(this.failure);
 
@@ -140,13 +141,22 @@ class PrivateVideosRepository {
   /// post switch, for retrying after the post is already hidden.
   Future<HiddenFilesAccess> hideFiles(VideoEvent video) => _hideFiles(video);
 
+  /// Whether others can still open one of [video]'s files on Divine's media
+  /// server. Needs no signature.
+  Future<bool> hasOpenFiles(VideoEvent video) async {
+    for (final sha256 in _filesOf(video).hashes) {
+      if (await _mediaService.isBlobPublic(sha256)) return true;
+    }
+    return false;
+  }
+
   /// Shows [video] to everyone again, its files first.
   ///
   /// If opening a later file fails before the post is switched, closes any
   /// files that may have been opened. If showing the post fails ambiguously,
   /// re-hides the post first so we never lock files behind a public post; only
   /// once the post is confirmed hidden again are opened files closed. Throws
-  /// [PrivateVideoFailure.filesLeftOpen] when closing them cannot be confirmed,
+  /// [PrivateVideoFailure.notFullyHidden] when closing them cannot be confirmed,
   /// otherwise throws the underlying [PrivateVideoException].
   Future<void> show(VideoEvent video) async {
     final toRollback = <String>[];
@@ -178,11 +188,13 @@ class PrivateVideosRepository {
           await _switchPost(video, isPrivate: true);
         } on PrivateVideoException {
           // Could not confirm the post is hidden again; leave the files open
-          // so nobody sees a public post that does not play, and warn when
-          // files were opened so the owner can retry hiding post + files.
-          if (toRollback.isNotEmpty) {
+          // so nobody sees a public post that does not play, and warn so the
+          // owner can retry hiding post + files. Only a refusal proves that
+          // the post never became public.
+          if (toRollback.isNotEmpty ||
+              original.failure == PrivateVideoFailure.unavailable) {
             throw const PrivateVideoException(
-              PrivateVideoFailure.filesLeftOpen,
+              PrivateVideoFailure.notFullyHidden,
             );
           }
           throw original;
@@ -201,7 +213,7 @@ class PrivateVideosRepository {
           }
         }
         if (!allClosed) {
-          throw const PrivateVideoException(PrivateVideoFailure.filesLeftOpen);
+          throw const PrivateVideoException(PrivateVideoFailure.notFullyHidden);
         }
       }
       rethrow;

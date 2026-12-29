@@ -14499,6 +14499,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '投稿は非表示になりましたが、直接リンクを知っている人はまだファイルを再生できます。';
 
   @override
+  String get privateVideoNotFullyHiddenTitle => 'この動画は完全に非表示になっていない可能性があります';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'ほかの人がまだ見られるか、直接リンクでファイルを開ける可能性があります。';
+
+  @override
   String get privateVideoChangeFailed => '動画の公開範囲を変更できませんでした。もう一度お試しください。';
 
   @override

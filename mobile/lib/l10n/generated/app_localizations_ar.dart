@@ -15195,6 +15195,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'المنشور مخفي، لكن تشغيل الملف ما زال ممكنًا بالرابط المباشر.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'قد لا يكون هذا الفيديو مخفيًا بالكامل';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'قد يظل بإمكان الآخرين مشاهدته أو فتح ملفه بالرابط المباشر.';
+
+  @override
   String get privateVideoChangeFailed =>
       'تعذّر تغيير من يمكنه رؤية هذا الفيديو. تُرجى إعادة المحاولة.';
 

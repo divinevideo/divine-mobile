@@ -15173,6 +15173,14 @@ class AppLocalizationsMs extends AppLocalizations {
       'Siaran tersembunyi, tetapi failnya masih boleh dimainkan melalui pautan terus.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Video ini mungkin belum tersembunyi sepenuhnya';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Orang lain mungkin masih boleh melihatnya, atau membuka failnya melalui pautan terus.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Tidak dapat menukar siapa yang boleh melihat video ini. Cuba lagi.';
 

@@ -2329,6 +2329,58 @@ void main() {
       });
     });
 
+    group('isBlobPublic', () {
+      final hash = 'ab' * 32;
+      late _MockDio mockDio;
+
+      Future<bool> ask() => BlossomUploadService(
+        authProvider: mockAuthProvider,
+        dio: mockDio,
+      ).isBlobPublic(hash);
+
+      setUp(() => mockDio = _MockDio());
+
+      for (final (statusCode, isPublic) in [
+        (200, true),
+        (401, false),
+        (404, false),
+        (503, false),
+      ]) {
+        test('reads $statusCode as $isPublic without signing', () async {
+          when(
+            () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
+          ).thenAnswer(
+            (_) async => Response<dynamic>(
+              requestOptions: RequestOptions(path: '/$hash'),
+              statusCode: statusCode,
+            ),
+          );
+
+          expect(await ask(), equals(isPublic));
+          final sent = verify(
+            () => mockDio.head<dynamic>(
+              captureAny(),
+              options: captureAny(named: 'options'),
+            ),
+          ).captured;
+          expect(sent[0], endsWith('/$hash'));
+          final options = sent[1] as Options;
+          expect(options.headers, isNull);
+          expect(options.validateStatus!(404), isTrue);
+        });
+      }
+
+      test('reads a file as closed when the server does not answer', () async {
+        when(
+          () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
+        ).thenThrow(
+          DioException(requestOptions: RequestOptions(path: '/$hash')),
+        );
+
+        expect(await ask(), isFalse);
+      });
+    });
+
     group('setBlobVisibility', () {
       final hash = 'ab' * 32;
       late _MockDio mockDio;
@@ -2406,7 +2458,8 @@ void main() {
       for (final (statusCode, expected) in [
         (404, BlobVisibilityResult.notFound),
         (409, BlobVisibilityResult.shared),
-        (403, BlobVisibilityResult.failed),
+        (403, BlobVisibilityResult.shared),
+        (400, BlobVisibilityResult.failed),
         (500, BlobVisibilityResult.pendingPurge),
       ]) {
         test('reads $statusCode as ${expected.name}', () async {

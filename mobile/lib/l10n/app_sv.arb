@@ -4138,6 +4138,8 @@
   "privateVideoHiddenLinkWorks": "Videon är dold på Divine nu, men filen går fortfarande att öppna med direktlänken.",
   "privateVideoFileOpenTitle": "Videofilen är fortfarande öppen",
   "privateVideoFileOpenMessage": "Inlägget är dolt, men filen går fortfarande att spela med direktlänken.",
+  "privateVideoNotFullyHiddenTitle": "Den här videon är kanske inte helt dold",
+  "privateVideoNotFullyHiddenMessage": "Andra kan kanske fortfarande se den, eller öppna filen med direktlänken.",
   "privateVideoChangeFailed": "Det gick inte att ändra vem som kan se videon. Försök igen.",
   "privateVideoLimitReached": "Du har nått gränsen för privata videor. Gör en offentlig först.",
   "privateVideoNotOnDivine": "Divine har inte den här videon, så den går inte att dölja.",

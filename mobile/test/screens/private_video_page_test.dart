@@ -119,6 +119,24 @@ void main() {
       verify(() => cubit.makePublic()).called(1);
     });
 
+    testWidgets('keeps the video private when that is cancelled', (
+      tester,
+    ) async {
+      await pumpWith(
+        tester,
+        PrivateVideoState(status: PrivateVideoStatus.ready, entry: entry),
+      );
+      await tester.tap(
+        find.bySemanticsIdentifier(SemanticIds.privateVideoMakePublicButton),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.shareMenuCancel).last);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.privateVideoShowMessage), findsNothing);
+      verifyNever(() => cubit.makePublic());
+    });
+
     testWidgets('closes once the video is public', (tester) async {
       await pumpWith(
         tester,
@@ -185,14 +203,16 @@ void main() {
           ),
           then: [
             PrivateVideoState(
-              status: PrivateVideoStatus.filesLeftOpen,
+              status: PrivateVideoStatus.notFullyHidden,
               entry: entry,
             ),
           ],
         );
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.privateVideoFileOpenMessage), findsOneWidget);
+        expect(find.text(l10n.privateVideoNotFullyHiddenTitle), findsOneWidget);
+        // The page must not claim that only the owner sees the video.
+        expect(find.text(l10n.privateVideoNotice), findsNothing);
         await tester.tap(find.text(l10n.commonRetry).last);
         await tester.pumpAndSettle();
 

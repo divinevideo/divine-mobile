@@ -15175,6 +15175,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'پوسٹ چھپ گئی ہے، لیکن براہ راست لنک سے فائل اب بھی چل سکتی ہے۔';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'ہو سکتا ہے یہ ویڈیو پوری طرح چھپی ہوئی نہ ہو';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'ہو سکتا ہے دوسرے اسے اب بھی دیکھ سکیں یا براہ راست لنک سے اس کی فائل کھول سکیں۔';
+
+  @override
   String get privateVideoChangeFailed =>
       'یہ تبدیل نہیں ہو سکا کہ یہ ویڈیو کون دیکھ سکتا ہے۔ دوبارہ کوشش کریں۔';
 

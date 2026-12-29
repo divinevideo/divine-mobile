@@ -14515,6 +14515,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '게시물은 숨겨졌지만, 직접 링크가 있으면 파일은 아직 재생돼요.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle => '이 영상이 완전히 숨겨지지 않았을 수 있어요';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      '다른 사람이 아직 영상을 보거나 직접 링크로 파일을 열 수 있을지도 몰라요.';
+
+  @override
   String get privateVideoChangeFailed =>
       '이 영상을 볼 수 있는 사람을 바꾸지 못했어요. 다시 시도해 주세요.';
 

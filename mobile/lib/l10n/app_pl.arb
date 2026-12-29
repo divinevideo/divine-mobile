@@ -4138,6 +4138,8 @@
   "privateVideoHiddenLinkWorks": "Film jest już ukryty na Divine, ale plik nadal otwiera się przez bezpośredni link.",
   "privateVideoFileOpenTitle": "Plik filmu jest nadal dostępny",
   "privateVideoFileOpenMessage": "Post jest ukryty, ale plik nadal można odtworzyć przez bezpośredni link.",
+  "privateVideoNotFullyHiddenTitle": "Ten film może nie być w pełni ukryty",
+  "privateVideoNotFullyHiddenMessage": "Inni mogą nadal go widzieć lub otworzyć plik przez bezpośredni link.",
   "privateVideoChangeFailed": "Nie udało się zmienić, kto widzi ten film. Spróbuj ponownie.",
   "privateVideoLimitReached": "Masz już maksymalną liczbę prywatnych filmów. Najpierw ustaw któryś jako publiczny.",
   "privateVideoNotOnDivine": "Divine nie ma tego filmu, więc nie można go ukryć.",

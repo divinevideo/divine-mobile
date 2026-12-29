@@ -14837,6 +14837,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'ልጥፉ ተደብቋል፣ ግን ፋይሉ በቀጥታ ሊንኩ አሁንም ሊጫወት ይችላል።';
 
   @override
+  String get privateVideoNotFullyHiddenTitle => 'ይህ ቪዲዮ ሙሉ በሙሉ ላይደበቅ ይችላል';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'ሌሎች አሁንም ሊያዩት ወይም ፋይሉን በቀጥታ ሊንኩ ሊከፍቱት ይችላሉ።';
+
+  @override
   String get privateVideoChangeFailed =>
       'ይህን ቪዲዮ ማን ማየት እንደሚችል መቀየር አልተቻለም። እንደገና ይሞክሩ።';
 

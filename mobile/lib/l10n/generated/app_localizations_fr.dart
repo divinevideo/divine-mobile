@@ -15395,6 +15395,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'La publication est masquée, mais le fichier peut encore être lu avec le lien direct.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Cette vidéo n\'est peut-être pas entièrement masquée';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'D\'autres personnes peuvent peut-être encore la voir ou ouvrir son fichier avec le lien direct.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Impossible de changer qui peut voir cette vidéo. Réessaie.';
 

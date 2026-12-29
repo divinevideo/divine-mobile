@@ -4138,6 +4138,8 @@
   "privateVideoHiddenLinkWorks": "La vidéo est masquée sur Divine, mais son fichier s'ouvre encore avec le lien direct.",
   "privateVideoFileOpenTitle": "Le fichier de la vidéo est encore accessible",
   "privateVideoFileOpenMessage": "La publication est masquée, mais le fichier peut encore être lu avec le lien direct.",
+  "privateVideoNotFullyHiddenTitle": "Cette vidéo n'est peut-être pas entièrement masquée",
+  "privateVideoNotFullyHiddenMessage": "D'autres personnes peuvent peut-être encore la voir ou ouvrir son fichier avec le lien direct.",
   "privateVideoChangeFailed": "Impossible de changer qui peut voir cette vidéo. Réessaie.",
   "privateVideoLimitReached": "Tu as atteint la limite de vidéos privées. Rends-en d'abord une publique.",
   "privateVideoNotOnDivine": "Divine n'a pas cette vidéo, elle ne peut donc pas être masquée.",

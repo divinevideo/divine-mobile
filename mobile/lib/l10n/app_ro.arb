@@ -4138,6 +4138,8 @@
   "privateVideoHiddenLinkWorks": "Videoclipul e ascuns acum pe Divine, dar fișierul se deschide în continuare cu linkul direct.",
   "privateVideoFileOpenTitle": "Fișierul video e încă deschis",
   "privateVideoFileOpenMessage": "Postarea e ascunsă, dar fișierul poate fi redat în continuare cu linkul direct.",
+  "privateVideoNotFullyHiddenTitle": "E posibil ca acest videoclip să nu fie ascuns complet",
+  "privateVideoNotFullyHiddenMessage": "Alții l-ar putea vedea în continuare sau ar putea deschide fișierul cu linkul direct.",
   "privateVideoChangeFailed": "Nu am putut schimba cine vede acest videoclip. Încearcă din nou.",
   "privateVideoLimitReached": "Ai atins limita de videoclipuri private. Fă mai întâi unul public.",
   "privateVideoNotOnDivine": "Divine nu are acest videoclip, așa că nu poate fi ascuns.",

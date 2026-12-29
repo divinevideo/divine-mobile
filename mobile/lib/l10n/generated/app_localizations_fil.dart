@@ -15283,6 +15283,14 @@ class AppLocalizationsFil extends AppLocalizations {
       'Nakatago na ang post, pero nape-play pa rin ang file gamit ang direct link.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Baka hindi pa ganap na nakatago ang video na ito';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Baka makita pa rin ito ng iba, o mabuksan ang file gamit ang direct link.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Hindi mabago kung sino ang makakakita ng video na ito. Subukan ulit.';
 

@@ -15287,6 +15287,14 @@ class AppLocalizationsBg extends AppLocalizations {
       'Публикацията е скрита, но файлът още може да се пусне с директната връзка.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Това видео може да не е напълно скрито';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Другите може още да го виждат или да отворят файла с директната връзка.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Не успяхме да променим кой вижда това видео. Опитай пак.';
 

@@ -15489,6 +15489,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'పోస్ట్ దాచబడింది, కానీ నేరుగా ఉన్న లింక్‌తో ఫైల్‌ను ఇంకా ప్లే చేయవచ్చు.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'ఈ వీడియో పూర్తిగా దాచబడి ఉండకపోవచ్చు';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'ఇతరులు దీన్ని ఇంకా చూడగలగవచ్చు, లేదా నేరుగా ఉన్న లింక్‌తో దాని ఫైల్‌ను తెరవగలగవచ్చు.';
+
+  @override
   String get privateVideoChangeFailed =>
       'ఈ వీడియోను ఎవరు చూడగలరో మార్చలేకపోయాం. మళ్లీ ప్రయత్నించండి.';
 

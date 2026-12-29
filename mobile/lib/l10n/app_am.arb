@@ -4785,6 +4785,8 @@
   "privateVideoHiddenLinkWorks": "ቪዲዮው አሁን በDivine ላይ ተደብቋል፣ ግን ፋይሉ በቀጥታ ሊንኩ አሁንም ይከፈታል።",
   "privateVideoFileOpenTitle": "የቪዲዮ ፋይሉ አሁንም ክፍት ነው",
   "privateVideoFileOpenMessage": "ልጥፉ ተደብቋል፣ ግን ፋይሉ በቀጥታ ሊንኩ አሁንም ሊጫወት ይችላል።",
+  "privateVideoNotFullyHiddenTitle": "ይህ ቪዲዮ ሙሉ በሙሉ ላይደበቅ ይችላል",
+  "privateVideoNotFullyHiddenMessage": "ሌሎች አሁንም ሊያዩት ወይም ፋይሉን በቀጥታ ሊንኩ ሊከፍቱት ይችላሉ።",
   "privateVideoChangeFailed": "ይህን ቪዲዮ ማን ማየት እንደሚችል መቀየር አልተቻለም። እንደገና ይሞክሩ።",
   "privateVideoLimitReached": "የግል ቪዲዮዎች ገደብ ላይ ደርሰዋል። መጀመሪያ አንዱን ይፋዊ ያድርጉ።",
   "privateVideoNotOnDivine": "ይህ ቪዲዮ በDivine ላይ ስለሌለ ሊደበቅ አይችልም።",

@@ -29,6 +29,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/models/lists_gallery_kind.dart';
 import 'package:openvine/observability/screen_frame_trace.dart';
@@ -134,6 +135,13 @@ class _MockPeopleListsBloc extends MockBloc<PeopleListsEvent, PeopleListsState>
 
 class _MockPrivateVideosRepository extends Mock
     implements PrivateVideosRepository {}
+
+class _Capability extends CurrentAuthRpcCapability {
+  @override
+  AuthRpcCapability build() => AuthRpcCapability.unavailable;
+
+  void set(AuthRpcCapability value) => state = value;
+}
 
 class _MockCuratedListRepository extends Mock
     implements CuratedListRepository {}
@@ -521,6 +529,7 @@ void main() {
     testWidgets('shows the hidden videos of the own profile among the others', (
       tester,
     ) async {
+      final signer = _Capability();
       final repository = _MockPrivateVideosRepository();
       when(
         () => repository.changes,
@@ -550,6 +559,7 @@ void main() {
           isOwnProfile: true,
           additionalOverrides: [
             privateVideosRepositoryProvider.overrideWithValue(repository),
+            currentAuthRpcCapabilityProvider.overrideWith(() => signer),
           ],
         ),
       );
@@ -557,6 +567,14 @@ void main() {
 
       expect(find.byType(ProfilePrivateVideoTile), findsOneWidget);
       // Opening a profile must not make a signer app ask for approval.
+      verify(
+        () => repository.fetchAll(allowUserInteraction: false),
+      ).called(1);
+      verifyNever(repository.fetchAll);
+
+      // The first read may have failed because the signer was not there yet.
+      signer.set(AuthRpcCapability.rpcReady);
+      await tester.pumpAndSettle();
       verify(
         () => repository.fetchAll(allowUserInteraction: false),
       ).called(1);

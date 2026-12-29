@@ -15336,6 +15336,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Post ist versteckt, aber mit dem direkten Link lässt sich die Datei weiterhin abspielen.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Das Video ist vielleicht nicht ganz versteckt';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Andere können es vielleicht noch sehen oder die Datei mit dem direkten Link öffnen.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Es ließ sich nicht ändern, wer dieses Video sieht. Versuch es noch mal.';
 

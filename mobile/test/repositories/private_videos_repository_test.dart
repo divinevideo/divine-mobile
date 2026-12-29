@@ -231,13 +231,18 @@ void main() {
         },
       );
 
-      test('says when a file is still open to everyone', () async {
-        answerFile(_videoHash, BlobVisibilityResult.failed);
-        expect(
-          await repository.hide(_video()),
-          equals(HiddenFilesAccess.notSwitched),
-        );
-      });
+      for (final result in [
+        BlobVisibilityResult.failed,
+        BlobVisibilityResult.pendingPurge,
+      ]) {
+        test('says a file may still be open after ${result.name}', () async {
+          answerFile(_videoHash, result);
+          expect(
+            await repository.hide(_video()),
+            equals(HiddenFilesAccess.notSwitched),
+          );
+        });
+      }
 
       test('says when the link keeps working for good', () async {
         answerFile(_videoHash, BlobVisibilityResult.shared);
@@ -251,6 +256,9 @@ void main() {
           ),
           equals(HiddenFilesAccess.linkStillWorks),
         );
+        // The video on the other server is not ours to switch.
+        expect(sent.last, equals('cd owner'));
+        expect(sent.where((entry) => entry == 'ab owner'), hasLength(1));
       });
 
       test('counts a file the server no longer has as hidden', () async {
@@ -315,7 +323,7 @@ void main() {
             isA<PrivateVideoException>().having(
               (e) => e.failure,
               'failure',
-              PrivateVideoFailure.filesLeftOpen,
+              PrivateVideoFailure.notFullyHidden,
             ),
           ),
         );
@@ -379,7 +387,7 @@ void main() {
               isA<PrivateVideoException>().having(
                 (e) => e.failure,
                 'failure',
-                PrivateVideoFailure.filesLeftOpen,
+                PrivateVideoFailure.notFullyHidden,
               ),
             ),
           );
@@ -395,8 +403,35 @@ void main() {
         },
       );
 
+      test('opens the post of a file another account uploaded too', () async {
+        answerFile(_videoHash, BlobVisibilityResult.shared);
+
+        await repository.show(_video());
+
+        expect(sent.last, equals('{"d_tag":"clip","private":false}'));
+      });
+
+      test('warns after a lost answer even if it opened no file', () async {
+        answerFile(_videoHash, BlobVisibilityResult.shared);
+        answerFile(_thumbnailHash, BlobVisibilityResult.shared);
+        answerPost(
+          () async => throw const FunnelcakeTimeoutException(),
+        );
+
+        await expectLater(
+          repository.show(_video()),
+          throwsA(
+            isA<PrivateVideoException>().having(
+              (e) => e.failure,
+              'failure',
+              PrivateVideoFailure.notFullyHidden,
+            ),
+          ),
+        );
+      });
+
       test(
-        'reports filesLeftOpen when re-hide succeeds but closing opened files '
+        'reports notFullyHidden when re-hide succeeds but closing opened files '
         'fails',
         () async {
           when(
@@ -426,7 +461,7 @@ void main() {
               isA<PrivateVideoException>().having(
                 (e) => e.failure,
                 'failure',
-                PrivateVideoFailure.filesLeftOpen,
+                PrivateVideoFailure.notFullyHidden,
               ),
             ),
           );
@@ -443,6 +478,31 @@ void main() {
           );
         },
       );
+    });
+
+    group('hasOpenFiles', () {
+      void answerOpen(String sha256, {required bool isOpen}) => when(
+        () => media.isBlobPublic(sha256),
+      ).thenAnswer((_) async => isOpen);
+
+      test('finds a cover that is still open', () async {
+        answerOpen(_videoHash, isOpen: false);
+        answerOpen(_thumbnailHash, isOpen: true);
+
+        expect(await repository.hasOpenFiles(_video()), isTrue);
+      });
+
+      test('ignores files on another server', () async {
+        answerOpen(_thumbnailHash, isOpen: false);
+
+        expect(
+          await repository.hasOpenFiles(
+            _video(videoUrl: 'https://other.example.com/$_videoHash.mp4'),
+          ),
+          isFalse,
+        );
+        verifyNever(() => media.isBlobPublic(_videoHash));
+      });
     });
 
     group('fetchPage', () {

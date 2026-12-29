@@ -15112,6 +15112,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bài đăng đã được ẩn, nhưng tệp vẫn phát được bằng liên kết trực tiếp.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Video này có thể chưa được ẩn hoàn toàn';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Người khác có thể vẫn xem được, hoặc mở tệp bằng liên kết trực tiếp.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Không đổi được người có thể xem video này. Hãy thử lại.';
 

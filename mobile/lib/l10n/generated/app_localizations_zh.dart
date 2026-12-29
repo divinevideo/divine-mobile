@@ -14324,6 +14324,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privateVideoFileOpenMessage => '帖子已隐藏，但通过直接链接仍可播放文件。';
 
   @override
+  String get privateVideoNotFullyHiddenTitle => '此视频可能尚未完全隐藏';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage => '其他人可能仍能看到它，或通过直接链接打开文件。';
+
+  @override
   String get privateVideoChangeFailed => '无法更改谁可以看到此视频，请重试。';
 
   @override

@@ -4379,6 +4379,8 @@
   "privateVideoHiddenLinkWorks": "Видеото вече е скрито в Divine, но файлът още се отваря с директната връзка.",
   "privateVideoFileOpenTitle": "Видеофайлът още е достъпен",
   "privateVideoFileOpenMessage": "Публикацията е скрита, но файлът още може да се пусне с директната връзка.",
+  "privateVideoNotFullyHiddenTitle": "Това видео може да не е напълно скрито",
+  "privateVideoNotFullyHiddenMessage": "Другите може още да го виждат или да отворят файла с директната връзка.",
   "privateVideoChangeFailed": "Не успяхме да променим кой вижда това видео. Опитай пак.",
   "privateVideoLimitReached": "Стигна лимита за лични видеа. Първо направи някое публично.",
   "privateVideoNotOnDivine": "Divine няма това видео, затова не може да бъде скрито.",

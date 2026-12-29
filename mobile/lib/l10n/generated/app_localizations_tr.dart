@@ -15081,6 +15081,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Gönderi gizli, ama dosya doğrudan bağlantıyla hâlâ oynatılabiliyor.';
 
   @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Bu video tamamen gizlenmemiş olabilir';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Başkaları onu hâlâ görebilir veya dosyasını doğrudan bağlantıyla açabilir.';
+
+  @override
   String get privateVideoChangeFailed =>
       'Bu videoyu kimin görebileceği değiştirilemedi. Tekrar dene.';
 
