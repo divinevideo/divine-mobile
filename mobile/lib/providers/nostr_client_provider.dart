@@ -144,7 +144,16 @@ const _nostrInitializationTimeout = Duration(seconds: 90);
 /// substitute a fake factory without touching the real relay/network
 /// code path. Production builds use this provider transparently.
 @Riverpod(keepAlive: true)
-NostrClientFactory nostrClientFactory(Ref ref) => NostrServiceFactory.create;
+NostrClientFactory nostrClientFactory(Ref ref) =>
+    ({signer, statisticsService, environmentConfig, dbClient}) =>
+        NostrServiceFactory.create(
+          signer: signer,
+          statisticsService: statisticsService,
+          environmentConfig: environmentConfig,
+          dbClient: dbClient,
+          canRedialRelays: () async =>
+              ref.mounted && await ref.read(canRedialRelaysProvider)(),
+        );
 
 /// Backoff policy for recovering the app-wide Nostr session after startup
 /// relay or signer initialization fails.

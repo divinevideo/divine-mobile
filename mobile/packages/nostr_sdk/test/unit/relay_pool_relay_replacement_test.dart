@@ -239,6 +239,43 @@ void main() {
       });
     });
 
+    group('live subscription', () {
+      test('is sent when a new relay whose first dial failed connects', () {
+        fakeAsync((async) {
+          final rig = _Rig(async);
+          rig.pool.subscribe([_filter], (_) {}, id: _liveId);
+          async.flushMicrotasks();
+
+          rig.factory.readyError = Exception('down');
+          rig.replace();
+          rig.factory.readyError = null;
+          // Not through the pool's own replay: the silence probe and a send
+          // reconnect the relay object itself.
+          unawaited(rig.pool.getRelay(_url)!.connect());
+          async.flushMicrotasks();
+
+          expect(_ids(rig.socket, 'REQ'), [_liveId]);
+        });
+      });
+
+      test('that ended while the relay was down is not sent', () {
+        fakeAsync((async) {
+          final rig = _Rig(async);
+          rig.pool.subscribe([_filter], (_) {}, id: _liveId);
+          async.flushMicrotasks();
+          rig.factory.readyError = Exception('down');
+          rig.replace();
+
+          rig.pool.unsubscribe(_liveId);
+          rig.factory.readyError = null;
+          unawaited(rig.pool.getRelay(_url)!.connect());
+          async.flushMicrotasks();
+
+          expect(_ids(rig.socket, 'REQ'), isEmpty);
+        });
+      });
+    });
+
     group('COUNT', () {
       test('is sent again on the new socket, whose count it returns', () {
         fakeAsync((async) {

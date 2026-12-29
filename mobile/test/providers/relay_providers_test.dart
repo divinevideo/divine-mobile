@@ -59,6 +59,43 @@ class _FakeConnectivity {
 }
 
 void main() {
+  group('canRedialRelaysProvider', () {
+    late List<ConnectivityResult> connectivity;
+    late ProviderContainer container;
+
+    setUp(() {
+      connectivity = const [ConnectivityResult.wifi];
+      container = ProviderContainer(
+        overrides: [
+          connectivityCheckProvider.overrideWithValue(() async => connectivity),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(appForegroundProvider.notifier).setForeground(true);
+    });
+
+    Future<bool> canRedial() => container.read(canRedialRelaysProvider)();
+
+    test('allows a redial while the app is open and online', () async {
+      expect(await canRedial(), isTrue);
+    });
+
+    test('refuses while the device has no network', () async {
+      connectivity = const [ConnectivityResult.none];
+
+      expect(await canRedial(), isFalse);
+    });
+
+    test('refuses in the background until the app is open again', () async {
+      final foreground = container.read(appForegroundProvider.notifier)
+        ..setForeground(false);
+      expect(await canRedial(), isFalse);
+
+      foreground.setForeground(true);
+      expect(await canRedial(), isTrue);
+    });
+  });
+
   group('connectivityRelayReconnectProvider', () {
     late _MockNostrClient first;
     late _MockNostrClient second;

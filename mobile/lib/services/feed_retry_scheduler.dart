@@ -206,9 +206,9 @@ class FeedRetryScheduler {
   ///
   /// A pool that reads offline is handed to the relay-ready retry at once,
   /// and again if it goes offline mid-cycle. Offline means no relay is
-  /// reachable (#8331), and a pool that has spent its self-heal budget stays
-  /// down until something dials it (#8992); polling `isOnline` here would wait
-  /// on a flag that cannot flip without that dial.
+  /// reachable (#8331), and a pool that has spent its self-heal budget may not
+  /// redial itself for minutes (#11977); polling `isOnline` here would wait on
+  /// a flag that cannot flip without a dial.
   void scheduleWhenOnline(
     SubscriptionType subscriptionType, {
     String? requestId,
