@@ -9,6 +9,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/post_live_activity_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/utils/nostr_apps_platform_support.dart';
@@ -59,6 +60,8 @@ settingsSearchRequirementProvider = Provider.autoDispose
         SettingsSearchRequirement.newPosts => ref.watch(
           isFeatureEnabledProvider(FeatureFlag.newPostNotifications),
         ),
+        SettingsSearchRequirement.postLiveActivity =>
+          ref.watch(postLiveActivitySettingsRepositoryProvider) != null,
         SettingsSearchRequirement.deliveryChoice => !ref.watch(
           isProtectedMinorProvider,
         ),

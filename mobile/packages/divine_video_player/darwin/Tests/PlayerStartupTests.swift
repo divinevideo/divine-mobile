@@ -21,6 +21,7 @@ enum PlayerStartupTests {
             await configuresLoopingAndVolumeBeforeSetClips(mp4: mp4)
             await prerollsEveryLoadExceptALoopingFeedClip(mp4: mp4)
             await resetForReusePreservesPlayerAndUpdatesSourceEpoch(mp4: mp4)
+            await truncatedLoopingMP4ReportsErrorInsteadOfFreezing(validMP4: mp4)
             // exit(0) would skip a defer.
             try? FileManager.default.removeItem(at: mp4)
             print("Player startup tests passed")
@@ -197,6 +198,256 @@ enum PlayerStartupTests {
         precondition(failure is FlutterError)
         precondition(emittedEvents.last?["status"] as? String == "error")
         precondition(emittedEvents.last?["sourceEpoch"] as? Int == 3, "the failed load must report its own epoch")
+    }
+
+    @MainActor
+    static func truncatedLoopingMP4ReportsErrorInsteadOfFreezing(validMP4: URL) async {
+        let fullMP4 = FileManager.default.temporaryDirectory
+            .appendingPathComponent("player_startup_full_\(UUID().uuidString).mp4")
+        let truncatedMP4 = FileManager.default.temporaryDirectory
+            .appendingPathComponent("player_startup_truncated_\(UUID().uuidString).mp4")
+        defer {
+            try? FileManager.default.removeItem(at: fullMP4)
+            try? FileManager.default.removeItem(at: truncatedMP4)
+        }
+        try! makeFastStartTestMP4(at: fullMP4, durationSeconds: 6)
+        let fullBytes = try! Data(contentsOf: fullMP4)
+        // Keep the moov index at the front and only the first 40% of media data
+        // so the asset opens cleanly but AVPlayerLooper fails mid-playback.
+        try! fullBytes.prefix((fullBytes.count * 2) / 5).write(to: truncatedMP4)
+
+        let messenger = TestBinaryMessenger()
+        let instance = DivineVideoPlayerInstance(
+            messenger: messenger,
+            playerId: 104,
+            debugLabel: "truncated-looper-test",
+            bufferProfile: .feed,
+            requiresExplicitPlayback: false
+        )
+        instance.hostAllowsPlayback = { true }
+        defer { instance.dispose() }
+
+        var emittedEvents: [[String: Any]] = []
+        _ = instance.onListen(withArguments: nil) { event in
+            if let dict = event as? [String: Any] {
+                emittedEvents.append(dict)
+            }
+        }
+
+        let channel = "divine_video_player/player_104"
+        _ = await messenger.invoke(channel: channel, method: "setLooping", arguments: ["looping": true])
+        let loadReply = await messenger.invoke(
+            channel: channel,
+            method: "setClips",
+            arguments: ["clips": [["uri": truncatedMP4.path]]]
+        )
+        // Truncated fast-start MP4 opens cleanly in setClips (moov is intact)
+        // and then fails mid-playback on AVPlayerLooper (-11880).
+        precondition(
+            !(loadReply is FlutterError),
+            "truncated fast-start MP4 should open cleanly before failing on playback, got \(String(describing: loadReply))"
+        )
+        _ = await messenger.invoke(channel: channel, method: "play", arguments: nil)
+        let deadline = Date().addingTimeInterval(8)
+        while Date() < deadline {
+            if emittedEvents.last?["status"] as? String == "error" { break }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+
+        let errorEvent = emittedEvents.last(where: { ($0["status"] as? String) == "error" })
+        precondition(
+            errorEvent != nil,
+            "truncated looping MP4 must emit status=error, last event: \(String(describing: emittedEvents.last))"
+        )
+        precondition(
+            (emittedEvents.last?["status"] as? String) == "error",
+            "status must stay error after looper failure, got \(String(describing: emittedEvents.last))"
+        )
+        precondition(
+            !((errorEvent?["errorMessage"] as? String) ?? "").isEmpty,
+            "looper failure must report a non-empty errorMessage"
+        )
+        precondition(
+            !((errorEvent?["errorCode"] as? String) ?? "").isEmpty,
+            "looper failure must report a non-empty errorCode"
+        )
+
+        // Loading a valid clip afterwards must clear the error and recover.
+        let recoverReply = await messenger.invoke(
+            channel: channel,
+            method: "setClips",
+            arguments: ["clips": [["uri": validMP4.path]]]
+        )
+        precondition(!(recoverReply is FlutterError), "recovery setClips failed: \(String(describing: recoverReply))")
+        precondition(
+            emittedEvents.last?["status"] as? String != "error",
+            "valid replacement clip must clear previous looper error, got \(String(describing: emittedEvents.last))"
+        )
+
+        // Stopping right after loading a truncated clip must suppress any late
+        // looper failure queued from the stopped clip.
+        let stopInstance = DivineVideoPlayerInstance(
+            messenger: messenger,
+            playerId: 105,
+            debugLabel: "truncated-looper-stop-test",
+            bufferProfile: .feed,
+            requiresExplicitPlayback: false
+        )
+        stopInstance.hostAllowsPlayback = { true }
+        defer { stopInstance.dispose() }
+        var stopEvents: [[String: Any]] = []
+        _ = stopInstance.onListen(withArguments: nil) { event in
+            if let dict = event as? [String: Any] {
+                stopEvents.append(dict)
+            }
+        }
+        let stopChannel = "divine_video_player/player_105"
+        _ = await messenger.invoke(channel: stopChannel, method: "setLooping", arguments: ["looping": true])
+        _ = await messenger.invoke(
+            channel: stopChannel,
+            method: "setClips",
+            arguments: ["clips": [["uri": truncatedMP4.path]]]
+        )
+        _ = await messenger.invoke(channel: stopChannel, method: "stop", arguments: nil)
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        precondition(
+            stopEvents.last?["status"] as? String == "idle",
+            "stop must not be overwritten by a stale looper failure, got \(String(describing: stopEvents.last))"
+        )
+    }
+
+    static func makeFastStartTestMP4(at url: URL, durationSeconds: Int) throws {
+        try? FileManager.default.removeItem(at: url)
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        writer.shouldOptimizeForNetworkUse = true
+        let videoInput = AVAssetWriterInput(
+            mediaType: .video,
+            outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoWidthKey: 160,
+                AVVideoHeightKey: 160,
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoAverageBitRateKey: 300_000,
+                    AVVideoMaxKeyFrameIntervalKey: 30,
+                ],
+            ]
+        )
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+            assetWriterInput: videoInput,
+            sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey as String: 160,
+                kCVPixelBufferHeightKey as String: 160,
+            ]
+        )
+        let audioInput = AVAssetWriterInput(
+            mediaType: .audio,
+            outputSettings: [
+                AVFormatIDKey: kAudioFormatMPEG4AAC,
+                AVSampleRateKey: 44100,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderBitRateKey: 64000,
+            ]
+        )
+        writer.add(videoInput)
+        writer.add(audioInput)
+        precondition(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+
+        var pb: CVPixelBuffer?
+        precondition(CVPixelBufferCreate(nil, 160, 160, kCVPixelFormatType_32BGRA, nil, &pb) == kCVReturnSuccess)
+        let frameBuffer = pb!
+
+        var asbd = AudioStreamBasicDescription(
+            mSampleRate: 44100,
+            mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked,
+            mBytesPerPacket: 2,
+            mFramesPerPacket: 1,
+            mBytesPerFrame: 2,
+            mChannelsPerFrame: 1,
+            mBitsPerChannel: 16,
+            mReserved: 0
+        )
+        var formatDesc: CMAudioFormatDescription?
+        precondition(CMAudioFormatDescriptionCreate(
+            allocator: nil,
+            asbd: &asbd,
+            layoutSize: 0,
+            layout: nil,
+            magicCookieSize: 0,
+            magicCookie: nil,
+            extensions: nil,
+            formatDescriptionOut: &formatDesc
+        ) == noErr)
+
+        let totalFrames = durationSeconds * 30
+        let totalAudioSamples = durationSeconds * 44100
+        var videoIndex = 0
+        var audioOffset = 0
+        var lcg: UInt32 = 0x12345678
+        while videoIndex < totalFrames || audioOffset < totalAudioSamples {
+            var wrote = false
+            if videoIndex < totalFrames && videoInput.isReadyForMoreMediaData {
+                // Pseudo-random pixels keep H.264 bitrate spread across the full
+                // file so truncating to 40% removes real sample data and
+                // triggers AVPlayerLooper -11880.
+                CVPixelBufferLockBaseAddress(frameBuffer, [])
+                if let base = CVPixelBufferGetBaseAddress(frameBuffer)?
+                    .assumingMemoryBound(to: UInt32.self)
+                {
+                    let count = CVPixelBufferGetDataSize(frameBuffer) / 4
+                    for j in 0..<count {
+                        lcg = lcg &* 1664525 &+ 1013904223
+                        base[j] = lcg | 0xFF000000
+                    }
+                }
+                CVPixelBufferUnlockBaseAddress(frameBuffer, [])
+                adaptor.append(
+                    frameBuffer,
+                    withPresentationTime: CMTime(value: CMTimeValue(videoIndex), timescale: 30)
+                )
+                videoIndex += 1
+                if videoIndex == totalFrames { videoInput.markAsFinished() }
+                wrote = true
+            }
+            if audioOffset < totalAudioSamples && audioInput.isReadyForMoreMediaData {
+                let count = min(1024, totalAudioSamples - audioOffset)
+                let byteLen = count * 2
+                var blockBuf: CMBlockBuffer?
+                precondition(CMBlockBufferCreateWithMemoryBlock(
+                    allocator: nil, memoryBlock: nil, blockLength: byteLen,
+                    blockAllocator: nil, customBlockSource: nil, offsetToData: 0,
+                    dataLength: byteLen, flags: 0, blockBufferOut: &blockBuf
+                ) == noErr)
+                precondition(CMBlockBufferFillDataBytes(
+                    with: 0, blockBuffer: blockBuf!, offsetIntoDestination: 0, dataLength: byteLen
+                ) == noErr)
+                var sampleBuf: CMSampleBuffer?
+                var timing = CMSampleTimingInfo(
+                    duration: CMTime(value: 1, timescale: 44100),
+                    presentationTimeStamp: CMTime(value: CMTimeValue(audioOffset), timescale: 44100),
+                    decodeTimeStamp: .invalid
+                )
+                precondition(CMSampleBufferCreate(
+                    allocator: nil, dataBuffer: blockBuf, dataReady: true,
+                    makeDataReadyCallback: nil, refcon: nil, formatDescription: formatDesc,
+                    sampleCount: count, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+                    sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &sampleBuf
+                ) == noErr)
+                audioInput.append(sampleBuf!)
+                audioOffset += count
+                if audioOffset == totalAudioSamples { audioInput.markAsFinished() }
+                wrote = true
+            }
+            if !wrote {
+                Thread.sleep(forTimeInterval: 0.001)
+            }
+        }
+        let sem = DispatchSemaphore(value: 0)
+        writer.finishWriting { sem.signal() }
+        sem.wait()
+        precondition(writer.status == .completed, "fast-start writer failed: \(String(describing: writer.error))")
     }
 
     static func makeTestMP4(at url: URL) throws {

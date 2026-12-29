@@ -132,7 +132,7 @@ class _StartViewTools extends StatelessWidget {
         Expanded(
           child: VideoEditorDockButton(
             label: l10n.videoEditorEffectsLabel,
-            icon: .television,
+            icon: .shootingStar,
             onTap: scope.onOpenEffects,
           ),
         ),

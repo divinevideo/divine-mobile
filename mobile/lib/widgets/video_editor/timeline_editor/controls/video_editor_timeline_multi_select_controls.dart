@@ -179,7 +179,7 @@ class TimelineFrameMultiSelectControls extends StatelessWidget {
           type: .primary,
         ),
         TimelineActionButton(
-          icon: .arrowCounterClockwise,
+          icon: .rewind,
           label: context.l10n.videoEditorReverseLabel,
           semanticLabel:
               context.l10n.videoEditorReverseSelectedFramesSemanticLabel,

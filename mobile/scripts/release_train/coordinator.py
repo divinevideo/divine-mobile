@@ -486,6 +486,17 @@ def _build_skip_reasons(
     return why or ["build checks not met"]
 
 
+def _has_testflight_budget(dates, last_release, now, *, exclude_submission=None):
+    """Check rolling 2/day and 12h spacing, optionally excluding one build's own submission."""
+    effective_dates = list(dates)
+    if exclude_submission is not None and exclude_submission in effective_dates:
+        effective_dates.remove(exclude_submission)
+    return (
+        len([d for d in effective_dates if now - d < DAY]) < TESTFLIGHT_DAILY_LIMIT
+        and now - max(max(effective_dates, default=0), last_release) >= TESTFLIGHT_INTERVAL
+    )
+
+
 def plan_tick(snapshot, state, levels):
     actions = []
     reasons = []
@@ -717,19 +728,9 @@ def plan_tick(snapshot, state, levels):
         if platform in APPLE_PLATFORMS and level in {"testflight", "app-store"}:
             builds = data.get("builds", [])
             dates = data.get("submissions", [])
-            budget = (
-                len([d for d in dates if now - d < DAY]) < TESTFLIGHT_DAILY_LIMIT
-                and now
-                - max(
-                    max(dates, default=0),
-                    last_public_beta_release(state, platform),
-                )
-                >= TESTFLIGHT_INTERVAL
-            )
-            if not budget:
-                reasons.append(
-                    f"{platform} public: wait twelve hours; at most two releases per rolling day"
-                )
+            last_public = last_public_beta_release(state, platform)
+            budget = _has_testflight_budget(dates, last_public, now)
+            budget_used_for_public_attachment = False
             operations = [
                 o
                 for o in state.get("operations", {}).values()
@@ -745,9 +746,11 @@ def plan_tick(snapshot, state, levels):
                 for o in operations
                 if o["action"]["kind"] == "attach-beta-groups" and o["status"] == "done"
             }
+            partial_waiting_builds = []
             for b in builds:
                 if (
-                    b.get("ci_verified")
+                    b.get("valid")
+                    and b.get("ci_verified")
                     and is_production_build(platform, b)
                     and not b.get("public_complete", b.get("public"))
                     and b["id"] not in completed_attachment_ids
@@ -756,10 +759,40 @@ def plan_tick(snapshot, state, levels):
                 ):
                     # Completing an already-public build's missing audiences is
                     # resumable; its first public attachment consumes a release.
-                    if b.get("public") or budget:
+                    # A manual partial external submission (e.g. friends-of-rabble)
+                    # carries its own betaAppReviewSubmission timestamp, which
+                    # must not block completing this same build's remaining groups
+                    # once prior public releases clear the 12h/2-per-day budget.
+                    can_complete_first_public = not budget_used_for_public_attachment and (
+                        budget
+                        or (
+                            bool(b.get("groups"))
+                            and b.get("submitted_at") is not None
+                            and _has_testflight_budget(
+                                dates,
+                                last_public,
+                                now,
+                                exclude_submission=b["submitted_at"],
+                            )
+                        )
+                    )
+                    if b.get("public") or can_complete_first_public:
                         action("attach-beta-groups", platform, build=b)
                         if not b.get("public"):
                             budget = False
+                            budget_used_for_public_attachment = True
+                    else:
+                        partial_waiting_builds.append(b)
+            if not budget and not budget_used_for_public_attachment:
+                reasons.append(
+                    f"{platform} public: wait twelve hours; at most two releases per rolling day"
+                )
+            for b in sorted(partial_waiting_builds, key=lambda item: item["number"]):
+                reasons.append(
+                    f"{platform} public: {b.get('version', '?')} ({b['number']}) is in "
+                    f"{b.get('external')} with partial external groups "
+                    f"({len(b.get('groups', []))} attached); waiting on cadence to attach the rest"
+                )
             open_rejections = open_beta_rejections(builds, ack, platform)
             for b in open_rejections:
                 reasons.append(

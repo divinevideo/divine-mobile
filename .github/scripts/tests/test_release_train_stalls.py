@@ -268,6 +268,138 @@ class ReleaseStatusTest(unittest.TestCase):
         self.assertNotIn("SECRET", text)
         self.assertEqual(methods, {"GET"})
 
+    def test_report_surfaces_missing_external_groups_and_auto_notify_off(self):
+        import release_status
+
+        methods = set()
+
+        def request(method, url, headers=None, body=None):
+            methods.add(method)
+            if url.endswith("/betaAppReviewDetail"):
+                return {"data": {"attributes": ReviewInfoTest.complete}}
+            if "/betaGroups?" in url:
+                return {
+                    "data": [
+                        {"id": "int", "attributes": {"name": "Divine Internal", "isInternalGroup": True}},
+                        {"id": "g1", "attributes": {"name": "OpenVineTesters", "isInternalGroup": False}},
+                        {"id": "g2", "attributes": {"name": "VIP Testers", "isInternalGroup": False}},
+                        {"id": "g3", "attributes": {"name": "friends-of-rabble", "isInternalGroup": False}},
+                    ]
+                }
+            if "/builds?" in url and "IOS" in url:
+                return {
+                    "data": [
+                        {
+                            "id": "b1114",
+                            "attributes": {"version": "1114"},
+                            "relationships": {
+                                "preReleaseVersion": {"data": {"type": "preReleaseVersions", "id": "v51"}},
+                                "buildBetaDetail": {"data": {"type": "buildBetaDetails", "id": "d1114"}},
+                                "betaGroups": {"data": [
+                                    {"type": "betaGroups", "id": "int"},
+                                    {"type": "betaGroups", "id": "g3"},
+                                ]},
+                            },
+                        },
+                        {
+                            "id": "b1103",
+                            "attributes": {"version": "1103"},
+                            "relationships": {
+                                "preReleaseVersion": {"data": {"type": "preReleaseVersions", "id": "v50"}},
+                                "buildBetaDetail": {"data": {"type": "buildBetaDetails", "id": "d1103"}},
+                                "betaGroups": {"data": [
+                                    {"type": "betaGroups", "id": "g1"},
+                                    {"type": "betaGroups", "id": "g2"},
+                                    {"type": "betaGroups", "id": "g3"},
+                                ]},
+                            },
+                        },
+                    ],
+                    "included": [
+                        {"type": "preReleaseVersions", "id": "v51", "attributes": {"version": "1.0.51"}},
+                        {"type": "preReleaseVersions", "id": "v50", "attributes": {"version": "1.0.50"}},
+                        {
+                            "type": "buildBetaDetails",
+                            "id": "d1114",
+                            "attributes": {"externalBuildState": "WAITING_FOR_BETA_REVIEW", "autoNotifyEnabled": False},
+                        },
+                        {
+                            "type": "buildBetaDetails",
+                            "id": "d1103",
+                            "attributes": {"externalBuildState": "IN_BETA_TESTING", "autoNotifyEnabled": True},
+                        },
+                        {"type": "betaGroups", "id": "int", "attributes": {"name": "Divine Internal", "isInternalGroup": True}},
+                        {"type": "betaGroups", "id": "g1", "attributes": {"name": "OpenVineTesters", "isInternalGroup": False}},
+                        {"type": "betaGroups", "id": "g2", "attributes": {"name": "VIP Testers", "isInternalGroup": False}},
+                        {"type": "betaGroups", "id": "g3", "attributes": {"name": "friends-of-rabble", "isInternalGroup": False}},
+                    ],
+                }
+            return {"data": []}
+
+        text = "\n".join(release_status.report(Apple("token", "", request=request)))
+        self.assertIn(
+            "TestFlight 1.0.51 (1114): WAITING_FOR_BETA_REVIEW "
+            "[groups: friends-of-rabble | MISSING: OpenVineTesters, VIP Testers] [autoNotify: OFF]",
+            text,
+        )
+        self.assertIn(
+            "TestFlight 1.0.50 (1103): IN_BETA_TESTING [all 3 external groups]",
+            text,
+        )
+        self.assertEqual(methods, {"GET"})
+
+    def test_report_falls_back_to_paginated_beta_groups_when_inline_relationship_truncates(self):
+        import release_status
+
+        methods = set()
+        fallback_called = []
+
+        def request(method, url, headers=None, body=None):
+            methods.add(method)
+            if url.endswith("/betaAppReviewDetail"):
+                return {"data": {"attributes": ReviewInfoTest.complete}}
+            if "/apps/" in url and "/betaGroups?" in url:
+                return {
+                    "data": [
+                        {"id": "g1", "attributes": {"name": "OpenVineTesters", "isInternalGroup": False}},
+                        {"id": "g2", "attributes": {"name": "VIP Testers", "isInternalGroup": False}},
+                    ]
+                }
+            if "/betaGroups/" in url and "/relationships/builds" in url:
+                fallback_called.append(url)
+                return {"data": [{"type": "builds", "id": "b1114"}]}
+            if "/builds?" in url and "IOS" in url:
+                return {
+                    "data": [
+                        {
+                            "id": "b1114",
+                            "attributes": {"version": "1114"},
+                            "relationships": {
+                                "preReleaseVersion": {"data": {"type": "preReleaseVersions", "id": "v51"}},
+                                "buildBetaDetail": {"data": {"type": "buildBetaDetails", "id": "d1114"}},
+                                "betaGroups": {
+                                    "data": [{"type": "betaGroups", "id": "g1"}],
+                                    "meta": {"paging": {"total": 12}},
+                                },
+                            },
+                        }
+                    ],
+                    "included": [
+                        {"type": "preReleaseVersions", "id": "v51", "attributes": {"version": "1.0.51"}},
+                        {
+                            "type": "buildBetaDetails",
+                            "id": "d1114",
+                            "attributes": {"externalBuildState": "WAITING_FOR_BETA_REVIEW", "autoNotifyEnabled": True},
+                        },
+                    ],
+                }
+            return {"data": []}
+
+        text = "\n".join(release_status.report(Apple("token", "", request=request)))
+        self.assertTrue(fallback_called)
+        self.assertIn("TestFlight 1.0.51 (1114): WAITING_FOR_BETA_REVIEW [all 2 external groups]", text)
+        self.assertEqual(methods, {"GET"})
+
 
 class FindStallsTest(unittest.TestCase):
     live = [{"id": "v", "version": "1.0.40", "state": "READY_FOR_SALE", "build_id": "b10"}]
@@ -284,6 +416,18 @@ class FindStallsTest(unittest.TestCase):
         self.assertEqual(self.stalls(state, NOW), [])
         self.assertEqual(self.stalls(state, NOW + STALL_AFTER - 1), [])
         self.assertEqual(self.stalls(state, NOW + STALL_AFTER), ["macos-app-store"])
+
+    def test_partial_external_testflight_groups_still_counts_as_behind(self):
+        state = {}
+        builds = [
+            build(10, "1.0.40", public=True, public_complete=True),
+            build(11, "1.0.41", public=True, public_complete=False),
+        ]
+        self.stalls(state, NOW, builds=builds)
+        self.assertIn(
+            "macos-testflight",
+            self.stalls(state, NOW + STALL_AFTER, builds=builds),
+        )
 
     def test_new_live_build_restarts_the_clock(self):
         state = {}

@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/features/creator_analytics/creator_analytics_repository.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 class MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
@@ -1971,6 +1973,51 @@ void main() {
 
         await expectLater(
           repository().fetchCreatorSounds(pubkey),
+          throwsA(
+            isA<CreatorAnalyticsLoadException>().having(
+              (error) => error.kind,
+              'kind',
+              CreatorAnalyticsFailureKind.connectionIssue,
+            ),
+          ),
+        );
+      });
+    });
+
+    group('fetchLatestEventId', () {
+      final coordinate = '34236:${'a' * 64}:post';
+
+      Future<String?> latestId(LatestPostRevisionReader? reader) =>
+          FunnelcakeCreatorAnalyticsRepository(
+            MockFunnelcakeApiClient(),
+            readLatestRevision: reader,
+          ).fetchLatestEventId(coordinate);
+
+      test('returns the id of the newest revision at the address', () async {
+        final event = Event('a' * 64, 34236, [
+          ['d', 'post'],
+        ], '');
+        final asked = <String>[];
+
+        final id = await latestId((coordinate) async {
+          asked.add(coordinate);
+          return LatestVideoRevisionFound(event);
+        });
+
+        expect(id, equals(event.id));
+        expect(asked, equals([coordinate]));
+      });
+
+      test('finds nothing when there is no post there', () async {
+        expect(
+          await latestId((_) async => const LatestVideoRevisionAbsent()),
+          isNull,
+        );
+      });
+
+      test('fails when nothing could answer', () async {
+        await expectLater(
+          latestId((_) async => const LatestVideoRevisionUnknown()),
           throwsA(
             isA<CreatorAnalyticsLoadException>().having(
               (error) => error.kind,

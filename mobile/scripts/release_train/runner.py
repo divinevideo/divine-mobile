@@ -1406,8 +1406,13 @@ class Runtime:
                 beta_detail = apple.beta_detail(b["id"], beta_detail)
             detail = beta_attributes(attrs, beta_detail, identity.get("legacy", False))
             review = related("betaAppReviewSubmission", optional=True)
-            if review and review["attributes"].get("submittedDate"):
-                submitted.append(epoch(review["attributes"]["submittedDate"]))
+            submitted_at = (
+                epoch(review["attributes"]["submittedDate"])
+                if review and review["attributes"].get("submittedDate")
+                else None
+            )
+            if submitted_at is not None:
+                submitted.append(submitted_at)
             external = detail.get("externalBuildState")
             normalized.append(
                 identity
@@ -1420,6 +1425,7 @@ class Runtime:
                     "internal_available": detail.get("internalBuildState")
                     == "IN_BETA_TESTING",
                     "external": external,
+                    "submitted_at": submitted_at,
                     "public": b["id"] in memberships[apple.group],
                     "groups": [
                         group for group in apple.groups if b["id"] in memberships[group]

@@ -699,7 +699,6 @@ class _EffectOverlayControls extends StatelessWidget {
           ? () => _fadeEffect(context: context)
           : null,
       hasFade: item.hasFade,
-      fadeIcon: DivineIconName.fadeInOut,
       fadeSemanticLabel: context.l10n.videoEditorFadeEffectSemanticLabel,
       onDuplicated: () => _duplicateEffect(context: context),
       onSplit: item.effectType?.isIntroOutro ?? false

@@ -204,6 +204,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         let duration: CMTime
     }
     private var statusObservation: NSKeyValueObservation?
+    private var looperStatusObservation: NSKeyValueObservation?
     private var bufferingObservation: NSKeyValueObservation?
     private var likelyToKeepUpObservation: NSKeyValueObservation?
     /// One-shot KVO that defers `preroll(atRate:)` until `player.status`
@@ -489,6 +490,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             // from wherever the next seek puts it.
             if currentStatus == "completed" {
                 playsWhenLeavingEnd = true
+                result(nil)
+                return
+            }
+            if currentStatus == "error" {
                 result(nil)
                 return
             }
@@ -805,6 +810,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
                 if self.player === seekingPlayer,
                     self.player?.currentItem?.status != .failed,
+                    self.playerLooper?.status != .failed,
                     self.currentStatus != "error",
                     self.currentStatus != "completed" {
                     self.currentStatus = "ready"
@@ -1876,6 +1882,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         clipLoopSource = nil
         remoteClipLoader?.cancel()
         remoteClipLoader = nil
+        looperStatusObservation?.invalidate()
+        looperStatusObservation = nil
         playerLooper = nil
         templateItem = nil
         clipVolumeMixSource = nil
@@ -2246,6 +2254,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         guard let player else { return }
         debugQueueConfigurationCount += 1
         cancelPendingPreroll()
+        looperStatusObservation?.invalidate()
+        looperStatusObservation = nil
         playerLooper = nil
         player.removeAllItems()
         // Without a looper, advancing past the only item drops it: every later
@@ -2256,15 +2266,18 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // released looper leaves its own value behind.
         player.actionAtItemEnd = isLooping ? .advance : .pause
         if isLooping {
+            let looper: AVPlayerLooper
             if let range = loopTimeRange {
-                playerLooper = AVPlayerLooper(
+                looper = AVPlayerLooper(
                     player: player,
                     templateItem: item,
                     timeRange: range
                 )
             } else {
-                playerLooper = AVPlayerLooper(player: player, templateItem: item)
+                looper = AVPlayerLooper(player: player, templateItem: item)
             }
+            playerLooper = looper
+            observeLooperStatus(for: looper)
         } else {
             player.insert(item, after: nil)
         }
@@ -2291,7 +2304,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         player.pause()
         audioOverlayManager.pauseAndDeactivateAll()
         configureQueue(with: item)
-        guard let seekingItem = player.currentItem, seekingItem.status != .failed else {
+        guard let seekingItem = player.currentItem,
+            seekingItem.status != .failed,
+            playerLooper?.status != .failed
+        else {
             // No seek can own this gate. Do not hold future transport commands
             // indefinitely if queue setup leaves no current item or a failed item.
             invalidatePendingSeek()
@@ -2550,47 +2566,86 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 switch item.status {
                 case .readyToPlay:
                     self.clearSetClipsTimeout()
-                    self.currentStatus = "ready"
-                    self.errorMessage = nil
-                    self.errorCode = nil
-                    self.updateVideoSize(from: item)
-                case .failed:
-                    self.invalidatePendingSeek()
-                    self.playsWhenLeavingEnd = false
-                    self.resumesSeekOnForeground = false
-                    self.clearSetClipsTimeout()
-                    self.clearBufferingWatchdog(resetReported: true)
-                    self.currentStatus = "error"
-                    if let itemError = self.playbackError(for: item) {
-                        let code = self.errorCode(for: itemError)
-                        self.errorCode = code
-                        self.errorMessage = self.playbackFailureDescription(
-                            itemError, provider: self.currentPlaybackPilotProvider, code: code
-                        )
-                    } else {
-                        self.errorCode = nil
+                    if self.currentStatus != "error" && self.playerLooper?.status != .failed {
+                        self.currentStatus = "ready"
                         self.errorMessage = nil
+                        self.errorCode = nil
                     }
-                    let message =
-                        "Player \(self.playerId) item failed: "
-                        + (self.errorMessage ?? "unknown")
-                    if self.errorCode == "media_processing" {
-                        DivineVideoPlayerLog.shared.warning(
-                            message,
-                            name: "DivineVideoPlayer.Playback"
-                        )
-                    } else {
-                        DivineVideoPlayerLog.shared.error(
-                            message,
-                            name: "DivineVideoPlayer.Playback"
-                        )
-                    }
+                    self.updateVideoSize(from: item)
+                    self.sendStateUpdate()
+                case .failed:
+                    self.recordPlaybackFailure(
+                        error: self.playbackError(for: item),
+                        label: "item failed"
+                    )
                 default:
-                    break
+                    self.sendStateUpdate()
                 }
-                self.sendStateUpdate()
             }
         }
+    }
+
+    private func observeLooperStatus(for looper: AVPlayerLooper) {
+        looperStatusObservation?.invalidate()
+        let generation = installedGeneration
+        looperStatusObservation = looper.observe(
+            \.status,
+            options: [.initial, .new]
+        ) { [weak self] observedLooper, _ in
+            guard observedLooper.status == .failed else { return }
+            DispatchQueue.main.async { [weak self] in
+                // Count the failure only while this looper and clip still own
+                // the player: a cut-off MP4 fails AVPlayerLooper (-11880) while
+                // its queued replicas stay ready, then drains the queue without
+                // ever failing an individual AVPlayerItem.
+                guard let self,
+                    !self.diagnosticDisposed,
+                    self.playerLooper === observedLooper,
+                    generation == self.setClipsGeneration,
+                    self.currentStatus != "error"
+                else { return }
+                self.player?.pause()
+                self.audioOverlayManager.pauseAndDeactivateAll()
+                self.recordPlaybackFailure(
+                    error: self.playbackError(for: observedLooper),
+                    label: "looper failed"
+                )
+            }
+        }
+    }
+
+    private func recordPlaybackFailure(error: NSError?, label: String) {
+        invalidatePendingSeek()
+        playsWhenLeavingEnd = false
+        resumesSeekOnForeground = false
+        clearSetClipsTimeout()
+        clearBufferingWatchdog(resetReported: true)
+        currentStatus = "error"
+        if let error {
+            let code = errorCode(for: error)
+            errorCode = code
+            errorMessage = playbackFailureDescription(
+                error, provider: currentPlaybackPilotProvider, code: code
+            )
+        } else {
+            errorCode = nil
+            errorMessage = nil
+        }
+        let message =
+            "Player \(playerId) \(label): "
+            + (errorMessage ?? "unknown")
+        if self.errorCode == "media_processing" {
+            DivineVideoPlayerLog.shared.warning(
+                message,
+                name: "DivineVideoPlayer.Playback"
+            )
+        } else {
+            DivineVideoPlayerLog.shared.error(
+                message,
+                name: "DivineVideoPlayer.Playback"
+            )
+        }
+        sendStateUpdate()
     }
 
     private func observeBuffering(for item: AVPlayerItem) {
@@ -2882,7 +2937,16 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         if let item = player?.currentItem, let itemError = playbackError(for: item) {
             return errorCode(for: itemError)
         }
+        if let looper = playerLooper, let looperError = playbackError(for: looper) {
+            return errorCode(for: looperError)
+        }
         return currentStatus == "error" ? "unknown" : nil
+    }
+
+    private func playbackError(for looper: AVPlayerLooper) -> NSError? {
+        guard let error = looper.error as NSError? else { return nil }
+        guard looper === playerLooper else { return error }
+        return remoteClipLoader?.preservedHTTPFailure(for: error) ?? error
     }
 
     private func playbackError(for item: AVPlayerItem) -> NSError? {
@@ -3098,6 +3162,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         }
         statusObservation?.invalidate()
         statusObservation = nil
+        looperStatusObservation?.invalidate()
+        looperStatusObservation = nil
         bufferingObservation?.invalidate()
         bufferingObservation = nil
         likelyToKeepUpObservation?.invalidate()

@@ -13,7 +13,6 @@ class VideoEditorTimelineControls extends StatelessWidget {
     this.isFitClipsLocked = false,
     this.onFade,
     this.hasFade = false,
-    this.fadeIcon = DivineIconName.speakerHigh,
     this.fadeSemanticLabel,
     this.onDucking,
     this.isDucking = false,
@@ -105,10 +104,6 @@ class VideoEditorTimelineControls extends StatelessWidget {
   /// Whether the selected sound or effect already fades in or out, which
   /// highlights the action so the fade is visible from the timeline.
   final bool hasFade;
-
-  /// The fade button's icon. Defaults to the sound's speaker; an effect
-  /// passes one that shows its strength rising and falling.
-  final DivineIconName fadeIcon;
 
   /// Overrides the fade button's accessibility label. Defaults to the
   /// sound-oriented copy; effect overlays pass an effect-specific label.
@@ -384,7 +379,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onFade != null)
           TimelineActionButton(
             key: const ValueKey('fade'),
-            icon: fadeIcon,
+            icon: .fadeInOut,
             label: context.l10n.videoEditorFadeLabel,
             semanticLabel:
                 fadeSemanticLabel ??
@@ -395,7 +390,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onDucking != null)
           TimelineActionButton(
             key: const ValueKey('ducking'),
-            icon: .chatCircle,
+            icon: .speakerLower,
             label: context.l10n.videoEditorDuckingLabel,
             semanticLabel: context.l10n.videoEditorDuckingSemanticLabel,
             onPressed: onDucking,
@@ -404,7 +399,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onVoiceEffect != null)
           TimelineActionButton(
             key: const ValueKey('voiceEffect'),
-            icon: .microphone,
+            icon: .chatCircleWaveform,
             label: context.l10n.videoEditorVoiceEffectLabel,
             semanticLabel: context.l10n.videoEditorVoiceEffectSemanticLabel,
             onPressed: onVoiceEffect,
@@ -451,7 +446,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onDetach != null)
           TimelineActionButton(
             key: const ValueKey('detach'),
-            icon: .stackSimple,
+            icon: .detachClip,
             label: context.l10n.videoEditorDetachLabel,
             semanticLabel: context.l10n.videoEditorDetachSemanticLabel,
             onPressed: isDetaching ? null : onDetach,
@@ -460,7 +455,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onReattach != null)
           TimelineActionButton(
             key: const ValueKey('reattach'),
-            icon: .arrowBendDownLeft,
+            icon: .reattachClip,
             label: context.l10n.videoEditorReattachLabel,
             semanticLabel: context.l10n.videoEditorReattachSemanticLabel,
             onPressed: onReattach,
@@ -518,7 +513,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onSpeed != null)
           TimelineActionButton(
             key: const ValueKey('speed'),
-            icon: .lightning,
+            icon: .gauge,
             label: context.l10n.videoEditorSpeedLabel,
             semanticLabel:
                 speedSemanticLabel ??
@@ -549,7 +544,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onShapeMask != null)
           TimelineActionButton(
             key: const ValueKey('shapeMask'),
-            icon: .heart,
+            icon: .shapeMask,
             label: context.l10n.videoEditorShapeMaskLabel,
             semanticLabel: context.l10n.videoEditorShapeMaskSemanticLabel,
             onPressed: onShapeMask,
@@ -576,7 +571,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onReversed != null)
           TimelineActionButton(
             key: const ValueKey('reversed'),
-            icon: .arrowCounterClockwise,
+            icon: .rewind,
             label: context.l10n.videoEditorReverseLabel,
             semanticLabel: context.l10n.videoEditorReverseClipSemanticLabel,
             onPressed: isReverseDisabled ? null : onReversed,
@@ -616,7 +611,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onFreezeFrame != null)
           TimelineActionButton(
             key: const ValueKey('freezeFrame'),
-            icon: .pauseCircle,
+            icon: .snowflake,
             label: context.l10n.videoEditorFreezeFrameLabel,
             semanticLabel: context.l10n.videoEditorFreezeFrameSemanticLabel,
             onPressed: isFreezingFrame ? null : onFreezeFrame,
@@ -656,7 +651,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onMultiSelect != null)
           TimelineActionButton(
             key: const ValueKey('multiSelect'),
-            icon: .checks,
+            icon: .selectionCheck,
             label: context.l10n.videoEditorMultiSelectLabel,
             semanticLabel:
                 multiSelectSemanticLabel ??
