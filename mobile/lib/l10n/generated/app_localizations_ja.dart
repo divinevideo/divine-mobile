@@ -14529,7 +14529,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      'ほかの人がまだ見られるか、直接リンクでファイルを開ける可能性があります。';
+      'ほかの人がまだ見られるか、直接リンクでファイルを開ける可能性があります。再試行してもうまくいかない場合は、数分お待ちください。';
 
   @override
   String get privateVideoChangeFailed => '動画の公開範囲を変更できませんでした。もう一度お試しください。';
@@ -14538,7 +14538,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privateVideoLimitReached => '非公開にできる動画の上限に達しました。先にどれかを公開してください。';
 
   @override
-  String get privateVideoNotOnDivine => 'この動画はDivineにないため、非公開にできません。';
+  String get privateVideoNotOnDivine =>
+      'この動画はDivineにないため、非公開にできません。投稿したばかりの場合は、数分後にもう一度お試しください。';
 
   @override
   String get privateVideoShowTitle => 'この動画を公開しますか？';

@@ -15315,7 +15315,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      'Baka makita pa rin ito ng iba, o mabuksan ang file gamit ang direct link.';
+      'Baka makita pa rin ito ng iba, o mabuksan ang file gamit ang direct link. Kung hindi gumana ang pagsubok ulit, maghintay ng ilang minuto.';
 
   @override
   String get privateVideoChangeFailed =>
@@ -15327,7 +15327,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get privateVideoNotOnDivine =>
-      'Wala sa Divine ang video na ito, kaya hindi ito maitatago.';
+      'Wala sa Divine ang video na ito, kaya hindi ito maitatago. Kung kaka-post mo lang nito, subukan ulit pagkalipas ng ilang minuto.';
 
   @override
   String get privateVideoShowTitle => 'Gawing public ang video na ito?';

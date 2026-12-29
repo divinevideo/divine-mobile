@@ -14351,7 +14351,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privateVideoNotFullyHiddenTitle => '此视频可能尚未完全隐藏';
 
   @override
-  String get privateVideoNotFullyHiddenMessage => '其他人可能仍能看到它，或通过直接链接打开文件。';
+  String get privateVideoNotFullyHiddenMessage =>
+      '其他人可能仍能看到它，或通过直接链接打开文件。如果重试无效，请等几分钟。';
 
   @override
   String get privateVideoChangeFailed => '无法更改谁可以看到此视频，请重试。';
@@ -14360,7 +14361,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privateVideoLimitReached => '私密视频已达上限，请先公开其中一个。';
 
   @override
-  String get privateVideoNotOnDivine => 'Divine 上没有此视频，因此无法隐藏。';
+  String get privateVideoNotOnDivine => 'Divine 上没有此视频，因此无法隐藏。如果你刚刚发布，请过几分钟再试。';
 
   @override
   String get privateVideoShowTitle => '公开此视频？';

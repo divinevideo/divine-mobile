@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -18,10 +19,15 @@ import 'package:rsvp_repository/rsvp_repository.dart' show CalendarEvent;
 
 class _MockRepository extends Mock implements PrivateVideosRepository {}
 
+class _MockChallenge extends Mock implements ChallengeRecordingContext {}
+
 class _Editor extends VideoEditorNotifier {
-  _Editor(this._state);
+  _Editor(this._state, this.challengeContext);
 
   final VideoEditorProviderState _state;
+
+  @override
+  final ChallengeRecordingContext? challengeContext;
 
   @override
   VideoEditorProviderState build() => _state;
@@ -51,6 +57,7 @@ void main() {
       bool isAvailable = true,
       Duration length = VideoEditorConstants.maxDuration,
       SocialStickerCredits credits = const SocialStickerCredits(),
+      ChallengeRecordingContext? challenge,
     }) {
       final container = ProviderContainer(
         overrides: [
@@ -61,7 +68,7 @@ void main() {
             () => _Clips(ClipManagerState(maxOutputDuration: length)),
           ),
           videoEditorProvider.overrideWith(
-            () => _Editor(_WithStickers(credits)),
+            () => _Editor(_WithStickers(credits), challenge),
           ),
         ],
       );
@@ -78,6 +85,10 @@ void main() {
         ),
         isFalse,
       );
+    });
+
+    test('is off for a challenge entry, which is made for others', () {
+      expect(uploads(challenge: _MockChallenge()), isFalse);
     });
 
     test('is off for stickers that are posted on their own', () {

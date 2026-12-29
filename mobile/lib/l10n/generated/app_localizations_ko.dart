@@ -14544,7 +14544,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      '다른 사람이 아직 영상을 보거나 직접 링크로 파일을 열 수 있을지도 몰라요.';
+      '다른 사람이 아직 영상을 보거나 직접 링크로 파일을 열 수 있을지도 몰라요. 다시 시도해도 안 되면 몇 분 기다려 주세요.';
 
   @override
   String get privateVideoChangeFailed =>
@@ -14554,7 +14554,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get privateVideoLimitReached => '비공개 영상 한도에 도달했어요. 먼저 하나를 공개해 주세요.';
 
   @override
-  String get privateVideoNotOnDivine => 'Divine에 없는 영상이라 숨길 수 없어요.';
+  String get privateVideoNotOnDivine =>
+      'Divine에 없는 영상이라 숨길 수 없어요. 방금 올렸다면 몇 분 뒤에 다시 시도해 주세요.';
 
   @override
   String get privateVideoShowTitle => '이 영상을 공개할까요?';

@@ -15382,7 +15382,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      'Altre persone potrebbero ancora vederlo o aprire il file con il link diretto.';
+      'Altre persone potrebbero ancora vederlo o aprire il file con il link diretto. Se riprovare non basta, aspetta qualche minuto.';
 
   @override
   String get privateVideoChangeFailed =>
@@ -15394,7 +15394,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get privateVideoNotOnDivine =>
-      'Divine non ha questo video, quindi non si può nascondere.';
+      'Divine non ha questo video, quindi non si può nascondere. Se l\'hai appena pubblicato, riprova tra qualche minuto.';
 
   @override
   String get privateVideoShowTitle => 'Rendere pubblico questo video?';

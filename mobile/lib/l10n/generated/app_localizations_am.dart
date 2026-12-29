@@ -14868,7 +14868,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      'ሌሎች አሁንም ሊያዩት ወይም ፋይሉን በቀጥታ ሊንኩ ሊከፍቱት ይችላሉ።';
+      'ሌሎች አሁንም ሊያዩት ወይም ፋይሉን በቀጥታ ሊንኩ ሊከፍቱት ይችላሉ። እንደገና መሞከር ካልረዳ፣ ጥቂት ደቂቃዎች ይጠብቁ።';
 
   @override
   String get privateVideoChangeFailed =>
@@ -14879,7 +14879,8 @@ class AppLocalizationsAm extends AppLocalizations {
       'የግል ቪዲዮዎች ገደብ ላይ ደርሰዋል። መጀመሪያ አንዱን ይፋዊ ያድርጉ።';
 
   @override
-  String get privateVideoNotOnDivine => 'ይህ ቪዲዮ በDivine ላይ ስለሌለ ሊደበቅ አይችልም።';
+  String get privateVideoNotOnDivine =>
+      'ይህ ቪዲዮ በDivine ላይ ስለሌለ ሊደበቅ አይችልም። አሁን የለጠፉት ከሆነ፣ ከጥቂት ደቂቃዎች በኋላ እንደገና ይሞክሩ።';
 
   @override
   String get privateVideoShowTitle => 'ይህ ቪዲዮ ይፋዊ ይሁን?';

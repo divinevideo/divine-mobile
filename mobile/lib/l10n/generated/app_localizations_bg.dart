@@ -15319,7 +15319,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      'Другите може още да го виждат или да отворят файла с директната връзка.';
+      'Другите може още да го виждат или да отворят файла с директната връзка. Ако новият опит не помогне, изчакай няколко минути.';
 
   @override
   String get privateVideoChangeFailed =>
@@ -15331,7 +15331,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get privateVideoNotOnDivine =>
-      'Divine няма това видео, затова не може да бъде скрито.';
+      'Divine няма това видео, затова не може да бъде скрито. Ако е публикувано току-що, опитай пак след няколко минути.';
 
   @override
   String get privateVideoShowTitle => 'Да стане ли това видео публично?';

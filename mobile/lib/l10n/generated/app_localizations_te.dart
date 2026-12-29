@@ -15521,7 +15521,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      'ఇతరులు దీన్ని ఇంకా చూడగలగవచ్చు, లేదా నేరుగా ఉన్న లింక్‌తో దాని ఫైల్‌ను తెరవగలగవచ్చు.';
+      'ఇతరులు దీన్ని ఇంకా చూడగలగవచ్చు, లేదా నేరుగా ఉన్న లింక్‌తో దాని ఫైల్‌ను తెరవగలగవచ్చు. మళ్లీ ప్రయత్నించినా ఫలితం లేకపోతే, కొన్ని నిమిషాలు వేచి ఉండండి.';
 
   @override
   String get privateVideoChangeFailed =>
@@ -15533,7 +15533,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get privateVideoNotOnDivine =>
-      'ఈ వీడియో Divineలో లేదు, కాబట్టి దాచడం కుదరదు.';
+      'ఈ వీడియో Divineలో లేదు, కాబట్టి దాచడం కుదరదు. మీరు దీన్ని ఇప్పుడే పోస్ట్ చేసి ఉంటే, కొన్ని నిమిషాల తర్వాత మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get privateVideoShowTitle => 'ఈ వీడియోను పబ్లిక్ చేయాలా?';

@@ -25915,7 +25915,7 @@ abstract class AppLocalizations {
   /// Explains what others may still be able to do with the private video. Shown with a Retry button, and as a note on the page of the video.
   ///
   /// In en, this message translates to:
-  /// **'Others may still be able to see it, or open its file with the direct link.'**
+  /// **'Others may still be able to see it, or open its file with the direct link. If trying again doesn’t help, wait a few minutes.'**
   String get privateVideoNotFullyHiddenMessage;
 
   /// Error when a video could not be hidden or made public.
@@ -25930,10 +25930,10 @@ abstract class AppLocalizations {
   /// **'You’ve reached the limit for private videos. Make one public first.'**
   String get privateVideoLimitReached;
 
-  /// Error when Divine's servers do not hold the video that should be hidden.
+  /// Error when Divine's servers do not hold the video that should be hidden. They know a new post only after a few minutes.
   ///
   /// In en, this message translates to:
-  /// **'Divine doesn’t have this video, so it can’t be hidden.'**
+  /// **'Divine doesn’t have this video, so it can’t be hidden. If you just posted it, try again in a few minutes.'**
   String get privateVideoNotOnDivine;
 
   /// Title of the confirmation before a hidden video becomes public again.

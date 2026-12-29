@@ -15482,7 +15482,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      'Alții l-ar putea vedea în continuare sau ar putea deschide fișierul cu linkul direct.';
+      'Alții l-ar putea vedea în continuare sau ar putea deschide fișierul cu linkul direct. Dacă reîncercarea nu ajută, așteaptă câteva minute.';
 
   @override
   String get privateVideoChangeFailed =>
@@ -15494,7 +15494,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get privateVideoNotOnDivine =>
-      'Divine nu are acest videoclip, așa că nu poate fi ascuns.';
+      'Divine nu are acest videoclip, așa că nu poate fi ascuns. Dacă tocmai l-ai postat, încearcă din nou peste câteva minute.';
 
   @override
   String get privateVideoShowTitle => 'Faci acest videoclip public?';

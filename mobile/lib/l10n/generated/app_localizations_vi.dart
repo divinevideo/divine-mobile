@@ -15144,7 +15144,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      'Người khác có thể vẫn xem được, hoặc mở tệp bằng liên kết trực tiếp.';
+      'Người khác có thể vẫn xem được, hoặc mở tệp bằng liên kết trực tiếp. Nếu thử lại không được, hãy đợi vài phút.';
 
   @override
   String get privateVideoChangeFailed =>
@@ -15156,7 +15156,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get privateVideoNotOnDivine =>
-      'Divine không có video này nên không thể ẩn.';
+      'Divine không có video này nên không thể ẩn. Nếu bạn vừa đăng, hãy thử lại sau vài phút.';
 
   @override
   String get privateVideoShowTitle => 'Công khai video này?';

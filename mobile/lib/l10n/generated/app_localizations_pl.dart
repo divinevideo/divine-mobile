@@ -15477,7 +15477,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get privateVideoNotFullyHiddenMessage =>
-      'Inni mogą nadal go widzieć lub otworzyć plik przez bezpośredni link.';
+      'Inni mogą nadal go widzieć lub otworzyć plik przez bezpośredni link. Jeśli ponowna próba nie pomoże, poczekaj kilka minut.';
 
   @override
   String get privateVideoChangeFailed =>
@@ -15489,7 +15489,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get privateVideoNotOnDivine =>
-      'Divine nie ma tego filmu, więc nie można go ukryć.';
+      'Divine nie ma tego filmu, więc nie można go ukryć. Jeśli został opublikowany przed chwilą, spróbuj ponownie za kilka minut.';
 
   @override
   String get privateVideoShowTitle => 'Ustawić ten film jako publiczny?';
