@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.opengl.GLES20
 import android.opengl.GLUtils
+import androidx.annotation.VisibleForTesting
 import androidx.media3.common.VideoFrameProcessingException
 import androidx.media3.common.util.GlProgram
 import androidx.media3.common.util.GlUtil
@@ -177,6 +178,24 @@ internal class FrameEffectsState {
     /** Called on the GL thread once it published the offsets of new effects. */
     @Volatile var onConfigPublished: (() -> Unit)? = null
 
+    /** The [configVersion] each of the last frames was drawn with, by presentation time. */
+    private val drawnVersions = LinkedHashMap<Long, Int>()
+
+    /** Records that the frame at [presentationTimeUs] was drawn with [version]. */
+    fun recordDrawn(presentationTimeUs: Long, version: Int) {
+        synchronized(drawnVersions) {
+            // Taken out first, so a frame drawn again counts as the newest.
+            drawnVersions.remove(presentationTimeUs)
+            drawnVersions[presentationTimeUs] = version
+            if (drawnVersions.size > MAX_DRAWN_VERSIONS) drawnVersions.remove(drawnVersions.keys.first())
+        }
+    }
+
+    /** Whether the frame at [presentationTimeUs] was drawn with the current [configs]. */
+    fun drawnWithCurrentConfigs(presentationTimeUs: Long): Boolean = synchronized(drawnVersions) {
+        drawnVersions[presentationTimeUs] == configVersion
+    }
+
     /** The last seek, which the first frame the player shows after it belongs to. */
     @Volatile var seek = Seek(0, NO_CLIP, 0L)
         private set
@@ -273,6 +292,9 @@ internal class FrameEffectsState {
 
     companion object {
         const val NO_CLIP = -1
+
+        /** More than the few frames the stage draws ahead of the screen. */
+        private const val MAX_DRAWN_VERSIONS = 32
     }
 }
 
@@ -281,7 +303,7 @@ internal class FrameEffectsState {
  * every frame and keeps the earlier frames they ask for.
  */
 @UnstableApi
-internal class FrameEffectsGlEffect(private val state: FrameEffectsState) : GlEffect {
+internal class FrameEffectsGlEffect(@get:VisibleForTesting val state: FrameEffectsState) : GlEffect {
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram {
         if (useHdr) throw VideoFrameProcessingException("Frame effects do not support HDR")
         return Program(state)
@@ -421,6 +443,7 @@ internal class FrameEffectsGlEffect(private val state: FrameEffectsState) : GlEf
                 }
                 GlUtil.focusFramebufferUsingCurrentContext(outputFbo, width, height)
                 GlUtil.checkGlError()
+                state.recordDrawn(presentationTimeUs, version)
             } catch (e: Exception) {
                 throw VideoFrameProcessingException(e, presentationTimeUs)
             }

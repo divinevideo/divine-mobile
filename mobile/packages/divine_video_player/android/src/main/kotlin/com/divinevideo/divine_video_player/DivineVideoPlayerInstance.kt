@@ -2314,8 +2314,11 @@ internal class DivineVideoPlayerInstance(
         val exoPlayer = ensurePlayer()
         exoPlayer.pause()
         audioOverlayManager.pauseAll()
-        if (frameEffectsChangedWhilePlaying) {
-            frameEffectsChangedWhilePlaying = false
+        val effectsChanged = frameEffectsChangedWhilePlaying
+        frameEffectsChangedWhilePlaying = false
+        // Redrawing takes the trail away until its frames are decoded again,
+        // so a frame that already shows the change is left alone.
+        if (effectsChanged && frameEffectsState?.drawnWithCurrentConfigs(renderedFrame.ptsUs) == false) {
             val index = exoPlayer.currentMediaItemIndex
             val positionMs = exoPlayer.currentPosition
             onFrameEffectsSeek(index, positionMs)
