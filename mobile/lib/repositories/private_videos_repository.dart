@@ -21,6 +21,10 @@ enum PrivateVideoFailure {
   /// Divine does not have this video.
   notFound,
 
+  /// Making the video public failed after at least one file was opened and
+  /// closing that file again could not be confirmed.
+  filesLeftOpen,
+
   /// No answer, no signature, or a server error. Trying again is safe.
   unavailable,
 }
@@ -132,21 +136,54 @@ class PrivateVideosRepository {
     return access;
   }
 
+  /// Locks [video]'s files on Divine's media server without re-sending the
+  /// post switch, for retrying after the post is already hidden.
+  Future<HiddenFilesAccess> hideFiles(VideoEvent video) => _hideFiles(video);
+
   /// Shows [video] to everyone again, its files first.
   ///
-  /// Throws [PrivateVideoException] when the post is still hidden.
+  /// If opening a later file or showing the post fails, closes any files that
+  /// may have been opened as best effort. Throws
+  /// [PrivateVideoFailure.filesLeftOpen] when closing them cannot be confirmed,
+  /// otherwise throws the underlying [PrivateVideoException].
   Future<void> show(VideoEvent video) async {
-    for (final sha256 in _filesOf(video).hashes) {
-      final result = await _mediaService.setBlobVisibility(
-        sha256: sha256,
-        visibility: BlobVisibility.public,
-      );
-      if (result == BlobVisibilityResult.failed) {
-        throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+    final toRollback = <String>[];
+    try {
+      for (final sha256 in _filesOf(video).hashes) {
+        final result = await _mediaService.setBlobVisibility(
+          sha256: sha256,
+          visibility: BlobVisibility.public,
+        );
+        // A 503-after-retries returns `failed`, but Blossom keeps the stored
+        // visibility change on 503, so attempt rollback for `failed` too.
+        if (result == BlobVisibilityResult.changed ||
+            result == BlobVisibilityResult.failed) {
+          toRollback.add(sha256);
+        }
+        if (result == BlobVisibilityResult.failed) {
+          throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+        }
       }
+      await _switchPost(video, isPrivate: false);
+      _notifyChanged();
+    } on PrivateVideoException {
+      if (toRollback.isNotEmpty) {
+        var allClosed = true;
+        for (final sha256 in toRollback) {
+          final rollback = await _mediaService.setBlobVisibility(
+            sha256: sha256,
+            visibility: BlobVisibility.owner,
+          );
+          if (rollback == BlobVisibilityResult.failed) {
+            allClosed = false;
+          }
+        }
+        if (!allClosed) {
+          throw const PrivateVideoException(PrivateVideoFailure.filesLeftOpen);
+        }
+      }
+      rethrow;
     }
-    await _switchPost(video, isPrivate: false);
-    _notifyChanged();
   }
 
   /// Reads every video this account hides, last hidden first.
@@ -331,7 +368,10 @@ class PrivateVideosRepository {
       );
       throw PrivateVideoException(switch (error.statusCode) {
         404 => PrivateVideoFailure.notFound,
-        409 => PrivateVideoFailure.limitReached,
+        409 =>
+          (error.responseBody?.contains('revision_limit') ?? false)
+              ? PrivateVideoFailure.unavailable
+              : PrivateVideoFailure.limitReached,
         _ => PrivateVideoFailure.unavailable,
       });
     } on FunnelcakeException catch (error) {

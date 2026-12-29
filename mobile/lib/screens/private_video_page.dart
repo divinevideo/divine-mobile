@@ -82,38 +82,51 @@ class PrivateVideoView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Scaffold(
-      backgroundColor: context.vineColors.surface,
-      appBar: DiVineAppBar(
-        title: l10n.profilePrivateLabel,
-        leadingIcon: SvgIconSource(DivineIconName.caretLeft.assetPath),
-        leadingActionSemanticLabel: l10n.commonBack,
-        onLeadingPressed: () => _leavePrivateVideoPage(context),
-      ),
-      body: SafeArea(
-        child: BlocConsumer<PrivateVideoCubit, PrivateVideoState>(
-          listenWhen: (previous, current) => previous.status != current.status,
-          listener: _onStateChanged,
-          builder: (context, state) {
-            final entry = state.entry;
-            if (entry != null) {
-              return _Content(
-                entry: entry,
-                isPublishing: state.status == PrivateVideoStatus.publishing,
-                onDeleted: onDeleted,
-              );
-            }
-            return switch (state.status) {
-              PrivateVideoStatus.notFound => _Message(
-                l10n.privateVideoNotFound,
-              ),
-              PrivateVideoStatus.loadFailure => _Message(
-                l10n.profilePrivateLoadFailed,
-                onRetry: context.read<PrivateVideoCubit>().load,
-              ),
-              _ => const Center(child: DivineCircularProgressIndicator()),
-            };
+    final isBusy = context.select(
+      (PrivateVideoCubit cubit) =>
+          cubit.state.status == PrivateVideoStatus.publishing ||
+          cubit.state.status == PrivateVideoStatus.lockingFiles,
+    );
+    return PopScope(
+      canPop: !isBusy,
+      child: Scaffold(
+        backgroundColor: context.vineColors.surface,
+        appBar: DiVineAppBar(
+          title: l10n.profilePrivateLabel,
+          leadingIcon: SvgIconSource(DivineIconName.caretLeft.assetPath),
+          leadingActionSemanticLabel: l10n.commonBack,
+          onLeadingPressed: () {
+            if (!isBusy) _leavePrivateVideoPage(context);
           },
+        ),
+        body: SafeArea(
+          child: BlocConsumer<PrivateVideoCubit, PrivateVideoState>(
+            listenWhen: (previous, current) =>
+                previous.status != current.status,
+            listener: _onStateChanged,
+            builder: (context, state) {
+              final entry = state.entry;
+              if (entry != null) {
+                return _Content(
+                  entry: entry,
+                  isPublishing: state.status == PrivateVideoStatus.publishing,
+                  isLockingFiles:
+                      state.status == PrivateVideoStatus.lockingFiles,
+                  onDeleted: onDeleted,
+                );
+              }
+              return switch (state.status) {
+                PrivateVideoStatus.notFound => _Message(
+                  l10n.privateVideoNotFound,
+                ),
+                PrivateVideoStatus.loadFailure => _Message(
+                  l10n.profilePrivateLoadFailed,
+                  onRetry: context.read<PrivateVideoCubit>().load,
+                ),
+                _ => const Center(child: DivineCircularProgressIndicator()),
+              };
+            },
+          ),
         ),
       ),
     );
@@ -129,6 +142,13 @@ class PrivateVideoView extends StatelessWidget {
           error: true,
         ),
       );
+    } else if (state.status == PrivateVideoStatus.filesLeftOpen) {
+      runDetached(
+        _offerLockFilesRetry(context),
+        'offer to lock the video file again',
+        logName: 'PrivateVideoPage',
+        category: LogCategory.ui,
+      );
     } else if (state.status == PrivateVideoStatus.public) {
       final snackBar = DivineSnackbarContainer.snackBar(
         l10n.privateVideoPublicAgain,
@@ -136,6 +156,23 @@ class PrivateVideoView extends StatelessWidget {
       _leavePrivateVideoPage(context);
       messenger.showSnackBar(snackBar);
     }
+  }
+
+  Future<void> _offerLockFilesRetry(BuildContext context) async {
+    final l10n = context.l10n;
+    final cubit = context.read<PrivateVideoCubit>();
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final retry = await VineBottomSheetPrompt.show<bool>(
+      context: context,
+      sticker: DivineStickerName.alert,
+      title: l10n.privateVideoFileOpenTitle,
+      subtitle: l10n.privateVideoFileOpenMessage,
+      primaryButtonText: l10n.commonRetry,
+      onPrimaryPressed: () => navigator.pop(true),
+      secondaryButtonText: l10n.commonNotNow,
+      onSecondaryPressed: () => navigator.pop(false),
+    );
+    if (retry ?? false) await cubit.lockFiles();
   }
 }
 
@@ -184,11 +221,13 @@ class _Content extends StatelessWidget {
   const _Content({
     required this.entry,
     required this.isPublishing,
+    required this.isLockingFiles,
     required this.onDeleted,
   });
 
   final PrivateVideo entry;
   final bool isPublishing;
+  final bool isLockingFiles;
   final VoidCallback onDeleted;
 
   @override
@@ -220,6 +259,7 @@ class _Content extends StatelessWidget {
           _Actions(
             entry: entry,
             isPublishing: isPublishing,
+            isLockingFiles: isLockingFiles,
             onDeleted: onDeleted,
           ),
         ],
@@ -266,11 +306,13 @@ class _Actions extends StatelessWidget {
   const _Actions({
     required this.entry,
     required this.isPublishing,
+    required this.isLockingFiles,
     required this.onDeleted,
   });
 
   final PrivateVideo entry;
   final bool isPublishing;
+  final bool isLockingFiles;
   final VoidCallback onDeleted;
 
   @override
@@ -281,7 +323,7 @@ class _Actions extends StatelessWidget {
           cubit.state.forVideo(entry.video.id).deleteStatus ==
           OwnerVideoDeleteStatus.deleting,
     );
-    final isBusy = isPublishing || isDeleting;
+    final isBusy = isPublishing || isDeleting || isLockingFiles;
     return Row(
       crossAxisAlignment: .end,
       spacing: 10,

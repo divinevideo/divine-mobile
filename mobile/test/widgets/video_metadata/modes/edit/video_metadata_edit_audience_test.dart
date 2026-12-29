@@ -12,6 +12,7 @@ import 'package:openvine/blocs/hide_video/hide_video_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/private_videos_providers.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/widgets/video_metadata/modes/edit/video_metadata_edit_audience.dart';
 
 import '../../../../helpers/go_router.dart';
@@ -82,9 +83,13 @@ void main() {
     Future<void> pumpWith(
       WidgetTester tester, {
       List<HideVideoState> states = const [],
+      bool canPop = true,
+      ValueChanged<bool>? onHidingChanged,
     }) async {
-      when(goRouter.canPop).thenReturn(true);
+      when(goRouter.canPop).thenReturn(canPop);
+      when(() => goRouter.go(any())).thenReturn(null);
       when(() => cubit.hide(video)).thenAnswer((_) async {});
+      when(() => cubit.retryHideFiles(video)).thenAnswer((_) async {});
       whenListen(
         cubit,
         Stream.fromIterable(states),
@@ -97,7 +102,10 @@ void main() {
             child: Scaffold(
               body: BlocProvider<HideVideoCubit>.value(
                 value: cubit,
-                child: VideoMetadataEditAudienceView(video: video),
+                child: VideoMetadataEditAudienceView(
+                  video: video,
+                  onHidingChanged: onHidingChanged,
+                ),
               ),
             ),
           ),
@@ -167,8 +175,42 @@ void main() {
       await tester.tap(find.text(l10n.commonRetry));
       await tester.pumpAndSettle();
 
-      verify(() => cubit.hide(video)).called(1);
+      verify(() => cubit.retryHideFiles(video)).called(1);
+      verifyNever(() => cubit.hide(video));
     });
+
+    testWidgets('notifies enclosing screen while hiding is in progress', (
+      tester,
+    ) async {
+      final changes = <bool>[];
+      await pumpWith(
+        tester,
+        states: [
+          const HideVideoState(status: HideVideoStatus.hiding),
+          hidden(HiddenFilesAccess.ownerOnly),
+        ],
+        onHidingChanged: changes.add,
+      );
+      await tester.pump();
+
+      expect(changes, equals([true, false]));
+    });
+
+    testWidgets(
+      'navigates to root when hidden from a deep link with nothing to pop',
+      (tester) async {
+        await pumpWith(
+          tester,
+          states: [hidden(HiddenFilesAccess.ownerOnly)],
+          canPop: false,
+        );
+        await tester.pump();
+
+        expect(find.text(l10n.privateVideoHidden), findsOneWidget);
+        verifyNever(() => goRouter.pop<Object?>());
+        verify(() => goRouter.go(RoutePaths.root)).called(1);
+      },
+    );
 
     for (final (failure, message) in [
       (PrivateVideoFailure.limitReached, l10n.privateVideoLimitReached),

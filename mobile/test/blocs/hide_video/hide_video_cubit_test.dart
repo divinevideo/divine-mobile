@@ -71,5 +71,28 @@ void main() {
         () => videoEventService.removeVideoEventCompletely(video),
       ),
     );
+
+    blocTest<HideVideoCubit, HideVideoState>(
+      'retryHideFiles locks files without re-hiding the post',
+      setUp: () => when(
+        () => repository.hideFiles(video),
+      ).thenAnswer((_) async => HiddenFilesAccess.ownerOnly),
+      build: build,
+      act: (cubit) => cubit.retryHideFiles(video),
+      expect: () => const [
+        HideVideoState(status: HideVideoStatus.hiding),
+        HideVideoState(
+          status: HideVideoStatus.hidden,
+          filesAccess: HiddenFilesAccess.ownerOnly,
+        ),
+      ],
+      verify: (_) {
+        verify(() => repository.hideFiles(video)).called(1);
+        verifyNever(() => repository.hide(video));
+        verifyNever(
+          () => videoEventService.removeVideoEventCompletely(video),
+        );
+      },
+    );
   });
 }

@@ -648,14 +648,14 @@ class BlossomUploadService {
   /// How long a cached capability discovery result stays valid.
   static const Duration _capabilityCacheTtl = Duration(minutes: 5);
 
-  /// How long a signed Blossom auth event stays valid. The in-process upload
-  /// paths send the request within seconds of signing, so a short window is
-  /// fine.
   static const int _visibilityAttempts = 3;
 
   /// The pause the server asks for while it clears cached copies.
   static const Duration _visibilityRetryDelay = Duration(seconds: 5);
 
+  /// How long a signed Blossom auth event stays valid. The in-process upload
+  /// paths send the request within seconds of signing, so a short window is
+  /// fine.
   static const Duration _defaultAuthTtl = Duration(minutes: 5);
 
   /// Auth TTL for the OS background path. The operating system owns the

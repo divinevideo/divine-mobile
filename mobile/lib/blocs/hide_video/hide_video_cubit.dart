@@ -45,4 +45,14 @@ class HideVideoCubit extends Cubit<HideVideoState>
       );
     }
   }
+
+  /// Retries locking [video]'s files after the post is already hidden.
+  Future<void> retryHideFiles(VideoEvent video) async {
+    if (state.status == HideVideoStatus.hiding) return;
+    emit(const HideVideoState(status: HideVideoStatus.hiding));
+    final access = await _repository.hideFiles(video);
+    emitIfOpen(
+      HideVideoState(status: HideVideoStatus.hidden, filesAccess: access),
+    );
+  }
 }

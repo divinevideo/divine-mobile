@@ -123,6 +123,60 @@ void main() {
           () => videoEventService.restoreRemovedVideo(entry.video),
         ),
       );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'reports filesLeftOpen when rollback could not close the files',
+        setUp: () => when(() => repository.show(entry.video)).thenThrow(
+          const PrivateVideoException(PrivateVideoFailure.filesLeftOpen),
+        ),
+        build: () => build(prefetched: entry),
+        act: (cubit) => cubit.makePublic(),
+        skip: 1,
+        expect: () => [
+          PrivateVideoState(
+            status: PrivateVideoStatus.filesLeftOpen,
+            entry: entry,
+          ),
+        ],
+        errors: () => [isA<PrivateVideoException>()],
+      );
+    });
+
+    group('lockFiles', () {
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'returns to ready once the files are locked again',
+        setUp: () => when(
+          () => repository.hideFiles(entry.video),
+        ).thenAnswer((_) async => HiddenFilesAccess.ownerOnly),
+        build: () => build(prefetched: entry),
+        act: (cubit) => cubit.lockFiles(),
+        expect: () => [
+          PrivateVideoState(
+            status: PrivateVideoStatus.lockingFiles,
+            entry: entry,
+          ),
+          PrivateVideoState(status: PrivateVideoStatus.ready, entry: entry),
+        ],
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'stays in filesLeftOpen when locking fails again',
+        setUp: () => when(
+          () => repository.hideFiles(entry.video),
+        ).thenAnswer((_) async => HiddenFilesAccess.notSwitched),
+        build: () => build(prefetched: entry),
+        act: (cubit) => cubit.lockFiles(),
+        expect: () => [
+          PrivateVideoState(
+            status: PrivateVideoStatus.lockingFiles,
+            entry: entry,
+          ),
+          PrivateVideoState(
+            status: PrivateVideoStatus.filesLeftOpen,
+            entry: entry,
+          ),
+        ],
+      );
     });
   });
 }

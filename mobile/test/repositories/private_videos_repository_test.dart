@@ -196,6 +196,41 @@ void main() {
         expect(sent, equals(['{"d_tag":"clip","private":true}']));
       });
 
+      test(
+        'maps 409 revision_limit to unavailable instead of limitReached',
+        () async {
+          answerPost(
+            () async => throw const FunnelcakeApiException(
+              message: 'too many revisions',
+              statusCode: 409,
+              responseBody: '{"code":"revision_limit"}',
+            ),
+          );
+
+          await expectLater(
+            repository.hide(_video()),
+            throwsA(
+              isA<PrivateVideoException>().having(
+                (e) => e.failure,
+                'failure',
+                PrivateVideoFailure.unavailable,
+              ),
+            ),
+          );
+        },
+      );
+
+      test(
+        'hideFiles locks files without re-sending the post switch',
+        () async {
+          expect(
+            await repository.hideFiles(_video()),
+            equals(HiddenFilesAccess.ownerOnly),
+          );
+          expect(sent, equals(['ab owner', 'cd owner']));
+        },
+      );
+
       test('says when a file is still open to everyone', () async {
         answerFile(_videoHash, BlobVisibilityResult.failed);
         expect(
@@ -261,10 +296,89 @@ void main() {
         answerFile(_videoHash, BlobVisibilityResult.failed);
         await expectLater(
           repository.show(_video()),
-          throwsA(isA<PrivateVideoException>()),
+          throwsA(
+            isA<PrivateVideoException>().having(
+              (e) => e.failure,
+              'failure',
+              PrivateVideoFailure.filesLeftOpen,
+            ),
+          ),
         );
-        expect(sent, equals(['ab public']));
+        expect(sent, equals(['ab public', 'ab owner']));
       });
+
+      test('closes opened files again when showing the post fails', () async {
+        answerPost(
+          () async => throw const FunnelcakeApiException(
+            message: 'server error',
+            statusCode: 500,
+          ),
+        );
+
+        await expectLater(
+          repository.show(_video()),
+          throwsA(
+            isA<PrivateVideoException>().having(
+              (e) => e.failure,
+              'failure',
+              PrivateVideoFailure.unavailable,
+            ),
+          ),
+        );
+        expect(
+          sent,
+          equals([
+            'ab public',
+            'cd public',
+            '{"d_tag":"clip","private":false}',
+            'ab owner',
+            'cd owner',
+          ]),
+        );
+      });
+
+      test(
+        'reports filesLeftOpen when closing opened files after a failed show '
+        'also fails',
+        () async {
+          when(
+            () => media.setBlobVisibility(
+              sha256: _videoHash,
+              visibility: BlobVisibility.owner,
+            ),
+          ).thenAnswer((_) async {
+            sent.add('ab owner');
+            return BlobVisibilityResult.failed;
+          });
+          answerPost(
+            () async => throw const FunnelcakeApiException(
+              message: 'server error',
+              statusCode: 500,
+            ),
+          );
+
+          await expectLater(
+            repository.show(_video()),
+            throwsA(
+              isA<PrivateVideoException>().having(
+                (e) => e.failure,
+                'failure',
+                PrivateVideoFailure.filesLeftOpen,
+              ),
+            ),
+          );
+          expect(
+            sent,
+            equals([
+              'ab public',
+              'cd public',
+              '{"d_tag":"clip","private":false}',
+              'ab owner',
+              'cd owner',
+            ]),
+          );
+        },
+      );
     });
 
     group('fetchPage', () {

@@ -13,6 +13,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/private_videos_providers.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -20,9 +21,18 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// Takes no space while the account cannot hide [video].
 class VideoMetadataEditAudience extends ConsumerWidget {
-  const VideoMetadataEditAudience({required this.video, super.key});
+  const VideoMetadataEditAudience({
+    required this.video,
+    this.onHidingChanged,
+    super.key,
+  });
 
   final VideoEvent video;
+
+  /// Called when a hide request starts or finishes so the enclosing edit
+  /// screen can block navigation and competing actions until the result is
+  /// shown.
+  final ValueChanged<bool>? onHidingChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,7 +46,10 @@ class VideoMetadataEditAudience extends ConsumerWidget {
         repository: repository,
         videoEventService: () => ref.read(videoEventServiceProvider),
       ),
-      child: VideoMetadataEditAudienceView(video: video),
+      child: VideoMetadataEditAudienceView(
+        video: video,
+        onHidingChanged: onHidingChanged,
+      ),
     );
   }
 }
@@ -44,9 +57,14 @@ class VideoMetadataEditAudience extends ConsumerWidget {
 /// The switch itself, and what follows from it.
 class VideoMetadataEditAudienceView extends StatelessWidget {
   @visibleForTesting
-  const VideoMetadataEditAudienceView({required this.video, super.key});
+  const VideoMetadataEditAudienceView({
+    required this.video,
+    this.onHidingChanged,
+    super.key,
+  });
 
   final VideoEvent video;
+  final ValueChanged<bool>? onHidingChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +141,7 @@ class VideoMetadataEditAudienceView extends StatelessWidget {
   }
 
   void _onStateChanged(BuildContext context, HideVideoState state) {
+    onHidingChanged?.call(state.status == HideVideoStatus.hiding);
     switch (state.status) {
       case HideVideoStatus.idle || HideVideoStatus.hiding:
         return;
@@ -149,6 +168,7 @@ class VideoMetadataEditAudienceView extends StatelessWidget {
         switch (failure) {
           PrivateVideoFailure.limitReached => l10n.privateVideoLimitReached,
           PrivateVideoFailure.notFound => l10n.privateVideoNotOnDivine,
+          PrivateVideoFailure.filesLeftOpen ||
           PrivateVideoFailure.unavailable ||
           null => l10n.privateVideoChangeFailed,
         },
@@ -173,7 +193,7 @@ class VideoMetadataEditAudienceView extends StatelessWidget {
       onSecondaryPressed: () => navigator.pop(false),
     );
     if (retry ?? false) {
-      await cubit.hide(video);
+      await cubit.retryHideFiles(video);
     } else if (context.mounted) {
       _leave(context, HiddenFilesAccess.linkStillWorks);
     }
@@ -187,7 +207,11 @@ class VideoMetadataEditAudienceView extends StatelessWidget {
           ? l10n.privateVideoHiddenLinkWorks
           : l10n.privateVideoHidden,
     );
-    context.pop();
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RoutePaths.root);
+    }
     messenger.showSnackBar(snackBar);
   }
 }

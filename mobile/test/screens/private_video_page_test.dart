@@ -58,6 +58,7 @@ void main() {
       when(goRouter.canPop).thenReturn(canPop);
       when(() => goRouter.go(any())).thenReturn(null);
       when(cubit.makePublic).thenAnswer((_) async {});
+      when(cubit.lockFiles).thenAnswer((_) async {});
       when(cubit.load).thenAnswer((_) async {});
       whenListen(cubit, Stream.fromIterable(then), initialState: initial);
       final actions = _MockOwnerVideoActionsCubit();
@@ -171,6 +172,44 @@ void main() {
 
       expect(find.text(l10n.privateVideoChangeFailed), findsOneWidget);
       verifyNever(() => goRouter.pop<Object?>());
+    });
+
+    testWidgets(
+      'offers to lock files again when makePublic leaves them open',
+      (tester) async {
+        await pumpWith(
+          tester,
+          PrivateVideoState(
+            status: PrivateVideoStatus.publishing,
+            entry: entry,
+          ),
+          then: [
+            PrivateVideoState(
+              status: PrivateVideoStatus.filesLeftOpen,
+              entry: entry,
+            ),
+          ],
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.privateVideoFileOpenMessage), findsOneWidget);
+        await tester.tap(find.text(l10n.commonRetry).last);
+        await tester.pumpAndSettle();
+
+        verify(() => cubit.lockFiles()).called(1);
+      },
+    );
+
+    testWidgets('blocks back navigation while publishing', (tester) async {
+      await pumpWith(
+        tester,
+        PrivateVideoState(status: PrivateVideoStatus.publishing, entry: entry),
+      );
+
+      final popScope = tester.widget<PopScope<dynamic>>(
+        find.byWidgetPredicate((w) => w is PopScope),
+      );
+      expect(popScope.canPop, isFalse);
     });
 
     testWidgets('says when a link names no hidden video', (tester) async {
