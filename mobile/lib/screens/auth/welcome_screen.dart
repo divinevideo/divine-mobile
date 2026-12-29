@@ -2,6 +2,8 @@
 // ABOUTME: Page/View pattern with WelcomeBloc for state management
 // DESIGN: https://www.figma.com/design/rp1DsDEUuCaicW0lk6I2aZ/UI-Design?node-id=6562-57240
 
+import 'dart:math' as math;
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -275,13 +277,16 @@ class _WelcomeView extends ConsumerWidget {
                           cleanupRequired ||
                           state.status == WelcomeStatus.accountCleanupFailed,
                     )
-                  : _NewUserLayout(
-                      openClassics: openClassics,
-                      isLoading: isLoading,
-                      lastError: lastError,
-                      cleanupRequired:
-                          cleanupRequired ||
-                          state.status == WelcomeStatus.accountCleanupFailed,
+                  : LayoutBuilder(
+                      builder: (context, constraints) => _NewUserLayout(
+                        width: constraints.maxWidth,
+                        openClassics: openClassics,
+                        isLoading: isLoading,
+                        lastError: lastError,
+                        cleanupRequired:
+                            cleanupRequired ||
+                            state.status == WelcomeStatus.accountCleanupFailed,
+                      ),
                     ),
             ),
           ),
@@ -306,14 +311,23 @@ class _WelcomeView extends ConsumerWidget {
   }
 }
 
+/// Lines a button label may take. The screen scrolls, so this only has to be
+/// enough for the longest label at the largest text size on a small phone.
+const int _maxLabelLines = 5;
+
 /// Default layout for new users — AuthHeroSection with create/login buttons.
 class _NewUserLayout extends StatelessWidget {
   const _NewUserLayout({
+    required this.width,
     required this.openClassics,
     required this.isLoading,
     required this.lastError,
     required this.cleanupRequired,
   });
+
+  /// The width the layout gets, which the hero cannot measure itself inside
+  /// the scroll view.
+  final double width;
 
   final VoidCallback? openClassics;
   final bool cleanupRequired;
@@ -331,7 +345,7 @@ class _NewUserLayout extends StatelessWidget {
         Expanded(
           child: openClassics == null
               ? const _FittedHero()
-              : const Center(child: AuthHeroSection()),
+              : Center(child: AuthHeroSection(width: width)),
         ),
         const SizedBox(height: 16),
 
@@ -362,7 +376,7 @@ class _NewUserLayout extends StatelessWidget {
             DivineButton(
               label: context.l10n.authWatchClassicsAsGuest,
               expanded: true,
-              maxLines: 2,
+              maxLines: _maxLabelLines,
               onPressed: socialSignInBusy ? null : openClassics,
             ),
             const SizedBox(height: 12),
@@ -371,6 +385,7 @@ class _NewUserLayout extends StatelessWidget {
           DivineButton(
             label: context.l10n.authCreateNewAccount,
             expanded: true,
+            maxLines: _maxLabelLines,
             semanticIdentifier: SemanticIds.authCreateAccountButton,
             onPressed: socialSignInBusy
                 ? null
@@ -382,6 +397,7 @@ class _NewUserLayout extends StatelessWidget {
           DivineButton(
             label: context.l10n.authSignInDifferentAccount,
             expanded: true,
+            maxLines: _maxLabelLines,
             type: .secondary,
             semanticIdentifier: SemanticIds.authSignInButton,
             onPressed: socialSignInBusy
@@ -411,22 +427,32 @@ class _NewUserLayout extends StatelessWidget {
 class _FittedHero extends StatelessWidget {
   const _FittedHero();
 
-  /// The height the hero claims when the actions overflow. The scroll view
-  /// sizes the column from intrinsic heights, which the LayoutBuilder below
-  /// cannot report, so the hero reports this instead.
+  /// The height the hero claims when the actions overflow, at the normal text
+  /// size. The scroll view sizes the column from intrinsic heights, which the
+  /// LayoutBuilder below cannot report, so the hero reports this instead.
   static const double _minHeight = 120;
+
+  /// The font size of the text around the hero, which its height grows with.
+  /// Android enlarges big text less than small text, so scaling [_minHeight]
+  /// itself would leave it almost unchanged there.
+  static const double _bodyFontSize = 14;
 
   @override
   Widget build(BuildContext context) {
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(_bodyFontSize) / _bodyFontSize;
     return SizedBox(
-      height: _minHeight,
+      height: _minHeight * math.max(1, textScale),
       child: LayoutBuilder(
         builder: (context, constraints) => Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: SizedBox(
               width: constraints.maxWidth,
-              child: const AuthHeroSection(),
+              child: AuthHeroSection(
+                width: constraints.maxWidth,
+                height: constraints.maxHeight,
+              ),
             ),
           ),
         ),
@@ -502,6 +528,7 @@ class _ReturningUserLayout extends StatelessWidget {
                 label: context.l10n.authContinueAs(displayName),
                 isLoading: isLoading,
                 expanded: true,
+                maxLines: _maxLabelLines,
                 semanticIdentifier: SemanticIds.authContinueAsButton,
                 onPressed: socialSignInBusy
                     ? null
@@ -519,6 +546,7 @@ class _ReturningUserLayout extends StatelessWidget {
               DivineButton(
                 label: context.l10n.authUseAnotherAccount,
                 expanded: true,
+                maxLines: _maxLabelLines,
                 type: .secondary,
                 semanticIdentifier: SemanticIds.authUseAnotherAccountButton,
                 onPressed: isLoading || socialSignInBusy
@@ -534,6 +562,7 @@ class _ReturningUserLayout extends StatelessWidget {
               DivineButton(
                 label: context.l10n.authCreateNewAccountShort,
                 expanded: true,
+                maxLines: _maxLabelLines,
                 type: .secondary,
                 semanticIdentifier: SemanticIds.authCreateAccountButton,
                 onPressed: isLoading || socialSignInBusy

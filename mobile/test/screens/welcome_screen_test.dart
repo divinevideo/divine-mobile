@@ -3,9 +3,11 @@
 // ABOUTME: terms notice, error display, and loading states
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:db_client/db_client.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -44,6 +46,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/scroll.dart';
 import '../helpers/test_pubkeys.dart';
+import '../helpers/text_lines.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -652,6 +655,99 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Sign in'), findsOneWidget);
+      });
+
+      // German has the long words that broke first, and French
+      // "authentiques." is too wide for a 375 pt phone even at the normal
+      // text size.
+      for (final languageCode in ['de', 'fr']) {
+        for (final guestEntry in [false, true]) {
+          final layout = guestEntry ? 'guest entry' : 'plain';
+          testWidgets('keeps the $languageCode headline whole and readable at '
+              'every text size on the $layout layout', (tester) async {
+            final l10n = lookupAppLocalizations(Locale(languageCode));
+            addTearDown(tester.view.reset);
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            tester.view.devicePixelRatio = 1;
+            await tester.pumpWidget(
+              createTestWidget(
+                locale: Locale(languageCode),
+                offerSocialSignIn: true,
+                guestEntry: guestEntry,
+              ),
+            );
+
+            for (final phone in const [
+              Size(320, 568),
+              Size(375, 667),
+              Size(402, 874),
+            ]) {
+              for (final textScale in [1.0, 1.35, 1.64, 2.0, 3.12]) {
+                tester.view.physicalSize = phone;
+                tester.platformDispatcher.textScaleFactorTestValue = textScale;
+                await tester.pumpAndSettle();
+                expect(tester.takeException(), isNull);
+
+                for (final tagline in [
+                  l10n.authHeroTaglineAuthentic,
+                  l10n.authHeroTaglineHuman,
+                ]) {
+                  final reason = '"$tagline" on $phone at $textScale';
+                  final text = find.text(tagline);
+                  expect(
+                    wordsSplitAcrossLines(tester, text),
+                    isEmpty,
+                    reason: reason,
+                  );
+                  // The size it is drawn at, after the hero is scaled to fit.
+                  final paragraph = tester.renderObject<RenderParagraph>(text);
+                  final drawnFontSize =
+                      paragraph.textScaler.scale(48) *
+                      tester.getRect(text).height /
+                      paragraph.size.height;
+                  // Larger than the 14px body text around it, up to the size a
+                  // small phone has the width for.
+                  expect(
+                    drawnFontSize,
+                    greaterThan(math.min(14 * textScale, 30)),
+                    reason: reason,
+                  );
+                }
+              }
+            }
+          });
+        }
+      }
+
+      testWidgets('shows every button label in full at large text', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(320, 568)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await tester.pumpWidget(
+          createTestWidget(locale: const Locale('de'), offerSocialSignIn: true),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('de'));
+        for (final label in [
+          l10n.authContinueWithApple,
+          l10n.authContinueWithGoogle,
+          l10n.authCreateNewAccount,
+          l10n.authSignInDifferentAccount,
+        ]) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+        }
       });
 
       testWidgets('keeps the hero unscaled where everything fits', (
