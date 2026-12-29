@@ -25287,12 +25287,6 @@ abstract class AppLocalizations {
   /// **'Trim end'**
   String get videoEditorTimelineTrimEndSemanticLabel;
 
-  /// No description provided for @videoEditorTimelineTrimClipSemanticLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Trim clip'**
-  String get videoEditorTimelineTrimClipSemanticLabel;
-
   /// No description provided for @videoEditorTimelineTrimClipHint.
   ///
   /// In en, this message translates to:

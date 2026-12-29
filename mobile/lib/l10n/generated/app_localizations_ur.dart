@@ -14763,9 +14763,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'اختتام ترم کریں';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'کلپ ترم کریں';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'کلپ کا دورانیہ ایڈجسٹ کرنے کے لیے ہینڈلز کھینچیں';
 

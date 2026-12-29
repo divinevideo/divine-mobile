@@ -14813,9 +14813,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'Einde bijsnijden';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'Clip bijsnijden';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'Sleep de handgrepen om de clipduur aan te passen';
 

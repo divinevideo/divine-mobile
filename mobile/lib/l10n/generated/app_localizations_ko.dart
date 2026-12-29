@@ -14127,9 +14127,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => '끝 트림';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => '클립 트림';
-
-  @override
   String get videoEditorTimelineTrimClipHint => '핸들을 드래그하여 클립 길이 조정';
 
   @override

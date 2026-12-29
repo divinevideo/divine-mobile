@@ -3938,7 +3938,6 @@
     }
   },
   "videoEditorTimelineTrimClipHint": "اسحب المقابض لضبط مدة المقطع",
-  "videoEditorTimelineTrimClipSemanticLabel": "قص المقطع",
   "videoEditorTimelineTrimEndSemanticLabel": "قص النهاية",
   "videoEditorTimelineTrimStartSemanticLabel": "قص البداية",
   "videoEditorUndoSemanticLabel": "تراجع",

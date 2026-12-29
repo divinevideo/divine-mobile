@@ -4053,7 +4053,6 @@
   "videoEditorSplitPlayheadOutsideClip": "A cabeça de reprodução deve estar dentro do clipe selecionado para dividir.",
   "videoEditorTimelineTrimStartSemanticLabel": "Aparar início",
   "videoEditorTimelineTrimEndSemanticLabel": "Aparar fim",
-  "videoEditorTimelineTrimClipSemanticLabel": "Aparar clipe",
   "videoEditorTimelineTrimClipHint": "Arraste as alças para ajustar a duração do clipe",
   "videoEditorTimelineDraggingClipSemanticLabel": "Arrastando clipe {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

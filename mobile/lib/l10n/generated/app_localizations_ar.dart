@@ -14776,9 +14776,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'قص النهاية';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'قص المقطع';
-
-  @override
   String get videoEditorTimelineTrimClipHint => 'اسحب المقابض لضبط مدة المقطع';
 
   @override

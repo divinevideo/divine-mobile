@@ -14441,9 +14441,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'መጨረሻውን ይከርክሙ';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'ቅንጥብ ይከርክሙ';
-
-  @override
   String get videoEditorTimelineTrimClipHint => 'የቅንጥብ ቆይታ ለማስተካከል መያዣዎችን ይጎትቱ';
 
   @override

@@ -14703,9 +14703,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'Cắt cuối';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'Cắt clip';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'Kéo các tay cầm để điều chỉnh thời lượng clip';
 

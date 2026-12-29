@@ -3945,7 +3945,6 @@
     }
   },
   "videoEditorTimelineTrimClipHint": "Klip süresini ayarlamak için tutamaçları sürükleyin",
-  "videoEditorTimelineTrimClipSemanticLabel": "Klibi kırp",
   "videoEditorTimelineTrimEndSemanticLabel": "Sonu kırp",
   "videoEditorTimelineTrimStartSemanticLabel": "Başlangıcı kırp",
   "videoEditorUndoSemanticLabel": "Geri al",

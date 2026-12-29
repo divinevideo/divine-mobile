@@ -14664,9 +14664,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'Sonu kırp';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'Klibi kırp';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'Klip süresini ayarlamak için tutamaçları sürükleyin';
 

@@ -3381,7 +3381,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Dapat nasa loob ng napiling clip ang playhead para mag-split.",
   "videoEditorTimelineTrimStartSemanticLabel": "I-trim ang simula",
   "videoEditorTimelineTrimEndSemanticLabel": "I-trim ang dulo",
-  "videoEditorTimelineTrimClipSemanticLabel": "I-trim ang clip",
   "videoEditorTimelineTrimClipHint": "I-drag ang mga handle para i-adjust ang haba ng clip",
   "videoEditorTimelineDraggingClipSemanticLabel": "Dina-drag ang clip {index}",
   "videoEditorTimelineClipSemanticLabel": "Clip {index} sa {total}, {duration} segundo",

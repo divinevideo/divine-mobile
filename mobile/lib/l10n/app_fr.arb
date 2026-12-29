@@ -4053,7 +4053,6 @@
   "videoEditorSplitPlayheadOutsideClip": "La tête de lecture doit se trouver dans le clip sélectionné pour pouvoir le scinder.",
   "videoEditorTimelineTrimStartSemanticLabel": "Rogner le début",
   "videoEditorTimelineTrimEndSemanticLabel": "Rogner la fin",
-  "videoEditorTimelineTrimClipSemanticLabel": "Rogner le clip",
   "videoEditorTimelineTrimClipHint": "Faites glisser les poignées pour ajuster la durée du clip",
   "videoEditorTimelineDraggingClipSemanticLabel": "Déplacement du clip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

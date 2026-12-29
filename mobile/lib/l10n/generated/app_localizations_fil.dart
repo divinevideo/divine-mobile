@@ -14858,9 +14858,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'I-trim ang dulo';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'I-trim ang clip';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'I-drag ang mga handle para i-adjust ang haba ng clip';
 

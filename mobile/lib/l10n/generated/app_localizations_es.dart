@@ -14901,9 +14901,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'Recortar fin';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'Recortar clip';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'Arrastra los controles para ajustar la duración del clip';
 
