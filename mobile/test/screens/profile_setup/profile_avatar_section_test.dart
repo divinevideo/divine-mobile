@@ -282,11 +282,27 @@ void main() {
       // on mobile; force a mobile platform so the mocked image_picker channel
       // is exercised. The sources moved behind the pencil, so each pick is now
       // two taps: open the sheet, then choose the row.
-      Future<void> pickFromGallery(WidgetTester tester) async {
+      Future<void> pickFromGallery(
+        WidgetTester tester, {
+        _FakeCropLauncher? launcher,
+        bool expectOutcome = true,
+      }) async {
         await tester.tap(find.byType(DivineIconButton));
         await tester.pumpAndSettle();
         await tester.tap(find.text(l10n.profileSetupImageUploadFromCameraRoll));
+        // Close the sheet so _pickImage starts, then yield to the real event
+        // loop until native dart:ui image decoding settles.
         await tester.pumpAndSettle();
+        if (!expectOutcome) return;
+        await waitForDecodedImagePick(
+          tester,
+          isSettled: () =>
+              (launcher?.callCount ?? 0) > 0 ||
+              find
+                  .text(l10n.profileSetupImageSelectionFailed)
+                  .evaluate()
+                  .isNotEmpty,
+        );
       }
 
       testWidgets(
@@ -294,12 +310,12 @@ void main() {
         (tester) async {
           debugDefaultTargetPlatformOverride = TargetPlatform.android;
           try {
-            stubPickedFile([9, 9, 9]);
+            stubPickedFile(validTestPngBytes);
             final croppedBytes = Uint8List.fromList([1, 2, 3, 4]);
             final launcher = _FakeCropLauncher(croppedBytes);
             await pump(tester, cropLauncher: launcher.launch);
 
-            await pickFromGallery(tester);
+            await pickFromGallery(tester, launcher: launcher);
 
             expect(launcher.callCount, 1);
             expect(launcher.lastKind, ImageCropKind.avatar);
@@ -324,11 +340,11 @@ void main() {
       ) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         try {
-          stubPickedFile([9, 9, 9]);
+          stubPickedFile(validTestPngBytes);
           final launcher = _FakeCropLauncher(null);
           await pump(tester, cropLauncher: launcher.launch);
 
-          await pickFromGallery(tester);
+          await pickFromGallery(tester, launcher: launcher);
 
           expect(launcher.callCount, 1);
           verifyNever(() => bloc.add(any()));
@@ -364,7 +380,7 @@ void main() {
       testWidgets('rejects a pick whose file is gone', (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         try {
-          stubPickedFile([9, 9, 9]).deleteSync();
+          stubPickedFile(validTestPngBytes).deleteSync();
           final launcher = _FakeCropLauncher(Uint8List.fromList([1, 2, 3]));
           await pump(tester, cropLauncher: launcher.launch);
 
@@ -380,6 +396,29 @@ void main() {
           debugDefaultTargetPlatformOverride = null;
         }
       });
+
+      testWidgets(
+        'rejects an undecodable pick before opening the crop editor',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.android;
+          try {
+            stubPickedFile([9, 9, 9]);
+            final launcher = _FakeCropLauncher(Uint8List.fromList([1, 2, 3]));
+            await pump(tester, cropLauncher: launcher.launch);
+
+            await pickFromGallery(tester);
+
+            expect(launcher.callCount, 0);
+            verifyNever(() => bloc.add(any()));
+            expect(
+              find.text(l10n.profileSetupImageSelectionFailed),
+              findsOneWidget,
+            );
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        },
+      );
 
       testWidgets(
         'camera permission denial shows localized copy, not the exception',
@@ -466,7 +505,7 @@ void main() {
           final launcher = _FakeCropLauncher(Uint8List.fromList([1, 2, 3]));
           await pump(tester, cropLauncher: launcher.launch);
 
-          await pickFromGallery(tester);
+          await pickFromGallery(tester, expectOutcome: false);
 
           expect(launcher.callCount, 0);
           verifyNever(() => bloc.add(any()));
