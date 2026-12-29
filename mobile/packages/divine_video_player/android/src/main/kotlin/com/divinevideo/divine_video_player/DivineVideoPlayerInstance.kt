@@ -307,6 +307,10 @@ internal class DivineVideoPlayerInstance(
     private var frameEffectsSeekTarget: Pair<Int, Long>? = null
     private var lastFrameEffectsSeekMs = 0L
 
+    /** The last position frame effects asked to fill or redraw, for tests. */
+    internal val frameEffectsSeekTargetForTesting: Pair<Int, Long>?
+        get() = frameEffectsSeekTarget
+
     private var isLooping = false
 
     /** Whether a lap restarted by [loopsBySeeking] is still buffering its start. */
@@ -2186,6 +2190,11 @@ internal class DivineVideoPlayerInstance(
         val state = frameEffectsState ?: return
         recordFrameEffectsMove(index, localSourceMs)
         state.seekTo(index, frameEffectsSourceUs(index, localSourceMs))
+        requestFrameEffectsFill(index, localSourceMs)
+    }
+
+    /** Asks for the earlier frames the effects need at [localSourceMs] of clip [index]. */
+    private fun requestFrameEffectsFill(index: Int, localSourceMs: Long) {
         frameEffectsSeekTarget = index to localSourceMs
         lastFrameEffectsSeekMs = android.os.SystemClock.uptimeMillis()
         // This seek draws with whatever was decoded so far; a redraw is only
@@ -2316,13 +2325,23 @@ internal class DivineVideoPlayerInstance(
         audioOverlayManager.pauseAll()
         val effectsChanged = frameEffectsChangedWhilePlaying
         frameEffectsChangedWhilePlaying = false
+        val state = frameEffectsState
         // Redrawing takes the trail away until its frames are decoded again,
-        // so a frame that already shows the change is left alone.
-        if (effectsChanged && frameEffectsState?.drawnWithCurrentConfigs(renderedFrame.ptsUs) == false) {
-            val index = exoPlayer.currentMediaItemIndex
-            val positionMs = exoPlayer.currentPosition
-            onFrameEffectsSeek(index, positionMs)
-            redrawPausedFrame(index, positionMs)
+        // so a frame that already shows the change is left alone. When it
+        // shows the new effects but still lacked earlier frames, decode them
+        // first and let the fill redraw once they arrive.
+        if (effectsChanged && state != null) {
+            val ptsUs = renderedFrame.ptsUs
+            if (!state.drawnWithCurrentConfigs(ptsUs)) {
+                val index = exoPlayer.currentMediaItemIndex
+                val positionMs = exoPlayer.currentPosition
+                onFrameEffectsSeek(index, positionMs)
+                redrawPausedFrame(index, positionMs)
+            } else if (!state.drawnWithCompleteHistory(ptsUs)) {
+                val index = exoPlayer.currentMediaItemIndex
+                val positionMs = exoPlayer.currentPosition
+                requestFrameEffectsFill(index, positionMs)
+            }
         }
         result.success(null)
     }

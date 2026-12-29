@@ -178,22 +178,31 @@ internal class FrameEffectsState {
     /** Called on the GL thread once it published the offsets of new effects. */
     @Volatile var onConfigPublished: (() -> Unit)? = null
 
-    /** The [configVersion] each of the last frames was drawn with, by presentation time. */
-    private val drawnVersions = LinkedHashMap<Long, Int>()
+    /** What [drawFrame] produced for a frame: its [version] and whether every earlier frame it asked for was there. */
+    private data class DrawnFrame(val version: Int, val completeHistory: Boolean)
+
+    /** What each of the last frames was drawn with, by presentation time. */
+    private val drawnFrames = LinkedHashMap<Long, DrawnFrame>()
 
     /** Records that the frame at [presentationTimeUs] was drawn with [version]. */
-    fun recordDrawn(presentationTimeUs: Long, version: Int) {
-        synchronized(drawnVersions) {
+    fun recordDrawn(presentationTimeUs: Long, version: Int, completeHistory: Boolean = true) {
+        synchronized(drawnFrames) {
             // Taken out first, so a frame drawn again counts as the newest.
-            drawnVersions.remove(presentationTimeUs)
-            drawnVersions[presentationTimeUs] = version
-            if (drawnVersions.size > MAX_DRAWN_VERSIONS) drawnVersions.remove(drawnVersions.keys.first())
+            drawnFrames.remove(presentationTimeUs)
+            drawnFrames[presentationTimeUs] = DrawnFrame(version, completeHistory)
+            if (drawnFrames.size > MAX_DRAWN_VERSIONS) drawnFrames.remove(drawnFrames.keys.first())
         }
     }
 
     /** Whether the frame at [presentationTimeUs] was drawn with the current [configs]. */
-    fun drawnWithCurrentConfigs(presentationTimeUs: Long): Boolean = synchronized(drawnVersions) {
-        drawnVersions[presentationTimeUs] == configVersion
+    fun drawnWithCurrentConfigs(presentationTimeUs: Long): Boolean = synchronized(drawnFrames) {
+        drawnFrames[presentationTimeUs]?.version == configVersion
+    }
+
+    /** Whether the frame at [presentationTimeUs] was drawn with the current [configs] and every earlier frame they asked for. */
+    fun drawnWithCompleteHistory(presentationTimeUs: Long): Boolean = synchronized(drawnFrames) {
+        val drawn = drawnFrames[presentationTimeUs]
+        drawn != null && drawn.version == configVersion && drawn.completeHistory
     }
 
     /** The last seek, which the first frame the player shows after it belongs to. */
@@ -397,6 +406,7 @@ internal class FrameEffectsGlEffect(@get:VisibleForTesting val state: FrameEffec
                 val active = effects.indices.filter { i ->
                     effects[i] != null && enabled.getOrElse(i) { true }
                 }
+                var completeHistory = true
                 if (active.isEmpty()) {
                     drawCopy(inputTexId)
                 } else {
@@ -424,6 +434,7 @@ internal class FrameEffectsGlEffect(@get:VisibleForTesting val state: FrameEffec
                             store?.entries?.lastOrNull { it.timeUs <= limit }?.let { store.slotTextures[it.slot] }
                                 ?: sourceUs?.let { decodedTexture(it - backUs) }
                         }
+                        if (earlier.any { it == null }) completeHistory = false
                         val startUs = configs.getOrNull(i)?.startUs ?: 0L
                         effect.render(source, width, height, earlier, timeUs, timeUs - startUs)
                         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -443,7 +454,7 @@ internal class FrameEffectsGlEffect(@get:VisibleForTesting val state: FrameEffec
                 }
                 GlUtil.focusFramebufferUsingCurrentContext(outputFbo, width, height)
                 GlUtil.checkGlError()
-                state.recordDrawn(presentationTimeUs, version)
+                state.recordDrawn(presentationTimeUs, version, completeHistory)
             } catch (e: Exception) {
                 throw VideoFrameProcessingException(e, presentationTimeUs)
             }

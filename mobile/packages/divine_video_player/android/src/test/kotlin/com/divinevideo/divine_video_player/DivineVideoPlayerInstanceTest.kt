@@ -964,30 +964,47 @@ class DivineVideoPlayerInstanceTest {
      * the change and the one at 33 000 µs after it, and shows the frame at
      * [shownUs].
      */
-    private fun changeFrameEffectsWhilePlaying(shownUs: Long) {
+    private fun changeFrameEffectsWhilePlaying(
+        shownUs: Long,
+        completeHistory: Boolean = true,
+    ) {
         val effects = slot<List<Effect>>()
         every { mockPlayer.setVideoEffects(capture(effects)) } just runs
         val (frames, _) = listenForFrames()
         every { mockPlayer.playWhenReady } returns true
+        every { mockPlayer.currentPosition } returns 0L
         setFrameEffects("comic")
         val state = effects.captured.filterIsInstance<FrameEffectsGlEffect>().single().state
         state.recordDrawn(0L, state.configVersion)
         setFrameEffects("echo")
         state.publishedConfigVersion = state.configVersion
-        state.recordDrawn(33_000L, state.configVersion)
+        state.recordDrawn(33_000L, state.configVersion, completeHistory)
         frames.onVideoFrameAboutToBeRendered(shownUs, 0L, Format.Builder().build(), null)
+        every { mockPlayer.currentPosition } returns 500L
         every { mockPlayer.playWhenReady } returns false
         clearMocks(mockPlayer, answers = false, recordedCalls = true)
     }
 
     @Test
     fun `a pause leaves a frame alone that already shows the changed effects`() {
-        changeFrameEffectsWhilePlaying(shownUs = 33_000L)
+        changeFrameEffectsWhilePlaying(shownUs = 33_000L, completeHistory = true)
 
         pause()
 
         verify(exactly = 1) { mockPlayer.pause() }
         verify(exactly = 0) { mockPlayer.seekTo(any(), any()) }
+        assertEquals(0 to 0L, instance.frameEffectsSeekTargetForTesting)
+    }
+
+    @Test
+    fun `a pause decodes earlier frames without an immediate redraw when the changed effects lacked history`() {
+        changeFrameEffectsWhilePlaying(shownUs = 33_000L, completeHistory = false)
+
+        pause()
+
+        verify(exactly = 1) { mockPlayer.pause() }
+        verify(exactly = 0) { mockPlayer.seekTo(any(), any()) }
+        assertEquals(0 to 500L, instance.frameEffectsSeekTargetForTesting)
     }
 
     @Test
@@ -997,6 +1014,7 @@ class DivineVideoPlayerInstanceTest {
         pause()
 
         verify(exactly = 2) { mockPlayer.seekTo(any(), any()) }
+        assertEquals(0 to 500L, instance.frameEffectsSeekTargetForTesting)
     }
 
     @Test
