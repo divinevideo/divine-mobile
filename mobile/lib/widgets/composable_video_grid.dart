@@ -24,7 +24,6 @@ import 'package:openvine/widgets/feed_refresh_control.dart';
 import 'package:openvine/widgets/owner_video_actions_sheet.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
 import 'package:openvine/widgets/user_name.dart';
-import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
@@ -572,12 +571,6 @@ class _VideoItem extends StatelessWidget {
   /// the first row when [ComposableVideoGrid.topOuterRadius] is set.
   final BorderRadiusGeometry borderRadius;
 
-  /// Room the selection circle or episode number takes at the top.
-  static const double _badgeHeight = 34;
-
-  /// Room the author's name and the title take at the bottom.
-  static const double _infoHeight = 44;
-
   @override
   Widget build(BuildContext context) {
     return OwnerVideoActionsTile(
@@ -601,23 +594,21 @@ class _VideoItem extends StatelessWidget {
         borderRadius: borderRadius,
         child: Stack(
           children: [
-            VideoGridPreview(
-              video: video,
-              topInset: isSelected != null || episodeNumber != null
-                  ? _badgeHeight
-                  : 0,
-              bottomInset: _infoHeight,
-              captureThumbnail: !(isSelected ?? false),
-              child: (isSelected ?? false)
-                  ? ColoredBox(
-                      color: context.vineColors.surface,
-                      child: Opacity(
-                        opacity: 0.5,
-                        child: _VideoThumbnail(video: video),
-                      ),
-                    )
-                  : _VideoThumbnail(video: video),
-            ),
+            // Per the design, a selected tile dims to half opacity over
+            // the page surface so the pending removal reads at a glance.
+            if (isSelected ?? false)
+              ColoredBox(
+                color: context.vineColors.surface,
+                child: Opacity(
+                  opacity: 0.5,
+                  child: _VideoThumbnail(video: video),
+                ),
+              )
+            else
+              VideoTileThumbnailBoundary(
+                key: ValueKey(video.id),
+                child: _VideoThumbnail(video: video),
+              ),
             Positioned(
               left: 0,
               right: 0,

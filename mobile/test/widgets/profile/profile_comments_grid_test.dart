@@ -212,7 +212,7 @@ void main() {
         expect(find.text('Video Replies'), findsOneWidget);
       });
 
-      testWidgets('covers a video reply with only an adult hashtag', (
+      testWidgets('shows a reply thumbnail regardless of its hashtags', (
         tester,
       ) async {
         when(() => mockBloc.state).thenReturn(
@@ -229,10 +229,10 @@ void main() {
         );
         await tester.pumpWidget(buildSubject());
         expect(find.text('Video Replies'), findsOneWidget);
-        expect(find.byType(ProfileTabThumbnail), findsNothing);
+        expect(find.byType(ProfileTabThumbnail), findsOneWidget);
       });
 
-      testWidgets('covers a video reply with a bare creator warning', (
+      testWidgets('shows the thumbnail for a reply with a creator warning', (
         tester,
       ) async {
         when(() => mockBloc.state).thenReturn(
@@ -249,7 +249,7 @@ void main() {
         );
         await tester.pumpWidget(buildSubject());
         expect(find.text('Video Replies'), findsOneWidget);
-        expect(find.byType(ProfileTabThumbnail), findsNothing);
+        expect(find.byType(ProfileTabThumbnail), findsOneWidget);
       });
 
       testWidgets('sizes each video reply tile from its dimensions', (

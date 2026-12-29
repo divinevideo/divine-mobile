@@ -261,16 +261,13 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      testWidgets('covers warned thumbnails in Classics', (tester) async {
-        await pumpLoadedTab(tester, warnFirst: true);
-        expect(
-          tester
-              .widget<VideoThumbnailWidget>(find.byType(VideoThumbnailWidget))
-              .video
-              .id,
-          _secondClassicId,
-        );
-      });
+      testWidgets(
+        'shows both Classics thumbnails when one video carries a warning',
+        (tester) async {
+          await pumpLoadedTab(tester, warnFirst: true);
+          expect(find.byType(VideoThumbnailWidget), findsNWidgets(2));
+        },
+      );
 
       testWidgets('opens the tapped classic in the fullscreen feed', (
         tester,

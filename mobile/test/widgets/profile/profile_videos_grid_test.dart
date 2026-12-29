@@ -267,7 +267,7 @@ void main() {
         expect(find.byType(ProfileVideosGridSkeleton), findsOneWidget);
       });
 
-      testWidgets('covers warned thumbnails and keeps the next preview', (
+      testWidgets('shows both thumbnails when one video carries a warning', (
         tester,
       ) async {
         when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
@@ -281,12 +281,7 @@ void main() {
             ],
           ),
         );
-        expect(
-          tester
-              .widget<ProfileTabThumbnail>(find.byType(ProfileTabThumbnail))
-              .thumbnailUrl,
-          videos.last.thumbnailUrl,
-        );
+        expect(find.byType(ProfileTabThumbnail), findsNWidgets(2));
       });
 
       testWidgets('video grid when videos are provided', (tester) async {

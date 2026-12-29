@@ -20,7 +20,6 @@ import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/user_name.dart';
-import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:rxdart/rxdart.dart';
@@ -218,9 +217,6 @@ class SearchVideoTile extends StatelessWidget {
   /// for results that are all by one author.
   final Widget? caption;
 
-  /// Room the author's name or [caption] takes at the bottom.
-  static const double _captionHeight = 24;
-
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -232,9 +228,8 @@ class SearchVideoTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           child: Stack(
             children: [
-              VideoGridPreview(
-                video: video,
-                bottomInset: _captionHeight,
+              VideoTileThumbnailBoundary(
+                key: ValueKey(video.id),
                 child: VideoThumbnailWidget(video: video),
               ),
               Positioned(

@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail_placeholder.dart';
-import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
-/// A profile video tile with the same preview policy as Explore and Search.
+/// A profile video thumbnail that can animate into the player.
 class ProfileVideoThumbnail extends StatelessWidget {
   const ProfileVideoThumbnail({
     required this.video,
@@ -20,8 +20,8 @@ class ProfileVideoThumbnail extends StatelessWidget {
   final Duration fadeInDuration;
 
   @override
-  Widget build(BuildContext context) => VideoGridPreview(
-    video: video,
+  Widget build(BuildContext context) => VideoTileThumbnailBoundary(
+    key: ValueKey(video.id),
     child: ProfileTabThumbnail(
       thumbnailUrl: video.thumbnailUrl,
       fadeInDuration: fadeInDuration,

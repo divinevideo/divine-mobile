@@ -33,8 +33,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
@@ -45,14 +46,13 @@ import 'package:openvine/repositories/creator_delete_enforcement_repository.dart
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/broken_video_tracker.dart' as broken_tracker;
 import 'package:openvine/services/content_deletion_service.dart';
-import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/subscribed_list_video_cache.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
-import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -61,7 +61,6 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../helpers/contrast.dart';
 import '../helpers/decoded_images.dart';
 import '../helpers/large_screen_layout.dart';
 import '../helpers/semantics_nodes.dart';
@@ -82,8 +81,6 @@ final _deletionEvent = Event.fromJson({
   'content': '',
   'sig': '12' * 64,
 });
-
-class _MockContentFilterService extends Mock implements ContentFilterService {}
 
 class _MockContentDeletionService extends Mock
     implements ContentDeletionService {}
@@ -236,50 +233,36 @@ void main() {
       await mockTracker.initialize();
     });
 
-    testWidgets('covers warned thumbnails in Explore with a legible title', (
-      tester,
-    ) async {
-      final warned = testVideos.first.copyWith(
-        warnLabels: ['violence'],
-        dimensions: '1280x720',
-      );
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: _gridOverrides(mockTracker),
-          child: MaterialApp(
-            theme: VineTheme.lightTheme,
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: ComposableVideoGrid(
-                videos: [warned, testVideos.last],
-                onVideoTap: (videos, index, _) {},
+    testWidgets(
+      'shows the Explore blurhash while community warnings are enabled',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _gridOverrides(
+              mockTracker,
+              extra: [
+                isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+                    .overrideWithValue(true),
+              ],
+            ),
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: ComposableVideoGrid(
+                  videos: [testVideos.first.copyWith(blurhash: '00TQ@?')],
+                  onVideoTap: (videos, index, _) {},
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
-      expect(
-        tester
-            .widget<VideoThumbnailWidget>(find.byType(VideoThumbnailWidget))
-            .video
-            .id,
-        testVideos.last.id,
-      );
-      final preview = find.byWidgetPredicate(
-        (widget) => widget is VideoGridPreview && widget.video == warned,
-      );
-      expect(tester.getSize(preview).aspectRatio, closeTo(16 / 9, 0.01));
-      final cover = tester.widget<ColoredBox>(
-        find.descendant(of: preview, matching: find.byType(ColoredBox)),
-      );
-      final title = tester.widget<Text>(find.text(warned.title!));
-      expect(
-        contrastRatio(title.style!.color!, cover.color),
-        greaterThanOrEqualTo(4.5),
-      );
-    });
+        );
+        await tester.pump();
+
+        expect(find.byType(BlurhashDisplay), findsOneWidget);
+        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+      },
+    );
 
     testWidgets('renders grid with provided videos', (tester) async {
       await tester.pumpWidget(
@@ -526,23 +509,11 @@ void main() {
           warnLabels: ['profanity'],
         ),
       ];
-      final filters = _MockContentFilterService();
-      when(
-        () => filters.getCreatorSelfLabelPreference(
-          ContentLabel.profanity,
-          isOwner: false,
-        ),
-      ).thenReturn(ContentFilterPreference.show);
       final tappedOrigins = <String, VideoTileOrigin?>{};
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: _gridOverrides(
-            mockTracker,
-            extra: [
-              contentFilterServiceProvider.overrideWithValue(filters),
-            ],
-          ),
+          overrides: _gridOverrides(mockTracker),
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -560,10 +531,10 @@ void main() {
 
       await tester.pump();
 
-      expect(find.byType(VideoTileThumbnailBoundary), findsOneWidget);
-      final tiles = find.byType(VideoTileScrimBoundary);
-      await tester.tap(tiles.at(0));
-      await tester.tap(tiles.at(1));
+      final thumbnails = find.byType(VideoTileThumbnailBoundary);
+      expect(thumbnails, findsNWidgets(2));
+      await tester.tap(thumbnails.at(0));
+      await tester.tap(thumbnails.at(1));
 
       expect(tappedOrigins, containsPair(videos[0].id, isA<VideoTileOrigin>()));
       expect(tappedOrigins, containsPair(videos[1].id, isNull));
