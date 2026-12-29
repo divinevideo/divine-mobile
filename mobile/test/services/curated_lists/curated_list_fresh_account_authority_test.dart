@@ -22,7 +22,12 @@ import '../../helpers/completed_owned_list_snapshot.dart';
 import '../../helpers/curated_list_publish_stubs.dart';
 import '../../test_setup.dart';
 
-class _Keys extends Mock implements SecureKeyStorage {}
+class _Keys extends Mock implements SecureKeyStorage {
+  @override
+  Future<void> backUpPrimaryKey({String? replacementPubkey}) async {
+    // Backing up is tested against real key storage, not this mock.
+  }
+}
 
 class _Discovery extends Mock implements RelayDiscoveryService {}
 

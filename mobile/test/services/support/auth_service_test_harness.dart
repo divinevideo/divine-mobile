@@ -53,7 +53,10 @@ class AuthServiceChannelMocks {
   /// Makes every secure-storage write fail, as a broken Android Keystore does.
   bool failWrites = false;
 
-  /// The platform message a failed write carries when [failWrites] is set.
+  /// Secure-storage keys whose writes fail while every other write succeeds.
+  final Set<String> failWritesFor = {};
+
+  /// The platform message a failed write carries.
   String writeFailureMessage = 'javax.crypto.BadPaddingException: BAD_DECRYPT';
 
   /// Installs the secure-storage, capability, and native-signer channel mocks
@@ -96,13 +99,13 @@ class AuthServiceChannelMocks {
             mocks.secureStorageReads.add(key);
             return store[key];
           case 'write':
-            if (mocks.failWrites) {
+            final key = call.arguments['key'] as String?;
+            if (mocks.failWrites || mocks.failWritesFor.contains(key)) {
               throw PlatformException(
                 code: 'Exception encountered',
                 message: mocks.writeFailureMessage,
               );
             }
-            final key = call.arguments['key'] as String?;
             final value = call.arguments['value'] as String?;
             if (key != null && value != null) store[key] = value;
             return null;

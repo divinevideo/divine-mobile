@@ -12,6 +12,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show generatePrivateKey;
 import 'package:openvine/models/known_account.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/following_prefetch_marker.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -28,11 +29,12 @@ void main() {
 
   group('AuthService anonymous account creation', () {
     late _MockUserDataCleanupService mockCleanupService;
+    late AuthServiceChannelMocks channelMocks;
 
     setUp(() {
       mockCleanupService = _MockUserDataCleanupService();
       stubUserDataCleanupSuccess(mockCleanupService);
-      AuthServiceChannelMocks.install();
+      channelMocks = AuthServiceChannelMocks.install();
       SharedPreferences.setMockInitialValues({kKnownAccountsKey: '[]'});
     });
 
@@ -206,5 +208,97 @@ void main() {
         expect(prefetchCalls, 0);
       },
     );
+
+    group('after signing out of an account with no saved copy of its key', () {
+      late String oldPubkey;
+      late String oldSlot;
+      late AuthService authService;
+
+      setUp(() async {
+        final oldPrivateKey = generatePrivateKey();
+        final oldKeys = SecureKeyContainer.fromPrivateKeyHex(oldPrivateKey);
+        oldPubkey = oldKeys.publicKeyHex;
+        oldSlot = 'saved_identity_${oldKeys.npub}';
+        channelMocks.failWritesFor.add(oldSlot);
+        authService = createAuthService();
+        await ignoringDiscoveryErrors(
+          () => authService.importFromHex(oldPrivateKey),
+        );
+        await ignoringDiscoveryErrors(authService.signOut);
+        expect(channelMocks.secureStorage, isNot(contains(oldSlot)));
+      });
+
+      // Picks the old account on the welcome screen after an app restart.
+      Future<AuthService> continueAsOldAccount() async {
+        await authService.dispose();
+        SharedPreferences.resetStatic();
+        final restarted = createAuthService();
+        addTearDown(restarted.dispose);
+        await ignoringDiscoveryErrors(restarted.initialize);
+        await ignoringDiscoveryErrors(
+          () => restarted.signInForAccount(
+            oldPubkey,
+            AuthenticationSource.importedKeys,
+          ),
+        );
+        return restarted;
+      }
+
+      test('createAnonymousAccount saves that key first', () async {
+        channelMocks.failWritesFor.clear();
+
+        await ignoringDiscoveryErrors(authService.createAnonymousAccount);
+
+        expect(authService.currentPublicKeyHex, isNot(equals(oldPubkey)));
+        final restarted = await continueAsOldAccount();
+        expect(restarted.currentPublicKeyHex, equals(oldPubkey));
+      });
+
+      test('createAnonymousAccount refuses when it cannot save it', () async {
+        await expectLater(
+          authService.createAnonymousAccount(),
+          throwsA(isA<Exception>()),
+        );
+
+        expect(authService.isAuthenticated, isFalse);
+        final restarted = await continueAsOldAccount();
+        expect(restarted.currentPublicKeyHex, equals(oldPubkey));
+      });
+
+      test('createAnonymousAccount leaves key storage alone when an '
+          'interrupted sign-in blocks it', () async {
+        channelMocks.failWritesFor.clear();
+        await authService.dispose();
+        await AccountActivationCoordinator.forPreferences(
+          await SharedPreferences.getInstance(),
+        ).begin(ownerPubkey: oldPubkey, isCurrent: () => true);
+        SharedPreferences.resetStatic();
+        final restarted = createAuthService();
+        addTearDown(restarted.dispose);
+        final storedKeys = Map.of(channelMocks.secureStorage);
+
+        await expectLater(
+          restarted.createAnonymousAccount(),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+
+        expect(channelMocks.secureStorage, equals(storedKeys));
+      });
+
+      test('createAnonymousAccountFromPrivateKeyHex refuses when it cannot '
+          'save it', () async {
+        await expectLater(
+          authService.createAnonymousAccountFromPrivateKeyHex(
+            generatePrivateKey(),
+          ),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+
+        expect(
+          channelMocks.secureStorage['nostr_primary_key'],
+          contains(oldPubkey),
+        );
+      });
+    });
   });
 }

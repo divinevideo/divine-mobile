@@ -41,6 +41,11 @@ RelayDiscoveryService _networkFreeDiscovery() {
 /// current/legacy native slot behavior is exercised by the package's real tests.
 class _MockSecureKeyStorage extends Mock implements SecureKeyStorage {
   @override
+  Future<void> backUpPrimaryKey({String? replacementPubkey}) async {
+    // Backing up is tested against real key storage, not this mock.
+  }
+
+  @override
   Future<LoginRecordsSnapshot?> captureLoginRecordsStrict(
     String ownerPubkey, {
     required bool requireOwnedKeysAbsent,

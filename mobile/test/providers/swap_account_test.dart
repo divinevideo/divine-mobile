@@ -3204,6 +3204,8 @@ class _FakeSecureKeyStorage extends SecureKeyStorage {
     SecureKeyContainer key,
   ) async {}
   @override
+  Future<void> backUpPrimaryKey({String? replacementPubkey}) async {}
+  @override
   void dispose() {}
 
   /// Set to make the rollback's primary restore fail. The real one can: it

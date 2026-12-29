@@ -5,12 +5,19 @@
 // (invalid nsec, invalid hex, wrong ncryptsec password) plus the happy path into
 // a LocalNostrIdentity, using a real channel-backed SecureKeyStorage.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Nip19, Nip49, generatePrivateKey;
+import 'package:nostr_sdk/nostr_sdk.dart'
+    show
+        Nip19,
+        Nip49,
+        NostrRemoteSigner,
+        NostrRemoteSignerInfo,
+        generatePrivateKey;
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
@@ -24,6 +31,8 @@ import 'support/auth_service_test_harness.dart';
 
 class _MockUserDataCleanupService extends Mock
     implements UserDataCleanupService {}
+
+class _MockNostrRemoteSigner extends Mock implements NostrRemoteSigner {}
 
 class _RecordingCrashReporter implements CrashReporter {
   final reported = <({Object error, String? reason})>[];
@@ -86,10 +95,12 @@ void main() {
       }
     }
 
-    AuthService createAuthService() => buildTestAuthService(
-      cleanupService: mockCleanupService,
-      crashReporter: crashReporter,
-    );
+    AuthService createAuthService({RemoteSignerFactory? remoteSignerFactory}) =>
+        buildTestAuthService(
+          cleanupService: mockCleanupService,
+          crashReporter: crashReporter,
+          remoteSignerFactory: remoteSignerFactory,
+        );
 
     group('importFromNsec', () {
       test('imports a valid nsec into a LocalNostrIdentity', () async {
@@ -124,6 +135,46 @@ void main() {
         expect(result.errorMessage, contains('Invalid nsec format'));
         expect(authService.isAuthenticated, isFalse);
         expect(crashReporter.reported, isEmpty);
+      });
+
+      test(
+        'leaves a signed-in account alone when the nsec is invalid',
+        () async {
+          final authService = createAuthService();
+          addTearDown(authService.dispose);
+          await ignoringDiscoveryErrors(
+            () => authService.importFromHex(generatePrivateKey()),
+          );
+          final signedInPubkey = authService.currentPublicKeyHex;
+          expect(signedInPubkey, isNotNull);
+
+          final result = await authService.importFromNsec('nsec1typo');
+
+          expect(result.success, isFalse);
+          expect(authService.isAuthenticated, isTrue);
+          expect(authService.currentPublicKeyHex, equals(signedInPubkey));
+        },
+      );
+
+      test('gives way to a sign-out that starts right after it', () async {
+        final authService = createAuthService();
+        addTearDown(authService.dispose);
+        await ignoringDiscoveryErrors(
+          () => authService.importFromHex(generatePrivateKey()),
+        );
+        expect(authService.isAuthenticated, isTrue);
+
+        final (result, _) = await ignoringDiscoveryErrors(
+          () => (
+            authService.importFromNsec(
+              Nip19.encodePrivateKey(generatePrivateKey()),
+            ),
+            authService.signOut(),
+          ).wait,
+        );
+
+        expect(result.success, isFalse);
+        expect(authService.isAuthenticated, isFalse);
       });
 
       test('reports a storage failure without the imported key', () async {
@@ -319,6 +370,102 @@ void main() {
       });
     });
 
+    group('over an account whose key cannot be backed up', () {
+      late String oldPrivateKey;
+      late String oldPubkey;
+      late _MockNostrRemoteSigner remoteSigner;
+      late AuthService authService;
+
+      setUp(() async {
+        oldPrivateKey = generatePrivateKey();
+        final oldKeys = SecureKeyContainer.fromPrivateKeyHex(oldPrivateKey);
+        oldPubkey = oldKeys.publicKeyHex;
+        channelMocks.failWritesFor.add('saved_identity_${oldKeys.npub}');
+        remoteSigner = _MockNostrRemoteSigner();
+        authService = createAuthService(
+          remoteSignerFactory: (_, _) => remoteSigner,
+        );
+        await ignoringDiscoveryErrors(
+          () => authService.importFromHex(oldPrivateKey),
+        );
+        expect(authService.currentPublicKeyHex, equals(oldPubkey));
+      });
+
+      test('refuses and leaves that account signed in', () async {
+        addTearDown(authService.dispose);
+        final states = <AuthState>[];
+        final subscription = authService.authStateStream.listen(states.add);
+        addTearDown(subscription.cancel);
+
+        final result = await authService.importFromHex(generatePrivateKey());
+        await pumpEventQueue();
+
+        expect(result.success, isFalse);
+        expect(states, isEmpty);
+        expect(authService.isAuthenticated, isTrue);
+        expect(authService.currentPublicKeyHex, equals(oldPubkey));
+      });
+
+      test('leaves a sign-in that is still running alone', () async {
+        addTearDown(authService.dispose);
+        final bunkerPubkey = freshPubkeyHex();
+        final url = 'bunker://$bunkerPubkey?relay=wss://relay.example.com';
+        final approval = Completer<String?>();
+        when(
+          () => remoteSigner.info,
+        ).thenReturn(NostrRemoteSignerInfo.parseBunkerUrl(url));
+        when(remoteSigner.connect).thenAnswer((_) => approval.future);
+        when(remoteSigner.pullPubkey).thenAnswer((_) async => bunkerPubkey);
+        final signIn = ignoringDiscoveryErrors(
+          () => authService.connectWithBunker(url),
+        );
+        expect(authService.authState, equals(AuthState.authenticating));
+
+        final result = await authService.importFromHex(generatePrivateKey());
+
+        expect(result.success, isFalse);
+        expect(authService.authState, equals(AuthState.authenticating));
+        approval.complete('ack');
+        expect((await signIn).success, isTrue);
+        expect(authService.currentPublicKeyHex, equals(bunkerPubkey));
+      });
+
+      test('restores that account on the next start', () async {
+        final result = await authService.importFromHex(generatePrivateKey());
+        expect(result.success, isFalse);
+        await authService.dispose();
+        SharedPreferences.resetStatic();
+        final restarted = createAuthService();
+        addTearDown(restarted.dispose);
+
+        await ignoringDiscoveryErrors(restarted.initialize);
+
+        expect(restarted.isAuthenticated, isTrue);
+        expect(restarted.currentPublicKeyHex, equals(oldPubkey));
+      });
+
+      test('reports why without either key', () async {
+        addTearDown(authService.dispose);
+        final newPrivateKey = generatePrivateKey();
+        final nsec = Nip19.encodePrivateKey(newPrivateKey);
+        channelMocks.writeFailureMessage = 'cannot store $oldPrivateKey';
+
+        final result = await authService.importFromNsec(nsec);
+
+        expect(result.success, isFalse);
+        expect(crashReporter.reported.single.reason, equals('importFromNsec'));
+        expect(
+          crashReporter.reported.single.error.toString(),
+          contains('cannot store'),
+        );
+        expectNoKeyLeaked(authService, result, [
+          oldPrivateKey,
+          newPrivateKey,
+          nsec,
+        ]);
+      });
+    });
+
     group('importFromNcryptsec', () {
       test('decrypts and imports with the correct password', () async {
         final privateKeyHex = generatePrivateKey();
@@ -357,6 +504,30 @@ void main() {
         expect(result.errorMessage, equals('Incorrect password'));
         expect(result.failureReason, AuthFailureReason.incorrectPassword);
         expect(authService.isAuthenticated, isFalse);
+      });
+
+      test('leaves a signed-in account alone on a wrong password', () async {
+        final ncryptsec = await Nip49.encode(
+          generatePrivateKey(),
+          'correct horse',
+          logN: 4,
+        );
+        final authService = createAuthService();
+        addTearDown(authService.dispose);
+        await ignoringDiscoveryErrors(
+          () => authService.importFromHex(generatePrivateKey()),
+        );
+        final signedInPubkey = authService.currentPublicKeyHex;
+        expect(signedInPubkey, isNotNull);
+
+        final result = await authService.importFromNcryptsec(
+          ncryptsec,
+          'wrong password',
+        );
+
+        expect(result.failureReason, AuthFailureReason.incorrectPassword);
+        expect(authService.isAuthenticated, isTrue);
+        expect(authService.currentPublicKeyHex, equals(signedInPubkey));
       });
     });
   });

@@ -26,6 +26,11 @@ import '../../test_setup.dart';
 
 class _Keys extends Mock implements SecureKeyStorage {
   @override
+  Future<void> backUpPrimaryKey({String? replacementPubkey}) async {
+    // Backing up is tested against real key storage, not this mock.
+  }
+
+  @override
   Future<LoginRecordsSnapshot?> captureLoginRecordsStrict(
     String ownerPubkey, {
     required bool requireOwnedKeysAbsent,

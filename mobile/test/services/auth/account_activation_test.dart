@@ -398,6 +398,102 @@ void main() {
     );
   });
 
+  group('switching to a saved account after a sign-out', () {
+    late String oldOwner;
+    late String savedOwner;
+    late _RemoteSigner remoteSigner;
+    late AuthService auth;
+
+    setUp(() {
+      oldOwner = SecureKeyContainer.fromPrivateKeyHex('4' * 64).publicKeyHex;
+      savedOwner = SecureKeyContainer.fromPrivateKeyHex('2' * 64).publicKeyHex;
+      remoteSigner = _RemoteSigner();
+      auth = subject(remoteSignerFactory: (_, _) => remoteSigner);
+    });
+
+    void refuseSavingOldKey() {
+      final oldSlot = 'saved_identity_${NostrKeyUtils.encodePubKey(oldOwner)}';
+      onNativeWrite = (key) {
+        if (key == oldSlot) {
+          throw PlatformException(code: 'test_native_write_refused');
+        }
+      };
+    }
+
+    // Signing out leaves the old account's key in place as the active one.
+    Future<void> signOutOfOldAccount() async {
+      expect((await auth.importFromHex('2' * 64)).success, isTrue);
+      expect((await auth.importFromHex('4' * 64)).success, isTrue);
+      await auth.signOut();
+      expect(native[primaryKey], contains(oldOwner));
+    }
+
+    Future<AuthService> restart() async {
+      SharedPreferences.resetStatic();
+      prefs = await SharedPreferences.getInstance();
+      storage = SecureKeyStorage(securityConfig: SecurityConfig.desktop);
+      return subject();
+    }
+
+    for (final source in [
+      AuthenticationSource.importedKeys,
+      AuthenticationSource.automatic,
+    ]) {
+      test('lets the old account back in when its key cannot be saved for a '
+          'switch to ${source.name}', () async {
+        refuseSavingOldKey();
+        await signOutOfOldAccount();
+
+        await expectLater(
+          auth.signInForAccount(savedOwner, source),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+
+        final restarted = await restart();
+        await restarted.signInForAccount(
+          oldOwner,
+          AuthenticationSource.importedKeys,
+        );
+        expect(restarted.currentPublicKeyHex, oldOwner);
+      });
+    }
+
+    test('opens the saved account when the old key is already saved', () async {
+      await signOutOfOldAccount();
+      refuseSavingOldKey();
+
+      await auth.signInForAccount(
+        savedOwner,
+        AuthenticationSource.importedKeys,
+      );
+
+      expect(auth.currentPublicKeyHex, savedOwner);
+    });
+
+    test('opens a remote signer account when the old key cannot be '
+        'saved', () async {
+      refuseSavingOldKey();
+      await signOutOfOldAccount();
+      final remoteOwner = SecureKeyContainer.fromPrivateKeyHex(
+        '3' * 64,
+      ).publicKeyHex;
+      final url = 'bunker://$remoteOwner?relay=wss://relay.example.com';
+      native['bunker_info_$remoteOwner'] = url;
+      when(
+        () => remoteSigner.info,
+      ).thenReturn(NostrRemoteSignerInfo.parseBunkerUrl(url));
+      when(
+        () => remoteSigner.connect(sendConnectRequest: false),
+      ).thenAnswer((_) async => 'ack');
+      when(remoteSigner.pullPubkey).thenAnswer((_) async => remoteOwner);
+
+      await auth.signInForAccount(remoteOwner, AuthenticationSource.bunker);
+
+      expect(auth.currentPublicKeyHex, remoteOwner);
+      expect(native[primaryKey], contains(oldOwner));
+    });
+  });
+
   group('external signer activation ordering', () {
     test(
       'a bunker save cannot overtake an older real native restore',

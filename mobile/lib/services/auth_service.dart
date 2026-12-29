@@ -1391,6 +1391,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     final ensureGenerationAttempt = _beginAuthAttempt();
 
     try {
+      await _backUpPrimaryBeforeActivation();
       _AccountPrimaryMutation<void>? generatedMutation;
       var guardStarted = false;
       final keyContainer = await _keyStorage.generateAndStoreKeys(
@@ -1762,7 +1763,13 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   }) async {
     final continuingSession = _captureContinuingAccountSession();
     clearError();
-    final activationEntry = await _prepareAccountRestoreActivation(pubkeyHex);
+    final activationEntry = await _prepareAccountRestoreActivation(
+      pubkeyHex,
+      // The other sources leave the active key where it is.
+      replacesPrimary:
+          authSource == AuthenticationSource.importedKeys ||
+          authSource == AuthenticationSource.automatic,
+    );
     activationEntry.ensureCurrent();
     Log.info(
       'signInForAccount: pubkey=${pubkeyForLogs(pubkeyHex)}, source=${authSource.name}',
@@ -2582,7 +2589,6 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       ensureAttempt();
       return await importFromHex(privateKeyHex);
     } on Nip49Exception {
-      _setAuthState(AuthState.unauthenticated);
       return AuthResult.incorrectPassword();
     }
   }
@@ -2620,16 +2626,15 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       name: 'AuthService',
       category: LogCategory.auth,
     );
-    _setAuthState(AuthState.authenticating);
     clearError();
 
     if (!isValid) {
       _lastError = 'Failed to import $label: $invalidFormat';
       Log.warning(_lastError!, name: 'AuthService', category: LogCategory.auth);
-      _setAuthState(AuthState.unauthenticated);
       return AuthResult.failure(_lastError!);
     }
 
+    var signInStarted = false;
     try {
       final expectedKeys = expectedKeyFactory();
       late String expectedOwner;
@@ -2638,6 +2643,10 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       } finally {
         expectedKeys.dispose();
       }
+      // A refusal here changes nothing: a signed-in account stays signed in.
+      await _backUpPrimaryBeforeActivation(expectedOwner);
+      signInStarted = true;
+      _setAuthState(AuthState.authenticating);
       final mutation = await _mutateAccountPrimary(expectedOwner, store);
       mutation.entry.ensureCurrent();
       final keyContainer = mutation.value;
@@ -2679,7 +2688,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         reason: reason,
         logMessage: 'Key import failed after validation: $reason',
       );
-      _setAuthState(AuthState.unauthenticated);
+      if (signInStarted) _setAuthState(AuthState.unauthenticated);
       return _authFailureResult(e);
     }
   }
