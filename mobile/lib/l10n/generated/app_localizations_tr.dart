@@ -15056,6 +15056,70 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yalnızca bu cihazdaki Taslaklar bölümüne kaydedilir. Paylaşmak için Herkes seçeneğini belirle.';
 
   @override
+  String get privateVideoHideTitle => 'Bu video gizlensin mi?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Divine\'da akışlardan, aramadan ve herkese açık profilinden kaybolur. Beğeniler, yorumlar ve döngüler saklanır; videoyu tekrar herkese açık yaparsan geri gelir. Divine dışındaki ya da başkalarının kaydettiği kopyalar çevrimiçi kalabilir.';
+
+  @override
+  String get privateVideoHideConfirm => 'Gizle';
+
+  @override
+  String get privateVideoHidden =>
+      'Artık bu videoyu Divine\'da yalnızca sen görebilirsin. Profilinde kilit simgesiyle görünür.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'Video artık Divine\'da gizli, ama dosyası doğrudan bağlantıyla hâlâ açılıyor.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'Video dosyası hâlâ açık';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'Gönderi gizli, ama dosya doğrudan bağlantıyla hâlâ oynatılabiliyor.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Bu videoyu kimin görebileceği değiştirilemedi. Tekrar dene.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Gizli video sınırına ulaştın. Önce birini herkese açık yap.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Bu video Divine\'da yok, o yüzden gizlenemiyor.';
+
+  @override
+  String get privateVideoShowTitle => 'Bu video herkese açılsın mı?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Beğenileri, yorumları ve döngüleriyle birlikte herkes tekrar görebilir. Her yerde görünmesi 10 dakikayı bulabilir.';
+
+  @override
+  String get privateVideoShowConfirm => 'Herkese aç';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Videon tekrar herkese açık. Her yerde görünmesi 10 dakikayı bulabilir.';
+
+  @override
+  String get privateVideoNotice =>
+      'Bu videoyu Divine\'da yalnızca sen görebilirsin.';
+
+  @override
+  String get privateVideoNotFound => 'Bu, gizli videolarından biri değil.';
+
+  @override
+  String get profilePrivateLabel => 'Gizli';
+
+  @override
+  String get profilePrivateLoadFailed => 'Gizli videoların yüklenemedi';
+
+  @override
   String get videoMetadataTitleLabel => 'Başlık';
 
   @override

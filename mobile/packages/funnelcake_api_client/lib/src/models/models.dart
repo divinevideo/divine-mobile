@@ -8,6 +8,7 @@ export 'notification_activity_update.dart';
 export 'notification_response.dart';
 export 'pinned_videos_response.dart';
 export 'poll_vote_tally.dart';
+export 'private_videos_response.dart';
 export 'public_list_card.dart';
 export 'recent_videos_response.dart';
 export 'relay_notification.dart';

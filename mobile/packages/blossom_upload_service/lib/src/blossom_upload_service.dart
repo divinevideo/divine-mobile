@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:blossom_upload_service/src/blob_visibility.dart';
 import 'package:blossom_upload_service/src/blossom_auth_provider.dart';
 import 'package:blossom_upload_service/src/blossom_performance_monitor.dart';
 import 'package:blossom_upload_service/src/blossom_resumable_upload_session.dart';
@@ -650,6 +651,11 @@ class BlossomUploadService {
   /// How long a signed Blossom auth event stays valid. The in-process upload
   /// paths send the request within seconds of signing, so a short window is
   /// fine.
+  static const int _visibilityAttempts = 3;
+
+  /// The pause the server asks for while it clears cached copies.
+  static const Duration _visibilityRetryDelay = Duration(seconds: 5);
+
   static const Duration _defaultAuthTtl = Duration(minutes: 5);
 
   /// Auth TTL for the OS background path. The operating system owns the
@@ -3710,6 +3716,78 @@ class BlossomUploadService {
         category: LogCategory.video,
       );
       return null;
+    }
+  }
+
+  /// Sets who may fetch the file [sha256] from Divine's media server.
+  ///
+  /// Only the account that uploaded the file can change this, and the server
+  /// never lifts a moderation decision for it. Always targets
+  /// [_defaultServerUrl]: other Blossom servers have no such switch.
+  /// Repeating a request is safe. The server answers 503 while cached copies
+  /// are still being cleared, so the request is repeated, at most
+  /// [_visibilityAttempts] times in all.
+  Future<BlobVisibilityResult> setBlobVisibility({
+    required String sha256,
+    required BlobVisibility visibility,
+    Duration authTtl = _defaultAuthTtl,
+  }) async {
+    if (!authProvider.isAuthenticated) return BlobVisibilityResult.failed;
+    try {
+      final expiration =
+          DateTime.now().add(authTtl).millisecondsSinceEpoch ~/ 1000;
+      final signedEvent = await authProvider.createAndSignEvent(
+        kind: 24242,
+        content: 'Change who can see a file',
+        tags: [
+          ['t', 'visibility'],
+          ['x', sha256],
+          ['expiration', expiration.toString()],
+        ],
+      );
+      if (signedEvent == null) return BlobVisibilityResult.failed;
+
+      Future<Response<dynamic>> send() => dio.put<dynamic>(
+        '$_defaultServerUrl/$sha256/visibility',
+        data: jsonEncode({'visibility': visibility.name}),
+        options: Options(
+          headers: {
+            'Authorization': _buildAuthHeader(signedEvent),
+            'Content-Type': 'application/json',
+          },
+          validateStatus: (_) => true,
+        ),
+      );
+      var response = await send();
+      for (
+        var attempt = 1;
+        response.statusCode == 503 && attempt < _visibilityAttempts;
+        attempt++
+      ) {
+        await _sleep(_visibilityRetryDelay);
+        response = await send();
+      }
+      final result = switch (response.statusCode) {
+        200 => BlobVisibilityResult.changed,
+        409 => BlobVisibilityResult.shared,
+        404 => BlobVisibilityResult.notFound,
+        _ => BlobVisibilityResult.failed,
+      };
+      if (result != BlobVisibilityResult.changed) {
+        Log.warning(
+          'Visibility change for $sha256 returned ${response.statusCode}',
+          name: 'BlossomUploadService',
+          category: LogCategory.video,
+        );
+      }
+      return result;
+    } on Object catch (e) {
+      Log.warning(
+        'Visibility change for $sha256 failed: $e',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+      return BlobVisibilityResult.failed;
     }
   }
 

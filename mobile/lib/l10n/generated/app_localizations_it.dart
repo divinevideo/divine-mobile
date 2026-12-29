@@ -15325,6 +15325,70 @@ class AppLocalizationsIt extends AppLocalizations {
       'Si salva nelle bozze solo su questo dispositivo. Scegli Chiunque per pubblicare.';
 
   @override
+  String get privateVideoHideTitle => 'Rendere privato questo video?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Sparisce dai feed, dalla ricerca e dal tuo profilo pubblico su Divine. Mi piace, commenti e loop restano salvati e tornano se lo rendi di nuovo pubblico. Le copie fuori da Divine, o quelle salvate da altre persone, possono restare online.';
+
+  @override
+  String get privateVideoHideConfirm => 'Rendi privato';
+
+  @override
+  String get privateVideoHidden =>
+      'Ora su Divine questo video lo vedi solo tu. Sul tuo profilo ha un lucchetto.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'Il video ora è nascosto su Divine, ma il file si apre ancora con il link diretto.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'Il file del video è ancora aperto';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'Il post è nascosto, ma il file si può ancora riprodurre con il link diretto.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Impossibile cambiare chi può vedere questo video. Riprova.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Hai raggiunto il limite di video privati. Prima rendine pubblico uno.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Divine non ha questo video, quindi non si può nascondere.';
+
+  @override
+  String get privateVideoShowTitle => 'Rendere pubblico questo video?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Tutti possono vederlo di nuovo, con mi piace, commenti e loop. Può volerci fino a 10 minuti prima che compaia ovunque.';
+
+  @override
+  String get privateVideoShowConfirm => 'Rendi pubblico';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Il tuo video è di nuovo pubblico. Può volerci fino a 10 minuti prima che compaia ovunque.';
+
+  @override
+  String get privateVideoNotice => 'Su Divine questo video lo vedi solo tu.';
+
+  @override
+  String get privateVideoNotFound => 'Questo non è uno dei tuoi video privati.';
+
+  @override
+  String get profilePrivateLabel => 'Privato';
+
+  @override
+  String get profilePrivateLoadFailed =>
+      'Impossibile caricare i tuoi video privati';
+
+  @override
   String get videoMetadataTitleLabel => 'Titolo';
 
   @override

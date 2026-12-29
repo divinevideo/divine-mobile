@@ -518,6 +518,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     );
   }
 
+  /// Shows [video] again after [removeVideoEventCompletely], for one its owner
+  /// had hidden and made public.
+  void restoreRemovedVideo(VideoEvent video) {
+    _knownDeletedVideoIds.remove(video.id);
+    _tombstones.forgetCoordinate(_knownDeletionCoordinateKey(video));
+    _notifyDeletionTombstonesChanged();
+    addVideoEvent(video);
+  }
+
   void _removeVideoCompletely({
     required String primaryEventId,
     required String? coordinateKey,
@@ -690,7 +699,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     }
     if (!NIP71VideoKinds.isVideoKind(event.kind)) return false;
 
-    final stableId = _rawStableId(event);
+    final stableId = VideoDeletionTombstones.rawStableId(event);
     if (stableId == null) return false;
 
     return _tombstones.isCoordinateDeleted(
@@ -700,20 +709,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       ),
       event.createdAt,
     );
-  }
-
-  /// The stable id a raw event will parse into, mirroring
-  /// [VideoEvent.stableId]: the `d` tag, else the `vine_id` tag some clients
-  /// send instead. Returns null when neither is present, where the event id
-  /// is the identity and the id check above already covers it.
-  String? _rawStableId(Event event) {
-    String? vineId;
-    for (final tag in event.tags) {
-      if (tag.length < 2 || tag[1].isEmpty) continue;
-      if (tag[0] == 'd') return tag[1];
-      if (tag[0] == 'vine_id') vineId ??= tag[1];
-    }
-    return vineId;
   }
 
   void _handleObservedDeletionEvent(Event deletionEvent) {

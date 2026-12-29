@@ -15209,6 +15209,70 @@ class AppLocalizationsNl extends AppLocalizations {
       'Wordt alleen op dit apparaat opgeslagen in Concepten. Kies Iedereen om te plaatsen.';
 
   @override
+  String get privateVideoHideTitle => 'Deze video privé maken?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Hij verdwijnt op Divine uit feeds, zoekresultaten en je openbare profiel. Likes, reacties en loops blijven bewaard en komen terug als je hem weer openbaar maakt. Kopieën buiten Divine, of die mensen hebben opgeslagen, kunnen online blijven.';
+
+  @override
+  String get privateVideoHideConfirm => 'Privé maken';
+
+  @override
+  String get privateVideoHidden =>
+      'Alleen jij ziet deze video nu nog op Divine. Op je profiel staat er een slotje bij.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'De video is nu verborgen op Divine, maar het bestand gaat nog open via de directe link.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'Het videobestand is nog open';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'Het bericht is verborgen, maar het bestand is nog af te spelen via de directe link.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Wijzigen wie deze video kan zien is niet gelukt. Probeer het opnieuw.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Je hebt de limiet voor privévideo\'s bereikt. Maak er eerst een openbaar.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Divine heeft deze video niet, dus hij kan niet worden verborgen.';
+
+  @override
+  String get privateVideoShowTitle => 'Deze video openbaar maken?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Iedereen kan hem weer zien, met likes, reacties en loops. Het kan tot 10 minuten duren voor hij overal verschijnt.';
+
+  @override
+  String get privateVideoShowConfirm => 'Openbaar maken';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Je video is weer openbaar. Het kan tot 10 minuten duren voor hij overal verschijnt.';
+
+  @override
+  String get privateVideoNotice => 'Alleen jij ziet deze video op Divine.';
+
+  @override
+  String get privateVideoNotFound => 'Dit is niet een van je privévideo\'s.';
+
+  @override
+  String get profilePrivateLabel => 'Privé';
+
+  @override
+  String get profilePrivateLoadFailed =>
+      'Je privévideo\'s laden is niet gelukt';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override

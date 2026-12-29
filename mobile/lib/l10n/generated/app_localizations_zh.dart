@@ -14302,6 +14302,62 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoAudienceLocalHelp => '仅保存在此设备的草稿中。要发布，请选择“所有人”。';
 
   @override
+  String get privateVideoHideTitle => '将此视频设为私密？';
+
+  @override
+  String get privateVideoHideMessage =>
+      '它会从 Divine 的动态、搜索和你的公开主页中消失。点赞、评论和循环次数会保留，重新公开后会恢复。Divine 以外的副本或他人保存的副本可能仍在网上。';
+
+  @override
+  String get privateVideoHideConfirm => '设为私密';
+
+  @override
+  String get privateVideoHidden => '现在只有你能在 Divine 上看到此视频。它在你的个人主页上会带有锁形图标。';
+
+  @override
+  String get privateVideoHiddenLinkWorks => '视频已在 Divine 上隐藏，但通过直接链接仍可打开文件。';
+
+  @override
+  String get privateVideoFileOpenTitle => '视频文件仍可访问';
+
+  @override
+  String get privateVideoFileOpenMessage => '帖子已隐藏，但通过直接链接仍可播放文件。';
+
+  @override
+  String get privateVideoChangeFailed => '无法更改谁可以看到此视频，请重试。';
+
+  @override
+  String get privateVideoLimitReached => '私密视频已达上限，请先公开其中一个。';
+
+  @override
+  String get privateVideoNotOnDivine => 'Divine 上没有此视频，因此无法隐藏。';
+
+  @override
+  String get privateVideoShowTitle => '公开此视频？';
+
+  @override
+  String get privateVideoShowMessage =>
+      '所有人都能再次看到它，以及它的点赞、评论和循环次数。最多可能需要 10 分钟才能在各处显示。';
+
+  @override
+  String get privateVideoShowConfirm => '公开';
+
+  @override
+  String get privateVideoPublicAgain => '你的视频已重新公开。最多可能需要 10 分钟才能在各处显示。';
+
+  @override
+  String get privateVideoNotice => '在 Divine 上只有你能看到此视频。';
+
+  @override
+  String get privateVideoNotFound => '这不是你的私密视频。';
+
+  @override
+  String get profilePrivateLabel => '私密';
+
+  @override
+  String get profilePrivateLoadFailed => '无法加载你的私密视频';
+
+  @override
   String get videoMetadataTitleLabel => '标题';
 
   @override

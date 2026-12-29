@@ -14,6 +14,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_cover_screen.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_metadata/modes/edit/video_metadata_edit_audience.dart';
 import 'package:openvine/widgets/video_metadata/modes/edit/video_metadata_edit_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
@@ -169,10 +170,13 @@ class _VideoMetadataEditStackContentState
           pendingThumbnailPath: _pendingThumbnailPath,
           maxSize: maxSize,
         ),
-        details: const [
+        details: [
+          VideoMetadataEditAudience(video: widget.video),
           // Editing is post-publish; expiration cannot be changed
-          // and there is no post time left to pick.
-          VideoMetadataFormFields(
+          // and there is no post time left to pick. The audience of a posted
+          // video has its own switch above: the form's one keeps a draft on
+          // this device.
+          const VideoMetadataFormFields(
             enableAudience: false,
             enableExpiration: false,
             enableSchedule: false,

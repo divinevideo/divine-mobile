@@ -15150,6 +15150,69 @@ class AppLocalizationsUr extends AppLocalizations {
       'صرف اس آلے پر مسودوں میں محفوظ ہوتا ہے۔ پوسٹ کرنے کے لیے سب منتخب کریں۔';
 
   @override
+  String get privateVideoHideTitle => 'کیا یہ ویڈیو نجی بنائیں؟';
+
+  @override
+  String get privateVideoHideMessage =>
+      'یہ Divine پر فیڈز، تلاش اور آپ کی عوامی پروفائل سے غائب ہو جائے گی۔ پسندیں، تبصرے اور لوپس محفوظ رہتے ہیں اور ویڈیو دوبارہ عوامی کرنے پر واپس آ جاتے ہیں۔ Divine سے باہر کی یا لوگوں کی محفوظ کی ہوئی کاپیاں آن لائن رہ سکتی ہیں۔';
+
+  @override
+  String get privateVideoHideConfirm => 'نجی بنائیں';
+
+  @override
+  String get privateVideoHidden =>
+      'اب Divine پر یہ ویڈیو صرف آپ دیکھ سکتے ہیں۔ آپ کی پروفائل پر اس پر تالے کا نشان ہے۔';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'ویڈیو اب Divine پر چھپی ہوئی ہے، لیکن براہ راست لنک سے اس کی فائل اب بھی کھلتی ہے۔';
+
+  @override
+  String get privateVideoFileOpenTitle => 'ویڈیو فائل اب بھی کھلی ہے';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'پوسٹ چھپ گئی ہے، لیکن براہ راست لنک سے فائل اب بھی چل سکتی ہے۔';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'یہ تبدیل نہیں ہو سکا کہ یہ ویڈیو کون دیکھ سکتا ہے۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get privateVideoLimitReached =>
+      'آپ نجی ویڈیوز کی حد تک پہنچ گئے ہیں۔ پہلے کسی ایک کو عوامی بنائیں۔';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'یہ ویڈیو Divine پر نہیں ہے، اس لیے چھپائی نہیں جا سکتی۔';
+
+  @override
+  String get privateVideoShowTitle => 'کیا یہ ویڈیو عوامی بنائیں؟';
+
+  @override
+  String get privateVideoShowMessage =>
+      'سب اسے پسندوں، تبصروں اور لوپس کے ساتھ دوبارہ دیکھ سکیں گے۔ ہر جگہ نظر آنے میں 10 منٹ تک لگ سکتے ہیں۔';
+
+  @override
+  String get privateVideoShowConfirm => 'عوامی بنائیں';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'آپ کی ویڈیو دوبارہ عوامی ہے۔ ہر جگہ نظر آنے میں 10 منٹ تک لگ سکتے ہیں۔';
+
+  @override
+  String get privateVideoNotice => 'Divine پر یہ ویڈیو صرف آپ دیکھ سکتے ہیں۔';
+
+  @override
+  String get privateVideoNotFound => 'یہ آپ کی نجی ویڈیوز میں سے نہیں ہے۔';
+
+  @override
+  String get profilePrivateLabel => 'نجی';
+
+  @override
+  String get profilePrivateLoadFailed => 'آپ کی نجی ویڈیوز لوڈ نہیں ہو سکیں';
+
+  @override
   String get videoMetadataTitleLabel => 'عنوان';
 
   @override

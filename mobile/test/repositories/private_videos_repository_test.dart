@@ -1,0 +1,377 @@
+// ABOUTME: Tests how a posted video and its files are hidden and shown again.
+// ABOUTME: Covers the order of the two servers and what a failure leaves behind.
+
+import 'package:blossom_upload_service/blossom_upload_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
+import 'package:openvine/services/nip98_auth_service.dart';
+
+import '../helpers/test_pubkeys.dart';
+
+class _MockApiClient extends Mock implements FunnelcakeApiClient {}
+
+class _MockMediaService extends Mock implements BlossomUploadService {}
+
+class _MockNip98AuthService extends Mock implements Nip98AuthService {}
+
+final String _owner = testPubkeyFromSeed(1);
+final String _stranger = testPubkeyFromSeed(2);
+final String _videoHash = 'ab' * 32;
+final String _thumbnailHash = 'cd' * 32;
+const _media = 'https://media.example.com';
+
+Event _event({
+  String? pubkey,
+  int kind = 34236,
+  String dTag = 'clip',
+  String? videoUrl,
+  String? thumbnailUrl,
+}) {
+  final event = Event(
+    pubkey ?? _owner,
+    kind,
+    [
+      ['d', dTag],
+      [
+        'imeta',
+        'url ${videoUrl ?? '$_media/$_videoHash.mp4'}',
+        'm video/mp4',
+        'image ${thumbnailUrl ?? '$_media/$_thumbnailHash.jpg'}',
+      ],
+    ],
+    '',
+    createdAt: 1798000000,
+  )..sig = '12' * 64;
+  return event;
+}
+
+VideoEvent _video({
+  String? pubkey,
+  int kind = 34236,
+  String? videoUrl,
+  String? thumbnailUrl,
+}) => VideoEvent.fromNostrEvent(
+  _event(
+    pubkey: pubkey,
+    kind: kind,
+    videoUrl: videoUrl,
+    thumbnailUrl: thumbnailUrl,
+  ),
+  permissive: true,
+);
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(Uri());
+    registerFallbackValue(HttpMethod.get);
+    registerFallbackValue(BlobVisibility.owner);
+  });
+
+  group(PrivateVideosRepository, () {
+    late _MockApiClient api;
+    late _MockMediaService media;
+    late _MockNip98AuthService nip98;
+    late PrivateVideosRepository repository;
+
+    /// Every request in the order it was sent.
+    late List<String> sent;
+
+    void answerFile(String sha256, BlobVisibilityResult result) =>
+        when(
+          () => media.setBlobVisibility(
+            sha256: sha256,
+            visibility: any(named: 'visibility'),
+          ),
+        ).thenAnswer((invocation) async {
+          final visibility =
+              invocation.namedArguments[#visibility] as BlobVisibility;
+          sent.add('${sha256.substring(0, 2)} ${visibility.name}');
+          return result;
+        });
+
+    void answerPost(Future<Duration> Function() answer) =>
+        when(
+          () => api.setPrivateVideo(
+            requestUri: any(named: 'requestUri'),
+            body: any(named: 'body'),
+            authHeaders: any(named: 'authHeaders'),
+          ),
+        ).thenAnswer((invocation) {
+          sent.add(invocation.namedArguments[#body] as String);
+          return answer();
+        });
+
+    void signAs(String pubkey) =>
+        when(
+          () => nip98.createAuthToken(
+            url: any(named: 'url'),
+            method: any(named: 'method'),
+            payload: any(named: 'payload'),
+            reuseCached: any(named: 'reuseCached'),
+            allowUserInteraction: any(named: 'allowUserInteraction'),
+          ),
+        ).thenAnswer(
+          (_) async => Nip98Token(
+            token: 'token',
+            signedEvent: Event(pubkey, 27235, const [], ''),
+            createdAt: DateTime(2026),
+            expiresAt: DateTime(2027),
+          ),
+        );
+
+    setUp(() {
+      sent = [];
+      api = _MockApiClient();
+      media = _MockMediaService();
+      nip98 = _MockNip98AuthService();
+      when(
+        () => api.privateVideosUri(
+          pubkey: any(named: 'pubkey'),
+          limit: any(named: 'limit'),
+          cursor: any(named: 'cursor'),
+        ),
+      ).thenReturn(Uri.parse('https://api.example.com/private-videos'));
+      signAs(_owner);
+      answerPost(() async => const Duration(seconds: 10));
+      answerFile(_videoHash, BlobVisibilityResult.changed);
+      answerFile(_thumbnailHash, BlobVisibilityResult.changed);
+      repository = PrivateVideosRepository(
+        apiClient: api,
+        mediaService: media,
+        nip98AuthService: nip98,
+        ownerPubkey: _owner,
+        mediaServerUrl: _media,
+      );
+    });
+
+    tearDown(() => repository.dispose());
+
+    group('canHide', () {
+      test("accepts the account's own short videos only", () {
+        expect(repository.canHide(_video()), isTrue);
+        expect(repository.canHide(_video(pubkey: _stranger)), isFalse);
+        expect(repository.canHide(_video(kind: 34235)), isFalse);
+        expect(repository.canHide(_video(kind: 22)), isFalse);
+      });
+    });
+
+    group('hide', () {
+      test('hides the post first, then the video and its thumbnail', () async {
+        final changed = expectLater(repository.changes, emits(anything));
+
+        expect(
+          await repository.hide(_video()),
+          equals(HiddenFilesAccess.ownerOnly),
+        );
+
+        expect(
+          sent,
+          equals(['{"d_tag":"clip","private":true}', 'ab owner', 'cd owner']),
+        );
+        await changed;
+      });
+
+      test('leaves the files alone when the post stays public', () async {
+        answerPost(
+          () async => throw const FunnelcakeApiException(
+            message: 'full',
+            statusCode: 409,
+          ),
+        );
+
+        await expectLater(
+          repository.hide(_video()),
+          throwsA(
+            isA<PrivateVideoException>().having(
+              (e) => e.failure,
+              'failure',
+              PrivateVideoFailure.limitReached,
+            ),
+          ),
+        );
+        expect(sent, equals(['{"d_tag":"clip","private":true}']));
+      });
+
+      test('says when a file is still open to everyone', () async {
+        answerFile(_videoHash, BlobVisibilityResult.failed);
+        expect(
+          await repository.hide(_video()),
+          equals(HiddenFilesAccess.notSwitched),
+        );
+      });
+
+      test('says when the link keeps working for good', () async {
+        answerFile(_videoHash, BlobVisibilityResult.shared);
+        expect(
+          await repository.hide(_video()),
+          equals(HiddenFilesAccess.linkStillWorks),
+        );
+        expect(
+          await repository.hide(
+            _video(videoUrl: 'https://other.example.com/$_videoHash.mp4'),
+          ),
+          equals(HiddenFilesAccess.linkStillWorks),
+        );
+      });
+
+      test('counts a file the server no longer has as hidden', () async {
+        answerFile(_thumbnailHash, BlobVisibilityResult.notFound);
+        expect(
+          await repository.hide(_video()),
+          equals(HiddenFilesAccess.ownerOnly),
+        );
+      });
+
+      test("sends nothing for another account's video", () async {
+        await expectLater(
+          repository.hide(_video(pubkey: _stranger)),
+          throwsA(isA<PrivateVideoException>()),
+        );
+        expect(sent, isEmpty);
+      });
+
+      test('sends nothing signed by another account', () async {
+        signAs(_stranger);
+        await expectLater(
+          repository.hide(_video()),
+          throwsA(isA<PrivateVideoException>()),
+        );
+        expect(sent, isEmpty);
+      });
+    });
+
+    group('show', () {
+      test('opens the files first, then the post', () async {
+        await repository.show(_video());
+        expect(
+          sent,
+          equals([
+            'ab public',
+            'cd public',
+            '{"d_tag":"clip","private":false}',
+          ]),
+        );
+      });
+
+      test('keeps the post hidden while its video is still locked', () async {
+        answerFile(_videoHash, BlobVisibilityResult.failed);
+        await expectLater(
+          repository.show(_video()),
+          throwsA(isA<PrivateVideoException>()),
+        );
+        expect(sent, equals(['ab public']));
+      });
+    });
+
+    group('fetchPage', () {
+      void answerPages(List<PrivateVideosResponse> pages) => when(
+        () => api.getPrivateVideos(
+          requestUri: any(named: 'requestUri'),
+          authHeaders: any(named: 'authHeaders'),
+        ),
+      ).thenAnswer((_) async => pages.removeAt(0));
+
+      PrivateVideoEntry entry(String dTag) => PrivateVideoEntry(
+        event: _event(dTag: dTag).toJson(),
+        hiddenAt: 1798500000,
+        stats: const PrivateVideoStats(
+          reactions: 12,
+          comments: 3,
+          reposts: 1,
+          views: 480,
+        ),
+      );
+
+      test('maps the videos with what they kept', () async {
+        answerPages([
+          PrivateVideosResponse(
+            videos: [
+              entry('clip'),
+              const PrivateVideoEntry(event: {'id': 'broken'}, hiddenAt: 0),
+            ],
+            nextCursor: '7',
+          ),
+        ]);
+
+        final page = await repository.fetchPage();
+
+        expect(page.nextCursor, equals('7'));
+        final video = page.videos.single;
+        expect(video.video.stableId, equals('clip'));
+        expect(
+          (video.likes, video.comments, video.reposts, video.loops),
+          equals((12, 3, 1, 480)),
+        );
+      });
+
+      test('reports an unreachable server', () async {
+        when(
+          () => api.getPrivateVideos(
+            requestUri: any(named: 'requestUri'),
+            authHeaders: any(named: 'authHeaders'),
+          ),
+        ).thenThrow(const FunnelcakeTimeoutException('url'));
+        await expectLater(
+          repository.fetchPage(),
+          throwsA(
+            isA<PrivateVideoException>().having(
+              (e) => e.failure,
+              'failure',
+              PrivateVideoFailure.unavailable,
+            ),
+          ),
+        );
+      });
+
+      test('fetchAll reads every page and repeats no video', () async {
+        answerPages([
+          PrivateVideosResponse(
+            videos: [entry('a'), entry('b')],
+            nextCursor: '7',
+          ),
+          PrivateVideosResponse(videos: [entry('b'), entry('c')]),
+        ]);
+        final videos = await repository.fetchAll();
+        expect(
+          [for (final video in videos) video.video.stableId],
+          equals(['a', 'b', 'c']),
+        );
+      });
+
+      test('fetchAll signs without asking when it is told to', () async {
+        answerPages([
+          PrivateVideosResponse(videos: [entry('a')]),
+        ]);
+        await repository.fetchAll(allowUserInteraction: false);
+        verify(
+          () => nip98.createAuthToken(
+            url: any(named: 'url'),
+            method: HttpMethod.get,
+            payload: any(named: 'payload'),
+            reuseCached: any(named: 'reuseCached'),
+            allowUserInteraction: false,
+          ),
+        ).called(1);
+      });
+
+      test('find reads on until it has the video', () async {
+        answerPages([
+          PrivateVideosResponse(videos: [entry('first')], nextCursor: '7'),
+          PrivateVideosResponse(videos: [entry('clip')]),
+        ]);
+        expect((await repository.find('clip'))?.video.stableId, 'clip');
+      });
+
+      test('find ends after the last page', () async {
+        answerPages([
+          PrivateVideosResponse(videos: [entry('first')]),
+        ]);
+        expect(await repository.find('clip'), isNull);
+      });
+    });
+  });
+}

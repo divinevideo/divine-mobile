@@ -15087,6 +15087,71 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chỉ lưu vào Bản nháp trên thiết bị này. Chọn Mọi người để đăng.';
 
   @override
+  String get privateVideoHideTitle => 'Đặt video này ở chế độ riêng tư?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Video sẽ biến mất khỏi bảng tin, tìm kiếm và hồ sơ công khai của bạn trên Divine. Lượt thích, bình luận và loop được giữ lại và sẽ trở lại nếu bạn công khai video lần nữa. Các bản sao bên ngoài Divine hoặc do người khác lưu có thể vẫn còn trên mạng.';
+
+  @override
+  String get privateVideoHideConfirm => 'Đặt riêng tư';
+
+  @override
+  String get privateVideoHidden =>
+      'Giờ chỉ bạn xem được video này trên Divine. Trên hồ sơ của bạn, video có biểu tượng ổ khóa.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'Video đã được ẩn trên Divine, nhưng tệp vẫn mở được bằng liên kết trực tiếp.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'Tệp video vẫn còn mở';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'Bài đăng đã được ẩn, nhưng tệp vẫn phát được bằng liên kết trực tiếp.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Không đổi được người có thể xem video này. Hãy thử lại.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Bạn đã đạt giới hạn video riêng tư. Hãy công khai bớt một video trước.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Divine không có video này nên không thể ẩn.';
+
+  @override
+  String get privateVideoShowTitle => 'Công khai video này?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Mọi người lại xem được video, cùng lượt thích, bình luận và loop. Có thể mất tới 10 phút để video xuất hiện ở mọi nơi.';
+
+  @override
+  String get privateVideoShowConfirm => 'Công khai';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Video của bạn đã công khai trở lại. Có thể mất tới 10 phút để video xuất hiện ở mọi nơi.';
+
+  @override
+  String get privateVideoNotice => 'Chỉ bạn xem được video này trên Divine.';
+
+  @override
+  String get privateVideoNotFound =>
+      'Đây không phải là video riêng tư của bạn.';
+
+  @override
+  String get profilePrivateLabel => 'Riêng tư';
+
+  @override
+  String get profilePrivateLoadFailed =>
+      'Không tải được video riêng tư của bạn';
+
+  @override
   String get videoMetadataTitleLabel => 'Tiêu đề';
 
   @override

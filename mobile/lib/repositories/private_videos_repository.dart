@@ -1,0 +1,350 @@
+// ABOUTME: Hides the account's own posted videos from others and shows them again.
+// ABOUTME: Switches the post on Divine's API and its files on the media server.
+
+import 'dart:async';
+
+import 'package:blossom_upload_service/blossom_upload_service.dart';
+import 'package:equatable/equatable.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
+import 'package:models/models.dart';
+import 'package:nostr_sdk/aid.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:openvine/services/nip98_auth_service.dart';
+import 'package:openvine/utils/blossom_blob_hash.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+/// Why a video's visibility could not be changed or read.
+enum PrivateVideoFailure {
+  /// The account already hides as many videos as it may.
+  limitReached,
+
+  /// Divine does not have this video.
+  notFound,
+
+  /// No answer, no signature, or a server error. Trying again is safe.
+  unavailable,
+}
+
+/// Thrown by [PrivateVideosRepository] when nothing was changed or read.
+class PrivateVideoException implements Exception {
+  const PrivateVideoException(this.failure);
+
+  final PrivateVideoFailure failure;
+
+  @override
+  String toString() => 'PrivateVideoException(${failure.name})';
+}
+
+/// Who can still open a hidden video's files.
+enum HiddenFilesAccess {
+  /// Only the owner.
+  ownerOnly,
+
+  /// Anyone who has the link, because another account uploaded the same file
+  /// or it is not on Divine's media server.
+  linkStillWorks,
+
+  /// Not switched yet. Hiding the video again tries once more.
+  notSwitched,
+}
+
+/// A posted video that only its owner sees on Divine.
+class PrivateVideo extends Equatable {
+  const PrivateVideo({
+    required this.video,
+    required this.hiddenAt,
+    this.likes = 0,
+    this.comments = 0,
+    this.reposts = 0,
+    this.loops = 0,
+  });
+
+  final VideoEvent video;
+  final DateTime hiddenAt;
+  final int likes;
+  final int comments;
+  final int reposts;
+  final int loops;
+
+  @override
+  List<Object?> get props => [
+    video.id,
+    hiddenAt,
+    likes,
+    comments,
+    reposts,
+    loops,
+  ];
+}
+
+/// A page of hidden videos, last hidden first.
+typedef PrivateVideosPage = ({List<PrivateVideo> videos, String? nextCursor});
+
+/// The signed-in account's posted videos that only it sees on Divine.
+///
+/// Hiding keeps the post, so its likes, comments and loops are back when it is
+/// public again. It covers Divine's own servers only: other relays may hold
+/// copies, and no deletion is sent to them, because a deletion request anyone
+/// can pass on would delete the hidden video here too.
+class PrivateVideosRepository {
+  PrivateVideosRepository({
+    required FunnelcakeApiClient apiClient,
+    required BlossomUploadService mediaService,
+    required Nip98AuthService nip98AuthService,
+    required String ownerPubkey,
+    required String mediaServerUrl,
+  }) : _apiClient = apiClient,
+       _mediaService = mediaService,
+       _nip98AuthService = nip98AuthService,
+       _ownerPubkey = ownerPubkey,
+       _mediaServerUrl = extractMediaServerUrl(mediaServerUrl);
+
+  static const int _pageSize = 50;
+
+  final FunnelcakeApiClient _apiClient;
+  final BlossomUploadService _mediaService;
+  final Nip98AuthService _nip98AuthService;
+  final String _ownerPubkey;
+  final String? _mediaServerUrl;
+
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+
+  /// Fires after a video was hidden, made public or deleted.
+  Stream<void> get changes => _changes.stream;
+
+  void dispose() => unawaited(_changes.close());
+
+  /// Tells listeners that a hidden video was deleted elsewhere.
+  void notifyDeleted() => _notifyChanged();
+
+  /// Whether [video] is one this account can hide.
+  bool canHide(VideoEvent video) => _addressOf(video) != null;
+
+  /// Hides [video] from everyone else, then its files.
+  ///
+  /// The post goes first: with only the files hidden, everyone would see a
+  /// post that does not play. Throws [PrivateVideoException] when the post is
+  /// still public.
+  Future<HiddenFilesAccess> hide(VideoEvent video) async {
+    await _switchPost(video, isPrivate: true);
+    final access = await _hideFiles(video);
+    _notifyChanged();
+    return access;
+  }
+
+  /// Shows [video] to everyone again, its files first.
+  ///
+  /// Throws [PrivateVideoException] when the post is still hidden.
+  Future<void> show(VideoEvent video) async {
+    for (final sha256 in _filesOf(video).hashes) {
+      final result = await _mediaService.setBlobVisibility(
+        sha256: sha256,
+        visibility: BlobVisibility.public,
+      );
+      if (result == BlobVisibilityResult.failed) {
+        throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+      }
+    }
+    await _switchPost(video, isPrivate: false);
+    _notifyChanged();
+  }
+
+  /// Reads every video this account hides, last hidden first.
+  ///
+  /// Without [allowUserInteraction], an account whose signer app would ask for
+  /// approval gets a [PrivateVideoException] instead.
+  Future<List<PrivateVideo>> fetchAll({
+    bool allowUserInteraction = true,
+  }) async {
+    final videos = <String, PrivateVideo>{};
+    String? cursor;
+    do {
+      final page = await fetchPage(
+        cursor: cursor,
+        allowUserInteraction: allowUserInteraction,
+      );
+      for (final entry in page.videos) {
+        videos.putIfAbsent(entry.video.stableId, () => entry);
+      }
+      cursor = page.nextCursor;
+    } while (cursor != null);
+    return videos.values.toList();
+  }
+
+  /// Reads a page of the videos this account hides.
+  Future<PrivateVideosPage> fetchPage({
+    String? cursor,
+    bool allowUserInteraction = true,
+  }) async {
+    final uri = _apiClient.privateVideosUri(
+      pubkey: _ownerPubkey,
+      limit: _pageSize,
+      cursor: cursor,
+    );
+    final response = await _guard(
+      () async => _apiClient.getPrivateVideos(
+        requestUri: uri,
+        authHeaders: await _sign(
+          uri,
+          HttpMethod.get,
+          allowUserInteraction: allowUserInteraction,
+        ),
+      ),
+    );
+    return (
+      videos: [for (final entry in response.videos) ?_parse(entry)],
+      nextCursor: response.nextCursor,
+    );
+  }
+
+  /// Finds the hidden video with the `d` value [dTag], or null.
+  Future<PrivateVideo?> find(String dTag) async {
+    String? cursor;
+    do {
+      final page = await fetchPage(cursor: cursor);
+      for (final entry in page.videos) {
+        if (entry.video.stableId == dTag) return entry;
+      }
+      cursor = page.nextCursor;
+    } while (cursor != null);
+    return null;
+  }
+
+  Future<void> _switchPost(VideoEvent video, {required bool isPrivate}) async {
+    final address = _addressOf(video);
+    if (address == null) {
+      throw const PrivateVideoException(PrivateVideoFailure.notFound);
+    }
+    final uri = _apiClient.privateVideosUri(pubkey: _ownerPubkey);
+    final body = FunnelcakeApiClient.buildPrivateVideoBody(
+      dTag: address.dTag,
+      isPrivate: isPrivate,
+    );
+    await _guard(
+      () async => _apiClient.setPrivateVideo(
+        requestUri: uri,
+        body: body,
+        authHeaders: await _sign(uri, HttpMethod.put, payload: body),
+      ),
+    );
+  }
+
+  Future<HiddenFilesAccess> _hideFiles(VideoEvent video) async {
+    final files = _filesOf(video);
+    var access = files.hasOthers
+        ? HiddenFilesAccess.linkStillWorks
+        : HiddenFilesAccess.ownerOnly;
+    for (final sha256 in files.hashes) {
+      final result = await _mediaService.setBlobVisibility(
+        sha256: sha256,
+        visibility: BlobVisibility.owner,
+      );
+      switch (result) {
+        // A file the server no longer serves needs no hiding.
+        case BlobVisibilityResult.changed || BlobVisibilityResult.notFound:
+          break;
+        case BlobVisibilityResult.shared:
+          access = HiddenFilesAccess.linkStillWorks;
+        case BlobVisibilityResult.failed:
+          return HiddenFilesAccess.notSwitched;
+      }
+    }
+    return access;
+  }
+
+  /// The hashes of [video]'s files on Divine's media server, and whether it
+  /// has files anywhere else.
+  ({Set<String> hashes, bool hasOthers}) _filesOf(VideoEvent video) {
+    final hashes = <String>{};
+    var hasOthers = false;
+    for (final url in [video.videoUrl, video.thumbnailUrl]) {
+      if (url == null || url.isEmpty) continue;
+      final sha256 = extractSha256FromBlossomUrl(url);
+      if (sha256 != null && extractMediaServerUrl(url) == _mediaServerUrl) {
+        hashes.add(sha256);
+      } else {
+        hasOthers = true;
+      }
+    }
+    return (hashes: hashes, hasOthers: hasOthers);
+  }
+
+  AId? _addressOf(VideoEvent video) {
+    final addressableId = video.addressableId;
+    if (addressableId == null || video.pubkey != _ownerPubkey) return null;
+    final address = AId.fromString(addressableId);
+    if (address == null ||
+        address.kind != NIP71VideoKinds.addressableShortVideo ||
+        address.dTag.isEmpty) {
+      return null;
+    }
+    return address;
+  }
+
+  PrivateVideo? _parse(PrivateVideoEntry entry) {
+    try {
+      return PrivateVideo(
+        video: VideoEvent.fromNostrEvent(Event.fromJson(entry.event)),
+        hiddenAt: DateTime.fromMillisecondsSinceEpoch(entry.hiddenAt * 1000),
+        likes: entry.stats.reactions,
+        comments: entry.stats.comments,
+        reposts: entry.stats.reposts,
+        loops: entry.stats.views,
+      );
+    } on Object catch (error) {
+      Log.warning(
+        'Skipping a private video that does not parse: $error',
+        name: 'PrivateVideosRepository',
+        category: LogCategory.video,
+      );
+      return null;
+    }
+  }
+
+  Future<Map<String, String>> _sign(
+    Uri uri,
+    HttpMethod method, {
+    String? payload,
+    bool allowUserInteraction = true,
+  }) async {
+    final token = await _nip98AuthService.createAuthToken(
+      url: uri.toString(),
+      method: method,
+      payload: payload,
+      reuseCached: method == HttpMethod.get,
+      allowUserInteraction: allowUserInteraction,
+    );
+    if (token == null || token.signedEvent.pubkey != _ownerPubkey) {
+      throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+    }
+    return {'Authorization': token.authorizationHeader};
+  }
+
+  Future<T> _guard<T>(Future<T> Function() request) async {
+    try {
+      return await request();
+    } on FunnelcakeApiException catch (error) {
+      Log.warning(
+        'Private video request failed: $error',
+        name: 'PrivateVideosRepository',
+        category: LogCategory.video,
+      );
+      throw PrivateVideoException(switch (error.statusCode) {
+        404 => PrivateVideoFailure.notFound,
+        409 => PrivateVideoFailure.limitReached,
+        _ => PrivateVideoFailure.unavailable,
+      });
+    } on FunnelcakeException catch (error) {
+      Log.warning(
+        'Private video request failed: $error',
+        name: 'PrivateVideosRepository',
+        category: LogCategory.video,
+      );
+      throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+    }
+  }
+
+  void _notifyChanged() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+}

@@ -25816,6 +25816,114 @@ abstract class AppLocalizations {
   /// **'Save to Drafts on this device only. Choose Everyone to post.'**
   String get videoAudienceLocalHelp;
 
+  /// Title of the confirmation before a posted video is hidden from everyone but its owner.
+  ///
+  /// In en, this message translates to:
+  /// **'Make this video private?'**
+  String get privateVideoHideTitle;
+
+  /// Explains what hiding a posted video does. 'Divine' is the app's name and is never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'It disappears from feeds, search and your public profile on Divine. Likes, comments and loops are kept and come back if you make it public again. Copies outside Divine, or ones people saved, can stay online.'**
+  String get privateVideoHideMessage;
+
+  /// Button that hides the posted video.
+  ///
+  /// In en, this message translates to:
+  /// **'Make private'**
+  String get privateVideoHideConfirm;
+
+  /// Snackbar after a posted video was hidden. The lock is the icon on the video's tile in the own profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see this video on Divine now. On your profile it has a lock.'**
+  String get privateVideoHidden;
+
+  /// Snackbar after a posted video was hidden, but its media file could not be locked.
+  ///
+  /// In en, this message translates to:
+  /// **'The video is hidden on Divine now, but its file still opens for anyone with the direct link.'**
+  String get privateVideoHiddenLinkWorks;
+
+  /// Title shown when the post is hidden, but locking its media file failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The video file is still open'**
+  String get privateVideoFileOpenTitle;
+
+  /// Explains that the media file can still be played through its direct link, and offers to try locking it again.
+  ///
+  /// In en, this message translates to:
+  /// **'The post is hidden, but anyone with the direct link can still play the file.'**
+  String get privateVideoFileOpenMessage;
+
+  /// Error when a video could not be hidden or made public.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change who can see this video. Try again.'**
+  String get privateVideoChangeFailed;
+
+  /// Error when the account already hides as many videos as it may.
+  ///
+  /// In en, this message translates to:
+  /// **'You’ve reached the limit for private videos. Make one public first.'**
+  String get privateVideoLimitReached;
+
+  /// Error when Divine's servers do not hold the video that should be hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine doesn’t have this video, so it can’t be hidden.'**
+  String get privateVideoNotOnDivine;
+
+  /// Title of the confirmation before a hidden video becomes public again.
+  ///
+  /// In en, this message translates to:
+  /// **'Make this video public?'**
+  String get privateVideoShowTitle;
+
+  /// Explains what making a hidden video public does.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone can see it again, with its likes, comments and loops. It can take up to 10 minutes to show up everywhere.'**
+  String get privateVideoShowMessage;
+
+  /// Button that makes the hidden video public.
+  ///
+  /// In en, this message translates to:
+  /// **'Make public'**
+  String get privateVideoShowConfirm;
+
+  /// Snackbar after a hidden video was made public.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video is public again. It can take up to 10 minutes to show up everywhere.'**
+  String get privateVideoPublicAgain;
+
+  /// Note above a hidden video.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see this video on Divine.'**
+  String get privateVideoNotice;
+
+  /// Shown when a link names a video that is not among the account's hidden ones.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t one of your private videos.'**
+  String get privateVideoNotFound;
+
+  /// Title of the page that shows one hidden video, and what a screen reader says after its number in the own profile. Describes a single video.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get profilePrivateLabel;
+
+  /// Error when the hidden videos could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load your private videos'**
+  String get profilePrivateLoadFailed;
+
   /// No description provided for @videoMetadataTitleLabel.
   ///
   /// In en, this message translates to:

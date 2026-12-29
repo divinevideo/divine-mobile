@@ -97,6 +97,26 @@ void main() {
       expect(isIdKnownDeleted(videoId), isTrue);
     });
 
+    test('restoreRemovedVideo shows a removed video again', () {
+      final video = _videoEvent(
+        id: 'hidden-then-public',
+        pubkey:
+            'c3dd74d68e414f0305db9f7dc96ec32e616502e6ccf5bbf5739de19a96b67f3e',
+        dTag: 'clip',
+      );
+      when(() => mockNostrService.publicKey).thenReturn('');
+      videoEventService.removeVideoEventCompletely(video);
+      expect(videoEventService.isVideoEventKnownDeleted(video), isTrue);
+
+      videoEventService.restoreRemovedVideo(video);
+
+      expect(videoEventService.isVideoEventKnownDeleted(video), isFalse);
+      expect(
+        videoEventService.discoveryVideos.map((shown) => shown.id),
+        contains(video.id),
+      );
+    });
+
     test('handles non-existent video gracefully without throwing', () {
       const videoId = 'non-existent-video-id';
 

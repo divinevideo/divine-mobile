@@ -15258,6 +15258,70 @@ class AppLocalizationsFil extends AppLocalizations {
       'Sa Mga Draft lang sa device na ito mase-save. Piliin ang Lahat para mag-post.';
 
   @override
+  String get privateVideoHideTitle => 'Gawing private ang video na ito?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Mawawala ito sa mga feed, search, at public profile mo sa Divine. Mananatili ang mga like, komento, at loop, at babalik kapag ginawa mo ulit itong public. Puwedeng manatiling online ang mga kopya sa labas ng Divine o na-save ng iba.';
+
+  @override
+  String get privateVideoHideConfirm => 'Gawing private';
+
+  @override
+  String get privateVideoHidden =>
+      'Ikaw na lang ang makakakita ng video na ito sa Divine. May kandado ito sa profile mo.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'Nakatago na ang video sa Divine, pero nabubuksan pa rin ang file gamit ang direct link.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'Bukas pa ang video file';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'Nakatago na ang post, pero nape-play pa rin ang file gamit ang direct link.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Hindi mabago kung sino ang makakakita ng video na ito. Subukan ulit.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Naabot mo na ang limit sa private videos. Gawin munang public ang isa.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Wala sa Divine ang video na ito, kaya hindi ito maitatago.';
+
+  @override
+  String get privateVideoShowTitle => 'Gawing public ang video na ito?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Makikita ulit ito ng lahat, kasama ang mga like, komento, at loop. Puwedeng umabot ng 10 minuto bago ito lumabas kahit saan.';
+
+  @override
+  String get privateVideoShowConfirm => 'Gawing public';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Public na ulit ang video mo. Puwedeng umabot ng 10 minuto bago ito lumabas kahit saan.';
+
+  @override
+  String get privateVideoNotice =>
+      'Ikaw lang ang makakakita ng video na ito sa Divine.';
+
+  @override
+  String get privateVideoNotFound => 'Hindi ito isa sa mga private video mo.';
+
+  @override
+  String get profilePrivateLabel => 'Private';
+
+  @override
+  String get profilePrivateLoadFailed => 'Hindi ma-load ang private videos mo';
+
+  @override
   String get videoMetadataTitleLabel => 'Pamagat';
 
   @override

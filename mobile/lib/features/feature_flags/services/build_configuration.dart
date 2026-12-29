@@ -169,6 +169,9 @@ class BuildConfiguration {
       case FeatureFlag.desktopLayout:
         // Default OFF until every screen has its desktop layout.
         return const bool.fromEnvironment('FF_DESKTOP_LAYOUT');
+      case FeatureFlag.privateVideos:
+        // Default OFF until Funnelcake and Blossom can hide a posted video.
+        return const bool.fromEnvironment('FF_PRIVATE_VIDEOS');
     }
   }
 
@@ -255,6 +258,8 @@ class BuildConfiguration {
         return 'FF_THIRTY_DAYS_OF_DIVINE';
       case FeatureFlag.desktopLayout:
         return 'FF_DESKTOP_LAYOUT';
+      case FeatureFlag.privateVideos:
+        return 'FF_PRIVATE_VIDEOS';
     }
   }
 }

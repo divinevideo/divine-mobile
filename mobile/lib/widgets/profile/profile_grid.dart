@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/my_profile/my_profile_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
+import 'package:openvine/blocs/private_videos/private_videos_cubit.dart';
 import 'package:openvine/blocs/profile_collab_videos/profile_collab_videos_bloc.dart';
 import 'package:openvine/blocs/profile_comments/profile_comments_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
@@ -26,8 +27,10 @@ import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/private_videos_providers.dart';
 import 'package:openvine/providers/profile_lists_kind_provider.dart';
 import 'package:openvine/providers/profile_tab_index_provider.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/active_tab_bar_view.dart';
@@ -177,6 +180,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   /// user's profile has neither the tab nor the bloc behind it.
   ProfileSavedVideosBloc? _savedVideosBloc;
 
+  /// Own profile only, and only while the account can hide its videos.
+  PrivateVideosCubit? _privateVideosCubit;
+
   /// Keeps a tab bloc alive if a fullscreen feed still leases it after this
   /// grid replaces its captured repository dependencies.
   final Map<BlocBase<Object?>, ProfileTabBlocLifetime> _blocLifetimes =
@@ -233,6 +239,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     Object commentsRepository,
     Object contentBlocklistRepository,
     Object? bookmarksRepository,
+    Object? privateVideosRepository,
   })?
   _blocsDeps;
 
@@ -538,8 +545,14 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     if (_syncedKinds.contains(kind)) return;
     switch (kind) {
       case ProfileTabKind.videos:
-        // Videos render from [widget.videos]; no bloc sync needed.
-        return;
+        // Videos render from [widget.videos]; only the hidden ones among them
+        // are read here. Opening a profile must not make a signer app ask.
+        final cubit = _privateVideosCubit;
+        if (cubit == null) return;
+        _runDetached(
+          cubit.load(allowUserInteraction: false),
+          'load private videos',
+        );
       case ProfileTabKind.collabs:
         final bloc = _collabVideosBloc;
         if (bloc == null) return;
@@ -593,7 +606,8 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     for (final kind in _syncedKinds) {
       switch (kind) {
         case ProfileTabKind.videos:
-          break;
+          final cubit = _privateVideosCubit;
+          if (cubit != null) refreshes.add(cubit.load());
         case ProfileTabKind.collabs:
           final bloc = _collabVideosBloc;
           if (bloc == null) break;
@@ -692,6 +706,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     _closeBloc(_collabVideosBloc, 'collab videos');
     _closeBloc(_commentsBloc, 'profile comments');
     _closeBloc(_savedVideosBloc, 'saved videos');
+    _closeBloc(_privateVideosCubit, 'private videos');
     super.dispose();
   }
 
@@ -737,10 +752,27 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
         // Nobody is signed in, so there is no viewer whose list to show.
         return const SizedBox.shrink();
       case ProfileTabKind.videos:
-        return ProfileVideosGrid(
-          videos: widget.videos,
-          userIdHex: widget.userIdHex,
-          isLoading: widget.isLoadingVideos,
+        final privateVideosCubit = _privateVideosCubit;
+        if (privateVideosCubit == null) {
+          return ProfileVideosGrid(
+            videos: widget.videos,
+            userIdHex: widget.userIdHex,
+            isLoading: widget.isLoadingVideos,
+          );
+        }
+        return BlocSelector<
+          PrivateVideosCubit,
+          PrivateVideosState,
+          List<PrivateVideo>
+        >(
+          bloc: privateVideosCubit,
+          selector: (state) => state.videos,
+          builder: (context, hiddenVideos) => ProfileVideosGrid(
+            videos: widget.videos,
+            hiddenVideos: hiddenVideos,
+            userIdHex: widget.userIdHex,
+            isLoading: widget.isLoadingVideos,
+          ),
         );
       case ProfileTabKind.collabs:
         return ProfileCollabsGrid(
@@ -831,6 +863,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     final bookmarksRepository = widget.isOwnProfile
         ? ref.watch(bookmarksRepositoryProvider)
         : null;
+    final privateVideosRepository = widget.isOwnProfile
+        ? ref.watch(privateVideosRepositoryProvider)
+        : null;
     final contentBlocklistRepository = ref.watch(
       contentBlocklistRepositoryProvider,
     );
@@ -862,6 +897,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
       commentsRepository: commentsRepository as Object,
       contentBlocklistRepository: contentBlocklistRepository as Object,
       bookmarksRepository: bookmarksRepository,
+      privateVideosRepository: privateVideosRepository,
     );
 
     // Create the tab BLoCs on first build, and recreate them whenever any
@@ -874,6 +910,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
       _closeBloc(_collabVideosBloc, 'stale collab videos');
       _closeBloc(_commentsBloc, 'stale profile comments');
       _closeBloc(_savedVideosBloc, 'stale saved videos');
+      _closeBloc(_privateVideosCubit, 'stale private videos');
 
       // Reset lazy load flags when switching profiles
       _syncedKinds.clear();
@@ -992,13 +1029,21 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
         }
       });
 
+      _privateVideosCubit = privateVideosRepository == null
+          ? null
+          : _ownBloc(
+              PrivateVideosCubit(repository: privateVideosRepository),
+              'private videos',
+            );
+      // Loading deferred until user views Videos tab
+
       _blocsDeps = blocsDeps;
 
       // Kick off the lazy sync for the currently selected tab. On a fresh
-      // mount this will no-op for tab 0 (videos use [widget.videos] and
-      // don't need a bloc sync) and fire the correct sync event for any
-      // other restored tab. Deferred to a post-frame callback so we don't
-      // emit new BLoC states during this build.
+      // mount tab 0 reads only the hidden videos (the others come from
+      // [widget.videos]); any other restored tab fires its own sync event.
+      // Deferred to a post-frame callback so we don't emit new BLoC states
+      // during this build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _syncCurrentTabIfNeeded();

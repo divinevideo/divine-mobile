@@ -1,0 +1,169 @@
+// ABOUTME: Tests the page of one hidden video.
+// ABOUTME: Covers its kept numbers, making it public, and links that miss.
+
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
+import 'package:openvine/blocs/private_video/private_video_cubit.dart';
+import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
+import 'package:openvine/screens/private_video_page.dart';
+
+import '../helpers/go_router.dart';
+import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
+
+class _MockPrivateVideoCubit extends MockCubit<PrivateVideoState>
+    implements PrivateVideoCubit {}
+
+class _MockOwnerVideoActionsCubit extends MockCubit<OwnerVideoActionsState>
+    implements OwnerVideoActionsCubit {}
+
+void main() {
+  group(PrivateVideoView, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final entry = PrivateVideo(
+      // Without a file the player only offers to try again.
+      video: VideoEvent(
+        id: 'ab' * 32,
+        pubkey: testPubkeyFromSeed(1),
+        createdAt: 1798000000,
+        content: '',
+        title: 'Rain on the window',
+        timestamp: DateTime(2026, 12, 29),
+      ),
+      hiddenAt: DateTime(2026, 12, 29),
+      likes: 12,
+      comments: 3,
+      reposts: 1,
+      loops: 480,
+    );
+    late _MockPrivateVideoCubit cubit;
+    late MockGoRouter goRouter;
+
+    Future<void> pumpWith(
+      WidgetTester tester,
+      PrivateVideoState initial, {
+      List<PrivateVideoState> then = const [],
+    }) async {
+      cubit = _MockPrivateVideoCubit();
+      goRouter = MockGoRouter();
+      when(cubit.makePublic).thenAnswer((_) async {});
+      when(cubit.load).thenAnswer((_) async {});
+      whenListen(cubit, Stream.fromIterable(then), initialState: initial);
+      final actions = _MockOwnerVideoActionsCubit();
+      whenListen(
+        actions,
+        const Stream<OwnerVideoActionsState>.empty(),
+        initialState: const OwnerVideoActionsState(),
+      );
+      await tester.pumpWidget(
+        testMaterialApp(
+          home: MockGoRouterProvider(
+            goRouter: goRouter,
+            child: MultiBlocProvider(
+              providers: [
+                BlocProvider<PrivateVideoCubit>.value(value: cubit),
+                BlocProvider<OwnerVideoActionsCubit>.value(value: actions),
+              ],
+              child: PrivateVideoView(onDeleted: () {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('shows what the video kept', (tester) async {
+      await pumpWith(
+        tester,
+        PrivateVideoState(status: PrivateVideoStatus.ready, entry: entry),
+      );
+
+      expect(find.text(l10n.privateVideoNotice), findsOneWidget);
+      expect(find.text('Rain on the window'), findsOneWidget);
+      expect(find.text(l10n.listLoopsCount(480, '480')), findsOneWidget);
+      expect(
+        find.text(l10n.metadataStatsLineWithoutVideoLoops('12', '3', '1')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('makes the video public once that is confirmed', (
+      tester,
+    ) async {
+      await pumpWith(
+        tester,
+        PrivateVideoState(status: PrivateVideoStatus.ready, entry: entry),
+      );
+      await tester.tap(
+        find.bySemanticsIdentifier(SemanticIds.privateVideoMakePublicButton),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.privateVideoShowMessage), findsOneWidget);
+      verifyNever(() => cubit.makePublic());
+
+      await tester.tap(find.text(l10n.privateVideoShowConfirm).last);
+      await tester.pumpAndSettle();
+
+      verify(() => cubit.makePublic()).called(1);
+    });
+
+    testWidgets('closes once the video is public', (tester) async {
+      await pumpWith(
+        tester,
+        PrivateVideoState(status: PrivateVideoStatus.publishing, entry: entry),
+        then: [
+          PrivateVideoState(status: PrivateVideoStatus.public, entry: entry),
+        ],
+      );
+      await tester.pump();
+
+      expect(find.text(l10n.privateVideoPublicAgain), findsOneWidget);
+      verify(() => goRouter.pop<Object?>()).called(1);
+    });
+
+    testWidgets('stays open when the video could not be made public', (
+      tester,
+    ) async {
+      await pumpWith(
+        tester,
+        PrivateVideoState(status: PrivateVideoStatus.publishing, entry: entry),
+        then: [
+          PrivateVideoState(
+            status: PrivateVideoStatus.publishFailure,
+            entry: entry,
+          ),
+        ],
+      );
+      await tester.pump();
+
+      expect(find.text(l10n.privateVideoChangeFailed), findsOneWidget);
+      verifyNever(() => goRouter.pop<Object?>());
+    });
+
+    testWidgets('says when a link names no hidden video', (tester) async {
+      await pumpWith(
+        tester,
+        const PrivateVideoState(status: PrivateVideoStatus.notFound),
+      );
+
+      expect(find.text(l10n.privateVideoNotFound), findsOneWidget);
+    });
+
+    testWidgets('loads again on request after a failure', (tester) async {
+      await pumpWith(
+        tester,
+        const PrivateVideoState(status: PrivateVideoStatus.loadFailure),
+      );
+      await tester.tap(find.text(l10n.commonRetry));
+
+      verify(() => cubit.load()).called(1);
+    });
+  });
+}

@@ -1,0 +1,81 @@
+// ABOUTME: Shows one hidden video to its owner and makes it public again.
+// ABOUTME: Looks the video up by its d value when it was opened without one.
+
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
+import 'package:openvine/services/video_event_service.dart';
+
+part 'private_video_state.dart';
+
+class PrivateVideoCubit extends Cubit<PrivateVideoState>
+    with CloseGuardedEmit<PrivateVideoState> {
+  PrivateVideoCubit({
+    required PrivateVideosRepository repository,
+    required VideoEventService Function() videoEventService,
+    required String dTag,
+    PrivateVideo? prefetched,
+  }) : _repository = repository,
+       _videoEventService = videoEventService,
+       _dTag = dTag,
+       super(
+         prefetched == null
+             ? const PrivateVideoState()
+             : PrivateVideoState(
+                 status: PrivateVideoStatus.ready,
+                 entry: prefetched,
+               ),
+       );
+
+  final PrivateVideosRepository _repository;
+  final VideoEventService Function() _videoEventService;
+  final String _dTag;
+
+  /// Looks the video up, unless it is already there.
+  Future<void> load() async {
+    if (state.entry != null) return;
+    emit(const PrivateVideoState());
+    try {
+      final entry = await _repository.find(_dTag);
+      emitIfOpen(
+        PrivateVideoState(
+          status: entry == null
+              ? PrivateVideoStatus.notFound
+              : PrivateVideoStatus.ready,
+          entry: entry,
+        ),
+      );
+    } on PrivateVideoException catch (error, stackTrace) {
+      addError(error, stackTrace);
+      emitIfOpen(
+        const PrivateVideoState(status: PrivateVideoStatus.loadFailure),
+      );
+    }
+  }
+
+  /// Shows the video to everyone again.
+  Future<void> makePublic() async {
+    final entry = state.entry;
+    if (entry == null || state.status == PrivateVideoStatus.publishing) return;
+    emit(
+      PrivateVideoState(status: PrivateVideoStatus.publishing, entry: entry),
+    );
+    final videoEventService = _videoEventService();
+    try {
+      await _repository.show(entry.video);
+      videoEventService.restoreRemovedVideo(entry.video);
+      emitIfOpen(
+        PrivateVideoState(status: PrivateVideoStatus.public, entry: entry),
+      );
+    } on PrivateVideoException catch (error, stackTrace) {
+      addError(error, stackTrace);
+      emitIfOpen(
+        PrivateVideoState(
+          status: PrivateVideoStatus.publishFailure,
+          entry: entry,
+        ),
+      );
+    }
+  }
+}

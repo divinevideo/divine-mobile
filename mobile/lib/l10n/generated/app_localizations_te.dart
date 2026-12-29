@@ -15464,6 +15464,70 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ పరికరంలో మాత్రమే డ్రాఫ్ట్‌లలో సేవ్ అవుతుంది. పోస్ట్ చేయడానికి అందరూ ఎంచుకోండి.';
 
   @override
+  String get privateVideoHideTitle => 'ఈ వీడియోను ప్రైవేట్‌గా మార్చాలా?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'ఇది Divineలోని ఫీడ్‌లు, శోధన, మీ పబ్లిక్ ప్రొఫైల్ నుండి కనిపించకుండా పోతుంది. ఇష్టాలు, వ్యాఖ్యలు, లూప్‌లు అలాగే ఉంటాయి; మీరు దీన్ని మళ్లీ పబ్లిక్ చేస్తే తిరిగి వస్తాయి. Divine వెలుపల ఉన్న కాపీలు లేదా ఇతరులు సేవ్ చేసినవి ఆన్‌లైన్‌లో ఉండిపోవచ్చు.';
+
+  @override
+  String get privateVideoHideConfirm => 'ప్రైవేట్‌గా మార్చండి';
+
+  @override
+  String get privateVideoHidden =>
+      'ఇప్పుడు Divineలో ఈ వీడియోను మీరు మాత్రమే చూడగలరు. మీ ప్రొఫైల్‌లో దీనిపై తాళం గుర్తు ఉంటుంది.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'వీడియో ఇప్పుడు Divineలో దాచబడింది, కానీ నేరుగా ఉన్న లింక్‌తో దాని ఫైల్ ఇంకా తెరుచుకుంటుంది.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'వీడియో ఫైల్ ఇంకా తెరిచే ఉంది';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'పోస్ట్ దాచబడింది, కానీ నేరుగా ఉన్న లింక్‌తో ఫైల్‌ను ఇంకా ప్లే చేయవచ్చు.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'ఈ వీడియోను ఎవరు చూడగలరో మార్చలేకపోయాం. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'మీరు ప్రైవేట్ వీడియోల పరిమితికి చేరుకున్నారు. ముందుగా ఒకదాన్ని పబ్లిక్ చేయండి.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'ఈ వీడియో Divineలో లేదు, కాబట్టి దాచడం కుదరదు.';
+
+  @override
+  String get privateVideoShowTitle => 'ఈ వీడియోను పబ్లిక్ చేయాలా?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'ఇష్టాలు, వ్యాఖ్యలు, లూప్‌లతో సహా అందరూ దీన్ని మళ్లీ చూడగలరు. అన్ని చోట్లా కనిపించడానికి 10 నిమిషాల వరకు పట్టవచ్చు.';
+
+  @override
+  String get privateVideoShowConfirm => 'పబ్లిక్ చేయండి';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'మీ వీడియో మళ్లీ పబ్లిక్ అయింది. అన్ని చోట్లా కనిపించడానికి 10 నిమిషాల వరకు పట్టవచ్చు.';
+
+  @override
+  String get privateVideoNotice => 'Divineలో ఈ వీడియోను మీరు మాత్రమే చూడగలరు.';
+
+  @override
+  String get privateVideoNotFound => 'ఇది మీ ప్రైవేట్ వీడియోలలో ఒకటి కాదు.';
+
+  @override
+  String get profilePrivateLabel => 'ప్రైవేట్';
+
+  @override
+  String get profilePrivateLoadFailed =>
+      'మీ ప్రైవేట్ వీడియోలను లోడ్ చేయలేకపోయాం';
+
+  @override
   String get videoMetadataTitleLabel => 'శీర్షిక';
 
   @override

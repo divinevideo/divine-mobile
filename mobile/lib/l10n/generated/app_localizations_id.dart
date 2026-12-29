@@ -15046,6 +15046,70 @@ class AppLocalizationsId extends AppLocalizations {
       'Disimpan di Draf hanya di perangkat ini. Pilih Semua orang untuk memposting.';
 
   @override
+  String get privateVideoHideTitle => 'Jadikan video ini privat?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Video hilang dari feed, pencarian, dan profil publikmu di Divine. Suka, komentar, dan loop tetap tersimpan dan kembali kalau kamu menjadikannya publik lagi. Salinan di luar Divine, atau yang disimpan orang lain, bisa tetap online.';
+
+  @override
+  String get privateVideoHideConfirm => 'Jadikan privat';
+
+  @override
+  String get privateVideoHidden =>
+      'Sekarang hanya kamu yang bisa melihat video ini di Divine. Di profilmu, video ini bertanda gembok.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'Video sudah disembunyikan di Divine, tapi filenya masih bisa dibuka lewat tautan langsung.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'File video masih terbuka';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'Postingan disembunyikan, tapi filenya masih bisa diputar lewat tautan langsung.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Gagal mengubah siapa yang bisa melihat video ini. Coba lagi.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Kamu sudah mencapai batas video privat. Jadikan salah satunya publik dulu.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Video ini tidak ada di Divine, jadi tidak bisa disembunyikan.';
+
+  @override
+  String get privateVideoShowTitle => 'Jadikan video ini publik?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Semua orang bisa melihatnya lagi, lengkap dengan suka, komentar, dan loop. Butuh waktu hingga 10 menit sampai muncul di mana-mana.';
+
+  @override
+  String get privateVideoShowConfirm => 'Jadikan publik';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Videomu sudah publik lagi. Butuh waktu hingga 10 menit sampai muncul di mana-mana.';
+
+  @override
+  String get privateVideoNotice =>
+      'Hanya kamu yang bisa melihat video ini di Divine.';
+
+  @override
+  String get privateVideoNotFound => 'Ini bukan salah satu video privatmu.';
+
+  @override
+  String get profilePrivateLabel => 'Privat';
+
+  @override
+  String get profilePrivateLoadFailed => 'Gagal memuat video privatmu';
+
+  @override
   String get videoMetadataTitleLabel => 'Judul';
 
   @override

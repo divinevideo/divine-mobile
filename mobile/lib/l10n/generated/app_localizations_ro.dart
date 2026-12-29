@@ -15425,6 +15425,71 @@ class AppLocalizationsRo extends AppLocalizations {
       'Se salvează în ciorne doar pe acest dispozitiv. Alege Oricine pentru a publica.';
 
   @override
+  String get privateVideoHideTitle => 'Faci acest videoclip privat?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Dispare din feeduri, din căutare și din profilul tău public de pe Divine. Aprecierile, comentariile și buclele se păstrează și revin dacă îl faci din nou public. Copiile din afara Divine sau cele salvate de alții pot rămâne online.';
+
+  @override
+  String get privateVideoHideConfirm => 'Fă-l privat';
+
+  @override
+  String get privateVideoHidden =>
+      'Acum doar tu vezi acest videoclip pe Divine. În profilul tău apare cu un lacăt.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'Videoclipul e ascuns acum pe Divine, dar fișierul se deschide în continuare cu linkul direct.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'Fișierul video e încă deschis';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'Postarea e ascunsă, dar fișierul poate fi redat în continuare cu linkul direct.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Nu am putut schimba cine vede acest videoclip. Încearcă din nou.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Ai atins limita de videoclipuri private. Fă mai întâi unul public.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Divine nu are acest videoclip, așa că nu poate fi ascuns.';
+
+  @override
+  String get privateVideoShowTitle => 'Faci acest videoclip public?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Îl poate vedea din nou oricine, cu aprecieri, comentarii și bucle. Poate dura până la 10 minute până apare peste tot.';
+
+  @override
+  String get privateVideoShowConfirm => 'Fă-l public';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Videoclipul tău e din nou public. Poate dura până la 10 minute până apare peste tot.';
+
+  @override
+  String get privateVideoNotice => 'Doar tu vezi acest videoclip pe Divine.';
+
+  @override
+  String get privateVideoNotFound =>
+      'Acesta nu e unul dintre videoclipurile tale private.';
+
+  @override
+  String get profilePrivateLabel => 'Privat';
+
+  @override
+  String get profilePrivateLoadFailed =>
+      'Nu am putut încărca videoclipurile tale private';
+
+  @override
   String get videoMetadataTitleLabel => 'Titlu';
 
   @override
