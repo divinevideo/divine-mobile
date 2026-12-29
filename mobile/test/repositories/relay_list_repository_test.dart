@@ -203,6 +203,8 @@ void main() {
         final result = await buildRepository().publishConfiguredRelayList();
 
         expect(result.status, RelayListPublishStatus.failed);
+        expect(result.error, isA<RelayListPublishException>());
+        expect(result.error, isNot(isA<Error>()));
         verifyNever(
           () => nostrClient.publishEventAwaitOk(
             any(),
@@ -696,6 +698,35 @@ void main() {
           ),
         ).called(1);
         expect(repository.isDirty(pubkey), isFalse);
+      },
+    );
+
+    test(
+      'returns RelayListPublishException when no indexer accepts kind:10002',
+      () async {
+        when(
+          () => nostrClient.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => const PublishOutcome(
+            eventId: 'e1',
+            acceptedBy: [],
+            rejectedBy: {},
+            noResponseFrom: ['wss://purplepag.es'],
+          ),
+        );
+
+        final repository = buildRepository();
+        final result = await repository.publishConfiguredRelayList();
+
+        expect(result.status, RelayListPublishStatus.failed);
+        expect(result.localOnly, isTrue);
+        expect(result.error, isA<RelayListPublishException>());
+        expect(result.error, isNot(isA<Error>()));
+        expect(repository.isDirty(pubkey), isTrue);
       },
     );
   });

@@ -24,6 +24,20 @@ const _relayListPublishTimeout = Duration(seconds: 5);
 
 const _dirtyRelayListPublishPrefix = 'relay_list_publish_dirty_';
 
+/// Expected network or relay failure while publishing a `kind:10002` relay list.
+///
+/// Distinct from programming [StateError]s so BLoCs that forward publish
+/// failures to `addError` do not report offline or timed-out relay edits to
+/// Crashlytics as invariant violations.
+class RelayListPublishException implements Exception {
+  const RelayListPublishException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'RelayListPublishException: $message';
+}
+
 enum RelayListPublishStatus {
   published,
   skippedNoKeys,
@@ -254,7 +268,9 @@ class RelayListRepository {
       tempRelays: _environment.indexerRelays,
     );
     if (read.noRelays || read.timedOut) {
-      throw StateError('Cannot replace a relay list after an incomplete read');
+      throw const RelayListPublishException(
+        'Cannot replace a relay list after an incomplete read',
+      );
     }
     Event? base;
     for (final event in [
@@ -349,7 +365,9 @@ class RelayListRepository {
     );
     if (!acceptedByIndexer) {
       return RelayListPublishResult.failed(
-        StateError('kind:10002 accepted by no indexer: ${outcome.summary}'),
+        RelayListPublishException(
+          'kind:10002 accepted by no indexer: ${outcome.summary}',
+        ),
         StackTrace.current,
       );
     }
