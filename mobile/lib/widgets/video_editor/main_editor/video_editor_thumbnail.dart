@@ -11,8 +11,10 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_player.da
 /// The picture that stands in for the video until the player shows it.
 ///
 /// This is the frame the video starts on, so the player takes over without a
-/// jump. A clip's thumbnail is taken a moment into the file, so it only shows
-/// when that frame cannot be extracted; until then the canvas stays empty.
+/// jump; until that frame is ready the canvas stays empty. A clip's thumbnail
+/// is taken a moment into the file, so it only shows when there is no such
+/// frame: it could not be extracted or decoded, the first clip no longer starts
+/// on it, or the clip is a stop motion.
 class VideoEditorThumbnail extends ConsumerWidget {
   const VideoEditorThumbnail({
     required this.contentSize,
