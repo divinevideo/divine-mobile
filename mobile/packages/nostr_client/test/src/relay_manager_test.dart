@@ -135,11 +135,6 @@ void main() {
     manager = RelayManager(config: config, relayPool: mockRelayPool);
   });
 
-  tearDown(() {
-    reset(mockRelayPool);
-    reset(mockStorage);
-  });
-
   group('relay status synchronization', () {
     test(
       'reports AUTH and disconnect from pool events without polling',

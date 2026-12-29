@@ -230,11 +230,8 @@ void main() {
       );
     });
 
-    tearDown(() {
-      Nip89ClientTag.resetForTest();
-      reset(mockNostr);
-      reset(mockRelayManager);
-    });
+    tearDown(Nip89ClientTag.resetForTest);
+
     void stubNoSuspendedPublishTargets() {
       when(
         () => mockRelayManager.recoverSuspendedPublishTargets(any()),
