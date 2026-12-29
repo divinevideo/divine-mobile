@@ -437,6 +437,27 @@ void main() {
       expect(client.liveReposts, isNot(contains(first)));
     });
 
+    test('waits for a failed take-back before replaying a later repost '
+        'of the same video', () async {
+      client.addRepost(DateTime.now().subtract(const Duration(minutes: 5)));
+      final first = client.liveReposts.single;
+      await repository.syncUserReposts();
+      isOnline = false;
+      await repository.unrepostVideo(_video);
+      await repost();
+      isOnline = true;
+      client.acceptsDeletions = false;
+      await queue.syncPendingActions();
+      expect(await queued(), [
+        PendingActionType.unrepost,
+        PendingActionType.repost,
+      ]);
+
+      client.acceptsDeletions = true;
+      await expectOneLiveRepost();
+      expect(client.liveReposts, isNot(contains(first)));
+    });
+
     test('publishes a repost the app was closed on during the relay '
         'check', () async {
       // Never answered: a closed app does not go on with the call.

@@ -423,6 +423,7 @@ class PendingActionService extends ChangeNotifier {
         category: LogCategory.system,
       );
 
+      final waitingForDeletion = <String>{};
       for (final action in actions) {
         if (!_connectionStatusService.isOnline) {
           Log.warning(
@@ -433,7 +434,16 @@ class PendingActionService extends ChangeNotifier {
           break;
         }
 
-        await _syncAction(action);
+        // A repost would adopt the very event a pending take-back will
+        // delete next round. Only that video's reposts need to wait.
+        if (action.type == PendingActionType.repost &&
+            waitingForDeletion.contains(action.queueTarget)) {
+          continue;
+        }
+        final willRetry = await _syncAction(action);
+        if (willRetry && action.type == PendingActionType.unrepost) {
+          waitingForDeletion.add(action.queueTarget);
+        }
       }
 
       await _refreshCache();
@@ -629,7 +639,8 @@ class PendingActionService extends ChangeNotifier {
     _syncRetryTimer = null;
   }
 
-  Future<void> _syncAction(PendingAction action) async {
+  /// Returns whether the action still needs a later sync round.
+  Future<bool> _syncAction(PendingAction action) async {
     final executor = _executors[action.type];
     if (executor == null) {
       Log.error(
@@ -637,7 +648,7 @@ class PendingActionService extends ChangeNotifier {
         name: 'PendingActionService',
         category: LogCategory.system,
       );
-      return;
+      return true;
     }
 
     // Mark as syncing. The row is gone when the user undid the action while
@@ -646,7 +657,7 @@ class PendingActionService extends ChangeNotifier {
       action.id,
       PendingActionStatus.syncing,
     );
-    if (!isStillQueued) return;
+    if (!isStillQueued) return false;
 
     try {
       await _async.retryWithBackoff(
@@ -707,7 +718,9 @@ class PendingActionService extends ChangeNotifier {
       );
       await _dropTakenBackReposts();
       if (newStatus == PendingActionStatus.failed) _handOverAbandoned(action);
+      return newStatus == PendingActionStatus.pending;
     }
+    return false;
   }
 
   /// Runs the failure handler for [action], which the queue has given up on.
