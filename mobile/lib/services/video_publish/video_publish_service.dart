@@ -1024,7 +1024,7 @@ class VideoPublishService {
           '📝 Using existing upload: ${existingUpload.id}',
           category: .video,
         );
-        return existingUpload;
+        return _withCoverOf(draft, existingUpload);
       }
     }
 
@@ -1038,12 +1038,34 @@ class VideoPublishService {
           category: .video,
         );
         _backgroundUploadId = reusable.id;
-        return _handleReusableUpload(reusable, draft);
+        return _withCoverOf(
+          draft,
+          await _handleReusableUpload(reusable, draft),
+        );
       }
     }
 
     // 3. Nothing reusable — start fresh
     return _startNewUpload(pubkey, draft, hashtags: hashtags);
+  }
+
+  /// Returns the reused [upload] with the cover of [draft].
+  ///
+  /// The creator can pick another cover after a failed post. The rendered
+  /// video stays the same file, so its upload is found again, together with
+  /// the cover it was sent with (#12746).
+  Future<PendingUpload?> _withCoverOf(
+    DivineVideoDraft draft,
+    PendingUpload? upload,
+  ) async {
+    final cover = draft.thumbnailTimestamp;
+    if (upload == null ||
+        upload.status != .readyToPublish ||
+        cover == null ||
+        cover.inMilliseconds == upload.thumbnailTimestampMillis) {
+      return upload;
+    }
+    return uploadManager.replaceCover(upload.id, cover);
   }
 
   /// Only a complete draft output can identify a reusable upload. Without

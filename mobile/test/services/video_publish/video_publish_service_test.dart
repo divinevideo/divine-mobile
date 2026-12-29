@@ -143,6 +143,7 @@ void main() {
     );
     registerFallbackValue(_createPendingUpload(status: UploadStatus.pending));
     registerFallbackValue(_FakeEvent());
+    registerFallbackValue(Duration.zero);
     registerFallbackValue(<VideoStickerRegion>[]);
     registerFallbackValue(<AudioEvent>[]);
   });
@@ -3510,6 +3511,122 @@ void main() {
             onProgress: any(named: 'onProgress'),
           ),
         );
+      });
+
+      group('with another cover (#12746)', () {
+        const oldTimestamp = Duration(milliseconds: 210);
+        const newTimestamp = Duration(milliseconds: 3400);
+        const newCover = 'https://test.cdn/other-cover.jpg';
+        final uploaded = _createPendingUpload(
+          status: UploadStatus.readyToPublish,
+        ).copyWith(thumbnailTimestamp: oldTimestamp);
+
+        setUp(() {
+          _setupSuccessfulPublish(
+            mockAuthService: mockAuthService,
+            mockUploadManager: mockUploadManager,
+            mockDraftService: mockDraftService,
+            mockVideoEventPublisher: mockVideoEventPublisher,
+            readyUpload: uploaded,
+          );
+          when(
+            () => mockUploadManager.findReusableUpload(any()),
+          ).thenReturn(uploaded);
+          when(
+            () => mockUploadManager.replaceCover(uploaded.id, newTimestamp),
+          ).thenAnswer(
+            (_) async => uploaded.copyWith(
+              thumbnailPath: newCover,
+              thumbnailTimestamp: newTimestamp,
+            ),
+          );
+        });
+
+        Future<PublishResult> publish(Duration? cover) => service.publishVideo(
+          draft: _createTestDraft(thumbnailTimestamp: cover),
+        );
+
+        Object? publishedCover() => verify(
+          () => mockVideoEventPublisher.publishVideoEvent(
+            allowVideoReuse: any(named: 'allowVideoReuse'),
+            upload: captureAny(named: 'upload'),
+            title: any(named: 'title'),
+            description: any(named: 'description'),
+            hashtags: any(named: 'hashtags'),
+            allowAudioReuse: any(named: 'allowAudioReuse'),
+            thumbnailTimestamp: any(named: 'thumbnailTimestamp'),
+            onEventSigned: any(named: 'onEventSigned'),
+            onPublishedEvent: any(named: 'onPublishedEvent'),
+            onAudioReuseDegraded: any(named: 'onAudioReuseDegraded'),
+          ),
+        ).captured.cast<PendingUpload>().single.thumbnailPath;
+
+        test('publishes it without sending the video again', () async {
+          expect(await publish(newTimestamp), isA<PublishSuccess>());
+
+          expect(publishedCover(), equals(newCover));
+          verifyZeroInteractions(mockDraftMaterializer);
+        });
+
+        test('publishes it after resuming an interrupted upload', () async {
+          when(
+            () => mockUploadManager.findReusableUpload(any()),
+          ).thenReturn(uploaded.copyWith(status: UploadStatus.uploading));
+          when(
+            () => mockUploadManager.resumeInterruptedUpload(uploaded.id),
+          ).thenAnswer((_) async {});
+
+          expect(await publish(newTimestamp), isA<PublishSuccess>());
+
+          verify(
+            () => mockUploadManager.resumeInterruptedUpload(uploaded.id),
+          ).called(1);
+          expect(publishedCover(), equals(newCover));
+        });
+
+        test('publishes it when posting again in the same session', () async {
+          expect(await publish(oldTimestamp), isA<PublishSuccess>());
+          clearInteractions(mockVideoEventPublisher);
+
+          expect(await publish(newTimestamp), isA<PublishSuccess>());
+
+          expect(publishedCover(), equals(newCover));
+        });
+
+        // Uploads store whole milliseconds, a cover picked in this session
+        // can be more exact.
+        for (final (name, cover) in [
+          ('the same cover', oldTimestamp),
+          (
+            'the same cover to the microsecond',
+            const Duration(microseconds: 210400),
+          ),
+          ('no cover picked', null),
+        ]) {
+          test('keeps the uploaded one with $name', () async {
+            expect(await publish(cover), isA<PublishSuccess>());
+
+            expect(publishedCover(), equals(_defaultThumbnailPath));
+            verifyNever(() => mockUploadManager.replaceCover(any(), any()));
+          });
+        }
+
+        test('fails instead of publishing the old one when it cannot be '
+            'sent', () async {
+          when(
+            () => mockUploadManager.replaceCover(any(), any()),
+          ).thenThrow(Exception('Thumbnail upload failed'));
+
+          expect(
+            await publish(newTimestamp),
+            isA<PublishError>().having(
+              (error) => error.kind,
+              'kind',
+              PublishErrorKind.thumbnailFailed,
+            ),
+          );
+          verifyZeroInteractions(mockVideoEventPublisher);
+        });
       });
 
       group('of an interrupted upload', () {
