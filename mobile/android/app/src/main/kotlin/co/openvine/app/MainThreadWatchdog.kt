@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
  * Flutter call that entered it, not the Dart function.
  */
 internal class MainThreadWatchdog(
-    private val postToMain: (Runnable) -> Unit,
+    private val postToMain: (Runnable) -> Boolean,
     private val mainStack: () -> Array<StackTraceElement>,
     private val nowMs: () -> Long,
 ) {
@@ -28,25 +28,54 @@ internal class MainThreadWatchdog(
 
     private val lock = Any()
     private var postedAtMs: Long? = null
+    private var postGeneration = 0L
     private var sampledPostMs: Long? = null
     private var samples = mutableListOf<Sample>()
 
     /** Runs every [INTERVAL_MS] on a background thread. */
     fun poll() {
-        val postedAt = synchronized(lock) { postedAtMs }
+        val (postedAt, isFull) = synchronized(lock) {
+            val posted = postedAtMs
+            val full = posted != null && sampledPostMs == posted && samples.size >= MAXIMUM_SAMPLES
+            posted to full
+        }
         if (postedAt == null) {
-            synchronized(lock) { postedAtMs = nowMs() }
-            postToMain(Runnable { synchronized(lock) { postedAtMs = null } })
+            val now = nowMs()
+            val generation = synchronized(lock) {
+                postedAtMs = now
+                ++postGeneration
+            }
+            val ping = Runnable {
+                synchronized(lock) {
+                    if (postGeneration == generation) postedAtMs = null
+                }
+            }
+            if (!postToMain(ping)) {
+                synchronized(lock) {
+                    if (postGeneration == generation) postedAtMs = null
+                }
+            }
             return
         }
-        if (nowMs() - postedAt < INTERVAL_MS) return
+        // Calling mainStack() suspends the main thread in ART to walk its stack.
+        // Stop capturing once the hang has reached MAXIMUM_SAMPLES (matching iOS).
+        if (isFull || nowMs() - postedAt < INTERVAL_MS) return
         val sample = Sample(nowMs(), mainStack().take(MAXIMUM_FRAMES).map { it.toString() })
         synchronized(lock) {
+            if (postedAtMs != postedAt) return
             if (sampledPostMs != postedAt) {
                 sampledPostMs = postedAt
                 samples = mutableListOf()
             }
             if (samples.size < MAXIMUM_SAMPLES) samples.add(sample)
+        }
+    }
+
+    /** Clears an unanswered ping when watching stops, so resuming starts fresh. */
+    fun reset() {
+        synchronized(lock) {
+            postedAtMs = null
+            postGeneration++
         }
     }
 
@@ -121,5 +150,6 @@ class MainThreadWatchdogPlugin : FlutterPlugin, MethodChannel.MethodCallHandler 
     private fun stop() {
         poller?.shutdownNow()
         poller = null
+        watchdog.reset()
     }
 }
