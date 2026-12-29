@@ -2926,17 +2926,29 @@ class ProfileRepository implements ProfileReader {
         'No relay answered. Check your connection and try again.',
       );
     }
-    final urls = {...gap.unansweredRelays, ...gap.incompleteRelays}.toList();
+    final urls = {...gap.unansweredRelays, ...gap.incompleteRelays};
     if (urls.isEmpty) return null;
     final defaultRelay = normalizeRelayUrl(_nostrClient.defaultRelayUrl);
     return ProfileRelaysUnansweredException(
       UnansweredProfileRelays(
-        urls,
+        urls.map(_withoutSecrets).toSet().toList(),
         includesDefaultRelay: urls.any(
           (url) => normalizeRelayUrl(url) == defaultRelay,
         ),
       ),
     );
+  }
+
+  /// [relayUrl] without its login, query and fragment, which can hold a secret.
+  /// A queued save keeps the address on the device, even after a sign-out.
+  static String _withoutSecrets(String relayUrl) {
+    final uri = Uri.parse(relayUrl);
+    return Uri(
+      scheme: uri.scheme,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: uri.path,
+    ).toString();
   }
 
   /// Logs why a save is deferred and returns the retryable failure to throw.

@@ -18,7 +18,8 @@ class UnansweredProfileRelays extends Equatable {
         includesDefaultRelay: json['includesDefaultRelay'] as bool? ?? false,
       );
 
-  /// The addresses, as the user's relay list spells them. Never empty.
+  /// The addresses, without a login, query or fragment. The repository reports
+  /// at least one.
   final List<String> urls;
 
   /// Whether Divine's own relay is one of them. The user is not asked to remove

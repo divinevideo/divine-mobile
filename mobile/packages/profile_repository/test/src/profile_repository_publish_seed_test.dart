@@ -842,6 +842,32 @@ void main() {
     });
 
     group('drivePendingSave', () {
+      test('stores a silent relay without its login or token', () async {
+        await repository.enqueuePendingSave(
+          const PendingProfileSave(pubkey: pubkey, displayName: 'After'),
+          claimConfirmed: true,
+        );
+        stubRelayRead(
+          () async => const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: ['wss://answering.example'],
+            unansweredRelays: [
+              'wss://user:secret@silent.example:8443/inbox?token=secret#secret',
+              'wss://silent.example:8443/inbox',
+            ],
+          ),
+        );
+
+        await repository.drivePendingSave(pubkey);
+
+        final row = await db.pendingProfileSavesDao.get(pubkey);
+        expect(row!.payloadJson, isNot(contains('secret')));
+        expect(
+          PendingProfileSave.decode(row.payloadJson).unansweredRelays,
+          const UnansweredProfileRelays(['wss://silent.example:8443/inbox']),
+        );
+      });
+
       group('when the cache holds an undated REST profile', () {
         test('a loaded raw profile replaces it, so an older relay copy '
             'without tags cannot win the save', () async {
