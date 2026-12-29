@@ -340,6 +340,11 @@ void main() {
       });
     }
 
+    Future<UnansweredProfileRelays?> remembered() async {
+      final row = await db.pendingProfileSavesDao.get(pubkey);
+      return PendingProfileSave.decode(row!.payloadJson).unansweredRelays;
+    }
+
     test('a queued save remembers the relay until another failure', () {
       final divine = ScriptedRelay(_divineUrl, events: [older]);
       final other = ScriptedRelay(
@@ -349,11 +354,6 @@ void main() {
       );
 
       withRepository([divine, other], (repository) async {
-        Future<UnansweredProfileRelays?> remembered() async {
-          final row = await db.pendingProfileSavesDao.get(pubkey);
-          return PendingProfileSave.decode(row!.payloadJson).unansweredRelays;
-        }
-
         await repository.enqueuePendingSave(
           PendingProfileSave(pubkey: pubkey, displayName: 'Alice B'),
           claimConfirmed: true,
@@ -376,6 +376,36 @@ void main() {
       });
     });
 
+    test('a queued save forgets the relay once it answers', () {
+      final divine = ScriptedRelay(_divineUrl, events: [older]);
+      final other = ScriptedRelay(
+        _otherUrl,
+        events: [older],
+        behavior: RelayBehavior.unreachable,
+      );
+
+      withRepository([divine, other], (repository) async {
+        await repository.enqueuePendingSave(
+          PendingProfileSave(
+            pubkey: pubkey,
+            displayName: 'Alice B',
+            knownProfileCreatedAt: newest.createdAtDateTime,
+          ),
+          claimConfirmed: true,
+        );
+        await repository.drivePendingSave(pubkey);
+        expect(await remembered(), const UnansweredProfileRelays([_otherUrl]));
+
+        // Every relay answers now, but none serves the newer known version.
+        other.behavior = RelayBehavior.answering;
+        expect(
+          await repository.drivePendingSave(pubkey),
+          PendingSaveDriveOutcome.retryableFailure,
+        );
+        expect(await remembered(), isNull);
+      });
+    });
+
     test('a queued save forgets the relay after an unexpected error', () {
       final divine = ScriptedRelay(_divineUrl, events: [older]);
       final other = ScriptedRelay(
@@ -385,11 +415,6 @@ void main() {
       );
 
       withRepository([divine, other], (repository) async {
-        Future<UnansweredProfileRelays?> remembered() async {
-          final row = await db.pendingProfileSavesDao.get(pubkey);
-          return PendingProfileSave.decode(row!.payloadJson).unansweredRelays;
-        }
-
         await repository.enqueuePendingSave(
           PendingProfileSave(pubkey: pubkey, displayName: 'Alice B'),
           claimConfirmed: true,
