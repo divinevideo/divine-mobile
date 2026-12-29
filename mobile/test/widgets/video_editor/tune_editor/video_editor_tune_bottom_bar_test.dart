@@ -379,6 +379,25 @@ void main() {
         );
       });
 
+      testWidgets('fades through quick taps back and forth', (tester) async {
+        final bloc = await pumpBar(tester);
+        for (final event in const <VideoEditorTuneEvent>[
+          VideoEditorTuneCurveChannelSelected(.rgb),
+          VideoEditorTuneAdjustmentSelected(0),
+          VideoEditorTuneCurveChannelSelected(.rgb),
+        ]) {
+          bloc.add(event);
+          await tester.pump();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+
+        expect(tester.takeException(), isNull);
+        await tester.pumpAndSettle();
+        expect(find.byType(VideoEditorTuneCurvePanel), findsOneWidget);
+        expect(find.byType(Slider), findsNothing);
+      });
+
       testWidgets('drops a slider drag that goes on after the section opens', (
         tester,
       ) async {

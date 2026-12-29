@@ -78,6 +78,11 @@ class _TuneControls extends StatelessWidget {
   /// As long as the bar takes to change its height.
   static const Duration _duration = Duration(milliseconds: 240);
 
+  /// Leaves out the key the default builder takes from the section: quick taps
+  /// back and forth would fade out two of the same section under one key.
+  static Widget _fade(Widget child, Animation<double> animation) =>
+      FadeTransition(opacity: animation, child: child);
+
   @override
   Widget build(BuildContext context) {
     final (section, adjustment) = context.select(
@@ -89,6 +94,7 @@ class _TuneControls extends StatelessWidget {
         duration: _duration.autoReduceMotion(context),
         switchInCurve: const Interval(0.3, 1, curve: Curves.easeOut),
         switchOutCurve: const Interval(0.5, 1, curve: Curves.easeIn),
+        transitionBuilder: _fade,
         layoutBuilder: (current, previous) => Stack(
           // Taller controls on their way out reach above the shorter new ones.
           clipBehavior: .none,
