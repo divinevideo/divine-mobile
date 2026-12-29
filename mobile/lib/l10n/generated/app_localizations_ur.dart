@@ -514,7 +514,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get appearanceSettingsTextSizeSystemSubtitle =>
-      'آپ کے ڈیوائس پر سیٹ متن کے سائز کے مطابق';
+      'آپ کی ڈیوائس پر سیٹ متن کے سائز کے مطابق';
 
   @override
   String get appearanceSettingsTextSizeSmall => 'چھوٹا';
