@@ -894,8 +894,8 @@ class VideoEventPublisher {
   /// (`created_at`, `published_at`, `expiration`). Any event at the post's
   /// address therefore counts as published here, unlike the
   /// upload ladder, where an older revision can lack what the new one
-  /// carries (#9306). A failed address read only means the broadcast goes
-  /// ahead.
+  /// carries (#9306). For a held sound or subtitle, only its exact id counts.
+  /// A failed presence check only means the broadcast goes ahead.
   Future<EventPublishOutcome> broadcastScheduledEvent(Event event) =>
       _relayPublisher.publishScheduled(event);
 

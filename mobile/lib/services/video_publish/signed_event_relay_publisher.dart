@@ -11,6 +11,7 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/relay/relay_pool.dart';
 import 'package:openvine/constants/app_constants.dart';
+import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/services/event_api_client.dart';
 import 'package:openvine/utils/async_utils.dart';
@@ -207,26 +208,28 @@ class SignedEventRelayPublisher {
     bool isRetry = false,
   }) => _publish(event, isRetry: isRetry);
 
-  /// Recovers a scheduled post by address as well as by id. Its scheduled
+  /// Recovers a scheduled video by address as well as by id. Its scheduled
   /// and re-dated copies share the same content, but can have different ids.
+  /// Held events need an exact id match: an earlier subtitle revision can
+  /// share the address without carrying the scheduled captions.
   Future<EventPublishOutcome> publishScheduled(Event event) =>
-      _publish(event, isRetry: true, matchAddress: true);
+      _publish(event, isRetry: true, scheduled: true);
 
   Future<EventPublishOutcome> _publish(
     Event event, {
     required bool isRetry,
-    bool matchAddress = false,
+    bool scheduled = false,
   }) async {
     final apiClient = _eventApiClient;
     if (apiClient == null) {
-      return _publishWithWebSocketRetries(event, matchAddress: matchAddress);
+      return _publishWithWebSocketRetries(event, scheduled: scheduled);
     }
 
     for (var attempt = 1; attempt <= _maxPublishAttempts; attempt++) {
       // A lost OK on a prior attempt can leave the event already stored on
       // a relay; re-check before re-broadcasting to avoid duplicates.
       if ((isRetry || attempt > 1) &&
-          await _relayPresence(event, matchAddress: matchAddress) ==
+          await _relayPresence(event, scheduled: scheduled) ==
               _RelayPresence.found) {
         Log.info(
           '♻️ Event ${event.id} found on relay before attempt $attempt; '
@@ -247,7 +250,7 @@ class SignedEventRelayPublisher {
           await _backoffAfterFailedAttempt(attempt);
       }
     }
-    if (await _relayPresence(event, matchAddress: matchAddress) ==
+    if (await _relayPresence(event, scheduled: scheduled) ==
         _RelayPresence.found) {
       return EventPublishOutcome.published;
     }
@@ -560,11 +563,11 @@ class SignedEventRelayPublisher {
   /// retry loop. Used only when no [EventApiClient] is configured.
   Future<EventPublishOutcome> _publishWithWebSocketRetries(
     Event event, {
-    required bool matchAddress,
+    required bool scheduled,
   }) async {
     for (var attempt = 1; attempt <= _maxPublishAttempts; attempt++) {
-      if (matchAddress &&
-          await _relayPresence(event, matchAddress: true) ==
+      if (scheduled &&
+          await _relayPresence(event, scheduled: scheduled) ==
               _RelayPresence.found) {
         return EventPublishOutcome.published;
       }
@@ -635,12 +638,14 @@ class SignedEventRelayPublisher {
   }
 
   /// Checks whether [event] itself is retrievable from the configured relays,
-  /// or an equivalent re-dated copy when [matchAddress] is set.
+  /// or an equivalent re-dated copy of a [scheduled] video.
   Future<_RelayPresence> _relayPresence(
     Event event, {
-    required bool matchAddress,
+    required bool scheduled,
   }) async {
     try {
+      final matchAddress =
+          scheduled && NIP71VideoKinds.isAcceptableVideoKind(event.kind);
       final dTag = matchAddress ? event.dTagValue : '';
       final found = await _nostrClient.queryEvents([
         Filter(ids: [event.id], limit: 1),
