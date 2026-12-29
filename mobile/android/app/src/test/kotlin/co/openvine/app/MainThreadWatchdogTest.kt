@@ -7,6 +7,7 @@ import org.junit.Test
 
 class MainThreadWatchdogTest {
     private var now = 0L
+    private var beforeClockReturns: (() -> Unit)? = null
     private val posted = ArrayDeque<Runnable>()
     private var acceptPosts = true
     private var stackReads = 0
@@ -24,7 +25,7 @@ class MainThreadWatchdogTest {
             stackReads++
             stack
         },
-        nowMs = { now },
+        nowMs = { now.also { beforeClockReturns?.invoke() } },
     )
 
     private fun pollAt(ms: Long) {
@@ -91,6 +92,20 @@ class MainThreadWatchdogTest {
         pollAt(60_500)
         assertEquals(1, stackReads)
         assertEquals(1, watchdog.take().size)
+    }
+
+    @Test
+    fun `a poll interrupted by reset cannot leave a stale ping on resume`() {
+        // Stop after the poll found no ping but before it publishes one.
+        beforeClockReturns = { watchdog.reset() }
+        pollAt(0)
+        beforeClockReturns = null
+
+        pollAt(60_000)
+        assertEquals(0, stackReads)
+        assertEquals(1, posted.size)
+        pollAt(60_500)
+        assertEquals(1, stackReads)
     }
 
     @Test

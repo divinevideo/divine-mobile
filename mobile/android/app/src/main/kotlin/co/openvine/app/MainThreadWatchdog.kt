@@ -34,14 +34,17 @@ internal class MainThreadWatchdog(
 
     /** Runs every [INTERVAL_MS] on a background thread. */
     fun poll() {
-        val (postedAt, isFull) = synchronized(lock) {
+        val (postedAt, isFull, observedGeneration) = synchronized(lock) {
             val posted = postedAtMs
             val full = posted != null && sampledPostMs == posted && samples.size >= MAXIMUM_SAMPLES
-            posted to full
+            Triple(posted, full, postGeneration)
         }
         if (postedAt == null) {
             val now = nowMs()
             val generation = synchronized(lock) {
+                // shutdownNow does not wait for a running poll. A reset or
+                // a resumed poll may have won while we read the clock.
+                if (postGeneration != observedGeneration) return
                 postedAtMs = now
                 ++postGeneration
             }
@@ -62,7 +65,7 @@ internal class MainThreadWatchdog(
         if (isFull || nowMs() - postedAt < INTERVAL_MS) return
         val sample = Sample(nowMs(), mainStack().take(MAXIMUM_FRAMES).map { it.toString() })
         synchronized(lock) {
-            if (postedAtMs != postedAt) return
+            if (postGeneration != observedGeneration || postedAtMs != postedAt) return
             if (sampledPostMs != postedAt) {
                 sampledPostMs = postedAt
                 samples = mutableListOf()
