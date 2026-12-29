@@ -111,6 +111,11 @@ class CreatorSound extends Equatable {
 /// when no count is available.
 typedef SoundVideoCounter = Future<int?> Function(String soundId);
 
+/// Reads the newest revision of the post at a `kind:pubkey:d-tag` address.
+typedef LatestPostRevisionReader = Future<LatestVideoRevision> Function(
+  String coordinate,
+);
+
 /// Repository used by creator analytics screens.
 abstract class CreatorAnalyticsRepository {
   Future<CreatorAnalyticsSnapshot> fetchCreatorAnalytics(String pubkey);
@@ -119,6 +124,15 @@ abstract class CreatorAnalyticsRepository {
   ///
   /// Throws [CreatorAnalyticsLoadException] when the sounds cannot be loaded.
   Future<List<CreatorSound>> fetchCreatorSounds(String pubkey);
+
+  /// The event id the post at [coordinate] has now, or null when there is no
+  /// post there.
+  ///
+  /// The compact stats catalog names a video only by its newest event id, so
+  /// an edited post is found in a snapshot through this.
+  ///
+  /// Throws [CreatorAnalyticsLoadException] when nothing could answer.
+  Future<String?> fetchLatestEventId(String coordinate);
 }
 
 /// Funnelcake-backed implementation with layered fallbacks.
@@ -133,9 +147,11 @@ class FunnelcakeCreatorAnalyticsRepository
     Duration socialCountsCacheDuration = const Duration(minutes: 5),
     Set<String> Function()? locallyDeletedEventIds,
     SoundVideoCounter? countVideosUsingSound,
+    LatestPostRevisionReader? readLatestRevision,
   }) : _socialCountsCacheDuration = socialCountsCacheDuration,
        _locallyDeletedEventIds = locallyDeletedEventIds ?? _noDeletedEventIds,
-       _countVideosUsingSound = countVideosUsingSound ?? _noVideoCount;
+       _countVideosUsingSound = countVideosUsingSound ?? _noVideoCount,
+       _readLatestRevision = readLatestRevision;
 
   /// Sounds requested per page by [fetchCreatorSounds].
   static const creatorSoundsPageSize = 100;
@@ -193,6 +209,9 @@ class FunnelcakeCreatorAnalyticsRepository
   /// Without one, [fetchCreatorSounds] can count nothing and fails with a
   /// connection issue for any creator who has sounds.
   final SoundVideoCounter _countVideosUsingSound;
+
+  /// Without one, [fetchLatestEventId] finds no post.
+  final LatestPostRevisionReader? _readLatestRevision;
 
   static Set<String> _noDeletedEventIds() => const {};
 
@@ -380,6 +399,26 @@ class FunnelcakeCreatorAnalyticsRepository
       );
     }
     return ranked;
+  }
+
+  @override
+  Future<String?> fetchLatestEventId(String coordinate) async {
+    final LatestVideoRevision? revision;
+    try {
+      revision = await _readLatestRevision?.call(coordinate);
+    } on Exception catch (e) {
+      throw CreatorAnalyticsLoadException(
+        _classifyRequiredLoadFailure(e),
+        cause: e,
+      );
+    }
+    return switch (revision) {
+      LatestVideoRevisionFound(:final event) => event.id,
+      LatestVideoRevisionAbsent() || null => null,
+      LatestVideoRevisionUnknown() => throw const CreatorAnalyticsLoadException(
+        CreatorAnalyticsFailureKind.connectionIssue,
+      ),
+    };
   }
 
   Future<CreatorSound?> _countCreatorSound(SoundStats sound) async {

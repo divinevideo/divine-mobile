@@ -30,10 +30,12 @@ import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/inspired_by_tags.dart';
 import 'package:openvine/utils/newest_video_revision.dart';
 import 'package:openvine/utils/nostr_replacement_timestamp.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
+import 'package:post_live_activity_repository/post_live_activity_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart'
     show LatestVideoRevision, VideoRevisionFloor;
@@ -275,6 +277,7 @@ class VideoMetadataUpdateService {
     Future<ClipFlashCheck?> Function(VideoEvent video)?
     checkPublishedVideoFlashes,
     MentionResolutionService? mentionResolutionService,
+    PostLiveActivityRepository? liveActivity,
   }) : _authService = authService,
        _blossomService = blossomService,
        _relayPublisher = relayPublisher,
@@ -283,7 +286,8 @@ class VideoMetadataUpdateService {
        _readLatestRevision = readLatestRevision,
        _collaboratorInviteService = collaboratorInviteService,
        _checkPublishedVideoFlashes = checkPublishedVideoFlashes,
-       _mentionResolutionService = mentionResolutionService;
+       _mentionResolutionService = mentionResolutionService,
+       _liveActivity = liveActivity;
 
   final AuthService _authService;
   final BlossomUploadService _blossomService;
@@ -299,6 +303,34 @@ class VideoMetadataUpdateService {
   })
   _readLatestRevision;
   final CollaboratorInviteService _collaboratorInviteService;
+  final PostLiveActivityRepository? _liveActivity;
+
+  /// Tells the post Live Activity the post has a new event, so its stats
+  /// registration follows the edit. Best-effort: it never fails the edit.
+  void _noteEdited(VideoEvent updated) {
+    final liveActivity = _liveActivity;
+    if (liveActivity == null) return;
+    try {
+      runDetached(
+        liveActivity.noteEdited(
+          postCoordinate:
+              '${updated.shareKind}:${updated.pubkey}:${updated.stableId}',
+          newEventId: updated.id,
+        ),
+        'note the post edit to its Live Activity',
+        logName: 'VideoMetadataUpdateService',
+        category: LogCategory.video,
+      );
+    } catch (error, stackTrace) {
+      Log.warning(
+        'Could not note the edit to the post Live Activity: $error',
+        name: 'VideoMetadataUpdateService',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
 
   /// Measures a published video for rapid flashing before allowing an edit to
   /// remove an existing `flashing-lights` content warning.
@@ -801,6 +833,8 @@ class VideoMetadataUpdateService {
         initialCollaboratorPubkeys: previousCollaborators,
         updatedCollaboratorPubkeys: collaboratorPubkeys,
       );
+
+      _noteEdited(updatedVideoEvent);
 
       return VideoUpdateSuccess(
         updatedEvent: updatedVideoEvent,

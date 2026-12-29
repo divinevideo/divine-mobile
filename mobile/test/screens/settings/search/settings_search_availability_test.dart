@@ -9,15 +9,20 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/post_live_activity_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/screens/settings/search/settings_search_availability.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:post_live_activity_repository/post_live_activity_repository.dart';
 
 import '../../../helpers/test_pubkeys.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockActivityRepository extends Mock
+    implements PostLiveActivityRepository {}
 
 class _FixedNostrSession extends NostrSession {
   _FixedNostrSession(this._readiness);
@@ -143,6 +148,35 @@ void main() {
         );
       }
     }
+    group('post Live Activity', () {
+      for (final (supported, enabled, source, visible) in [
+        (false, true, AuthenticationSource.importedKeys, false),
+        (true, false, AuthenticationSource.importedKeys, false),
+        (true, true, AuthenticationSource.amber, false),
+        (true, true, AuthenticationSource.importedKeys, true),
+      ]) {
+        test('supported=$supported enabled=$enabled signer=$source', () {
+          final auth = _MockAuthService();
+          when(() => auth.authenticationSource).thenReturn(source);
+          const item = SettingsSearchItem.notificationSettingsLiveActivity;
+          expect(
+            _requirementHolds(item.requirement, [
+              postLiveActivityRepositoryProvider.overrideWithValue(
+                supported ? _MockActivityRepository() : null,
+              ),
+              isFeatureEnabledProvider(FeatureFlag.postLiveActivity)
+                  .overrideWithValue(enabled),
+              currentAuthStateProvider.overrideWithValue(
+                AuthState.authenticated,
+              ),
+              authServiceProvider.overrideWithValue(auth),
+            ]),
+            visible,
+          );
+        });
+      }
+    });
+
     group('credentials', () {
       for (final (source, offered) in [
         (AuthenticationSource.divineOAuth, true),

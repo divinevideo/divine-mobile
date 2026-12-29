@@ -96,6 +96,23 @@ void main() {
       );
     });
 
+    test('search finds the post Live Activity switch under Notifications', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      const item = SettingsSearchItem.notificationSettingsLiveActivity;
+      final cubit = SettingsSearchCubit();
+      addTearDown(cubit.close);
+      cubit
+        ..updateEntries([item.entry(l10n)])
+        ..search(l10n.notificationSettingsLiveActivityTitle);
+
+      final result = cubit.state.results.single;
+      expect(result.id, item.name);
+      expect(result.breadcrumb, l10n.settingsNotifications);
+      final location = Uri.parse(item.location);
+      expect(location.path, SettingsSearchItem.settingsNotifications.location);
+      expect(location.queryParameters['setting'], item.name);
+    });
+
     test('search finds the delivery choice by either mode name', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
       final cubit = SettingsSearchCubit();

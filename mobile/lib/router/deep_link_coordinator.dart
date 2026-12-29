@@ -548,6 +548,38 @@ class DeepLinkCoordinator {
                 category: LogCategory.ui,
               );
             }
+          case DeepLinkType.postAnalytics:
+            final eventId = deepLink.postEventId;
+            if (eventId == null) {
+              Log.warning(
+                '⚠️ Post analytics deep link missing event id',
+                name: 'DeepLinkHandler',
+                category: LogCategory.ui,
+              );
+              break;
+            }
+            final targetPath = RoutePaths.postAnalytics(
+              eventId,
+              coordinate: deepLink.postCoordinate,
+            );
+            try {
+              // `go`, not `push` like saved videos: both routes are nested on
+              // the root navigator, and only `go` builds the account stats
+              // page beneath the post, so back from the post lands there.
+              _router.go(targetPath);
+              Log.info(
+                '✅ Navigation completed to: '
+                '${redactUriStringForLogs(targetPath)}',
+                name: 'DeepLinkHandler',
+                category: LogCategory.ui,
+              );
+            } catch (e) {
+              Log.error(
+                '❌ Post analytics navigation failed: $e',
+                name: 'DeepLinkHandler',
+                category: LogCategory.ui,
+              );
+            }
           case DeepLinkType.signerCallback:
             Log.info(
               '📱 Signer callback - triggering relay reconnection',

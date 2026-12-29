@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/notification_settings/notification_settings_cubit.dart';
 import 'package:openvine/blocs/notification_settings/notification_settings_state.dart';
+import 'package:openvine/blocs/post_live_activity_settings/post_live_activity_settings_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -16,6 +17,7 @@ import 'package:openvine/notifications/providers/notification_repository_provide
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/post_live_activity_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
@@ -40,8 +42,11 @@ class NotificationSettingsScreen extends ConsumerWidget {
       notificationPreferencesServiceProvider,
     );
     final repository = ref.watch(notificationRepositoryProvider);
+    final liveActivityRepository = ref.watch(
+      postLiveActivitySettingsRepositoryProvider,
+    );
 
-    return BlocProvider(
+    final page = BlocProvider(
       // Both providers watch authServiceProvider, so their identities can
       // change on auth flip; re-key so the Cubit reloads with the fresh
       // dependencies instead of operating on stale ones.
@@ -68,7 +73,27 @@ class NotificationSettingsScreen extends ConsumerWidget {
         showNewPosts: ref.watch(
           isFeatureEnabledProvider(FeatureFlag.newPostNotifications),
         ),
+        showLiveActivity: liveActivityRepository != null,
       ),
+    );
+    if (liveActivityRepository == null) return page;
+    return BlocProvider(
+      // The device-level repository is stable, but re-key on it anyway so a
+      // swapped instance reloads instead of driving a stale one.
+      key: ValueKey(liveActivityRepository),
+      create: (_) {
+        final cubit = PostLiveActivitySettingsCubit(
+          repository: liveActivityRepository,
+        );
+        runDetached(
+          cubit.load(),
+          'load post Live Activity settings',
+          logName: 'NotificationSettingsScreen',
+          category: LogCategory.ui,
+        );
+        return cubit;
+      },
+      child: page,
     );
   }
 }
@@ -80,6 +105,7 @@ class NotificationSettingsView extends StatelessWidget {
     required this.showNewPosts,
     required this.showDirectMessages,
     required this.showDeliveryChoice,
+    required this.showLiveActivity,
     super.key,
   });
 
@@ -93,6 +119,10 @@ class NotificationSettingsView extends StatelessWidget {
   /// service delivers kind 34236, since there is no bell to switch off and
   /// the toggle would change nothing a user could observe.
   final bool showNewPosts;
+
+  /// Whether to offer the post Live Activity toggle. Requires a
+  /// `PostLiveActivitySettingsCubit` above this view when true.
+  final bool showLiveActivity;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -303,6 +333,13 @@ class NotificationSettingsView extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (showLiveActivity)
+                          SettingsSearchTarget(
+                            id: SettingsSearchItem
+                                .notificationSettingsLiveActivity
+                                .name,
+                            child: const _LiveActivityTile(),
+                          ),
                         DivineSectionHeader(
                           context.l10n.notificationSettingsActions,
                         ),
@@ -443,6 +480,27 @@ class _DeliveryModeRow extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _LiveActivityTile extends StatelessWidget {
+  const _LiveActivityTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<PostLiveActivitySettingsCubit>().state;
+    final cubit = context.read<PostLiveActivitySettingsCubit>();
+    return DivineSwitchTile(
+      leadingIcon: DivineIconName.lockSimple,
+      title: SettingsSearchItem.notificationSettingsLiveActivity.title(
+        context.l10n,
+      ),
+      subtitle: state.systemEnabled
+          ? context.l10n.notificationSettingsLiveActivitySubtitle
+          : context.l10n.notificationSettingsLiveActivityUnavailable,
+      value: state.effectivelyOn,
+      onChanged: state.systemEnabled ? cubit.setToggleOn : null,
+    );
+  }
 }
 
 class _ActionCard extends StatelessWidget {
