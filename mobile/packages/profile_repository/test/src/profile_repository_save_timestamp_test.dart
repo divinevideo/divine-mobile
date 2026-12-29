@@ -21,7 +21,7 @@ import 'package:profile_repository/profile_repository.dart';
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     // The indexer read can only add a copy, so it answers nothing here and
-    // the connected read alone decides each case.
+    // the connected read supplies the relay copy.
     when(
       () => queryEvents(
         any(),
