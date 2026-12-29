@@ -1129,6 +1129,32 @@ void main() {
         });
       }
 
+      test('keeps a later live echo when a take-back interrupts the '
+          'deletion lookup', () async {
+        final h = await _harness();
+        await h.repo.initialize();
+        final old = await h.repostEvent();
+        h.relay
+          ..store.add(old)
+          ..replies[_Read.deletions] = _Reply.held;
+        final read = h.relay.nextRead(_Read.deletions);
+        final tap = h.repost();
+        await read;
+        await h.repo.unrepostVideo(_coord);
+        final later = await h.repostEvent(secondsAgo: -5);
+        h.relay.store.add(later);
+        await h.relay.pushLive(later);
+        await pumpEventQueue();
+        h.relay.release();
+        await tap;
+        h.relay.replies.clear();
+        await h.replayUnrepost(takenBackAt: _queueNow);
+
+        expect(h.liveReposts, equals([later.id]));
+        expect(h.repo.isRepostedSync(_coord), isTrue);
+        expect(h.storage.records[_coord]?.repostEventId, equals(later.id));
+      });
+
       test('keeps the repost it adopts when an older take-back is '
           'replayed', () async {
         final h = await _harness();

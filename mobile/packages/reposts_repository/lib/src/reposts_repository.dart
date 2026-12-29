@@ -1251,6 +1251,15 @@ class RepostsRepository {
     );
     if (wasChecked && check.isConclusive) return check;
 
+    // A later repost belongs to another tap. A cancelled lookup cannot
+    // discard it just because it arrived after the deletion query started.
+    final cutoff = _takenBack[addressableId];
+    if (cutoff != null &&
+        held.createdAt.isAfter(cutoff) &&
+        !_retractedRepostIds.contains(held.repostEventId)) {
+      return check;
+    }
+
     // An echo can replace the placeholder during the read. Keep the tap
     // pending if that echo was deleted or its deletion check is unresolved.
     await _dropRecord(
