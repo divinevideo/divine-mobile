@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Attach missing external TestFlight groups to an already-submitted build.
 
-Dry-run by default (reads only). Pass --apply to attach missing groups via the
+Dry-run by default (reads only). Pass --build NUMBER --apply to attach missing groups via the
 App Store Connect API without re-creating a Beta App Review submission.
 
 Why this exists: once a build enters WAITING_FOR_BETA_REVIEW (for example after
@@ -145,7 +145,7 @@ def _fetch_build_by_id(apple, build_id, target_ids):
 
 
 def _fetch_build(apple, platform, build_number=None, marketing_version=None, target_ids=()):
-    """Find the target build (explicit build number or newest partially-attached repairable build)."""
+    """Find a unique numbered build or preview the newest eligible build."""
     params = {
         "filter[app]": APP_ID,
         "filter[preReleaseVersion.platform]": PLATFORMS[platform],
@@ -172,28 +172,26 @@ def _fetch_build(apple, platform, build_number=None, marketing_version=None, tar
                 "Pass --version to disambiguate."
             )
         selected = builds[0]
-        memberships = _fetch_group_memberships(apple, target_ids)
-        selected["attached_groups"] = _attached_from_memberships(selected["id"], memberships)
-        return selected
-
-    target_set = set(target_ids)
-    repairable = [
-        b
-        for b in builds
-        if b["processing"] == "VALID"
-        and not b["expired"]
-        and b["external"] in REPAIRABLE_STATES
-    ]
-    if not repairable:
-        raise ProviderError(
-            f"No repairable {platform} TestFlight build found in states {', '.join(sorted(REPAIRABLE_STATES))}"
-        )
+        if (
+            selected["number"] != str(build_number)
+            or (marketing_version is not None and selected["version"] != marketing_version)
+            or (page.get("links") or {}).get("next")
+        ):
+            raise ProviderError(f"Expected a unique {platform} build matching the requested version and number")
+    else:
+        # A complete newest build ends the search. Do not walk back to an
+        # earlier release just because it has fewer groups.
+        selected = next((
+            b for b in builds
+            if b["processing"] == "VALID"
+            and not b["expired"]
+            and b["external"] in REPAIRABLE_STATES
+        ), None)
+        if selected is None:
+            raise ProviderError(f"No repairable {platform} TestFlight build found")
     memberships = _fetch_group_memberships(apple, target_ids)
-    for b in repairable:
-        b["attached_groups"] = _attached_from_memberships(b["id"], memberships)
-        if not target_set.issubset(b["attached_groups"]):
-            return b
-    return repairable[0]
+    selected["attached_groups"] = _attached_from_memberships(selected["id"], memberships)
+    return selected
 
 
 def repair_groups(
@@ -212,6 +210,8 @@ def repair_groups(
     """
     if platform not in PLATFORMS:
         raise ProviderError(f"Unsupported platform: {platform}")
+    if apply and not build_number:
+        raise ProviderError("--apply requires --build NUMBER from the preview")
     target_ids = _validate_group_ids(
         list(DEFAULT_GROUPS) if target_ids is None else list(target_ids)
     )
@@ -238,6 +238,10 @@ def repair_groups(
     attached_names = [
         target_groups[gid] for gid in target_ids if gid in build["attached_groups"]
     ]
+    if not attached_names:
+        raise ProviderError(
+            f"{label} has no configured external group. Refusing first distribution."
+        )
     missing_ids = [gid for gid in target_ids if gid not in build["attached_groups"]]
     missing_names = [target_groups[gid] for gid in missing_ids]
     needs_auto_notify = build["auto_notify"] is False and bool(build["beta_detail_id"])
@@ -256,7 +260,10 @@ def repair_groups(
             lines.append(f"Dry run: would attach {', '.join(missing_names)} via /betaGroups/{{id}}/relationships/builds.")
         if needs_auto_notify:
             lines.append("Dry run: would enable autoNotifyEnabled on buildBetaDetails.")
-        lines.append("Re-run with --apply to execute these updates.")
+        version = f" --version {build['version']}" if build["version"] != "?" else ""
+        lines.append(
+            f"To apply to this build, use --platform {platform} --build {build['number']}{version} --apply."
+        )
         return lines
 
     if needs_auto_notify:
@@ -318,6 +325,8 @@ def main(argv=None, env=os.environ):
         help="Attach missing external groups in App Store Connect (default is dry-run)",
     )
     args = parser.parse_args(argv)
+    if args.apply and not args.build_number:
+        parser.error("--apply requires --build NUMBER from the preview")
     try:
         settings = _load_apple_credentials(env)
     except ValueError as error:

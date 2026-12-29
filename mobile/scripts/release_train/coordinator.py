@@ -749,7 +749,8 @@ def plan_tick(snapshot, state, levels):
             partial_waiting_builds = []
             for b in builds:
                 if (
-                    b.get("ci_verified")
+                    b.get("valid")
+                    and b.get("ci_verified")
                     and is_production_build(platform, b)
                     and not b.get("public_complete", b.get("public"))
                     and b["id"] not in completed_attachment_ids

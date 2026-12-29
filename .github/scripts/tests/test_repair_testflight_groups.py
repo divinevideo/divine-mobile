@@ -152,13 +152,14 @@ class RepairTestFlightGroupsTest(unittest.TestCase):
             output,
         )
         self.assertIn("Dry run: would enable autoNotifyEnabled", output)
+        self.assertIn("--platform ios --build 1114 --version 1.0.51 --apply", output)
 
     def test_apply_attaches_only_missing_groups_without_resubmitting_and_verifies_by_id(self):
         fake = FakeAppStore(attached=("g4",), auto_notify=False, omit_inline_beta_groups=True)
         apple = Apple("token", "g1", request=fake.request)
         output = "\n".join(
             repair_testflight_groups.repair_groups(
-                apple, platform="ios", apply=True, target_ids=list(GROUPS)
+                apple, platform="ios", build_number="1114", apply=True, target_ids=list(GROUPS)
             )
         )
         writes = [(m, p) for m, p, _ in fake.calls if m != "GET"]
@@ -182,12 +183,83 @@ class RepairTestFlightGroupsTest(unittest.TestCase):
             output,
         )
 
+        fake.calls.clear()
+        repair_testflight_groups.repair_groups(
+            apple, build_number="1114", apply=True, target_ids=list(GROUPS)
+        )
+        self.assertEqual({m for m, _, _ in fake.calls}, {"GET"})
+
+    def test_complete_newest_build_does_not_select_an_older_unattached_build(self):
+        fake = FakeAppStore(
+            attached=tuple(GROUPS),
+            external="IN_BETA_TESTING",
+            extra_builds=[{"bid": "older", "number": "1113", "attached": ()}],
+        )
+        apple = Apple("token", "g1", request=fake.request)
+        preview = repair_testflight_groups.repair_groups(apple, target_ids=list(GROUPS))
+        self.assertIn("(1114)", preview[0])
+        self.assertIn("nothing to change", preview[-1])
+        self.assertEqual({m for m, _, _ in fake.calls}, {"GET"})
+
+    def test_apply_requires_a_number_before_any_store_call(self):
+        fake = FakeAppStore()
+        apple = Apple("token", "g1", request=fake.request)
+        with self.assertRaisesRegex(ProviderError, "--build"):
+            repair_testflight_groups.repair_groups(apple, apply=True, target_ids=list(GROUPS))
+        self.assertEqual(fake.calls, [])
+
+    def test_no_first_distribution_or_notification_without_a_target_group(self):
+        fake = FakeAppStore(attached=(), auto_notify=False)
+        apple = Apple("token", "g1", request=fake.request)
+        with self.assertRaisesRegex(ProviderError, "no configured external group"):
+            repair_testflight_groups.repair_groups(
+                apple, build_number="1114", apply=True, target_ids=list(GROUPS)
+            )
+        self.assertEqual({m for m, _, _ in fake.calls}, {"GET"})
+
+    def test_mismatched_or_incomplete_lookup_fails_before_any_write(self):
+        for case in ("wrong number", "wrong version", "more pages"):
+            with self.subTest(case=case):
+                fake = FakeAppStore()
+
+                def request(method, url, headers, body):
+                    page = fake.request(method, url, headers, body)
+                    if method == "GET" and "/builds?" in url and case == "more pages":
+                        page["links"] = {"next": "another-page"}
+                    return page
+
+                apple = Apple("token", "g1", request=request)
+                with self.assertRaisesRegex(ProviderError, "unique"):
+                    repair_testflight_groups.repair_groups(
+                        apple,
+                        build_number="1115" if case == "wrong number" else "1114",
+                        marketing_version="1.0.52" if case == "wrong version" else "1.0.51",
+                        apply=True,
+                        target_ids=list(GROUPS),
+                    )
+                self.assertEqual({m for m, _, _ in fake.calls}, {"GET"})
+
+    def test_post_write_verification_must_read_the_same_build_id(self):
+        fake = FakeAppStore()
+
+        def request(method, url, headers, body):
+            page = fake.request(method, url, headers, body)
+            if method == "GET" and "/builds/build-1114?" in url:
+                page["data"]["id"] = "other-build"
+            return page
+
+        apple = Apple("token", "g1", request=request)
+        with self.assertRaisesRegex(ProviderError, "Could not verify build"):
+            repair_testflight_groups.repair_groups(
+                apple, build_number="1114", apply=True, target_ids=list(GROUPS)
+            )
+
     def test_apply_auto_notify_only_does_not_post_groups_or_log_zero_attached(self):
         fake = FakeAppStore(attached=tuple(GROUPS), auto_notify=False)
         apple = Apple("token", "g1", request=fake.request)
         output = "\n".join(
             repair_testflight_groups.repair_groups(
-                apple, platform="ios", apply=True, target_ids=list(GROUPS)
+                apple, platform="ios", build_number="1114", apply=True, target_ids=list(GROUPS)
             )
         )
         writes = [(m, p) for m, p, _ in fake.calls if m != "GET"]
@@ -201,7 +273,7 @@ class RepairTestFlightGroupsTest(unittest.TestCase):
         apple = Apple("token", "g1", request=fake.request)
         output = "\n".join(
             repair_testflight_groups.repair_groups(
-                apple, platform="ios", apply=True, target_ids=list(GROUPS)
+                apple, platform="ios", build_number="1114", apply=True, target_ids=list(GROUPS)
             )
         )
         self.assertEqual({m for m, _, _ in fake.calls}, {"GET"})
@@ -235,7 +307,7 @@ class RepairTestFlightGroupsTest(unittest.TestCase):
                 apple = Apple("token", "g1", request=fake.request)
                 with self.assertRaisesRegex(ProviderError, pattern):
                     repair_testflight_groups.repair_groups(
-                        apple, platform="ios", apply=True, target_ids=target_ids
+                        apple, platform="ios", build_number="1114", apply=True, target_ids=target_ids
                     )
                 self.assertEqual({m for m, _, _ in fake.calls}, {"GET"} if fake.calls else set())
 
@@ -264,7 +336,7 @@ class RepairTestFlightGroupsTest(unittest.TestCase):
         apple = Apple("token", "g1", request=fake.request)
         with self.assertRaisesRegex(ProviderError, "Post-write verification failed"):
             repair_testflight_groups.repair_groups(
-                apple, platform="ios", apply=True, target_ids=list(GROUPS)
+                apple, platform="ios", build_number="1114", apply=True, target_ids=list(GROUPS)
             )
 
     def test_apple_snapshot_records_build_submitted_at(self):

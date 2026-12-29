@@ -560,6 +560,23 @@ class ReleaseCadenceTest(unittest.TestCase):
             any("wait twelve hours" in reason for reason in plan["reasons"])
         )
 
+    def test_invalid_partial_build_is_not_repaired_even_with_a_recent_submission(self):
+        s = self.public_snapshot()
+        submitted = NOW - 20 * 60
+        s["ios"]["builds"] = [
+            build() | {
+                "valid": False,
+                "public": False,
+                "public_complete": False,
+                "groups": ["external-group"],
+                "external": "WAITING_FOR_BETA_REVIEW",
+                "submitted_at": submitted,
+            }
+        ]
+        s["ios"]["submissions"] = [submitted]
+        plan = plan_tick(s, {}, {"ios": "testflight", "android": "off"})
+        self.assertNotIn("attach-beta-groups", [a["kind"] for a in plan["actions"]])
+
     def test_manual_partial_external_submission_still_obeys_prior_public_cadence(self):
         manual_submitted = NOW - 20 * 60
         for label, prior_submissions, prior_public_at in [
