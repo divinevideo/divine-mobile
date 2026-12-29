@@ -452,38 +452,42 @@ class _InboxBanner extends StatelessWidget {
     // The card color belongs to Material so the InkWell splash paints above it.
     return Material(
       color: context.vineColors.card,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            spacing: 12,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(
-                  color: VineTheme.vineGreen,
-                  shape: BoxShape.circle,
-                ),
-                child: DivineIcon(
-                  icon: icon,
-                  color: VineTheme.onPrimary,
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  label,
-                  style: VineTheme.bodyMediumFont(
-                    color: context.vineColors.primaryText,
+      child: Semantics(
+        container: true,
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              spacing: 12,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                    color: VineTheme.vineGreen,
+                    shape: BoxShape.circle,
+                  ),
+                  child: DivineIcon(
+                    icon: icon,
+                    color: VineTheme.onPrimary,
                   ),
                 ),
-              ),
-              DivineIcon(
-                icon: DivineIconName.caretRight,
-                color: context.vineColors.mutedText,
-              ),
-            ],
+                Expanded(
+                  child: Text(
+                    label,
+                    style: VineTheme.bodyMediumFont(
+                      color: context.vineColors.primaryText,
+                    ),
+                  ),
+                ),
+                DivineIcon(
+                  icon: DivineIconName.caretRight,
+                  color: context.vineColors.mutedText,
+                ),
+              ],
+            ),
           ),
         ),
       ),

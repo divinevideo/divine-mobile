@@ -5738,6 +5738,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Skapares avatar';
 
   @override
+  String get userAvatarLabel => 'Profilavatar';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return '${name}s avatar';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Ditt För dig-flöde är tomt.\nUtforska videor och följ kreatörer för att forma det.';
 
@@ -9953,6 +9961,17 @@ class AppLocalizationsSv extends AppLocalizations {
       locale: localeName,
       other: '$count kommentarer',
       one: '$count kommentar',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nya',
+      one: '$count ny',
     );
     return '$_temp0';
   }

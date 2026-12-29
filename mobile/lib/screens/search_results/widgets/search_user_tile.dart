@@ -87,6 +87,7 @@ class SearchUserTile extends ConsumerWidget {
       identifier: 'search_user_tile_${profile.pubkey}',
       label: profile.bestDisplayName,
       container: true,
+      button: onTap != null,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,

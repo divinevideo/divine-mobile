@@ -10,6 +10,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/avatar_svg/avatar_svg_cubit.dart';
 import 'package:openvine/blocs/new_profile_videos/new_profile_videos_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/avatar_svg_repository_provider.dart';
 import 'package:openvine/repositories/avatar_svg_repository.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
@@ -190,7 +191,11 @@ class UserAvatar extends StatelessWidget {
           )
         : avatar;
     return Semantics(
-      label: semanticLabel ?? (name != null ? '$name avatar' : 'User avatar'),
+      label:
+          semanticLabel ??
+          (name != null
+              ? context.l10n.userAvatarNamedLabel(name!)
+              : context.l10n.userAvatarLabel),
       button: onTap != null,
       child: onTap == null
           ? decorated

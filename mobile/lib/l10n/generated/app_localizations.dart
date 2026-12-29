@@ -9512,6 +9512,18 @@ abstract class AppLocalizations {
   /// **'Author avatar'**
   String get videoAuthorAvatarSemanticLabel;
 
+  /// Semantic label for a profile picture when the person's name is not known. Screen reader only.
+  ///
+  /// In en, this message translates to:
+  /// **'User avatar'**
+  String get userAvatarLabel;
+
+  /// Semantic label for the profile picture of the person called {name}. Screen reader only.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} avatar'**
+  String userAvatarNamedLabel(String name);
+
   /// No description provided for @feedForYouEmpty.
   ///
   /// In en, this message translates to:
@@ -16583,6 +16595,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{{count} Comment} other{{count} Comments}}'**
   String commentsHeaderCount(int count);
+
+  /// Pill above an open comments list. {count} is how many comments arrived since the list was opened; agree with the word for comment. Tapping it shows them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} new} other{{count} new}}'**
+  String commentsNewCount(int count);
 
   /// Short status shown on the placeholder tile while a recorded video reply is uploading and publishing.
   ///
@@ -28036,13 +28054,13 @@ abstract class AppLocalizations {
   /// **'The video can\'t be played right now, but you can still fix the captions.'**
   String get subtitleEditorPreviewUnavailable;
 
-  /// Screen-reader label for the subtitle editor's video preview while it is paused; tapping it starts playback.
+  /// Screen-reader label for a paused video that starts playing when tapped: the subtitle editor's preview and a video in a comment or message.
   ///
   /// In en, this message translates to:
   /// **'Play the video'**
   String get subtitleEditorPlayPreview;
 
-  /// Screen-reader label for the subtitle editor's video preview while it is playing; tapping it pauses playback.
+  /// Screen-reader label for a playing video that pauses when tapped: the subtitle editor's preview and a video in a comment or message.
   ///
   /// In en, this message translates to:
   /// **'Pause the video'**

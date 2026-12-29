@@ -176,6 +176,7 @@ class UserProfileTile extends ConsumerWidget {
       identifier: 'user_profile_tile_$pubkey',
       label: isLoadingProfile ? context.l10n.commonLoading : displayName,
       container: true,
+      button: onTap != null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

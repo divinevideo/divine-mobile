@@ -5682,6 +5682,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Yazar avatarı';
 
   @override
+  String get userAvatarLabel => 'Profil avatarı';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return '$name avatarı';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Sana Özel akışın boş.\nVideolar keşfet ve içerik üreticileri takip ederek akışını şekillendir.';
 
@@ -9877,6 +9885,11 @@ class AppLocalizationsTr extends AppLocalizations {
       one: '$count Yorum',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count yeni';
   }
 
   @override

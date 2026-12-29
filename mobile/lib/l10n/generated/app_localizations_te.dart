@@ -5911,6 +5911,14 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'రచయిత అవతార్';
 
   @override
+  String get userAvatarLabel => 'వినియోగదారు అవతార్';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return '$name అవతార్';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'మీ కోసం మీ ఫీడ్ ఖాళీగా ఉంది.\nవీడియోలను అన్వేషించండి మరియు దానిని ఆకృతి చేయడానికి సృష్టికర్తలను అనుసరించండి.';
 
@@ -10212,6 +10220,17 @@ class AppLocalizationsTe extends AppLocalizations {
       locale: localeName,
       other: '$countవ్యాఖ్యలు',
       one: '$countవ్యాఖ్య',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count కొత్తవి',
+      one: '$count కొత్తది',
     );
     return '$_temp0';
   }

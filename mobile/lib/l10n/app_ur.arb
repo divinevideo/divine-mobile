@@ -2489,6 +2489,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "تخلیق کار کا اواتار",
+  "userAvatarLabel": "پروفائل اواتار",
+  "userAvatarNamedLabel": "{name} کا اواتار",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
@@ -4720,6 +4722,7 @@
     "description": "Snackbar shown when deleting one of the user's own comments fails."
   },
   "commentsHeaderCount": "{count, plural, =1{{count} تبصرہ} other{{count} تبصرے}}",
+  "commentsNewCount": "{count, plural, =1{{count} نیا} other{{count} نئے}}",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
     "placeholders": {

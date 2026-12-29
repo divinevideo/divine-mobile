@@ -314,39 +314,46 @@ class _EditIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onCancel,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(
-          start: 16,
-          end: 16,
-          bottom: _indicatorBottomPadding,
-        ),
-        child: Row(
-          children: [
-            Flexible(
-              child: Text(
-                context.l10n.commentsInputEditingLabel,
-                style: VineTheme.bodySmallFont(
-                  color: VineTheme.tabIndicatorGreen,
+    return Semantics(
+      container: true,
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onCancel,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: 16,
+            end: 16,
+            bottom: _indicatorBottomPadding,
+          ),
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  context.l10n.commentsInputEditingLabel,
+                  style: VineTheme.bodySmallFont(
+                    color: VineTheme.tabIndicatorGreen,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                 ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
               ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: _indicatorIconExtent,
-              height: _indicatorIconExtent,
-              alignment: Alignment.center,
-              child: const DivineIcon(
-                icon: DivineIconName.x,
-                size: 16,
-                color: VineTheme.tabIndicatorGreen,
+              const SizedBox(width: 8),
+              Container(
+                width: _indicatorIconExtent,
+                height: _indicatorIconExtent,
+                alignment: Alignment.center,
+                child: Semantics(
+                  label: context.l10n.commonCancel,
+                  child: const DivineIcon(
+                    icon: DivineIconName.x,
+                    size: 16,
+                    color: VineTheme.tabIndicatorGreen,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -362,39 +369,46 @@ class _ReplyIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onCancel,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(
-          start: 16,
-          end: 16,
-          bottom: _indicatorBottomPadding,
-        ),
-        child: Row(
-          children: [
-            Flexible(
-              child: Text(
-                '${context.l10n.commentReplyToPrefix} $displayName',
-                style: VineTheme.bodySmallFont(
-                  color: VineTheme.tabIndicatorGreen,
+    return Semantics(
+      container: true,
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onCancel,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: 16,
+            end: 16,
+            bottom: _indicatorBottomPadding,
+          ),
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  '${context.l10n.commentReplyToPrefix} $displayName',
+                  style: VineTheme.bodySmallFont(
+                    color: VineTheme.tabIndicatorGreen,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                 ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
               ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: _indicatorIconExtent,
-              height: _indicatorIconExtent,
-              alignment: Alignment.center,
-              child: const DivineIcon(
-                icon: DivineIconName.x,
-                size: 16,
-                color: VineTheme.tabIndicatorGreen,
+              const SizedBox(width: 8),
+              Container(
+                width: _indicatorIconExtent,
+                height: _indicatorIconExtent,
+                alignment: Alignment.center,
+                child: Semantics(
+                  label: context.l10n.commonCancel,
+                  child: const DivineIcon(
+                    icon: DivineIconName.x,
+                    size: 16,
+                    color: VineTheme.tabIndicatorGreen,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

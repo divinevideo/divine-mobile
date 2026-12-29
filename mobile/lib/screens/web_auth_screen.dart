@@ -317,86 +317,92 @@ class _Nip07AuthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       color: context.vineColors.surfaceContainer,
-      child: InkWell(
-        onTap: isAuthenticating ? null : onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: VineTheme.primary, width: 2),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: VineTheme.primary.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
+      child: Semantics(
+        button: true,
+        enabled: !isAuthenticating,
+        child: InkWell(
+          onTap: isAuthenticating ? null : onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: VineTheme.primary, width: 2),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: VineTheme.primary.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const DivineIcon(
+                    icon: DivineIconName.bracketsAngle,
+                    color: VineTheme.primary,
+                  ),
                 ),
-                child: const DivineIcon(
-                  icon: DivineIconName.bracketsAngle,
-                  color: VineTheme.primary,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          context.l10n.webAuthBrowserExtension,
-                          style: VineTheme.titleSmallFont(
-                            color: context.vineColors.primaryText,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: VineTheme.primary,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            context.l10n.webAuthRecommended,
-                            style: VineTheme.labelSmallFont(
-                              color: VineTheme.onPrimary,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            context.l10n.webAuthBrowserExtension,
+                            style: VineTheme.titleSmallFont(
+                              color: context.vineColors.primaryText,
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: VineTheme.primary,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              context.l10n.webAuthRecommended,
+                              style: VineTheme.labelSmallFont(
+                                color: VineTheme.onPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: VineTheme.bodyMediumFont(
+                          color: context.vineColors.onSurfaceVariant,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: VineTheme.bodyMediumFont(
-                        color: context.vineColors.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+                if (isAuthenticating)
+                  SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: ExcludeSemantics(
+                      child: DivineCircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: context.vineColors.onSurface,
                       ),
                     ),
-                  ],
-                ),
-              ),
-              if (isAuthenticating)
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: DivineCircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: context.vineColors.onSurface,
+                  )
+                else
+                  DivineIcon(
+                    icon: DivineIconName.caretRight,
+                    color: context.vineColors.onSurfaceMuted,
+                    size: 16,
                   ),
-                )
-              else
-                DivineIcon(
-                  icon: DivineIconName.caretRight,
-                  color: context.vineColors.onSurfaceMuted,
-                  size: 16,
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

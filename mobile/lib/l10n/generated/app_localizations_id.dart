@@ -5664,6 +5664,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Avatar pembuat';
 
   @override
+  String get userAvatarLabel => 'Avatar pengguna';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Avatar $name';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Feed Untuk Anda kamu kosong.\nJelajahi video dan ikuti kreator untuk membentuknya.';
 
@@ -9865,6 +9873,11 @@ class AppLocalizationsId extends AppLocalizations {
       other: '$count Komentar',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count baru';
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsRole;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
@@ -181,6 +182,70 @@ void main() {
       await tester.pump();
 
       expect(opened, isTrue);
+    });
+
+    testWidgets('announces the video as a button that plays and pauses it', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      pendingClips = Completer<void>();
+      await tester.pumpWidget(buildPlayer(onOpenVideo: () {}));
+
+      final play = find.semantics.byLabel(l10n.subtitleEditorPlayPreview);
+      expect(
+        play,
+        isSemantics(
+          label: l10n.subtitleEditorPlayPreview,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+
+      tester.semantics.tap(play);
+      await tester.pump();
+      expect(
+        play,
+        isSemantics(
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+          hasTapAction: false,
+        ),
+      );
+      expect(
+        find.semantics.byPredicate(
+          (node) => node.role == SemanticsRole.loadingSpinner,
+        ),
+        findsNothing,
+      );
+
+      pendingClips!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      playerEvents[0]!.add(<Object?, Object?>{'status': 'playing'});
+      await tester.pump();
+
+      expect(
+        find.semantics.byLabel(l10n.subtitleEditorPausePreview),
+        isSemantics(
+          label: l10n.subtitleEditorPausePreview,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+      final controls = find.byType(DivineIconButton);
+      expect(controls, findsNWidgets(2));
+      for (final control in controls.evaluate()) {
+        final button = control.widget as DivineIconButton;
+        expect(
+          find.semantics.byLabel(button.semanticLabel!),
+          isSemantics(isButton: true, hasTapAction: true),
+        );
+      }
     });
 
     testWidgets('renders a $DivineVideoPlayer surface', (tester) async {

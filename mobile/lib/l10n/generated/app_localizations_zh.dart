@@ -5379,6 +5379,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => '作者头像';
 
   @override
+  String get userAvatarLabel => '用户头像';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return '$name 的头像';
+  }
+
+  @override
   String get feedForYouEmpty => '你的“为你推荐”还是空的。\n去逛逛视频、关注些创作者，它就会越来越懂你。';
 
   @override
@@ -9371,6 +9379,11 @@ class AppLocalizationsZh extends AppLocalizations {
       one: '$count 条评论',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count 条新评论';
   }
 
   @override

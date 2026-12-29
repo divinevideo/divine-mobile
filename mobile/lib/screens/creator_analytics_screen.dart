@@ -893,40 +893,44 @@ class _HighlightRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 112,
-              child: Text(
-                label,
-                style: VineTheme.bodySmallFont(
-                  color: context.vineColors.onSurfaceMuted,
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 112,
+                child: Text(
+                  label,
+                  style: VineTheme.bodySmallFont(
+                    color: context.vineColors.onSurfaceMuted,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: VineTheme.bodyMediumFont(
-                  color: context.vineColors.primaryText,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: VineTheme.bodyMediumFont(
+                    color: context.vineColors.primaryText,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              metricText,
-              style: VineTheme.bodySmallFont(color: VineTheme.vineGreen),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Text(
+                metricText,
+                style: VineTheme.bodySmallFont(color: VineTheme.vineGreen),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1010,47 +1014,51 @@ class _TopVideoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-        child: Row(
-          children: [
-            AnalyticsRankBadge(rank: rank),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    performance.displayTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VineTheme.bodyMediumFont(
-                      color: context.vineColors.primaryText,
+    return Semantics(
+      container: true,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          child: Row(
+            children: [
+              AnalyticsRankBadge(rank: rank),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      performance.displayTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: VineTheme.bodyMediumFont(
+                        color: context.vineColors.primaryText,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${performance.views != null ? StringUtils.compactPlural(performance.views!, context.l10n.analyticsViewsCount) : context.l10n.analyticsViewsUnavailable} \u2022 '
-                    '${hasEngagementData ? StringUtils.compactPlural(performance.interactions, context.l10n.analyticsInteractionsCount) : context.l10n.analyticsNa}',
-                    style: VineTheme.bodySmallFont(
-                      color: context.vineColors.onSurfaceMuted,
+                    const SizedBox(height: 3),
+                    Text(
+                      '${performance.views != null ? StringUtils.compactPlural(performance.views!, context.l10n.analyticsViewsCount) : context.l10n.analyticsViewsUnavailable} \u2022 '
+                      '${hasEngagementData ? StringUtils.compactPlural(performance.interactions, context.l10n.analyticsInteractionsCount) : context.l10n.analyticsNa}',
+                      style: VineTheme.bodySmallFont(
+                        color: context.vineColors.onSurfaceMuted,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              !hasEngagementData || performance.engagementRate == null
-                  ? context.l10n.analyticsNa
-                  : '${(performance.engagementRate! * 100).toStringAsFixed(1)}%',
-              style: VineTheme.bodySmallFont(color: VineTheme.vineGreen),
-              textAlign: TextAlign.right,
-            ),
-          ],
+              const SizedBox(width: 8),
+              Text(
+                !hasEngagementData || performance.engagementRate == null
+                    ? context.l10n.analyticsNa
+                    : '${(performance.engagementRate! * 100).toStringAsFixed(1)}%',
+                style: VineTheme.bodySmallFont(color: VineTheme.vineGreen),
+                textAlign: TextAlign.right,
+              ),
+            ],
+          ),
         ),
       ),
     );

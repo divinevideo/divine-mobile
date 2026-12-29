@@ -273,35 +273,40 @@ class _CollaboratorsRow extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: hasCollaborators
-                      ? Text(
-                          names,
-                          style: VineTheme.titleMediumFont(
-                            color: context.vineColors.primaryText,
+        Semantics(
+          container: true,
+          button: true,
+          enabled: onTap != null,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: hasCollaborators
+                        ? Text(
+                            names,
+                            style: VineTheme.titleMediumFont(
+                              color: context.vineColors.primaryText,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        : Text(
+                            l10n.peopleListsPeopleNone,
+                            style: VineTheme.titleMediumFont(
+                              color: context.vineColors.primaryText,
+                            ),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : Text(
-                          l10n.peopleListsPeopleNone,
-                          style: VineTheme.titleMediumFont(
-                            color: context.vineColors.primaryText,
-                          ),
-                        ),
-                ),
-                DivineIcon(
-                  icon: DivineIconName.caretRight,
-                  color: context.vineColors.accentPositive,
-                ),
-              ],
+                  ),
+                  DivineIcon(
+                    icon: DivineIconName.caretRight,
+                    color: context.vineColors.accentPositive,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

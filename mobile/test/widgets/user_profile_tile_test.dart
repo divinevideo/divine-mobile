@@ -52,6 +52,7 @@ void main() {
     FollowRelationship relationship = FollowRelationship.none,
     int? videoCount,
     DateTime? lastPostedAt,
+    VoidCallback? onTap,
   }) async {
     await tester.pumpWidget(
       testMaterialApp(
@@ -75,6 +76,7 @@ void main() {
             showFollowButton: false,
             videoCount: videoCount,
             lastPostedAt: lastPostedAt,
+            onTap: onTap,
           ),
         ),
       ),
@@ -96,6 +98,29 @@ void main() {
 
         expect(find.text(l10n.profileDeletedAccountName), findsOneWidget);
         expect(find.text('Aeontropy'), findsNothing);
+      });
+
+      testWidgets('is announced as a button only when a tap opens something', (
+        tester,
+      ) async {
+        final tile = find.bySemanticsIdentifier('user_profile_tile_$pubkey');
+
+        await pumpTile(
+          tester,
+          isVanished: false,
+          profile: profileWith(),
+          onTap: () {},
+        );
+        expect(
+          tester.getSemantics(tile),
+          isSemantics(isButton: true, hasTapAction: true),
+        );
+
+        await pumpTile(tester, isVanished: false, profile: profileWith());
+        expect(
+          tester.getSemantics(tile),
+          isSemantics(isButton: false, hasTapAction: false),
+        );
       });
 
       testWidgets("loads a live account's photo", (tester) async {

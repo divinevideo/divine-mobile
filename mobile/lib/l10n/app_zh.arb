@@ -2489,6 +2489,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "作者头像",
+  "userAvatarLabel": "用户头像",
+  "userAvatarNamedLabel": "{name} 的头像",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
@@ -4720,6 +4722,7 @@
     "description": "Snackbar shown when deleting one of the user's own comments fails."
   },
   "commentsHeaderCount": "{count, plural, =1{{count} 条评论} other{{count} 条评论}}",
+  "commentsNewCount": "{count} 条新评论",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
     "placeholders": {

@@ -427,6 +427,41 @@ void main() {
       expect(backTapped, isTrue);
     });
 
+    testWidgets('announces each sort mode as a button and marks the current '
+        'one as selected', (tester) async {
+      await tester.pumpWidget(
+        buildSubject(
+          category: category,
+          state: const CategoriesState(
+            selectedCategory: category,
+            videosStatus: CategoriesVideosStatus.loaded,
+          ),
+        ),
+      );
+      await tester.tap(find.bySemanticsLabel('Category sort options'));
+      await tester.pumpAndSettle();
+
+      for (final (option, selected) in [
+        ('trending', true),
+        ('forYou', false),
+      ]) {
+        expect(
+          tester.getSemantics(
+            find.descendant(
+              of: find.byKey(Key('category-sort-option-$option')),
+              matching: find.byType(Text),
+            ),
+          ),
+          isSemantics(
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: selected,
+            hasTapAction: true,
+          ),
+        );
+      }
+    });
+
     testWidgets(
       'opens picker sheet and calls back when a different mode is tapped',
       (tester) async {

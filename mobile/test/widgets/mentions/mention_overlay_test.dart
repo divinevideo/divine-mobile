@@ -14,6 +14,41 @@ void main() {
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
   group('renders', () {
+    for (final canSelect in [true, false]) {
+      testWidgets(
+        'announces a suggestion as ${canSelect ? 'a' : 'a disabled'} button',
+        (tester) async {
+          await tester.pumpWidget(
+            ProviderScope(
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: MentionOverlay(
+                    suggestions: const [
+                      MentionSuggestion(pubkey: pubkey, displayName: 'GaryVee'),
+                    ],
+                    onSelect: (_, _) {},
+                    canSelect: (_) => canSelect,
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          expect(
+            tester.getSemantics(find.text('GaryVee')),
+            isSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: canSelect,
+              hasTapAction: canSelect,
+            ),
+          );
+        },
+      );
+    }
+
     testWidgets(
       'renders suggestion display name before profile cache resolves',
       (tester) async {

@@ -2489,6 +2489,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Ảnh đại diện tác giả",
+  "userAvatarLabel": "Ảnh đại diện",
+  "userAvatarNamedLabel": "Ảnh đại diện của {name}",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
@@ -4720,6 +4722,7 @@
     "description": "Snackbar shown when deleting one of the user's own comments fails."
   },
   "commentsHeaderCount": "{count, plural, =1{{count} bình luận} other{{count} bình luận}}",
+  "commentsNewCount": "{count} mới",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
     "placeholders": {

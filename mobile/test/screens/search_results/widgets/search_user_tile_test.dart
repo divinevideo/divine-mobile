@@ -41,6 +41,7 @@ void main() {
       FollowRelationship relationship = FollowRelationship.none,
       DateTime? lastPostedAt,
       int? videoCount,
+      VoidCallback? onTap,
     }) {
       return testProviderScope(
         additionalOverrides: [
@@ -59,11 +60,30 @@ void main() {
               profile: profile,
               lastPostedAt: lastPostedAt,
               videoCount: videoCount,
+              onTap: onTap,
             ),
           ),
         ),
       );
     }
+
+    testWidgets('is announced as a button only when a tap opens something', (
+      tester,
+    ) async {
+      final tile = find.bySemanticsIdentifier(RegExp('^search_user_tile_'));
+
+      await tester.pumpWidget(buildSubject(profileWith(), onTap: () {}));
+      expect(
+        tester.getSemantics(tile),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+
+      await tester.pumpWidget(buildSubject(profileWith()));
+      expect(
+        tester.getSemantics(tile),
+        isSemantics(isButton: false, hasTapAction: false),
+      );
+    });
 
     testWidgets('positive current count wins over the ranking cache', (
       tester,

@@ -130,46 +130,51 @@ class _MentionSuggestionItem extends ConsumerWidget {
         : UserProfile.sanitizeDisplayName(rawDisplayName);
     final enabled = canSelect?.call(selectionName) ?? true;
 
-    return InkWell(
-      onTap: enabled ? () => onSelect(selectionName) : null,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.45,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            spacing: 10,
-            children: [
-              UserAvatar(
-                size: 32,
-                imageUrl: picture,
-                name: displayName,
-                pubkey: suggestion.pubkey,
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (displayName != null)
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      child: InkWell(
+        onTap: enabled ? () => onSelect(selectionName) : null,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.45,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              spacing: 10,
+              children: [
+                UserAvatar(
+                  size: 32,
+                  imageUrl: picture,
+                  name: displayName,
+                  pubkey: suggestion.pubkey,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (displayName != null)
+                        Text(
+                          displayName,
+                          style: VineTheme.labelLargeFont(
+                            color: context.vineColors.onSurface,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       Text(
-                        displayName,
-                        style: VineTheme.labelLargeFont(
-                          color: context.vineColors.onSurface,
+                        identifier,
+                        style: VineTheme.bodySmallFont(
+                          color: context.vineColors.onSurfaceMuted,
                         ),
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        overflow: TextOverflow.ellipsis, // UI truncation only
                       ),
-                    Text(
-                      identifier,
-                      style: VineTheme.bodySmallFont(
-                        color: context.vineColors.onSurfaceMuted,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis, // UI truncation only
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -5897,6 +5897,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Avatar autor';
 
   @override
+  String get userAvatarLabel => 'Avatar de profil';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Avatar $name';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Feedul tău Pentru tine este gol.\nExplorează videoclipuri și urmărește creatori pentru a-l modela.';
 
@@ -10171,6 +10179,18 @@ class AppLocalizationsRo extends AppLocalizations {
       other: '$count de comentarii',
       few: '$count comentarii',
       one: '$count comentariu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count noi',
+      few: '$count noi',
+      one: '$count nou',
     );
     return '$_temp0';
   }

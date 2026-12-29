@@ -83,28 +83,32 @@ class NostrInfoSheetContent extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           // Learn more link
-          GestureDetector(
-            onTap: () async {
-              final uri = Uri.parse('https://divine.video/about');
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
-            },
-            child: RichText(
-              text: TextSpan(
-                style: VineTheme.bodyLargeFont(
-                  color: context.vineColors.onSurface,
-                ),
-                children: [
-                  TextSpan(text: context.l10n.nostrInfoLearnMoreAt),
-                  TextSpan(
-                    text: 'divine.video/about',
-                    style: TextStyle(
-                      decoration: TextDecoration.underline,
-                      decorationColor: context.vineColors.onSurface,
-                    ),
+          Semantics(
+            container: true,
+            link: true,
+            child: GestureDetector(
+              onTap: () async {
+                final uri = Uri.parse('https://divine.video/about');
+                if (await canLaunchUrl(uri)) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+              child: RichText(
+                text: TextSpan(
+                  style: VineTheme.bodyLargeFont(
+                    color: context.vineColors.onSurface,
                   ),
-                ],
+                  children: [
+                    TextSpan(text: context.l10n.nostrInfoLearnMoreAt),
+                    TextSpan(
+                      text: 'divine.video/about',
+                      style: TextStyle(
+                        decoration: TextDecoration.underline,
+                        decorationColor: context.vineColors.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

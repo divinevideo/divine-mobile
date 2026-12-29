@@ -55,16 +55,20 @@ class _ProfileAboutTextState extends State<ProfileAboutText> {
                 overflow: TextOverflow.ellipsis,
               ),
             if (_needsExpansion)
-              GestureDetector(
-                onTap: () => setState(() => _isExpanded = !_isExpanded),
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    _isExpanded
-                        ? context.l10n.profileShowLess
-                        : context.l10n.profileShowMore,
-                    style: VineTheme.bodySmallFont(
-                      color: context.vineColors.accentPositive,
+              Semantics(
+                container: true,
+                button: true,
+                child: GestureDetector(
+                  onTap: () => setState(() => _isExpanded = !_isExpanded),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      _isExpanded
+                          ? context.l10n.profileShowLess
+                          : context.l10n.profileShowMore,
+                      style: VineTheme.bodySmallFont(
+                        color: context.vineColors.accentPositive,
+                      ),
                     ),
                   ),
                 ),

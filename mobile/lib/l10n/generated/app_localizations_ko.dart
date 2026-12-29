@@ -5432,6 +5432,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => '작성자 프로필 사진';
 
   @override
+  String get userAvatarLabel => '프로필 사진';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return '$name님의 프로필 사진';
+  }
+
+  @override
   String get feedForYouEmpty =>
       '추천 피드가 비어 있어요.\n동영상을 탐색하고 크리에이터를 팔로우해 피드를 만들어보세요.';
 
@@ -9491,6 +9499,11 @@ class AppLocalizationsKo extends AppLocalizations {
       other: '댓글 $count개',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '새 댓글 $count개';
   }
 
   @override

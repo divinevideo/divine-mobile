@@ -61,27 +61,31 @@ class UnblockConfirmationView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          GestureDetector(
-            onTap: () => launchUrl(Uri.parse('https://divine.video/safety')),
-            child: Text.rich(
-              TextSpan(
-                text: context.l10n.profileLearnMoreAt,
-                style: VineTheme.bodyLargeFont(
-                  color: context.vineColors.onSurfaceVariant,
-                ),
-                children: [
-                  TextSpan(
-                    text: 'divine.video/safety',
-                    style:
-                        VineTheme.bodyLargeFont(
-                          color: context.vineColors.onSurface,
-                        ).copyWith(
-                          decoration: TextDecoration.underline,
-                          decorationColor: context.vineColors.accentPositive,
-                          decorationThickness: 2,
-                        ),
+          Semantics(
+            container: true,
+            link: true,
+            child: GestureDetector(
+              onTap: () => launchUrl(Uri.parse('https://divine.video/safety')),
+              child: Text.rich(
+                TextSpan(
+                  text: context.l10n.profileLearnMoreAt,
+                  style: VineTheme.bodyLargeFont(
+                    color: context.vineColors.onSurfaceVariant,
                   ),
-                ],
+                  children: [
+                    TextSpan(
+                      text: 'divine.video/safety',
+                      style:
+                          VineTheme.bodyLargeFont(
+                            color: context.vineColors.onSurface,
+                          ).copyWith(
+                            decoration: TextDecoration.underline,
+                            decorationColor: context.vineColors.accentPositive,
+                            decorationThickness: 2,
+                          ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

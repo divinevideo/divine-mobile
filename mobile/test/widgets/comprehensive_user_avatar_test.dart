@@ -581,6 +581,8 @@ void main() {
     });
 
     group('Semantics', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
       testWidgets('provides correct semantics with name', (tester) async {
         await tester.pumpWidget(
           const MaterialApp(
@@ -590,7 +592,10 @@ void main() {
           ),
         );
 
-        expect(find.bySemanticsLabel('Test User avatar'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.userAvatarNamedLabel('Test User')),
+          findsOneWidget,
+        );
       });
 
       testWidgets('provides default semantics without name', (tester) async {
@@ -602,7 +607,36 @@ void main() {
           ),
         );
 
-        expect(find.bySemanticsLabel('User avatar'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.userAvatarLabel),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets("names the picture in the app's language", (tester) async {
+        const german = Locale('de');
+        await tester.pumpWidget(
+          const MaterialApp(
+            locale: german,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  UserAvatar(name: 'Test User', size: 50),
+                  UserAvatar(size: 50),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final strings = lookupAppLocalizations(german);
+        expect(
+          find.bySemanticsLabel(strings.userAvatarNamedLabel('Test User')),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsLabel(strings.userAvatarLabel), findsOneWidget);
       });
 
       testWidgets('uses custom semantic label when provided', (tester) async {

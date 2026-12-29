@@ -5767,6 +5767,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Avatar van maker';
 
   @override
+  String get userAvatarLabel => 'Avatar van profiel';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Avatar van $name';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Je Voor jou-feed is leeg.\nVerken video\'s en volg makers om hem vorm te geven.';
 
@@ -10005,6 +10013,11 @@ class AppLocalizationsNl extends AppLocalizations {
       one: '$count reactie',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count nieuw';
   }
 
   @override

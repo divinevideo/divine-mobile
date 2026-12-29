@@ -1763,6 +1763,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "作者のアバター",
+  "userAvatarLabel": "ユーザーのアバター",
+  "userAvatarNamedLabel": "{name}のアバター",
   "feedForYouEmpty": "おすすめフィードはまだ空です。\n動画を見つけてクリエイターをフォローし、あなた向けに育てましょう。",
   "feedFollowingNothingNew": "フォロー中の人の新しい動画はありません。\n気に入ったクリエイターをもっと見つけてフォローしましょう。",
   "feedFollowingAllSeen": "すべて見終わりました。\nフォロー中の人の動画はすべて視聴済みです。",
@@ -5272,6 +5274,7 @@
   "commentsErrorBlockFailed": "ユーザーをブロックできませんでした",
   "commentsErrorDeleteFailed": "コメントを削除できませんでした",
   "commentsHeaderCount": "{count, plural, other{コメント {count} 件}}",
+  "commentsNewCount": "新着{count}件",
   "commentsVideoReplyPending": "投稿中…",
   "commentsVideoReplyPendingSemanticLabel": "動画返信を投稿しています",
   "commentsSortRecent": "新着",

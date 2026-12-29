@@ -4602,6 +4602,19 @@
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
+  "userAvatarLabel": "User avatar",
+  "@userAvatarLabel": {
+    "description": "Semantic label for a profile picture when the person's name is not known. Screen reader only."
+  },
+  "userAvatarNamedLabel": "{name} avatar",
+  "@userAvatarNamedLabel": {
+    "description": "Semantic label for the profile picture of the person called {name}. Screen reader only.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "feedForYouEmpty": "Your For You feed is empty.\nExplore videos and follow creators to shape it.",
   "feedFollowingNothingNew": "Nothing new from people you follow.\nFind more creators you like and follow them.",
   "feedFollowingAllSeen": "You're all caught up.\nYou've seen every video from people you follow.",
@@ -7867,6 +7880,15 @@
   "commentsHeaderCount": "{count, plural, =1{{count} Comment} other{{count} Comments}}",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commentsNewCount": "{count, plural, =1{{count} new} other{{count} new}}",
+  "@commentsNewCount": {
+    "description": "Pill above an open comments list. {count} is how many comments arrived since the list was opened; agree with the word for comment. Tapping it shows them.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -14543,11 +14565,11 @@
   },
   "subtitleEditorPlayPreview": "Play the video",
   "@subtitleEditorPlayPreview": {
-    "description": "Screen-reader label for the subtitle editor's video preview while it is paused; tapping it starts playback."
+    "description": "Screen-reader label for a paused video that starts playing when tapped: the subtitle editor's preview and a video in a comment or message."
   },
   "subtitleEditorPausePreview": "Pause the video",
   "@subtitleEditorPausePreview": {
-    "description": "Screen-reader label for the subtitle editor's video preview while it is playing; tapping it pauses playback."
+    "description": "Screen-reader label for a playing video that pauses when tapped: the subtitle editor's preview and a video in a comment or message."
   },
   "subtitleEditorInvalidHint": "Every line needs text and an end after its start.",
   "subtitleEditorLoadError": "Couldn't load subtitles. Try again.",
