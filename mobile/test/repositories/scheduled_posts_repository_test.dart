@@ -1246,6 +1246,39 @@ void main() {
           expect(idsWithdrawn(), [soundId, videoId]);
         });
 
+        test('leaves unrelated kinds scheduled for the same second', () async {
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              entry(videoId, ScheduledPostServerState.schedule),
+              entry('3' * 64, ScheduledPostServerState.schedule, kind: 1),
+              sound(soundId),
+              entry('2' * 64, ScheduledPostServerState.schedule, kind: 39307),
+            ]),
+          );
+
+          await repository.cancelRemote(videoId);
+
+          expect(idsWithdrawn(), [soundId, '2' * 64, videoId]);
+        });
+
+        test('another video kind also makes the sound ambiguous', () async {
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              entry(videoId, ScheduledPostServerState.schedule),
+              entry(
+                otherVideoId,
+                ScheduledPostServerState.schedule,
+                kind: 34235,
+              ),
+              sound(soundId),
+            ]),
+          );
+
+          await repository.cancelRemote(videoId);
+
+          expect(idsWithdrawn(), [videoId]);
+        });
+
         test('leaves them alone when two videos share the second', () async {
           when(() => client.list()).thenAnswer(
             (_) async => ScheduleListLoaded([

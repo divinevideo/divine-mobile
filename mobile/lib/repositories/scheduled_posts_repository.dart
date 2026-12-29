@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:db_client/db_client.dart';
+import 'package:models/models.dart' show audioEventKind;
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/models/held_post_event.dart';
@@ -552,9 +553,9 @@ class ScheduledPostsRepository {
     for (final entry in entries) {
       final post = local[entry.eventId];
       if (post == null) {
-        // Any other kind goes public with a post that is listed itself.
+        // Only videos belong in the Scheduled list.
         if (entry.state == ScheduledPostServerState.schedule &&
-            NIP71VideoKinds.isVideoKind(entry.kind)) {
+            NIP71VideoKinds.isAcceptableVideoKind(entry.kind)) {
           serverOnly.add(entry);
         }
         continue;
@@ -809,9 +810,14 @@ class ScheduledPostsRepository {
           e.publishAt == post.publishAt &&
           e.state == ScheduledPostServerState.schedule,
     );
-    return sameSecond.any((e) => NIP71VideoKinds.isVideoKind(e.kind))
-        ? const []
-        : sameSecond;
+    if (sameSecond.any((e) => NIP71VideoKinds.isAcceptableVideoKind(e.kind))) {
+      return const [];
+    }
+    return sameSecond.where(
+      (e) =>
+          e.kind == audioEventKind ||
+          e.kind == NIP71VideoKinds.subtitleEventKind,
+    );
   }
 
   Future<ScheduledPostCancelOutcome> _cancelRemote(
