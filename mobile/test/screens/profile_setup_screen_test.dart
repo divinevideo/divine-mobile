@@ -2,6 +2,7 @@
 // ABOUTME: Tests status indicators, pre-population, and validation behavior
 
 import 'dart:async';
+import 'dart:ui' show SemanticsRole;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:blossom_upload_service/blossom_upload_service.dart';
@@ -86,6 +87,34 @@ void main() {
           ),
         ),
       );
+    }
+
+    for (final (status, message) in [
+      (UsernameStatus.checking, l10n.profileSetupUsernameChecking),
+      (UsernameStatus.available, l10n.profileSetupUsernameAvailable),
+      (UsernameStatus.reserved, l10n.profileSetupUsernameReserved),
+      (UsernameStatus.error, l10n.profileSetupUsernameCheckFailed),
+    ]) {
+      testWidgets('reads as plain text in a list item when ${status.name}', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: VineTheme.theme,
+            home: Scaffold(
+              body: ListView(
+                children: [UsernameStatusIndicator(status: status)],
+              ),
+            ),
+          ),
+        );
+
+        final node = tester.getSemantics(find.text(message));
+        expect(node, isSemantics(label: message, isImage: false));
+        expect(node.role, equals(SemanticsRole.none));
+      });
     }
 
     testWidgets('shows nothing when status is idle', (tester) async {

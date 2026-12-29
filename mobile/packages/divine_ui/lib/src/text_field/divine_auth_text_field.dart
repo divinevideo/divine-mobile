@@ -61,6 +61,8 @@ class DivineAuthTextField extends StatefulWidget {
   });
 
   /// Label text shown inside the field, floats above when focused/filled.
+  ///
+  /// Also the field's name for screen readers.
   final String? label;
 
   /// Controller for the text field.
@@ -387,10 +389,15 @@ class _AuthTextFieldContent extends StatelessWidget {
                   : VineTheme.bodyLargeFont(
                       color: context.vineColors.onSurfaceMuted,
                     ),
-              child: Text(label!),
+              // Screen readers get the label as the input's name instead.
+              child: ExcludeSemantics(child: Text(label!)),
             ),
           ),
-        Positioned.fill(child: child),
+        Positioned.fill(
+          child: hasLabel
+              ? Semantics(container: true, label: label, child: child)
+              : child,
+        ),
       ],
     );
   }
@@ -541,10 +548,12 @@ class _ErrorSupportingText extends StatelessWidget {
         children: [
           const Padding(
             padding: EdgeInsets.only(top: _verticalPadding),
-            child: DivineIcon(
-              icon: DivineIconName.warningCircle,
-              size: _iconSize,
-              color: VineTheme.error,
+            child: ExcludeSemantics(
+              child: DivineIcon(
+                icon: DivineIconName.warningCircle,
+                size: _iconSize,
+                color: VineTheme.error,
+              ),
             ),
           ),
           const SizedBox(width: _iconTextGap),
@@ -602,6 +611,7 @@ class _VisibilityToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      container: true,
       label: isObscured ? showPasswordLabel : hidePasswordLabel,
       button: true,
       child: GestureDetector(

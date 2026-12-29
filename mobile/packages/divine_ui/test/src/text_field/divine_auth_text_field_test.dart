@@ -68,6 +68,95 @@ void main() {
 
         await expectMeetsAccessibilityGuidelines(tester);
       });
+
+      testWidgets('names the text field after its label, once', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget(label: 'Email'));
+
+        expect(find.semantics.byLabel('Email'), findsOne);
+        expect(
+          tester.getSemantics(find.byType(EditableText)),
+          isSemantics(label: 'Email', isTextField: true),
+        );
+      });
+
+      group('in a list item', () {
+        Future<void> pumpInListItem(WidgetTester tester, Widget item) {
+          return tester.pumpWidget(
+            MaterialApp(
+              theme: VineTheme.theme,
+              home: Scaffold(body: ListView(children: [item])),
+            ),
+          );
+        }
+
+        testWidgets('keeps the name apart from other text', (tester) async {
+          await pumpInListItem(
+            tester,
+            const Column(
+              children: [
+                DivineAuthTextField(label: 'Username'),
+                Text('Letters and numbers only'),
+              ],
+            ),
+          );
+
+          expect(
+            tester.getSemantics(find.byType(EditableText)),
+            isSemantics(label: 'Username', isTextField: true),
+          );
+        });
+
+        testWidgets('keeps the name apart from the error, read as text', (
+          tester,
+        ) async {
+          await pumpInListItem(
+            tester,
+            const DivineAuthTextField(
+              label: 'Email',
+              errorText: 'Enter a valid email',
+            ),
+          );
+
+          expect(
+            tester.getSemantics(find.byType(EditableText)),
+            isSemantics(label: 'Email', isTextField: true),
+          );
+          expect(
+            tester.getSemantics(find.text('Enter a valid email')),
+            isSemantics(label: 'Enter a valid email', isImage: false),
+          );
+        });
+
+        testWidgets('keeps the visibility toggle a separate button', (
+          tester,
+        ) async {
+          await pumpInListItem(
+            tester,
+            const DivineAuthTextField(label: 'Password', obscureText: true),
+          );
+
+          expect(
+            tester.getSemantics(find.byType(EditableText)),
+            isSemantics(
+              label: 'Password',
+              isTextField: true,
+              isObscured: true,
+            ),
+          );
+          final toggle = tester.getSemantics(find.byType(DivineIcon));
+          expect(
+            toggle,
+            isSemantics(
+              label: 'Show password',
+              isButton: true,
+              hasTapAction: true,
+            ),
+          );
+          expect(toggle.childrenCount, isZero);
+        });
+      });
     });
 
     group('renders', () {
