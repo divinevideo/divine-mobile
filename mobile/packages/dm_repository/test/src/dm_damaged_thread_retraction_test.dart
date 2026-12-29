@@ -15,7 +15,11 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
+  }
+}
 
 class _MockMessageService extends Mock implements NIP17MessageService {}
 

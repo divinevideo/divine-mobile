@@ -17,7 +17,11 @@ import 'package:nostr_sdk/nostr.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
+  }
+}
 
 void main() {
   group('retryPendingDecryptions', () {

@@ -3987,10 +3987,7 @@ void main() {
               targetKind: EventKind.reaction,
             ),
           ).thenReturn(deletionRumor);
-          // _driveDeletion writes this on a confirmed kind-5. Unstubbed it
-          // returns null, the await throws, and the drive logs "DM reaction
-          // deletion publish threw" — the test would still pass while
-          // exercising the error branch.
+          // _driveDeletion writes this on a confirmed kind-5.
           when(
             () => mockDao.markDeletionSent(
               id: _reactionRumorId,

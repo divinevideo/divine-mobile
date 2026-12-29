@@ -22,6 +22,7 @@ import 'support/live_dm_reads.dart';
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     stubQuietLiveDeletions(this);
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
   }
 }
 
