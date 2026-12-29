@@ -885,6 +885,51 @@ void main() {
         });
       }
 
+      test('publishes when a live echo arrives during the check but the '
+          'deletion read proves it was taken back', () async {
+        final h = await _harness();
+        await h.repo.initialize();
+        final old = await h.repostEvent(secondsAgo: 0);
+        h.relay
+          ..hidesDeleted = false
+          ..store.addAll([old, await h.deletionOf(old)])
+          ..replies[_Read.targetedReposts] = _Reply.held;
+        final read = h.relay.nextRead(_Read.targetedReposts);
+        final tap = h.repost();
+        await read;
+        await h.relay.pushLive(old);
+        await pumpEventQueue();
+        h.relay.release();
+
+        final id = await tap;
+        expect(h.liveReposts, equals([id]));
+        expect(h.storage.records[_coord]?.repostEventId, equals(id));
+        expect(h.queued, isEmpty);
+      });
+
+      test('keeps a placeholder when a deleted echo arrives and the '
+          'repost read is incomplete', () async {
+        final h = await _harness();
+        await h.repo.initialize();
+        final old = await h.repostEvent(secondsAgo: 0);
+        h.relay
+          ..hidesDeleted = false
+          ..store.addAll([old, await h.deletionOf(old)])
+          ..replies[_Read.targetedReposts] = _Reply.partial;
+        final read = h.relay.nextRead(_Read.targetedReposts);
+        final tap = h.repost();
+        await read;
+        await h.relay.pushLive(old);
+        final pending = await tap;
+
+        expect(h.queued, equals(['repost:$_coord']));
+        expect(h.storage.records[_coord]?.repostEventId, pending);
+        expect(h.repo.isRepostedSync(_coord), isTrue);
+        h.relay.replies.clear();
+        final id = await h.replayRepost();
+        expect(h.liveReposts, equals([id]));
+      });
+
       test('adopts a repost that arrives from another device while it '
           'waits', () async {
         final h = await _harness();

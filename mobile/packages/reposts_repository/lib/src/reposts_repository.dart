@@ -537,7 +537,7 @@ class RepostsRepository {
     required bool publishesUnconfirmed,
   }) async {
     final addressableId = requested.addressableId;
-    final check = await _checkForLiveReposts(addressableId, timeout: timeout);
+    final check = await _checkForLiveReposts(requested, timeout: timeout);
     final isTakenBack = _takenBack.contains(addressableId);
     if (check.live.isNotEmpty && (check.isConclusive || isTakenBack)) {
       return _FoundLive(check.live);
@@ -1221,20 +1221,41 @@ class RepostsRepository {
     _emitRepostedIds();
   }
 
-  /// This account's live reposts of [addressableId], for a repost that is about
+  /// This account's live reposts of the video, for a repost that is about
   /// to be published: what the relays hold, and one that the live subscription
   /// or a sync delivers while they are asked.
   Future<_RepostCheck> _checkForLiveReposts(
-    String addressableId, {
+    RepostRecord requested, {
     required Duration timeout,
   }) async {
+    final addressableId = requested.addressableId;
     final check = await _checkRelaysForLiveReposts(
       addressableId,
       timeout: timeout,
       ignored: _retractedRepostIds,
     );
     final held = _heldRepost(addressableId);
-    return held == null ? check : (live: [held], isConclusive: true);
+    if (held == null) return check;
+    if (!_retractedRepostIds.contains(held.repostEventId)) {
+      return (live: [held], isConclusive: true);
+    }
+
+    // A subscription echo can replace the placeholder while the read is
+    // in flight. A confirmed deletion wins over that echo. Keep the tap
+    // pending if we still need to publish or queue it.
+    await _dropRecord(
+      held,
+      description: 'dropping a retracted repost received during the check',
+      site: RepostsRepositoryReportableSites.syncUserRepostsDeleteRecord,
+    );
+    if (!_takenBack.contains(addressableId) && !_isHeld(addressableId)) {
+      await _holdRecord(
+        requested,
+        description: 'restoring the repost placeholder after a deletion',
+        site: RepostsRepositoryReportableSites.repostVideoSavePlaceholder,
+      );
+    }
+    return check;
   }
 
   /// Asks the relays for this account's live reposts of [addressableId], under
@@ -1281,6 +1302,7 @@ class RepostsRepository {
         pubkey: pubkey,
         timeout: timeout,
       );
+      _retractedRepostIds.addAll(retractions.retracted);
       final live = [
         for (final record in candidates)
           if (!retractions.retracted.contains(record.repostEventId) &&
