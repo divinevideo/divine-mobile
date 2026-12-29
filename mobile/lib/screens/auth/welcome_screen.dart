@@ -2,8 +2,6 @@
 // ABOUTME: Page/View pattern with WelcomeBloc for state management
 // DESIGN: https://www.figma.com/design/rp1DsDEUuCaicW0lk6I2aZ/UI-Design?node-id=6562-57240
 
-import 'dart:math' as math;
-
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -267,7 +265,12 @@ class _WelcomeView extends ConsumerWidget {
               : null,
           body: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: EdgeInsets.symmetric(
+                horizontal:
+                    !isReturningUser && MediaQuery.sizeOf(context).width < 400
+                    ? 16
+                    : 24,
+              ),
               child: isReturningUser
                   ? _ReturningUserLayout(
                       state: state,
@@ -277,15 +280,19 @@ class _WelcomeView extends ConsumerWidget {
                           cleanupRequired ||
                           state.status == WelcomeStatus.accountCleanupFailed,
                     )
-                  : LayoutBuilder(
-                      builder: (context, constraints) => _NewUserLayout(
-                        width: constraints.maxWidth,
-                        openClassics: openClassics,
-                        isLoading: isLoading,
-                        lastError: lastError,
-                        cleanupRequired:
-                            cleanupRequired ||
-                            state.status == WelcomeStatus.accountCleanupFailed,
+                  : Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: _NewUserLayout(
+                          openClassics: openClassics,
+                          isLoading: isLoading,
+                          lastError: lastError,
+                          cleanupRequired:
+                              cleanupRequired ||
+                              state.status ==
+                                  WelcomeStatus.accountCleanupFailed,
+                        ),
                       ),
                     ),
             ),
@@ -318,16 +325,11 @@ const int _maxLabelLines = 5;
 /// Default layout for new users — AuthHeroSection with create/login buttons.
 class _NewUserLayout extends StatelessWidget {
   const _NewUserLayout({
-    required this.width,
     required this.openClassics,
     required this.isLoading,
     required this.lastError,
     required this.cleanupRequired,
   });
-
-  /// The width the layout gets, which the hero cannot measure itself inside
-  /// the scroll view.
-  final double width;
 
   final VoidCallback? openClassics;
   final bool cleanupRequired;
@@ -342,11 +344,7 @@ class _NewUserLayout extends StatelessWidget {
     );
     final content = Column(
       children: [
-        Expanded(
-          child: openClassics == null
-              ? const _FittedHero()
-              : Center(child: AuthHeroSection(width: width)),
-        ),
+        const Expanded(child: _FittedHero()),
         const SizedBox(height: 16),
 
         if (lastError != null) ...[
@@ -360,18 +358,10 @@ class _NewUserLayout extends StatelessWidget {
         ],
 
         if (!isLoading) ...[
-          Text(
-            context.l10n.authAgeRequirementNotice,
-            textAlign: TextAlign.center,
-            style: VineTheme.bodyMediumFont(
-              color: context.vineColors.primaryText,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const _Under16Choices(),
+          const _AgeGuidance(),
           const SizedBox(height: 16),
-          const AuthTermsNotice(),
-          const SizedBox(height: 20),
+          const AuthTermsNotice(textAlign: TextAlign.start),
+          const SizedBox(height: 16),
           if (openClassics != null) ...[
             DivineButton(
               label: context.l10n.authWatchClassicsAsGuest,
@@ -427,22 +417,10 @@ class _NewUserLayout extends StatelessWidget {
 class _FittedHero extends StatelessWidget {
   const _FittedHero();
 
-  /// The height the hero claims when the actions overflow, at the normal text
-  /// size. The scroll view sizes the column from intrinsic heights, which the
-  /// LayoutBuilder below cannot report, so the hero reports this instead.
-  static const double _minHeight = 120;
-
-  /// The font size of the text around the hero, which its height grows with.
-  /// Android enlarges big text less than small text, so scaling [_minHeight]
-  /// itself would leave it almost unchanged there.
-  static const double _bodyFontSize = 14;
-
   @override
   Widget build(BuildContext context) {
-    final textScale =
-        MediaQuery.textScalerOf(context).scale(_bodyFontSize) / _bodyFontSize;
     return SizedBox(
-      height: _minHeight * math.max(1, textScale),
+      height: AuthHeroSection.minimumHeight(context),
       child: LayoutBuilder(
         builder: (context, constraints) => Center(
           child: FittedBox(
@@ -734,6 +712,36 @@ class _AvatarWithSwitchButton extends StatelessWidget {
   }
 }
 
+class _AgeGuidance extends StatelessWidget {
+  const _AgeGuidance();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.only(start: 12),
+      decoration: BoxDecoration(
+        border: BorderDirectional(
+          start: BorderSide(color: context.vineColors.accentPositive, width: 3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          Text(
+            context.l10n.authAgeRequirementNotice,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.primaryText,
+            ).copyWith(fontWeight: FontWeight.w600),
+          ),
+          const _Under16Choices(),
+        ],
+      ),
+    );
+  }
+}
+
 /// Inline link that opens the family guide for people under 16.
 ///
 /// Renders "Not 16 yet? That's OK." in white, followed by the tappable
@@ -767,7 +775,6 @@ class _Under16ChoicesState extends State<_Under16Choices> {
       button: true,
       label: context.l10n.authUnder16Prefix + context.l10n.authUnder16FamilyCta,
       child: RichText(
-        textAlign: TextAlign.center,
         textScaler: MediaQuery.textScalerOf(context),
         text: TextSpan(
           style: VineTheme.bodyMediumFont(

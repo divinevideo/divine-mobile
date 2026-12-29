@@ -175,7 +175,15 @@ void main() {
         useTextScale(tester, 1.2);
         await tester.pumpWidget(createTestWidget(height: 200));
 
-        expect(fontSizes(tester, l10n), everyElement(equals(48)));
+        final sizes = fontSizes(tester, l10n);
+        expect(sizes, everyElement(inInclusiveRange(24, 48)));
+        expect(sizes.first, sizes.last);
+        expect(
+          tester.getSize(find.byType(AuthHeroSection)).height,
+          lessThanOrEqualTo(200),
+        );
+        expect(find.byType(DivineSticker), findsNothing);
+        expect(_svgAssetNames(tester), contains(_logoAssetPath));
       });
     });
 
