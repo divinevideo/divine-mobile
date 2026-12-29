@@ -709,6 +709,7 @@ void main() {
         );
         addTearDown(pending.close);
 
+        when(() => api.isAvailable).thenReturn(true);
         when(
           () => api.getVideosByAuthors(
             authors: [_person],
