@@ -577,6 +577,28 @@ void main() {
       );
 
       blocTest<RemixSettingsCubit, RemixSettingsState>(
+        'reports a failed read when the save is held back without a relay to '
+        'name',
+        setUp: () => stubSave(
+          (_) async =>
+              throw const ProfilePublishSeedUnavailableException('deferred'),
+        ),
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.setAllowVideoReuse(false);
+        },
+        skip: 3,
+        errors: () => [isA<ProfilePublishSeedUnavailableException>()],
+        expect: () => const [
+          RemixSettingsState(
+            loadStatus: RemixSettingsLoadStatus.ready,
+            saveStatus: RemixSettingsSaveStatus.failedRead,
+          ),
+        ],
+      );
+
+      blocTest<RemixSettingsCubit, RemixSettingsState>(
         'names the network when no relays are connected',
         setUp: () => stubSave(
           (_) async => throw const NoRelaysConnectedException('offline'),
