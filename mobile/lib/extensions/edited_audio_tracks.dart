@@ -4,6 +4,7 @@
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
+import 'package:openvine/extensions/song_tracks_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -63,17 +64,9 @@ AudioEvent? selectedSoundIn(
   AudioEvent? selectedSound,
 ) {
   if (tracks == null || selectedSound == null) return selectedSound;
-  return tracks.any((track) => _playsSameSound(track, selectedSound))
+  return tracks.any((track) => track.playsSameSoundAs(selectedSound))
       ? selectedSound
       : null;
-}
-
-/// Whether [track] plays [sound], whatever id the timeline gave it. A voice
-/// effect plays a new file, so this compares the unprocessed sound.
-bool _playsSameSound(AudioEvent track, AudioEvent sound) {
-  if (track.id == sound.id) return true;
-  final source = track.originalUrl ?? track.url;
-  return source != null && source == (sound.originalUrl ?? sound.url);
 }
 
 /// The sounds a draft's edit plays.

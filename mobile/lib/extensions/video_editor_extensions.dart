@@ -4,6 +4,7 @@ import 'package:loop_alignment_repository/loop_alignment_repository.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/edited_audio_tracks.dart';
+import 'package:openvine/extensions/song_tracks_extensions.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -401,6 +402,23 @@ extension VideoEditorExtensions on ProImageEditorState {
     endCaptionPreview();
     addEntry();
     previewCaptionLayers(preview);
+  }
+
+  /// Adds [song] to the timeline in one history entry, in the place of
+  /// [replacing] when that is given; see [SongTracksExtensions.withoutSong].
+  void addSong(AudioEvent song, {AudioEvent? replacing}) {
+    final tracks = stateManager.audioTracks;
+    addHistoryBehindCaptionPreview(
+      () => addHistory(
+        meta: buildAppendedAudioMeta(
+          activeMeta: stateManager.activeMeta,
+          existingTracks: replacing == null
+              ? tracks
+              : tracks.withoutSong(replacing),
+          newTracks: [song],
+        ),
+      ),
+    );
   }
 
   /// The caption layers in the current history entry, whatever

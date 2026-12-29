@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' as model;
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
@@ -153,6 +152,7 @@ void main() {
       TimelineOverlayBloc? overlayBloc,
       ValueNotifier<bool>? actionsVisible,
       VoidCallback? onOpenMusicLibrary,
+      ValueChanged<model.AudioEvent>? onReplaceSong,
       bool largeScreenLayout = false,
     }) {
       if (state != null) {
@@ -199,6 +199,7 @@ void main() {
                 onOpenClipsEditor: () {},
                 onAddStickers: () {},
                 onOpenMusicLibrary: onOpenMusicLibrary ?? () {},
+                onReplaceSong: onReplaceSong,
                 onOpenVoiceOver: () {},
                 onOpenCaptions: () {},
                 onOpenEffects: () {},
@@ -259,6 +260,75 @@ void main() {
           expect(find.text(l10n.videoEditorAudioAddAudio), findsNothing);
         },
       );
+
+      group('quick audio', () {
+        final song = model.AudioEvent(
+          id: 'song',
+          pubkey: 'p',
+          createdAt: 1,
+          url: 'asset://song.mp3',
+          title: 'Feeling Good',
+        );
+        final voiceOver = model.AudioEvent(
+          id: '${model.AudioEvent.voiceOverIdPrefix}_1',
+          pubkey: 'p',
+          createdAt: 1,
+          url: '/voice.m4a',
+          title: 'Recording 1',
+        );
+
+        Future<({int added, List<model.AudioEvent> replaced})> tapChip(
+          WidgetTester tester, {
+          required List<model.AudioEvent> tracks,
+          required String label,
+        }) async {
+          var added = 0;
+          final replaced = <model.AudioEvent>[];
+          final overlay = TimelineOverlayBloc();
+          addTearDown(overlay.close);
+          overlay.add(
+            TimelineOverlayItemsUpdate(
+              layers: const [],
+              filters: const [],
+              audioTracks: tracks,
+              totalVideoDuration: const Duration(seconds: 5),
+            ),
+          );
+          await tester.pumpWidget(
+            buildWidget(
+              overlayBloc: overlay,
+              onOpenMusicLibrary: () => added++,
+              onReplaceSong: replaced.add,
+            ),
+          );
+          await tester.pump();
+          await tester.tap(find.textContaining(label));
+          await tester.pump();
+          return (added: added, replaced: replaced);
+        }
+
+        testWidgets('replaces the song it names', (tester) async {
+          final picks = await tapChip(
+            tester,
+            tracks: [song, voiceOver],
+            label: 'Feeling Good',
+          );
+
+          expect(picks.replaced.map((s) => s.id), equals([song.id]));
+          expect(picks.added, isZero);
+        });
+
+        testWidgets('adds a song beside a voice-over', (tester) async {
+          final picks = await tapChip(
+            tester,
+            tracks: [voiceOver],
+            label: l10n.videoEditorAudioAddAudio,
+          );
+
+          expect(picks.added, equals(1));
+          expect(picks.replaced, isEmpty);
+        });
+      });
 
       testWidgets('lays back, audio and help on the glass of the dock', (
         tester,
