@@ -92,13 +92,13 @@ class _MockNostrClient extends Mock implements NostrClient {
       if (event.kind == EventKind.genericRepost && !_isDeleted(event)) event.id,
   ];
 
-  void addRepost(DateTime createdAt) => _store.add(
+  void addRepost(DateTime createdAt, {String? coordinate}) => _store.add(
     Event(
       _user,
       EventKind.genericRepost,
       [
-        ['k', '34236'],
-        ['a', _video],
+        ['k', (coordinate ?? _video).split(':').first],
+        ['a', coordinate ?? _video],
         ['p', _author],
       ],
       '',
@@ -314,6 +314,23 @@ void main() {
       await repost();
 
       await expectOneLiveRepost();
+    });
+
+    test('takes back both coordinates of a horizontal video after an '
+        'offline restart', () async {
+      final horizontal = _video.replaceFirst('34236', '34235');
+      final earlier = DateTime.now().subtract(const Duration(minutes: 5));
+      client.addRepost(earlier);
+      await repository.syncUserReposts();
+      isOnline = false;
+      await repository.unrepostVideo(horizontal);
+      stopApp();
+      // Another relay knew about the current coordinate before the take-back.
+      client.addRepost(earlier, coordinate: horizontal);
+      await startApp();
+
+      await expectNoLiveRepost();
+      expect(await repository.isReposted(horizontal), isFalse);
     });
 
     test('replaces a live repost that was taken back and made again '

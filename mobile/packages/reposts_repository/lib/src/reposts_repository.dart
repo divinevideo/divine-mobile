@@ -766,9 +766,11 @@ class RepostsRepository {
 
     final isOffline = _isOnline != null && !_isOnline();
     if (_queueOfflineAction != null && (isOffline || isPlaceholder)) {
+      // Replay needs the video's own coordinate to query both it and the
+      // legacy key, even when the only stored record used the legacy key.
       await _queueOfflineAction(
         isRepost: false,
-        addressableId: addressableId,
+        addressableId: coordinate,
         originalAuthorPubkey: record.originalAuthorPubkey,
       );
       return;
@@ -854,7 +856,7 @@ class RepostsRepository {
       if (_queueOfflineAction != null) {
         await _queueOfflineAction(
           isRepost: false,
-          addressableId: record.addressableId,
+          addressableId: coordinate,
           originalAuthorPubkey: record.originalAuthorPubkey,
         );
         return false;
