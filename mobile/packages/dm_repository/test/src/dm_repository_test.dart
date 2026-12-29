@@ -6850,6 +6850,10 @@ void main() {
         await repository.startListening();
 
         await expectLater(repository.stopListening(), completes);
+        verify(
+          () =>
+              mockNostrClient.unsubscribe(dmInboxSubscriptionId(_validPubkeyA)),
+        ).called(1);
 
         await controller.close();
       });
@@ -6864,10 +6868,6 @@ void main() {
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
           ),
         ).thenAnswer((_) => controller.stream);
-        when(
-          () => mockNostrClient.unsubscribe(any()),
-        ).thenAnswer((_) async {});
-
         final repository = createRepository();
         await repository.startListening();
         repository.setCredentials(
