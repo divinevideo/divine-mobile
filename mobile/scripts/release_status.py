@@ -34,13 +34,23 @@ def _related(resource, name, included):
     return found["attributes"] if found else {}
 
 
-def _related_many(resource, name, included):
-    links = resource.get("relationships", {}).get(name, {}).get("data") or []
-    return [
-        included[(link["type"], link["id"])]
+def _attached_group_ids(apple, build, external_groups, membership_cache):
+    rel = build.get("relationships", {}).get("betaGroups") or {}
+    links = rel.get("data") or []
+    total = (rel.get("meta") or {}).get("paging", {}).get("total")
+    if (isinstance(total, int) and total > len(links)) or len(links) >= 50:
+        if not membership_cache:
+            for gid in external_groups:
+                membership_cache[gid] = {
+                    item["id"]
+                    for item in apple.pages(f"/betaGroups/{gid}/relationships/builds?limit=200")
+                }
+        return {gid for gid, build_ids in membership_cache.items() if build["id"] in build_ids}
+    return {
+        link["id"]
         for link in links
-        if (link["type"], link["id"]) in included
-    ]
+        if isinstance(link, dict) and link.get("id") in external_groups
+    }
 
 
 def report(apple):
@@ -53,6 +63,7 @@ def report(apple):
         for group in apple.pages(f"/apps/{APP_ID}/betaGroups?limit=200")
         if group.get("attributes", {}).get("isInternalGroup") is False
     }
+    membership_cache = {}
     for name, platform in PLATFORMS.items():
         yield f"\n{name}"
         versions, included = apple.pages_including(
@@ -73,6 +84,7 @@ def report(apple):
             "filter[app]": APP_ID,
             "filter[preReleaseVersion.platform]": platform,
             "include": "preReleaseVersion,buildBetaDetail,betaGroups",
+            "limit[betaGroups]": 50,
             "sort": "-uploadedDate",
             "limit": 6,
         })
@@ -84,11 +96,7 @@ def report(apple):
             beta = beta_detail.get("externalBuildState", "?")
             line = f"  TestFlight {version} ({build['attributes']['version']}): {beta}"
             if external_groups:
-                attached_ids = {
-                    group["id"]
-                    for group in _related_many(build, "betaGroups", related)
-                    if group["id"] in external_groups
-                }
+                attached_ids = _attached_group_ids(apple, build, external_groups, membership_cache)
                 if attached_ids or beta in EXTERNAL_ACTIVE:
                     attached = [
                         gname for gid, gname in external_groups.items() if gid in attached_ids

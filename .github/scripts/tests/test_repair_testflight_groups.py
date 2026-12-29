@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "mobile/scripts"))
 
 import repair_testflight_groups
-from release_train.providers import Apple, ProviderError
+from release_train.providers import APP_ID, Apple, ProviderError
 
 GROUPS = {
     "g1": {"name": "OpenVineTesters", "isInternalGroup": False},
@@ -31,6 +31,8 @@ class FakeAppStore:
         expired=False,
         groups=None,
         drop_write=False,
+        extra_builds=(),
+        omit_inline_beta_groups=False,
     ):
         self.attached = set(attached)
         self.external = external
@@ -39,74 +41,99 @@ class FakeAppStore:
         self.expired = expired
         self.groups = dict(GROUPS if groups is None else groups)
         self.drop_write = drop_write
+        self.extra_builds = list(extra_builds)
+        self.omit_inline_beta_groups = omit_inline_beta_groups
         self.calls = []
+
+    def _build_resource(
+        self,
+        *,
+        bid="build-1114",
+        number="1114",
+        version="1.0.51",
+        attached=None,
+        external=None,
+        auto_notify=None,
+        processing=None,
+        expired=None,
+    ):
+        attached = self.attached if attached is None else set(attached)
+        external = self.external if external is None else external
+        auto_notify = self.auto_notify if auto_notify is None else auto_notify
+        processing = self.processing if processing is None else processing
+        expired = self.expired if expired is None else expired
+        pre_id = f"pre-{bid}"
+        detail_id = f"detail-{bid}"
+        rel = {
+            "preReleaseVersion": {"data": {"type": "preReleaseVersions", "id": pre_id}},
+            "buildBetaDetail": {"data": {"type": "buildBetaDetails", "id": detail_id}},
+        }
+        if not self.omit_inline_beta_groups:
+            rel["betaGroups"] = {
+                "data": [{"type": "betaGroups", "id": gid} for gid in sorted(attached)]
+            }
+        item = {
+            "id": bid,
+            "attributes": {
+                "version": number,
+                "processingState": processing,
+                "expired": expired,
+            },
+            "relationships": rel,
+        }
+        included = [
+            {"type": "preReleaseVersions", "id": pre_id, "attributes": {"version": version}},
+            {
+                "type": "buildBetaDetails",
+                "id": detail_id,
+                "attributes": {
+                    "externalBuildState": external,
+                    "autoNotifyEnabled": auto_notify,
+                },
+            },
+        ]
+        return item, included
 
     def request(self, method, url, headers=None, body=None):
         path = url.split("/v1", 1)[1]
         self.calls.append((method, path, body))
-        if method == "GET" and path.startswith("/betaGroups/"):
-            gid = path.split("/betaGroups/", 1)[1]
-            return {"data": {"id": gid, "attributes": self.groups[gid]}}
-        if method == "GET" and path.startswith("/builds?"):
+        if method == "GET" and path.startswith(f"/apps/{APP_ID}/betaGroups"):
             return {
                 "data": [
-                    {
-                        "id": "build-1114",
-                        "attributes": {
-                            "version": "1114",
-                            "processingState": self.processing,
-                            "expired": self.expired,
-                        },
-                        "relationships": {
-                            "preReleaseVersion": {
-                                "data": {"type": "preReleaseVersions", "id": "pre-51"}
-                            },
-                            "buildBetaDetail": {
-                                "data": {"type": "buildBetaDetails", "id": "detail-1114"}
-                            },
-                            "betaGroups": {
-                                "data": [
-                                    {"type": "betaGroups", "id": gid}
-                                    for gid in sorted(self.attached)
-                                ]
-                            },
-                        },
-                    }
-                ],
-                "included": [
-                    {
-                        "type": "preReleaseVersions",
-                        "id": "pre-51",
-                        "attributes": {"version": "1.0.51"},
-                    },
-                    {
-                        "type": "buildBetaDetails",
-                        "id": "detail-1114",
-                        "attributes": {
-                            "externalBuildState": self.external,
-                            "autoNotifyEnabled": self.auto_notify,
-                        },
-                    },
-                    *[
-                        {
-                            "type": "betaGroups",
-                            "id": gid,
-                            "attributes": self.groups[gid],
-                        }
-                        for gid in sorted(self.attached)
-                        if gid in self.groups
-                    ],
-                ],
+                    {"id": gid, "attributes": attrs}
+                    for gid, attrs in self.groups.items()
+                ]
             }
+        if method == "GET" and "/relationships/builds" in path:
+            gid = path.split("/betaGroups/", 1)[1].split("/", 1)[0]
+            build_ids = []
+            if gid in self.attached:
+                build_ids.append("build-1114")
+            for extra in self.extra_builds:
+                if gid in set(extra.get("attached", ())):
+                    build_ids.append(extra["bid"])
+            return {"data": [{"type": "builds", "id": bid} for bid in build_ids]}
+        if method == "GET" and path.startswith("/builds/build-1114?"):
+            item, included = self._build_resource()
+            return {"data": item, "included": included}
+        if method == "GET" and path.startswith("/builds?"):
+            primary_item, primary_inc = self._build_resource()
+            items = [primary_item]
+            included = list(primary_inc)
+            for extra in self.extra_builds:
+                e_item, e_inc = self._build_resource(**extra)
+                items.append(e_item)
+                included.extend(e_inc)
+            return {"data": items, "included": included}
         if method == "POST" and path.endswith("/relationships/builds"):
             gid = path.split("/betaGroups/", 1)[1].split("/", 1)[0]
             if not self.drop_write:
                 self.attached.add(gid)
             return {}
-        if method == "PATCH" and path == "/buildBetaDetails/detail-1114":
+        if method == "PATCH" and path == "/buildBetaDetails/detail-build-1114":
             if not self.drop_write:
                 self.auto_notify = bool(body["data"]["attributes"]["autoNotifyEnabled"])
-            return {"data": {"id": "detail-1114"}}
+            return {"data": {"id": "detail-build-1114"}}
         raise AssertionError(f"Unexpected request: {method} {path}")
 
 
@@ -120,11 +147,14 @@ class RepairTestFlightGroupsTest(unittest.TestCase):
             )
         )
         self.assertEqual({m for m, _, _ in fake.calls}, {"GET"})
-        self.assertIn("Missing external groups (3): OpenVineTesters, VIP Testers, Testflight Expansion from Waitlist", output)
+        self.assertIn(
+            "Missing external groups (3): OpenVineTesters, VIP Testers, Testflight Expansion from Waitlist",
+            output,
+        )
         self.assertIn("Dry run: would enable autoNotifyEnabled", output)
 
-    def test_apply_attaches_only_missing_groups_without_resubmitting_and_verifies(self):
-        fake = FakeAppStore(attached=("g4",), auto_notify=False)
+    def test_apply_attaches_only_missing_groups_without_resubmitting_and_verifies_by_id(self):
+        fake = FakeAppStore(attached=("g4",), auto_notify=False, omit_inline_beta_groups=True)
         apple = Apple("token", "g1", request=fake.request)
         output = "\n".join(
             repair_testflight_groups.repair_groups(
@@ -135,16 +165,36 @@ class RepairTestFlightGroupsTest(unittest.TestCase):
         self.assertEqual(
             writes,
             [
-                ("PATCH", "/buildBetaDetails/detail-1114"),
+                ("PATCH", "/buildBetaDetails/detail-build-1114"),
                 ("POST", "/betaGroups/g1/relationships/builds"),
                 ("POST", "/betaGroups/g2/relationships/builds"),
                 ("POST", "/betaGroups/g3/relationships/builds"),
             ],
         )
         self.assertFalse(any("betaAppReviewSubmissions" in p for _, p, _ in fake.calls))
+        self.assertTrue(
+            any(m == "GET" and p.startswith("/builds/build-1114?") for m, p, _ in fake.calls)
+        )
         self.assertEqual(fake.attached, set(GROUPS))
         self.assertTrue(fake.auto_notify)
-        self.assertIn("Verified live: ios 1.0.51 (1114) is attached to all 4 external groups.", output)
+        self.assertIn(
+            "Verified live: ios 1.0.51 (1114) is attached to all 4 external groups.",
+            output,
+        )
+
+    def test_apply_auto_notify_only_does_not_post_groups_or_log_zero_attached(self):
+        fake = FakeAppStore(attached=tuple(GROUPS), auto_notify=False)
+        apple = Apple("token", "g1", request=fake.request)
+        output = "\n".join(
+            repair_testflight_groups.repair_groups(
+                apple, platform="ios", apply=True, target_ids=list(GROUPS)
+            )
+        )
+        writes = [(m, p) for m, p, _ in fake.calls if m != "GET"]
+        self.assertEqual(writes, [("PATCH", "/buildBetaDetails/detail-build-1114")])
+        self.assertNotIn("Attached 0", output)
+        self.assertIn("Enabled autoNotifyEnabled", output)
+        self.assertTrue(fake.auto_notify)
 
     def test_apply_is_noop_when_all_groups_and_auto_notify_are_already_set(self):
         fake = FakeAppStore(attached=tuple(GROUPS), auto_notify=True)
@@ -157,16 +207,37 @@ class RepairTestFlightGroupsTest(unittest.TestCase):
         self.assertEqual({m for m, _, _ in fake.calls}, {"GET"})
         self.assertIn("nothing to change", output)
 
-    def test_refuses_internal_groups(self):
-        groups = dict(GROUPS)
-        groups["g2"] = {"name": "Divine Internal", "isInternalGroup": True}
-        fake = FakeAppStore(groups=groups)
+    def test_refuses_ambiguous_build_number_matches(self):
+        fake = FakeAppStore(
+            attached=("g4",),
+            extra_builds=[
+                {"bid": "build-1114-old", "number": "1114", "version": "1.0.50", "attached": ("g1",)}
+            ],
+        )
         apple = Apple("token", "g1", request=fake.request)
-        with self.assertRaisesRegex(ProviderError, "internal"):
+        with self.assertRaisesRegex(ProviderError, "Multiple ios builds match build number 1114"):
             repair_testflight_groups.repair_groups(
-                apple, platform="ios", apply=True, target_ids=list(GROUPS)
+                apple, platform="ios", build_number="1114", apply=True, target_ids=list(GROUPS)
             )
         self.assertEqual({m for m, _, _ in fake.calls}, {"GET"})
+
+    def test_refuses_internal_missing_duplicate_or_empty_target_groups(self):
+        internal = dict(GROUPS)
+        internal["g2"] = {"name": "Divine Internal", "isInternalGroup": True}
+        for target_ids, groups, pattern in [
+            (list(GROUPS), internal, "internal"),
+            (["g1", "unknown-group"], GROUPS, "not found"),
+            (["g1", "g1"], GROUPS, "duplicates"),
+            ([], GROUPS, "non-empty"),
+        ]:
+            with self.subTest(target_ids=target_ids, pattern=pattern):
+                fake = FakeAppStore(groups=groups)
+                apple = Apple("token", "g1", request=fake.request)
+                with self.assertRaisesRegex(ProviderError, pattern):
+                    repair_testflight_groups.repair_groups(
+                        apple, platform="ios", apply=True, target_ids=target_ids
+                    )
+                self.assertEqual({m for m, _, _ in fake.calls}, {"GET"} if fake.calls else set())
 
     def test_refuses_unsubmitted_rejected_or_invalid_builds(self):
         for state, extra in [

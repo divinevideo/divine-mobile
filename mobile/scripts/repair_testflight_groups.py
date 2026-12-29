@@ -43,31 +43,47 @@ def _related(resource, name, included):
     return included.get((link["type"], link["id"])) if link else None
 
 
-def _related_many(resource, name, included):
+def _relationship_ids(resource, name):
     links = resource.get("relationships", {}).get(name, {}).get("data") or []
-    return [
-        included[(link["type"], link["id"])]
-        for link in links
-        if (link["type"], link["id"]) in included
-    ]
+    return {link["id"] for link in links if isinstance(link, dict) and link.get("id")}
+
+
+def _validate_group_ids(group_ids):
+    if (
+        not isinstance(group_ids, list)
+        or not group_ids
+        or any(not isinstance(x, str) or not x for x in group_ids)
+    ):
+        raise ProviderError("Target TestFlight group IDs must be a non-empty list of strings")
+    if len(set(group_ids)) != len(group_ids):
+        raise ProviderError("Target TestFlight group IDs must not contain duplicates")
+    return list(group_ids)
 
 
 def _configured_group_ids(env):
     raw = env.get("TESTFLIGHT_GROUP_IDS", "").strip()
     if not raw:
         return list(DEFAULT_GROUPS)
-    parsed = json.loads(raw)
-    if not isinstance(parsed, list) or not parsed or not all(isinstance(x, str) and x for x in parsed):
-        raise ProviderError("TESTFLIGHT_GROUP_IDS must be a non-empty JSON list of group IDs")
-    return parsed
+    try:
+        parsed = json.loads(raw)
+    except ValueError as error:
+        raise ProviderError("TESTFLIGHT_GROUP_IDS must be valid JSON") from error
+    return _validate_group_ids(parsed)
 
 
 def _load_target_groups(apple, target_ids):
-    """Verify every target group exists and is external (never internal)."""
+    """Verify every target group belongs to APP_ID and is external (never internal)."""
+    app_groups = {
+        group["id"]: group.get("attributes") or {}
+        for group in apple.pages(f"/apps/{APP_ID}/betaGroups?limit=200")
+    }
     groups = {}
     for gid in target_ids:
-        data = apple.call("GET", f"/betaGroups/{gid}")["data"]
-        attrs = data.get("attributes") or {}
+        if gid not in app_groups:
+            raise ProviderError(
+                f"Configured TestFlight group {gid} was not found for app {APP_ID}"
+            )
+        attrs = app_groups[gid]
         if attrs.get("isInternalGroup") is not False:
             raise ProviderError(
                 f"Refusing to attach internal or non-external TestFlight group {gid}"
@@ -76,63 +92,119 @@ def _load_target_groups(apple, target_ids):
     return groups
 
 
-def _fetch_build(apple, platform, build_number=None, target_ids=()):
+def _fetch_group_memberships(apple, target_ids):
+    """Authoritative paginated lookup of build IDs in each target beta group."""
+    return {
+        gid: {
+            item["id"]
+            for item in apple.pages(f"/betaGroups/{gid}/relationships/builds?limit=200")
+        }
+        for gid in target_ids
+    }
+
+
+def _attached_from_memberships(build_id, memberships):
+    return {gid for gid, build_ids in memberships.items() if build_id in build_ids}
+
+
+def _normalize_build(item, related, *, attached_groups=None):
+    pre = _related(item, "preReleaseVersion", related) or {}
+    detail = _related(item, "buildBetaDetail", related) or {}
+    attached = (
+        set(attached_groups)
+        if attached_groups is not None
+        else _relationship_ids(item, "betaGroups")
+    )
+    return {
+        "id": item["id"],
+        "number": str(item.get("attributes", {}).get("version", "")),
+        "version": (pre.get("attributes") or {}).get("version", "?"),
+        "processing": (item.get("attributes") or {}).get("processingState"),
+        "expired": bool((item.get("attributes") or {}).get("expired")),
+        "beta_detail_id": detail.get("id"),
+        "external": (detail.get("attributes") or {}).get("externalBuildState"),
+        "auto_notify": (detail.get("attributes") or {}).get("autoNotifyEnabled"),
+        "attached_groups": attached,
+    }
+
+
+def _fetch_build_by_id(apple, build_id, target_ids):
+    """Fetch one exact build resource and its authoritative attached target groups."""
+    query = urllib.parse.urlencode({"include": "preReleaseVersion,buildBetaDetail"})
+    page = apple.call("GET", f"/builds/{build_id}?" + query)
+    item = page.get("data")
+    if not isinstance(item, dict) or item.get("id") != build_id:
+        raise ProviderError(f"Could not verify build {build_id} in App Store Connect")
+    related = {(r["type"], r["id"]): r for r in page.get("included", [])}
+    memberships = _fetch_group_memberships(apple, target_ids)
+    return _normalize_build(
+        item,
+        related,
+        attached_groups=_attached_from_memberships(build_id, memberships),
+    )
+
+
+def _fetch_build(apple, platform, build_number=None, marketing_version=None, target_ids=()):
     """Find the target build (explicit build number or newest partially-attached repairable build)."""
     params = {
         "filter[app]": APP_ID,
         "filter[preReleaseVersion.platform]": PLATFORMS[platform],
-        "include": "preReleaseVersion,buildBetaDetail,betaGroups",
+        "include": "preReleaseVersion,buildBetaDetail",
         "sort": "-uploadedDate",
         "limit": 20,
     }
     if build_number is not None:
         params["filter[version]"] = str(build_number)
+    if marketing_version is not None:
+        params["filter[preReleaseVersion.version]"] = str(marketing_version)
     page = apple.call("GET", "/builds?" + urllib.parse.urlencode(params))
     related = {(r["type"], r["id"]): r for r in page.get("included", [])}
-    builds = []
-    for item in page.get("data", []):
-        pre = _related(item, "preReleaseVersion", related) or {}
-        detail = _related(item, "buildBetaDetail", related) or {}
-        attached = {
-            g["id"] for g in _related_many(item, "betaGroups", related)
-        }
-        builds.append({
-            "id": item["id"],
-            "number": str(item.get("attributes", {}).get("version", "")),
-            "version": (pre.get("attributes") or {}).get("version", "?"),
-            "processing": (item.get("attributes") or {}).get("processingState"),
-            "expired": bool((item.get("attributes") or {}).get("expired")),
-            "beta_detail_id": detail.get("id"),
-            "external": (detail.get("attributes") or {}).get("externalBuildState"),
-            "auto_notify": (detail.get("attributes") or {}).get("autoNotifyEnabled"),
-            "attached_groups": attached,
-        })
+    builds = [_normalize_build(item, related) for item in page.get("data", [])]
     if build_number is not None:
         if not builds:
             raise ProviderError(f"No {platform} build {build_number} found in App Store Connect")
-        return builds[0]
+        if len(builds) > 1:
+            matches = ", ".join(
+                f"{b['version']} ({b['number']}) [{b['id']}]" for b in builds
+            )
+            raise ProviderError(
+                f"Multiple {platform} builds match build number {build_number}: {matches}. "
+                "Pass --version to disambiguate."
+            )
+        selected = builds[0]
+        memberships = _fetch_group_memberships(apple, target_ids)
+        selected["attached_groups"] = _attached_from_memberships(selected["id"], memberships)
+        return selected
+
     target_set = set(target_ids)
-    for b in builds:
-        if (
-            b["processing"] == "VALID"
-            and not b["expired"]
-            and b["external"] in REPAIRABLE_STATES
-            and not target_set.issubset(b["attached_groups"])
-        ):
+    repairable = [
+        b
+        for b in builds
+        if b["processing"] == "VALID"
+        and not b["expired"]
+        and b["external"] in REPAIRABLE_STATES
+    ]
+    if not repairable:
+        raise ProviderError(
+            f"No repairable {platform} TestFlight build found in states {', '.join(sorted(REPAIRABLE_STATES))}"
+        )
+    memberships = _fetch_group_memberships(apple, target_ids)
+    for b in repairable:
+        b["attached_groups"] = _attached_from_memberships(b["id"], memberships)
+        if not target_set.issubset(b["attached_groups"]):
             return b
-    for b in builds:
-        if (
-            b["processing"] == "VALID"
-            and not b["expired"]
-            and b["external"] in REPAIRABLE_STATES
-        ):
-            return b
-    raise ProviderError(
-        f"No repairable {platform} TestFlight build found in states {', '.join(sorted(REPAIRABLE_STATES))}"
-    )
+    return repairable[0]
 
 
-def repair_groups(apple, *, platform="ios", build_number=None, apply=False, target_ids=None):
+def repair_groups(
+    apple,
+    *,
+    platform="ios",
+    build_number=None,
+    marketing_version=None,
+    apply=False,
+    target_ids=None,
+):
     """Inspect and optionally attach missing external TestFlight groups.
 
     Never posts to /betaAppReviewSubmissions and refuses to touch unsubmitted,
@@ -140,9 +212,17 @@ def repair_groups(apple, *, platform="ios", build_number=None, apply=False, targ
     """
     if platform not in PLATFORMS:
         raise ProviderError(f"Unsupported platform: {platform}")
-    target_ids = list(target_ids or DEFAULT_GROUPS)
+    target_ids = _validate_group_ids(
+        list(DEFAULT_GROUPS) if target_ids is None else list(target_ids)
+    )
     target_groups = _load_target_groups(apple, target_ids)
-    build = _fetch_build(apple, platform, build_number=build_number, target_ids=target_ids)
+    build = _fetch_build(
+        apple,
+        platform,
+        build_number=build_number,
+        marketing_version=marketing_version,
+        target_ids=target_ids,
+    )
     label = f"{platform} {build['version']} ({build['number']})"
 
     if build["expired"] or build["processing"] != "VALID":
@@ -187,12 +267,13 @@ def repair_groups(apple, *, platform="ios", build_number=None, apply=False, targ
         )
         lines.append("Enabled autoNotifyEnabled on buildBetaDetails.")
 
-    apple.groups = list(target_ids)
-    apple.attach_groups({"id": build["id"], "groups": sorted(build["attached_groups"])})
-    lines.append(f"Attached {len(missing_ids)} missing external group(s): {', '.join(missing_names)}.")
+    if missing_ids:
+        apple.groups = list(target_ids)
+        apple.attach_groups({"id": build["id"], "groups": sorted(build["attached_groups"])})
+        lines.append(f"Attached {len(missing_ids)} missing external group(s): {', '.join(missing_names)}.")
 
-    # Verify post-write state directly against App Store Connect.
-    verified = _fetch_build(apple, platform, build_number=build["number"], target_ids=target_ids)
+    # Verify post-write state against the exact mutated build ID.
+    verified = _fetch_build_by_id(apple, build["id"], target_ids)
     still_missing = [target_groups[gid] for gid in target_ids if gid not in verified["attached_groups"]]
     if still_missing:
         raise ProviderError(
@@ -230,6 +311,7 @@ def main(argv=None, env=os.environ):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--platform", choices=sorted(PLATFORMS), default="ios")
     parser.add_argument("--build", dest="build_number", help="Specific build number (e.g. 1114)")
+    parser.add_argument("--version", dest="marketing_version", help="Marketing version to disambiguate --build (e.g. 1.0.51)")
     parser.add_argument(
         "--apply",
         action="store_true",
@@ -249,6 +331,7 @@ def main(argv=None, env=os.environ):
             apple,
             platform=args.platform,
             build_number=args.build_number,
+            marketing_version=args.marketing_version,
             apply=args.apply,
             target_ids=target_ids,
         ):
