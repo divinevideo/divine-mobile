@@ -114,7 +114,7 @@ class _QuestionAnswerViewState extends ConsumerState<QuestionAnswerView> {
                             imageUrl: profile?.picture,
                             name: name,
                             size: 40,
-                            placeholderSeed: pubkey,
+                            pubkey: pubkey,
                           ),
                           Expanded(
                             child: Text(

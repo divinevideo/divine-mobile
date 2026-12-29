@@ -23,7 +23,7 @@ class CollabRoomAvatar extends ConsumerWidget {
     return UserAvatar(
       imageUrl: profile?.picture,
       name: profile?.bestDisplayName,
-      placeholderSeed: pubkey,
+      pubkey: pubkey,
       size: size,
     );
   }

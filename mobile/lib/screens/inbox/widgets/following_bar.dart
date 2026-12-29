@@ -142,7 +142,7 @@ class _FollowingUserButton extends ConsumerWidget {
                 child: UserAvatar(
                   imageUrl: avatar.imageUrl,
                   name: visualDisplayName,
-                  placeholderSeed: pubkey,
+                  pubkey: pubkey,
                   size: 48,
                   contentOverride: avatar.contentOverride,
                 ),

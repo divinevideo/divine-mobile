@@ -10,8 +10,6 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:models/models.dart';
-import 'package:openvine/repositories/profile_visits_repository.dart';
-import 'package:openvine/utils/detached_future.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 part 'other_profile_event.dart';
@@ -37,13 +35,11 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     required String? currentUserPubkey,
     required FollowRepository followRepository,
     IdentityClaimsRepository? identityClaimsRepository,
-    ProfileVisitsRepository? profileVisitsRepository,
   }) : _profileRepository = profileRepository,
        _blocklistRepository = contentBlocklistRepository,
        _currentUserPubkey = currentUserPubkey,
        _followRepository = followRepository,
        _identityClaimsRepository = identityClaimsRepository,
-       _profileVisitsRepository = profileVisitsRepository,
        super(const OtherProfileInitial()) {
     on<OtherProfileLoadRequested>(_onLoadRequested);
     on<OtherProfileRefreshRequested>(_onRefreshRequested);
@@ -63,10 +59,6 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
   final String? _currentUserPubkey;
   final FollowRepository _followRepository;
   final IdentityClaimsRepository? _identityClaimsRepository;
-
-  /// Where opening this profile is remembered as a visit, or `null` for a
-  /// surface that is not the full profile.
-  final ProfileVisitsRepository? _profileVisitsRepository;
 
   int _profileRequest = 0;
   // A refresh can supersede load before its cache await completes. Retain
@@ -100,27 +92,11 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
       !_blocklistRepository.isBlocked(pubkey) &&
       _followRepository.isFollowing(pubkey);
 
-  /// Never fails the load: the visit only decides what the profile card later
-  /// calls new.
-  Future<void> _recordVisit() async {
-    try {
-      await _profileVisitsRepository?.recordVisit(pubkey);
-    } on Object catch (error, stackTrace) {
-      addError(error, stackTrace);
-    }
-  }
-
   Future<void> _onLoadRequested(
     OtherProfileLoadRequested event,
     Emitter<OtherProfileState> emit,
   ) async {
     final request = ++_profileRequest;
-    runDetached(
-      _recordVisit(),
-      'record a visit to this profile',
-      logName: 'OtherProfileBloc',
-      category: LogCategory.ui,
-    );
     // Known-deleted accounts short-circuit before the cache read: the durable
     // vanish marker is hydrated at startup, so a cold start on a deleted
     // profile resolves without touching the network.

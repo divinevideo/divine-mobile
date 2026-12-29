@@ -78,7 +78,7 @@ class ListAuthorByline extends ConsumerWidget {
           children: [
             UserAvatar(
               imageUrl: pictureUrl,
-              placeholderSeed: authorPubkey,
+              pubkey: authorPubkey,
               size: kListAuthorAvatarSize,
             ),
             Flexible(

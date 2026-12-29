@@ -249,7 +249,7 @@ class _CreatorLine extends ConsumerWidget {
               isVanished: isVanished,
               pictureUrl: profile?.picture,
             ),
-            placeholderSeed: creatorPubkey,
+            pubkey: creatorPubkey,
             size: _avatarSize,
           ),
         ),

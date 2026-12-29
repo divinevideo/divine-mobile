@@ -117,7 +117,7 @@ class _CrewPersonRow extends StatelessWidget {
             UserAvatar(
               imageUrl: person.pictureUrl,
               name: person.name,
-              placeholderSeed: person.pubkey,
+              pubkey: person.pubkey,
               size: 40,
             ),
             Expanded(

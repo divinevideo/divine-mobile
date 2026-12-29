@@ -493,7 +493,7 @@ class _CreatorCardState extends State<_CreatorCard> {
                                       imageUrl: profile.picture,
                                       name: name,
                                       size: 32,
-                                      placeholderSeed: suggestion.pubkey,
+                                      pubkey: suggestion.pubkey,
                                     ),
                                   ),
                                   const SizedBox(width: 8),

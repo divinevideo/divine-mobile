@@ -192,7 +192,7 @@ class UserProfileTile extends ConsumerWidget {
                 name: displayName,
                 // Seeded by pubkey, so the figure shown while the profile and
                 // its picture load keeps its colour until the picture fades in.
-                placeholderSeed: pubkey,
+                pubkey: pubkey,
                 size: 48,
               ),
               const SizedBox(width: 12),

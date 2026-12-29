@@ -6,7 +6,7 @@ import 'package:drift/drift.dart';
 
 part 'profile_visits_dao.g.dart';
 
-@DriftAccessor(tables: [ProfileVisits])
+@DriftAccessor(tables: [ProfileVisits, AuthorVideoWatches])
 class ProfileVisitsDao extends DatabaseAccessor<AppDatabase>
     with _$ProfileVisitsDaoMixin {
   ProfileVisitsDao(super.attachedDatabase);
@@ -55,20 +55,55 @@ class ProfileVisitsDao extends DatabaseAccessor<AppDatabase>
         : DateTime.fromMillisecondsSinceEpoch(row.visitedAt);
   }
 
+  /// Keeps the first playback even if the same publication is edited.
+  Future<void> recordPlayback({
+    required String ownerPubkey,
+    required String authorPubkey,
+    required String videoKey,
+    required DateTime at,
+  }) => into(authorVideoWatches).insert(
+    AuthorVideoWatchesCompanion.insert(
+      ownerPubkey: ownerPubkey,
+      authorPubkey: authorPubkey,
+      videoKey: videoKey,
+      watchedAt: at.millisecondsSinceEpoch,
+    ),
+    mode: InsertMode.insertOrIgnore,
+  );
+
+  /// The primary key covers both filters, including a batch of visible authors.
+  Future<List<AuthorVideoWatch>> playbacks(
+    String owner,
+    Iterable<String> authors,
+  ) =>
+      (select(authorVideoWatches)..where(
+            (t) => t.ownerPubkey.equals(owner) & t.authorPubkey.isIn(authors),
+          ))
+          .get();
+
   /// Deletes every visit [ownerPubkey] made, returning how many.
-  Future<int> deleteAllForOwner(String ownerPubkey) {
-    return (delete(
+  Future<int> deleteAllForOwner(String ownerPubkey) => transaction(() async {
+    final watches = await (delete(
+      authorVideoWatches,
+    )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
+    final visits = await (delete(
       profileVisits,
     )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
-  }
+    return visits + watches;
+  });
 
   /// Deletes the visits of every account outside [keepOwnerPubkeys],
   /// returning how many.
-  Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) {
-    return (delete(
-      profileVisits,
-    )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
-  }
+  Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) =>
+      transaction(() async {
+        final watches = await (delete(
+          authorVideoWatches,
+        )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
+        final visits = await (delete(
+          profileVisits,
+        )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
+        return visits + watches;
+      });
 
   /// Deletes the visits older than [retention] at [now], returning how many.
   Future<int> deleteExpired(DateTime now) {

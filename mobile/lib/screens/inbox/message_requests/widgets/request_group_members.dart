@@ -113,7 +113,7 @@ class _GroupMemberRow extends ConsumerWidget {
                     child: UserAvatar(
                       imageUrl: avatar.imageUrl,
                       name: visualName,
-                      placeholderSeed: pubkey,
+                      pubkey: pubkey,
                       size: 40,
                       contentOverride: avatar.contentOverride,
                     ),

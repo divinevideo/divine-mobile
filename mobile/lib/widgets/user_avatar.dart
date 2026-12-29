@@ -9,11 +9,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/avatar_svg/avatar_svg_cubit.dart';
+import 'package:openvine/blocs/new_profile_videos/new_profile_videos_cubit.dart';
 import 'package:openvine/providers/avatar_svg_repository_provider.dart';
 import 'package:openvine/repositories/avatar_svg_repository.dart';
+import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:openvine/utils/dead_image_hosts.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/avatar_failure_cache.dart';
+import 'package:openvine/widgets/avatar_unwatched_videos.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -56,13 +59,19 @@ class UserAvatar extends StatelessWidget {
     this.onTap,
     this.semanticLabel,
     this.placeholderTone = UserAvatarPlaceholderTone.auto,
-    this.placeholderSeed,
+    this.pubkey,
+    this.playingVideo,
+    String? placeholderSeed,
     this.cornerRadius,
     this.decodeSize,
     this.previewDecodeSize,
     this.contentOverride,
     this.avatarSvgRepository,
-  });
+  }) : placeholderSeed = placeholderSeed ?? pubkey;
+
+  /// Account represented by this avatar, independent of placeholder artwork.
+  final String? pubkey;
+  final PlayingVideoIdentity? playingVideo;
 
   final String? imageUrl;
   final ImageProvider<Object>? imageProvider;
@@ -162,12 +171,34 @@ class UserAvatar extends StatelessWidget {
       ),
     );
 
+    final author = pubkey;
+    final repository = author == null
+        ? null
+        : context.watch<NewProfileVideosRepository?>();
+    final decorated =
+        author != null &&
+            repository != null &&
+            repository.accepts(author) &&
+            size > 0
+        ? AvatarUnwatchedVideos(
+            repository: repository,
+            author: author,
+            playingVideo: playingVideo,
+            size: size,
+            radius: _cornerRadius,
+            child: avatar,
+          )
+        : avatar;
     return Semantics(
       label: semanticLabel ?? (name != null ? '$name avatar' : 'User avatar'),
       button: onTap != null,
       child: onTap == null
-          ? avatar
-          : GestureDetector(onTap: onTap, child: avatar),
+          ? decorated
+          : GestureDetector(
+              onTap: onTap,
+              behavior: HitTestBehavior.opaque,
+              child: decorated,
+            ),
     );
   }
 

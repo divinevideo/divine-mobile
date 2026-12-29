@@ -254,7 +254,7 @@ class _CreatorAvatarFallback extends StatelessWidget {
         imageUrl: suggestion.profile.picture,
         name: name,
         size: 64,
-        placeholderSeed: suggestion.pubkey,
+        pubkey: suggestion.pubkey,
         semanticLabel: name,
         onTap: onProfile,
       ),

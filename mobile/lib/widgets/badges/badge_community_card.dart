@@ -172,7 +172,7 @@ class BadgeCommunityCard extends ConsumerWidget {
                     size: 20,
                     imageUrl: issuerProfile?.picture,
                     name: issuerName,
-                    placeholderSeed: issuer,
+                    pubkey: issuer,
                   ),
                   Expanded(
                     child: Text(

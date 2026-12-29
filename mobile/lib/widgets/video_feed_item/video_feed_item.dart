@@ -596,6 +596,10 @@ class VideoOverlayActions extends ConsumerWidget {
                                 .value ??
                             false);
 
+                    final playingVideo = video == null
+                        ? null
+                        : (id: video.id, key: video.feedDedupKey);
+
                     void openAuthor() {
                       onInteracted?.call();
                       Log.info(
@@ -628,7 +632,7 @@ class VideoOverlayActions extends ConsumerWidget {
                                 pubkey: authorPubkey,
                                 displayNameHint: video.displayAuthorName,
                                 avatarUrlHint: avatarUrl,
-                                playingVideoId: video.id,
+                                playingVideo: playingVideo,
                               )
                             : route.push<void>(context),
                         'open author profile',
@@ -657,6 +661,8 @@ class VideoOverlayActions extends ConsumerWidget {
                               // Avatar (tappable for the author). Its box is
                               // its tap target; nothing pads it.
                               UserAvatar(
+                                pubkey: authorPubkey,
+                                playingVideo: playingVideo,
                                 imageUrl: avatarUrl,
                                 name: displayName,
                                 // Pinned explicitly even though it equals the

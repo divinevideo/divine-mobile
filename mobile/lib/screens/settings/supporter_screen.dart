@@ -288,7 +288,7 @@ class _OwnAvatarWithWings extends ConsumerWidget {
           sparkles: kAlwaysCompleteAnimation,
           avatar: UserAvatar(
             imageUrl: picture,
-            placeholderSeed: pubkey,
+            pubkey: pubkey,
             size: size,
           ),
         ),

@@ -137,6 +137,7 @@ const _v34Columns = <(String, String)>[
     DmPushTicketHandoffs,
     DmNotifyRequests,
     ProfileVisits,
+    AuthorVideoWatches,
   ],
   daos: [
     UserProfilesDao,
@@ -191,7 +192,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 48;
+  int get schemaVersion => 49;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -521,6 +522,9 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 48 && to >= 48) {
         await _createLegacyTableIndexes();
+      }
+      if (from < 49 && to >= 49) {
+        await m.createTable(authorVideoWatches);
       }
     },
     beforeOpen: (details) async {

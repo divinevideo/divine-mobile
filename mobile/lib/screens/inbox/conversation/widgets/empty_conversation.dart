@@ -91,7 +91,7 @@ class EmptyConversation extends StatelessWidget {
                   : UserAvatar(
                       imageUrl: avatar.imageUrl,
                       name: displayName,
-                      placeholderSeed: pubkey,
+                      pubkey: pubkey,
                       size: 96,
                       contentOverride: avatar.contentOverride,
                     ),

@@ -143,7 +143,7 @@ class _MentionSuggestionItem extends ConsumerWidget {
                 size: 32,
                 imageUrl: picture,
                 name: displayName,
-                placeholderSeed: suggestion.pubkey,
+                pubkey: suggestion.pubkey,
               ),
               Expanded(
                 child: Column(

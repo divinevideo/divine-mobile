@@ -32,7 +32,7 @@ class PeopleListMemberAvatar extends StatelessWidget {
       ),
       child: UserAvatar(
         imageUrl: pictureUrl,
-        placeholderSeed: pubkey,
+        pubkey: pubkey,
         size: kPeopleListMemberAvatarSize,
         cornerRadius: _cornerRadius,
       ),

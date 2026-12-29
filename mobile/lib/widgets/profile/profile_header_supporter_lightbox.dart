@@ -81,7 +81,7 @@ HeroFlightShuttleBuilder _supporterShuttle(String? imageUrl, String userIdHex) {
       sparkles: animation.drive(CurveTween(curve: _supporterSparkleReveal)),
       avatar: UserAvatar(
         imageUrl: imageUrl,
-        placeholderSeed: userIdHex,
+        pubkey: userIdHex,
         size: _supporterLightboxAvatarSize,
         cornerRadius: _supporterLightboxAvatarSize * _avatarHeroCornerRatio,
         decodeSize: _headerAvatarSize,
@@ -308,7 +308,7 @@ class _SupporterLightboxAvatar extends StatelessWidget {
           sparkles: kAlwaysCompleteAnimation,
           avatar: UserAvatar(
             imageUrl: imageUrl,
-            placeholderSeed: userIdHex,
+            pubkey: userIdHex,
             size: size,
             cornerRadius: size * _avatarHeroCornerRatio,
             previewDecodeSize: _headerAvatarSize,
