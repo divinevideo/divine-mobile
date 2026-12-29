@@ -1347,6 +1347,7 @@ RepostsRepository repostsRepository(Ref ref) {
 
   final repository = RepostsRepository(
     nostrClient: nostrClient,
+    queuedDeletions: pendingActionService?.getUnsettledRepostDeletions,
     funnelcakeApiClient: ref.watch(funnelcakeApiClientProvider),
     localStorage: localStorage,
     blockFilter: createBlockedAuthorFilter(ref),

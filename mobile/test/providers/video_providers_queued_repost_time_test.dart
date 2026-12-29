@@ -106,6 +106,9 @@ void main() {
 
       executors = {};
       final pendingActions = _MockPendingActionService();
+      when(pendingActions.getUnsettledRepostDeletions).thenAnswer(
+        (_) async => <String>{},
+      );
       when(() => pendingActions.registerExecutor(any(), any())).thenAnswer((
         invocation,
       ) {

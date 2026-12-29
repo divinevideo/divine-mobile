@@ -191,6 +191,7 @@ void main() {
       final started = queue.initialize();
       repository = RepostsRepository(
         nostrClient: client,
+        queuedDeletions: queue.getUnsettledRepostDeletions,
         localStorage: DbRepostsLocalStorage(
           dao: database.personalRepostsDao,
           userPubkey: _user,
@@ -433,6 +434,23 @@ void main() {
       await repository.unrepostVideo(_video);
       await repost();
 
+      await expectOneLiveRepost();
+      expect(client.liveReposts, isNot(contains(first)));
+    });
+
+    test('does not adopt an event that a pending deletion will remove '
+        'after a new online tap', () async {
+      client.addRepost(DateTime.now().subtract(const Duration(minutes: 5)));
+      final first = client.liveReposts.single;
+      await repository.syncUserReposts();
+      isOnline = false;
+      await repository.unrepostVideo(_video);
+      isOnline = true;
+      client.acceptsDeletions = false;
+      await queue.syncPendingActions();
+      await repost();
+
+      client.acceptsDeletions = true;
       await expectOneLiveRepost();
       expect(client.liveReposts, isNot(contains(first)));
     });

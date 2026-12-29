@@ -115,6 +115,7 @@ class RepostsRepository {
   /// - [localStorage]: Optional local storage for persistence
   /// - [isOnline]: Optional callback to check connectivity status
   /// - [queueOfflineAction]: Optional callback to queue actions when offline
+  /// - [queuedDeletions]: Reposts the queue still needs to delete
   /// - [blockFilter]: Optional callback to hide blocked/muted users from
   ///   engagement lists ([fetchEventReposters])
   /// - [errorReporter]: Optional reporter invoked from the best-effort
@@ -129,6 +130,7 @@ class RepostsRepository {
     RepostsLocalStorage? localStorage,
     IsOnlineCallback? isOnline,
     QueueOfflineRepostCallback? queueOfflineAction,
+    Future<Set<String>> Function()? queuedDeletions,
     BlockedReposterFilter? blockFilter,
     RepostsRepositoryErrorReporter? errorReporter,
   }) : _nostrClient = nostrClient,
@@ -136,6 +138,7 @@ class RepostsRepository {
        _localStorage = localStorage,
        _isOnline = isOnline,
        _queueOfflineAction = queueOfflineAction,
+       _queuedDeletions = queuedDeletions,
        _blockFilter = blockFilter,
        _errorReporter = errorReporter;
 
@@ -154,6 +157,7 @@ class RepostsRepository {
 
   /// Callback to queue actions for offline sync
   final QueueOfflineRepostCallback? _queueOfflineAction;
+  final Future<Set<String>> Function()? _queuedDeletions;
 
   /// In-memory cache of repost records keyed by addressable ID.
   final Map<String, RepostRecord> _repostRecords = {};
@@ -1351,7 +1355,12 @@ class RepostsRepository {
         timeout: timeout,
       );
       _retractedRepostIds.addAll(retractions.retracted);
-      final ignored = includeHeld ? _retractedRepostIds : retractions.retracted;
+      final ignored = includeHeld
+          ? {
+              ..._retractedRepostIds,
+              ...?await _queuedDeletions?.call(),
+            }
+          : retractions.retracted;
       final live = [
         for (final record in candidates)
           if (!ignored.contains(record.repostEventId)) record,

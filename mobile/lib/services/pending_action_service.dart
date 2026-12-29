@@ -363,6 +363,14 @@ class PendingActionService extends ChangeNotifier {
       status == PendingActionStatus.pending ||
       status == PendingActionStatus.syncing;
 
+  /// A repost awaiting deletion cannot satisfy a new tap, even when a failed
+  /// attempt has left it visible on the relays.
+  Future<Set<String>> getUnsettledRepostDeletions() async => {
+    for (final action in await _dao.getAllActions(_userPubkey))
+      if (_isUnsettled(action.status) && action.takenBackRepostId != null)
+        action.takenBackRepostId!,
+  };
+
   /// Cancel a pending action
   Future<void> cancelAction(String actionId) async {
     await _dao.deleteAction(actionId);
