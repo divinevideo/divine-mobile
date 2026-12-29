@@ -76,6 +76,9 @@ class _MockNostrClient extends Mock implements NostrClient {
   /// cannot tell whether the video is reposted.
   bool answers = true;
 
+  /// The relay can accept deletions even if it returns no reposts.
+  bool listsReposts = true;
+
   /// Whether a relay takes the reposts it is sent.
   bool acceptsReposts = true;
 
@@ -130,7 +133,8 @@ class _MockNostrClient extends Mock implements NostrClient {
       events: [
         if (answers)
           for (final event in _store)
-            if (filters.any((filter) => filter.checkEvent(event)) &&
+            if ((listsReposts || event.kind != EventKind.genericRepost) &&
+                filters.any((filter) => filter.checkEvent(event)) &&
                 !_isDeleted(event))
               event,
       ],
@@ -309,6 +313,33 @@ void main() {
       await repost();
 
       await expectOneLiveRepost();
+    });
+
+    test('sends a known deletion after restart even when the relay returns '
+        'no reposts', () async {
+      client.addRepost(DateTime.now().subtract(const Duration(minutes: 5)));
+      await repository.syncUserReposts();
+      isOnline = false;
+      await repository.unrepostVideo(_video);
+      stopApp();
+      client.listsReposts = false;
+      await startApp();
+
+      await expectNoLiveRepost();
+    });
+
+    test('keeps the original deletion target when a second offline take-back '
+        'cancels a waiting repost', () async {
+      client.addRepost(DateTime.now().subtract(const Duration(minutes: 5)));
+      await repository.syncUserReposts();
+      isOnline = false;
+      await repository.unrepostVideo(_video);
+      await repost();
+      await repository.unrepostVideo(_video);
+      client.listsReposts = false;
+
+      await expectNoLiveRepost();
+      expect(client.publishedReposts, isZero);
     });
 
     test('takes back a known repost from a faster clock after an offline '

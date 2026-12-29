@@ -255,9 +255,12 @@ class PendingActionService extends ChangeNotifier {
       _ => await _cancelOpposites(type, unsettled),
     };
     if (type == PendingActionType.unrepost) {
-      // An earlier take-back too: this one covers what it had to delete.
-      for (final action in unsettled.where(_isWaiting)) {
-        await _dao.deleteAction(action.id);
+      // A later take-back covers earlier coordinate-only requests, but
+      // cannot replace a specific event it might never find on the relays.
+      for (final other in unsettled.where(_isWaiting)) {
+        final knownId = other.takenBackRepostId;
+        if (knownId != null && knownId != action.takenBackRepostId) continue;
+        await _dao.deleteAction(other.id);
       }
     }
     if (isSettled) {

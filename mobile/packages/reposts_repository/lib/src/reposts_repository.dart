@@ -998,6 +998,12 @@ class RepostsRepository {
       await _deleteTakenBack(held);
       hasDeleted = !_isPlaceholder(held);
     }
+    // The queue can name the exact event even if the local row is gone
+    // and the relay does not index the video's #a tag.
+    if (repostEventId != null && repostEventId != held?.repostEventId) {
+      await _deleteRepostEvent(repostEventId);
+      hasDeleted = true;
+    }
 
     final check = await _checkRelaysForLiveReposts(
       coordinate,
@@ -1009,7 +1015,10 @@ class RepostsRepository {
       );
     }
     for (final live in check.live) {
-      if (live.repostEventId == held?.repostEventId) continue;
+      if (live.repostEventId == held?.repostEventId ||
+          live.repostEventId == repostEventId) {
+        continue;
+      }
       // The held record knows when the user asked for the repost, which can be
       // earlier than its event.
       final record = _repostRecords[live.addressableId];
@@ -1020,20 +1029,22 @@ class RepostsRepository {
     }
   }
 
+  /// Mark the event before sending the deletion so a concurrent tap
+  /// publishes a new repost instead of adopting this one.
+  Future<void> _deleteRepostEvent(String repostEventId) async {
+    _retractedRepostIds.add(repostEventId);
+    try {
+      await _publishDeletion(repostEventId);
+    } on Object {
+      _retractedRepostIds.remove(repostEventId);
+      rethrow;
+    }
+  }
+
   /// Deletes [repost] for a queued unrepost and drops its record.
   Future<void> _deleteTakenBack(RepostRecord repost) async {
     // A placeholder was never published, so there is nothing to delete.
-    if (!_isPlaceholder(repost)) {
-      // Known before the deletion is sent, so that a tap in the meantime
-      // publishes a new repost instead of adopting this one.
-      _retractedRepostIds.add(repost.repostEventId);
-      try {
-        await _publishDeletion(repost.repostEventId);
-      } on Object {
-        _retractedRepostIds.remove(repost.repostEventId);
-        rethrow;
-      }
-    }
+    if (!_isPlaceholder(repost)) await _deleteRepostEvent(repost.repostEventId);
     await _dropRecord(
       repost,
       description: 'deleting the record of a queued unrepost',
