@@ -829,6 +829,23 @@ class AppLocalizationsUr extends AppLocalizations {
   String get profileSaveRetryingAction => 'دوبارہ کوشش جاری ہے';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays نے جواب نہیں دیا، اس لیے ہم یہ نہیں دیکھ سکتے کہ آپ کی پروفائل میں کوئی نئی تبدیلیاں ہیں یا نہیں۔ دوبارہ کوشش کریں یا ان ریلے کو ہٹا دیں۔',
+      one:
+          '$relays نے جواب نہیں دیا، اس لیے ہم یہ نہیں دیکھ سکتے کہ آپ کی پروفائل میں کوئی نئی تبدیلیاں ہیں یا نہیں۔ دوبارہ کوشش کریں یا اس ریلے کو ہٹا دیں۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Divine کے ریلے نے جواب نہیں دیا، اس لیے ہم یہ نہیں دیکھ سکتے کہ آپ کی پروفائل میں کوئی نئی تبدیلیاں ہیں یا نہیں۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'شریک کار دعوت کی دوبارہ کوشش فی الحال دستیاب نہیں ہے۔';
 
@@ -15584,7 +15601,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'یہ بیج اب آپ کے ریلے پر موجود نہیں، اس لیے اپ ڈیٹ کرنے کو کچھ نہیں ہے۔ ممکن ہے اسے کسی دوسری ایپ میں حذف کر دیا گیا ہو۔';
 
   @override
-  String get badgeEditorManageRelays => 'ریلے کا نظم کریں';
+  String get relaysManageAction => 'ریلے کا نظم کریں';
 
   @override
   String get badgeEditorLoadError => 'یہ بیج لوڈ نہیں ہو سکا';

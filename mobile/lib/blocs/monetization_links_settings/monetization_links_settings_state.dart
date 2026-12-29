@@ -3,12 +3,17 @@
 
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
+import 'package:profile_repository/profile_repository.dart';
 
 enum MonetizationLinksSettingsLoadStatus { initial, loading, ready, failure }
 
 enum MonetizationLinksSettingsSaveStatus { idle, saving, success, failure }
 
-enum MonetizationLinksSettingsSaveFailure { noRelays, publishFailed }
+enum MonetizationLinksSettingsSaveFailure {
+  noRelays,
+  relaysUnanswered,
+  publishFailed,
+}
 
 class MonetizationLinksSettingsState extends Equatable {
   const MonetizationLinksSettingsState({
@@ -22,6 +27,7 @@ class MonetizationLinksSettingsState extends Equatable {
     this.failure,
     this.savedProfile,
     this.savedVisibleLinks = const [],
+    this.unansweredRelays,
   });
 
   final MonetizationLinksSettingsLoadStatus loadStatus;
@@ -35,6 +41,10 @@ class MonetizationLinksSettingsState extends Equatable {
   final MonetizationLinksSettingsSaveFailure? failure;
   final UserProfile? savedProfile;
   final List<MonetizationLink> savedVisibleLinks;
+
+  /// The relays whose silence stopped the last load or save, `null` when
+  /// something else did or nothing failed.
+  final UnansweredProfileRelays? unansweredRelays;
 
   bool get isSaving => status == MonetizationLinksSettingsSaveStatus.saving;
   bool get isLoading =>
@@ -50,6 +60,8 @@ class MonetizationLinksSettingsState extends Equatable {
     MonetizationLinkProvider provider,
   ) => errors[provider];
 
+  /// [unansweredRelays] belongs to one load or save, so a copy that doesn't
+  /// name it clears it.
   MonetizationLinksSettingsState copyWith({
     MonetizationLinksSettingsLoadStatus? loadStatus,
     UserProfile? currentProfile,
@@ -63,6 +75,7 @@ class MonetizationLinksSettingsState extends Equatable {
     UserProfile? savedProfile,
     bool clearSavedProfile = false,
     List<MonetizationLink>? savedVisibleLinks,
+    UnansweredProfileRelays? unansweredRelays,
   }) {
     return MonetizationLinksSettingsState(
       loadStatus: loadStatus ?? this.loadStatus,
@@ -77,6 +90,7 @@ class MonetizationLinksSettingsState extends Equatable {
           ? null
           : savedProfile ?? this.savedProfile,
       savedVisibleLinks: savedVisibleLinks ?? this.savedVisibleLinks,
+      unansweredRelays: unansweredRelays,
     );
   }
 
@@ -92,5 +106,6 @@ class MonetizationLinksSettingsState extends Equatable {
     failure,
     savedProfile,
     savedVisibleLinks,
+    unansweredRelays,
   ];
 }

@@ -14,6 +14,7 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 const _pubkey =
     'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
+const _silentRelays = UnansweredProfileRelays(['wss://silent.example']);
 const List<MonetizationLinkProvider> _tips = [
   MonetizationLinkProvider.cashApp,
   MonetizationLinkProvider.paypal,
@@ -239,6 +240,34 @@ void main() {
       expect(cubit.state.canSave, isTrue);
     });
 
+    test('a load names the relays that did not answer until the next '
+        'one', () async {
+      final repository = _MockProfileRepository();
+      when(
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenThrow(const ProfileRelaysUnansweredException(_silentRelays));
+      final cubit = _cubit(repository);
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(
+        cubit.state.loadStatus,
+        MonetizationLinksSettingsLoadStatus.failure,
+      );
+      expect(cubit.state.unansweredRelays, _silentRelays);
+      await cubit.save();
+      _expectNoSave(repository);
+
+      _stubRead(repository, _profile());
+      final retry = cubit.load();
+      expect(cubit.state.isLoading, isTrue);
+      expect(cubit.state.unansweredRelays, isNull);
+      await retry;
+      expect(cubit.state.canSave, isTrue);
+      expect(cubit.state.unansweredRelays, isNull);
+    });
+
     test('a read its save would wait on fails the load', () async {
       final repository = _MockProfileRepository();
       when(
@@ -338,6 +367,35 @@ void main() {
       expect(cubit.state.status, MonetizationLinksSettingsSaveStatus.success);
       expect(saved, hasLength(1));
       expect(tracked.single.url, r'https://cash.app/$draft');
+    });
+
+    test('a save names the relays that did not answer until the next edit '
+        'and keeps the draft', () async {
+      final repository = _MockProfileRepository();
+      _stubRead(repository, _profile());
+      _stubSave(
+        repository,
+        (_) async =>
+            throw const ProfileRelaysUnansweredException(_silentRelays),
+      );
+      final cubit = _cubit(repository);
+      addTearDown(cubit.close);
+      await cubit.load();
+      cubit.setEnabled(MonetizationLinkProvider.cashApp, true);
+      cubit.setValue(MonetizationLinkProvider.cashApp, r'$draft');
+
+      await cubit.save();
+
+      expect(
+        cubit.state.failure,
+        MonetizationLinksSettingsSaveFailure.relaysUnanswered,
+      );
+      expect(cubit.state.unansweredRelays, _silentRelays);
+      expect(cubit.state.valueFor(MonetizationLinkProvider.cashApp), r'$draft');
+      expect(cubit.state.canSave, isTrue);
+
+      cubit.setValue(MonetizationLinkProvider.cashApp, r'$edited');
+      expect(cubit.state.unansweredRelays, isNull);
     });
   });
 

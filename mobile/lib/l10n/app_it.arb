@@ -4878,7 +4878,7 @@
   "badgeEditorDivineRelayUnanswered": "Il relay di Divine non ha risposto, quindi pubblicare potrebbe sostituire un badge che non riusciamo a vedere. Non è stato pubblicato niente. Riprova tra poco.",
   "badgeEditorRelaysUnreachable": "Non siamo riusciti a raggiungere nessuno dei tuoi relay, quindi non è stato pubblicato niente. Controlla la connessione e riprova.",
   "badgeEditorDefinitionMissing": "Questo badge non è più sui tuoi relay, quindi non c'è niente da aggiornare. Potrebbe essere stato eliminato in un'altra app.",
-  "badgeEditorManageRelays": "Gestisci relay",
+  "relaysManageAction": "Gestisci relay",
   "badgeEditorLoadError": "Non è stato possibile caricare questo badge",
   "badgeDetailTitle": "Badge",
   "badgeDetailMadeBy": "Creato da",
@@ -5545,6 +5545,8 @@
   "profileSaveFailedDetail": "Le abbiamo conservate. Riprova per inviarle ora.",
   "profileSaveRetryAction": "Riprova",
   "profileSaveRetryingAction": "Nuovo tentativo",
+  "profileRelaysUnanswered": "{count, plural, one{{relays} non ha risposto, quindi non possiamo controllare se il tuo profilo ha modifiche più recenti. Riprova o rimuovi quel relay.} many{{relays} non hanno risposto, quindi non possiamo controllare se il tuo profilo ha modifiche più recenti. Riprova o rimuovi quei relay.} other{{relays} non hanno risposto, quindi non possiamo controllare se il tuo profilo ha modifiche più recenti. Riprova o rimuovi quei relay.}}",
+  "profileDivineRelayUnanswered": "Il relay di Divine non ha risposto, quindi non possiamo controllare se il tuo profilo ha modifiche più recenti. Riprova tra poco.",
   "profileCollaboratorInviteRetryUnavailable": "Il nuovo invio degli inviti a collaborare non è disponibile al momento.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Inviti a collaborare inviati.} =1{1 invito a collaborare deve ancora essere inviato.} other{{count} inviti a collaborare devono ancora essere inviati.}}",
   "@profileCollaboratorInviteRetryResult": {

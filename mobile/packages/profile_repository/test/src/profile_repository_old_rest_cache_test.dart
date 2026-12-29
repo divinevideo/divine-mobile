@@ -16,6 +16,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:profile_repository/profile_repository.dart';
 
+import '../support/current_version_answers.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockHttpClient extends Mock implements Client {}
@@ -83,13 +85,13 @@ void main() {
 
     void stubRelayProfile(Event event) {
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
         ),
       ).thenAnswer(
-        (_) async => (events: [event], timedOut: false, noRelays: false),
+        (_) async => relaysHold([event]),
       );
       when(
         () => client.readCurrentVersion(
@@ -454,79 +456,65 @@ void main() {
       },
     );
 
-    for (final loserFirst in [true, false]) {
-      test(
-        'uses the signed winner over dated REST (loser first: $loserFirst)',
-        () async {
-          await openWithCachedProfile(apiTimestamp: loadedAt);
-          final rivals = [
-            relayProfile(
+    test(
+      'uses the signed winner over dated REST',
+      () async {
+        await openWithCachedProfile(apiTimestamp: loadedAt);
+        final rivals = [
+          relayProfile(
+            createdAt: loadedAt,
+            content: {'display_name': 'Before', 'custom': 'first'},
+            tags: const [
+              ['client', 'first'],
+            ],
+          ),
+          relayProfile(
+            createdAt: loadedAt,
+            content: {'display_name': 'Before', 'custom': 'second'},
+            tags: const [
+              ['client', 'second'],
+            ],
+          ),
+        ]..sort((first, second) => first.id.compareTo(second.id));
+        final winner = rivals.first;
+        when(
+          () => client.readCurrentVersion(
+            kind: 0,
+            pubkey: any(named: 'pubkey'),
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer((_) async => CurrentVersionFound(winner));
+        final datedRestProfile = UserProfile.fromUserProfileFound(
+          UserProfileFound(
+            profile: UserProfileData(
+              pubkey: pubkey,
+              displayName: 'Before',
+              about: 'Bio',
+              lud16: 'old@example.com',
               createdAt: loadedAt,
-              content: {'display_name': 'Before', 'custom': 'first'},
-              tags: const [
-                ['client', 'first'],
-              ],
             ),
-            relayProfile(
-              createdAt: loadedAt,
-              content: {'display_name': 'Before', 'custom': 'second'},
-              tags: const [
-                ['client', 'second'],
-              ],
-            ),
-          ]..sort((first, second) => first.id.compareTo(second.id));
-          final winner = rivals.first;
-          final arrivals = loserFirst ? rivals.reversed.toList() : rivals;
-          when(
-            () => client.queryEventsDetailed(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-            ),
-          ).thenAnswer((invocation) async {
-            // Match the client, which applies the filter limit across the
-            // timestamp-ordered events from all relays before returning them.
-            final filters =
-                invocation.positionalArguments.single as List<Filter>;
-            final limit = filters.single.limit;
-            return (
-              events: limit == null ? arrivals : arrivals.take(limit).toList(),
-              timedOut: false,
-              noRelays: false,
-            );
-          });
-          final datedRestProfile = UserProfile.fromUserProfileFound(
-            UserProfileFound(
-              profile: UserProfileData(
-                pubkey: pubkey,
-                displayName: 'Before',
-                about: 'Bio',
-                lud16: 'old@example.com',
-                createdAt: loadedAt,
-              ),
-            ),
-          );
+          ),
+        );
 
-          await repository.saveProfileEvent(
-            displayName: 'After',
-            about: 'Bio',
-            currentProfile: datedRestProfile,
-          );
+        await repository.saveProfileEvent(
+          displayName: 'After',
+          about: 'Bio',
+          currentProfile: datedRestProfile,
+        );
 
-          final fields = jsonDecode(winner.content) as Map<String, dynamic>;
-          verify(
-            () => client.sendProfileAwaitOk(
-              profileContent: {
-                'display_name': 'After',
-                'about': 'Bio',
-                'custom': fields['custom'],
-              },
-              tags: winner.tags,
-            ),
-          ).called(1);
-        },
-      );
-    }
+        final fields = jsonDecode(winner.content) as Map<String, dynamic>;
+        verify(
+          () => client.sendProfileAwaitOk(
+            profileContent: {
+              'display_name': 'After',
+              'about': 'Bio',
+              'custom': fields['custom'],
+            },
+            tags: winner.tags,
+          ),
+        ).called(1);
+      },
+    );
 
     for (final relayHasWinner in [true, false]) {
       test(
@@ -603,13 +591,13 @@ void main() {
         await expectDeferredEdit();
 
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
+          () => client.readCurrentVersion(
+            kind: 0,
+            pubkey: any(named: 'pubkey'),
+            extraRelays: any(named: 'extraRelays'),
           ),
         ).thenAnswer(
-          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+          (_) async => const CurrentVersionAbsent(),
         );
         when(
           () => client.queryEvents(
@@ -665,10 +653,10 @@ void main() {
       );
       final relay = relayProfile(createdAt: loadedAt, content: storedFields);
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: false,
-          requireAllRelaysSettled: true,
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
         ),
       ).thenAnswer((_) async {
         await db.userProfilesDao.upsertProfile(
@@ -684,7 +672,7 @@ void main() {
             ),
           ),
         );
-        return (events: [relay], timedOut: false, noRelays: false);
+        return relaysHold([relay]);
       });
       await queueDisplayNameEdit();
 
@@ -822,13 +810,13 @@ void main() {
       () async {
         await openWithCachedProfile(apiTimestamp: null);
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
+          () => client.readCurrentVersion(
+            kind: 0,
+            pubkey: any(named: 'pubkey'),
+            extraRelays: any(named: 'extraRelays'),
           ),
         ).thenAnswer(
-          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+          (_) async => const CurrentVersionAbsent(),
         );
         await queueDisplayNameEdit();
 
@@ -955,13 +943,13 @@ void main() {
       () async {
         await openWithCachedProfile(apiTimestamp: null);
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          () => client.readCurrentVersion(
+            kind: 0,
+            pubkey: any(named: 'pubkey'),
+            extraRelays: any(named: 'extraRelays'),
           ),
         ).thenAnswer(
-          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+          (_) async => const CurrentVersionAbsent(),
         );
         await queueDisplayNameEdit();
         await expectDeferredEdit();
@@ -979,13 +967,13 @@ void main() {
       final relay = relayProfile(createdAt: publishedAt, content: storedFields);
       var served = <Event>[];
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
         ),
       ).thenAnswer(
-        (_) async => (events: served, timedOut: false, noRelays: false),
+        (_) async => relaysHold(served),
       );
       stubDefaultRelay([relay]);
       expect(
@@ -1016,14 +1004,14 @@ void main() {
         );
         final relays = Completer<void>();
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          () => client.readCurrentVersion(
+            kind: 0,
+            pubkey: any(named: 'pubkey'),
+            extraRelays: any(named: 'extraRelays'),
           ),
         ).thenAnswer((_) async {
           await relays.future;
-          return (events: [original], timedOut: false, noRelays: false);
+          return relaysHold([original]);
         });
         stubDefaultRelay([original]);
         final indexer = Completer<List<Event>>();
@@ -1095,15 +1083,15 @@ void main() {
           final asked = Completer<void>();
           final answer = Completer<void>();
           when(
-            () => client.queryEventsDetailed(
-              any(),
-              useCache: any(named: 'useCache'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            () => client.readCurrentVersion(
+              kind: 0,
+              pubkey: any(named: 'pubkey'),
+              extraRelays: any(named: 'extraRelays'),
             ),
           ).thenAnswer((_) async {
             if (!asked.isCompleted) asked.complete();
             await answer.future;
-            return (events: [relay], timedOut: false, noRelays: false);
+            return relaysHold([relay]);
           });
           stubDefaultRelay([relay]);
           final saving = expectLater(
@@ -1178,14 +1166,13 @@ void main() {
           arrange: () async {
             await openWithCachedProfile(apiTimestamp: null);
             when(
-              () => client.queryEventsDetailed(
-                any(),
-                useCache: any(named: 'useCache'),
-                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              () => client.readCurrentVersion(
+                kind: 0,
+                pubkey: any(named: 'pubkey'),
+                extraRelays: any(named: 'extraRelays'),
               ),
             ).thenAnswer(
-              (_) async =>
-                  (events: <Event>[], timedOut: false, noRelays: false),
+              (_) async => const CurrentVersionAbsent(),
             );
           },
         ),

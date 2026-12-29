@@ -80,6 +80,15 @@ class MonetizationLinksSettingsCubit
           visibleProviders: state.visibleProviders,
         ),
       );
+    } on ProfileRelaysUnansweredException catch (error, stackTrace) {
+      if (isClosed) return;
+      addError(error, stackTrace);
+      emit(
+        state.copyWith(
+          loadStatus: MonetizationLinksSettingsLoadStatus.failure,
+          unansweredRelays: error.relays,
+        ),
+      );
     } catch (error, stackTrace) {
       if (isClosed) return;
       addError(error, stackTrace);
@@ -226,6 +235,13 @@ class MonetizationLinksSettingsCubit
         stackTrace,
         MonetizationLinksSettingsSaveFailure.noRelays,
       );
+    } on ProfileRelaysUnansweredException catch (error, stackTrace) {
+      _emitFailure(
+        error,
+        stackTrace,
+        MonetizationLinksSettingsSaveFailure.relaysUnanswered,
+        unansweredRelays: error.relays,
+      );
     } on ProfilePublishFailedException catch (error, stackTrace) {
       _emitFailure(
         error,
@@ -259,8 +275,9 @@ class MonetizationLinksSettingsCubit
   void _emitFailure(
     Object error,
     StackTrace stackTrace,
-    MonetizationLinksSettingsSaveFailure failure,
-  ) {
+    MonetizationLinksSettingsSaveFailure failure, {
+    UnansweredProfileRelays? unansweredRelays,
+  }) {
     if (isClosed) return;
     addError(error, stackTrace);
     emit(
@@ -268,6 +285,7 @@ class MonetizationLinksSettingsCubit
         status: MonetizationLinksSettingsSaveStatus.failure,
         failure: failure,
         clearSavedProfile: true,
+        unansweredRelays: unansweredRelays,
       ),
     );
   }

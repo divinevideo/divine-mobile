@@ -90,14 +90,8 @@ void main() {
         ),
       ).thenAnswer((_) async => <Event>[]);
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-        ),
-      ).thenAnswer(
-        (_) async => (events: [relayCopy], timedOut: false, noRelays: false),
-      );
+        () => client.readCurrentVersion(kind: 0, pubkey: pubkey),
+      ).thenAnswer((_) async => CurrentVersionFound(relayCopy));
       when(
         () => client.sendProfileAwaitOk(
           profileContent: any(named: 'profileContent'),
@@ -355,23 +349,29 @@ void main() {
       expect(publishedContent()['display_name'], 'Newer name');
     });
 
-    test('publishes nothing when the save-time read does not settle', () async {
+    test('publishes nothing and names the relay when one does not answer '
+        'the save-time read', () async {
       final cubit = await openAndEditCashApp();
+      when(() => client.defaultRelayUrl).thenReturn('wss://default.example');
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-        ),
+        () => client.readCurrentVersion(kind: 0, pubkey: pubkey),
       ).thenAnswer(
-        (_) async => (events: <Event>[], timedOut: true, noRelays: false),
+        (_) async => const CurrentVersionFailed(
+          noRelay: false,
+          answeredRelays: ['wss://answering.example'],
+          unansweredRelays: ['wss://silent.example'],
+        ),
       );
 
       await cubit.save();
 
       expect(
         cubit.state.failure,
-        MonetizationLinksSettingsSaveFailure.publishFailed,
+        MonetizationLinksSettingsSaveFailure.relaysUnanswered,
+      );
+      expect(
+        cubit.state.unansweredRelays,
+        const UnansweredProfileRelays(['wss://silent.example']),
       );
       verifyNever(
         () => client.sendProfileAwaitOk(

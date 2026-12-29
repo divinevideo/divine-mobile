@@ -21,17 +21,22 @@ void main() {
   final pubkey = testPubkeyFromSeed(1);
   final l10n = lookupAppLocalizations(const Locale('en'));
 
-  PendingProfileSaveEntry entry(PendingProfileSaveStatus status) =>
-      PendingProfileSaveEntry(
-        userPubkey: pubkey,
-        payloadJson: PendingProfileSave(
-          pubkey: pubkey,
-          displayName: 'After',
-        ).encode(),
-        claimConfirmed: true,
-        status: status,
-        queuedAt: DateTime.utc(2026, 12, 19),
-      );
+  const silentRelays = UnansweredProfileRelays(['wss://silent.example']);
+
+  PendingProfileSaveEntry entry(
+    PendingProfileSaveStatus status, {
+    UnansweredProfileRelays? unansweredRelays,
+  }) => PendingProfileSaveEntry(
+    userPubkey: pubkey,
+    payloadJson: PendingProfileSave(
+      pubkey: pubkey,
+      displayName: 'After',
+      unansweredRelays: unansweredRelays,
+    ).encode(),
+    claimConfirmed: true,
+    status: status,
+    queuedAt: DateTime.utc(2026, 12, 19),
+  );
 
   group(PendingProfileSaveBanner, () {
     late _MockProfileRepository repository;
@@ -62,9 +67,10 @@ void main() {
     // the next.
     Future<void> showSlot(
       WidgetTester tester,
-      PendingProfileSaveStatus status,
-    ) async {
-      slot.add(entry(status));
+      PendingProfileSaveStatus status, {
+      UnansweredProfileRelays? unansweredRelays,
+    }) async {
+      slot.add(entry(status, unansweredRelays: unansweredRelays));
       await tester.pump();
       await tester.pump();
     }
@@ -86,6 +92,44 @@ void main() {
 
         expect(find.text(l10n.profileSaveFailedTitle), findsOneWidget);
         expect(find.text(l10n.profileSaveFailedDetail), findsOneWidget);
+        expect(find.text(l10n.profileSaveRetryAction), findsOneWidget);
+        expect(find.text(l10n.relaysManageAction), findsNothing);
+      });
+
+      testWidgets('the relay that held the save back, with the relay list '
+          'beside Retry', (tester) async {
+        await pumpBanner(tester);
+        await showSlot(
+          tester,
+          PendingProfileSaveStatus.failed,
+          unansweredRelays: silentRelays,
+        );
+
+        expect(find.text(l10n.profileSaveFailedTitle), findsOneWidget);
+        expect(
+          find.text(l10n.profileRelaysUnanswered(1, 'silent.example')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.profileSaveFailedDetail), findsNothing);
+        expect(find.text(l10n.relaysManageAction), findsOneWidget);
+        expect(find.text(l10n.profileSaveRetryAction), findsOneWidget);
+      });
+
+      testWidgets("only Retry when Divine's own relay held the save back", (
+        tester,
+      ) async {
+        await pumpBanner(tester);
+        await showSlot(
+          tester,
+          PendingProfileSaveStatus.failed,
+          unansweredRelays: const UnansweredProfileRelays(
+            ['wss://relay.divine.test'],
+            includesDefaultRelay: true,
+          ),
+        );
+
+        expect(find.text(l10n.profileDivineRelayUnanswered), findsOneWidget);
+        expect(find.text(l10n.relaysManageAction), findsNothing);
         expect(find.text(l10n.profileSaveRetryAction), findsOneWidget);
       });
     });
@@ -133,10 +177,15 @@ void main() {
         ),
       );
       await tester.pump();
-      await showSlot(tester, PendingProfileSaveStatus.failed);
+      await showSlot(
+        tester,
+        PendingProfileSaveStatus.failed,
+        unansweredRelays: silentRelays,
+      );
 
       expect(tester.takeException(), isNull);
       expect(find.text(dutch.profileSaveFailedTitle), findsOneWidget);
+      expect(find.text(dutch.relaysManageAction), findsOneWidget);
       expect(find.text(dutch.profileSaveRetryAction), findsOneWidget);
       await tester.ensureVisible(find.text(dutch.profileSaveRetryAction));
       await tester.tap(find.text(dutch.profileSaveRetryAction));

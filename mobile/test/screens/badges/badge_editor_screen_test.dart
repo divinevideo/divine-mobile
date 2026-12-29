@@ -433,7 +433,7 @@ void main() {
           );
           // Only here is there something the relay list can do about it.
           expect(
-            find.text(l10n.badgeEditorManageRelays),
+            find.text(l10n.relaysManageAction),
             refusal is BadgeRelaysUnansweredException
                 ? findsOneWidget
                 : findsNothing,
@@ -506,7 +506,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final manage = find.text(l10n.badgeEditorManageRelays);
+        final manage = find.text(l10n.relaysManageAction);
         await tester.ensureVisible(manage);
         await tester.pumpAndSettle();
         await tester.tap(manage);

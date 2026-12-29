@@ -1426,6 +1426,18 @@ abstract class AppLocalizations {
   /// **'Retrying'**
   String get profileSaveRetryingAction;
 
+  /// Shown when some of the user's relays stayed silent, so their profile was not read or saved: on the support links and remix settings and in the own-profile banner under profileSaveFailedTitle. {relays} lists their addresses without wss://, separated by commas; {count} is how many there are and only picks the wording. A Manage relays button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{relays} didn\'t answer, so we can\'t check for newer changes to your profile. Try again, or remove that relay.} other{{relays} didn\'t answer, so we can\'t check for newer changes to your profile. Try again, or remove those relays.}}'**
+  String profileRelaysUnanswered(int count, String relays);
+
+  /// Shown in the same places as profileRelaysUnanswered when Divine's own relay is among the silent ones. Nobody is asked to remove that one, so this only suggests trying again and no Manage relays button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine\'s relay didn\'t answer, so we can\'t check for newer changes to your profile. Try again in a moment.'**
+  String get profileDivineRelayUnanswered;
+
   /// No description provided for @profileCollaboratorInviteRetryUnavailable.
   ///
   /// In en, this message translates to:
@@ -26530,11 +26542,11 @@ abstract class AppLocalizations {
   /// **'This badge isn\'t on your relays anymore, so there\'s nothing to update. It may have been deleted in another app.'**
   String get badgeEditorDefinitionMissing;
 
-  /// Button under badgeEditorRelaysUnanswered that opens the Relays screen on top of the form.
+  /// Button beside a message naming relays that did not answer (badgeEditorRelaysUnanswered, profileRelaysUnanswered). Opens the Relays screen, where they can be removed.
   ///
   /// In en, this message translates to:
   /// **'Manage relays'**
-  String get badgeEditorManageRelays;
+  String get relaysManageAction;
 
   /// No description provided for @badgeEditorLoadError.
   ///

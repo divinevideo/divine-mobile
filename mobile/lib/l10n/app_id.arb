@@ -4878,7 +4878,7 @@
   "badgeEditorDivineRelayUnanswered": "Relay Divine tidak merespons, jadi kalau kamu menerbitkan lencana ini sekarang, lencana yang tidak bisa kami lihat mungkin tertimpa. Tidak ada yang diterbitkan. Coba lagi sebentar lagi.",
   "badgeEditorRelaysUnreachable": "Tidak satu pun relay kamu bisa dihubungi, jadi tidak ada yang diterbitkan. Cek koneksimu dan coba lagi.",
   "badgeEditorDefinitionMissing": "Lencana ini sudah tidak ada di relay kamu, jadi tidak ada yang bisa diperbarui. Mungkin sudah dihapus di aplikasi lain.",
-  "badgeEditorManageRelays": "Kelola relay",
+  "relaysManageAction": "Kelola relay",
   "badgeEditorLoadError": "Lencana ini gagal dimuat",
   "badgeDetailTitle": "Lencana",
   "badgeDetailMadeBy": "Dibuat oleh",
@@ -5545,6 +5545,8 @@
   "profileSaveFailedDetail": "Kami menyimpannya. Coba lagi untuk mengirimnya sekarang.",
   "profileSaveRetryAction": "Coba lagi",
   "profileSaveRetryingAction": "Mencoba lagi",
+  "profileRelaysUnanswered": "{count, plural, other{{relays} tidak merespons, jadi kami tidak bisa mengecek apakah ada perubahan yang lebih baru di profilmu. Coba lagi, atau hapus relay itu.}}",
+  "profileDivineRelayUnanswered": "Relay Divine tidak merespons, jadi kami tidak bisa mengecek apakah ada perubahan yang lebih baru di profilmu. Coba lagi sebentar lagi.",
   "profileCollaboratorInviteRetryUnavailable": "Kirim ulang undangan kolaborator sedang tidak tersedia saat ini.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Undangan kolaborator terkirim.} =1{1 undangan kolaborator masih perlu dikirim.} other{{count} undangan kolaborator masih perlu dikirim.}}",
   "@profileCollaboratorInviteRetryResult": {

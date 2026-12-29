@@ -15,8 +15,11 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import '../support/current_version_answers.dart';
+
 class MockNostrClient extends Mock implements NostrClient {
   MockNostrClient() {
+    when(() => defaultRelayUrl).thenReturn('wss://divine.example');
     // A relay search finds nobody unless a test stubs a result.
     when(
       () => queryUsers(
@@ -85,27 +88,21 @@ void main() {
     const testEventId =
         'f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2d3c4b5a6f1e2';
 
-    /// Stubs the connected relays' settled answer to a raw Kind 0 read.
-    void stubRawRelayRead({
-      List<Event> events = const [],
-      bool timedOut = false,
-      bool noRelays = false,
-    }) {
+    /// Stubs the relays' answer to the read a profile save starts from.
+    void stubRawRelayRead(CurrentVersionRead read) {
       when(
-        () => mockNostrClient.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        () => mockNostrClient.readCurrentVersion(
+          kind: 0,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
         ),
-      ).thenAnswer(
-        (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
-      );
+      ).thenAnswer((_) async => read);
     }
 
-    /// Every connected relay answers the raw Kind 0 read with
+    /// Every relay answers the raw Kind 0 read, and the newest version is
     /// [mockProfileEvent], which is what a publish seed reads.
     void stubRelaysServeProfileEvent() =>
-        stubRawRelayRead(events: [mockProfileEvent]);
+        stubRawRelayRead(CurrentVersionFound(mockProfileEvent));
 
     setUpAll(() {
       registerFallbackValue(<String, dynamic>{});
@@ -215,7 +212,7 @@ void main() {
           useCache: any(named: 'useCache'),
         ),
       ).thenAnswer((_) async => null);
-      stubRawRelayRead();
+      stubRawRelayRead(const CurrentVersionAbsent());
     }
 
     group('getCachedProfile', () {
@@ -667,7 +664,7 @@ void main() {
       });
 
       test('reports a miss every relay answered as conclusive', () async {
-        stubRawRelayRead();
+        stubRawRelayRead(const CurrentVersionAbsent());
 
         final read = await profileRepository.readFreshProfile(
           pubkey: testPubkey,
@@ -679,7 +676,7 @@ void main() {
       });
 
       test('reports a timed-out miss as inconclusive', () async {
-        stubRawRelayRead(timedOut: true);
+        stubRawRelayRead(oneRelaySilent);
 
         final read = await profileRepository.readFreshProfile(
           pubkey: testPubkey,
@@ -698,19 +695,17 @@ void main() {
           () async {
             var attempts = 0;
             when(
-              () => mockNostrClient.queryEventsDetailed(
-                any(),
-                useCache: false,
-                requireAllRelaysSettled: true,
+              () => mockNostrClient.readCurrentVersion(
+                kind: 0,
+                pubkey: any(named: 'pubkey'),
+                extraRelays: any(named: 'extraRelays'),
               ),
             ).thenAnswer((_) async {
               attempts++;
-              final found = recovers && attempts == 2;
-              return (
-                events: found ? [mockProfileEvent] : <Event>[],
-                timedOut: !found,
-                noRelays: false,
-              );
+              if (recovers && attempts == 2) {
+                return CurrentVersionFound(mockProfileEvent);
+              }
+              throw Exception('socket closed');
             });
 
             final read = await profileRepository.readFreshProfile(
@@ -730,8 +725,26 @@ void main() {
         );
       }
 
+      test('does not ask again when a relay stayed silent', () async {
+        stubRawRelayRead(oneRelaySilent);
+
+        final read = await profileRepository.readFreshProfile(
+          pubkey: testPubkey,
+          requireRawKind0: true,
+          rawKind0RetryDelays: const [Duration.zero],
+        );
+
+        expect(read, (profile: null, conclusive: false));
+        verify(
+          () => mockNostrClient.readCurrentVersion(
+            kind: 0,
+            pubkey: testPubkey,
+          ),
+        ).called(1);
+      });
+
       test('reports a miss with no relay connected as inconclusive', () async {
-        stubRawRelayRead(noRelays: true);
+        stubRawRelayRead(noRelayAnswered);
 
         final read = await profileRepository.readFreshProfile(
           pubkey: testPubkey,
@@ -1053,7 +1066,7 @@ void main() {
           'display raw read skips REST and accepts a partial relay answer',
           () async {
             when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
-            stubRawRelayRead(events: [mockProfileEvent], timedOut: true);
+            stubRawRelayRead(oneRelaySilent);
             final result = await repoWithFunnelcake.fetchRawProfileForDisplay(
               pubkey: testPubkey,
             );
@@ -1159,7 +1172,7 @@ void main() {
 
         test('display raw read retries after a strict session miss', () async {
           when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
-          stubRawRelayRead();
+          stubRawRelayRead(const CurrentVersionAbsent());
           expect(
             await repoWithFunnelcake.fetchFreshProfile(
               pubkey: testPubkey,
@@ -1315,10 +1328,10 @@ void main() {
             () => mockFunnelcakeClient.getUserProfile(testPubkey),
           ).called(1);
           verify(
-            () => mockNostrClient.queryEventsDetailed(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
+            () => mockNostrClient.readCurrentVersion(
+              kind: 0,
+              pubkey: any(named: 'pubkey'),
+              extraRelays: any(named: 'extraRelays'),
             ),
           ).called(1);
         });
@@ -1337,7 +1350,7 @@ void main() {
                 }),
               ),
             );
-            stubRawRelayRead();
+            stubRawRelayRead(const CurrentVersionAbsent());
             when(() => mockUserProfilesDao.getProfile(testPubkey)).thenAnswer(
               (_) async => UserProfile(
                 pubkey: testPubkey,
@@ -1371,7 +1384,7 @@ void main() {
                 }),
               ),
             );
-            stubRawRelayRead();
+            stubRawRelayRead(const CurrentVersionAbsent());
 
             final first = await repoWithFunnelcake.fetchFreshProfile(
               pubkey: testPubkey,
@@ -1388,10 +1401,10 @@ void main() {
               () => mockFunnelcakeClient.getUserProfile(testPubkey),
             ).called(1);
             verify(
-              () => mockNostrClient.queryEventsDetailed(
-                any(),
-                useCache: false,
-                requireAllRelaysSettled: true,
+              () => mockNostrClient.readCurrentVersion(
+                kind: 0,
+                pubkey: any(named: 'pubkey'),
+                extraRelays: any(named: 'extraRelays'),
               ),
             ).called(1);
           },
@@ -1413,17 +1426,15 @@ void main() {
 
             var relayFetchCount = 0;
             when(
-              () => mockNostrClient.queryEventsDetailed(
-                any(),
-                useCache: any(named: 'useCache'),
-                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              () => mockNostrClient.readCurrentVersion(
+                kind: 0,
+                pubkey: any(named: 'pubkey'),
+                extraRelays: any(named: 'extraRelays'),
               ),
             ).thenAnswer((_) async {
               relayFetchCount += 1;
-              return (
-                events: relayFetchCount == 1 ? <Event>[] : [mockProfileEvent],
-                timedOut: false,
-                noRelays: false,
+              return relaysHold(
+                relayFetchCount == 1 ? <Event>[] : [mockProfileEvent],
               );
             });
 
@@ -1623,20 +1634,15 @@ void main() {
               // A raw read seeds a whole-event replacement. An erased account
               // must defer the save, preserving the relay-only tags for retry.
               final relayReadStarted = Completer<void>();
-              final relayRead =
-                  Completer<
-                    ({List<Event> events, bool timedOut, bool noRelays})
-                  >();
+              final relayRead = Completer<CurrentVersionRead>();
               when(
                 () => mockFunnelcakeClient.getUserProfile(testPubkey),
               ).thenThrow(Exception('API down'));
               when(
-                () => mockNostrClient.queryEventsDetailed(
-                  any(),
-                  useCache: any(named: 'useCache'),
-                  requireAllRelaysSettled: any(
-                    named: 'requireAllRelaysSettled',
-                  ),
+                () => mockNostrClient.readCurrentVersion(
+                  kind: 0,
+                  pubkey: any(named: 'pubkey'),
+                  extraRelays: any(named: 'extraRelays'),
                 ),
               ).thenAnswer((_) {
                 relayReadStarted.complete();
@@ -1663,7 +1669,7 @@ void main() {
               await repoWithVanishDao.fetchBatchProfiles(pubkeys: [testPubkey]);
               expect(repoWithVanishDao.isVanished(testPubkey), isTrue);
               relayRead.complete(
-                (events: [mockProfileEvent], timedOut: false, noRelays: false),
+                relaysHold([mockProfileEvent]),
               );
 
               final read = await pending;
@@ -3918,7 +3924,7 @@ void main() {
             }),
             createdAt: DateTime(2026).millisecondsSinceEpoch ~/ 1000,
           );
-          stubRawRelayRead(events: [rawKind0]);
+          stubRawRelayRead(CurrentVersionFound(rawKind0));
           // A non-empty rawTags seed takes the tags-carrying overload.
           when(
             () => mockNostrClient.sendProfileAwaitOk(
@@ -3956,10 +3962,10 @@ void main() {
             await profileRepository.saveProfileEvent(displayName: 'Only Name');
 
             verifyNever(
-              () => mockNostrClient.queryEventsDetailed(
-                any(),
-                useCache: any(named: 'useCache'),
-                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              () => mockNostrClient.readCurrentVersion(
+                kind: 0,
+                pubkey: any(named: 'pubkey'),
+                extraRelays: any(named: 'extraRelays'),
               ),
             );
             verify(
@@ -4002,7 +4008,7 @@ void main() {
             // event timestamp, so the newer-than check cannot break the tie.
             createdAt: DateTime(2026).millisecondsSinceEpoch ~/ 1000,
           );
-          stubRawRelayRead(events: [rawKind0]);
+          stubRawRelayRead(CurrentVersionFound(rawKind0));
 
           await profileRepository.saveProfileEvent(
             displayName: 'Wolf M. Iversen',
@@ -4049,7 +4055,7 @@ void main() {
             jsonEncode({'display_name': 'Alice', 'name': 'alice'}),
             createdAt: DateTime(2026, 2).millisecondsSinceEpoch ~/ 1000,
           );
-          stubRawRelayRead(events: [newerSparserKind0]);
+          stubRawRelayRead(CurrentVersionFound(newerSparserKind0));
 
           await profileRepository.saveProfileEvent(
             displayName: 'Alice',
@@ -4098,7 +4104,7 @@ void main() {
             }),
             createdAt: DateTime(2026, 1, 3).millisecondsSinceEpoch ~/ 1000,
           );
-          stubRawRelayRead(events: [rawKind0]);
+          stubRawRelayRead(CurrentVersionFound(rawKind0));
 
           await repository.saveProfileEvent(
             displayName: 'New Name',
@@ -4173,7 +4179,7 @@ void main() {
             }),
             createdAt: DateTime(2026).millisecondsSinceEpoch ~/ 1000,
           );
-          stubRawRelayRead(events: [rawKind0]);
+          stubRawRelayRead(CurrentVersionFound(rawKind0));
           when(
             () => mockNostrClient.sendProfileAwaitOk(
               profileContent: any(named: 'profileContent'),
@@ -4360,7 +4366,7 @@ void main() {
             save(),
             throwsA(isA<ProfilePublishSeedUnavailableException>()),
           );
-          stubRawRelayRead(events: [rawKind0]);
+          stubRawRelayRead(CurrentVersionFound(rawKind0));
           await save();
 
           verify(
@@ -4395,7 +4401,7 @@ void main() {
             }),
             createdAt: DateTime.utc(2025).millisecondsSinceEpoch ~/ 1000,
           );
-          stubRawRelayRead(events: [rawKind0]);
+          stubRawRelayRead(CurrentVersionFound(rawKind0));
 
           await profileRepository.saveProfileEvent(
             displayName: 'New Name',
@@ -4473,7 +4479,7 @@ void main() {
               () => freshEvent.createdAt,
             ).thenReturn(DateTime(2026, 2).millisecondsSinceEpoch ~/ 1000);
             when(() => freshEvent.content).thenReturn(jsonEncode(freshContent));
-            stubRawRelayRead(events: [freshEvent]);
+            stubRawRelayRead(CurrentVersionFound(freshEvent));
 
             // currentProfile from REST has sparse rawData — the relay seed
             // wins because it has more keys.
@@ -4533,10 +4539,10 @@ void main() {
               'website': 'https://alice.example',
             });
             when(
-              () => mockNostrClient.queryEventsDetailed(
-                any(),
-                useCache: any(named: 'useCache'),
-                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              () => mockNostrClient.readCurrentVersion(
+                kind: 0,
+                pubkey: any(named: 'pubkey'),
+                extraRelays: any(named: 'extraRelays'),
               ),
             ).thenThrow(Exception('relay down'));
 
@@ -11185,10 +11191,10 @@ void main() {
         registerFallbackValue(<Filter>[]);
         var relayCount = 0;
         when(
-          () => nostr.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
+          () => nostr.readCurrentVersion(
+            kind: 0,
+            pubkey: any(named: 'pubkey'),
+            extraRelays: any(named: 'extraRelays'),
           ),
         ).thenAnswer((_) async {
           relayCount++;
@@ -11196,7 +11202,7 @@ void main() {
             relayStarted.complete();
             await releaseRelay.future;
           }
-          return (events: <Event>[], timedOut: true, noRelays: false);
+          return oneRelaySilent;
         });
         when(
           () => nostr.queryEvents(

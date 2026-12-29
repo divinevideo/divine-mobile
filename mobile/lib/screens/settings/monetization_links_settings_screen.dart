@@ -20,8 +20,11 @@ import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
+import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/profile/profile_relays_unanswered_notice.dart';
 import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:openvine/widgets/settings/settings_card.dart';
+import 'package:profile_repository/profile_repository.dart';
 
 class MonetizationLinksSettingsScreen extends ConsumerWidget {
   static const routeName = 'monetization-links-settings';
@@ -110,7 +113,8 @@ class _MonetizationLinksSettingsViewState
     >(
       listenWhen: (previous, current) =>
           previous.status != current.status ||
-          previous.savedProfile?.eventId != current.savedProfile?.eventId,
+          previous.savedProfile?.eventId != current.savedProfile?.eventId ||
+          previous.unansweredRelays != current.unansweredRelays,
       listener: _onStateChanged,
       builder: (context, state) {
         _syncControllers(state);
@@ -171,22 +175,7 @@ class _MonetizationLinksSettingsViewState
                     MonetizationLinksSettingsLoadStatus.failure)
                   Padding(
                     padding: const EdgeInsets.only(top: 16),
-                    child: Column(
-                      children: [
-                        Text(
-                          context.l10n.commonSomethingWentWrong,
-                          style: VineTheme.bodyMediumFont(
-                            color: context.vineColors.primaryText,
-                          ),
-                        ),
-                        DivineButton(
-                          label: context.l10n.commonRetry,
-                          onPressed: () => context
-                              .read<MonetizationLinksSettingsCubit>()
-                              .load(),
-                        ),
-                      ],
-                    ),
+                    child: _LoadFailure(relays: state.unansweredRelays),
                   ),
                 SettingsCardHeader(
                   context.l10n.monetizationSettingsTipSection,
@@ -247,18 +236,28 @@ class _MonetizationLinksSettingsViewState
               heightFactor: 1,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
-                child: DivineButton(
-                  label: state.isSaving
-                      ? context.l10n.monetizationSettingsSaving
-                      : appStoreTipPolicy
-                      ? context.l10n.monetizationTipsSettingsSave
-                      : context.l10n.monetizationSettingsSave,
-                  expanded: true,
-                  onPressed: state.canSave
-                      ? () => context
-                            .read<MonetizationLinksSettingsCubit>()
-                            .save()
-                      : null,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    if (state.unansweredRelays case final relays?
+                        when state.isReady)
+                      _SaveRelaysNotice(relays: relays),
+                    DivineButton(
+                      label: state.isSaving
+                          ? context.l10n.monetizationSettingsSaving
+                          : appStoreTipPolicy
+                          ? context.l10n.monetizationTipsSettingsSave
+                          : context.l10n.monetizationSettingsSave,
+                      expanded: true,
+                      onPressed: state.canSave
+                          ? () => context
+                                .read<MonetizationLinksSettingsCubit>()
+                                .save()
+                          : null,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -282,6 +281,16 @@ class _MonetizationLinksSettingsViewState
     BuildContext context,
     MonetizationLinksSettingsState state,
   ) {
+    // The notice on the screen names the relays until the next edit or try.
+    if (state.unansweredRelays case final relays?) {
+      announceDetached(
+        context,
+        profileRelaysUnansweredText(context.l10n, relays),
+        description: 'announce relays that did not answer',
+        logName: 'MonetizationLinksSettingsScreen',
+      );
+      return;
+    }
     switch (state.status) {
       case MonetizationLinksSettingsSaveStatus.success:
         ScaffoldMessenger.of(context).showSnackBar(
@@ -326,9 +335,55 @@ class _MonetizationLinksSettingsViewState
     return switch (failure) {
       MonetizationLinksSettingsSaveFailure.noRelays =>
         context.l10n.profileSetupNoRelaysConnected,
+      MonetizationLinksSettingsSaveFailure.relaysUnanswered ||
       MonetizationLinksSettingsSaveFailure.publishFailed ||
       null => context.l10n.monetizationSettingsSaveFailed,
     };
+  }
+}
+
+/// Names the relays that stopped a save, above the save button.
+class _SaveRelaysNotice extends StatelessWidget {
+  const _SaveRelaysNotice({required this.relays});
+
+  final UnansweredProfileRelays relays;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    // Large text or many relays must not push the form or the save button off
+    // the screen.
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height / 3,
+    ),
+    child: SingleChildScrollView(
+      child: ProfileRelaysUnansweredNotice(relays: relays),
+    ),
+  );
+}
+
+class _LoadFailure extends StatelessWidget {
+  const _LoadFailure({required this.relays});
+
+  /// The relays that did not answer, or null when something else failed.
+  final UnansweredProfileRelays? relays;
+
+  @override
+  Widget build(BuildContext context) {
+    void retry() => context.read<MonetizationLinksSettingsCubit>().load();
+    if (relays case final relays?) {
+      return ProfileRelaysUnansweredNotice(relays: relays, onRetry: retry);
+    }
+    return Column(
+      children: [
+        Text(
+          context.l10n.commonSomethingWentWrong,
+          style: VineTheme.bodyMediumFont(
+            color: context.vineColors.primaryText,
+          ),
+        ),
+        DivineButton(label: context.l10n.commonRetry, onPressed: retry),
+      ],
+    );
   }
 }
 

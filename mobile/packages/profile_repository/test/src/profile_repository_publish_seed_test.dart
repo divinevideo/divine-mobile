@@ -17,15 +17,19 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:profile_repository/profile_repository.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+import '../support/current_version_answers.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => defaultRelayUrl).thenReturn('wss://divine.example');
+  }
+}
 
 class _MockHttpClient extends Mock implements Client {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 class _MockVanishedProfilesDao extends Mock implements VanishedProfilesDao {}
-
-typedef _RelayRead = ({List<Event> events, bool timedOut, bool noRelays});
 
 void main() {
   group('ProfileRepository publish seed', () {
@@ -62,7 +66,7 @@ void main() {
       createdAt: createdAt,
     );
 
-    const answered = (events: <Event>[], timedOut: false, noRelays: false);
+    const answered = CurrentVersionAbsent();
 
     late AppDatabase db;
     late _MockNostrClient client;
@@ -111,21 +115,21 @@ void main() {
 
     tearDown(() async => db.close());
 
-    void stubRelayRead(Future<_RelayRead> Function() answer) {
+    void stubRelayRead(Future<CurrentVersionRead> Function() answer) {
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
         ),
       ).thenAnswer((_) => answer());
     }
 
     int relayReads() => verify(
-      () => client.queryEventsDetailed(
-        any(),
-        useCache: any(named: 'useCache'),
-        requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+      () => client.readCurrentVersion(
+        kind: 0,
+        pubkey: any(named: 'pubkey'),
+        extraRelays: any(named: 'extraRelays'),
       ),
     ).callCount;
 
@@ -190,11 +194,7 @@ void main() {
             ),
           );
           stubRelayRead(
-            () async => (
-              events: [indexerKind0(createdAt: 1789000000)],
-              timedOut: false,
-              noRelays: false,
-            ),
+            () async => relaysHold([indexerKind0(createdAt: 1789000000)]),
           );
 
           await expectLater(
@@ -222,8 +222,7 @@ void main() {
           isNull,
         );
         stubRelayRead(
-          () async =>
-              (events: [relayKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([relayKind0()]),
         );
 
         await repository.saveProfileEvent(
@@ -257,11 +256,8 @@ void main() {
           ),
         );
         stubRelayRead(
-          () async => (
-            events: [relayKind0(createdAt: 1790000100, name: 'Newer')],
-            timedOut: false,
-            noRelays: false,
-          ),
+          () async =>
+              relaysHold([relayKind0(createdAt: 1790000100, name: 'Newer')]),
         );
         await repository.saveProfileEvent(
           displayName: 'Ignored',
@@ -270,8 +266,7 @@ void main() {
         );
         // The relays now serve the copy before both saves.
         stubRelayRead(
-          () async =>
-              (events: [relayKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([relayKind0()]),
         );
 
         await repository.saveProfileEvent(displayName: 'Edited');
@@ -293,11 +288,7 @@ void main() {
       test('republishes the relay copy with its tags', () async {
         final cached = await cacheAndReadBack(relayKind0());
         stubRelayRead(
-          () async => (
-            events: [relayKind0()],
-            timedOut: false,
-            noRelays: false,
-          ),
+          () async => relaysHold([relayKind0()]),
         );
 
         await repository.saveProfileEvent(
@@ -326,7 +317,7 @@ void main() {
             createdAt: 1790000001,
           );
           stubRelayRead(
-            () async => (events: [newer], timedOut: false, noRelays: false),
+            () async => relaysHold([newer]),
           );
 
           final saved = await repository.saveProfileEvent(
@@ -353,11 +344,7 @@ void main() {
         final opened = UserProfile.fromNostrEvent(relayKind0());
         await cacheAndReadBack(relayKind0(createdAt: 1790000100));
         stubRelayRead(
-          () async => (
-            events: [relayKind0()],
-            timedOut: false,
-            noRelays: false,
-          ),
+          () async => relaysHold([relayKind0()]),
         );
 
         await expectLater(
@@ -382,8 +369,7 @@ void main() {
             final opened = UserProfile.fromNostrEvent(relayKind0());
             await cacheAndReadBack(relayKind0(createdAt: 1790000100));
             stubRelayRead(
-              () async =>
-                  (events: relayEvents, timedOut: false, noRelays: false),
+              () async => relaysHold(relayEvents),
             );
 
             await expectLater(
@@ -400,11 +386,11 @@ void main() {
       }
 
       test(
-        'defers instead of republishing when the relay read times out',
+        'names the relay instead of republishing when one stays silent',
         () async {
           final cached = await cacheAndReadBack(relayKind0());
           stubRelayRead(
-            () async => (events: <Event>[], timedOut: true, noRelays: false),
+            () async => oneRelaySilent,
           );
 
           await expectLater(
@@ -413,21 +399,30 @@ void main() {
               currentProfile: cached,
             ),
             throwsA(
-              isA<ProfilePublishSeedUnavailableException>().having(
-                (error) => error.toString(),
-                'diagnostic',
-                startsWith('ProfilePublishSeedUnavailableException:'),
-              ),
+              isA<ProfileRelaysUnansweredException>()
+                  .having(
+                    (error) => error.relays,
+                    'relays',
+                    const UnansweredProfileRelays(['wss://silent.example']),
+                  )
+                  .having(
+                    (error) => error.toString(),
+                    'diagnostic',
+                    allOf(
+                      startsWith('ProfileRelaysUnansweredException:'),
+                      isNot(contains('silent.example')),
+                    ),
+                  ),
             ),
           );
           expectNoPublish();
         },
       );
 
-      test('defers when no relay took the read', () async {
+      test('says that none is connected when no relay answers', () async {
         final cached = await cacheAndReadBack(relayKind0());
         stubRelayRead(
-          () async => (events: <Event>[], timedOut: false, noRelays: true),
+          () async => noRelayAnswered,
         );
 
         await expectLater(
@@ -435,7 +430,32 @@ void main() {
             displayName: 'After',
             currentProfile: cached,
           ),
-          throwsA(isA<ProfilePublishFailedException>()),
+          throwsA(isA<NoRelaysConnectedException>()),
+        );
+        expectNoPublish();
+      });
+
+      test('names no relay when all answered but time ran out', () async {
+        final cached = await cacheAndReadBack(relayKind0());
+        stubRelayRead(
+          () async => const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: ['wss://answering.example'],
+          ),
+        );
+
+        await expectLater(
+          repository.saveProfileEvent(
+            displayName: 'After',
+            currentProfile: cached,
+          ),
+          throwsA(
+            isA<ProfilePublishSeedUnavailableException>().having(
+              (error) => error.toString(),
+              'diagnostic',
+              startsWith('ProfilePublishSeedUnavailableException:'),
+            ),
+          ),
         );
         expectNoPublish();
       });
@@ -443,10 +463,10 @@ void main() {
       test('defers when the relay read throws', () async {
         final cached = await cacheAndReadBack(relayKind0());
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          () => client.readCurrentVersion(
+            kind: 0,
+            pubkey: any(named: 'pubkey'),
+            extraRelays: any(named: 'extraRelays'),
           ),
         ).thenThrow(Exception('socket closed'));
 
@@ -463,7 +483,7 @@ void main() {
       test('defers when the relay read outlasts the save budget', () async {
         final cached = await cacheAndReadBack(relayKind0());
         fakeAsync((async) {
-          stubRelayRead(() => Completer<_RelayRead>().future);
+          stubRelayRead(() => Completer<CurrentVersionRead>().future);
           Object? failure;
           unawaited(
             repository
@@ -472,7 +492,7 @@ void main() {
           );
 
           async
-            ..elapse(const Duration(seconds: 3, milliseconds: 999))
+            ..elapse(const Duration(seconds: 29, milliseconds: 999))
             ..flushMicrotasks();
           expect(failure, isNull);
 
@@ -488,7 +508,7 @@ void main() {
         'defers a first save with no local copy when the read is inconclusive',
         () async {
           stubRelayRead(
-            () async => (events: <Event>[], timedOut: true, noRelays: false),
+            () async => oneRelaySilent,
           );
 
           await expectLater(
@@ -556,11 +576,7 @@ void main() {
           relayKind0(createdAt: 1790000100, name: 'Edited once'),
         );
         stubRelayRead(
-          () async => (
-            events: [relayKind0()],
-            timedOut: false,
-            noRelays: false,
-          ),
+          () async => relaysHold([relayKind0()]),
         );
 
         await expectLater(
@@ -579,7 +595,7 @@ void main() {
           final cachedT1 = await cacheAndReadBack(
             relayKind0(createdAt: 1790000100, name: 'Edited once'),
           );
-          final connectedRead = Completer<_RelayRead>();
+          final connectedRead = Completer<CurrentVersionRead>();
           stubRelayRead(() => connectedRead.future);
           when(
             () => client.queryEvents(
@@ -594,11 +610,7 @@ void main() {
             currentProfile: cachedT1,
           );
           await Future<void>.delayed(Duration.zero);
-          connectedRead.complete((
-            events: [relayKind0()],
-            timedOut: false,
-            noRelays: false,
-          ));
+          connectedRead.complete(relaysHold([relayKind0()]));
 
           await expectLater(
             save,
@@ -613,8 +625,7 @@ void main() {
         () async {
           final cached = await cacheAndReadBack(relayKind0());
           stubRelayRead(
-            () async =>
-                (events: [relayKind0()], timedOut: true, noRelays: false),
+            () async => oneRelaySilent,
           );
 
           await expectLater(
@@ -633,11 +644,7 @@ void main() {
           relayKind0(createdAt: 1790000100, name: 'Edited once'),
         );
         stubRelayRead(
-          () async => (
-            events: [relayKind0()],
-            timedOut: false,
-            noRelays: false,
-          ),
+          () async => relaysHold([relayKind0()]),
         );
 
         await repository.saveProfileEvent(
@@ -668,11 +675,7 @@ void main() {
           });
           stubBatchReportsErased(api);
           stubRelayRead(
-            () async => (
-              events: [relayKind0()],
-              timedOut: false,
-              noRelays: false,
-            ),
+            () async => relaysHold([relayKind0()]),
           );
           final saving = repositoryWithApi(api);
           // Not cached, so the batch below asks Funnelcake; it carries no tags.
@@ -709,11 +712,7 @@ void main() {
           when(() => api.isAvailable).thenReturn(true);
           stubBatchReportsErased(api);
           stubRelayRead(
-            () async => (
-              events: [relayKind0()],
-              timedOut: false,
-              noRelays: false,
-            ),
+            () async => relaysHold([relayKind0()]),
           );
           final saving = repositoryWithApi(api);
           expect(await saving.fetchBatchProfiles(pubkeys: [pubkey]), isEmpty);
@@ -728,10 +727,10 @@ void main() {
           );
           expectNoPublish();
           verifyNever(
-            () => client.queryEventsDetailed(
-              any(),
-              useCache: any(named: 'useCache'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            () => client.readCurrentVersion(
+              kind: 0,
+              pubkey: any(named: 'pubkey'),
+              extraRelays: any(named: 'extraRelays'),
             ),
           );
         },
@@ -747,11 +746,7 @@ void main() {
             () => api.getUserProfile(pubkey),
           ).thenAnswer((_) async => const UserProfileVanished(pubkey: pubkey));
           stubRelayRead(
-            () async => (
-              events: [relayKind0()],
-              timedOut: false,
-              noRelays: false,
-            ),
+            () async => relaysHold([relayKind0()]),
           );
           final saving = repositoryWithApi(api);
 
@@ -765,10 +760,10 @@ void main() {
           expect(saving.isVanished(pubkey), isTrue);
           expectNoPublish();
           verifyNever(
-            () => client.queryEventsDetailed(
-              any(),
-              useCache: any(named: 'useCache'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            () => client.readCurrentVersion(
+              kind: 0,
+              pubkey: any(named: 'pubkey'),
+              extraRelays: any(named: 'extraRelays'),
             ),
           );
         },
@@ -790,11 +785,7 @@ void main() {
             () => vanishedDao.markVanished(any()),
           ).thenThrow(Exception('database is locked'));
           stubRelayRead(
-            () async => (
-              events: [relayKind0()],
-              timedOut: false,
-              noRelays: false,
-            ),
+            () async => relaysHold([relayKind0()]),
           );
           final saving = repositoryWithApi(
             api,
@@ -811,10 +802,10 @@ void main() {
           expect(saving.isVanished(pubkey), isTrue);
           expectNoPublish();
           verifyNever(
-            () => client.queryEventsDetailed(
-              any(),
-              useCache: any(named: 'useCache'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            () => client.readCurrentVersion(
+              kind: 0,
+              pubkey: any(named: 'pubkey'),
+              extraRelays: any(named: 'extraRelays'),
             ),
           );
         },
@@ -853,7 +844,7 @@ void main() {
           // A display read caches the undated REST profile first.
           await repository.fetchFreshProfile(pubkey: pubkey);
           stubRelayRead(
-            () async => (events: [loaded], timedOut: false, noRelays: false),
+            () async => relaysHold([loaded]),
           );
           expect(
             (await repository.readProfileForEditing(
@@ -876,11 +867,7 @@ void main() {
             claimConfirmed: true,
           );
           stubRelayRead(
-            () async => (
-              events: [untagged(1790000000, 'Older')],
-              timedOut: false,
-              noRelays: false,
-            ),
+            () async => relaysHold([untagged(1790000000, 'Older')]),
           );
           expect(
             await repository.drivePendingSave(pubkey),
@@ -931,7 +918,7 @@ void main() {
             claimConfirmed: true,
           );
           stubRelayRead(
-            () async => (events: [newer], timedOut: false, noRelays: false),
+            () async => relaysHold([newer]),
           );
         });
 
@@ -948,7 +935,7 @@ void main() {
             () async => PublishSuccess(event: untagged(1790000200, 'Saved')),
           );
           stubRelayRead(
-            () async => (events: [opening], timedOut: false, noRelays: false),
+            () async => relaysHold([opening]),
           );
         }
 
@@ -992,7 +979,7 @@ void main() {
           expectNoPublish();
 
           stubRelayRead(
-            () async => (events: [newer], timedOut: false, noRelays: false),
+            () async => relaysHold([newer]),
           );
           expect(
             await repository.drivePendingSave(pubkey),
@@ -1088,7 +1075,7 @@ void main() {
             await cacheAndReadBack(newer);
             await queueNip05Save(newer);
             stubRelayRead(
-              () async => (events: served, timedOut: false, noRelays: false),
+              () async => relaysHold(served),
             );
 
             final read = await repository.readProfileForSettingsSave(
@@ -1123,7 +1110,7 @@ void main() {
             final newer = kind0(1790000100, 'Newer', tags: relayTags);
             await queueNip05Save(older);
             stubRelayRead(
-              () async => (events: [newer], timedOut: false, noRelays: false),
+              () async => relaysHold([newer]),
             );
             PublishResult publishResult = const PublishFailed();
             when(
@@ -1152,7 +1139,7 @@ void main() {
               );
             }
             stubRelayRead(
-              () async => (events: [older], timedOut: false, noRelays: false),
+              () async => relaysHold([older]),
             );
             expect(
               await repository.drivePendingSave(pubkey),
@@ -1167,7 +1154,7 @@ void main() {
             description: 'the editor read',
             see: (Event newer) async {
               stubRelayRead(
-                () async => (events: [newer], timedOut: false, noRelays: false),
+                () async => relaysHold([newer]),
               );
               await repository.readProfileForEditing(pubkey: pubkey);
             },
@@ -1177,7 +1164,7 @@ void main() {
             see: (Event newer) async {
               when(() => client.publicKey).thenReturn('');
               stubRelayRead(
-                () async => (events: [newer], timedOut: false, noRelays: false),
+                () async => relaysHold([newer]),
               );
               await repository.readProfileForEditing(pubkey: pubkey);
               when(() => client.publicKey).thenReturn(pubkey);
@@ -1201,7 +1188,7 @@ void main() {
             expect(cached?.rawTags, isEmpty);
             await queueNip05Save(newer);
             stubRelayRead(
-              () async => (events: [older], timedOut: false, noRelays: false),
+              () async => relaysHold([older]),
             );
 
             expect(
@@ -1219,7 +1206,7 @@ void main() {
           await db.userProfilesDao.upsertProfile(
             UserProfile.fromNostrEvent(newer),
           );
-          final saveRead = Completer<_RelayRead>();
+          final saveRead = Completer<CurrentVersionRead>();
           stubRelayRead(() => saveRead.future);
           final saving = expectLater(
             repository.saveProfileEvent(
@@ -1233,14 +1220,14 @@ void main() {
           expect(relayReads(), 1);
 
           stubRelayRead(
-            () async => (events: [newer], timedOut: false, noRelays: false),
+            () async => relaysHold([newer]),
           );
           final load = await repository.readProfileForSettingsSave(
             pubkey: pubkey,
           );
           expect(load.profile?.rawTags, relayTags);
           saveRead.complete(
-            (events: [older], timedOut: false, noRelays: false),
+            relaysHold([older]),
           );
 
           await saving;
@@ -1255,7 +1242,7 @@ void main() {
             unawaited(queueNip05Save(newer));
             async.flushMicrotasks();
             stubRelayRead(
-              () async => (events: [older], timedOut: false, noRelays: false),
+              () async => relaysHold([older]),
             );
             when(
               () => client.queryEvents(
@@ -1298,7 +1285,7 @@ void main() {
               claimConfirmed: true,
             );
             stubRelayRead(
-              () async => (events: [seen], timedOut: false, noRelays: false),
+              () async => relaysHold([seen]),
             );
             when(
               () => client.sendProfileAwaitOk(
@@ -1320,7 +1307,7 @@ void main() {
             );
 
             stubRelayRead(
-              () async => (events: [seen], timedOut: false, noRelays: false),
+              () async => relaysHold([seen]),
             );
             when(
               () => client.sendProfileAwaitOk(
@@ -1386,8 +1373,7 @@ void main() {
           when(() => api.isAvailable).thenReturn(true);
           restServes(newer);
           stubRelayRead(
-            () async =>
-                (events: [relayKind0()], timedOut: false, noRelays: false),
+            () async => relaysHold([relayKind0()]),
           );
           repository = build();
         });
@@ -1410,7 +1396,7 @@ void main() {
           stubRelayRead(() async {
             asked.complete();
             await answered.future;
-            return (events: [relayKind0()], timedOut: false, noRelays: false);
+            return relaysHold([relayKind0()]);
           });
           await enqueueNip05Save();
           final retrying = repository.drivePendingSave(pubkey);
@@ -1456,7 +1442,7 @@ void main() {
           expectNoPublish();
 
           stubRelayRead(
-            () async => (events: [newer], timedOut: false, noRelays: false),
+            () async => relaysHold([newer]),
           );
           expect(
             await repository.drivePendingSave(pubkey),
@@ -1520,7 +1506,7 @@ void main() {
             expectNoPublish();
 
             stubRelayRead(
-              () async => (events: [newer], timedOut: false, noRelays: false),
+              () async => relaysHold([newer]),
             );
             expect(
               await repository.drivePendingSave(pubkey),
@@ -1558,8 +1544,7 @@ void main() {
               'the settings read is unfinished when the relays $relays',
               () async {
                 stubRelayRead(
-                  () async =>
-                      (events: relayEvents, timedOut: false, noRelays: false),
+                  () async => relaysHold(relayEvents),
                 );
 
                 final read = await repository.readProfileForSettingsSave(
@@ -1603,7 +1588,7 @@ void main() {
               claimConfirmed: true,
             );
             stubRelayRead(
-              () async => (events: [newer], timedOut: false, noRelays: false),
+              () async => relaysHold([newer]),
             );
             expect(
               await repository.drivePendingSave(pubkey),
@@ -1694,7 +1679,7 @@ void main() {
             when(() => api.isAvailable).thenReturn(false);
             repository = build();
             stubRelayRead(
-              () async => (events: [newer], timedOut: false, noRelays: false),
+              () async => relaysHold([newer]),
             );
             expect(
               await repository.drivePendingSave(pubkey),
@@ -1714,7 +1699,7 @@ void main() {
               claimConfirmed: true,
             );
             stubRelayRead(
-              () async => (events: <Event>[], timedOut: true, noRelays: false),
+              () async => oneRelaySilent,
             );
             expect(
               await repository.drivePendingSave(pubkey),
@@ -1724,8 +1709,7 @@ void main() {
             when(() => api.isAvailable).thenReturn(false);
             repository = build();
             stubRelayRead(
-              () async =>
-                  (events: [relayKind0()], timedOut: false, noRelays: false),
+              () async => relaysHold([relayKind0()]),
             );
             // The relays still serve the older tagged copy: publishing from it
             // would undo the newer profile.
@@ -1736,7 +1720,7 @@ void main() {
             expectNoPublish();
 
             stubRelayRead(
-              () async => (events: [newer], timedOut: false, noRelays: false),
+              () async => relaysHold([newer]),
             );
             expect(
               await repository.drivePendingSave(pubkey),
@@ -1791,8 +1775,7 @@ void main() {
             ),
           );
           stubRelayRead(
-            () async =>
-                (events: [relayKind0()], timedOut: false, noRelays: false),
+            () async => relaysHold([relayKind0()]),
           );
           expect(
             (await repository.readProfileForEditing(
@@ -1826,7 +1809,7 @@ void main() {
           expectNoPublish();
 
           stubRelayRead(
-            () async => (events: [newer], timedOut: false, noRelays: false),
+            () async => relaysHold([newer]),
           );
           expect(
             await repository.drivePendingSave(pubkey),
@@ -1865,8 +1848,7 @@ void main() {
             });
             await repository.enqueuePendingSave(payload, claimConfirmed: true);
             stubRelayRead(
-              () async =>
-                  (events: relayEvents, timedOut: false, noRelays: false),
+              () async => relaysHold(relayEvents),
             );
 
             expect(
@@ -1877,7 +1859,7 @@ void main() {
             expect(await db.pendingProfileSavesDao.get(pubkey), isNotNull);
 
             stubRelayRead(
-              () async => (events: [tagged], timedOut: false, noRelays: false),
+              () async => relaysHold([tagged]),
             );
             expect(
               await repository.drivePendingSave(pubkey),
@@ -1908,7 +1890,7 @@ void main() {
             createdAt: 1704067200,
           );
           stubRelayRead(
-            () async => (events: [raw], timedOut: false, noRelays: false),
+            () async => relaysHold([raw]),
           );
           await repository.enqueuePendingSave(
             const PendingProfileSave(
@@ -1941,7 +1923,7 @@ void main() {
           'and keeps the tags', () async {
         await cacheAndReadBack(relayKind0());
         stubRelayRead(
-          () async => (events: <Event>[], timedOut: false, noRelays: true),
+          () async => noRelayAnswered,
         );
         await repository.enqueuePendingSave(
           const PendingProfileSave(pubkey: pubkey, displayName: 'After'),
@@ -1955,11 +1937,7 @@ void main() {
         expectNoPublish();
 
         stubRelayRead(
-          () async => (
-            events: [relayKind0()],
-            timedOut: false,
-            noRelays: false,
-          ),
+          () async => relaysHold([relayKind0()]),
         );
         expect(
           await repository.drivePendingSave(pubkey),
@@ -1981,11 +1959,7 @@ void main() {
           (_) => Future<List<Event>>.error(StateError('indexer read broke')),
         );
         stubRelayRead(
-          () async => (
-            events: [relayKind0()],
-            timedOut: false,
-            noRelays: false,
-          ),
+          () async => relaysHold([relayKind0()]),
         );
 
         final fresh = await repository.fetchFreshProfile(
@@ -2014,11 +1988,7 @@ void main() {
           ),
         ).thenAnswer((_) => indexerRead.future);
         stubRelayRead(
-          () async => (
-            events: [relayKind0()],
-            timedOut: false,
-            noRelays: false,
-          ),
+          () async => relaysHold([relayKind0()]),
         );
 
         final fresh = await repository.fetchFreshProfile(
@@ -2044,7 +2014,7 @@ void main() {
 
       test('asks the relays again after a read that timed out', () async {
         stubRelayRead(
-          () async => (events: <Event>[], timedOut: true, noRelays: false),
+          () async => oneRelaySilent,
         );
 
         final first = await repository.fetchFreshProfile(
@@ -2092,8 +2062,7 @@ void main() {
         });
         stubBatchReportsErased(api);
         stubRelayRead(
-          () async =>
-              (events: [relayKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([relayKind0()]),
         );
         final reading = repositoryWithApi(api);
 
@@ -2110,10 +2079,10 @@ void main() {
         expect(read.profile, isNull);
         expect(read.conclusive, isFalse);
         verifyNever(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          () => client.readCurrentVersion(
+            kind: 0,
+            pubkey: any(named: 'pubkey'),
+            extraRelays: any(named: 'extraRelays'),
           ),
         );
       });
@@ -2132,7 +2101,7 @@ void main() {
           stubRelayRead(() async {
             relayStarted.complete();
             await releaseRelay.future;
-            return (events: <Event>[], timedOut: true, noRelays: false);
+            return oneRelaySilent;
           });
           final reading = repositoryWithApi(api);
 
@@ -2169,11 +2138,7 @@ void main() {
 
       test('returns the strict read when every relay settled', () async {
         stubRelayRead(
-          () async => (
-            events: [relayKind0()],
-            timedOut: false,
-            noRelays: false,
-          ),
+          () async => relaysHold([relayKind0()]),
         );
         stubDisplayRead(displayKind0());
 
@@ -2226,8 +2191,7 @@ void main() {
               );
             });
             stubRelayRead(
-              () async =>
-                  (events: relayEvents, timedOut: false, noRelays: false),
+              () async => relaysHold(relayEvents),
             );
             final read = await repository.readProfileForEditing(pubkey: pubkey);
 
@@ -2293,11 +2257,7 @@ void main() {
           );
 
           stubRelayRead(
-            () async => (
-              events: [relayKind0()],
-              timedOut: false,
-              noRelays: false,
-            ),
+            () async => relaysHold([relayKind0()]),
           );
           final read = await repository.readProfileForEditing(pubkey: pubkey);
 
@@ -2315,11 +2275,7 @@ void main() {
           await repository.readProfileForEditing(pubkey: pubkey);
 
           stubRelayRead(
-            () async => (
-              events: [relayKind0(createdAt: 1790000100)],
-              timedOut: false,
-              noRelays: false,
-            ),
+            () async => relaysHold([relayKind0(createdAt: 1790000100)]),
           );
           await repository.saveProfileEvent(
             displayName: 'Edited name',
@@ -2344,7 +2300,7 @@ void main() {
             UserProfile.fromNostrEvent(event),
           );
           stubRelayRead(
-            () async => (events: [event], timedOut: false, noRelays: false),
+            () async => relaysHold([event]),
           );
           await repository.readProfileForEditing(pubkey: pubkey);
 
@@ -2360,11 +2316,7 @@ void main() {
           final newer = relayKind0(createdAt: 1790000100, name: 'Newer');
           await cacheAndReadBack(newer);
           stubRelayRead(
-            () async => (
-              events: [relayKind0()],
-              timedOut: false,
-              noRelays: false,
-            ),
+            () async => relaysHold([relayKind0()]),
           );
 
           final read = await repository.readProfileForEditing(pubkey: pubkey);
@@ -2382,7 +2334,7 @@ void main() {
           final [winner, loser] = pair;
           await cacheAndReadBack(winner);
           stubRelayRead(
-            () async => (events: [loser], timedOut: false, noRelays: false),
+            () async => relaysHold([loser]),
           );
 
           final read = await repository.readProfileForEditing(pubkey: pubkey);
@@ -2397,8 +2349,7 @@ void main() {
         'editor opened with tags',
         () async {
           stubRelayRead(
-            () async =>
-                (events: [relayKind0()], timedOut: false, noRelays: false),
+            () async => relaysHold([relayKind0()]),
           );
           final opened = await repository.readProfileForEditing(pubkey: pubkey);
           expect(opened.profile?.rawTags, relayTags);
@@ -2416,8 +2367,7 @@ void main() {
           );
 
           stubRelayRead(
-            () async =>
-                (events: [relayKind0()], timedOut: false, noRelays: false),
+            () async => relaysHold([relayKind0()]),
           );
           await save();
 
@@ -2428,7 +2378,7 @@ void main() {
       test('falls back to the display read, unsettled, when the strict read '
           'does not settle', () async {
         stubRelayRead(
-          () async => (events: <Event>[], timedOut: true, noRelays: false),
+          () async => oneRelaySilent,
         );
         stubDisplayRead(displayKind0());
 
@@ -2446,7 +2396,7 @@ void main() {
           );
           stubRelayRead(
             () async =>
-                (events: <Event>[], timedOut: timedOut, noRelays: false),
+                timedOut ? oneRelaySilent : const CurrentVersionAbsent(),
           );
           stubDisplayRead(displayKind0());
 
@@ -2460,7 +2410,7 @@ void main() {
         'reports an unsettled miss when neither read finds a profile',
         () async {
           stubRelayRead(
-            () async => (events: <Event>[], timedOut: true, noRelays: false),
+            () async => oneRelaySilent,
           );
           stubDisplayRead(null);
 
@@ -2522,8 +2472,7 @@ void main() {
             ),
           );
           stubRelayRead(
-            () async =>
-                (events: [relayKind0()], timedOut: false, noRelays: false),
+            () async => relaysHold([relayKind0()]),
           );
           // A display read notes the newer REST copy; then REST goes away.
           await repository.fetchFreshProfile(pubkey: pubkey);
@@ -2547,8 +2496,7 @@ void main() {
           (profile: null, conclusive: true),
         );
         stubRelayRead(
-          () async =>
-              (events: [relayKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([relayKind0()]),
         );
         // A plain raw read still trusts the miss it remembered.
         expect(
@@ -2639,8 +2587,7 @@ void main() {
 
       Future<UserProfile> firstSave() async {
         stubRelayRead(
-          () async =>
-              (events: [relayKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([relayKind0()]),
         );
         final saved = await saveRemixing(allowed: false);
         expect(saved.rawData, equals(remixingOff));
@@ -2655,7 +2602,7 @@ void main() {
             'relays $relays', () async {
           restServes((await firstSave()).createdAt);
           stubRelayRead(
-            () async => (events: relayEvents, timedOut: false, noRelays: false),
+            () async => relaysHold(relayEvents),
           );
 
           final saved = await repository.saveProfileEvent(
@@ -2674,7 +2621,7 @@ void main() {
         test('the settings read returns it when the relays $relays', () async {
           final first = await firstSave();
           stubRelayRead(
-            () async => (events: relayEvents, timedOut: false, noRelays: false),
+            () async => relaysHold(relayEvents),
           );
 
           expect(
@@ -2720,8 +2667,7 @@ void main() {
       test('another settings save builds on it when it shares a read that '
           'began before it', () async {
         stubRelayRead(
-          () async =>
-              (events: [indexerKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([indexerKind0()]),
         );
         // A display read notes a newer REST profile; then REST goes away and
         // the cache evicts the row.
@@ -2740,7 +2686,10 @@ void main() {
 
         // The settings load has the relays' answer and waits for the indexer
         // while an Edit Profile save is confirmed.
-        final load = repository.readProfileForSettingsSave(pubkey: pubkey);
+        final load = repository.readProfileForSettingsSave(
+          pubkey: pubkey,
+          includeDefaultRelay: true,
+        );
         await pumpEventQueue();
         await repository.saveProfileEvent(displayName: 'Edited');
         final second = saveRemixing(allowed: false);
@@ -2782,7 +2731,7 @@ void main() {
       test('another full save still waits for a newer relay copy that a failed '
           'one read', () async {
         void relaysServe(Event event) => stubRelayRead(
-          () async => (events: [event], timedOut: false, noRelays: false),
+          () async => relaysHold([event]),
         );
         relaysServe(relayKind0());
         await repository.saveProfileEvent(displayName: 'Edited');
@@ -2829,8 +2778,7 @@ void main() {
         expect(published, hasLength(1));
 
         stubRelayRead(
-          () async =>
-              (events: [published.single], timedOut: false, noRelays: false),
+          () async => relaysHold([published.single]),
         );
         expect(
           await repository.drivePendingSave(pubkey),
@@ -2845,12 +2793,12 @@ void main() {
       test('the settings read still needs every relay to answer', () async {
         await firstSave();
         stubRelayRead(
-          () async => (events: [relayKind0()], timedOut: true, noRelays: false),
+          () async => oneRelaySilent,
         );
 
-        expect(
-          await repository.readProfileForSettingsSave(pubkey: pubkey),
-          (profile: null, conclusive: false),
+        await expectLater(
+          repository.readProfileForSettingsSave(pubkey: pubkey),
+          throwsA(isA<ProfileRelaysUnansweredException>()),
         );
       });
     });
@@ -2864,8 +2812,7 @@ void main() {
         newer = relayKind0(createdAt: 1790000100, name: 'Newer');
         await cacheAndReadBack(newer);
         stubRelayRead(
-          () async =>
-              (events: [relayKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([relayKind0()]),
         );
         when(
           () => client.queryEvents(
@@ -2937,8 +2884,7 @@ void main() {
         ).thenThrow(const FunnelcakeException('offline'));
         repository = repositoryWithApi(api);
         stubRelayRead(
-          () async =>
-              (events: [indexerKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([indexerKind0()]),
         );
         final read = await readWhenIndexerServes([]);
         expect(read.conclusive, isTrue);
@@ -2959,7 +2905,7 @@ void main() {
         final newer = relayKind0(createdAt: 1790000100, name: 'Newer');
         // A first save reads the newer copy, so it becomes known, and fails.
         stubRelayRead(
-          () async => (events: [newer], timedOut: false, noRelays: false),
+          () async => relaysHold([newer]),
         );
         when(
           () => client.sendProfileAwaitOk(
@@ -2978,8 +2924,7 @@ void main() {
         // Now the connected relays serve the older copy, and only a slow
         // indexer still has the newer one.
         stubRelayRead(
-          () async =>
-              (events: [relayKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([relayKind0()]),
         );
         final indexer = Completer<List<Event>>();
         when(
@@ -3027,7 +2972,7 @@ void main() {
       test('the settings read waits for the indexer too', () async {
         final newer = relayKind0(createdAt: 1790000100, name: 'Newer');
         stubRelayRead(
-          () async => (events: [newer], timedOut: false, noRelays: false),
+          () async => relaysHold([newer]),
         );
         when(
           () => client.sendProfileAwaitOk(
@@ -3043,8 +2988,7 @@ void main() {
           throwsA(isA<ProfilePublishFailedException>()),
         );
         stubRelayRead(
-          () async =>
-              (events: [relayKind0()], timedOut: false, noRelays: false),
+          () async => relaysHold([relayKind0()]),
         );
         final indexer = Completer<List<Event>>();
         when(
@@ -3087,8 +3031,7 @@ void main() {
           );
           // The connected relays serve the older copy.
           stubRelayRead(
-            () async =>
-                (events: [relayKind0()], timedOut: false, noRelays: false),
+            () async => relaysHold([relayKind0()]),
           );
           // A display read notes the newer REST timestamp.
           await repository.fetchFreshProfile(pubkey: pubkey);

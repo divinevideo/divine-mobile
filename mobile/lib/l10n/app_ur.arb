@@ -432,6 +432,8 @@
   "profileSaveFailedDetail": "ہم نے انہیں محفوظ رکھا ہے۔ ابھی بھیجنے کے لیے دوبارہ کوشش کریں۔",
   "profileSaveRetryAction": "دوبارہ کوشش کریں",
   "profileSaveRetryingAction": "دوبارہ کوشش جاری ہے",
+  "profileRelaysUnanswered": "{count, plural, one{{relays} نے جواب نہیں دیا، اس لیے ہم یہ نہیں دیکھ سکتے کہ آپ کی پروفائل میں کوئی نئی تبدیلیاں ہیں یا نہیں۔ دوبارہ کوشش کریں یا اس ریلے کو ہٹا دیں۔} other{{relays} نے جواب نہیں دیا، اس لیے ہم یہ نہیں دیکھ سکتے کہ آپ کی پروفائل میں کوئی نئی تبدیلیاں ہیں یا نہیں۔ دوبارہ کوشش کریں یا ان ریلے کو ہٹا دیں۔}}",
+  "profileDivineRelayUnanswered": "Divine کے ریلے نے جواب نہیں دیا، اس لیے ہم یہ نہیں دیکھ سکتے کہ آپ کی پروفائل میں کوئی نئی تبدیلیاں ہیں یا نہیں۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
   "profileCollaboratorInviteRetryUnavailable": "شریک کار دعوت کی دوبارہ کوشش فی الحال دستیاب نہیں ہے۔",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{شریک کار دعوتیں بھیج دی گئیں۔} =1{1 شریک کار دعوت ابھی بھیجنا باقی ہے۔} other{{count} شریک کار دعوتیں ابھی بھیجنی باقی ہیں۔}}",
   "@profileCollaboratorInviteRetryResult": {
@@ -6843,7 +6845,7 @@
   "badgeEditorDivineRelayUnanswered": "Divine کے ریلے نے جواب نہیں دیا، اس لیے شائع کرنے پر یہ بیج کسی ایسے بیج کی جگہ لے سکتا ہے جو ہمیں نظر نہیں آ رہا۔ کچھ شائع نہیں ہوا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔",
   "badgeEditorRelaysUnreachable": "آپ کے کسی بھی ریلے تک رسائی نہیں ہو سکی، اس لیے کچھ شائع نہیں ہوا۔ اپنا کنکشن چیک کر کے دوبارہ کوشش کریں۔",
   "badgeEditorDefinitionMissing": "یہ بیج اب آپ کے ریلے پر موجود نہیں، اس لیے اپ ڈیٹ کرنے کو کچھ نہیں ہے۔ ممکن ہے اسے کسی دوسری ایپ میں حذف کر دیا گیا ہو۔",
-  "badgeEditorManageRelays": "ریلے کا نظم کریں",
+  "relaysManageAction": "ریلے کا نظم کریں",
   "badgeEditorLoadError": "یہ بیج لوڈ نہیں ہو سکا",
   "badgeDetailTitle": "بیج",
   "badgeDetailMadeBy": "بنانے والا",

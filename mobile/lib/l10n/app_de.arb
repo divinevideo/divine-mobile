@@ -4878,7 +4878,7 @@
   "badgeEditorDivineRelayUnanswered": "Das Relay von Divine hat nicht geantwortet. Beim Veröffentlichen könnten wir also ein Badge überschreiben, das wir nicht sehen. Es wurde nichts veröffentlicht. Versuch es gleich nochmal.",
   "badgeEditorRelaysUnreachable": "Keins deiner Relays war erreichbar, deshalb wurde nichts veröffentlicht. Prüf deine Verbindung und versuch es nochmal.",
   "badgeEditorDefinitionMissing": "Dieses Badge ist nicht mehr auf deinen Relays, es gibt also nichts zu aktualisieren. Vielleicht wurde es in einer anderen App gelöscht.",
-  "badgeEditorManageRelays": "Relays verwalten",
+  "relaysManageAction": "Relays verwalten",
   "badgeEditorLoadError": "Dieses Badge konnte nicht geladen werden",
   "badgeDetailTitle": "Badge",
   "badgeDetailMadeBy": "Gemacht von",
@@ -5545,6 +5545,8 @@
   "profileSaveFailedDetail": "Wir haben sie behalten. Versuch es erneut, um sie jetzt zu senden.",
   "profileSaveRetryAction": "Erneut versuchen",
   "profileSaveRetryingAction": "Wird wiederholt",
+  "profileRelaysUnanswered": "{count, plural, one{{relays} hat nicht geantwortet. Deshalb können wir nicht prüfen, ob es neuere Änderungen an deinem Profil gibt. Versuch es nochmal oder entferne das Relay.} other{{relays} haben nicht geantwortet. Deshalb können wir nicht prüfen, ob es neuere Änderungen an deinem Profil gibt. Versuch es nochmal oder entferne diese Relays.}}",
+  "profileDivineRelayUnanswered": "Das Relay von Divine hat nicht geantwortet. Deshalb können wir nicht prüfen, ob es neuere Änderungen an deinem Profil gibt. Versuch es gleich nochmal.",
   "profileCollaboratorInviteRetryUnavailable": "Das erneute Senden der Mitwirkenden-Einladung ist gerade nicht möglich.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Mitwirkenden-Einladungen gesendet.} =1{1 Mitwirkenden-Einladung muss noch gesendet werden.} other{{count} Mitwirkenden-Einladungen müssen noch gesendet werden.}}",
   "@profileCollaboratorInviteRetryResult": {

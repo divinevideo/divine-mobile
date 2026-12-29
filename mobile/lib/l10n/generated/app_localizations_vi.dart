@@ -797,6 +797,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profileSaveRetryingAction => 'Đang thử lại';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays không phản hồi, nên bọn mình không kiểm tra được hồ sơ của bạn có thay đổi mới hơn hay không. Thử lại hoặc xoá relay không phản hồi.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Relay của Divine không phản hồi, nên bọn mình không kiểm tra được hồ sơ của bạn có thay đổi mới hơn hay không. Thử lại sau giây lát.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Hiện chưa thể gửi lại lời mời cộng tác.';
 
@@ -15513,7 +15528,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Huy hiệu này không còn trên các relay của bạn, nên không có gì để cập nhật. Có thể nó đã bị xoá ở ứng dụng khác.';
 
   @override
-  String get badgeEditorManageRelays => 'Quản lý relay';
+  String get relaysManageAction => 'Quản lý relay';
 
   @override
   String get badgeEditorLoadError => 'Không tải được huy hiệu này';

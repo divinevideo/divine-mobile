@@ -695,6 +695,22 @@
   "@profileSaveRetryingAction": {
     "description": "Label of the failed profile-save banner button while the retry is being queued."
   },
+  "profileRelaysUnanswered": "{count, plural, =1{{relays} didn't answer, so we can't check for newer changes to your profile. Try again, or remove that relay.} other{{relays} didn't answer, so we can't check for newer changes to your profile. Try again, or remove those relays.}}",
+  "@profileRelaysUnanswered": {
+    "description": "Shown when some of the user's relays stayed silent, so their profile was not read or saved: on the support links and remix settings and in the own-profile banner under profileSaveFailedTitle. {relays} lists their addresses without wss://, separated by commas; {count} is how many there are and only picks the wording. A Manage relays button follows.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "relays": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDivineRelayUnanswered": "Divine's relay didn't answer, so we can't check for newer changes to your profile. Try again in a moment.",
+  "@profileDivineRelayUnanswered": {
+    "description": "Shown in the same places as profileRelaysUnanswered when Divine's own relay is among the silent ones. Nobody is asked to remove that one, so this only suggests trying again and no Manage relays button follows."
+  },
   "profileCollaboratorInviteRetryUnavailable": "Collaborator invite retry is unavailable right now.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Collaborator invites sent.} =1{1 collaborator invite still needs to send.} other{{count} collaborator invites still need to send.}}",
   "@profileCollaboratorInviteRetryResult": {
@@ -13884,9 +13900,9 @@
   "@badgeEditorDefinitionMissing": {
     "description": "Shown above the Publish button when every relay answered but none holds the badge being edited."
   },
-  "badgeEditorManageRelays": "Manage relays",
-  "@badgeEditorManageRelays": {
-    "description": "Button under badgeEditorRelaysUnanswered that opens the Relays screen on top of the form."
+  "relaysManageAction": "Manage relays",
+  "@relaysManageAction": {
+    "description": "Button beside a message naming relays that did not answer (badgeEditorRelaysUnanswered, profileRelaysUnanswered). Opens the Relays screen, where they can be removed."
   },
   "badgeEditorLoadError": "Could not load this badge",
   "badgeDetailTitle": "Badge",

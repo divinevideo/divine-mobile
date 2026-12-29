@@ -18,8 +18,11 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:profile_repository/profile_repository.dart';
 
+import '../support/current_version_answers.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
+    when(() => defaultRelayUrl).thenReturn('wss://divine.example');
     // The indexer read can only add a copy, so it answers nothing here and
     // the connected read supplies the relay copy.
     when(
@@ -82,17 +85,13 @@ void main() {
       bool useLatestProfileFields = false,
     }) async {
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
         ),
       ).thenAnswer(
-        (_) async => (
-          events: [?relayCopy, ?additionalRelayCopy],
-          timedOut: false,
-          noRelays: false,
-        ),
+        (_) async => relaysHold([?relayCopy, ?additionalRelayCopy]),
       );
       when(
         () => client.sendProfileAwaitOk(
@@ -401,13 +400,13 @@ void main() {
       final relayCopy = kind0(nowSeconds);
       final initial = UserProfile.fromNostrEvent(relayCopy);
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
         ),
       ).thenAnswer(
-        (_) async => (events: [relayCopy], timedOut: false, noRelays: false),
+        (_) async => relaysHold([relayCopy]),
       );
       final firstStarted = Completer<void>();
       final releaseFirst = Completer<void>();
@@ -477,14 +476,13 @@ void main() {
             var onRelay = kind0(nowSeconds - relayCopyAge);
             final initial = UserProfile.fromNostrEvent(onRelay);
             when(
-              () => client.queryEventsDetailed(
-                any(),
-                useCache: any(named: 'useCache'),
-                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              () => client.readCurrentVersion(
+                kind: 0,
+                pubkey: any(named: 'pubkey'),
+                extraRelays: any(named: 'extraRelays'),
               ),
             ).thenAnswer(
-              (_) async =>
-                  (events: [onRelay], timedOut: false, noRelays: false),
+              (_) async => relaysHold([onRelay]),
             );
             final signature = Completer<void>();
             var sends = 0;
@@ -538,7 +536,7 @@ void main() {
               ),
             );
 
-            async.elapse(const Duration(seconds: 59));
+            async.elapse(const Duration(seconds: 89));
             expect(waitingError, isNull);
             async.elapse(const Duration(seconds: 1));
             expect(waitingError, isA<ProfilePublishSeedUnavailableException>());

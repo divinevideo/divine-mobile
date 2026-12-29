@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:models/models.dart';
+import 'package:profile_repository/src/unanswered_profile_relays.dart';
 
 /// The raw intent of a single profile/username save, persisted in the
 /// durable pending-save slot so `ProfileRepository.drivePendingSave` can
@@ -31,6 +32,7 @@ class PendingProfileSave {
     this.useLatestProfileFields = false,
     this.openingTaggedProfileCreatedAt,
     this.knownProfileCreatedAt,
+    this.unansweredRelays,
   });
 
   /// Reconstructs a payload from its [toJson] map.
@@ -38,6 +40,7 @@ class PendingProfileSave {
     final links = json['monetizationLinks'] as List<dynamic>?;
     final taggedCreatedAt = json['openingTaggedProfileCreatedAt'] as int?;
     final knownCreatedAt = json['knownProfileCreatedAt'] as int?;
+    final unanswered = json['unansweredRelays'] as Map<String, dynamic>?;
     return PendingProfileSave(
       pubkey: json['pubkey'] as String,
       displayName: json['displayName'] as String,
@@ -59,6 +62,9 @@ class PendingProfileSave {
       knownProfileCreatedAt: knownCreatedAt == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(knownCreatedAt, isUtc: true),
+      unansweredRelays: unanswered == null
+          ? null
+          : UnansweredProfileRelays.fromJson(unanswered),
     );
   }
 
@@ -124,10 +130,16 @@ class PendingProfileSave {
   /// not report a version the relays lack.
   final DateTime? knownProfileCreatedAt;
 
-  /// A copy of this save with the profile timestamps a failed drive saw.
-  PendingProfileSave withProfileEvidence({
+  /// The relays that held the last drive back by not answering, or null when
+  /// it stopped for another reason. Shown once the retry gives up; it never
+  /// affects what is published.
+  final UnansweredProfileRelays? unansweredRelays;
+
+  /// A copy of this save with what a failed drive learned.
+  PendingProfileSave withDriveEvidence({
     required DateTime? openingTaggedProfileCreatedAt,
     required DateTime? knownProfileCreatedAt,
+    required UnansweredProfileRelays? unansweredRelays,
   }) => PendingProfileSave(
     pubkey: pubkey,
     displayName: displayName,
@@ -143,6 +155,7 @@ class PendingProfileSave {
     useLatestProfileFields: useLatestProfileFields,
     openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
     knownProfileCreatedAt: knownProfileCreatedAt,
+    unansweredRelays: unansweredRelays,
   );
 
   /// Whether this save requests a divine.video username that must be claimed
@@ -171,6 +184,8 @@ class PendingProfileSave {
           openingTaggedProfileCreatedAt!.millisecondsSinceEpoch,
     if (knownProfileCreatedAt != null)
       'knownProfileCreatedAt': knownProfileCreatedAt!.millisecondsSinceEpoch,
+    if (unansweredRelays != null)
+      'unansweredRelays': unansweredRelays!.toJson(),
   };
 
   /// Encodes the payload to the JSON string stored in the slot.

@@ -150,6 +150,23 @@ void main() {
     });
   });
 
+  group('relayDisplayName', () {
+    test('drops the scheme and keeps the port and path', () {
+      expect(relayDisplayName('wss://relay.example.com'), 'relay.example.com');
+      expect(
+        relayDisplayName('ws://localhost:47777/inbox'),
+        'localhost:47777/inbox',
+      );
+    });
+
+    test('leaves out a login and a query, which can carry a secret', () {
+      expect(
+        relayDisplayName('wss://user:secret@relay.example.com/?token=secret'),
+        'relay.example.com/',
+      );
+    });
+  });
+
   group('relayWsToHttpBase', () {
     test('keeps generic relay host conversion unchanged', () {
       expect(

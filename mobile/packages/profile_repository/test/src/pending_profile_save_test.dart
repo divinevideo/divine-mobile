@@ -95,7 +95,7 @@ void main() {
       },
     );
 
-    test('withProfileEvidence changes only the timestamps', () {
+    test('withDriveEvidence changes only what the drive learned', () {
       final payload = PendingProfileSave(
         pubkey: pubkey,
         displayName: 'Alice',
@@ -121,10 +121,14 @@ void main() {
       );
       final tagged = DateTime.utc(2026, 11);
       final known = DateTime.utc(2026, 12);
+      const relays = UnansweredProfileRelays([
+        'wss://relay.example',
+      ], includesDefaultRelay: true);
 
-      final copy = payload.withProfileEvidence(
+      final copy = payload.withDriveEvidence(
         openingTaggedProfileCreatedAt: tagged,
         knownProfileCreatedAt: known,
+        unansweredRelays: relays,
       );
 
       expect(
@@ -133,8 +137,10 @@ void main() {
           ...payload.toJson(),
           'openingTaggedProfileCreatedAt': tagged.millisecondsSinceEpoch,
           'knownProfileCreatedAt': known.millisecondsSinceEpoch,
+          'unansweredRelays': relays.toJson(),
         }),
       );
+      expect(PendingProfileSave.decode(copy.encode()).unansweredRelays, relays);
     });
 
     group('requiresClaim', () {

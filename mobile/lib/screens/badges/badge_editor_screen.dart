@@ -6,7 +6,6 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/badges/badge_editor_cubit.dart';
@@ -18,10 +17,11 @@ import 'package:openvine/screens/badges/badges_screen.dart';
 import 'package:openvine/screens/image_crop_editor/image_crop_editor.dart';
 import 'package:openvine/screens/profile_setup/widgets/profile_image_actions_sheet.dart';
 import 'package:openvine/screens/profile_setup/widgets/profile_image_picker.dart';
-import 'package:openvine/screens/relay_settings_screen.dart';
 import 'package:openvine/utils/badge_links.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/relay_url_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/manage_relays_button.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -278,7 +278,7 @@ String? _publishProblem(AppLocalizations l10n, BadgeEditorState state) =>
       BadgeEditorStatus.saveFailure => l10n.badgeEditorSaveError,
       BadgeEditorStatus.relaysUnanswered => l10n.badgeEditorRelaysUnanswered(
         state.unansweredRelays.length,
-        state.unansweredRelays.map(_relayName).join(', '),
+        state.unansweredRelays.map(relayDisplayName).join(', '),
       ),
       BadgeEditorStatus.primaryRelayUnanswered =>
         l10n.badgeEditorDivineRelayUnanswered,
@@ -291,13 +291,6 @@ String? _publishProblem(AppLocalizations l10n, BadgeEditorState state) =>
       BadgeEditorStatus.saving ||
       BadgeEditorStatus.saved => null,
     };
-
-/// A relay's address without its scheme, which says nothing to a reader, and
-/// without a login or query, which can carry a secret.
-String _relayName(String url) {
-  final uri = Uri.parse(url);
-  return '${uri.host}${uri.hasPort ? ':${uri.port}' : ''}${uri.path}';
-}
 
 class _BadgeEditorForm extends StatelessWidget {
   const _BadgeEditorForm({
@@ -404,14 +397,7 @@ class _PublishProblem extends StatelessWidget {
             ),
           ),
         ),
-        if (offerRelays)
-          DivineButton(
-            label: context.l10n.badgeEditorManageRelays,
-            type: DivineButtonType.secondary,
-            size: DivineButtonSize.small,
-            // Pushed, so the form is still filled in on the way back.
-            onPressed: () => context.push(RelaySettingsScreen.path),
-          ),
+        if (offerRelays) const ManageRelaysButton(),
       ],
     );
   }

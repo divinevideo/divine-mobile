@@ -766,6 +766,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get profileSaveRetryingAction => 'Mencoba lagi';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays tidak merespons, jadi kami tidak bisa mengecek apakah ada perubahan yang lebih baru di profilmu. Coba lagi, atau hapus relay itu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Relay Divine tidak merespons, jadi kami tidak bisa mengecek apakah ada perubahan yang lebih baru di profilmu. Coba lagi sebentar lagi.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Kirim ulang undangan kolaborator sedang tidak tersedia saat ini.';
 
@@ -15473,7 +15488,7 @@ class AppLocalizationsId extends AppLocalizations {
       'Lencana ini sudah tidak ada di relay kamu, jadi tidak ada yang bisa diperbarui. Mungkin sudah dihapus di aplikasi lain.';
 
   @override
-  String get badgeEditorManageRelays => 'Kelola relay';
+  String get relaysManageAction => 'Kelola relay';
 
   @override
   String get badgeEditorLoadError => 'Lencana ini gagal dimuat';

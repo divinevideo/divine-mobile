@@ -4878,7 +4878,7 @@
   "badgeEditorDivineRelayUnanswered": "Przekaźnik Divine nie odpowiedział, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj za chwilę.",
   "badgeEditorRelaysUnreachable": "Nie udało się połączyć z żadnym z twoich przekaźników, więc nic nie zostało opublikowane. Sprawdź połączenie i spróbuj ponownie.",
   "badgeEditorDefinitionMissing": "Tej odznaki nie ma już na twoich przekaźnikach, więc nie ma czego aktualizować. Mogła zostać usunięta w innej aplikacji.",
-  "badgeEditorManageRelays": "Zarządzaj przekaźnikami",
+  "relaysManageAction": "Zarządzaj przekaźnikami",
   "badgeEditorLoadError": "Nie udało się wczytać tej odznaki",
   "badgeDetailTitle": "Odznaka",
   "badgeDetailMadeBy": "Autor",
@@ -5545,6 +5545,8 @@
   "profileSaveFailedDetail": "Zachowaliśmy je. Ponów, aby wysłać je teraz.",
   "profileSaveRetryAction": "Ponów",
   "profileSaveRetryingAction": "Ponawianie",
+  "profileRelaysUnanswered": "{count, plural, one{Brak odpowiedzi od {relays}, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj ponownie albo usuń ten przekaźnik.} few{Brak odpowiedzi od {relays}, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj ponownie albo usuń te przekaźniki.} many{Brak odpowiedzi od {relays}, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj ponownie albo usuń te przekaźniki.} other{Brak odpowiedzi od {relays}, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj ponownie albo usuń te przekaźniki.}}",
+  "profileDivineRelayUnanswered": "Przekaźnik Divine nie odpowiedział, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj za chwilę.",
   "profileCollaboratorInviteRetryUnavailable": "Ponawianie zaproszenia dla współtwórcy jest teraz niedostępne.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Zaproszenia dla współtwórców wysłane.} =1{1 zaproszenie dla współtwórcy wciąż czeka na wysłanie.} few{{count} zaproszenia dla współtwórców wciąż czekają na wysłanie.} many{{count} zaproszeń dla współtwórców wciąż czeka na wysłanie.} other{{count} zaproszenia dla współtwórców wciąż czeka na wysłanie.}}",
   "@profileCollaboratorInviteRetryResult": {

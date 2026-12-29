@@ -16,6 +16,10 @@ This document outlines the required Nostr event types (kinds) that Divine uses f
 - `UserProfileService` subscribes to Kind 0 events
 - Cached locally for UI display
 - Used throughout the app for showing user information
+- A save replaces the whole event, so `ProfileRepository` reads the version it
+  replaces with `readCurrentVersion` first. A relay on the account's list that
+  does not answer stops the save, and the user is told which one it was, or that
+  no relay could be reached when none answered
 
 **Example Structure:**
 ```json

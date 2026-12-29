@@ -835,6 +835,25 @@ class AppLocalizationsIt extends AppLocalizations {
   String get profileSaveRetryingAction => 'Nuovo tentativo';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays non hanno risposto, quindi non possiamo controllare se il tuo profilo ha modifiche più recenti. Riprova o rimuovi quei relay.',
+      many:
+          '$relays non hanno risposto, quindi non possiamo controllare se il tuo profilo ha modifiche più recenti. Riprova o rimuovi quei relay.',
+      one:
+          '$relays non ha risposto, quindi non possiamo controllare se il tuo profilo ha modifiche più recenti. Riprova o rimuovi quel relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Il relay di Divine non ha risposto, quindi non possiamo controllare se il tuo profilo ha modifiche più recenti. Riprova tra poco.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Il nuovo invio degli inviti a collaborare non è disponibile al momento.';
 
@@ -15768,7 +15787,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'Questo badge non è più sui tuoi relay, quindi non c\'è niente da aggiornare. Potrebbe essere stato eliminato in un\'altra app.';
 
   @override
-  String get badgeEditorManageRelays => 'Gestisci relay';
+  String get relaysManageAction => 'Gestisci relay';
 
   @override
   String get badgeEditorLoadError =>

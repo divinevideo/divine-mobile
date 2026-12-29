@@ -16,18 +16,18 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:profile_repository/profile_repository.dart';
 
+import '../support/current_version_answers.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockHttpClient extends Mock implements Client {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
-typedef _RelayRead = ({List<Event> events, bool timedOut, bool noRelays});
-
 void main() {
   group('ProfileRepository seed evidence', () {
     final pubkey = 'a' * 64;
-    const nothing = (events: <Event>[], timedOut: false, noRelays: false);
+    const nothing = CurrentVersionAbsent();
 
     Event kind0(
       int createdAt,
@@ -55,16 +55,15 @@ void main() {
 
     setUpAll(() => registerFallbackValue(<Filter>[]));
 
-    void relaysAnswer(FutureOr<_RelayRead> Function() read) => when(
-      () => client.queryEventsDetailed(
-        any(),
-        useCache: any(named: 'useCache'),
-        requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+    void relaysAnswer(FutureOr<CurrentVersionRead> Function() read) => when(
+      () => client.readCurrentVersion(
+        kind: 0,
+        pubkey: any(named: 'pubkey'),
+        extraRelays: any(named: 'extraRelays'),
       ),
     ).thenAnswer((_) async => read());
 
-    _RelayRead serving(Event event) =>
-        (events: [event], timedOut: false, noRelays: false);
+    CurrentVersionRead serving(Event event) => relaysHold([event]);
 
     void relaysServe(Event event) => relaysAnswer(() => serving(event));
 
@@ -163,7 +162,7 @@ void main() {
           'the relays are read', () async {
         restServes(older);
         final reading = Completer<void>();
-        final relayAnswer = Completer<_RelayRead>();
+        final relayAnswer = Completer<CurrentVersionRead>();
         relaysAnswer(() {
           reading.complete();
           return relayAnswer.future;
@@ -197,7 +196,7 @@ void main() {
             }),
           ),
         );
-        final relayAnswer = Completer<_RelayRead>();
+        final relayAnswer = Completer<CurrentVersionRead>();
         relaysAnswer(() => relayAnswer.future);
         final plain = repository.readFreshProfile(
           pubkey: pubkey,
@@ -265,7 +264,7 @@ void main() {
 
       test('does not share a read in flight that skips the indexer', () async {
         await refuseSaveOver(newer);
-        final relayAnswer = Completer<_RelayRead>();
+        final relayAnswer = Completer<CurrentVersionRead>();
         relaysAnswer(() => relayAnswer.future);
         final indexerAnswer = Completer<List<Event>>();
         indexersAnswer(() => indexerAnswer.future);
@@ -340,7 +339,7 @@ void main() {
           claimConfirmed: true,
         );
         final reading = Completer<void>();
-        final relayAnswer = Completer<_RelayRead>();
+        final relayAnswer = Completer<CurrentVersionRead>();
         relaysAnswer(() {
           reading.complete();
           return relayAnswer.future;

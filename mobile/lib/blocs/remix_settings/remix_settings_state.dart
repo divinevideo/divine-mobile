@@ -2,6 +2,7 @@
 // ABOUTME: Tracks the strict kind 0 load, the switch value, and save outcome.
 
 import 'package:equatable/equatable.dart';
+import 'package:profile_repository/profile_repository.dart';
 
 enum RemixSettingsLoadStatus { initial, loading, ready, failure }
 
@@ -11,6 +12,7 @@ enum RemixSettingsSaveStatus {
   idle,
   saving,
   failedRead,
+  failedRelaysUnanswered,
   failedNoRelays,
   failedPublish,
 }
@@ -20,6 +22,7 @@ class RemixSettingsState extends Equatable {
     this.loadStatus = RemixSettingsLoadStatus.initial,
     this.allowVideoReuse = true,
     this.saveStatus = RemixSettingsSaveStatus.idle,
+    this.unansweredRelays,
   });
 
   final RemixSettingsLoadStatus loadStatus;
@@ -30,22 +33,35 @@ class RemixSettingsState extends Equatable {
 
   final RemixSettingsSaveStatus saveStatus;
 
+  /// The relays whose silence stopped the last load or save, `null` when
+  /// something else did or nothing failed.
+  final UnansweredProfileRelays? unansweredRelays;
+
   bool get isReady => loadStatus == RemixSettingsLoadStatus.ready;
   bool get isSaving => saveStatus == RemixSettingsSaveStatus.saving;
   bool get canEdit => isReady && !isSaving;
 
+  /// [unansweredRelays] belongs to one load or save, so a copy that doesn't
+  /// name it clears it.
   RemixSettingsState copyWith({
     RemixSettingsLoadStatus? loadStatus,
     bool? allowVideoReuse,
     RemixSettingsSaveStatus? saveStatus,
+    UnansweredProfileRelays? unansweredRelays,
   }) {
     return RemixSettingsState(
       loadStatus: loadStatus ?? this.loadStatus,
       allowVideoReuse: allowVideoReuse ?? this.allowVideoReuse,
       saveStatus: saveStatus ?? this.saveStatus,
+      unansweredRelays: unansweredRelays,
     );
   }
 
   @override
-  List<Object?> get props => [loadStatus, allowVideoReuse, saveStatus];
+  List<Object?> get props => [
+    loadStatus,
+    allowVideoReuse,
+    saveStatus,
+    unansweredRelays,
+  ];
 }

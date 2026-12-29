@@ -737,6 +737,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileSaveRetryingAction => '다시 시도 중';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays에서 응답이 없어서 프로필에 더 최근 변경 사항이 있는지 확인할 수 없어요. 다시 시도하거나 응답하지 않은 릴레이를 제거해 주세요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Divine 릴레이에서 응답이 없어서 프로필에 더 최근 변경 사항이 있는지 확인할 수 없어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       '지금은 콜라보 초대를 다시 보낼 수 없어요.';
 
@@ -14899,7 +14914,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 배지가 더 이상 릴레이에 없어서 업데이트할 게 없어요. 다른 앱에서 삭제됐을 수 있어요.';
 
   @override
-  String get badgeEditorManageRelays => '릴레이 관리';
+  String get relaysManageAction => '릴레이 관리';
 
   @override
   String get badgeEditorLoadError => '이 배지를 불러오지 못했어요';

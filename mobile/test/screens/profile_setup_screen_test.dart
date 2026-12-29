@@ -1338,6 +1338,37 @@ void main() {
           expect(clears(), isEmpty);
         });
 
+        testWidgets('clears the handle when a newer copy dropped it', (
+          tester,
+        ) async {
+          // The load stays unsettled while a relay on the list is silent.
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(
+                eventId: freshEventId,
+                createdAt: cachedProfile().createdAt.add(
+                  const Duration(minutes: 1),
+                ),
+              ),
+              isFresh: false,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsNothing);
+          expect(clears(), hasLength(1));
+        });
+
         testWidgets('keeps a Divine handle the settled profile carries', (
           tester,
         ) async {

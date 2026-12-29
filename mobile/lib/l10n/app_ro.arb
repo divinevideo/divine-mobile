@@ -4878,7 +4878,7 @@
   "badgeEditorDivineRelayUnanswered": "Relay-ul Divine nu a răspuns, așa că publicarea ar putea înlocui o insignă pe care nu o vedem. Nu s-a publicat nimic. Încearcă din nou în scurt timp.",
   "badgeEditorRelaysUnreachable": "Nu am putut contacta niciunul dintre relay-urile tale, așa că nu s-a publicat nimic. Verifică-ți conexiunea și încearcă din nou.",
   "badgeEditorDefinitionMissing": "Insigna asta nu mai este pe relay-urile tale, așa că nu e nimic de actualizat. Poate a fost ștearsă în altă aplicație.",
-  "badgeEditorManageRelays": "Gestionează relay-urile",
+  "relaysManageAction": "Gestionează relay-urile",
   "badgeEditorLoadError": "Această insignă nu a putut fi încărcată",
   "badgeDetailTitle": "Insignă",
   "badgeDetailMadeBy": "Creată de",
@@ -5545,6 +5545,8 @@
   "profileSaveFailedDetail": "Le-am păstrat. Reîncearcă pentru a le trimite acum.",
   "profileSaveRetryAction": "Reîncearcă",
   "profileSaveRetryingAction": "Se reîncearcă",
+  "profileRelaysUnanswered": "{count, plural, one{{relays} nu a răspuns, așa că nu putem verifica dacă profilul tău are modificări mai noi. Încearcă din nou sau elimină acel relay.} few{{relays} nu au răspuns, așa că nu putem verifica dacă profilul tău are modificări mai noi. Încearcă din nou sau elimină acele relay-uri.} other{{relays} nu au răspuns, așa că nu putem verifica dacă profilul tău are modificări mai noi. Încearcă din nou sau elimină acele relay-uri.}}",
+  "profileDivineRelayUnanswered": "Relay-ul Divine nu a răspuns, așa că nu putem verifica dacă profilul tău are modificări mai noi. Încearcă din nou în scurt timp.",
   "profileCollaboratorInviteRetryUnavailable": "Reîncercarea invitației de colaborator nu e disponibilă acum.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Invitațiile de colaborator au fost trimise.} =1{1 invitație de colaborator încă trebuie trimisă.} few{{count} invitații de colaborator încă trebuie trimise.} other{{count} de invitații de colaborator încă trebuie trimise.}}",
   "@profileCollaboratorInviteRetryResult": {

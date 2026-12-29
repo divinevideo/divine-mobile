@@ -77,13 +77,9 @@ void main() {
         ),
       ).thenAnswer((_) async => <Event>[]);
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-        ),
+        () => client.readCurrentVersion(kind: 0, pubkey: pubkey),
       ).thenAnswer(
-        (_) async => (events: [newerCopy], timedOut: false, noRelays: false),
+        (_) async => CurrentVersionFound(newerCopy),
       );
       when(
         () => client.sendProfileAwaitOk(
@@ -364,13 +360,9 @@ void main() {
       'waits for the loaded profile when the cache does not hold it',
       () async {
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-          ),
+          () => client.readCurrentVersion(kind: 0, pubkey: pubkey),
         ).thenAnswer(
-          (_) async => (events: [loadedCopy], timedOut: false, noRelays: false),
+          (_) async => CurrentVersionFound(loadedCopy),
         );
         final bloc = ProfileEditorBloc(
           profileRepository: repository,
@@ -389,11 +381,7 @@ void main() {
             ),
           );
         await untilCalled(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-          ),
+          () => client.readCurrentVersion(kind: 0, pubkey: pubkey),
         ).timeout(const Duration(seconds: 5));
         await pumpEventQueue();
         verifyNever(
@@ -405,13 +393,9 @@ void main() {
         );
 
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-          ),
+          () => client.readCurrentVersion(kind: 0, pubkey: pubkey),
         ).thenAnswer(
-          (_) async => (events: [newerCopy], timedOut: false, noRelays: false),
+          (_) async => CurrentVersionFound(newerCopy),
         );
         expect(
           await repository.drivePendingSave(pubkey),
@@ -479,13 +463,9 @@ void main() {
     test('saves the NIP-05 of a profile that has no display name', () async {
       final nameless = kind0({'about': 'Newer bio'}, createdAt: 1790000100);
       when(
-        () => client.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-        ),
+        () => client.readCurrentVersion(kind: 0, pubkey: pubkey),
       ).thenAnswer(
-        (_) async => (events: [nameless], timedOut: false, noRelays: false),
+        (_) async => CurrentVersionFound(nameless),
       );
       final bloc = ProfileEditorBloc(
         profileRepository: repository,

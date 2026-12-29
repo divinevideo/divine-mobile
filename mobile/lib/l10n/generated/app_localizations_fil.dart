@@ -800,6 +800,23 @@ class AppLocalizationsFil extends AppLocalizations {
   String get profileSaveRetryingAction => 'Sinusubukan ulit';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Hindi sumagot ang $relays, kaya hindi namin ma-check kung may mas bagong pagbabago sa profile mo. Subukan ulit, o alisin ang hindi sumagot.',
+      one:
+          'Hindi sumagot ang $relays, kaya hindi namin ma-check kung may mas bagong pagbabago sa profile mo. Subukan ulit, o alisin ang hindi sumagot.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Hindi sumagot ang relay ng Divine, kaya hindi namin ma-check kung may mas bagong pagbabago sa profile mo. Subukan ulit maya-maya.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Hindi available ngayon ang pag-retry ng collaborator invite.';
 
@@ -15689,7 +15706,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'Wala na ang badge na ito sa mga relay mo, kaya walang maa-update. Baka nabura na ito sa ibang app.';
 
   @override
-  String get badgeEditorManageRelays => 'Pamahalaan ang mga relay';
+  String get relaysManageAction => 'Pamahalaan ang mga relay';
 
   @override
   String get badgeEditorLoadError => 'Hindi na-load ang badge na ito';
