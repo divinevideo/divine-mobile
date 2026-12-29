@@ -51,15 +51,16 @@ class PendingAction {
     String? authorPubkey,
     String? addressableId,
     int? targetKind,
+    DateTime? createdAt,
   }) {
-    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final timestamp = createdAt ?? DateTime.now();
     return PendingAction(
-      id: '${timestamp}_${targetId.hashCode.abs()}',
+      id: '${timestamp.microsecondsSinceEpoch}_${targetId.hashCode.abs()}',
       type: type,
       targetId: targetId,
       status: PendingActionStatus.pending,
       userPubkey: userPubkey,
-      createdAt: DateTime.now(),
+      createdAt: timestamp,
       authorPubkey: authorPubkey,
       addressableId: addressableId,
       targetKind: targetKind,

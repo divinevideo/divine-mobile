@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +58,7 @@ class _MockNostrClient extends Mock implements NostrClient {
       return sent;
     });
     when(() => deleteEvent(any())).thenAnswer((invocation) async {
+      onDelete?.call();
       final id = invocation.positionalArguments.single as String;
       _store.add(
         Event(_user, EventKind.eventDeletion, [
@@ -78,6 +80,9 @@ class _MockNostrClient extends Mock implements NostrClient {
 
   /// Whether a deletion's OK reaches this device.
   bool confirmsDeletions = true;
+
+  /// Runs while the relay is deciding whether to accept the deletion.
+  void Function()? onDelete;
 
   /// Holds every read back until it completes.
   Completer<void>? readGate;
@@ -189,6 +194,7 @@ void main() {
               required addressableId,
               required originalAuthorPubkey,
               eventId,
+              takenBackAt,
             }) => queue.queueAction(
               type: isRepost
                   ? PendingActionType.repost
@@ -196,6 +202,7 @@ void main() {
               targetId: addressableId,
               authorPubkey: originalAuthorPubkey,
               addressableId: addressableId,
+              requestedAt: takenBackAt,
             ),
       );
       final running = repository;
@@ -297,6 +304,29 @@ void main() {
       await repost();
 
       await expectOneLiveRepost();
+    });
+
+    test('uses the tap time when a failed deletion reaches the queue after '
+        'another device reposts', () async {
+      var now = DateTime.now().subtract(const Duration(minutes: 1));
+      client.addRepost(now.subtract(const Duration(minutes: 5)));
+      await repository.syncUserReposts();
+      client
+        ..confirmsDeletions = false
+        ..onDelete = () {
+          now = now.add(const Duration(seconds: 2));
+          client.addRepost(now);
+        };
+      await withClock(Clock(() => now), () => repository.unrepostVideo(_video));
+      final later = client.liveReposts.single;
+      client
+        ..onDelete = null
+        ..confirmsDeletions = true;
+      stopApp();
+      isOnline = false;
+      await startApp();
+      await expectOneLiveRepost();
+      expect(client.liveReposts, equals([later]));
     });
 
     test('publishes a repost made after a deletion whose OK got '

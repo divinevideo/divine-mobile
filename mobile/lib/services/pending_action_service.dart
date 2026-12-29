@@ -217,6 +217,9 @@ class PendingActionService extends ChangeNotifier {
   /// and the queue cannot tell (#10810). A take-back drops the reposts that
   /// wait but is still sent itself, and a repost does not cancel a take-back.
   ///
+  /// [requestedAt] preserves the tap time for a take-back queued after a
+  /// failed deletion, so replay leaves later reposts alone.
+  ///
   /// Throws what [initialize] throws when the queue cannot be loaded.
   Future<void> queueAction({
     required PendingActionType type,
@@ -224,11 +227,15 @@ class PendingActionService extends ChangeNotifier {
     String? authorPubkey,
     String? addressableId,
     int? targetKind,
+    DateTime? requestedAt,
   }) async {
     await initialize();
     final unsettled = [
       for (final action in await _dao.getAllActions(_userPubkey))
-        if (action.targetId == targetId && _isUnsettled(action.status)) action,
+        if (action.targetId == targetId &&
+            _isUnsettled(action.status) &&
+            (requestedAt == null || !action.createdAt.isAfter(requestedAt)))
+          action,
     ];
     final isSettled = switch (type) {
       PendingActionType.repost => switch (unsettled.lastOrNull) {
@@ -262,6 +269,7 @@ class PendingActionService extends ChangeNotifier {
       authorPubkey: authorPubkey,
       addressableId: addressableId,
       targetKind: targetKind,
+      createdAt: requestedAt,
     );
 
     await _dao.upsertAction(action);

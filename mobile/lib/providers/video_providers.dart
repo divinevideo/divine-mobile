@@ -1369,6 +1369,7 @@ RepostsRepository repostsRepository(Ref ref) {
             required String addressableId,
             required String originalAuthorPubkey,
             String? eventId,
+            DateTime? takenBackAt,
           }) async {
             await pendingActionService.queueAction(
               type: isRepost
@@ -1377,6 +1378,7 @@ RepostsRepository repostsRepository(Ref ref) {
               targetId: addressableId,
               authorPubkey: originalAuthorPubkey,
               addressableId: addressableId,
+              requestedAt: takenBackAt,
             );
           }
         : null,

@@ -410,6 +410,7 @@ Future<_Harness> _harness({bool withQueue = true}) async {
             required isRepost,
             required addressableId,
             required originalAuthorPubkey,
+            takenBackAt,
             eventId,
           }) async {
             if (harness.queueFails) throw Exception('disk full');

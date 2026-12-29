@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:clock/clock.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -54,13 +55,15 @@ typedef _Retractions = ({Set<String> retracted, Set<String> undecided});
 /// Callback to check if the device is currently online
 typedef IsOnlineCallback = bool Function();
 
-/// Callback to queue an action for offline sync
+/// Callback to queue an action for offline sync. [takenBackAt] is the time
+/// of the user's tap, even when the deletion failed much later.
 typedef QueueOfflineRepostCallback =
     Future<void> Function({
       required bool isRepost,
       required String addressableId,
       required String originalAuthorPubkey,
       String? eventId,
+      DateTime? takenBackAt,
     });
 
 /// Reporter port for programming-invariant violations swallowed by the
@@ -183,7 +186,7 @@ class RepostsRepository {
 
   /// Videos whose latest tap on this device took the repost back, so that a
   /// repost which is still being published has to be deleted again.
-  final Set<String> _takenBack = {};
+  final Map<String, DateTime> _takenBack = {};
 
   /// Reposts known to be taken back: this device asked for their deletion, or
   /// a sync found it. A relay that still serves one must not bring it back.
@@ -458,7 +461,7 @@ class RepostsRepository {
     // Ended before anything else is awaited, so that a tap from here on acts
     // on the outcome instead of waiting for this call.
     final requestedAt = _publishing.remove(addressableId);
-    if (_takenBack.contains(addressableId)) {
+    if (_takenBack.containsKey(addressableId)) {
       await _retractOutcome(outcome, requested: placeholder);
       return placeholder.repostEventId;
     }
@@ -538,7 +541,7 @@ class RepostsRepository {
   }) async {
     final addressableId = requested.addressableId;
     final check = await _checkForLiveReposts(requested, timeout: timeout);
-    final isTakenBack = _takenBack.contains(addressableId);
+    final isTakenBack = _takenBack.containsKey(addressableId);
     if (check.live.isNotEmpty && (check.isConclusive || isTakenBack)) {
       return _FoundLive(check.live);
     }
@@ -635,7 +638,7 @@ class RepostsRepository {
           requestedAt ??
           DateTime.now(),
     );
-    if (_takenBack.contains(addressableId)) return requested.repostEventId;
+    if (_takenBack.containsKey(addressableId)) return requested.repostEventId;
     if (_publishing.containsKey(addressableId)) {
       throw const RepostFailedException(
         'The video is being reposted already; the queue will check again',
@@ -653,7 +656,7 @@ class RepostsRepository {
     final latest = requested.copyWith(
       createdAt: _publishing.remove(addressableId),
     );
-    if (_takenBack.contains(addressableId)) {
+    if (_takenBack.containsKey(addressableId)) {
       await _retractOutcome(outcome, requested: requested);
       return requested.repostEventId;
     }
@@ -744,8 +747,8 @@ class RepostsRepository {
       throw NotRepostedException(addressableId);
     }
 
-    final takenBackAt = DateTime.now();
-    _takenBack.add(coordinate);
+    final takenBackAt = clock.now();
+    _takenBack[coordinate] = takenBackAt;
     final isPlaceholder = _isPlaceholder(record);
     if (!isPlaceholder) _retractedRepostIds.add(record.repostEventId);
 
@@ -770,6 +773,7 @@ class RepostsRepository {
         isRepost: false,
         addressableId: coordinate,
         originalAuthorPubkey: record.originalAuthorPubkey,
+        takenBackAt: takenBackAt,
       );
       return;
     }
@@ -780,6 +784,7 @@ class RepostsRepository {
     final isDeleted = await _publishUnrepost(
       record,
       coordinate: coordinate,
+      takenBackAt: takenBackAt,
       restoredCount: previousCount,
     );
     if (isDeleted) {
@@ -806,6 +811,7 @@ class RepostsRepository {
             if (!repost.createdAt.isAfter(takenBackAt)) repost,
         ],
         coordinate: coordinate,
+        takenBackAt: takenBackAt,
         wereCounted: true,
       );
     } on Object catch (e, stackTrace) {
@@ -831,6 +837,7 @@ class RepostsRepository {
   Future<bool> _publishUnrepost(
     RepostRecord record, {
     required String coordinate,
+    required DateTime takenBackAt,
     required int? restoredCount,
   }) async {
     try {
@@ -852,10 +859,13 @@ class RepostsRepository {
         return false;
       }
       if (_queueOfflineAction != null) {
+        // A later repost can arrive on another device while we wait for OK.
+        // Replay must use the original tap as its cutoff.
         await _queueOfflineAction(
           isRepost: false,
           addressableId: coordinate,
           originalAuthorPubkey: record.originalAuthorPubkey,
+          takenBackAt: takenBackAt,
         );
         return false;
       }
@@ -907,9 +917,12 @@ class RepostsRepository {
     List<RepostRecord> reposts, {
     required String coordinate,
     required bool wereCounted,
+    DateTime? takenBackAt,
   }) async {
+    final cutoff = takenBackAt ?? _takenBack[coordinate];
+    if (cutoff == null) return;
     for (final repost in reposts) {
-      if (!_takenBack.contains(coordinate)) return;
+      if (_takenBack[coordinate] != cutoff) return;
       // Deleted already: the unrepost held it itself, and a relay may serve it
       // for a while longer.
       if (!_retractedRepostIds.add(repost.repostEventId)) continue;
@@ -927,6 +940,7 @@ class RepostsRepository {
       final isDeleted = await _publishUnrepost(
         repost,
         coordinate: coordinate,
+        takenBackAt: cutoff,
         restoredCount: shownCount == null || wereCounted
             ? shownCount
             : shownCount + 1,
@@ -1246,7 +1260,7 @@ class RepostsRepository {
       description: 'dropping a repost that could not be confirmed',
       site: RepostsRepositoryReportableSites.syncUserRepostsDeleteRecord,
     );
-    if (!_takenBack.contains(addressableId) && !_isHeld(addressableId)) {
+    if (!_takenBack.containsKey(addressableId) && !_isHeld(addressableId)) {
       await _holdRecord(
         requested,
         description: 'restoring the repost placeholder after a relay check',
@@ -1912,7 +1926,7 @@ class RepostsRepository {
     if (records == null || !_isCurrentCache(revision)) return;
     for (final record in records) {
       final isTakenBack = _isPlaceholder(record)
-          ? _takenBack.contains(record.addressableId)
+          ? _takenBack.containsKey(record.addressableId)
           : _retractedRepostIds.contains(record.repostEventId);
       if (isTakenBack) continue;
       _repostRecords.putIfAbsent(record.addressableId, () => record);
