@@ -368,6 +368,24 @@ void main() {
       await expectNoLiveRepost();
     });
 
+    test('does not show a repost again on a sync while its deletion waits '
+        'for the next round', () async {
+      client.addRepost(DateTime.now().subtract(const Duration(minutes: 5)));
+      await repository.syncUserReposts();
+      isOnline = false;
+      await repository.unrepostVideo(_video);
+      isOnline = true;
+      client.acceptsDeletions = false;
+      await queue.syncPendingActions();
+      expect(await queued(), equals([PendingActionType.unrepost]));
+
+      await repository.syncUserReposts();
+      expect(await repository.isReposted(_video), isFalse);
+
+      client.acceptsDeletions = true;
+      await expectNoLiveRepost();
+    });
+
     test('uses the tap time when a failed deletion reaches the queue after '
         'another device reposts', () async {
       var now = DateTime.now().subtract(const Duration(minutes: 1));

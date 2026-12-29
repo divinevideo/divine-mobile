@@ -554,11 +554,14 @@ class RepostsRepository {
     if (!check.isConclusive) {
       Log.warning(
         'Relays did not confirm whether $addressableId is already reposted; '
-        '${publishesUnconfirmed ? 'publishing it' : 'the queue checks again'}',
+        '${publishesUnconfirmed ? 'going ahead' : 'the queue checks again'}',
         name: 'RepostsRepository',
         category: LogCategory.relay,
       );
       if (!publishesUnconfirmed) return const _Unconfirmed();
+      // Rather than publish a second one.
+      final held = _heldRepost(addressableId);
+      if (held != null) return _FoundLive([held]);
     }
     try {
       final repostEventId = await _publishRepost(requested, eventId: eventId);
@@ -1210,13 +1213,17 @@ class RepostsRepository {
       pubkey: pubkey,
       timeout: _settledReadTimeout,
     );
+    final takenBackIds = {
+      ...retractions.retracted,
+      ...await _takenBackRepostIds(),
+    };
     if (!_isCurrentCache(revision)) return;
 
     _retractedRepostIds.addAll(retractions.retracted);
     final updated = <RepostRecord>[];
     for (final event in read.events) {
       final record = _recordOf(event);
-      if (record == null || _retractedRepostIds.contains(event.id)) continue;
+      if (record == null || takenBackIds.contains(event.id)) continue;
       final existing = _repostRecords[record.addressableId];
       // Held already, with the time of the tap rather than of the event.
       if (existing?.repostEventId == event.id) continue;
@@ -1225,7 +1232,7 @@ class RepostsRepository {
       if (existing == null ||
           (_isPlaceholder(existing) &&
               !retractions.undecided.contains(event.id)) ||
-          _retractedRepostIds.contains(existing.repostEventId) ||
+          takenBackIds.contains(existing.repostEventId) ||
           record.createdAt.isAfter(existing.createdAt)) {
         _repostRecords[record.addressableId] = record;
         updated.add(record);
@@ -1261,13 +1268,20 @@ class RepostsRepository {
     required Duration timeout,
   }) async {
     final addressableId = requested.addressableId;
+    final heldBefore = _heldRepost(addressableId);
     final check = await _checkRelaysForLiveReposts(
       addressableId,
       timeout: timeout,
       includeHeld: true,
     );
+    final takenBack = await _takenBackRepostIds();
     final held = _heldRepost(addressableId);
     if (held == null) return check;
+    // Nothing says that the repost this device already held is gone.
+    if (held.repostEventId == heldBefore?.repostEventId &&
+        !takenBack.contains(held.repostEventId)) {
+      return check;
+    }
     final wasChecked = check.live.any(
       (record) => record.repostEventId == held.repostEventId,
     );
@@ -1297,7 +1311,7 @@ class RepostsRepository {
       );
     }
     // An echo that arrived after the deletion lookup began still needs one.
-    if (!wasChecked && !_retractedRepostIds.contains(held.repostEventId)) {
+    if (!wasChecked && !takenBack.contains(held.repostEventId)) {
       return (live: check.live, isConclusive: false);
     }
     return check;
@@ -1356,10 +1370,7 @@ class RepostsRepository {
       );
       _retractedRepostIds.addAll(retractions.retracted);
       final ignored = includeHeld
-          ? {
-              ..._retractedRepostIds,
-              ...?await _queuedDeletions?.call(),
-            }
+          ? await _takenBackRepostIds()
           : retractions.retracted;
       final live = [
         for (final record in candidates)
@@ -1381,6 +1392,18 @@ class RepostsRepository {
       );
       return unknown;
     }
+  }
+
+  /// The reposts that no longer count although a relay may still serve them:
+  /// those known to be taken back, and those the queue still has to delete.
+  Future<Set<String>> _takenBackRepostIds() async {
+    final queued = await _bestEffortLocalStorage(
+      () async => _queuedDeletions?.call(),
+      description: 'reading the queued deletions',
+      site: RepostsRepositoryReportableSites.takenBackReadQueue,
+    );
+    // Read last, so that it has the ones found during the wait.
+    return {...?queued, ..._retractedRepostIds};
   }
 
   /// Reads this account's deletions of [repostIds].

@@ -281,6 +281,9 @@ class _Harness {
   /// Whether handing an action to the offline queue fails.
   bool queueFails = false;
 
+  /// The reposts the offline queue still has to delete.
+  Future<Set<String>> Function() queuedDeletions = () async => {};
+
   /// Runs while the first action is being handed to the offline queue.
   Future<void> Function()? onNextQueued;
 
@@ -405,6 +408,7 @@ Future<_Harness> _harness({bool withQueue = true}) async {
     nostrClient: client,
     localStorage: storage,
     isOnline: () => harness.online,
+    queuedDeletions: () => harness.queuedDeletions(),
     queueOfflineAction: withQueue
         ? ({
             required isRepost,
@@ -603,6 +607,59 @@ void main() {
 
         expect((await sync).isEmpty, isTrue);
         expect(h.storage.records, isEmpty);
+      });
+
+      test('writes nothing back when the cache is cleared while the queue is '
+          'asked about its deletions', () async {
+        final h = await _harness();
+        h
+          ..queuedDeletions = (() async {
+            await h.repo.clearCache();
+            return {};
+          })
+          ..relay.store.add(await h.repostEvent());
+
+        expect((await h.repo.syncUserReposts()).isEmpty, isTrue);
+        expect(h.storage.records, isEmpty);
+      });
+
+      test('shows an older live repost instead of one the queue still has to '
+          'delete', () async {
+        final h = await _harness();
+        final leaving = await h.repostEvent();
+        final staying = await h.repostEvent(secondsAgo: 7200);
+        h
+          ..hold(leaving)
+          ..queuedDeletions = (() async => {leaving.id})
+          ..relay.store.addAll([leaving, staying]);
+
+        await h.repo.syncUserReposts();
+
+        expect(h.storage.records[_coord]?.repostEventId, equals(staying.id));
+      });
+
+      test('does not show a repost the queue still has to delete', () async {
+        final h = await _harness();
+        final leaving = await h.repostEvent();
+        h
+          ..queuedDeletions = (() async => {leaving.id})
+          ..relay.store.add(leaving);
+
+        await h.repo.syncUserReposts();
+
+        expect(h.repo.isRepostedSync(_coord), isFalse);
+      });
+
+      test('still syncs when the queued deletions cannot be read', () async {
+        final h = await _harness();
+        final repost = await h.repostEvent();
+        h
+          ..queuedDeletions = (() async => throw Exception('disk full'))
+          ..relay.store.add(repost);
+
+        await h.repo.syncUserReposts();
+
+        expect(h.repo.isRepostedSync(_coord), isTrue);
       });
     });
 
@@ -954,6 +1011,27 @@ void main() {
         h.relay.replies.clear();
         final id = await h.replayRepost();
         expect(h.liveReposts, equals([id]));
+      });
+
+      test('publishes when a sync finds the live repost deleted while the '
+          'queue is asked about its deletions', () async {
+        final h = await _harness();
+        await h.repo.initialize();
+        final old = await h.repostEvent();
+        h.relay.store.add(old);
+        h.queuedDeletions = () async {
+          h.queuedDeletions = () async => {};
+          h.relay
+            ..hidesDeleted = false
+            ..store.add(await h.deletionOf(old));
+          await h.repo.syncUserReposts();
+          return {};
+        };
+
+        final id = await h.repost();
+
+        expect(h.liveReposts, equals([id]));
+        expect(h.storage.records[_coord]?.repostEventId, equals(id));
       });
 
       test('adopts a repost that arrives from another device while it '
@@ -1345,6 +1423,61 @@ void main() {
         );
       }
 
+      test('keeps the repost this device holds when the relays do not say '
+          'whether it was deleted', () async {
+        final h = await _harness();
+        final repost = await h.repostEvent();
+        h.hold(repost);
+        h.relay
+          ..store.add(repost)
+          ..replies[_Read.deletions] = _Reply.closed;
+
+        await expectLater(
+          h.replayRepost(),
+          throwsA(isA<RepostUnansweredException>()),
+        );
+        expect(h.storage.records[_coord]?.repostEventId, equals(repost.id));
+        expect(await h.replayRepost(), equals(repost.id));
+
+        expect(h.relay.published, isEmpty);
+        expect(h.storage.records[_coord]?.repostEventId, equals(repost.id));
+      });
+
+      test('publishes instead of keeping a repost the queue still has to '
+          'delete', () async {
+        final h = await _harness();
+        final repost = await h.repostEvent();
+        h
+          ..hold(repost)
+          ..queuedDeletions = (() async => {repost.id})
+          ..relay.store.add(repost)
+          ..relay.replies[_Read.deletions] = _Reply.closed;
+
+        final id = await h.replayRepost();
+
+        expect(id, isNot(repost.id));
+        expect(h.storage.records[_coord]?.repostEventId, equals(id));
+      });
+
+      test('publishes instead of keeping a repost the queue still has to '
+          'delete when no relay answers', () async {
+        final h = await _harness();
+        final repost = await h.repostEvent();
+        h
+          ..hold(repost)
+          ..queuedDeletions = (() async => {repost.id})
+          ..relay.replies[_Read.targetedReposts] = _Reply.closed;
+
+        await expectLater(
+          h.replayRepost(),
+          throwsA(isA<RepostUnansweredException>()),
+        );
+        final id = await h.replayRepost();
+
+        expect(id, isNot(repost.id));
+        expect(h.storage.records[_coord]?.repostEventId, equals(id));
+      });
+
       test('adopts the repost the relay already holds', () async {
         final h = await _harness();
         h.online = false;
@@ -1376,6 +1509,30 @@ void main() {
               : await h.relay.pushLive(old);
           h.relay.replies.clear();
 
+          final id = await h.replayRepost();
+
+          expect(h.liveReposts, equals([id]));
+          expect(h.storage.records[_coord]?.repostEventId, equals(id));
+        });
+
+        test('publishes although ${viaSync ? 'a sync' : 'the subscription'} '
+            'brought an old repost whose deletion is still unclear', () async {
+          final h = await _harness();
+          h.relay.replies[_Read.deletions] = _Reply.closed;
+          await h.repo.initialize();
+          final old = await h.repostEvent();
+          h.relay
+            ..hidesDeleted = false
+            ..store.addAll([old, await h.deletionOf(old)]);
+          await h.repost();
+          viaSync
+              ? await h.repo.syncUserReposts()
+              : await h.relay.pushLive(old);
+
+          await expectLater(
+            h.replayRepost(),
+            throwsA(isA<RepostUnansweredException>()),
+          );
           final id = await h.replayRepost();
 
           expect(h.liveReposts, equals([id]));

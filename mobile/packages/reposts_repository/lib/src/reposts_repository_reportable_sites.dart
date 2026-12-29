@@ -85,4 +85,8 @@ abstract class RepostsRepositoryReportableSites {
   /// the sync at the next start drops it.
   static const String syncUserRepostsDeleteRecord =
       'syncUserReposts.deleteRecord';
+
+  /// Reading which reposts the offline queue still has to delete; only the
+  /// ones this session knows of are left out then.
+  static const String takenBackReadQueue = 'takenBack.readQueue';
 }
