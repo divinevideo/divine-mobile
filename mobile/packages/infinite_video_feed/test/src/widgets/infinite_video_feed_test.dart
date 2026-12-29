@@ -1237,6 +1237,50 @@ void main() {
         await harness.dispose();
       }
     });
+
+    testWidgets('a card reached during quick swipes still warms the next video '
+        'behind it', (tester) async {
+      DivineVideoPlayerController.resetIdCounterForTesting();
+      final harness = _NativePlayerHarness(tester);
+      await harness.install(playerIds: List.generate(6, (index) => index));
+      final key = GlobalKey<InfiniteVideoFeedState>();
+      try {
+        await tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              key: key,
+              videos: [for (var i = 0; i < 5; i++) _makeVideo('v$i')],
+              cache: cache,
+              prefetchCount: 0,
+              interstitialIndex: 3,
+              interstitialBuilder: (_) => const Text('People to follow'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (final page in [1, 2]) {
+          key.currentState!.jumpToPage(page);
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        // The next video is still waiting for the quick swipes to settle.
+        expect(
+          key.currentState!.debugLiveControllerIndices,
+          isNot(contains(3)),
+        );
+
+        await tester.drag(find.byType(PageView), const Offset(0, -600));
+        expect(key.currentState!.isShowingInterstitial, isTrue);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(key.currentState!.isShowingInterstitial, isTrue);
+        expect(key.currentState!.debugLiveControllerIndices, contains(3));
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await harness.dispose();
+      }
+    });
   });
 
   group('Bunny playback canary', () {
@@ -7843,6 +7887,59 @@ void main() {
 
         expect(notifyCount, equals(0));
       });
+
+      testWidgets(
+        'reapplies the volume after it changed while an earlier value '
+        'was being sent',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install();
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          final sending = Completer<void>();
+
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: [_makeVideo('first'), _makeVideo('second')],
+                  cache: cache,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            final feed = key.currentState!..jumpToPage(1);
+            await tester.pumpAndSettle();
+            feed.setVolume(0.5);
+
+            // Returning to the first video sends 0.5, which is still on its way
+            // when the viewer picks 0.2.
+            harness.callDelays['player_0:setVolume'] = sending;
+            feed.jumpToPage(0);
+            await tester.pump();
+            feed.setVolume(0.2);
+            sending.complete();
+            await tester.pumpAndSettle();
+            expect(harness.volumesByPlayer[0]!.last, equals(0.2));
+
+            feed.jumpToPage(1);
+            await tester.pumpAndSettle();
+            feed
+              ..setVolume(0.5)
+              ..jumpToPage(0);
+            await tester.pumpAndSettle();
+            expect(harness.volumesByPlayer[0]!.last, equals(0.5));
+          } finally {
+            if (!sending.isCompleted) sending.complete();
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
     });
 
     group('prefetch', () {
