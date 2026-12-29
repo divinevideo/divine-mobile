@@ -1498,7 +1498,6 @@ void main() {
           answerRecipientWith(outcome(accepted: const [relay]));
           ownCopyGate.complete();
           await LogCaptureService().clearAllLogs();
-          addTearDown(LogCaptureService().clearAllLogs);
 
           final result = await send(
             onRecipientAccepted: () =>
@@ -2085,8 +2084,6 @@ void main() {
                 PublishSuccess(event: inv.positionalArguments[0] as Event),
           );
         });
-
-        tearDown(() => LogCaptureService().clearAllLogs());
 
         List<String> markerWarnings() => LogCaptureService()
             .getRecentLogs(minLevel: LogLevel.warning)
@@ -4644,7 +4641,6 @@ void main() {
       for (final failure in ['request', 'recipient', 'self']) {
         test('batch $failure failure logs no echoed bearer', () async {
           await LogCaptureService().clearAllLogs();
-          addTearDown(LogCaptureService().clearAllLogs);
           final ticket = '6' * 64;
           final echoed = '{"ticket":"$ticket"}';
           final signer = _BatchWrapSigner(
@@ -4944,6 +4940,8 @@ void main() {
 
         expect(result.success, isTrue);
         expect(mainBuilderCalls, equals(2));
+        // The unusable event above is meant to log a type error.
+        await LogCaptureService().clearAllLogs();
       });
 
       test('falls back when a server wrap is unsigned', () async {

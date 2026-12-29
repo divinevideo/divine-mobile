@@ -252,7 +252,6 @@ void main() {
       test('pool chatter cannot suppress a per-relay failure', () async {
         final capture = LogCaptureService();
         await capture.clearAllLogs();
-        addTearDown(capture.clearAllLogs);
         final adapter = RelayDiagnosticsAdapter(maxEventsPerWindow: 1);
         when(
           () => mockRelayPool.add(

@@ -1002,16 +1002,29 @@ Each package under `mobile/packages/` runs its own fully merged
 into every later file in that package's bundle and produce an order-dependent
 flake without a runtime check identifying the test responsible.
 
-`content_blocklist_repository` and `follow_repository` do have a
-`flutter_test_config.dart`, for another problem (#11370). Both catch and log
-most errors, so a test whose mock has no answer for a call stays green on the
-error path. After each test, the config reads the captured log and fails the
+Eight packages do have a `flutter_test_config.dart`, for another problem
+(#11370, #12436): `blossom_upload_service`, `content_blocklist_repository`,
+`dm_repository`, `follow_repository`, `likes_repository`, `nostr_client`,
+`profile_repository` and `videos_repository`. They catch and log most errors, so
+a test whose mock has no answer for a call stays green on the error path. After
+each test, the config runs `expectNoSwallowedFakeErrors` from
+`mobile/packages/broken_fake_guard`, which reads the captured log and fails the
 test if it finds such an error. Fix the fake: stub the missing call, use a
 broadcast stream controller, or complete a completer only once. If the error
 comes from a real timer that fires after its test has ended, a later test fails.
 A test that feeds in broken data on purpose fails too when the code logs only
 the error's type (`_TypeError`); end it with
-`await LogCaptureService().clearAllLogs()`.
+`await LogCaptureService().clearAllLogs()`. Never clear the log in a teardown:
+the check runs after it and would find nothing. An error that the code catches
+without logging stays invisible to this check, and so does one logged by type
+alone, except `_TypeError` and `UnimplementedError`.
+
+An answer that every test in a file needs goes in the constructor of that file's
+own mock class, with `any(named: ...)` for each argument the code passes: a stub
+matches an argument it leaves out only at its default value. A later `when` in a
+test overrides it, and `reset(mock)` removes it. `check_shared_setup_stubs.sh`
+doesn't count these answers, so a test whose claim depends on one stubs it
+itself.
 
 `mobile/scripts/check_package_channel_isolation.sh` is the package-side
 analogue of `check_shared_channel_overrides.sh`. It freezes package

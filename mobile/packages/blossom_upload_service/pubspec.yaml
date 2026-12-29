@@ -19,6 +19,8 @@ dependencies:
     path: ../unified_logger
 
 dev_dependencies:
+  broken_fake_guard:
+    path: ../broken_fake_guard
   flutter:
     sdk: flutter
   flutter_test:

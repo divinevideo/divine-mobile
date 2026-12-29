@@ -20,6 +20,13 @@ import '../helpers/test_visibility_policy.dart';
 class MockNostrClient extends Mock implements NostrClient {}
 
 class MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {
+  MockFunnelcakeApiClient() {
+    // The API has no stats for a video unless a test stubs some.
+    when(
+      () => getBulkVideoStats(any()),
+    ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+  }
+
   // A live client reports false; an unstubbed mock getter would return null.
   @override
   bool isDisposed = false;

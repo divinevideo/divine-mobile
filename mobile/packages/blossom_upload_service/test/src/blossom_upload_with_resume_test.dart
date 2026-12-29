@@ -12,7 +12,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockAuthProvider extends Mock implements BlossomAuthProvider {}
 
-class _MockDio extends Mock implements Dio {}
+class _MockDio extends Mock implements Dio {
+  _MockDio() {
+    // The server fails a POST unless a test stubs a response.
+    when(
+      () => post<dynamic>(
+        any(),
+        cancelToken: any(named: 'cancelToken'),
+        data: any(named: 'data'),
+        options: any(named: 'options'),
+      ),
+    ).thenThrow(
+      DioException.badResponse(
+        statusCode: 500,
+        requestOptions: RequestOptions(),
+        response: Response(requestOptions: RequestOptions(), statusCode: 500),
+      ),
+    );
+  }
+}
 
 /// Holds the network request open while the test advances the fake clock.
 class _StalledUpload extends BlossomUploadService {

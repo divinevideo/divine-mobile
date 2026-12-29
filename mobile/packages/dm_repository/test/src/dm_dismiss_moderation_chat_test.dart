@@ -24,7 +24,18 @@ class _MockNostrClient extends Mock implements NostrClient {}
 
 class _FakeEvent extends Fake implements Event {}
 
-class _MockMessageService extends Mock implements NIP17MessageService {}
+class _MockMessageService extends Mock implements NIP17MessageService {
+  _MockMessageService() {
+    // A read marker is published unless a test stubs a failure.
+    when(
+      () => publishSelfApplicationMarkerDetailed(
+        content: any(named: 'content'),
+        tags: any(named: 'tags'),
+        canPublish: any(named: 'canPublish'),
+      ),
+    ).thenAnswer((_) async => SelfApplicationMarkerResult.published);
+  }
+}
 
 /// Lets a message arrive just before the messages a dismissal covers are read.
 class _LateArrivalDao extends ConversationsDao {

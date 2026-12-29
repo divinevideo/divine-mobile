@@ -22,10 +22,12 @@ import 'package:nostr_sdk/subscription.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/live_dm_reads.dart';
+import 'support/one_shot_reads.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     stubQuietLiveDeletions(this);
+    stubReadsWithoutRelay(this);
   }
 }
 
