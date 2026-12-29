@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:loop_alignment_repository/loop_alignment_repository.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -639,7 +640,7 @@ extension VideoEditorExtensions on ProImageEditorState {
           clips.map((c) => c.toJson()).toList(),
         ) &&
         equality.equals(
-          meta[VideoEditorConstants.audioStateHistoryKey],
+          meta[VideoEditorConstants.audioStateHistoryKey] ?? const <Object>[],
           audioTracks.map((e) => e.toJson()).toList(),
         );
   }
@@ -649,6 +650,9 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// Use this when an edit changes both the clip list and the sound timeline
   /// so undo/redo restores the full timeline atomically. [layers], when given,
   /// replace the canvas layers in the same entry.
+  ///
+  /// Writes no list for a timeline that never held a sound: an empty one says
+  /// its sounds were deleted (see [storedAudioTracks]).
   void setClipAndAudioState({
     required List<DivineVideoClip> clips,
     required List<AudioEvent> audioTracks,
@@ -662,9 +666,13 @@ extension VideoEditorExtensions on ProImageEditorState {
       tuneAdjustments: _tunesFollowing(clips, copiedClipIds: copiedClipIds),
       meta: {
         ..._clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
-        VideoEditorConstants.audioStateHistoryKey: audioTracks
-            .map((e) => e.toJson())
-            .toList(),
+        if (audioTracks.isNotEmpty ||
+            stateManager.activeMeta.containsKey(
+              VideoEditorConstants.audioStateHistoryKey,
+            ))
+          VideoEditorConstants.audioStateHistoryKey: audioTracks
+              .map((e) => e.toJson())
+              .toList(),
       },
     );
     setState(() {});

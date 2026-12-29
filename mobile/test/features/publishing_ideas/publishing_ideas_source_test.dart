@@ -118,5 +118,38 @@ void main() {
       expect(processing.identity, isNot(ready.identity));
       expect(processing.revision, ready.revision);
     });
+
+    test('omits a camera song deleted from the timeline from revision', () {
+      final song = models.AudioEvent(
+        id: 'song-1',
+        pubkey: 'pubkey-1',
+        createdAt: 1700000000,
+        url: 'https://media.divine.video/song',
+        duration: 6,
+      );
+      final emptyAudioParams = CompleteParameters.fromMap(
+        const <String, dynamic>{},
+      ).copyWith(meta: const {'audio': <Object>[]});
+      final withDeletedSong = VideoEditorProviderState(
+        selectedSound: song,
+        editorEditingParameters: emptyAudioParams,
+      );
+      final withoutSelectedSound = VideoEditorProviderState(
+        editorEditingParameters: emptyAudioParams,
+      );
+
+      expect(
+        PublishingIdeasSource.fromEditor(
+          withDeletedSong,
+          const [],
+          'en',
+        ).revision,
+        PublishingIdeasSource.fromEditor(
+          withoutSelectedSound,
+          const [],
+          'en',
+        ).revision,
+      );
+    });
   });
 }

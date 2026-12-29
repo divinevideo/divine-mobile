@@ -101,6 +101,19 @@ void main() {
         );
       });
 
+      test('is empty when every edit after Next has been undone', () {
+        final draft =
+            _draft({
+              'meta': {
+                VideoEditorConstants.audioStateHistoryKey: [_shipped.toJson()],
+              },
+            }).copyWith(
+              editorStateHistory: const {'position': -1},
+            );
+
+        expect(draft.editorAudioTracks, isEmpty);
+      });
+
       test('skips a malformed track and keeps the rest', () {
         final draft = _draft({
           'meta': {

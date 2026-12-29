@@ -119,6 +119,21 @@ void main() {
 
       expect(updated.offersVideoReuse, isTrue);
     });
+
+    test('deleting a restricted camera song restores the creator choice', () {
+      final state = VideoEditorProviderState(
+        selectedSound: sound(allowsDerivatives: false),
+        editorEditingParameters: parameters([
+          sound(allowsDerivatives: false),
+        ]),
+      );
+      expect(state.offersVideoReuse, isFalse);
+
+      final updated = state.copyWith(editorEditingParameters: parameters([]));
+
+      expect(updated.offersVideoReuse, isTrue);
+      expect(updated.audioForAttribution, isNull);
+    });
   });
 
   group('VideoEditorProviderState.offersAudioReuse', () {

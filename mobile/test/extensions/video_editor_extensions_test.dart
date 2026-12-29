@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
@@ -191,6 +192,46 @@ void main() {
         );
 
         verify(() => editor.addHistory(meta: any(named: 'meta'))).called(1);
+      });
+
+      test(
+        'tells a timeline without sounds from one whose sounds are gone',
+        () {
+          List<AudioEvent>? storedAfterMuting(Map<String, dynamic> activeMeta) {
+            when(() => stateManager.activeMeta).thenReturn(activeMeta);
+            editor.setVolumeState(
+              clips: [_clip('clip-1').copyWith(volume: 0)],
+              audioTracks: const [],
+            );
+            return storedAudioTracks(
+              verify(
+                    () => editor.addHistory(meta: captureAny(named: 'meta')),
+                  ).captured.single
+                  as Map<String, dynamic>,
+            );
+          }
+
+          expect(storedAfterMuting(const {}), isNull);
+          expect(
+            storedAfterMuting(const {
+              VideoEditorConstants.audioStateHistoryKey: <Object>[],
+            }),
+            isEmpty,
+          );
+        },
+      );
+
+      test('writes nothing for unchanged clips without sounds', () {
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.clipsStateHistoryKey: [_clip('clip-1').toJson()],
+        });
+
+        editor.setVolumeState(
+          clips: [_clip('clip-1')],
+          audioTracks: const [],
+        );
+
+        verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
       });
 
       test('writes the layers it is given in the same entry', () {

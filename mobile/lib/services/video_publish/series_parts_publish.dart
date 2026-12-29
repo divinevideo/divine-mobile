@@ -9,6 +9,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/extensions/draft_audio_tracks_extensions.dart';
 import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -99,10 +100,11 @@ DivineVideoDraft seriesPartDraft(
         (endTime == null || endTime > window.start) &&
         _sourceStillPlaying(track, startTime ?? Duration.zero, window.start);
   }).toList();
-  final sound = _episodeSound(series.selectedSound, tracks, audible, window);
+  final selected = series.playedSelectedSound;
+  final sound = _episodeSound(selected, tracks, audible, window);
   // The credit form edits the recorder selection or the first timeline
   // track. A local import's license must not transfer to the camera mix.
-  final creditSource = series.selectedSound ?? tracks.firstOrNull;
+  final creditSource = selected ?? tracks.firstOrNull;
   final mix = tracks.isEmpty ? [?sound] : audible;
   final keepCredit =
       creditSource == null ||

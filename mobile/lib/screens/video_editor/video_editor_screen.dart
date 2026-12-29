@@ -1211,7 +1211,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// sound first, then the timeline's tracks.
   List<SocialStickerData> get _soundCredits =>
       SocialStickerData.soundCreditsFor([
-        ?ref.read(videoEditorProvider).selectedSound,
+        ?ref.read(videoEditorProvider).playedSelectedSound,
         ..._timelineOverlayBloc.state.audioTracks,
       ]);
 
