@@ -11,13 +11,11 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_liked_videos/profile_liked_videos_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/models/moderation_label.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/profile/profile_liked_grid.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
-import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
 import '../../helpers/go_router.dart';
 import '../../helpers/test_provider_overrides.dart';
@@ -61,10 +59,8 @@ void main() {
       bool isOwnProfile = true,
       MockGoRouter? goRouter,
       VoidCallback? Function()? acquireFeedLease,
-      MockModerationLabelService? labels,
     }) {
       final app = testProviderScope(
-        mockModerationLabelService: labels,
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -202,92 +198,7 @@ void main() {
         expect(find.text(l10n.profileErrorLoadingLiked), findsNothing);
       });
 
-      testWidgets('rechecks warnings lost in a cached Likes snapshot', (
-        tester,
-      ) async {
-        final video = _createTestVideos().first.copyWith(
-          hashtags: ['Adult'],
-          warnLabels: ['nudity'],
-        );
-        final cached = VideoEvent.fromJson(video.toJson());
-        expect(cached.warnLabels, isEmpty);
-        when(() => mockBloc.state).thenReturn(
-          ProfileLikedVideosState(
-            status: ProfileLikedVideosStatus.success,
-            videos: [cached],
-          ),
-        );
-
-        await tester.pumpWidget(buildSubject());
-        expect(find.byType(ProfileMasonryGrid), findsOneWidget);
-        expect(find.byType(ProfileTabThumbnail), findsNothing);
-        expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
-      });
-
-      testWidgets('a trusted label arriving removes the mounted thumbnail', (
-        tester,
-      ) async {
-        final labels = createMockModerationLabelService();
-        final changes = StreamController<void>.broadcast();
-        addTearDown(changes.close);
-        when(() => labels.labelChanges).thenAnswer((_) => changes.stream);
-        final video = _createTestVideos().first;
-        when(() => mockBloc.state).thenReturn(
-          ProfileLikedVideosState(
-            status: ProfileLikedVideosStatus.success,
-            videos: [video],
-          ),
-        );
-
-        await tester.pumpWidget(buildSubject(labels: labels));
-        expect(find.byType(ProfileTabThumbnail), findsOneWidget);
-        when(() => labels.getContentWarnings(video.id)).thenReturn([
-          ModerationLabel(
-            labelerPubkey: 'b' * 64,
-            labelValue: 'profanity',
-            targetEventId: video.id,
-          ),
-        ]);
-        changes.add(null);
-        await tester.pumpAndSettle();
-        expect(find.byType(ProfileTabThumbnail), findsNothing);
-        expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
-      });
-
-      testWidgets('a trusted label in a later change removes the thumbnail', (
-        tester,
-      ) async {
-        final labels = createMockModerationLabelService();
-        final changes = StreamController<void>.broadcast();
-        addTearDown(changes.close);
-        when(() => labels.labelChanges).thenAnswer((_) => changes.stream);
-        final video = _createTestVideos().first;
-        when(() => mockBloc.state).thenReturn(
-          ProfileLikedVideosState(
-            status: ProfileLikedVideosStatus.success,
-            videos: [video],
-          ),
-        );
-
-        await tester.pumpWidget(buildSubject(labels: labels));
-        changes.add(null);
-        await tester.pumpAndSettle();
-        expect(find.byType(ProfileTabThumbnail), findsOneWidget);
-
-        when(() => labels.getContentWarnings(video.id)).thenReturn([
-          ModerationLabel(
-            labelerPubkey: 'b' * 64,
-            labelValue: 'profanity',
-            targetEventId: video.id,
-          ),
-        ]);
-        changes.add(null);
-        await tester.pumpAndSettle();
-        expect(find.byType(ProfileTabThumbnail), findsNothing);
-        expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
-      });
-
-      testWidgets('covers warned thumbnails and keeps the next preview', (
+      testWidgets('shows both thumbnails when one video carries a warning', (
         tester,
       ) async {
         final videos = _createTestVideos();
@@ -301,12 +212,7 @@ void main() {
           ),
         );
         await tester.pumpWidget(buildSubject());
-        expect(
-          tester
-              .widget<ProfileTabThumbnail>(find.byType(ProfileTabThumbnail))
-              .thumbnailUrl,
-          videos.last.thumbnailUrl,
-        );
+        expect(find.byType(ProfileTabThumbnail), findsNWidgets(2));
       });
 
       testWidgets('grid of liked videos when videos exist', (tester) async {

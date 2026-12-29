@@ -36,16 +36,6 @@ class VideoThumbnailWidget extends StatefulWidget {
   final bool showPlayIcon;
   final BorderRadius? borderRadius;
 
-  /// The same masonry footprint for an image and its covered placeholder.
-  static double gridAspectRatio(VideoEvent video, {double? resolved}) {
-    final width = video.width;
-    final height = video.height;
-    final ratio = width != null && width > 0 && height != null && height > 0
-        ? width / height
-        : resolved ?? 2 / 3;
-    return ratio < 2 / 3 ? 2 / 3 : ratio;
-  }
-
   @override
   State<VideoThumbnailWidget> createState() => _VideoThumbnailWidgetState();
 }
@@ -161,10 +151,19 @@ class _VideoThumbnailWidgetState extends State<VideoThumbnailWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final clampedAspectRatio = VideoThumbnailWidget.gridAspectRatio(
-      widget.video,
-      resolved: _resolvedAspectRatio,
-    );
+    // Use video metadata dimensions, resolved image dimensions, or fallback
+    final double aspectRatio;
+    if (_hasUsableVideoDimensions) {
+      aspectRatio = widget.video.width! / widget.video.height!;
+    } else if (_resolvedAspectRatio != null) {
+      aspectRatio = _resolvedAspectRatio!;
+    } else {
+      // Fallback to 2:3 portrait until image dimensions are resolved
+      aspectRatio = 2 / 3;
+    }
+
+    // Clamp portrait videos to 2:3 minimum for grid thumbnails
+    final double clampedAspectRatio = aspectRatio < 2 / 3 ? 2 / 3 : aspectRatio;
 
     // Match video player's BoxFit strategy to prevent visual jump:
     // - Portrait videos (aspectRatio < 0.9): Use BoxFit.cover to fill screen

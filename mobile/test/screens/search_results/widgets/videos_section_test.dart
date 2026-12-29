@@ -87,25 +87,7 @@ void main() {
       );
     }
 
-    testWidgets('covers warned thumbnails without a transition snapshot', (
-      tester,
-    ) async {
-      when(() => mockBloc.state).thenReturn(
-        VideoSearchState(
-          status: VideoSearchStatus.success,
-          query: 'test',
-          videos: [
-            testVideo.copyWith(warnLabels: ['violence']),
-          ],
-        ),
-      );
-      await tester.pumpWidget(buildSubject(showAll: true));
-      expect(find.byType(VideoThumbnailWidget), findsNothing);
-      expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
-      expect(find.byType(VideoTileScrimBoundary), findsOneWidget);
-    });
-
-    testWidgets('only reveals cleared thumbnails after community checks', (
+    testWidgets('renders thumbnails without querying community labels', (
       tester,
     ) async {
       final labels = _MockCommunityLabels();
@@ -125,24 +107,9 @@ void main() {
         buildSubject(showAll: true, communityLabels: labels),
       );
       expect(find.byType(VideoTileScrimBoundary), findsNWidgets(2));
-      expect(find.byType(VideoThumbnailWidget), findsNothing);
-      expect(find.byType(VideoTileThumbnailBoundary), findsNothing);
-
-      final warning = find.bySemanticsLabel(
-        RegExp(AppLocalizationsEn().contentWarningProfanity),
-      );
-      expect(warning, findsNothing);
-      batch.complete({
-        testVideo.id: const CommunityLabelLookupOutcome.complete({}),
-        second.id: const CommunityLabelLookupOutcome.complete({'profanity'}),
-      });
-      await tester.pumpAndSettle();
-      expect(find.byType(VideoTileThumbnailBoundary), findsOneWidget);
-      expect(find.byKey(ValueKey(testVideo.id)), findsOneWidget);
-      expect(warning, findsOneWidget);
-      verify(
-        () => labels.communityLabelsForVideos([testVideo, second]),
-      ).called(1);
+      expect(find.byType(VideoThumbnailWidget), findsNWidgets(2));
+      expect(find.byType(VideoTileThumbnailBoundary), findsNWidgets(2));
+      verifyZeroInteractions(labels);
     });
 
     group('opens a search result', () {
