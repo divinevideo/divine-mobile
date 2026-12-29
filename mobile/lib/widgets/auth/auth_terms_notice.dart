@@ -12,7 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 /// Place it above every option whose tap records the age and terms
 /// acceptance, since its copy refers to "an option below".
 class AuthTermsNotice extends StatefulWidget {
-  const AuthTermsNotice({super.key});
+  const AuthTermsNotice({this.textAlign = TextAlign.center, super.key});
+
+  final TextAlign textAlign;
 
   @override
   State<AuthTermsNotice> createState() => _AuthTermsNoticeState();
@@ -60,7 +62,7 @@ class _AuthTermsNoticeState extends State<AuthTermsNotice> {
         );
 
     return RichText(
-      textAlign: TextAlign.center,
+      textAlign: widget.textAlign,
       textScaler: MediaQuery.textScalerOf(context),
       text: TextSpan(
         style: VineTheme.bodySmallFont(color: context.vineColors.secondaryText),

@@ -19,7 +19,7 @@ void main() {
         const MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: AuthHeroSection()),
+          home: Scaffold(body: AuthHeroSection(width: 400)),
         ),
       );
 
@@ -36,7 +36,7 @@ void main() {
         const MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: AuthHeroSection()),
+          home: Scaffold(body: AuthHeroSection(width: 400)),
         ),
       );
 
