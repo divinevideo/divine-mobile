@@ -3804,15 +3804,20 @@ class BlossomUploadService {
           name: 'BlossomUploadService',
           category: LogCategory.video,
         );
-        final mayHaveApplied =
-            saw503 ||
-            e is TimeoutException ||
-            (e is DioException &&
-                (e.type == DioExceptionType.receiveTimeout ||
-                    e.type == DioExceptionType.sendTimeout));
-        return mayHaveApplied
-            ? BlobVisibilityResult.pendingPurge
-            : BlobVisibilityResult.failed;
+        // Only errors known to happen before the server receives the request
+        // count as `failed` (when no earlier attempt saw 503). Any other error
+        // — including DioExceptionType.unknown when the connection drops or
+        // resets after sending the body — may have already been applied.
+        final failedBeforeSending =
+            !saw503 &&
+            e is DioException &&
+            (e.type == DioExceptionType.connectionError ||
+                e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.badCertificate ||
+                e.type == DioExceptionType.cancel);
+        return failedBeforeSending
+            ? BlobVisibilityResult.failed
+            : BlobVisibilityResult.pendingPurge;
       }
     } on Object catch (e) {
       Log.warning(

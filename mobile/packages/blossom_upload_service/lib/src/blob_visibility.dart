@@ -18,10 +18,12 @@ enum BlobVisibilityResult {
   /// The server does not hold the file, or no longer serves it.
   notFound,
 
-  /// The server stored the visibility change (503), but cached copies are
-  /// still clearing after retries.
+  /// The server stored or may have stored the visibility change (for example
+  /// 503 while cached copies clear, a 5xx response, a timeout, or a dropped
+  /// response after sending).
   pendingPurge,
 
-  /// The server refused, or no answer arrived. Try again.
+  /// The request did not apply (signed out, refused with 4xx, or failed to
+  /// connect before sending). Try again.
   failed,
 }

@@ -2463,7 +2463,7 @@ void main() {
         );
       }
 
-      test('fails when the request does not get through', () async {
+      test('fails when the connection does not get through', () async {
         when(
           () => mockDio.put<dynamic>(
             any(),
@@ -2471,7 +2471,10 @@ void main() {
             options: any(named: 'options'),
           ),
         ).thenThrow(
-          DioException(requestOptions: RequestOptions(path: '/visibility')),
+          DioException(
+            requestOptions: RequestOptions(path: '/visibility'),
+            type: DioExceptionType.connectionError,
+          ),
         );
         expect(
           await buildService().setBlobVisibility(
@@ -2481,6 +2484,29 @@ void main() {
           equals(BlobVisibilityResult.failed),
         );
       });
+
+      test(
+        'returns pendingPurge when the connection drops mid-response '
+        '(DioExceptionType.unknown)',
+        () async {
+          when(
+            () => mockDio.put<dynamic>(
+              any(),
+              data: any(named: 'data'),
+              options: any(named: 'options'),
+            ),
+          ).thenThrow(
+            DioException(requestOptions: RequestOptions(path: '/visibility')),
+          );
+          expect(
+            await buildService().setBlobVisibility(
+              sha256: hash,
+              visibility: BlobVisibility.public,
+            ),
+            equals(BlobVisibilityResult.pendingPurge),
+          );
+        },
+      );
 
       test('returns pendingPurge when a retry after 503 throws', () async {
         var calls = 0;
