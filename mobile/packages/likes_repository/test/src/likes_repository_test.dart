@@ -5027,7 +5027,7 @@ void main() {
 
       test('reads public likes from the index before relays', () async {
         final api = _MockFunnelcakeApiClient();
-        final repo = LikesRepository(
+        repository = LikesRepository(
           nostrClient: mockNostrClient,
           funnelcakeApiClient: api,
         );
@@ -5044,7 +5044,7 @@ void main() {
             limit: 500,
           ),
         ).thenAnswer((_) async => ProfileActivityPage(events: [event, event]));
-        expect(await repo.fetchUserLikes('author'), ['target']);
+        expect(await repository.fetchUserLikes('author'), ['target']);
         when(
           () => api.getProfileActivity(
             'author',
@@ -5052,13 +5052,13 @@ void main() {
             limit: 500,
           ),
         ).thenAnswer((_) async => const ProfileActivityPage(events: []));
-        expect(await repo.fetchUserLikes('author'), isEmpty);
+        expect(await repository.fetchUserLikes('author'), isEmpty);
         verifyNever(() => mockNostrClient.readEvents(any()));
       });
 
       test('falls back when the index cannot serve likes', () async {
         final api = _MockFunnelcakeApiClient();
-        final repo = LikesRepository(
+        repository = LikesRepository(
           nostrClient: mockNostrClient,
           funnelcakeApiClient: api,
         );
@@ -5072,7 +5072,7 @@ void main() {
         when(
           () => mockNostrClient.readEvents(any()),
         ).thenAnswer((_) async => _answered([]));
-        expect(await repo.fetchUserLikes('author'), isEmpty);
+        expect(await repository.fetchUserLikes('author'), isEmpty);
         verifyInOrder([
           () => api.getProfileActivity(
             'author',
