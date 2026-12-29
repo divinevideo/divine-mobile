@@ -19094,6 +19094,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tài khoản của bạn đang được xử lý xóa, nhưng chúng tôi chưa thể đăng xuất cho bạn. Hãy thử lại.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Tài khoản Divine của bạn đã bị xóa, nhưng bạn vẫn đang đăng nhập trên thiết bị này. Hãy thử lại.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Đã làm mượt vòng lặp';
 
   @override

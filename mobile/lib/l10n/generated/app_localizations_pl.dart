@@ -19569,6 +19569,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Usuwanie twojego konta trwa, ale nie udało się dokończyć wylogowania. Spróbuj ponownie.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Twoje konto Divine zostało usunięte, ale twoja sesja na tym urządzeniu jest nadal aktywna. Spróbuj ponownie.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Pętla wygładzona';
 
   @override

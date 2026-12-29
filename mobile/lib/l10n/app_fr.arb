@@ -7111,6 +7111,7 @@
   "listRecoveryReadOnly": "Certaines modifications enregistrées dans les listes de vidéos doivent être récupérées. Tu peux consulter les listes de vidéos, mais les modifications sont en pause.",
   "listAddToLists": "Ajouter aux listes",
   "accountDeletionProcessingSignOutFailed": "La suppression de ton compte est en cours, mais nous n’avons pas pu te déconnecter. Réessaie.",
+  "accountDeletionCompletedStillSignedIn": "Ton compte Divine a été supprimé, mais ta session est toujours ouverte sur cet appareil. Réessaie.",
   "videoEditorLoopRepairSmoothed": "Boucle lissée",
   "videoEditorLoopRepairProgress": "Alignement de ta boucle…",
   "videoEditorLoopRepairTrimmed": "Boucle lissée. {seconds} s retirées.",

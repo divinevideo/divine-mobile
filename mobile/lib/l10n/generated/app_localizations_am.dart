@@ -18752,6 +18752,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'መለያዎን የመሰረዝ ሂደት በመካሄድ ላይ ነው፣ ግን ማስወጣት አልቻልንም። እንደገና ይሞክሩ።';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'የDivine መለያዎ ተሰርዟል፣ ግን በዚህ መሣሪያ ላይ አሁንም ከመለያዎ አልወጡም። እንደገና ይሞክሩ።';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'ሉፑ ተስተካክሏል';
 
   @override

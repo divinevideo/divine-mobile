@@ -19578,6 +19578,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ ఖాతాను తొలగించే ప్రక్రియ కొనసాగుతోంది, కానీ మేము సైన్ అవుట్‌ను పూర్తి చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'మీ Divine ఖాతా తొలగించబడింది, కానీ మీరు ఈ పరికరంలో ఇంకా సైన్ ఇన్ అయి ఉన్నారు. మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'లూప్ సాఫీగా మారింది';
 
   @override

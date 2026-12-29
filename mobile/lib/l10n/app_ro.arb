@@ -7111,6 +7111,7 @@
   "listRecoveryReadOnly": "Unele modificări salvate în listele de videoclipuri trebuie recuperate. Poți vedea listele de videoclipuri, dar editarea este suspendată.",
   "listAddToLists": "Adaugă la liste",
   "accountDeletionProcessingSignOutFailed": "Ștergerea contului tău este în curs, dar nu am putut finaliza deconectarea. Încearcă din nou.",
+  "accountDeletionCompletedStillSignedIn": "Contul tău Divine a fost șters, dar sesiunea ta este încă activă pe acest dispozitiv. Încearcă din nou.",
   "videoEditorLoopRepairSmoothed": "Buclă netezită",
   "videoEditorLoopRepairProgress": "Se aliniază bucla…",
   "videoEditorLoopRepairTrimmed": "Buclă netezită. S-au eliminat {seconds} s.",

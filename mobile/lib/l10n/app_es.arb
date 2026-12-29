@@ -7111,6 +7111,7 @@
   "listRecoveryReadOnly": "Algunos cambios guardados en las listas de videos necesitan recuperarse. Podés ver las listas de videos, pero la edición está pausada.",
   "listAddToLists": "Añadir a listas",
   "accountDeletionProcessingSignOutFailed": "La eliminación de tu cuenta sigue en curso, pero no pudimos cerrar tu sesión. Volvé a intentarlo.",
+  "accountDeletionCompletedStillSignedIn": "Tu cuenta de Divine fue eliminada, pero tu sesión sigue abierta en este dispositivo. Volvé a intentarlo.",
   "videoEditorLoopRepairSmoothed": "Bucle suavizado",
   "videoEditorLoopRepairProgress": "Alineando tu bucle…",
   "videoEditorLoopRepairTrimmed": "Bucle suavizado. Se quitaron {seconds} s.",

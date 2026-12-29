@@ -19416,6 +19416,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'La eliminación de tu cuenta sigue en curso, pero no pudimos cerrar tu sesión. Volvé a intentarlo.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Tu cuenta de Divine fue eliminada, pero tu sesión sigue abierta en este dispositivo. Volvé a intentarlo.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Bucle suavizado';
 
   @override

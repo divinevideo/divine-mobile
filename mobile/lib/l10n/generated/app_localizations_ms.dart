@@ -19157,6 +19157,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pemadaman akaun anda sedang diproses, tetapi kami tidak dapat menyelesaikan log keluar. Cuba lagi.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Akaun Divine anda telah dipadamkan, tetapi anda masih dilog masuk pada peranti ini. Cuba lagi.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Gelung dilancarkan';
 
   @override

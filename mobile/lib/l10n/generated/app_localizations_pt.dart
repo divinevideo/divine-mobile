@@ -19394,6 +19394,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'A exclusão da sua conta está em andamento, mas não conseguimos concluir a saída. Tente de novo.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Sua conta Divine foi excluída, mas sua sessão ainda está aberta neste dispositivo. Tente de novo.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Loop suavizado';
 
   @override

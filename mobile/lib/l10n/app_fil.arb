@@ -6179,6 +6179,7 @@
   "listRecoveryReadOnly": "Kailangang i-recover ang ilang naka-save na pagbabago sa mga video list. Puwede mong tingnan ang mga video list, pero naka-pause ang pag-edit.",
   "listAddToLists": "Idagdag sa mga list",
   "accountDeletionProcessingSignOutFailed": "Pinoproseso ang pag-delete ng account mo, pero hindi ka namin ma-sign out. Subukan ulit.",
+  "accountDeletionCompletedStillSignedIn": "Na-delete na ang Divine account mo, pero naka-sign in ka pa rin sa device na ito. Subukan ulit.",
   "videoEditorLoopRepairSmoothed": "Mas maayos na ang loop",
   "videoEditorLoopRepairProgress": "Inihahanay ang loop mo…",
   "videoEditorLoopRepairTrimmed": "Mas maayos na ang loop. Inalis ang {seconds} s.",

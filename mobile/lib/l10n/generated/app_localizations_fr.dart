@@ -19486,6 +19486,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'La suppression de ton compte est en cours, mais nous n’avons pas pu te déconnecter. Réessaie.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Ton compte Divine a été supprimé, mais ta session est toujours ouverte sur cet appareil. Réessaie.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Boucle lissée';
 
   @override

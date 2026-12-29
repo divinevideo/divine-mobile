@@ -211,6 +211,15 @@ class _RecoveryStateContent extends StatelessWidget {
         actionLabel: context.l10n.commonClose,
         onPressed: cubit.acknowledgeCompletion,
       ),
+      AccountDeletionRecoveryStatus.cleanupFailed
+          when state.failure == AccountDeletionRecoveryFailure.signOut =>
+        _RecoveryContent(
+          body: context.l10n.accountDeletionCompletedStillSignedIn,
+          actionLabel: context.l10n.commonRetry,
+          onPressed: cubit.completeLocalCleanup,
+          secondaryActionLabel: context.l10n.supportContactSupport,
+          onSecondaryPressed: () => context.push(RoutePaths.supportCenter),
+        ),
       AccountDeletionRecoveryStatus.cleanupFailed => _RecoveryContent(
         body: state.failure == AccountDeletionRecoveryFailure.keychainCleanup
             ? context.l10n.deleteAccountKeyDeletionWarning

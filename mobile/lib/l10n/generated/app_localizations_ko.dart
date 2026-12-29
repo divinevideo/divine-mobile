@@ -18325,6 +18325,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '계정 삭제는 진행 중이지만 로그아웃을 완료하지 못했어요. 다시 시도해 주세요.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Divine 계정은 삭제됐지만 이 기기에서는 아직 로그인되어 있어요. 다시 시도해 주세요.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => '루프를 부드럽게 다듬었어요';
 
   @override

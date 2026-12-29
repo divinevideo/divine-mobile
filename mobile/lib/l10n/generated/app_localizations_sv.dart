@@ -19215,6 +19215,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Ditt konto håller på att raderas, men vi kunde inte slutföra utloggningen. Försök igen.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Ditt Divine-konto har tagits bort, men du är fortfarande inloggad på den här enheten. Försök igen.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Loopen är mjukare';
 
   @override

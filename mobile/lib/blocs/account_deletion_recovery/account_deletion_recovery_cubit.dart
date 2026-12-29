@@ -13,7 +13,6 @@ import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/models/signer_readiness.dart';
 import 'package:openvine/repositories/account_deletion_recovery_repository.dart';
 import 'package:openvine/services/auth_service.dart';
-import 'package:openvine/services/user_data_cleanup_service.dart';
 
 part 'account_deletion_recovery_state.dart';
 
@@ -40,6 +39,7 @@ abstract class AccountDeletionRecoveryPolling {
   /// completed attempt whose receipt cannot be saved are not normal progress.
   /// The screen offers Contact Support after the pause only for the
   /// unconfirmed submission and the unsaved receipt; the others keep Retry.
+  /// A deleted account that is still signed in has both from the start.
   static const supportEscapeAfter = Duration(minutes: 15);
 
   /// The bound once the server has accepted the deletion. Completion
@@ -302,9 +302,11 @@ class AccountDeletionRecoveryCubit extends Cubit<AccountDeletionRecoveryState>
         pollTickIndex: pollTickIndex,
       ),
     );
+    final receiptPubkeyHex = _receiptPubkeyHex;
+    var deletedPubkeyHex = receiptPubkeyHex;
     try {
-      final receiptPubkeyHex = _receiptPubkeyHex;
       final activePubkeyHex = _authService.currentPublicKeyHex;
+      deletedPubkeyHex ??= activePubkeyHex;
       final deletingInactiveAccount =
           receiptPubkeyHex != null &&
           activePubkeyHex != null &&
@@ -323,28 +325,29 @@ class AccountDeletionRecoveryCubit extends Cubit<AccountDeletionRecoveryState>
         ),
       );
       if (deletingInactiveAccount) await _resolve();
-    } on SecureKeyStorageException catch (error, stackTrace) {
-      addError(error, stackTrace);
-      await _emitCleanupFailure(
-        generation,
-        attempt!,
-        AccountDeletionRecoveryFailure.keychainCleanup,
-      );
-    } on UserDataCleanupException catch (error, stackTrace) {
-      addError(error, stackTrace);
-      await _emitCleanupFailure(
-        generation,
-        attempt!,
-        AccountDeletionRecoveryFailure.localDataCleanup,
-      );
     } on Object catch (error, stackTrace) {
       addError(error, stackTrace);
       await _emitCleanupFailure(
         generation,
         attempt!,
-        AccountDeletionRecoveryFailure.localDataCleanup,
+        _cleanupFailureFor(error, deletedPubkeyHex: deletedPubkeyHex),
       );
     }
+  }
+
+  /// A refused sign-out throws the same errors as data left behind after a
+  /// real one, so only the session shows which of the two happened.
+  AccountDeletionRecoveryFailure _cleanupFailureFor(
+    Object error, {
+    required String? deletedPubkeyHex,
+  }) {
+    if (deletedPubkeyHex != null &&
+        _authService.currentPublicKeyHex == deletedPubkeyHex) {
+      return AccountDeletionRecoveryFailure.signOut;
+    }
+    return error is SecureKeyStorageException
+        ? AccountDeletionRecoveryFailure.keychainCleanup
+        : AccountDeletionRecoveryFailure.localDataCleanup;
   }
 
   /// Retrying an accepted deletion must retain its durable processing receipt.

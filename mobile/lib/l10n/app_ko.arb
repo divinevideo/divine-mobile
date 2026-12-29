@@ -6671,6 +6671,7 @@
   "listRecoveryReadOnly": "동영상 목록에 저장된 일부 변경 사항을 복구해야 해요. 동영상 목록은 볼 수 있지만 편집은 잠시 중단돼요.",
   "listAddToLists": "목록에 추가",
   "accountDeletionProcessingSignOutFailed": "계정 삭제는 진행 중이지만 로그아웃을 완료하지 못했어요. 다시 시도해 주세요.",
+  "accountDeletionCompletedStillSignedIn": "Divine 계정은 삭제됐지만 이 기기에서는 아직 로그인되어 있어요. 다시 시도해 주세요.",
   "videoEditorLoopRepairSmoothed": "루프를 부드럽게 다듬었어요",
   "videoEditorLoopRepairProgress": "루프를 정렬하는 중…",
   "videoEditorLoopRepairTrimmed": "루프를 다듬었어요. {seconds}초를 잘라냈어요.",

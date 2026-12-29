@@ -19343,6 +19343,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Изтриването на акаунта ти е в ход, но не успяхме да завършим излизането. Опитай отново.';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Твоят Divine акаунт беше изтрит, но сесията ти на това устройство все още е активна. Опитай отново.';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'Цикълът е изгладен';
 
   @override

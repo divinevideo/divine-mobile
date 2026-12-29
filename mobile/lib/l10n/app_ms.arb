@@ -8351,6 +8351,7 @@
   "listRecoveryReadOnly": "Sesetengah perubahan yang disimpan pada senarai video perlu dipulihkan. Anda boleh melihat senarai video, tetapi penyuntingan dijeda.",
   "listAddToLists": "Tambah ke senarai",
   "accountDeletionProcessingSignOutFailed": "Pemadaman akaun anda sedang diproses, tetapi kami tidak dapat menyelesaikan log keluar. Cuba lagi.",
+  "accountDeletionCompletedStillSignedIn": "Akaun Divine anda telah dipadamkan, tetapi anda masih dilog masuk pada peranti ini. Cuba lagi.",
   "videoEditorLoopRepairSmoothed": "Gelung dilancarkan",
   "videoEditorLoopRepairProgress": "Menjajarkan gelung anda…",
   "videoEditorLoopRepairTrimmed": "Gelung dilancarkan. {seconds} s dibuang.",

@@ -17495,6 +17495,10 @@
   "@accountDeletionProcessingSignOutFailed": {
     "description": "An accepted account deletion continues on the server while local sign-out failed. Retrying signs out without resubmitting or clearing the deletion receipt."
   },
+  "accountDeletionCompletedStillSignedIn": "Your Divine account was deleted, but you're still signed in on this device. Try again.",
+  "@accountDeletionCompletedStillSignedIn": {
+    "description": "Shown when the server finished deleting the account but the app could not sign it out on this device, so the deleted account is still signed in. Offered with Retry, which signs out and removes the local data, and Contact Support."
+  },
   "videoEditorLoopRepairSmoothed": "Loop smoothed",
   "videoEditorLoopRepairProgress": "Aligning your loop…",
   "videoEditorLoopRepairTrimmed": "Loop smoothed. Removed {seconds} s.",

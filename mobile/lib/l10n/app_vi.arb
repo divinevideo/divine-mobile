@@ -8351,6 +8351,7 @@
   "listRecoveryReadOnly": "Một số thay đổi đã lưu trong danh sách video cần được khôi phục. Bạn có thể xem danh sách video, nhưng việc chỉnh sửa đang tạm dừng.",
   "listAddToLists": "Thêm vào danh sách",
   "accountDeletionProcessingSignOutFailed": "Tài khoản của bạn đang được xử lý xóa, nhưng chúng tôi chưa thể đăng xuất cho bạn. Hãy thử lại.",
+  "accountDeletionCompletedStillSignedIn": "Tài khoản Divine của bạn đã bị xóa, nhưng bạn vẫn đang đăng nhập trên thiết bị này. Hãy thử lại.",
   "videoEditorLoopRepairSmoothed": "Đã làm mượt vòng lặp",
   "videoEditorLoopRepairProgress": "Đang căn chỉnh vòng lặp…",
   "videoEditorLoopRepairTrimmed": "Đã làm mượt vòng lặp. Đã cắt {seconds} giây.",

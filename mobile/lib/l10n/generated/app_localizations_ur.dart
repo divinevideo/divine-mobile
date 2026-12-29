@@ -19186,6 +19186,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کا اکاؤنٹ حذف کرنے کی کارروائی جاری ہے، لیکن ہم آپ کو سائن آؤٹ نہیں کر سکے۔ دوبارہ کوشش کریں۔';
 
   @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'آپ کا Divine اکاؤنٹ حذف کر دیا گیا ہے، لیکن آپ اس ڈیوائس پر اب بھی سائن ان ہیں۔ دوبارہ کوشش کریں۔';
+
+  @override
   String get videoEditorLoopRepairSmoothed => 'لوپ ہموار ہو گیا';
 
   @override
