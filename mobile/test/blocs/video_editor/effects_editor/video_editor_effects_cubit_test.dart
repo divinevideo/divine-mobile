@@ -2271,6 +2271,19 @@ void main() {
         );
       });
 
+      test('leaves a switched-off effect out of the style to save', () {
+        final cubit = buildNumbered()
+          ..startEditing()
+          ..toggleApplied(vhs.type);
+        expect(
+          cubit.state.appliedStyle,
+          const EffectStyle(effects: [vignette], videoEnd: videoEnd),
+        );
+
+        cubit.toggleApplied(vignette.type);
+        expect(cubit.state.appliedStyle.isEmpty, isTrue);
+      });
+
       test('replaces every committed effect with the style placed on this '
           'video', () {
         final cubit = buildNumbered();
