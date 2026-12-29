@@ -288,6 +288,8 @@ void main() {
         await tester.tap(find.text(l10n.shareMenuDeleteVideo));
         await tester.pumpAndSettle();
         verifyNever(() => cubit.deleteUnposted());
+        // No relay ever had it, so no copy can stay behind on one.
+        expect(find.text(l10n.shareMenuDeleteConfirmation), findsNothing);
 
         await tester.tap(find.text(l10n.shareMenuDelete).last);
         await tester.pumpAndSettle();

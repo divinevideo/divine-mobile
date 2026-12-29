@@ -6,9 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 
+/// [message] replaces the note that copies may stay on other relays, for a
+/// video that never went to one.
 Future<bool> showOwnerVideoDeleteConfirmationDialog(
-  BuildContext context,
-) async {
+  BuildContext context, {
+  String? message,
+}) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
@@ -18,7 +21,7 @@ Future<bool> showOwnerVideoDeleteConfirmationDialog(
         style: TextStyle(color: context.vineColors.primaryText),
       ),
       content: Text(
-        dialogContext.l10n.shareMenuDeleteConfirmation,
+        message ?? dialogContext.l10n.shareMenuDeleteConfirmation,
         style: TextStyle(color: context.vineColors.primaryText),
       ),
       actions: [

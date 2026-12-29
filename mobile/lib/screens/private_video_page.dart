@@ -434,7 +434,11 @@ class _Actions extends StatelessWidget {
       );
     }
     final cubit = context.read<PrivateVideoCubit>();
-    if (await showOwnerVideoDeleteConfirmationDialog(context)) {
+    final isConfirmed = await showOwnerVideoDeleteConfirmationDialog(
+      context,
+      message: context.l10n.libraryDeleteClipsWarning,
+    );
+    if (isConfirmed) {
       await cubit.deleteUnposted();
     }
   }

@@ -6,6 +6,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/utils/newest_video_revision.dart';
+import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart'
     show LatestVideoRevision, VideoRevisionFloor;
 
@@ -68,6 +69,11 @@ class PrivatePostPublisher {
     );
     if (event == null || event.pubkey != kept.pubkey) return false;
     if (await _broadcast(event) != EventPublishOutcome.published) return false;
+    Log.info(
+      'Posted video ${event.id}, which was private until now',
+      name: _logName,
+      category: LogCategory.video,
+    );
     await _recordPublish(event);
     return true;
   }
