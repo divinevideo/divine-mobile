@@ -151,8 +151,7 @@ void main() {
       ),
     ).thenAnswer((_) async => 0);
     // Setting credentials starts post-auth maintenance, which reads the queue
-    // to drop self-addressed rows (#8363). Left unstubbed, that read throws
-    // inside the pass and is swallowed there.
+    // to drop self-addressed rows (#8363).
     when(
       () => outgoingDmsDao.getAllForOwner(any()),
     ).thenAnswer((_) async => const <OutgoingDm>[]);

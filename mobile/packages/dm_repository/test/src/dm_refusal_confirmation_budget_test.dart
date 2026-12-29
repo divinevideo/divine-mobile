@@ -618,8 +618,7 @@ void main() {
           'sig': '',
         });
         // This account already stored the event, so ingesting the replay is a
-        // quiet duplicate skip instead of a persist that fails on unstubbed
-        // DAO calls and is swallowed.
+        // quiet duplicate skip.
         when(
           () => directMessagesDao.hasGiftWrap(
             outgoing.id,
