@@ -1,5 +1,5 @@
 // ABOUTME: Covers VideoEventPublisher's posts for their creator alone: the
-// ABOUTME: event is handed back unsent, and posted as new once made public.
+// ABOUTME: signed event is handed back, and nothing is sent.
 
 import 'dart:io';
 
@@ -9,7 +9,6 @@ import 'package:models/models.dart'
     show AudioEvent, AudioExternalSource, AudioLicenseMetadata, VideoEvent;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
-import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
@@ -135,23 +134,6 @@ void main() {
       return signed;
     }
 
-    void stubRelay({required bool accepts}) =>
-        when(
-          () => nostrClient.publishEventAwaitOk(
-            any(),
-            timeout: any(named: 'timeout'),
-          ),
-        ).thenAnswer(
-          (invocation) async => PublishOutcome(
-            eventId: (invocation.positionalArguments.first as Event).id,
-            acceptedBy: accepts ? const ['wss://relay.divine.video'] : const [],
-            rejectedBy: accepts
-                ? const {}
-                : const {'wss://relay.divine.video': 'blocked: no'},
-            noResponseFrom: const [],
-          ),
-        );
-
     group('publishVideoEvent', () {
       setUp(stubSignedInWithRelay);
 
@@ -205,70 +187,6 @@ void main() {
         );
         verifyNever(() => personalEventCache.cacheUserEvent(any()));
         verifyNever(() => videoEventService.addVideoEvent(any()));
-      });
-    });
-
-    group('publishPrivateEvent', () {
-      setUp(stubSignedInWithRelay);
-
-      Event kept({String pubkey = testPubkey}) => Event(
-        pubkey,
-        NIP71VideoKinds.getPreferredAddressableKind(),
-        const [
-          ['d', 'video-id'],
-          ['title', 'Plants'],
-          ['published_at', '1700000000'],
-        ],
-        'Watering day',
-        createdAt: 1700000000,
-      );
-
-      test('posts the video as new under its old address', () async {
-        final signed = stubSigning();
-        stubRelay(accepts: true);
-
-        expect(await publisher.publishPrivateEvent(kept()), isTrue);
-
-        final event = signed.single;
-        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        expect(event.createdAt, closeTo(now, 120));
-        expect(
-          event.tags,
-          equals([
-            ['d', 'video-id'],
-            ['title', 'Plants'],
-            ['published_at', '${event.createdAt}'],
-          ]),
-        );
-        expect(event.content, equals('Watering day'));
-        verify(() => videoEventService.addVideoEvent(any())).called(1);
-      });
-
-      test('reports a post that no relay took', () async {
-        stubSigning();
-        stubRelay(accepts: false);
-
-        expect(await publisher.publishPrivateEvent(kept()), isFalse);
-        verifyNever(() => videoEventService.addVideoEvent(any()));
-      });
-
-      test('never posts the video of another account', () async {
-        stubSigning();
-
-        expect(
-          await publisher.publishPrivateEvent(
-            kept(
-              pubkey: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
-            ),
-          ),
-          isFalse,
-        );
-        verifyNever(
-          () => nostrClient.publishEventAwaitOk(
-            any(),
-            timeout: any(named: 'timeout'),
-          ),
-        );
       });
     });
   });

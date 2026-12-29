@@ -9,6 +9,7 @@ import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
+import 'package:openvine/services/video_publish/private_post_publisher.dart';
 
 /// The signed-in account's hidden videos, or null when it has no such list.
 ///
@@ -31,8 +32,17 @@ final privateVideosRepositoryProvider = Provider<PrivateVideosRepository?>((
     nip98AuthService: ref.watch(nip98AuthServiceProvider),
     ownerPubkey: ownerPubkey,
     mediaServerUrl: ref.watch(currentEnvironmentProvider).blossomUrl,
-    postVideo: (event) =>
-        ref.read(videoEventPublisherProvider).publishPrivateEvent(event),
+    postVideo: (event) {
+      final publisher = ref.read(videoEventPublisherProvider);
+      return PrivatePostPublisher(
+        authService: ref.read(authServiceProvider),
+        readRevision: ref
+            .read(videosRepositoryProvider)
+            .fetchLatestVideoRevision,
+        broadcast: publisher.broadcastScheduledEvent,
+        recordPublish: publisher.recordScheduledPublish,
+      ).publish(event);
+    },
   );
   ref.onDispose(repository.dispose);
   return repository;

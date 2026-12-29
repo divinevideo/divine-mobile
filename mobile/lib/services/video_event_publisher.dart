@@ -30,6 +30,7 @@ import 'package:openvine/services/video_publish/proofmode_publish_tagger.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/retry_event_reuse.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
+import 'package:openvine/services/video_publish/sticker_event_publisher.dart';
 import 'package:openvine/services/video_publish/video_audio_publisher.dart';
 import 'package:openvine/services/video_publish/video_event_tags.dart';
 import 'package:openvine/services/video_publish/video_imeta_builder.dart';
@@ -41,7 +42,7 @@ import 'package:openvine/utils/sound_reuse_source.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll;
 import 'package:profile_repository/profile_repository.dart';
 import 'package:rsvp_repository/rsvp_repository.dart'
-    show CalendarEvent, RsvpException, RsvpRepository, RsvpRestrictedException;
+    show CalendarEvent, RsvpRepository, RsvpRestrictedException;
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart' show VideosRepository;
 
@@ -93,7 +94,6 @@ class VideoEventPublisher {
        _profileStatsDao = profileStatsDao,
        _publishedEventLocalEcho = publishedEventLocalEcho,
        _videosRepositoryGetter = videosRepositoryGetter,
-       _rsvpRepositoryGetter = rsvpRepositoryGetter,
        _relayPublisher = SignedEventRelayPublisher(
          nostrClient: nostrService,
          eventApiClient: eventApiClient,
@@ -106,6 +106,10 @@ class VideoEventPublisher {
                  iosDeviceAttestationService ?? IosDeviceAttestationService(),
              currentPubkeyHex: () => authService?.currentPublicKeyHex,
            ) {
+    _stickerPublisher = StickerEventPublisher(
+      relayPublisher: _relayPublisher,
+      rsvpRepositoryGetter: rsvpRepositoryGetter,
+    );
     _audioPublisher = VideoAudioPublisher(
       nostrClient: nostrService,
       relayPublisher: _relayPublisher,
@@ -135,13 +139,10 @@ class VideoEventPublisher {
   /// The videos repository a republish reads its newest revision from.
   final VideosRepository Function()? _videosRepositoryGetter;
 
-  /// The repository an RSVP sticker's calendar event is published through;
-  /// without, a video drops its RSVP sticker.
-  final RsvpRepository Function()? _rsvpRepositoryGetter;
-
   /// Written into a new video's `version` tag; see [addAppVersionTag].
   final String appVersion;
   final SignedEventRelayPublisher _relayPublisher;
+  late final StickerEventPublisher _stickerPublisher;
   late final VideoAudioPublisher _audioPublisher;
   final ProofModePublishTagger _proofModeTagger;
 
@@ -720,7 +721,7 @@ class VideoEventPublisher {
       if (reusedEvent == null) {
         addVideoStickerTags(
           tags,
-          await _publishPollOf(
+          await _stickerPublisher.publishPollOf(
             stickerRegions,
             poll,
             upload: upload,
@@ -729,7 +730,10 @@ class VideoEventPublisher {
         );
         addVideoStickerTags(
           tags,
-          await _publishCalendarEventOf(stickerRegions, calendarEvent),
+          await _stickerPublisher.publishCalendarEventOf(
+            stickerRegions,
+            calendarEvent,
+          ),
         );
       }
 
@@ -947,33 +951,6 @@ class VideoEventPublisher {
   /// Makes a relay-confirmed [event] visible locally: local echo, the
   /// discovery cache, the upload's published status, and the profile stats
   /// invalidation that bumps the creator's video count.
-  /// Posts a video whose signed event was kept private until now, and returns
-  /// whether a relay took it.
-  ///
-  /// It is signed again with the current time, because the feeds order posts
-  /// by it and the video is new to everyone else.
-  Future<bool> publishPrivateEvent(Event kept) async {
-    final now =
-        DateTime.now().millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond;
-    final event = await _authService?.createAndSignEvent(
-      kind: kept.kind,
-      content: kept.content,
-      tags: [
-        for (final tag in kept.tags)
-          if (tag.firstOrNull == 'published_at')
-            ['published_at', '$now']
-          else
-            tag,
-      ],
-      createdAt: now,
-    );
-    if (event == null || event.pubkey != kept.pubkey) return false;
-    final outcome = await _relayPublisher.publish(event);
-    if (outcome != EventPublishOutcome.published) return false;
-    await _recordConfirmedPublish(null, event, addToDiscoveryCache: true);
-    return true;
-  }
-
   Future<void> _recordConfirmedPublish(
     PendingUpload? upload,
     Event event, {
@@ -1032,123 +1009,6 @@ class VideoEventPublisher {
       name: _logName,
       category: LogCategory.video,
     );
-  }
-
-  /// The poll, quiz or slider sticker among [regions], pointing at [poll]
-  /// once that is published for [upload], signed through [authService]; none
-  /// when there is no such sticker.
-  ///
-  /// The poll goes out before the video that points to it, so a viewer never
-  /// finds the video without its poll. A poll sticker whose poll is missing,
-  /// or of another kind, is left out: there would be nothing to vote on. A
-  /// video carries one; any further poll sticker is left out too.
-  ///
-  /// A scheduled post's poll goes out now, ahead of the post.
-  ///
-  /// Throws a [PollPublishException] if the poll could not be signed or no
-  /// relay took it, and lets an [AccountRestrictedPublishException] through.
-  Future<List<VideoStickerRegion>> _publishPollOf(
-    List<VideoStickerRegion> regions,
-    Poll? poll, {
-    required PendingUpload upload,
-    required AuthService authService,
-  }) async {
-    final pollRegion = regions
-        .where((region) => region.kind.isPoll)
-        .firstOrNull;
-    if (pollRegion == null) return const [];
-    if (poll == null || videoStickerKindOf(poll.kind) != pollRegion.kind) {
-      Log.warning(
-        'Dropping a ${pollRegion.kind.name} sticker with no poll to publish',
-        name: _logName,
-        category: LogCategory.video,
-      );
-      return const [];
-    }
-    final pollId = await _publishPoll(
-      poll,
-      upload: upload,
-      authService: authService,
-    );
-    return [pollRegion.withTarget(pollId)];
-  }
-
-  /// The RSVP sticker among [regions], pointing at [calendarEvent] once that
-  /// is published; none when there is no such sticker.
-  ///
-  /// The calendar event goes out before the video that points to it, so a
-  /// viewer never finds the video without its event. Published again with
-  /// the same id, as when the video is edited, it replaces the one before and
-  /// keeps the RSVPs on it. An RSVP sticker without its calendar event is
-  /// left out: there would be nothing to answer. A video carries one; any
-  /// further RSVP sticker is left out too.
-  ///
-  /// Throws an [RsvpException] if the calendar event could not be published,
-  /// an [RsvpRestrictedException] when the account may not plan one.
-  Future<List<VideoStickerRegion>> _publishCalendarEventOf(
-    List<VideoStickerRegion> regions,
-    CalendarEvent? calendarEvent,
-  ) async {
-    final rsvpRegion = regions
-        .where((region) => region.kind == VideoStickerKind.rsvp)
-        .firstOrNull;
-    if (rsvpRegion == null) return const [];
-    final repository = _rsvpRepositoryGetter?.call();
-    if (calendarEvent == null || repository == null) {
-      Log.warning(
-        'Dropping an RSVP sticker with no calendar event to publish',
-        name: _logName,
-        category: LogCategory.video,
-      );
-      return const [];
-    }
-    final address = await repository.publishCalendarEvent(calendarEvent);
-    Log.info(
-      'Published calendar event $address',
-      name: _logName,
-      category: LogCategory.video,
-    );
-    return [rsvpRegion.withTarget(address)];
-  }
-
-  /// Signs [poll] through [authService] and publishes it, its votes expected
-  /// on the trusted relay; the id of its event.
-  ///
-  /// The poll is stamped with when [upload] began, so an attempt that has to
-  /// sign it again, because the post was edited or the video signed with it was
-  /// not kept, signs the same event, and the relays keep one poll. An upload
-  /// that starts over, or a change to client attribution, signs another.
-  ///
-  /// Throws a [PollPublishException] if it could not be signed or no relay
-  /// took it, and lets an [AccountRestrictedPublishException] through.
-  Future<String> _publishPoll(
-    Poll poll, {
-    required PendingUpload upload,
-    required AuthService authService,
-  }) async {
-    final event = await authService.createAndSignEvent(
-      kind: Poll.eventKind,
-      content: poll.question,
-      tags: poll.toTags(relayUrl: _relayPublisher.trustedRelayUrl),
-      createdAt:
-          upload.createdAt.millisecondsSinceEpoch ~/
-          Duration.millisecondsPerSecond,
-    );
-    if (event == null) {
-      throw const PollPublishException('Could not sign the poll of a video');
-    }
-    final outcome = await _relayPublisher.publishViaWebSocket(event);
-    if (outcome != EventPublishOutcome.published) {
-      throw PollPublishException(
-        'No relay took poll ${event.id}; not publishing its video',
-      );
-    }
-    Log.info(
-      'Published poll ${event.id}',
-      name: _logName,
-      category: LogCategory.video,
-    );
-    return event.id;
   }
 
   void _requireActiveUploadOwner(PendingUpload upload) {
