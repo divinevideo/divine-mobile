@@ -26,7 +26,7 @@ class PublishingIdeasSource {
       editing?.toMap() ?? {},
       clips.map((clip) => clip.toJson()).toList(),
       selectedSound: (editing?.audioTracksFromMeta ?? []).isEmpty
-          ? editor.selectedSound?.toJson()
+          ? editor.playedSelectedSound?.toJson()
           : null,
     );
     final subtitleText = captions == null

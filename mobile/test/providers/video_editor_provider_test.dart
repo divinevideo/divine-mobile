@@ -6232,6 +6232,41 @@ void main() {
         );
       },
     );
+
+    test(
+      'refreshes the snapshot when audio meta transitions between missing '
+      'and empty list',
+      () {
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..selectRecorderAudioTrack(reusedSound());
+
+        notifier.updateEditorEditingParameters(
+          CompleteParameters.fromMap(const <String, dynamic>{}),
+        );
+        expect(
+          container.read(videoEditorProvider).playedSelectedSound,
+          isNotNull,
+        );
+
+        // Transitioning from missing audio key (null) to empty list ([]) must
+        // not be treated as unchanged, or the deleted camera song stays active.
+        notifier.updateEditorEditingParameters(paramsWithTracks(const []));
+        expect(
+          container.read(videoEditorProvider).playedSelectedSound,
+          isNull,
+        );
+
+        // And transitioning back from empty list ([]) to missing audio key
+        // (null) must restore the camera song.
+        notifier.updateEditorEditingParameters(
+          CompleteParameters.fromMap(const <String, dynamic>{}),
+        );
+        expect(
+          container.read(videoEditorProvider).playedSelectedSound,
+          isNotNull,
+        );
+      },
+    );
   });
 
   group('updateEditorEditingParameters effect-only changes', () {

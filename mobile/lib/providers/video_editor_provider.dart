@@ -1149,8 +1149,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // change is audio is invisible here and the snapshot (and the reuse
       // toggle / publish attribution that read it) go stale (#6057).
       final audioMetaChanged = !listEquals(
-        old.audioTracksFromMeta,
-        editingParameters.audioTracksFromMeta,
+        storedAudioTracks(old.meta),
+        storedAudioTracks(editingParameters.meta),
       );
       // Captions live in the `captions` meta key only (never in a diffed
       // field), so a captions-only change needs the same explicit compare.
