@@ -131,6 +131,11 @@ class _TuneSlider extends StatelessWidget {
     );
     final scope = VideoEditorScope.of(context);
     final label = tuneAdjustmentLabel(context, adjustment.id);
+    // Touches still reach the slider while it fades out, when the bloc has
+    // another section's adjustment selected.
+    bool isSelected() =>
+        context.read<VideoEditorTuneBloc>().state.selectedAdjustment.id ==
+        adjustment.id;
 
     return Padding(
       padding: const .symmetric(horizontal: 16),
@@ -145,6 +150,7 @@ class _TuneSlider extends StatelessWidget {
           semanticFormatterCallback: (v) =>
               '$label ${tuneAdjustmentValueLabel(v, adjustment.labelMultiplier)}',
           onChangeStart: (v) {
+            if (!isSelected()) return;
             scope.tuneEditor
               ?..selectedIndex = context
                   .read<VideoEditorTuneBloc>()
@@ -153,6 +159,7 @@ class _TuneSlider extends StatelessWidget {
               ..onChangedStart(v);
           },
           onChanged: (v) {
+            if (!isSelected()) return;
             context.read<VideoEditorTuneBloc>().add(
               VideoEditorTuneValueChanged(v),
             );

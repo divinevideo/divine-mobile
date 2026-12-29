@@ -13,13 +13,64 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dar
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_color_panel.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_curve_panel.dart';
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show ProImageEditorState, TuneAdjustmentItem, TuneEditorState;
+
+/// A tune editor that only remembers which adjustment is selected.
+class _FakeTuneEditor extends Fake implements TuneEditorState {
+  @override
+  int selectedIndex = 0;
+
+  @override
+  List<TuneAdjustmentItem> tuneAdjustmentList =
+      VideoEditorConstants.tuneAdjustments;
+
+  @override
+  void onChangedStart(double value) {
+    // Intentional no-op: the undo stack is not part of this fake.
+  }
+
+  @override
+  void onChanged(double value) {
+    // Intentional no-op: the values are not part of this fake.
+  }
+
+  @override
+  void onChangedEnd(double value) {
+    // Intentional no-op: the preview is not part of this fake.
+  }
+
+  @override
+  String toString({DiagnosticLevel minLevel = .info}) => '_FakeTuneEditor';
+}
+
+class _TuneEditorKey extends LabeledGlobalKey<TuneEditorState> {
+  _TuneEditorKey(this.currentState) : super(null);
+
+  @override
+  final TuneEditorState currentState;
+}
+
+class _FakeEditor extends Fake implements ProImageEditorState {
+  _FakeEditor(TuneEditorState tuneEditor)
+    : tuneEditor = _TuneEditorKey(tuneEditor);
+
+  @override
+  final GlobalKey<TuneEditorState> tuneEditor;
+
+  @override
+  String toString({DiagnosticLevel minLevel = .info}) => '_FakeEditor';
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final l10n = lookupAppLocalizations(const Locale('en'));
 
-  Future<VideoEditorTuneBloc> pumpBar(WidgetTester tester) async {
+  Future<VideoEditorTuneBloc> pumpBar(
+    WidgetTester tester, {
+    TuneEditorState? tuneEditor,
+  }) async {
     final bloc = VideoEditorTuneBloc();
     addTearDown(bloc.close);
     final bodySizeNotifier = ValueNotifier(Size.zero);
@@ -35,6 +86,7 @@ void main() {
           value: bloc,
           child: VideoEditorScope(
             editorKey: GlobalKey(),
+            editorOverride: tuneEditor == null ? null : _FakeEditor(tuneEditor),
             removeAreaKey: GlobalKey(),
             onOpenCamera: () {},
             onAddStickers: () {},
@@ -325,6 +377,60 @@ void main() {
           (slider.min, slider.value, slider.max),
           (brightness.min, brightness.max, brightness.max),
         );
+      });
+
+      testWidgets('drops a slider drag that goes on after the section opens', (
+        tester,
+      ) async {
+        final bloc = await pumpBar(tester);
+        final drag = await tester.startGesture(
+          tester.getCenter(find.byType(Slider)),
+        );
+        await drag.moveBy(const Offset(40, 0));
+        await tester.pump();
+        final values = bloc.state.values;
+        expect(values, isNotEmpty);
+
+        bloc.add(const VideoEditorTuneCurveChannelSelected(.rgb));
+        await tester.pump();
+        await tester.pump();
+        await drag.moveBy(const Offset(40, 0));
+        await tester.pump();
+
+        expect(bloc.state.values, values);
+        await drag.up();
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('does not come back for a point drag that goes on after a '
+          'slider chip is picked', (tester) async {
+        final tuneEditor = _FakeTuneEditor();
+        final bloc = await pumpBar(tester, tuneEditor: tuneEditor);
+        bloc.add(const VideoEditorTuneCurveChannelSelected(.rgb));
+        await tester.pumpAndSettle();
+        final drag = await tester.startGesture(
+          tester.getCenter(find.byType(VideoEditorTuneCurvePanel)),
+        );
+        await drag.moveBy(const Offset(0, -40));
+        await tester.pump();
+        await drag.moveBy(const Offset(0, -5));
+        await tester.pump();
+        final values = bloc.state.values;
+        expect(values, isNotEmpty);
+        expect(tuneEditor.selectedIndex, isNot(0));
+
+        await tester.tap(find.text(l10n.videoEditorTuneBrightness));
+        await tester.pump();
+        await tester.pump();
+        await drag.moveBy(const Offset(0, -5));
+        await tester.pump();
+        await drag.up();
+
+        expect(bloc.state.section, VideoEditorTuneSection.slider);
+        expect(bloc.state.values, values);
+        // The next slider move goes to the adjustment selected there.
+        expect(tuneEditor.selectedIndex, 0);
+        await tester.pumpAndSettle();
       });
 
       testWidgets('the bar grows to fit the open section', (tester) async {

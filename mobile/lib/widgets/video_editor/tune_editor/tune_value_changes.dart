@@ -13,14 +13,19 @@ import 'package:pro_image_editor/pro_image_editor.dart' show TuneEditorState;
 /// The tune bloc drives the bar and the native preview; the tune editor's
 /// own working matrix, which the session commits, only changes its
 /// selected adjustment, so each call selects [id] there first.
+///
+/// A section that fades out can still be touched. Its calls are dropped, as
+/// they would take the selection back to [id].
 abstract final class TuneValueChanges {
   /// A drag of [id] starts at [value]: the editor records an undo step.
   static void start(BuildContext context, String id, double value) {
+    if (!_isOpen(context, id)) return;
     _select(context, id)?.onChangedStart(value);
   }
 
   /// [id] moved to [value].
   static void update(BuildContext context, String id, double value) {
+    if (!_isOpen(context, id)) return;
     context.read<VideoEditorTuneBloc>().add(
       VideoEditorTuneValueChanged(value, id: id),
     );
@@ -29,6 +34,7 @@ abstract final class TuneValueChanges {
 
   /// A drag of [id] ended at [value].
   static void end(BuildContext context, String id, double value) {
+    if (!_isOpen(context, id)) return;
     _select(context, id)?.onChangedEnd(value);
   }
 
@@ -39,6 +45,11 @@ abstract final class TuneValueChanges {
     update(context, id, value);
     end(context, id, value);
   }
+
+  /// Whether the section [id] belongs to is the one open.
+  static bool _isOpen(BuildContext context, String id) =>
+      context.read<VideoEditorTuneBloc>().state.section ==
+      VideoEditorTuneState.sectionOf(id);
 
   static TuneEditorState? _select(BuildContext context, String id) {
     final tuneEditor = VideoEditorScope.of(context).tuneEditor;
