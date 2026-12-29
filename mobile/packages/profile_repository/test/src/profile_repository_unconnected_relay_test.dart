@@ -300,6 +300,31 @@ void main() {
       });
     });
 
+    for (final MapEntry(key: name, value: save) in saves.entries) {
+      test('$name names the silent relay when the API has a newer profile', () {
+        final divine = ScriptedRelay(_divineUrl, events: [older]);
+        final other = ScriptedRelay(
+          _otherUrl,
+          events: [newest],
+          behavior: RelayBehavior.silent,
+        );
+        when(() => api.isAvailable).thenReturn(true);
+        when(() => api.getUserProfile(pubkey)).thenAnswer(
+          (_) async => UserProfileFound(
+            profile: UserProfileData.fromJson(pubkey, const {
+              'display_name': 'Alice',
+              'profile_updated': '2026-10-01T00:00:00Z',
+            }),
+          ),
+        );
+
+        withRepository([divine, other], (repository) async {
+          await expectLater(save(repository), throwsUnanswered(other));
+          expect(divine.profile?.id, older.id);
+        });
+      });
+    }
+
     test('a queued save remembers the relay until another failure', () {
       final divine = ScriptedRelay(_divineUrl, events: [older]);
       final other = ScriptedRelay(
