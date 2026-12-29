@@ -548,10 +548,12 @@ class _ErrorSupportingText extends StatelessWidget {
         children: [
           const Padding(
             padding: EdgeInsets.only(top: _verticalPadding),
-            child: DivineIcon(
-              icon: DivineIconName.warningCircle,
-              size: _iconSize,
-              color: VineTheme.error,
+            child: ExcludeSemantics(
+              child: DivineIcon(
+                icon: DivineIconName.warningCircle,
+                size: _iconSize,
+                color: VineTheme.error,
+              ),
             ),
           ),
           const SizedBox(width: _iconTextGap),

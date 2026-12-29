@@ -81,18 +81,6 @@ void main() {
         );
       });
 
-      testWidgets('keeps the name apart from the error text', (tester) async {
-        await tester.pumpWidget(
-          buildTestWidget(label: 'Email', errorText: 'Enter a valid email'),
-        );
-
-        expect(
-          tester.getSemantics(find.byType(EditableText)),
-          isSemantics(label: 'Email', isTextField: true),
-        );
-        expect(find.semantics.byLabel('Enter a valid email'), findsOne);
-      });
-
       group('in a list item', () {
         Future<void> pumpInListItem(WidgetTester tester, Widget item) {
           return tester.pumpWidget(
@@ -117,6 +105,27 @@ void main() {
           expect(
             tester.getSemantics(find.byType(EditableText)),
             isSemantics(label: 'Username', isTextField: true),
+          );
+        });
+
+        testWidgets('keeps the name apart from the error, read as text', (
+          tester,
+        ) async {
+          await pumpInListItem(
+            tester,
+            const DivineAuthTextField(
+              label: 'Email',
+              errorText: 'Enter a valid email',
+            ),
+          );
+
+          expect(
+            tester.getSemantics(find.byType(EditableText)),
+            isSemantics(label: 'Email', isTextField: true),
+          );
+          expect(
+            tester.getSemantics(find.text('Enter a valid email')),
+            isSemantics(label: 'Enter a valid email', isImage: false),
           );
         });
 
