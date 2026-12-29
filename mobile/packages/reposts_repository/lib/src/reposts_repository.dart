@@ -589,13 +589,13 @@ class RepostsRepository {
         await _retractReposts(
           live,
           coordinate: requested.addressableId,
-          wereCounted: true,
+          fromLookup: true,
         );
       case _Published(:final repostEventId):
         await _retractReposts(
           [requested.copyWith(repostEventId: repostEventId)],
           coordinate: requested.addressableId,
-          wereCounted: false,
+          fromLookup: false,
         );
       case _NotSent() || _Unconfirmed():
         // Nothing reached the relays.
@@ -806,13 +806,10 @@ class RepostsRepository {
     );
     try {
       await _retractReposts(
-        [
-          for (final repost in check.live)
-            if (!repost.createdAt.isAfter(takenBackAt)) repost,
-        ],
+        check.live,
         coordinate: coordinate,
         takenBackAt: takenBackAt,
-        wereCounted: true,
+        fromLookup: true,
       );
     } on Object catch (e, stackTrace) {
       Log.warning(
@@ -910,19 +907,20 @@ class RepostsRepository {
   /// repost of [coordinate] back. Stops when the user reposts it again, or once
   /// the queue has taken over.
   ///
-  /// [wereCounted] says the relays' count included them before the tap, so
-  /// deleting one lowers the shown count too. The unrepost has already undone
-  /// the tap's own +1.
+  /// [fromLookup] distinguishes existing reposts from this tap's own publish.
+  /// Only delete lookup results from before the take-back and adjust their
+  /// count. The tap's own event can be sent later and its +1 is already undone.
   Future<void> _retractReposts(
     List<RepostRecord> reposts, {
     required String coordinate,
-    required bool wereCounted,
+    required bool fromLookup,
     DateTime? takenBackAt,
   }) async {
     final cutoff = takenBackAt ?? _takenBack[coordinate];
     if (cutoff == null) return;
     for (final repost in reposts) {
       if (_takenBack[coordinate] != cutoff) return;
+      if (fromLookup && repost.createdAt.isAfter(cutoff)) continue;
       // Deleted already: the unrepost held it itself, and a relay may serve it
       // for a while longer.
       if (!_retractedRepostIds.add(repost.repostEventId)) continue;
@@ -934,14 +932,14 @@ class RepostsRepository {
       );
       _emitRepostedIds();
       final shownCount = _localCountCache[coordinate];
-      if (shownCount != null && wereCounted) {
+      if (shownCount != null && fromLookup) {
         _cacheRepostCount(coordinate, shownCount - 1);
       }
       final isDeleted = await _publishUnrepost(
         repost,
         coordinate: coordinate,
         takenBackAt: cutoff,
-        restoredCount: shownCount == null || wereCounted
+        restoredCount: shownCount == null || fromLookup
             ? shownCount
             : shownCount + 1,
       );

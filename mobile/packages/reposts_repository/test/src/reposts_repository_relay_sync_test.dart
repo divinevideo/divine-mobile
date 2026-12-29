@@ -1102,6 +1102,33 @@ void main() {
         });
       }
 
+      for (final replay in [false, true]) {
+        test('keeps a later repost from another device after a take-back '
+            'during a ${replay ? 'replay' : 'tap'} check', () async {
+          final h = await _harness();
+          if (replay) {
+            h.online = false;
+            await h.repost();
+            h.online = true;
+          }
+          final old = await h.repostEvent();
+          h.relay
+            ..store.add(old)
+            ..replies[_Read.targetedReposts] = _Reply.held;
+          final read = h.relay.nextRead(_Read.targetedReposts);
+          final pending = replay ? h.replayRepost() : h.repost();
+          await read;
+          await h.repo.unrepostVideo(_coord);
+          final later = await h.repostEvent(secondsAgo: -5);
+          h.relay.store.add(later);
+          h.relay.release();
+          await pending;
+
+          expect(h.deletedIds, equals([old.id]));
+          expect(h.liveReposts, equals([later.id]));
+        });
+      }
+
       test('keeps the repost it adopts when an older take-back is '
           'replayed', () async {
         final h = await _harness();
