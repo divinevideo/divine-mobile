@@ -3,7 +3,30 @@
 // ABOUTME: upload or the tag builders (#3538).
 
 import 'package:nostr_sdk/event.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/utils/proofmode_publishing_helpers.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+/// Checks that a signer kept the publish time [createdAt] it was asked to
+/// sign [event] for.
+///
+/// Throws [ScheduledSignatureTimestampException] when it did not. A remote
+/// signer that re-stamps `created_at` returns a self-consistent event the
+/// relay would either refuse as "not far enough in the future" or, worse,
+/// publish now.
+void requireScheduledTimestamp(Event event, int createdAt) {
+  if (event.createdAt == createdAt) return;
+  Log.error(
+    'Signer changed created_at of scheduled event ${event.id} from '
+    '$createdAt to ${event.createdAt}; refusing to schedule',
+    name: 'ScheduledEvent',
+    category: LogCategory.video,
+  );
+  throw ScheduledSignatureTimestampException(
+    requestedCreatedAt: createdAt,
+    signedCreatedAt: event.createdAt,
+  );
+}
 
 /// The unsigned body of a scheduled event moved to a new publish time.
 typedef RestampedScheduledEvent = ({String content, List<List<String>> tags});
@@ -15,10 +38,14 @@ typedef RestampedScheduledEvent = ({String content, List<List<String>> tags});
 /// [source] already has rebuilds it exactly, so the caller can tell that
 /// no-op from a real move by the signed id. Any other time mints a new id, and
 /// so does dropping the PGP proof an earlier app version signed into [source].
+///
+/// An `e` tag that names a key of [replacedIds] names its value instead: the
+/// sound the video uses was signed again too, under a new id.
 RestampedScheduledEvent restampScheduledEvent(
   Event source, {
   required int createdAt,
   int? expireAfterSecs,
+  Map<String, String> replacedIds = const {},
 }) {
   final publishedAt = ['published_at', createdAt.toString()];
   final expiration = expireAfterSecs == null
@@ -38,6 +65,8 @@ RestampedScheduledEvent restampScheduledEvent(
         if (expiration == null || wroteExpiration) continue;
         tags.add(expiration);
         wroteExpiration = true;
+      case 'e' when tag.length > 1:
+        tags.add([tag[0], replacedIds[tag[1]] ?? tag[1], ...tag.skip(2)]);
       default:
         tags.add(List<String>.of(tag));
     }

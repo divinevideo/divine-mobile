@@ -7,6 +7,8 @@ import 'dart:math' as math;
 
 import 'package:db_client/db_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:openvine/constants/nip71_migration.dart';
+import 'package:openvine/models/held_post_event.dart';
 import 'package:openvine/services/schedule_api_client.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -163,6 +165,10 @@ class ScheduledPostsRepository {
     jsonDecode(post.signedEventJson) as Map<String, dynamic>,
   );
 
+  /// The events that go public with [post] and have not yet.
+  static List<HeldPostEvent> heldEventsOf(ScheduledPost post) =>
+      HeldPostEvent.decodeAll(post.heldEventsJson);
+
   Future<ScheduledPost?> getById(String eventId) => _dao.getById(eventId);
 
   Future<ScheduledPost?> getByDraftId(String draftId) =>
@@ -174,12 +180,14 @@ class ScheduledPostsRepository {
 
   Future<List<ScheduledPost>> pending() => _dao.pendingForOwner(ownerPubkey);
 
-  /// Stores the signed [event] as a post awaiting hand-off to the relay.
+  /// Stores the signed [event] as a post awaiting hand-off to the relay, with
+  /// the [heldEvents] that go public with it.
   Future<ScheduledPost> enqueue({
     required Event event,
     required String draftId,
     String? uploadId,
     int? expireAfterSecs,
+    List<HeldPostEvent> heldEvents = const [],
   }) async {
     final post = ScheduledPost(
       eventId: event.id,
@@ -190,6 +198,7 @@ class ScheduledPostsRepository {
       signedEventJson: jsonEncode(event.toJson()),
       publishAt: event.createdAt,
       expireAfterSecs: expireAfterSecs,
+      heldEventsJson: HeldPostEvent.encodeAll(heldEvents),
       createdAt: _now(),
     );
     await _dao.enqueue(post);
@@ -197,7 +206,8 @@ class ScheduledPostsRepository {
     return post;
   }
 
-  /// Hands a `pendingSubmit` row to the relay and records the answer.
+  /// Hands a `pendingSubmit` row to the relay and records the answer. Once
+  /// the relay holds it, offers its held events too, see [offerHeldEvents].
   ///
   /// One request per event at a time. Enqueueing notifies the coordinator,
   /// whose sweep reaches for the same row the publish path is already
@@ -207,10 +217,20 @@ class ScheduledPostsRepository {
     if (_handOffs.containsKey(eventId)) {
       return const ScheduledPostSubmitResult.retryLater('already_submitting');
     }
+    return _handingOff(eventId, () async {
+      final result = await _submit(eventId);
+      if (result.outcome == ScheduledPostSubmitOutcome.submitted) {
+        await _offerHeldEvents(eventId);
+      }
+      return result;
+    });
+  }
+
+  Future<T> _handingOff<T>(String eventId, Future<T> Function() send) async {
     final settled = Completer<void>();
     _handOffs[eventId] = settled;
     try {
-      return await _submit(eventId);
+      return await send();
     } finally {
       _handOffs.remove(eventId);
       settled.complete();
@@ -273,6 +293,99 @@ class ScheduledPostsRepository {
         : const ScheduledPostSubmitResult.retryLater('not_pending');
   }
 
+  /// Offers the relay the events that go public with the post [eventId] it
+  /// already holds, so all of them do at the same time, app open or not.
+  ///
+  /// One the relay does not take stays with the app, which publishes it once
+  /// the post is live. No answer here changes the post itself.
+  Future<void> offerHeldEvents(String eventId) async {
+    if (_handOffs.containsKey(eventId)) return;
+    await _handingOff(eventId, () => _offerHeldEvents(eventId));
+  }
+
+  /// Kinds the relay refused to hold since the app started. A restart asks
+  /// again, so a relay that begins to take one is noticed.
+  final _refusedKinds = <int>{};
+
+  Future<void> _offerHeldEvents(String eventId) async {
+    try {
+      final post = await _dao.getById(eventId);
+      if (post == null) return;
+      for (final held in heldEventsOf(post)) {
+        if (_isOfferDue(post, held)) await _offerHeldEvent(eventId, held);
+      }
+    } catch (e, stackTrace) {
+      // The relay has the post by now; the app publishes the rest itself.
+      Log.warning(
+        'Could not offer the held events of scheduled event $eventId: $e',
+        name: _logName,
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  bool _isOfferDue(ScheduledPost post, HeldPostEvent held) {
+    final now = _now();
+    return post.status == ScheduledPostStatus.scheduled &&
+        held.handOff != HeldEventHandOff.held &&
+        !_refusedKinds.contains(held.event.kind) &&
+        !(_offerFailures[held.event.id]?.retryAt.isAfter(now) ?? false) &&
+        held.publishAtUtc.isAfter(now.add(_config.directPublishLead));
+  }
+
+  Future<void> _offerHeldEvent(String eventId, HeldPostEvent held) async {
+    final heldId = held.event.id;
+    // Before the request, so a crash during it cannot lose track of an event
+    // the relay may hold.
+    await _setHandOff(eventId, heldId, HeldEventHandOff.unconfirmed);
+    final result = await _client.schedule(held.event);
+    final missedQueue = switch (result) {
+      ScheduleSubmitAccepted() => false,
+      ScheduleSubmitRejected(:final provesNotHeld) =>
+        provesNotHeld || !held.mayBeHeldByRelay,
+      ScheduleSubmitTransientFailure(:final definitelyNotQueued) =>
+        definitelyNotQueued && !held.mayBeHeldByRelay,
+    };
+    if (result is ScheduleSubmitAccepted) {
+      await _setHandOff(eventId, heldId, HeldEventHandOff.held);
+      return;
+    }
+    if (missedQueue) await _setHandOff(eventId, heldId, HeldEventHandOff.none);
+    if (result case ScheduleSubmitRejected(
+      kind: ScheduleRejectionKind.invalidRequest,
+    )) {
+      _refusedKinds.add(held.event.kind);
+    } else {
+      _recordFailure(_offerFailures, heldId);
+    }
+  }
+
+  /// Does not notify: a sweep has nothing to act on yet.
+  Future<void> _setHandOff(
+    String eventId,
+    String heldId,
+    HeldEventHandOff handOff,
+  ) => _dao.updateHeldEvents(
+    eventId,
+    (stored) => HeldPostEvent.encodeAll([
+      for (final held in HeldPostEvent.decodeAll(stored))
+        if (held.event.id == heldId) held.withHandOff(handOff) else held,
+    ]),
+  );
+
+  /// Drops [heldId] from the post [eventId]: it is public, or no relay takes
+  /// it.
+  Future<void> removeHeldEvent(String eventId, String heldId) =>
+      _dao.updateHeldEvents(
+        eventId,
+        (stored) => HeldPostEvent.encodeAll([
+          for (final held in HeldPostEvent.decodeAll(stored))
+            if (held.event.id != heldId) held,
+        ]),
+      );
+
   /// Whether a `pendingSubmit` row's backoff has elapsed at [now].
   bool isSubmitDue(ScheduledPost post, DateTime now) {
     if (post.status != ScheduledPostStatus.pendingSubmit) return false;
@@ -305,24 +418,43 @@ class ScheduledPostsRepository {
   /// in memory: a restart earns a post one immediate attempt.
   final _broadcastFailures = <String, ({int count, DateTime retryAt})>{};
 
+  /// Held events the relay did not take, likewise. Kept apart, so a refused
+  /// offer does not delay the app's own broadcast once the post is live.
+  final _offerFailures = <String, ({int count, DateTime retryAt})>{};
+
   /// Records that a broadcast of [eventId] from this device went unconfirmed.
   /// The next waits out the same backoff a failed hand-off does, so an
   /// unreachable or refusing relay is not retried on every sweep.
-  void recordClientPublishFailure(String eventId) {
-    final count = (_broadcastFailures[eventId]?.count ?? 0) + 1;
-    _broadcastFailures[eventId] = (
+  void recordClientPublishFailure(String eventId) =>
+      _recordFailure(_broadcastFailures, eventId);
+
+  void _recordFailure(
+    Map<String, ({int count, DateTime retryAt})> failures,
+    String eventId,
+  ) {
+    final count = (failures[eventId]?.count ?? 0) + 1;
+    failures[eventId] = (
       count: count,
       retryAt: _now().add(_delayAfter(count)),
     );
   }
 
-  /// Lets every backed-off broadcast go again at once, as after a reconnect.
-  void resetClientPublishBackoff() => _broadcastFailures.clear();
+  /// Lets every backed-off broadcast and offer go again at once, as after a
+  /// reconnect.
+  void resetClientPublishBackoff() {
+    _broadcastFailures.clear();
+    _offerFailures.clear();
+  }
 
   /// Whether [post]'s last broadcast from here went unconfirmed recently
   /// enough that the next must still wait at [now].
   bool isClientPublishBackingOff(ScheduledPost post, DateTime now) =>
       _broadcastFailures[post.eventId]?.retryAt.isAfter(now) ?? false;
+
+  /// Whether the last broadcast of [held] went unconfirmed recently enough
+  /// that the next must still wait at [now].
+  bool isHeldEventBackingOff(HeldPostEvent held, DateTime now) =>
+      _broadcastFailures[held.event.id]?.retryAt.isAfter(now) ?? false;
 
   /// When the app itself should broadcast [post] rather than wait: a held
   /// post the relay has not published [ScheduledPostRetryConfig.fallbackGrace]
@@ -420,7 +552,9 @@ class ScheduledPostsRepository {
     for (final entry in entries) {
       final post = local[entry.eventId];
       if (post == null) {
-        if (entry.state == ScheduledPostServerState.schedule) {
+        // Any other kind goes public with a post that is listed itself.
+        if (entry.state == ScheduledPostServerState.schedule &&
+            NIP71VideoKinds.isVideoKind(entry.kind)) {
           serverOnly.add(entry);
         }
         continue;
@@ -520,9 +654,9 @@ class ScheduledPostsRepository {
     };
   }
 
-  /// Withdraws [eventId] from the relay and marks the row cancelled, or
-  /// published when the relay or a racing fallback broadcast already
-  /// published it.
+  /// Withdraws [eventId] and its held events from the relay and marks the row
+  /// cancelled, or published when the relay or a racing fallback broadcast
+  /// already published it.
   ///
   /// A timed-out submission may have reached the relay, so a row that
   /// [mayBeHeldByRelay] is withdrawn even before a list confirms it. Any
@@ -543,9 +677,9 @@ class ScheduledPostsRepository {
       return ScheduledPostCancelOutcome.alreadyPublished;
     }
 
-    final result = post != null && mayBeHeldByRelay(post)
-        ? await cancelRemote(eventId, stillOwner: stillOwner)
-        : ScheduledPostCancelOutcome.cancelled;
+    final result = post == null
+        ? ScheduledPostCancelOutcome.cancelled
+        : await withdraw(post, stillOwner: stillOwner);
     if (!owned()) return ScheduledPostCancelOutcome.failure;
 
     // Unless the relay already reported it published, wait for a racing
@@ -595,9 +729,92 @@ class ScheduledPostsRepository {
     return outcome;
   }
 
-  /// Withdraws a post from the relay without changing any local row.
-  /// Also used directly for posts scheduled on another device.
-  Future<ScheduledPostCancelOutcome> cancelRemote(
+  /// Withdraws whatever the relay may hold of [post] without changing its
+  /// status: its held events first, so a request that fails partway cannot
+  /// leave the relay publishing them without the video.
+  Future<ScheduledPostCancelOutcome> withdraw(
+    ScheduledPost post, {
+    bool Function()? stillOwner,
+  }) async {
+    final held = await withdrawHeldEvents(post, stillOwner: stillOwner);
+    if (held != ScheduledPostCancelOutcome.cancelled ||
+        !mayBeHeldByRelay(post)) {
+      return held;
+    }
+    if (stillOwner?.call() == false) return ScheduledPostCancelOutcome.failure;
+    return _cancelRemote(post.eventId, stillOwner: stillOwner);
+  }
+
+  /// Withdraws the held events of [post] the relay may hold. One the relay
+  /// already published counts as withdrawn: nothing is left to take back.
+  Future<ScheduledPostCancelOutcome> withdrawHeldEvents(
+    ScheduledPost post, {
+    bool Function()? stillOwner,
+  }) async {
+    for (final held in heldEventsOf(post)) {
+      if (!held.mayBeHeldByRelay) continue;
+      if (stillOwner?.call() == false) {
+        return ScheduledPostCancelOutcome.failure;
+      }
+      final outcome = await _cancelRemote(
+        held.event.id,
+        stillOwner: stillOwner,
+      );
+      switch (outcome) {
+        case ScheduledPostCancelOutcome.cancelled:
+        case ScheduledPostCancelOutcome.alreadyPublished:
+          await _setHandOff(
+            post.eventId,
+            held.event.id,
+            HeldEventHandOff.none,
+          );
+        case ScheduledPostCancelOutcome.unavailable:
+        case ScheduledPostCancelOutcome.failure:
+          return outcome;
+      }
+    }
+    return ScheduledPostCancelOutcome.cancelled;
+  }
+
+  /// Withdraws a post scheduled on another device, and first the events that
+  /// go public with it.
+  ///
+  /// Only that device knows which events those are. Here they are the ones
+  /// the relay lists for the same second, so with a second video in that
+  /// second they are left to the device that scheduled them.
+  Future<ScheduledPostCancelOutcome> cancelRemote(String eventId) async {
+    final result = await _client.list();
+    if (result is! ScheduleListLoaded) {
+      return ScheduledPostCancelOutcome.failure;
+    }
+    for (final entry in _entriesGoingOutWith(eventId, result.entries)) {
+      final outcome = await _cancelRemote(entry.eventId);
+      if (outcome == ScheduledPostCancelOutcome.unavailable ||
+          outcome == ScheduledPostCancelOutcome.failure) {
+        return outcome;
+      }
+    }
+    return _cancelRemote(eventId);
+  }
+
+  Iterable<ScheduledPostServerEntry> _entriesGoingOutWith(
+    String eventId,
+    List<ScheduledPostServerEntry> entries,
+  ) {
+    final post = entries.where((e) => e.eventId == eventId).firstOrNull;
+    if (post == null) return const [];
+    final sameSecond = entries.where(
+      (e) =>
+          e.eventId != eventId &&
+          e.publishAt == post.publishAt &&
+          e.state == ScheduledPostServerState.schedule,
+    );
+    return sameSecond.any((e) => NIP71VideoKinds.isVideoKind(e.kind))
+        ? const []
+        : sameSecond;
+  }
+
+  Future<ScheduledPostCancelOutcome> _cancelRemote(
     String eventId, {
     bool Function()? stillOwner,
   }) async {
@@ -698,6 +915,23 @@ class ScheduledPostsRepository {
   bool isAwaitingSeries(ScheduledPost post) =>
       post.status == ScheduledPostStatus.published &&
       post.failureReason == _awaitingSeriesReason;
+
+  /// Kept as the stored reason of a settled row that only waits for its held
+  /// events: to be published after a live post, withdrawn after a cancelled
+  /// one.
+  static const _awaitingHeldEventsReason = 'awaiting held events';
+
+  /// Keeps the settled row of [eventId] for its held events alone.
+  ///
+  /// Does not notify, as [markAwaitingSeries] does not.
+  Future<void> markAwaitingHeldEvents(String eventId) => _dao.updateStatus(
+    eventId: eventId,
+    failureReason: _awaitingHeldEventsReason,
+  );
+
+  /// Whether everything but the held events of [post] is done.
+  bool isAwaitingHeldEvents(ScheduledPost post) =>
+      !post.isPending && post.failureReason == _awaitingHeldEventsReason;
 
   Future<bool> markFailed(String eventId, String reason) => _updateActive(
     eventId,

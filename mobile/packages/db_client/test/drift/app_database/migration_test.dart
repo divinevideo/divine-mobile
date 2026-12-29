@@ -604,8 +604,34 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 49', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 49);
+    test('current schema version is 50', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 50);
+    });
+
+    test('v50 keeps a post scheduled before it, with no held events', () async {
+      final schema = await verifier.schemaAt(49);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute(
+        'INSERT INTO scheduled_posts (event_id, owner_pubkey, draft_id, '
+        'kind, signed_event_json, publish_at, status, created_at) '
+        "VALUES ('e1', 'a', 'd1', 34236, '{}', 1800000000, "
+        "'scheduled', 1700000000)",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 50);
+
+      final kept = await db.scheduledPostsDao.getById('e1');
+      expect(kept?.status.name, 'scheduled');
+      expect(kept?.heldEventsJson, isNull);
+    });
+
+    test('v50 is reached from before scheduled_posts existed', () async {
+      final schema = await verifier.schemaAt(17);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 50);
     });
 
     test('v49 keeps visits separate from actual playbacks', () async {

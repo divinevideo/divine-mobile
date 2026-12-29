@@ -4,6 +4,7 @@
 
 import 'dart:io';
 
+import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show VideoEvent;
@@ -12,8 +13,11 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
+import 'package:openvine/models/held_post_event.dart';
+import 'package:openvine/services/audio_extraction_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
+import 'package:openvine/services/sound_silence_trimmer.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_event_service.dart';
@@ -28,6 +32,13 @@ class _MockVideoEventService extends Mock implements VideoEventService {}
 
 class _MockPersonalEventCacheService extends Mock
     implements PersonalEventCacheService {}
+
+class _MockBlossomUploadService extends Mock implements BlossomUploadService {}
+
+class _MockAudioExtractionService extends Mock
+    implements AudioExtractionService {}
+
+class _MockSoundSilenceTrimmer extends Mock implements SoundSilenceTrimmer {}
 
 class _FakeEvent extends Fake implements Event {}
 
@@ -53,6 +64,7 @@ void main() {
       registerFallbackValue(UploadStatus.pending);
       registerFallbackValue(File(''));
       registerFallbackValue(Duration.zero);
+      registerFallbackValue(const AudibleSound(path: '', mimeType: ''));
     });
 
     // Construction only. The stubs live in a named helper each leaf group
@@ -128,7 +140,7 @@ void main() {
         final createdAt = invocation.namedArguments[#createdAt] as int?;
         final event = Event(
           testPubkey,
-          NIP71VideoKinds.getPreferredAddressableKind(),
+          invocation.namedArguments[#kind] as int,
           tags,
           invocation.namedArguments[#content] as String,
           createdAt: forcedCreatedAt ?? createdAt,
@@ -146,6 +158,119 @@ void main() {
       return null;
     }
 
+    group('publishVideoEvent with a remixable sound', () {
+      late VideoEventPublisher soundPublisher;
+
+      setUp(() {
+        stubSignedInWithRelay();
+        final extraction = _MockAudioExtractionService();
+        final blossom = _MockBlossomUploadService();
+        final trimmer = _MockSoundSilenceTrimmer();
+        when(
+          () => extraction.extractAudio(videoPath: any(named: 'videoPath')),
+        ).thenAnswer(
+          (_) async => AudioExtractionResult(
+            audioFilePath: '/tmp/rendered-sound.wav',
+            duration: 6,
+            fileSize: 4000,
+            sha256Hash: 'e' * 64,
+            mimeType: 'audio/wav',
+          ),
+        );
+        when(
+          () => extraction.cleanupAudioFile(any()),
+        ).thenAnswer((_) async {});
+        when(
+          () => trimmer.trim(
+            path: any(named: 'path'),
+            mimeType: any(named: 'mimeType'),
+          ),
+        ).thenAnswer(
+          (_) async => const AudibleSound(
+            path: '/tmp/rendered-sound.wav',
+            mimeType: 'audio/wav',
+          ),
+        );
+        when(() => trimmer.deleteTrimmedCopy(any())).thenAnswer((_) async {});
+        when(
+          () => blossom.uploadAudio(
+            audioFile: any(named: 'audioFile'),
+            mimeType: any(named: 'mimeType'),
+          ),
+        ).thenAnswer(
+          (_) async => const BlossomUploadResult(
+            success: true,
+            fallbackUrl: 'https://cdn.example.com/sound.wav',
+          ),
+        );
+        soundPublisher = VideoEventPublisher(
+          uploadManager: uploadManager,
+          nostrService: nostrClient,
+          authService: authService,
+          videoEventService: videoEventService,
+          personalEventCache: personalEventCache,
+          blossomUploadService: blossom,
+          audioExtractionService: extraction,
+          soundSilenceTrimmer: trimmer,
+        );
+      });
+
+      test('keeps the sound off the relays until the post is due', () async {
+        stubSigning();
+        Event? video;
+        HeldPostEvent? sound;
+
+        final result = await soundPublisher.publishVideoEvent(
+          allowVideoReuse: false,
+          allowAudioReuse: true,
+          upload: createUpload().copyWith(localVideoPath: '/tmp/video.mp4'),
+          scheduledAt: scheduledAt,
+          onScheduledEventSigned: (event, heldSound) {
+            video = event;
+            sound = heldSound;
+          },
+        );
+
+        expect(result, isTrue);
+        expect(sound?.event.kind, 1063);
+        expect(sound?.event.createdAt, scheduledSecs);
+        expect(tagValue(video!, 'e'), sound?.event.id);
+        verifyNever(
+          () => nostrClient.publishEventAwaitOk(
+            any(),
+            timeout: any(named: 'timeout'),
+          ),
+        );
+      });
+    });
+
+    group('publishSubtitleTrack', () {
+      setUp(stubSignedInWithRelay);
+
+      test('hands the captions of a scheduled post back unsent', () async {
+        stubSigning();
+        Event? captions;
+
+        final address = await publisher.publishSubtitleTrack(
+          vineId: 'video-id',
+          vttContent: 'WEBVTT',
+          blossomUrl: 'https://cdn.example.com/captions.vtt',
+          createdAt: scheduledSecs,
+          onScheduledEventSigned: (event) => captions = event,
+        );
+
+        expect(address, '39307:$testPubkey:subtitles:video-id');
+        expect(captions?.kind, 39307);
+        expect(captions?.createdAt, scheduledSecs);
+        verifyNever(
+          () => nostrClient.publishEventAwaitOk(
+            any(),
+            timeout: any(named: 'timeout'),
+          ),
+        );
+      });
+    });
+
     group('publishVideoEvent', () {
       setUp(stubSignedInWithRelay);
 
@@ -162,7 +287,7 @@ void main() {
             scheduledAt: scheduledAt,
             expirationTimestamp: scheduledSecs + 86400,
             onEventSigned: () => signedSteps++,
-            onScheduledEventSigned: (event) => handedOff = event,
+            onScheduledEventSigned: (event, _) => handedOff = event,
           );
 
           expect(result, isTrue);
@@ -216,7 +341,7 @@ void main() {
           allowVideoReuse: false,
           upload: createUpload(nostrEventId: cached.id),
           scheduledAt: scheduledAt,
-          onScheduledEventSigned: (event) => handedOff = event,
+          onScheduledEventSigned: (event, _) => handedOff = event,
         );
 
         expect(result, isTrue);
@@ -234,7 +359,7 @@ void main() {
             allowVideoReuse: false,
             upload: createUpload(),
             scheduledAt: scheduledAt,
-            onScheduledEventSigned: (_) => handedOff = true,
+            onScheduledEventSigned: (_, _) => handedOff = true,
           ),
           throwsA(
             isA<ScheduledSignatureTimestampException>()
@@ -280,7 +405,7 @@ void main() {
         final result = await publisher.publishVideoEvent(
           allowVideoReuse: false,
           upload: createUpload(),
-          onScheduledEventSigned: (_) => handedOff = true,
+          onScheduledEventSigned: (_, _) => handedOff = true,
         );
 
         expect(result, isTrue);

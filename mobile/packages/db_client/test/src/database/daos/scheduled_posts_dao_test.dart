@@ -34,6 +34,7 @@ void main() {
     int publishAt = 1800000000,
     ScheduledPostStatus status = ScheduledPostStatus.pendingSubmit,
     int? expireAfterSecs,
+    String? heldEventsJson,
   }) {
     return ScheduledPost(
       eventId: eventId,
@@ -45,6 +46,7 @@ void main() {
       publishAt: publishAt,
       expireAfterSecs: expireAfterSecs,
       status: status,
+      heldEventsJson: heldEventsJson,
       createdAt: DateTime.utc(2026, 9, 22),
     );
   }
@@ -52,7 +54,9 @@ void main() {
   group(ScheduledPostsDao, () {
     group('enqueue', () {
       test('stores every column and reads it back', () async {
-        await dao.enqueue(post(eventA, expireAfterSecs: 86400));
+        await dao.enqueue(
+          post(eventA, expireAfterSecs: 86400, heldEventsJson: '["sound"]'),
+        );
 
         final stored = await dao.getById(eventA);
         expect(stored, isNotNull);
@@ -68,6 +72,7 @@ void main() {
         expect(stored.attempts, 0);
         expect(stored.lastAttemptAt, isNull);
         expect(stored.failureReason, isNull);
+        expect(stored.heldEventsJson, '["sound"]');
         expect(stored.createdAt.toUtc(), DateTime.utc(2026, 9, 22));
       });
 
@@ -218,6 +223,52 @@ void main() {
           status: ScheduledPostStatus.cancelled,
         );
         expect(changed, isFalse);
+      });
+    });
+
+    group('updateHeldEvents', () {
+      test('replaces the held events and leaves the status alone', () async {
+        await dao.enqueue(
+          post(
+            eventA,
+            status: ScheduledPostStatus.scheduled,
+            heldEventsJson: 'one',
+          ),
+        );
+
+        final changed = await dao.updateHeldEvents(eventA, (held) => '$held+');
+
+        expect(changed, isTrue);
+        final stored = await dao.getById(eventA);
+        expect(stored?.heldEventsJson, 'one+');
+        expect(stored?.status, ScheduledPostStatus.scheduled);
+      });
+
+      test('clears the held events once none are left', () async {
+        await dao.enqueue(post(eventA, heldEventsJson: 'one'));
+
+        await dao.updateHeldEvents(eventA, (_) => null);
+
+        expect((await dao.getById(eventA))?.heldEventsJson, isNull);
+      });
+
+      test('keeps both changes of two concurrent writers', () async {
+        await dao.enqueue(post(eventA, heldEventsJson: ''));
+
+        await Future.wait([
+          dao.updateHeldEvents(eventA, (held) => '${held}a'),
+          dao.updateHeldEvents(eventA, (held) => '${held}b'),
+        ]);
+
+        final stored = await dao.getById(eventA);
+        expect(stored?.heldEventsJson, allOf(contains('a'), contains('b')));
+      });
+
+      test('reports no change for the same value or an unknown row', () async {
+        await dao.enqueue(post(eventA, heldEventsJson: 'one'));
+
+        expect(await dao.updateHeldEvents(eventA, (held) => held), isFalse);
+        expect(await dao.updateHeldEvents(eventB, (_) => 'two'), isFalse);
       });
     });
 
