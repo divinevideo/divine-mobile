@@ -23,6 +23,8 @@ import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker
 import 'package:openvine/widgets/video_editor/social_sticker/live_countdown.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/poll_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_marks.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/sticker_avatar.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/sticker_sample_scope.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -180,6 +182,7 @@ class SocialStickerView extends StatelessWidget {
                   ),
                   StickerTextLine(
                     text: textOf(data),
+                    isSample: StickerSampleScope.isSample(context, textOf),
                     style: palette.textStyle(),
                   ),
                 ],
@@ -213,6 +216,10 @@ class SocialStickerView extends StatelessWidget {
               palette: palette,
               child: StickerTextLine(
                 text: textOf(data),
+                isSample: StickerSampleScope.isSample(
+                  context,
+                  (filledIn) => filledIn.name ?? filledIn.hashtag,
+                ),
                 style: palette.textStyle(),
               ),
             ),
@@ -391,6 +398,10 @@ class _CountdownCard extends StatelessWidget {
         children: [
           StickerTextLine(
             text: data.countdownTitle ?? '',
+            isSample: StickerSampleScope.isSample(
+              context,
+              (filledIn) => filledIn.countdownTitle,
+            ),
             style: palette.textStyle(),
           ),
           SizedBox(
@@ -424,6 +435,7 @@ class _CrewPill extends StatelessWidget {
     final l10n = context.l10n;
     final background = palette.background;
     final others = SocialStickerView.crewOthersOf(l10n, data.people);
+    final names = SocialStickerView.crewNamesOf(l10n, data.people);
     return StickerPill(
       palette: palette,
       padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 32, 10),
@@ -444,7 +456,12 @@ class _CrewPill extends StatelessWidget {
             crossAxisAlignment: .start,
             children: [
               StickerTextLine(
-                text: SocialStickerView.crewNamesOf(l10n, data.people),
+                text: names,
+                isSample: _isSamplePerson(context, 0),
+                // Beside the one person picked so far, only the second is.
+                sampleFrom: _isSamplePerson(context, 1)
+                    ? names.lastIndexOf(data.people[1].name)
+                    : null,
                 style: palette.textStyle(fontSize: 36),
               ),
               if (others != null)
@@ -485,7 +502,13 @@ class _CrewAvatars extends StatelessWidget {
           for (final (index, person) in shown.indexed.toList().reversed)
             PositionedDirectional(
               start: index * step,
-              child: _CrewAvatar(person: person, ring: ring),
+              child: StickerAvatar(
+                pubkey: person.pubkey,
+                pictureUrl: person.pictureUrl,
+                ring: ring,
+                size: _crewAvatarSize,
+                isSample: _isSamplePerson(context, index),
+              ),
             ),
         ],
       ),
@@ -493,42 +516,13 @@ class _CrewAvatars extends StatelessWidget {
   }
 }
 
-/// One round avatar in a [ring], in the color the person's avatar has
-/// everywhere in the app while it has no picture or it is not in yet.
-class _CrewAvatar extends StatelessWidget {
-  const _CrewAvatar({required this.person, required this.ring});
-
-  final SocialStickerPerson person;
-  final Color ring;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = person.pictureUrl;
-    final fallback = ColoredBox(
-      color: userAvatarPlaceholderColors(
-        userAvatarToneForSeed(person.pubkey),
-      ).base,
-      child: const SizedBox.expand(),
+/// Whether the person at [index] on a crew is a sample: the creator has not
+/// picked that many people yet.
+bool _isSamplePerson(BuildContext context, int index) =>
+    StickerSampleScope.isSample(
+      context,
+      (filledIn) => filledIn.people.elementAtOrNull(index)?.name,
     );
-    return Container(
-      width: _crewAvatarSize,
-      height: _crewAvatarSize,
-      padding: const .all(4),
-      decoration: BoxDecoration(color: ring, shape: BoxShape.circle),
-      child: ClipOval(
-        child: url == null
-            ? fallback
-            : VineCachedImage(
-                imageUrl: url,
-                // The capture of the sticker takes it as it is at the time.
-                fadeInDuration: Duration.zero,
-                placeholder: (_, _) => fallback,
-                errorWidget: (_, _, _) => fallback,
-              ),
-      ),
-    );
-  }
-}
 
 /// The widest a reply's name and comment get.
 const double _maxReplyTextWidth = 600;
@@ -581,31 +575,41 @@ class _ReplyCard extends StatelessWidget {
 }
 
 /// The avatar of whoever wrote the comment a reply replies to, round, or the
-/// thumbnail of the video, upright; their initial while neither is in.
+/// figure their profile shows while there is none; or the thumbnail of the
+/// video, upright, with its creator's initial while it is not in.
 class _ReplyPicture extends StatelessWidget {
   const _ReplyPicture({required this.data, required this.palette});
 
   final SocialStickerData data;
   final StickerPillPalette palette;
 
+  /// The side of an avatar.
+  static const double _avatarSize = 88;
+
   @override
   Widget build(BuildContext context) {
     final toVideo = data.replyToVideo;
     final url = data.replyImageUrl;
-    final fallback = ColoredBox(
-      color: palette.ink.withValues(alpha: 0.2),
-      child: Center(
-        child: Text(
-          (data.name ?? '').characters.firstOrNull?.toUpperCase() ?? '',
-          style: palette.textStyle(fontSize: 40),
-        ),
-      ),
-    );
+    final pubkey = data.pubkey;
+    final fallback = toVideo || pubkey == null
+        ? ColoredBox(
+            color: palette.ink.withValues(alpha: 0.2),
+            child: Center(
+              child: Text(
+                (data.name ?? '').characters.firstOrNull?.toUpperCase() ?? '',
+                style: palette.textStyle(fontSize: 40),
+              ),
+            ),
+          )
+        : UserAvatarPlaceholder(
+            size: _avatarSize,
+            tone: userAvatarToneForSeed(pubkey),
+          );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(toVideo ? 16 : 44),
+      borderRadius: BorderRadius.circular(toVideo ? 16 : _avatarSize / 2),
       child: SizedBox(
-        width: toVideo ? 84 : 88,
-        height: toVideo ? 112 : 88,
+        width: toVideo ? 84 : _avatarSize,
+        height: toVideo ? 112 : _avatarSize,
         child: url == null
             ? fallback
             : VineCachedImage(
@@ -631,6 +635,8 @@ class StickerTextLine extends StatefulWidget {
   const StickerTextLine({
     required this.text,
     required this.style,
+    this.isSample = false,
+    this.sampleFrom,
     this.maxLines = 1,
     this.textAlign,
     super.key,
@@ -638,6 +644,15 @@ class StickerTextLine extends StatefulWidget {
 
   final String text;
   final TextStyle style;
+
+  /// Whether [text] stands in for what the creator has not filled in, which
+  /// draws it lighter; see [StickerSampleScope].
+  final bool isSample;
+
+  /// Where in [text] a sample begins, on a line that starts with what the
+  /// creator filled in; `null` for none.
+  final int? sampleFrom;
+
   final int maxLines;
   final TextAlign? textAlign;
 
@@ -668,14 +683,28 @@ class _StickerTextLineState extends State<StickerTextLine> {
 
   @override
   Widget build(BuildContext context) {
+    final style = withStickerEmojiFont(widget.style);
+    final sampleFrom = widget.isSample ? null : widget.sampleFrom;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: _maxTextWidth),
-      child: Text(
-        widget.text,
-        style: withStickerEmojiFont(widget.style),
-        maxLines: widget.maxLines,
-        overflow: .ellipsis,
-        textAlign: widget.textAlign,
+      child: StickerSampleFade(
+        isSample: widget.isSample,
+        child: Text.rich(
+          TextSpan(
+            text: widget.text.substring(0, sampleFrom),
+            children: [
+              if (sampleFrom != null)
+                TextSpan(
+                  text: widget.text.substring(sampleFrom),
+                  style: StickerSampleFade.styleOf(style),
+                ),
+            ],
+          ),
+          style: style,
+          maxLines: widget.maxLines,
+          overflow: .ellipsis,
+          textAlign: widget.textAlign,
+        ),
       ),
     );
   }

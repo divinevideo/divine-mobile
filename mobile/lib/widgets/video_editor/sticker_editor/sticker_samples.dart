@@ -109,7 +109,7 @@ Map<StickerSampleGroup, List<StickerSample>> stickerSamplesOf(
   return {
     if (!options.hasInteractiveCard)
       StickerSampleGroup.interactive: interactive,
-    StickerSampleGroup.social: social(_social(l10n, options)),
+    StickerSampleGroup.social: social(_social(context, options)),
     StickerSampleGroup.info: [
       for (final sticker in _info(context))
         StickerSample(
@@ -122,67 +122,156 @@ Map<StickerSampleGroup, List<StickerSample>> stickerSamplesOf(
   };
 }
 
-List<SocialStickerData> _interactive(
+/// What a sticker of [kind] shows before its creator fills it in: made-up
+/// content, which never goes on a video.
+///
+/// `null` for a sound credit, a challenge and a reply, whose content comes
+/// from the video.
+SocialStickerData? socialStickerSampleOf(
   BuildContext context,
-  StickerSampleOptions options,
+  SocialStickerKind kind,
 ) {
   final l10n = context.l10n;
   final now = clock.now();
   final localeName = Localizations.localeOf(context).toString();
   final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
-  final countdown = SocialStickerData.countdown(
-    now: now.add(const Duration(days: 11)),
-    localeName: localeName,
-    use24HourFormat: use24HourFormat,
-  ).copyWith(countdownTitle: l10n.videoEditorSocialStickerCountdownSample);
-  if (options.hasInteractiveCard) return [countdown, ?options.reply];
-
-  return [
-    SocialStickerData(
-      kind: SocialStickerKind.poll,
+  return switch (kind) {
+    SocialStickerKind.soundCredit ||
+    SocialStickerKind.challenge ||
+    SocialStickerKind.reply => null,
+    SocialStickerKind.poll => SocialStickerData(
+      kind: kind,
       pollQuestion: l10n.videoEditorSocialStickerPollSampleQuestion,
       pollOptions: [
         l10n.videoEditorSocialStickerPollSampleYes,
         l10n.videoEditorSocialStickerPollSampleNo,
       ],
     ),
-    SocialStickerData.interactive(
-      SocialStickerKind.addYours,
+    // Years read the same in every language.
+    SocialStickerKind.quiz => SocialStickerData(
+      kind: kind,
+      pollQuestion: l10n.videoEditorSocialStickerQuizSampleQuestion,
+      pollOptions: const ['2013', '2015'],
+      quizAnswer: 0,
+    ),
+    SocialStickerKind.slider => SocialStickerData(
+      kind: kind,
+      pollQuestion: l10n.videoEditorSocialStickerSliderSampleQuestion,
+      sliderEmoji: '😋',
+    ),
+    SocialStickerKind.question => SocialStickerData.interactive(
+      kind,
+      prompt: l10n.videoEditorSocialStickerQuestionSample,
+    ),
+    SocialStickerKind.addYours => SocialStickerData.interactive(
+      kind,
       prompt: l10n.videoEditorSocialStickerAddYoursSample,
       hashtag: SocialStickerData.hashtagForPrompt(
         l10n.videoEditorSocialStickerAddYoursSample,
       ),
     ),
-    SocialStickerData(
-      kind: SocialStickerKind.slider,
-      pollQuestion: l10n.videoEditorSocialStickerSliderSampleQuestion,
-      sliderEmoji: '😋',
-    ),
-    if (options.canAskQuestion)
-      SocialStickerData.interactive(
-        SocialStickerKind.question,
-        prompt: l10n.videoEditorSocialStickerQuestionSample,
-      ),
-    // Years read the same in every language.
-    SocialStickerData(
-      kind: SocialStickerKind.quiz,
-      pollQuestion: l10n.videoEditorSocialStickerQuizSampleQuestion,
-      pollOptions: const ['2013', '2015'],
-      quizAnswer: 0,
-    ),
-    SocialStickerData.interactive(
-      SocialStickerKind.replies,
+    SocialStickerKind.replies => SocialStickerData.interactive(
+      kind,
       prompt: l10n.videoEditorSocialStickerRepliesSample,
     ),
-    countdown,
-    if (options.canPlanEvent)
-      SocialStickerData.rsvp(
-        now: now.add(const Duration(days: 4)),
-        localeName: localeName,
-        use24HourFormat: use24HourFormat,
-        // A sample is never placed: the sheet makes the sticker anew.
-        id: 'sample',
-      ).copyWith(countdownTitle: l10n.videoEditorSocialStickerRsvpSample),
+    SocialStickerKind.countdown => SocialStickerData.countdown(
+      now: now.add(const Duration(days: 11)),
+      localeName: localeName,
+      use24HourFormat: use24HourFormat,
+    ).copyWith(countdownTitle: l10n.videoEditorSocialStickerCountdownSample),
+    SocialStickerKind.rsvp => SocialStickerData.rsvp(
+      now: now.add(const Duration(days: 4)),
+      localeName: localeName,
+      use24HourFormat: use24HourFormat,
+      // A sample is never placed: the sheet makes the sticker anew.
+      id: 'sample',
+    ).copyWith(countdownTitle: l10n.videoEditorSocialStickerRsvpSample),
+    SocialStickerKind.hashtag => SocialStickerData(
+      kind: kind,
+      hashtag: l10n.videoEditorSocialStickerHashtagSample,
+    ),
+    SocialStickerKind.mention => SocialStickerData(
+      kind: kind,
+      name: l10n.videoEditorSocialStickerMentionSample,
+    ),
+    // Four people, so the sample shows how a crew counts the rest; only the
+    // first two are named on it.
+    SocialStickerKind.crew => SocialStickerData(
+      kind: kind,
+      people: [
+        for (final (index, name) in [
+          l10n.videoEditorSocialStickerCrewSampleFirst,
+          l10n.videoEditorSocialStickerCrewSampleSecond,
+          l10n.videoEditorSocialStickerCrewSampleFirst,
+          l10n.videoEditorSocialStickerCrewSampleSecond,
+        ].indexed)
+          SocialStickerPerson(pubkey: '$index', name: name),
+      ],
+    ),
+    // A domain is not translated; Divine's own stands in for any.
+    SocialStickerKind.link => SocialStickerData(
+      kind: kind,
+      url: 'https://divine.video',
+    ),
+    SocialStickerKind.playlist => SocialStickerData(
+      kind: kind,
+      playlistTitle: l10n.videoEditorSocialStickerPlaylistSample,
+    ),
+  };
+}
+
+/// What an info sticker of [kind] shows before it has its value.
+InfoStickerData infoStickerSampleOf(
+  BuildContext context,
+  InfoStickerKind kind,
+) {
+  final now = clock.now();
+  final sticker = InfoStickerData.initial(
+    kind: kind,
+    locale: Localizations.localeOf(context),
+    use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+  return switch (kind) {
+    InfoStickerKind.time ||
+    InfoStickerKind.date ||
+    InfoStickerKind.moon => sticker.copyWith(dateTime: now),
+    InfoStickerKind.weather => sticker.copyWith(
+      weather: InfoStickerWeather.clear,
+      temperatureCelsius: 21,
+    ),
+    InfoStickerKind.location => sticker.copyWith(
+      placeName: context.l10n.videoEditorInfoStickerLocation,
+    ),
+    InfoStickerKind.sun => sticker.copyWith(
+      sunrise: DateTime(now.year, now.month, now.day, 7),
+      sunset: DateTime(now.year, now.month, now.day, 19),
+    ),
+    InfoStickerKind.dayCount => sticker.copyWith(dayNumber: 12, dayTotal: 30),
+    InfoStickerKind.altitude => sticker.copyWith(altitudeMeters: 1200),
+    InfoStickerKind.battery => sticker.copyWith(batteryLevel: 80),
+    InfoStickerKind.recTimer => sticker,
+  };
+}
+
+List<SocialStickerData> _interactive(
+  BuildContext context,
+  StickerSampleOptions options,
+) {
+  SocialStickerData? sample(SocialStickerKind kind) =>
+      socialStickerSampleOf(context, kind);
+  if (options.hasInteractiveCard) {
+    return [?sample(SocialStickerKind.countdown), ?options.reply];
+  }
+
+  return [
+    ?sample(SocialStickerKind.poll),
+    ?sample(SocialStickerKind.addYours),
+    ?sample(SocialStickerKind.slider),
+    if (options.canAskQuestion) ?sample(SocialStickerKind.question),
+    ?sample(SocialStickerKind.quiz),
+    ?sample(SocialStickerKind.replies),
+    ?sample(SocialStickerKind.countdown),
+    if (options.canPlanEvent) ?sample(SocialStickerKind.rsvp),
     ?options.reply,
   ];
 }
@@ -190,71 +279,36 @@ List<SocialStickerData> _interactive(
 /// The playlist is offered whether or not the creator has a list yet: its
 /// sheet says how to make one public.
 List<SocialStickerData> _social(
-  AppLocalizations l10n,
+  BuildContext context,
   StickerSampleOptions options,
-) => [
-  // The challenge the video is recorded for comes first: it is why the
-  // creator is here.
-  ?options.challenge,
-  SocialStickerData(
-    kind: SocialStickerKind.hashtag,
-    hashtag: l10n.videoEditorSocialStickerHashtagSample,
-  ),
-  SocialStickerData(
-    kind: SocialStickerKind.mention,
-    name: l10n.videoEditorSocialStickerMentionSample,
-  ),
-  // Four people, so the sample shows how a crew counts the rest; only the
-  // first two are named on it.
-  SocialStickerData(
-    kind: SocialStickerKind.crew,
-    people: [
-      for (final (index, name) in [
-        l10n.videoEditorSocialStickerCrewSampleFirst,
-        l10n.videoEditorSocialStickerCrewSampleSecond,
-        l10n.videoEditorSocialStickerCrewSampleFirst,
-        l10n.videoEditorSocialStickerCrewSampleSecond,
-      ].indexed)
-        SocialStickerPerson(pubkey: '$index', name: name),
-    ],
-  ),
-  // A domain is not translated; Divine's own stands in for any.
-  const SocialStickerData(
-    kind: SocialStickerKind.link,
-    url: 'https://divine.video',
-  ),
-  ?options.soundCredit,
-  SocialStickerData(
-    kind: SocialStickerKind.playlist,
-    playlistTitle: l10n.videoEditorSocialStickerPlaylistSample,
-  ),
-];
-
-List<InfoStickerData> _info(BuildContext context) {
-  final now = clock.now();
-  InfoStickerData sticker(InfoStickerKind kind) => InfoStickerData.initial(
-    kind: kind,
-    locale: Localizations.localeOf(context),
-    use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-  );
+) {
+  SocialStickerData? sample(SocialStickerKind kind) =>
+      socialStickerSampleOf(context, kind);
   return [
-    sticker(InfoStickerKind.time).copyWith(dateTime: now),
-    sticker(InfoStickerKind.weather).copyWith(
-      weather: InfoStickerWeather.clear,
-      temperatureCelsius: 21,
-    ),
-    sticker(
-      InfoStickerKind.location,
-    ).copyWith(placeName: context.l10n.videoEditorInfoStickerLocation),
-    sticker(InfoStickerKind.date).copyWith(dateTime: now),
-    sticker(InfoStickerKind.sun).copyWith(
-      sunrise: DateTime(now.year, now.month, now.day, 7),
-      sunset: DateTime(now.year, now.month, now.day, 19),
-    ),
-    sticker(InfoStickerKind.dayCount).copyWith(dayNumber: 12, dayTotal: 30),
-    sticker(InfoStickerKind.altitude).copyWith(altitudeMeters: 1200),
-    sticker(InfoStickerKind.battery).copyWith(batteryLevel: 80),
-    sticker(InfoStickerKind.recTimer),
-    sticker(InfoStickerKind.moon).copyWith(dateTime: now),
+    // The challenge the video is recorded for comes first: it is why the
+    // creator is here.
+    ?options.challenge,
+    ?sample(SocialStickerKind.hashtag),
+    ?sample(SocialStickerKind.mention),
+    ?sample(SocialStickerKind.crew),
+    ?sample(SocialStickerKind.link),
+    ?options.soundCredit,
+    ?sample(SocialStickerKind.playlist),
   ];
 }
+
+List<InfoStickerData> _info(BuildContext context) => [
+  for (final kind in const [
+    InfoStickerKind.time,
+    InfoStickerKind.weather,
+    InfoStickerKind.location,
+    InfoStickerKind.date,
+    InfoStickerKind.sun,
+    InfoStickerKind.dayCount,
+    InfoStickerKind.altitude,
+    InfoStickerKind.battery,
+    InfoStickerKind.recTimer,
+    InfoStickerKind.moon,
+  ])
+    infoStickerSampleOf(context, kind),
+];

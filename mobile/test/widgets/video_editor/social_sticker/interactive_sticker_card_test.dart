@@ -16,11 +16,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
+import '../../../helpers/test_pubkeys.dart';
 
 void main() {
   group(InteractiveStickerCard, () {
@@ -48,8 +50,8 @@ void main() {
     const responses = StickerResponses(
       count: 3,
       latest: [
-        StickerResponsePreview(),
-        StickerResponsePreview(isBlurred: true),
+        StickerResponsePreview(pubkey: 'a'),
+        StickerResponsePreview(pubkey: 'b', isBlurred: true),
       ],
     );
 
@@ -141,26 +143,53 @@ void main() {
         expect(find.byType(ImageFiltered), findsNothing);
       });
 
-      testWidgets('an avatar with no picture in its own color', (tester) async {
+      testWidgets('whoever has no picture as the figure on their profile', (
+        tester,
+      ) async {
+        final people = [for (var i = 1; i <= 3; i++) testPubkeyFromSeed(i)];
         await pump(
           tester,
-          const InteractiveStickerCopy(
+          InteractiveStickerCopy(
             data: addYours,
             responses: StickerResponses(
-              count: 1,
+              count: people.length,
               latest: [
-                StickerResponsePreview(avatarColor: VineTheme.accentPink),
+                for (final pubkey in people)
+                  StickerResponsePreview(pubkey: pubkey),
               ],
             ),
           ),
         );
 
         expect(
-          find.byWidgetPredicate(
-            (widget) =>
-                widget is ColoredBox && widget.color == VineTheme.accentPink,
+          tester
+              .widgetList<UserAvatarPlaceholder>(
+                find.byType(UserAvatarPlaceholder),
+              )
+              .map((figure) => figure.tone),
+          unorderedEquals(people.map(userAvatarToneForSeed)),
+        );
+      });
+
+      testWidgets('sample people as figures in different colors', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          const InteractiveStickerCopy(
+            data: addYours,
+            responses: sampleStickerResponses,
           ),
-          findsOneWidget,
+        );
+
+        expect(
+          tester
+              .widgetList<UserAvatarPlaceholder>(
+                find.byType(UserAvatarPlaceholder),
+              )
+              .map((figure) => figure.tone)
+              .toSet(),
+          hasLength(maxStickerAvatars),
         );
       });
 
@@ -220,9 +249,9 @@ void main() {
         const joined = StickerResponses(
           count: 12,
           latest: [
-            StickerResponsePreview(),
-            StickerResponsePreview(),
-            StickerResponsePreview(),
+            StickerResponsePreview(pubkey: 'a'),
+            StickerResponsePreview(pubkey: 'a'),
+            StickerResponsePreview(pubkey: 'a'),
           ],
         );
 
@@ -266,9 +295,9 @@ void main() {
                 count: 500,
                 countIsAtLeast: true,
                 latest: [
-                  StickerResponsePreview(),
-                  StickerResponsePreview(),
-                  StickerResponsePreview(),
+                  StickerResponsePreview(pubkey: 'a'),
+                  StickerResponsePreview(pubkey: 'a'),
+                  StickerResponsePreview(pubkey: 'a'),
                 ],
               ),
               onJoin: () {},
@@ -416,9 +445,9 @@ void main() {
             responses: const StickerResponses(
               count: 7,
               latest: [
-                StickerResponsePreview(),
-                StickerResponsePreview(),
-                StickerResponsePreview(),
+                StickerResponsePreview(pubkey: 'a'),
+                StickerResponsePreview(pubkey: 'a'),
+                StickerResponsePreview(pubkey: 'a'),
               ],
             ),
             watchOnly: true,
@@ -524,8 +553,8 @@ void main() {
         loadable = {a, b};
         held = {};
         latest = ValueNotifier(const [
-          StickerResponsePreview(thumbnailUrl: a),
-          StickerResponsePreview(thumbnailUrl: b),
+          StickerResponsePreview(pubkey: 'a', thumbnailUrl: a),
+          StickerResponsePreview(pubkey: 'b', thumbnailUrl: b),
         ]);
       });
 
@@ -756,9 +785,9 @@ void main() {
         const c = 'https://example.com/replies-sticker-thumbnail-c.jpg';
         loadable = {b, c};
         latest.value = const [
-          StickerResponsePreview(thumbnailUrl: a),
-          StickerResponsePreview(thumbnailUrl: b),
-          StickerResponsePreview(thumbnailUrl: c),
+          StickerResponsePreview(pubkey: 'a', thumbnailUrl: a),
+          StickerResponsePreview(pubkey: 'b', thumbnailUrl: b),
+          StickerResponsePreview(pubkey: 'c', thumbnailUrl: c),
         ];
         await pumpThumbnails(tester);
         await load(tester, [b, c]);
@@ -782,10 +811,12 @@ void main() {
 
         latest.value = const [
           StickerResponsePreview(
+            pubkey: 'a',
             thumbnailUrl: a,
             avatarUrl: 'https://example.com/replies-sticker-avatar-a.jpg',
           ),
           StickerResponsePreview(
+            pubkey: 'b',
             thumbnailUrl: b,
             avatarUrl: 'https://example.com/replies-sticker-avatar-b.jpg',
           ),

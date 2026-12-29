@@ -20,6 +20,7 @@ import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_labels.d
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_controls.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_labels.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/sticker_previews.dart';
 
 /// Opens the people search for a mention or crew sticker, titled [title] or
 /// for a mention, and resolves with the person picked, or `null` when the
@@ -503,20 +504,9 @@ class SocialStickerStylePicker extends StatelessWidget {
             selected: style == data.style,
             dark: true,
             onTap: () => context.read<SocialStickerCubit>().styleChanged(style),
-            child: data.isComplete
-                ? FittedBox(
-                    child: SocialStickerView(data: data.copyWith(style: style)),
-                  )
-                // Shrinks rather than splitting a long name across lines.
-                : FittedBox(
-                    fit: .scaleDown,
-                    child: Text(
-                      l10n.infoStickerStyleLabel(style),
-                      style: VineTheme.bodySmallFont(
-                        color: VineTheme.whiteText,
-                      ),
-                    ),
-                  ),
+            child: FittedBox(
+              child: SocialStickerPreview(data: data.copyWith(style: style)),
+            ),
           );
         },
       ),

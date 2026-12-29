@@ -10,6 +10,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_text_scope.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/sticker_sample_scope.dart';
 
 /// What the player shows over a poll, quiz or slider once its votes are in.
 class PollStickerResults extends Equatable {
@@ -143,6 +144,10 @@ class PollStickerCard extends StatelessWidget {
                   padding: const .only(bottom: 12),
                   child: StickerTextLine(
                     text: data.pollQuestion ?? '',
+                    isSample: StickerSampleScope.isSample(
+                      context,
+                      (filledIn) => filledIn.pollQuestion,
+                    ),
                     style: interactiveCardTextStyle(54),
                     maxLines: 2,
                     textAlign: .center,
@@ -167,6 +172,11 @@ class PollStickerCard extends StatelessWidget {
                     ignoring: overFrames && onAnswer == null,
                     child: _Answer(
                       text: answer,
+                      isSample: StickerSampleScope.isSample(
+                        context,
+                        (filledIn) =>
+                            filledIn.pollOptions.elementAtOrNull(index),
+                      ),
                       share: results?.shares.elementAtOrNull(index),
                       isOwn: results?.ownAnswer == index,
                       isRight: results?.rightAnswer == index,
@@ -275,6 +285,7 @@ class InteractiveCardPainter extends CustomPainter {
 class _Answer extends StatelessWidget {
   const _Answer({
     required this.text,
+    required this.isSample,
     required this.share,
     required this.isOwn,
     required this.isRight,
@@ -283,6 +294,10 @@ class _Answer extends StatelessWidget {
   });
 
   final String text;
+
+  /// Whether [text] stands in for an answer not written yet.
+  final bool isSample;
+
   final double? share;
   final bool isOwn;
   final bool isRight;
@@ -310,6 +325,7 @@ class _Answer extends StatelessWidget {
       value: share,
       builder: (context, grown) => _AnswerPill(
         text: text,
+        isSample: isSample,
         share: grown,
         fill: fill,
         isRight: isRight,
@@ -348,6 +364,7 @@ String _percentOf(BuildContext context, double share) =>
 class _AnswerPill extends StatelessWidget {
   const _AnswerPill({
     required this.text,
+    required this.isSample,
     required this.share,
     required this.fill,
     required this.isRight,
@@ -355,6 +372,7 @@ class _AnswerPill extends StatelessWidget {
   });
 
   final String text;
+  final bool isSample;
   final double? share;
   final Color fill;
   final bool isRight;
@@ -389,6 +407,7 @@ class _AnswerPill extends StatelessWidget {
                     Expanded(
                       child: StickerTextLine(
                         text: text,
+                        isSample: isSample,
                         style: interactiveCardTextStyle(44),
                       ),
                     ),

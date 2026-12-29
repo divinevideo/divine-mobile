@@ -156,6 +156,7 @@ class _RsvpStickerView extends ConsumerWidget {
             latest: [
               for (final pubkey in attendance.going.take(maxStickerAvatars))
                 StickerResponsePreview(
+                  pubkey: pubkey,
                   avatarUrl: ref
                       .watch(fetchUserProfileProvider(pubkey))
                       .value
