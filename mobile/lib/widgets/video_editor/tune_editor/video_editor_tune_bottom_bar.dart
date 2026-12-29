@@ -6,12 +6,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/tune_labels.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/tune_slider_theme.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_color_panel.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_curve_panel.dart';
+import 'package:pro_image_editor/pro_image_editor.dart' show TuneAdjustmentItem;
 
 /// Bottom bar for the tune editor.
 ///
@@ -37,49 +39,95 @@ class VideoEditorTuneBottomBar extends StatelessWidget {
 
   /// The bar's height, without the system navigation bar, while [section]
   /// is open.
-  static double heightFor(VideoEditorTuneSection section) => switch (section) {
-    .slider => VideoEditorConstants.bottomBarHeight,
-    .color => VideoEditorTuneColorPanel.height + _chipsHeight + _margin,
-    .curve => VideoEditorTuneCurvePanel.height + _chipsHeight + _margin,
-  };
+  static double heightFor(VideoEditorTuneSection section) =>
+      _controlsHeightFor(section) + _chipsHeight + _margin;
+
+  static double _controlsHeightFor(VideoEditorTuneSection section) =>
+      switch (section) {
+        .slider => _sliderHeight,
+        .color => VideoEditorTuneColorPanel.height,
+        .curve => VideoEditorTuneCurvePanel.height,
+      };
 
   @override
   Widget build(BuildContext context) {
     final textScaler = MediaQuery.textScalerOf(
       context,
     ).clamp(maxScaleFactor: 1.25);
-    final section = context.select((VideoEditorTuneBloc b) => b.state.section);
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-      child: Column(
+      child: const Column(
         mainAxisSize: .min,
         mainAxisAlignment: .center,
         children: [
-          switch (section) {
-            .slider => const SizedBox(
-              height: _sliderHeight,
-              child: _TuneSlider(),
-            ),
-            .color => const VideoEditorTuneColorPanel(),
-            .curve => const VideoEditorTuneCurvePanel(),
-          },
-          const SizedBox(height: _chipsHeight, child: _TuneChips()),
+          _TuneControls(),
+          SizedBox(height: _chipsHeight, child: _TuneChips()),
         ],
       ),
     );
   }
 }
 
-class _TuneSlider extends StatelessWidget {
-  const _TuneSlider();
+/// The controls of the section the selected chip opens.
+///
+/// Another section's controls fade in as the old ones fade out, both standing
+/// on the chips, while the editor moves the bar to its new height.
+class _TuneControls extends StatelessWidget {
+  const _TuneControls();
+
+  /// As long as the bar takes to change its height.
+  static const Duration _duration = Duration(milliseconds: 240);
 
   @override
   Widget build(BuildContext context) {
-    final adjustment = context.select(
-      (VideoEditorTuneBloc b) => b.state.selectedAdjustment,
+    final (section, adjustment) = context.select(
+      (VideoEditorTuneBloc b) => (b.state.section, b.state.selectedAdjustment),
     );
+    return SizedBox(
+      height: VideoEditorTuneBottomBar._controlsHeightFor(section),
+      child: AnimatedSwitcher(
+        duration: _duration.autoReduceMotion(context),
+        switchInCurve: const Interval(0.3, 1, curve: Curves.easeOut),
+        switchOutCurve: const Interval(0.5, 1, curve: Curves.easeIn),
+        layoutBuilder: (current, previous) => Stack(
+          // Taller controls on their way out reach above the shorter new ones.
+          clipBehavior: .none,
+          children: [
+            for (final controls in [...previous, ?current])
+              Positioned(
+                key: controls.key,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: controls,
+              ),
+          ],
+        ),
+        child: SizedBox(
+          key: ValueKey(section),
+          height: VideoEditorTuneBottomBar._controlsHeightFor(section),
+          child: switch (section) {
+            .slider => _TuneSlider(adjustment: adjustment),
+            .color => const VideoEditorTuneColorPanel(),
+            .curve => const VideoEditorTuneCurvePanel(),
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _TuneSlider extends StatelessWidget {
+  const _TuneSlider({required this.adjustment});
+
+  /// What the slider sets, which it goes on showing while it fades out for a
+  /// section that selects an adjustment of its own.
+  final TuneAdjustmentItem adjustment;
+
+  @override
+  Widget build(BuildContext context) {
     final value = context.select(
-      (VideoEditorTuneBloc b) => b.state.selectedValue,
+      (VideoEditorTuneBloc b) => b.state.valueOf(adjustment.id),
     );
     final scope = VideoEditorScope.of(context);
     final label = tuneAdjustmentLabel(context, adjustment.id);

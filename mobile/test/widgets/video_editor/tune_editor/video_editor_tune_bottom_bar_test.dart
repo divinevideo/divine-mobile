@@ -114,12 +114,12 @@ void main() {
       tester,
     ) async {
       final bloc = await pumpBar(tester);
-      expect(bloc.state.selectedValue, 0);
+      expect(bloc.state.valueOf(bloc.state.selectedAdjustment.id), 0);
 
       await tester.drag(find.byType(Slider), const Offset(60, 0));
       await tester.pump();
 
-      expect(bloc.state.selectedValue, isNot(0));
+      expect(bloc.state.valueOf(bloc.state.selectedAdjustment.id), isNot(0));
     });
 
     group('Color section', () {
@@ -262,6 +262,69 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(bloc.state.valueOf('curveBlueMidtones'), closeTo(0.05, 1e-9));
+      });
+
+      testWidgets('fades between a section and the slider, each at its own '
+          'height', (tester) async {
+        final bloc = await pumpBar(tester);
+        final curve = find.byType(VideoEditorTuneCurvePanel);
+        double opacityOf(Finder controls) => tester
+            .widget<FadeTransition>(
+              find
+                  .ancestor(of: controls, matching: find.byType(FadeTransition))
+                  .first,
+            )
+            .opacity
+            .value;
+
+        bloc.add(const VideoEditorTuneCurveChannelSelected(.rgb));
+        // The first pump only delivers the state.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+
+        expect(opacityOf(find.byType(Slider)), inExclusiveRange(0, 1));
+        expect(tester.getSize(curve).height, VideoEditorTuneCurvePanel.height);
+
+        await tester.pumpAndSettle();
+
+        expect(find.byType(Slider), findsNothing);
+        expect(opacityOf(curve), 1);
+
+        bloc.add(const VideoEditorTuneAdjustmentSelected(0));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+
+        expect(opacityOf(curve), inExclusiveRange(0, 1));
+        expect(tester.getSize(curve).height, VideoEditorTuneCurvePanel.height);
+
+        await tester.pumpAndSettle();
+
+        expect(curve, findsNothing);
+        expect(opacityOf(find.byType(Slider)), 1);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('leaves the slider at its value while it fades out', (
+        tester,
+      ) async {
+        final bloc = await pumpBar(tester);
+        final brightness = VideoEditorConstants.tuneAdjustments.first;
+        bloc.add(VideoEditorTuneValueChanged(brightness.max));
+        await tester.pumpAndSettle();
+
+        bloc.add(const VideoEditorTuneCurveChannelSelected(.rgb));
+        // The first pump only delivers the state.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+
+        final slider = tester.widget<Slider>(find.byType(Slider));
+        expect(
+          (slider.min, slider.value, slider.max),
+          (brightness.min, brightness.max, brightness.max),
+        );
       });
 
       testWidgets('the bar grows to fit the open section', (tester) async {
