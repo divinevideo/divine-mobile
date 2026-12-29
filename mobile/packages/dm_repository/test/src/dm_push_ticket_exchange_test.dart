@@ -30,6 +30,7 @@ class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     stubQuietLiveDeletions(this);
     stubReadsWithoutRelay(this);
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
   }
 }
 

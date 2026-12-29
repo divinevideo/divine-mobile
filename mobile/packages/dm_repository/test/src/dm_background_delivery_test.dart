@@ -17,7 +17,11 @@ import 'package:nostr_sdk/filter.dart' as nostr_filter;
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
+  }
+}
 
 /// Holds the first real SQLite conversation read until the test resumes it.
 class _HeldConversationDao extends ConversationsDao {

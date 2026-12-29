@@ -378,6 +378,7 @@ Future<_Harness> _harness({
   when(() => relayManager.connectedRelays).thenReturn(urls);
   when(() => relayManager.needsBackgroundPublishRecovery).thenReturn(false);
   when(() => relayManager.configuredRelays).thenReturn(urls);
+  when(() => relayManager.defaultRelayUrl).thenReturn(_relayUrl);
   when(() => relayManager.isRelayAllowed(any())).thenReturn(true);
   when(() => relayManager.diagnosticsSink).thenReturn(null);
   when(relayManager.dispose).thenAnswer((_) async {});

@@ -36,7 +36,10 @@ class MockVideoLocalStorage extends Mock implements VideoLocalStorage {}
 class _MockRelayManager extends Mock implements RelayManager {}
 
 class _ScriptedReadsNostr extends Mock implements Nostr {
-  _ScriptedReadsNostr(this.results);
+  _ScriptedReadsNostr(this.results) {
+    when(beginClose).thenReturn(null);
+    when(close).thenReturn(null);
+  }
 
   final List<QueryResult> results;
   var _calls = 0;

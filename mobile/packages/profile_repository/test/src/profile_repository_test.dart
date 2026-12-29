@@ -10038,9 +10038,20 @@ void main() {
           mockVanishedDao.getAllPubkeys,
         ).thenAnswer((_) async => [testPubkey]);
         when(
+          () => mockVanishedDao.markVanished(testPubkey),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockUserProfilesDao.deleteProfile(testPubkey),
+        ).thenAnswer((_) async => 0);
+        when(
           () => mockUserProfilesDao.getProfilesByPubkeys(any()),
         ).thenAnswer((_) async => []);
         when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+        when(
+          () => mockFunnelcakeClient.getUserProfile(testPubkey),
+        ).thenAnswer(
+          (_) async => const UserProfileVanished(pubkey: testPubkey),
+        );
 
         final repoWithFunnelcake = ProfileRepository(
           nostrClient: mockNostrClient,
@@ -11187,6 +11198,13 @@ void main() {
           }
           return (events: <Event>[], timedOut: true, noRelays: false);
         });
+        when(
+          () => nostr.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: false,
+          ),
+        ).thenAnswer((_) async => []);
         var calls = 0;
         when(() => api.getUserProfile(key)).thenAnswer((_) async => null);
         when(() => api.getBulkProfiles(any())).thenAnswer((_) async {

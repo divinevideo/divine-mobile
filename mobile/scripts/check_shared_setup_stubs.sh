@@ -38,9 +38,10 @@
 # packages/dm_repository/test/src/dm_repository_test.dart is the worked example.
 #
 # One caution when removing a stub: a green test count is NOT sufficient
-# evidence it was unused. Where production CATCHES an unstubbed member's throw,
-# removing the stub keeps every test green while silently running the file
-# against an error branch. Diff the run's logs too:
+# evidence it was unused. Outside the packages that use broken_fake_guard, where
+# production CATCHES an unstubbed member's throw, removing the stub keeps every
+# test green while silently running the file against an error branch. Diff the
+# run's logs too:
 #     grep -oE "type 'Null' is not a subtype of type '" <run.log> | wc -l
 #
 # Per-key NUMERIC ceiling: a file may drop stubs freely while at or above the

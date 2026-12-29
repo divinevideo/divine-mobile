@@ -18,7 +18,19 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:profile_repository/profile_repository.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    // The indexer read can only add a copy, so it answers nothing here and
+    // the connected read supplies the relay copy.
+    when(
+      () => queryEvents(
+        any(),
+        tempRelays: any(named: 'tempRelays'),
+        useCache: any(named: 'useCache'),
+      ),
+    ).thenAnswer((_) async => []);
+  }
+}
 
 class _MockHttpClient extends Mock implements Client {}
 

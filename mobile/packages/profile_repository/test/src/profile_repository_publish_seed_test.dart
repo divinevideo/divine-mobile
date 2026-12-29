@@ -1970,6 +1970,39 @@ void main() {
     });
 
     group('fetchFreshProfile with requireRawKind0', () {
+      test('keeps the connected copy when the indexer read breaks', () async {
+        when(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer(
+          (_) => Future<List<Event>>.error(StateError('indexer read broke')),
+        );
+        stubRelayRead(
+          () async => (
+            events: [relayKind0()],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+
+        final fresh = await repository.fetchFreshProfile(
+          pubkey: pubkey,
+          requireRawKind0: true,
+        );
+
+        expect(fresh?.displayName, equals('Before'));
+        verify(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: false,
+          ),
+        ).called(1);
+      });
+
       test('upgrades the cache when a newer indexer copy arrives after the '
           'connected read', () async {
         final indexerRead = Completer<List<Event>>();
@@ -2277,6 +2310,7 @@ void main() {
         'a settled editor miss cannot hide a new Kind 0 from Save',
         () async {
           stubRelayRead(() async => answered);
+          stubDisplayRead(null);
           final cached = await cacheAndReadBack(relayKind0());
           await repository.readProfileForEditing(pubkey: pubkey);
 
