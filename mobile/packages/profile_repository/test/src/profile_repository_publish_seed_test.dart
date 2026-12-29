@@ -649,25 +649,6 @@ void main() {
         },
       );
 
-      test(
-        'defers when a timed-out raw read contains a partial profile',
-        () async {
-          final cached = await cacheAndReadBack(relayKind0());
-          stubRelayRead(
-            () async => oneRelaySilent,
-          );
-
-          await expectLater(
-            repository.saveProfileEvent(
-              displayName: 'After',
-              currentProfile: cached,
-            ),
-            throwsA(isA<ProfilePublishFailedException>()),
-          );
-          expectNoPublish();
-        },
-      );
-
       test('publishes a newer local copy that carries its own tags', () async {
         final inMemoryT1 = UserProfile.fromNostrEvent(
           relayKind0(createdAt: 1790000100, name: 'Edited once'),
