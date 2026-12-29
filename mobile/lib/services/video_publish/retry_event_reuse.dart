@@ -15,7 +15,8 @@ const _logName = 'VideoEventPublisher';
 /// Tags that describe the uploaded files, the device and the signing, so they
 /// may differ between two attempts at a post nobody changed. A tag that is not
 /// listed here counts as a detail of the post, and a change to it signs the
-/// video afresh.
+/// video afresh. So does another cover, the one part of `imeta` the creator
+/// picks (see [_coverOf]).
 const _appStampedTags = {
   'published_at',
   'version',
@@ -129,6 +130,7 @@ Future<String?> _retryRejection(
   final changed = [
     if (cached.content != content) 'content',
     ..._changedTags(signed: cached.tags, wanted: tags),
+    if (_coverOf(cached.tags) != _coverOf(tags)) 'cover',
     if (soundCreditChanged) 'sound credit',
   ];
   if (changed.isNotEmpty) return 'its ${changed.join(', ')} changed';
@@ -178,6 +180,11 @@ bool _comesFromLookup(List<String> tag) => switch (tag) {
   ['text-track', ...] || ['p', _, _, 'mention'] => true,
   _ => false,
 };
+
+/// The `image` entry of the `imeta` tag in [tags], or null without one.
+String? _coverOf(List<List<String>> tags) => tags
+    .firstWhereOrNull((tag) => tag.isNotEmpty && tag.first == 'imeta')
+    ?.firstWhereOrNull((entry) => entry.startsWith('image '));
 
 const _expiryTag = 'expiration';
 

@@ -153,7 +153,12 @@ void main() {
       final cached = signed(
         proof: '{"videoHash":"abc123"}',
         more: const [
-          ['imeta', 'url https://cdn.example.com/video.mp4', 'size 10'],
+          [
+            'imeta',
+            'url https://cdn.example.com/video.mp4',
+            'image https://cdn.example.com/cover.jpg',
+            'size 10',
+          ],
           ['published_at', '1700000000'],
           ['version', '1.0.0'],
         ],
@@ -162,13 +167,44 @@ void main() {
       final reused = await retry(
         cached,
         more: const [
-          ['imeta', 'url https://cdn.example.com/video.mp4', 'size 11'],
+          [
+            'imeta',
+            'url https://cdn.example.com/video.mp4',
+            'image https://cdn.example.com/cover.jpg',
+            'size 11',
+          ],
           ['published_at', '1700000100'],
           ['version', '1.0.1'],
         ],
       );
 
       expect(reused, same(cached));
+    });
+
+    test('signs afresh when the creator picked another cover', () async {
+      final cached = signed(
+        more: const [
+          [
+            'imeta',
+            'url https://cdn.example.com/video.mp4',
+            'image https://cdn.example.com/cover.jpg',
+          ],
+        ],
+      );
+
+      final reused = await retry(
+        cached,
+        more: const [
+          [
+            'imeta',
+            'url https://cdn.example.com/video.mp4',
+            'image https://cdn.example.com/other-cover.jpg',
+          ],
+        ],
+      );
+
+      expect(reused, isNull);
+      expect(publisherLogs().single, contains('its cover changed'));
     });
 
     test('reuses an event whose sound, poll and RSVP were published with '
