@@ -250,10 +250,16 @@ class NotificationFeedBloc
       return;
     } catch (e, s) {
       // Errors (StateError, TypeError, RangeError) escape `on Exception`
-      // and reach here. Per .claude/rules/error_handling.md they are
-      // matrix-YES invariant violations — wrap with Reportable so
-      // DivineBlocObserver forwards to Crashlytics. Recovery emit
-      // mirrors the matrix-NO arm so the UX is preserved.
+      // and reach here. A closed repository marks an account switch, not an
+      // invariant break.
+      if (_notificationRepository.isClosed) {
+        emit(state.copyWith(isRefreshing: false));
+        return;
+      }
+      // Per .claude/rules/error_handling.md they are matrix-YES invariant
+      // violations — wrap with Reportable so DivineBlocObserver forwards to
+      // Crashlytics. Recovery emit mirrors the matrix-NO arm so the UX is
+      // preserved.
       addError(
         Reportable(e, context: NotificationFeedBlocReportableSites.onStarted),
         s,
@@ -378,6 +384,11 @@ class NotificationFeedBloc
       addError(e, s);
       emit(state.copyWith(isLoadingMore: false));
     } catch (e, s) {
+      // A closed repository marks an account switch, not an invariant break.
+      if (_notificationRepository.isClosed) {
+        emit(state.copyWith(isLoadingMore: false));
+        return;
+      }
       _loadMoreFailed = true;
       // Errors (StateError, TypeError) — matrix-YES invariant.
       addError(
@@ -435,6 +446,11 @@ class NotificationFeedBloc
         ),
       );
     } catch (e, s) {
+      // A closed repository marks an account switch, not an invariant break.
+      if (_notificationRepository.isClosed) {
+        emit(state.copyWith(isRefreshing: false));
+        return;
+      }
       // Errors (StateError, TypeError) — matrix-YES invariant.
       // Recovery emit mirrors the matrix-NO arm so the UX is preserved.
       addError(

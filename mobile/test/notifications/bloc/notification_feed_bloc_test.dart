@@ -513,6 +513,23 @@ void main() {
       );
 
       blocTest<NotificationFeedBloc, NotificationFeedState>(
+        'treats a closed repository on start refresh as account-switch noise',
+        setUp: () {
+          when(() => mockNotificationRepo.isClosed).thenReturn(true);
+          when(
+            () => mockNotificationRepo.refreshFeed(null),
+          ).thenThrow(StateError('NotificationRepository is closed'));
+        },
+        build: createBloc,
+        act: (bloc) => bloc.add(NotificationFeedStarted()),
+        expect: () => [
+          NotificationFeedState(isRefreshing: true),
+          NotificationFeedState(),
+        ],
+        errors: () => <Object>[],
+      );
+
+      blocTest<NotificationFeedBloc, NotificationFeedState>(
         'treats a closed repository on seen-on-open as account-switch noise',
         setUp: () {
           when(() => mockNotificationRepo.isClosed).thenReturn(true);
@@ -994,6 +1011,34 @@ void main() {
           ),
         ],
       );
+
+      blocTest<NotificationFeedBloc, NotificationFeedState>(
+        'treats a closed repository on loadNextPage as account-switch noise',
+        setUp: () {
+          when(() => mockNotificationRepo.isClosed).thenReturn(true);
+          when(
+            () => mockNotificationRepo.loadNextPageFor(null),
+          ).thenThrow(StateError('NotificationRepository is closed'));
+        },
+        build: createBloc,
+        seed: () => NotificationFeedState(
+          status: NotificationFeedStatus.loaded,
+          hasMore: true,
+        ),
+        act: (bloc) => bloc.add(NotificationFeedLoadMore()),
+        expect: () => [
+          NotificationFeedState(
+            status: NotificationFeedStatus.loaded,
+            hasMore: true,
+            isLoadingMore: true,
+          ),
+          NotificationFeedState(
+            status: NotificationFeedStatus.loaded,
+            hasMore: true,
+          ),
+        ],
+        errors: () => <Object>[],
+      );
     });
 
     group('NotificationFeedBecameVisible', () {
@@ -1294,6 +1339,28 @@ void main() {
             isA<StateError>(),
           ),
         ],
+      );
+
+      blocTest<NotificationFeedBloc, NotificationFeedState>(
+        'treats a closed repository on pull-to-refresh as account-switch noise',
+        setUp: () {
+          when(() => mockNotificationRepo.isClosed).thenReturn(true);
+          when(
+            () => mockNotificationRepo.refreshFeed(null),
+          ).thenThrow(StateError('NotificationRepository is closed'));
+        },
+        build: createBloc,
+        seed: () =>
+            NotificationFeedState(status: NotificationFeedStatus.loaded),
+        act: (bloc) => bloc.add(NotificationFeedRefreshed()),
+        expect: () => [
+          NotificationFeedState(
+            status: NotificationFeedStatus.loaded,
+            isRefreshing: true,
+          ),
+          NotificationFeedState(status: NotificationFeedStatus.loaded),
+        ],
+        errors: () => <Object>[],
       );
     });
 
