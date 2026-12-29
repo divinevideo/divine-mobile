@@ -24,7 +24,8 @@ extension MediaQueryExtensions on BuildContext {
   /// frame — see `.claude/rules/accessibility.md`.
   bool get reduceMotion => MediaQuery.disableAnimationsOf(this);
 
-  /// System text scaling to apply to font sizes.
+  /// Text scaling to apply to font sizes: the size chosen in Settings, or the
+  /// device's when none is.
   TextScaler get textScaler => MediaQuery.textScalerOf(this);
 }
 

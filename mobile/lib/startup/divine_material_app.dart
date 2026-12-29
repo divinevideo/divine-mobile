@@ -33,8 +33,8 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// The app's [MaterialApp].
 ///
-/// Reads the locale and appearance cubits provided by [AppCompositionRoot],
-/// so it can only be mounted beneath that tree.
+/// Reads the locale, appearance and text size cubits provided by
+/// [AppCompositionRoot], so it can only be mounted beneath that tree.
 class DivineMaterialApp extends ConsumerWidget {
   const DivineMaterialApp({super.key});
 
