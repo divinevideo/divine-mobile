@@ -6014,6 +6014,164 @@ void main() {
     });
   });
 
+  group('a song picked in the camera', () {
+    late ProviderContainer container;
+    late VideoEditorNotifier notifier;
+    final songEventId = 'b' * 64;
+    final songCreator = testPubkeyFromSeed(1);
+
+    final song = AudioEvent(
+      id: songEventId,
+      pubkey: songCreator,
+      createdAt: 1700000000,
+      url: 'https://media.divine.video/song',
+      duration: 6,
+      sourceVideoReference: '34236:$songCreator:song-video',
+    );
+    final otherSong = AudioEvent(
+      id: '${'d' * 64}-1700000000001',
+      pubkey: testPubkeyFromSeed(2),
+      createdAt: 1700000000,
+      url: 'https://media.divine.video/other-song',
+      duration: 6,
+    );
+
+    /// The track the editor makes of [song] when it opens.
+    final seededTrack = song.copyWith(
+      id: '${song.id}-1700000000000',
+      startTime: Duration.zero,
+      endTime: const Duration(seconds: 2),
+    );
+
+    Map<String, dynamic> audioMeta(List<AudioEvent> tracks) => {
+      VideoEditorConstants.audioStateHistoryKey: [
+        for (final track in tracks) track.toJson(),
+      ],
+    };
+
+    /// Persists the edits up to the current one, as the editor does on every
+    /// change. It leaves out the entry the session started from.
+    void storeHistory(List<List<AudioEvent>> edits) =>
+        notifier.updateEditorStateHistory({
+          'position': edits.length - 1,
+          if (edits.isNotEmpty)
+            'history': [
+              for (final tracks in edits)
+                {'layers': const <Object>[], 'meta': audioMeta(tracks)},
+            ],
+        });
+
+    /// Hands over the edit, as the editor does on Next.
+    void tapNext(List<AudioEvent> tracks) =>
+        notifier.updateEditorEditingParameters(
+          CompleteParameters.fromMap(
+            const <String, dynamic>{},
+          ).copyWith(meta: audioMeta(tracks)),
+        );
+
+    Future<List<String>> renderedSongUrls() async {
+      CompleteParameters? rendered;
+      VideoEditorRenderService.renderVideoToClipOverride =
+          ({
+            required clips,
+            required editorStateHistory,
+            parameters,
+            taskId,
+            maxOutputDuration,
+          }) async {
+            rendered = parameters;
+            return (
+              DivineVideoClip(
+                id: 'rendered',
+                video: EditorVideo.file('/docs/rendered.mp4'),
+                duration: const Duration(seconds: 2),
+                recordedAt: DateTime(2026),
+                targetAspectRatio: .vertical,
+                originalAspectRatio: 9 / 16,
+              ),
+              null,
+            );
+          };
+      await notifier.startRenderVideo();
+      return [
+        for (final track in rendered!.audioTracks) ?track.audio.networkUrl,
+      ];
+    }
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      container = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      container
+          .read(clipManagerProvider.notifier)
+          .addClip(
+            limitClipDuration: false,
+            video: EditorVideo.file('/docs/original.mp4'),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+            duration: const Duration(seconds: 2),
+          );
+      notifier = container.read(videoEditorProvider.notifier)
+        ..selectRecorderAudioTrack(song);
+    });
+
+    tearDown(() {
+      VideoEditorRenderService.renderVideoToClipOverride = null;
+      container.dispose();
+    });
+
+    test('plays and is credited while its track is on the timeline', () async {
+      tapNext([seededTrack]);
+
+      expect(await renderedSongUrls(), [song.url]);
+      expect(notifier.getActiveDraft().selectedSound, song);
+    });
+
+    test('plays and is credited without a visit to the editor', () async {
+      expect(await renderedSongUrls(), [song.url]);
+      expect(notifier.getActiveDraft().selectedSound, song);
+    });
+
+    test('leaves the export and the credit when it is deleted', () async {
+      storeHistory([const []]);
+      tapNext(const []);
+
+      expect(await renderedSongUrls(), isEmpty);
+      final draft = notifier.getActiveDraft(forPublish: true);
+      expect(draft.selectedSound, isNull);
+      expect(draft.inspiredByVideo, isNull);
+    });
+
+    test('hands the credit to the song added after it was deleted', () async {
+      storeHistory([
+        const [],
+        [otherSong],
+      ]);
+      tapNext([otherSong]);
+
+      expect(await renderedSongUrls(), [otherSong.url]);
+      expect(notifier.getActiveDraft().selectedSound?.id, otherSong.id);
+    });
+
+    test('comes back when the deletion is undone', () async {
+      storeHistory([const []]);
+      tapNext(const []);
+
+      storeHistory(const []);
+      expect(
+        notifier.getActiveDraft().selectedSound,
+        song,
+        reason: 'a draft saved before the next Next keeps the song',
+      );
+
+      tapNext([seededTrack]);
+      expect(await renderedSongUrls(), [song.url]);
+      expect(notifier.getActiveDraft().selectedSound, song);
+    });
+  });
+
   group('updateEditorEditingParameters audio-only changes', () {
     late ProviderContainer container;
     final sourceVideoId = 'b' * 64;

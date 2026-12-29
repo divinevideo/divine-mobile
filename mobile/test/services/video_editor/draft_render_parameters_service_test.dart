@@ -498,6 +498,44 @@ void main() {
       },
     );
 
+    group('a camera song deleted in the timeline', () {
+      final song = AudioEvent(
+        id: 'song-1',
+        pubkey: 'pubkey-1',
+        createdAt: 1735689600,
+        url: 'https://example.com/song.mp3',
+        duration: 6,
+      );
+      const noTracks = {
+        VideoEditorConstants.audioStateHistoryKey: <Object>[],
+      };
+
+      test('stays out of the render', () async {
+        final parameters = await service.buildForDraft(
+          _draft(
+            selectedSound: song,
+            editorStateHistory: _historyWithMeta(noTracks),
+          ),
+        );
+
+        expect(parameters!.audioTracks, isEmpty);
+      });
+
+      test('plays again once the deletion is undone', () async {
+        // Undone after a Next: the history is back at its start, but the
+        // parameters still hold the edit of that Next.
+        final parameters = await service.buildForDraft(
+          _draft(
+            selectedSound: song,
+            editorStateHistory: const {'position': -1},
+            editorEditingParameters: const {'meta': noTracks},
+          ),
+        );
+
+        expect(parameters!.audioTracks.single.id, 'song-1');
+      });
+    });
+
     group('the edit metadata', () {
       const effectsKey = VideoEditorConstants.effectsStateHistoryKey;
       const strobe = EditorVideoEffect(

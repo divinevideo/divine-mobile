@@ -153,11 +153,12 @@ String _durationMs(Duration? duration) =>
 /// Builds the render audio tracks for a session from its timeline
 /// [metaTracks], falling back to the recorder's [selectedSound].
 ///
-/// [selectedSound] is legacy single-sound state from the recorder flow. When
-/// the timeline already carries audio it is the same sound, so adding it again
-/// duplicates the audio — hence the fallback only applies to an empty
-/// timeline. Tracks that resolve to no usable source are dropped by the
-/// mappers and logged there under [logName]; every successfully-built track
+/// [selectedSound] is legacy single-sound state from the recorder flow. The
+/// editor turns it into a timeline track, so the fallback only applies when
+/// [metaTracks] is `null`, for an edit that stores no tracks: next to tracks it
+/// would play twice, and an empty list means it was deleted (see
+/// `storedAudioTracks`). Tracks that resolve to no usable source are dropped by
+/// the mappers and logged there under [logName]; every successfully-built track
 /// is also logged under [logName] here so bug-report diagnostics can be
 /// attributed to the caller that produced them.
 ///
@@ -166,18 +167,18 @@ String _durationMs(Duration? duration) =>
 /// one place is what stops the two from disagreeing about whether a
 /// recorder-picked sound survives.
 List<AudioTrack> buildRenderAudioTracks({
-  required List<AudioEvent> metaTracks,
+  required List<AudioEvent>? metaTracks,
   required AudioEvent? selectedSound,
   required String logName,
 }) {
   final tracks = <AudioTrack>[];
-  for (final event in metaTracks) {
+  for (final event in metaTracks ?? const <AudioEvent>[]) {
     final track = audioTrackFromMetaForRender(event, logName: logName);
     if (track == null) continue;
     _logPreparedTrack(track, origin: 'timeline', logName: logName);
     tracks.add(track);
   }
-  if (metaTracks.isEmpty && selectedSound != null) {
+  if (metaTracks == null && selectedSound != null) {
     final track = audioTrackFromSoundForRender(selectedSound, logName: logName);
     if (track != null) {
       _logPreparedTrack(

@@ -351,6 +351,35 @@ void main() {
       );
     }
 
+    test('no part credits a camera song deleted in the editor', () {
+      final song = AudioEvent(
+        id: 'b' * 64,
+        pubkey: testPubkeyFromSeed(3),
+        createdAt: 0,
+        url: 'https://media.example/song',
+        duration: 20,
+      );
+      AudioEvent? firstPartSound(DivineVideoDraft series) => seriesPartDraft(
+        series,
+        index: 0,
+        window: _windows[0],
+        video: _video('p0'),
+      ).selectedSound;
+      final series = _seriesDraft().copyWith(selectedSound: song);
+
+      expect(firstPartSound(series), song);
+      expect(
+        firstPartSound(
+          series.copyWith(
+            editorEditingParameters: const {
+              'meta': {VideoEditorConstants.audioStateHistoryKey: <Object>[]},
+            },
+          ),
+        ),
+        isNull,
+      );
+    });
+
     test('a reused sound cannot authorize a later uncredited import', () async {
       final reused = AudioEvent(
         id: 'video_${'b' * 64}',

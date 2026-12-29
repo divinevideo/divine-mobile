@@ -1880,6 +1880,55 @@ void main() {
         );
       });
 
+      test('does not credit a camera song deleted in the editor', () async {
+        _setupSuccessfulPublish(
+          mockAuthService: mockAuthService,
+          mockUploadManager: mockUploadManager,
+          mockDraftService: mockDraftService,
+          mockVideoEventPublisher: mockVideoEventPublisher,
+        );
+        final song = AudioEvent(
+          id: 'b' * 64,
+          pubkey: 'a' * 64,
+          createdAt: 0,
+          url: 'https://media.divine.video/song',
+        );
+        Future<List<Object?>> publishedSoundOf(
+          Map<String, dynamic> editorStateHistory,
+        ) async {
+          final result = await service.publishVideo(
+            draft: _createTestDraft(
+              editorStateHistory: editorStateHistory,
+            ).copyWith(selectedSound: song),
+          );
+          expect(result, isA<PublishSuccess>());
+          return verify(
+            () => _verifyPublishVideoEvent(
+              mockVideoEventPublisher,
+              textTrackRefs: any(named: 'textTrackRefs'),
+              textTrackLang: any(named: 'textTrackLang'),
+              creditedSounds: any(named: 'creditedSounds'),
+              selectedAudioEventId: captureAny(named: 'selectedAudioEventId'),
+            ),
+          ).captured;
+        }
+
+        expect(await publishedSoundOf(const {}), [song.id]);
+        expect(
+          await publishedSoundOf(const {
+            'position': 0,
+            'history': [
+              {
+                'meta': {
+                  VideoEditorConstants.audioStateHistoryKey: <Object>[],
+                },
+              },
+            ],
+          }),
+          [null],
+        );
+      });
+
       test('publishes without mention tags when resolution fails', () async {
         _setupSuccessfulPublish(
           mockAuthService: mockAuthService,
@@ -6374,6 +6423,7 @@ void _stubPublishVideoEventThrows(
 /// argument of the actual invocation to be matched.
 const Object _anyLanguageMatcher = Object();
 const Object _anyContentWarningMatcher = Object();
+const Object _anySelectedAudioEventId = Object();
 
 Future<bool> _verifyPublishVideoEvent(
   MockVideoEventPublisher publisher, {
@@ -6382,6 +6432,7 @@ Future<bool> _verifyPublishVideoEvent(
   dynamic language = _anyLanguageMatcher,
   dynamic contentWarning = _anyContentWarningMatcher,
   List<AudioEvent> creditedSounds = const [],
+  dynamic selectedAudioEventId = _anySelectedAudioEventId,
 }) => publisher.publishVideoEvent(
   allowVideoReuse: any(named: 'allowVideoReuse'),
   upload: any(named: 'upload'),
@@ -6399,7 +6450,10 @@ Future<bool> _verifyPublishVideoEvent(
   selectedAudio: any(named: 'selectedAudio'),
   creditedSounds: creditedSounds,
   audioShareAttribution: any(named: 'audioShareAttribution'),
-  selectedAudioEventId: any(named: 'selectedAudioEventId'),
+  selectedAudioEventId:
+      identical(selectedAudioEventId, _anySelectedAudioEventId)
+      ? any(named: 'selectedAudioEventId') as String?
+      : selectedAudioEventId as String?,
   selectedAudioRelay: any(named: 'selectedAudioRelay'),
   language: identical(language, _anyLanguageMatcher)
       ? any(named: 'language') as String?

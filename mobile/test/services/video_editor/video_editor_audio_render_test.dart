@@ -114,7 +114,7 @@ void main() {
     test('recorder-selected sound starts at composition zero while preserving '
         'the chosen source offset', () {
       final tracks = buildRenderAudioTracks(
-        metaTracks: const [],
+        metaTracks: null,
         selectedSound: sound(
           startOffset: const Duration(seconds: 12),
           startTime: const Duration(milliseconds: 1300),
@@ -135,6 +135,16 @@ void main() {
         log.message,
         contains('composition=[0ms, 30000ms], source=[12000ms, unbounded]'),
       );
+    });
+
+    test('an emptied timeline leaves the recorder-selected sound out', () {
+      final tracks = buildRenderAudioTracks(
+        metaTracks: const [],
+        selectedSound: sound(),
+        logName: 'emptied-timeline-render',
+      );
+
+      expect(tracks, isEmpty);
     });
 
     test('timeline timing wins over the recorder-selected fallback', () {
@@ -303,7 +313,7 @@ void main() {
     test('keeps source offset separate from composition placement for a short '
         'stop-motion render', () async {
       final built = buildRenderAudioTracks(
-        metaTracks: const [],
+        metaTracks: null,
         selectedSound: AudioEvent(
           id: 'stop-motion-sound',
           pubkey: 'b' * 64,
