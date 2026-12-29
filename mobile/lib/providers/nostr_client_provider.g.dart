@@ -65,7 +65,7 @@ final class NostrClientFactoryProvider
 }
 
 String _$nostrClientFactoryHash() =>
-    r'd63243619eb5ca7a5bd32e56f4a50ffe09b7a175';
+    r'2bfc6d9dc24c074aae4380681d56958e3405b5d5';
 
 /// Core Nostr service via NostrClient for relay communication
 /// Uses a Notifier to react to auth state changes and recreate the client
