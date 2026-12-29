@@ -311,7 +311,6 @@ class VideoAudioPublisher {
       }
     } else if (selectedAudio?.isExternalProviderSound == true) {
       final userPubkey = _authService?.currentPublicKeyHex;
-      final relayHint = _relayHint();
       if (userPubkey == null) {
         Log.error(
           'Cannot publish provider audio credit without an authenticated '
@@ -321,6 +320,8 @@ class VideoAudioPublisher {
         );
         return const VideoAudioBlocked();
       }
+      // Fixed, because the first connected relay can change between attempts.
+      final relayHint = _relayPublisher.trustedRelayUrl;
       selectedAudioReferenceId = await _publishProviderAudioBridge(
         upload: upload,
         audio: selectedAudio!,
@@ -671,7 +672,8 @@ class VideoAudioPublisher {
   /// with the provider's own creator, source, and license metadata.
   ///
   /// It is stamped with when [upload] began, so another attempt at the same
-  /// post signs the same event, and the relays keep one.
+  /// post signs the same event, and the relays keep one. That needs the same
+  /// [relayHint] on every attempt.
   ///
   /// Returns the published event id, or `null` when the sound lacks durable
   /// public credit or a step fails.
