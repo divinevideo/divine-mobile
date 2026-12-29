@@ -149,6 +149,9 @@ void main() {
     late Object? playedExtra;
 
     setUp(() {
+      // The real filter service loads its choices from here, and another file
+      // in the same merged run can leave some behind.
+      SharedPreferences.setMockInitialValues({});
       visits = _MockProfileVisitsRepository();
       videos = _MockVideosRepository();
       playedExtra = null;
