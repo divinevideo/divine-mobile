@@ -246,6 +246,10 @@ void main() {
         );
         expect(find.text(l10n.commonSomethingWentWrong), findsNothing);
         expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          [l10n.profileRelaysUnanswered(1, 'silent.example')],
+        );
+        expect(
           find.widgetWithText(DivineButton, l10n.commonRetry),
           findsOneWidget,
         );

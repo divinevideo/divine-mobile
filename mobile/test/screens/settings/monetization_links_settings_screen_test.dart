@@ -260,6 +260,10 @@ void main() {
       expect(notice, findsOneWidget);
       expect(find.text(l10n.relaysManageAction), findsOneWidget);
       expect(find.text(l10n.commonSomethingWentWrong), findsNothing);
+      expect(
+        tester.takeAnnouncements().map((a) => a.message),
+        [l10n.profileRelaysUnanswered(1, 'silent.example')],
+      );
 
       _stubRead(repository, _profile(links: _links));
       await tester.tap(find.text(l10n.commonRetry));
