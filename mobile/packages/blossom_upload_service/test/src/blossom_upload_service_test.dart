@@ -2407,7 +2407,7 @@ void main() {
         (404, BlobVisibilityResult.notFound),
         (409, BlobVisibilityResult.shared),
         (403, BlobVisibilityResult.failed),
-        (500, BlobVisibilityResult.failed),
+        (500, BlobVisibilityResult.pendingPurge),
       ]) {
         test('reads $statusCode as ${expected.name}', () async {
           answerWith(statusCode);
@@ -2479,6 +2479,61 @@ void main() {
             visibility: BlobVisibility.owner,
           ),
           equals(BlobVisibilityResult.failed),
+        );
+      });
+
+      test('returns pendingPurge when a retry after 503 throws', () async {
+        var calls = 0;
+        when(
+          () => mockDio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ),
+        ).thenAnswer((_) async {
+          calls++;
+          if (calls == 1) {
+            return Response<dynamic>(
+              requestOptions: RequestOptions(path: '/visibility'),
+              statusCode: 503,
+            );
+          }
+          throw DioException(
+            requestOptions: RequestOptions(path: '/visibility'),
+          );
+        });
+        expect(
+          await BlossomUploadService(
+            authProvider: mockAuthProvider,
+            dio: mockDio,
+            sleep: (_) async {},
+          ).setBlobVisibility(
+            sha256: hash,
+            visibility: BlobVisibility.public,
+          ),
+          equals(BlobVisibilityResult.pendingPurge),
+        );
+      });
+
+      test('returns pendingPurge on receiveTimeout', () async {
+        when(
+          () => mockDio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ),
+        ).thenThrow(
+          DioException(
+            requestOptions: RequestOptions(path: '/visibility'),
+            type: DioExceptionType.receiveTimeout,
+          ),
+        );
+        expect(
+          await buildService().setBlobVisibility(
+            sha256: hash,
+            visibility: BlobVisibility.public,
+          ),
+          equals(BlobVisibilityResult.pendingPurge),
         );
       });
 

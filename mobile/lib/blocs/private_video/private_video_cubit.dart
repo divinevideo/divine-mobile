@@ -85,8 +85,8 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
     }
   }
 
-  /// Tries again to lock the hidden video's files after a failed publish left
-  /// them open.
+  /// Tries again to hide the post and lock its files after a failed publish
+  /// may have left them open.
   Future<void> lockFiles() async {
     final entry = state.entry;
     if (entry == null ||
@@ -97,14 +97,26 @@ class PrivateVideoCubit extends Cubit<PrivateVideoState>
     emit(
       PrivateVideoState(status: PrivateVideoStatus.lockingFiles, entry: entry),
     );
-    final access = await _repository.hideFiles(entry.video);
-    emitIfOpen(
-      PrivateVideoState(
-        status: access == HiddenFilesAccess.notSwitched
-            ? PrivateVideoStatus.filesLeftOpen
-            : PrivateVideoStatus.ready,
-        entry: entry,
-      ),
-    );
+    try {
+      // Re-hide the post first, then lock the files, so retrying after an
+      // unconfirmed show failure never locks files behind a public post.
+      final access = await _repository.hide(entry.video);
+      emitIfOpen(
+        PrivateVideoState(
+          status: access == HiddenFilesAccess.notSwitched
+              ? PrivateVideoStatus.filesLeftOpen
+              : PrivateVideoStatus.ready,
+          entry: entry,
+        ),
+      );
+    } on PrivateVideoException catch (error, stackTrace) {
+      addError(error, stackTrace);
+      emitIfOpen(
+        PrivateVideoState(
+          status: PrivateVideoStatus.filesLeftOpen,
+          entry: entry,
+        ),
+      );
+    }
   }
 }

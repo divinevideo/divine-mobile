@@ -178,7 +178,13 @@ class PrivateVideosRepository {
           await _switchPost(video, isPrivate: true);
         } on PrivateVideoException {
           // Could not confirm the post is hidden again; leave the files open
-          // so nobody sees a public post that does not play.
+          // so nobody sees a public post that does not play, and warn when
+          // files were opened so the owner can retry hiding post + files.
+          if (toRollback.isNotEmpty) {
+            throw const PrivateVideoException(
+              PrivateVideoFailure.filesLeftOpen,
+            );
+          }
           throw original;
         }
       }

@@ -48,10 +48,13 @@ class _VideoMetadataEditAudienceState
     final eligible = repository != null && repository.canHide(widget.video)
         ? repository
         : null;
-    // Never tear down a hide already in flight if the provider rebuilds
-    // (for example on an auth capability refresh); keep the cubit alive so it
-    // delivers its outcome and releases the edit screen lock.
-    if (_cubit?.state.status == HideVideoStatus.hiding) return;
+    // Never tear down a cubit with a hide in flight or a completed hide
+    // awaiting file-retry confirmation if the provider rebuilds (for example
+    // on an auth capability refresh).
+    final status = _cubit?.state.status;
+    if (status == HideVideoStatus.hiding || status == HideVideoStatus.hidden) {
+      return;
+    }
     if (identical(_repository, eligible) &&
         (eligible == null) == (_cubit == null)) {
       return;

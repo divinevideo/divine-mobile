@@ -3766,30 +3766,54 @@ class BlossomUploadService {
             ),
           )
           .timeout(_visibilityTimeout);
-      var response = await send();
-      for (
-        var attempt = 1;
-        response.statusCode == 503 && attempt < _visibilityAttempts;
-        attempt++
-      ) {
-        await _sleep(_visibilityRetryDelay);
-        response = await send();
-      }
-      final result = switch (response.statusCode) {
-        200 => BlobVisibilityResult.changed,
-        409 => BlobVisibilityResult.shared,
-        404 => BlobVisibilityResult.notFound,
-        503 => BlobVisibilityResult.pendingPurge,
-        _ => BlobVisibilityResult.failed,
-      };
-      if (result != BlobVisibilityResult.changed) {
+      var saw503 = false;
+      try {
+        var response = await send();
+        for (
+          var attempt = 1;
+          response.statusCode == 503 && attempt < _visibilityAttempts;
+          attempt++
+        ) {
+          saw503 = true;
+          await _sleep(_visibilityRetryDelay);
+          response = await send();
+        }
+        final statusCode = response.statusCode;
+        final result = switch (statusCode) {
+          200 => BlobVisibilityResult.changed,
+          409 => BlobVisibilityResult.shared,
+          404 => BlobVisibilityResult.notFound,
+          503 => BlobVisibilityResult.pendingPurge,
+          final int code when code >= 500 => BlobVisibilityResult.pendingPurge,
+          _ =>
+            saw503
+                ? BlobVisibilityResult.pendingPurge
+                : BlobVisibilityResult.failed,
+        };
+        if (result != BlobVisibilityResult.changed) {
+          Log.warning(
+            'Visibility change for $sha256 returned $statusCode',
+            name: 'BlossomUploadService',
+            category: LogCategory.video,
+          );
+        }
+        return result;
+      } on Object catch (e) {
         Log.warning(
-          'Visibility change for $sha256 returned ${response.statusCode}',
+          'Visibility change for $sha256 failed: $e',
           name: 'BlossomUploadService',
           category: LogCategory.video,
         );
+        final mayHaveApplied =
+            saw503 ||
+            e is TimeoutException ||
+            (e is DioException &&
+                (e.type == DioExceptionType.receiveTimeout ||
+                    e.type == DioExceptionType.sendTimeout));
+        return mayHaveApplied
+            ? BlobVisibilityResult.pendingPurge
+            : BlobVisibilityResult.failed;
       }
-      return result;
     } on Object catch (e) {
       Log.warning(
         'Visibility change for $sha256 failed: $e',

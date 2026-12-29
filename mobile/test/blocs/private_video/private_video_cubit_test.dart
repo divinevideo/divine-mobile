@@ -144,9 +144,9 @@ void main() {
 
     group('lockFiles', () {
       blocTest<PrivateVideoCubit, PrivateVideoState>(
-        'returns to ready once the files are locked again',
+        're-hides post and locks files, returning to ready on success',
         setUp: () => when(
-          () => repository.hideFiles(entry.video),
+          () => repository.hide(entry.video),
         ).thenAnswer((_) async => HiddenFilesAccess.ownerOnly),
         build: () => build(prefetched: entry),
         act: (cubit) => cubit.lockFiles(),
@@ -162,7 +162,7 @@ void main() {
       blocTest<PrivateVideoCubit, PrivateVideoState>(
         'stays in filesLeftOpen when locking fails again',
         setUp: () => when(
-          () => repository.hideFiles(entry.video),
+          () => repository.hide(entry.video),
         ).thenAnswer((_) async => HiddenFilesAccess.notSwitched),
         build: () => build(prefetched: entry),
         act: (cubit) => cubit.lockFiles(),
@@ -176,6 +176,25 @@ void main() {
             entry: entry,
           ),
         ],
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'stays in filesLeftOpen when re-hiding the post fails',
+        setUp: () =>
+            when(() => repository.hide(entry.video)).thenThrow(unavailable),
+        build: () => build(prefetched: entry),
+        act: (cubit) => cubit.lockFiles(),
+        expect: () => [
+          PrivateVideoState(
+            status: PrivateVideoStatus.lockingFiles,
+            entry: entry,
+          ),
+          PrivateVideoState(
+            status: PrivateVideoStatus.filesLeftOpen,
+            entry: entry,
+          ),
+        ],
+        errors: () => [unavailable],
       );
     });
   });

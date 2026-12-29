@@ -363,8 +363,8 @@ void main() {
       );
 
       test(
-        'leaves files open if re-hiding the post also fails after an '
-        'ambiguous show failure',
+        'leaves files open and warns if re-hiding the post also fails after '
+        'an ambiguous show failure',
         () async {
           answerPost(
             () async => throw const FunnelcakeApiException(
@@ -379,7 +379,7 @@ void main() {
               isA<PrivateVideoException>().having(
                 (e) => e.failure,
                 'failure',
-                PrivateVideoFailure.unavailable,
+                PrivateVideoFailure.filesLeftOpen,
               ),
             ),
           );
