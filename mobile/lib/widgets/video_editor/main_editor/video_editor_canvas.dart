@@ -2388,7 +2388,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                     children: [
                       VideoEditorClipPreview(
                         clip: clip,
-                        controller: _videoPlayer,
+                        // Without a texture yet, DivineVideoPlayer falls back
+                        // to a platform view: an empty black one that flashed
+                        // whenever the editor opened.
+                        controller: _isPlayerInitialized ? _videoPlayer : null,
                         playsStopMotionAsVideo: _showsNativeStopMotion.value,
                         bodySize: widget.bodySize,
                         renderSize: widget.renderSize,

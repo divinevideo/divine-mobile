@@ -32,6 +32,7 @@ import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bl
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/blocs/video_editor/voice_over/voice_over_cubit.dart';
 import 'package:openvine/blocs/video_editor/voice_over/voice_over_take_placement.dart';
+import 'package:openvine/blocs/video_recorder/loop_start_frame/loop_start_frame_cubit.dart';
 import 'package:openvine/collab_room/call/collab_room_call_providers.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -1695,6 +1696,10 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     timeout: VideoEditorConstants.coverTransitionTimeout,
   );
 
+  /// Whether the first clip is a video, not a stop motion's stills.
+  bool get _startsOnVideo =>
+      ref.read(clipManagerProvider).firstClipOrNull?.video != null;
+
   @override
   Widget build(BuildContext context) {
     // Read here, not in the cubit's create, which may not depend on the
@@ -1706,6 +1711,15 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           create: (_) => VideoEditorMainBloc(
             startWithQuickTools: true,
             viewRepository: ref.read(editorViewRepositoryProvider),
+          ),
+        ),
+        BlocProvider(
+          // Extracted from the first build on where the clips are there
+          // already, so the frame is usually in before the preview opens. A
+          // draft's clips only load later.
+          lazy: widget.draftId != null || !_startsOnVideo,
+          create: (_) => LoopStartFrameCubit(
+            clip: ref.read(clipManagerProvider).clips.first,
           ),
         ),
         BlocProvider.value(value: _stickerBloc),

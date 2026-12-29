@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:divine_camera/divine_camera.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -177,7 +175,10 @@ class _LoopStartFrameImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Uint8List? frame = context.watch<LoopStartFrameCubit>().state;
+    final frame = switch (context.watch<LoopStartFrameCubit>().state) {
+      LoopStartFrameExtracted(:final bytes) => bytes,
+      LoopStartFrameExtracting() || LoopStartFrameUnavailable() => null,
+    };
     return AnimatedSwitcher(
       duration: _ghostFadeDuration,
       child: frame == null
