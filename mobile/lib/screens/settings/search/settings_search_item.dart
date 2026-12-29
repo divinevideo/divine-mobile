@@ -62,6 +62,7 @@ enum SettingsSearchItem {
   appearanceSettingsSystem(SettingsSearchRequirement.always),
   appearanceSettingsLight(SettingsSearchRequirement.always),
   appearanceSettingsDark(SettingsSearchRequirement.always),
+  appearanceSettingsTextSize(SettingsSearchRequirement.always),
   settingsStorageTitle(SettingsSearchRequirement.always),
   settingsExperimentalFeatures(SettingsSearchRequirement.always),
   settingsDeveloperOptions(SettingsSearchRequirement.developer),
@@ -170,6 +171,7 @@ enum SettingsSearchItem {
     appearanceSettingsSystem => l10n.appearanceSettingsSystem,
     appearanceSettingsLight => l10n.appearanceSettingsLight,
     appearanceSettingsDark => l10n.appearanceSettingsDark,
+    appearanceSettingsTextSize => l10n.appearanceSettingsTextSize,
     settingsStorageTitle => l10n.settingsStorageTitle,
     settingsExperimentalFeatures => l10n.settingsExperimentalFeatures,
     settingsDeveloperOptions => l10n.settingsDeveloperOptions,
@@ -273,6 +275,8 @@ enum SettingsSearchItem {
     appearanceSettingsLight =>
       '${l10n.settingsAppPreferencesTitle} · ${l10n.appearanceSettingsTitle}',
     appearanceSettingsDark =>
+      '${l10n.settingsAppPreferencesTitle} · ${l10n.appearanceSettingsTitle}',
+    appearanceSettingsTextSize =>
       '${l10n.settingsAppPreferencesTitle} · ${l10n.appearanceSettingsTitle}',
     settingsStorageTitle => l10n.settingsAppPreferencesTitle,
     settingsExperimentalFeatures => l10n.settingsAppPreferencesTitle,
@@ -411,6 +415,9 @@ enum SettingsSearchItem {
     appearanceSettingsDark => AppearanceSettingsRouteData(
       setting: name,
     ).location,
+    appearanceSettingsTextSize => AppearanceSettingsRouteData(
+      setting: name,
+    ).location,
     settingsStorageTitle => const StorageManagementRouteData().location,
     settingsExperimentalFeatures => const FeatureFlagRouteData().location,
     settingsDeveloperOptions => const DeveloperOptionsRouteData().location,
@@ -515,6 +522,7 @@ enum SettingsSearchItem {
       settingsStorageAutoCacheTitle => l10n.settingsStorageMaxVideoCacheLabel,
       appearanceSettingsTitle =>
         '${l10n.settingsSearchAppearanceKeywords} ${l10n.appearanceSettingsSystem} ${l10n.appearanceSettingsLight} ${l10n.appearanceSettingsDark}',
+      appearanceSettingsTextSize => l10n.settingsSearchTextSizeKeywords,
       remixSettingAllowTitle => l10n.remixSettingAllowSubtitle,
       notificationSettingsDelivery =>
         '${l10n.notificationSettingsDeliveryInstant} ${l10n.notificationSettingsDeliverySummarized}',

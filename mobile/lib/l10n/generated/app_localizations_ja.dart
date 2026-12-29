@@ -436,6 +436,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appearanceSettingsDark => 'ダーク';
 
   @override
+  String get appearanceSettingsTextSize => '文字サイズ';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle => 'デバイスで設定した文字サイズに合わせます';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => '小';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => '中';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => '大';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => '特大';
+
+  @override
   String get generalSettingsClosedCaptions => '字幕';
 
   @override
@@ -19037,6 +19055,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSearchNoResults => '設定が見つかりません。別の言葉を試してください。';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'フォントサイズ テキストサイズ 拡大 縮小 大きい文字 小さい文字 ズーム アクセシビリティ';
 
   @override
   String get settingsSearchAppearanceKeywords => 'テーマ ダークモード ライトモード 色';

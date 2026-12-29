@@ -478,6 +478,25 @@ class AppLocalizationsMs extends AppLocalizations {
   String get appearanceSettingsDark => 'Gelap';
 
   @override
+  String get appearanceSettingsTextSize => 'Saiz teks';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Mengikut saiz teks yang ditetapkan pada peranti anda';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Kecil';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Sederhana';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Besar';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Sangat besar';
+
+  @override
   String get generalSettingsClosedCaptions => 'Sarikata Tertutup';
 
   @override
@@ -19913,6 +19932,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Tiada tetapan ditemui. Cuba perkataan lain.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'saiz fon huruf zum besarkan kecilkan lebih besar lebih kecil kebolehcapaian';
 
   @override
   String get settingsSearchAppearanceKeywords =>

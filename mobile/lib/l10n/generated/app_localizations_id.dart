@@ -449,6 +449,25 @@ class AppLocalizationsId extends AppLocalizations {
   String get appearanceSettingsDark => 'Gelap';
 
   @override
+  String get appearanceSettingsTextSize => 'Ukuran teks';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Mengikuti ukuran teks di perangkat kamu';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Kecil';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Sedang';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Besar';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Sangat besar';
+
+  @override
   String get generalSettingsClosedCaptions => 'Teks Tertutup';
 
   @override
@@ -19803,6 +19822,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Pengaturan tidak ditemukan. Coba kata lain.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'ukuran font huruf zoom perbesar perkecil lebih besar lebih kecil aksesibilitas';
 
   @override
   String get settingsSearchAppearanceKeywords =>

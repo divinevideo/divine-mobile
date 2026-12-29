@@ -520,6 +520,25 @@ class AppLocalizationsPl extends AppLocalizations {
   String get appearanceSettingsDark => 'Ciemny';
 
   @override
+  String get appearanceSettingsTextSize => 'Rozmiar tekstu';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Taki sam jak rozmiar tekstu ustawiony na urządzeniu';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Mały';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Średni';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Duży';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Bardzo duży';
+
+  @override
   String get generalSettingsClosedCaptions => 'Napisy';
 
   @override
@@ -20319,6 +20338,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Nie znaleziono ustawień. Spróbuj innego słowa.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'rozmiar czcionki powiększenie zoom większe mniejsze litery dostępność';
 
   @override
   String get settingsSearchAppearanceKeywords =>

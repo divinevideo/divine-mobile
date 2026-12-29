@@ -9,7 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/locale/locale_cubit.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
+import 'package:openvine/features/appearance/bloc/text_size_cubit.dart';
 import 'package:openvine/features/appearance/repositories/appearance_repository.dart';
+import 'package:openvine/features/appearance/repositories/text_size_repository.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
@@ -164,14 +166,19 @@ void main() {
     ) async {
       final cubit = AppearanceCubit(AppearanceRepository(preferences));
       addTearDown(cubit.close);
+      final textSizeCubit = TextSizeCubit(TextSizeRepository(preferences));
+      addTearDown(textSizeCubit.close);
 
       await tester.pumpWidget(
         MaterialApp(
           theme: VineTheme.lightTheme,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: BlocProvider.value(
-            value: cubit,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: cubit),
+              BlocProvider.value(value: textSizeCubit),
+            ],
             child: const AppearanceSettingsScreen(),
           ),
         ),
@@ -366,13 +373,18 @@ void main() {
       // assertions above would pass for the wrong reason.
       final cubit = AppearanceCubit(AppearanceRepository(preferences));
       addTearDown(cubit.close);
+      final textSizeCubit = TextSizeCubit(TextSizeRepository(preferences));
+      addTearDown(textSizeCubit.close);
 
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: BlocProvider.value(
-            value: cubit,
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: cubit),
+              BlocProvider.value(value: textSizeCubit),
+            ],
             child: const AppearanceSettingsScreen(),
           ),
         ),

@@ -510,6 +510,25 @@ class AppLocalizationsUr extends AppLocalizations {
   String get appearanceSettingsDark => 'ڈارک';
 
   @override
+  String get appearanceSettingsTextSize => 'متن کا سائز';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'آپ کی ڈیوائس پر سیٹ متن کے سائز کے مطابق';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'چھوٹا';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'درمیانہ';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'بڑا';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'بہت بڑا';
+
+  @override
   String get generalSettingsClosedCaptions => 'کلوزڈ کیپشنز';
 
   @override
@@ -19937,6 +19956,10 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'کوئی ترتیب نہیں ملی۔ کوئی اور لفظ آزمائیں۔';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'فونٹ سائز زوم بڑے حروف چھوٹے حروف بڑا کریں چھوٹا کریں رسائی';
 
   @override
   String get settingsSearchAppearanceKeywords => 'تھیم تاریک موڈ روشن موڈ رنگ';

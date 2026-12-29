@@ -520,6 +520,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appearanceSettingsDark => 'Sombre';
 
   @override
+  String get appearanceSettingsTextSize => 'Taille du texte';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Suit la taille du texte réglée sur ton appareil';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Petite';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Moyenne';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Grande';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Très grande';
+
+  @override
   String get generalSettingsClosedCaptions => 'Sous-titres';
 
   @override
@@ -20238,6 +20257,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Aucun paramètre trouvé. Essaie un autre mot.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'taille de police zoom agrandir réduire lettres plus grandes plus petites accessibilité';
 
   @override
   String get settingsSearchAppearanceKeywords =>

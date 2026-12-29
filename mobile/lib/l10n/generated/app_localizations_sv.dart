@@ -498,6 +498,25 @@ class AppLocalizationsSv extends AppLocalizations {
   String get appearanceSettingsDark => 'Mörkt';
 
   @override
+  String get appearanceSettingsTextSize => 'Textstorlek';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Följer textstorleken på din enhet';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Liten';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Mellan';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Stor';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Extra stor';
+
+  @override
   String get generalSettingsClosedCaptions => 'Undertexter';
 
   @override
@@ -19965,6 +19984,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Inga inställningar hittades. Prova ett annat ord.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'teckenstorlek typsnitt zooma förstora förminska större mindre bokstäver tillgänglighet';
 
   @override
   String get settingsSearchAppearanceKeywords =>

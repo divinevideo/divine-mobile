@@ -63,7 +63,7 @@ enum RouteType {
   accountStatus, // Account enforcement status (s-t-s#200)
   minorAccountReview, // Restricted account review and its diagnostic context
   appLanguage, // App language picker (UI locale override)
-  appearanceSettings, // Appearance picker (system/light/dark)
+  appearanceSettings, // Appearance settings (theme and text size)
   supportCenter, // Support center (bug reports, logs, FAQ, legal links)
   legal, // Legal screen (ToS, Privacy, Safety, DMCA, Licenses)
   nostrSettings, // Nostr settings (relays, media servers, keys, account)

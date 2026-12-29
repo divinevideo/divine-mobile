@@ -530,6 +530,25 @@ class AppLocalizationsRo extends AppLocalizations {
   String get appearanceSettingsDark => 'Întunecat';
 
   @override
+  String get appearanceSettingsTextSize => 'Mărimea textului';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Urmează mărimea textului setată pe dispozitivul tău';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Mică';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Medie';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Mare';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Foarte mare';
+
+  @override
   String get generalSettingsClosedCaptions => 'Subtitrări';
 
   @override
@@ -20297,6 +20316,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Nu am găsit setări. Încearcă alt cuvânt.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'dimensiune font zoom mărire micșorare litere mai mari mai mici accesibilitate';
 
   @override
   String get settingsSearchAppearanceKeywords =>
