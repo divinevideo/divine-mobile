@@ -416,8 +416,11 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// rendered/exported layers can never drift apart. Callable from either the
   /// timeline (by cue id) or the canvas (by the removed layer's cue id).
   ///
+  /// With [skipUpdateHistory] the current entry is changed in place instead;
+  /// see [removeDroppedLayer].
+  ///
   /// No-op when there is no caption track or nothing matches [cueId].
-  void removeCaptionCue(String cueId) {
+  void removeCaptionCue(String cueId, {bool skipUpdateHistory = false}) {
     final track = stateManager.captionTrack;
     if (track == null) return;
 
@@ -433,16 +436,33 @@ extension VideoEditorExtensions on ProImageEditorState {
     final removedLayer = remainingLayers.length != activeLayers.length;
     if (!removedCue && !removedLayer) return;
 
-    addHistory(
-      layers: remainingLayers,
-      meta: {
-        ...stateManager.activeMeta,
-        VideoEditorConstants.captionsStateHistoryKey: track
-            .copyWith(cues: remainingCues)
-            .toJson(),
-      },
-    );
+    final updated = track.copyWith(cues: remainingCues).toJson();
+    if (skipUpdateHistory) {
+      stateManager.activeMeta[VideoEditorConstants.captionsStateHistoryKey] =
+          updated;
+      activeLayers.removeWhere((layer) => captionCueIdOf(layer) == cueId);
+    } else {
+      addHistory(
+        layers: remainingLayers,
+        meta: {
+          ...stateManager.activeMeta,
+          VideoEditorConstants.captionsStateHistoryKey: updated,
+        },
+      );
+    }
     setState(() {});
+  }
+
+  /// Takes [layer], dropped on the trash, off the video within the history
+  /// entry its drag added, so a single undo puts it back where it was. A
+  /// burned-in caption takes its cue along; see [removeCaptionCue].
+  void removeDroppedLayer(Layer layer) {
+    final captionCueId = captionCueIdOf(layer);
+    if (captionCueId == null) {
+      activeLayers.remove(layer);
+    } else {
+      removeCaptionCue(captionCueId, skipUpdateHistory: true);
+    }
   }
 
   /// Updates one caption cue's timing.
