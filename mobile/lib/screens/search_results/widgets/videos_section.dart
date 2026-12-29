@@ -218,6 +218,9 @@ class SearchVideoTile extends StatelessWidget {
   /// for results that are all by one author.
   final Widget? caption;
 
+  /// Room the author's name or [caption] takes at the bottom.
+  static const double _captionHeight = 24;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -231,6 +234,7 @@ class SearchVideoTile extends StatelessWidget {
             children: [
               VideoGridPreview(
                 video: video,
+                bottomInset: _captionHeight,
                 child: VideoThumbnailWidget(video: video),
               ),
               Positioned(
