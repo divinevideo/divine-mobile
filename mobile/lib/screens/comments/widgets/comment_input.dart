@@ -214,10 +214,13 @@ class CommentInput extends StatelessWidget {
                       onRemove: onRemoveSticker,
                     ),
               footer: isEditing
-                  ? _EditIndicator(onCancel: onCancelEdit!)
+                  ? _CancelIndicator(
+                      label: l10n.commentsInputEditingLabel,
+                      onCancel: onCancelEdit!,
+                    )
                   : isReplying
-                  ? _ReplyIndicator(
-                      displayName: replyToDisplayName!,
+                  ? _CancelIndicator(
+                      label: '${l10n.commentReplyToPrefix} $replyToDisplayName',
                       onCancel: onCancelReply!,
                     )
                   : null,
@@ -306,10 +309,11 @@ class _PendingSticker extends StatelessWidget {
   }
 }
 
-/// Edit indicator showing the comment is being edited.
-class _EditIndicator extends StatelessWidget {
-  const _EditIndicator({required this.onCancel});
+/// The reply or edit status, tappable to cancel the current action.
+class _CancelIndicator extends StatelessWidget {
+  const _CancelIndicator({required this.label, required this.onCancel});
 
+  final String label;
   final VoidCallback onCancel;
 
   @override
@@ -330,62 +334,7 @@ class _EditIndicator extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  context.l10n.commentsInputEditingLabel,
-                  style: VineTheme.bodySmallFont(
-                    color: VineTheme.tabIndicatorGreen,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                width: _indicatorIconExtent,
-                height: _indicatorIconExtent,
-                alignment: Alignment.center,
-                child: Semantics(
-                  label: context.l10n.commonCancel,
-                  child: const DivineIcon(
-                    icon: DivineIconName.x,
-                    size: 16,
-                    color: VineTheme.tabIndicatorGreen,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Reply indicator showing who is being replied to.
-class _ReplyIndicator extends StatelessWidget {
-  const _ReplyIndicator({required this.displayName, required this.onCancel});
-
-  final String displayName;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onCancel,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(
-            start: 16,
-            end: 16,
-            bottom: _indicatorBottomPadding,
-          ),
-          child: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  '${context.l10n.commentReplyToPrefix} $displayName',
+                  label,
                   style: VineTheme.bodySmallFont(
                     color: VineTheme.tabIndicatorGreen,
                   ),
