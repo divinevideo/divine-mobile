@@ -2277,6 +2277,7 @@ void main() {
         'a settled editor miss cannot hide a new Kind 0 from Save',
         () async {
           stubRelayRead(() async => answered);
+          stubDisplayRead(null);
           final cached = await cacheAndReadBack(relayKind0());
           await repository.readProfileForEditing(pubkey: pubkey);
 

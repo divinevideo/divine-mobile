@@ -57,6 +57,12 @@ void main() {
       apiStarted = true;
       return apiResults.future;
     });
+    // Only a vanished account is looked up on its own, to see if it is back.
+    when(() => api.getUserProfile(any())).thenAnswer(
+      (invocation) async => UserProfileVanished(
+        pubkey: invocation.positionalArguments.single as String,
+      ),
+    );
     when(() => api.getBulkProfiles(any())).thenAnswer(
       (_) async => const BulkProfilesResponse(profiles: {}),
     );
@@ -71,7 +77,9 @@ void main() {
       return relayResults.future;
     });
     when(() => profiles.getProfile(any())).thenAnswer((_) async => null);
+    when(() => profiles.deleteProfile(any())).thenAnswer((_) async => 0);
     when(vanished.getAllPubkeys).thenAnswer((_) => vanishedResults.future);
+    when(() => vanished.markVanished(any())).thenAnswer((_) async {});
     if (!delayVanished) vanishedResults.complete(vanishedPubkeys);
     repository = ProfileRepository(
       nostrClient: nostr,
