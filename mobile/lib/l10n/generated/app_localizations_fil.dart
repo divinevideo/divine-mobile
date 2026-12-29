@@ -480,6 +480,25 @@ class AppLocalizationsFil extends AppLocalizations {
   String get appearanceSettingsDark => 'Madilim';
 
   @override
+  String get appearanceSettingsTextSize => 'Laki ng text';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Sumusunod sa laki ng text na naka-set sa device mo';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Maliit';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Katamtaman';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Malaki';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Napakalaki';
+
+  @override
   String get generalSettingsClosedCaptions => 'Closed Captions';
 
   @override
@@ -20091,6 +20110,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Walang nahanap na setting. Subukan ang ibang salita.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'laki ng font zoom palakihin paliitin mas malaking letra accessibility';
 
   @override
   String get settingsSearchAppearanceKeywords =>

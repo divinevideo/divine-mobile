@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/features/appearance/models/text_size.dart';
 import 'package:openvine/services/bug_report_service.dart';
 import 'package:openvine/services/storage_management_service.dart';
 import 'package:openvine/utils/app_uptime.dart';
@@ -389,6 +390,16 @@ void main() {
       expect(diagnostics, contains('Network: wifi'));
       expect(diagnostics, contains('Text Scale: '));
       expect(diagnostics, contains('Memory Tier: '));
+    });
+
+    test('reports the text size chosen in Settings, and only then', () async {
+      final device = await BugReportService().buildEnvironmentDiagnostics();
+      expect(device, isNot(contains('App Text Scale: ')));
+
+      final chosen = await BugReportService(
+        textSizeLoader: () => TextSize.extraLarge,
+      ).buildEnvironmentDiagnostics();
+      expect(chosen, contains('App Text Scale: 1.50'));
     });
 
     test('reports app uptime once marked and omits it before', () async {

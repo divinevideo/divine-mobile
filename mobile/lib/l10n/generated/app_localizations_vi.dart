@@ -479,6 +479,25 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appearanceSettingsDark => 'Tối';
 
   @override
+  String get appearanceSettingsTextSize => 'Cỡ chữ';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Theo cỡ chữ đã đặt trên thiết bị của bạn';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Nhỏ';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Vừa';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Lớn';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Rất lớn';
+
+  @override
   String get generalSettingsClosedCaptions => 'Phụ đề';
 
   @override
@@ -19839,6 +19858,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Không tìm thấy cài đặt. Thử từ khác nhé.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'kích thước phông chữ thu phóng phóng to thu nhỏ chữ to chữ nhỏ trợ năng';
 
   @override
   String get settingsSearchAppearanceKeywords =>

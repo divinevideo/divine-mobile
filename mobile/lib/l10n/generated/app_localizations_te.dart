@@ -516,6 +516,25 @@ class AppLocalizationsTe extends AppLocalizations {
   String get appearanceSettingsDark => 'చీకటి';
 
   @override
+  String get appearanceSettingsTextSize => 'వచన పరిమాణం';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'మీ పరికరంలో సెట్ చేసిన వచన పరిమాణాన్ని అనుసరిస్తుంది';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'చిన్నది';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'మధ్యస్థం';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'పెద్దది';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'చాలా పెద్దది';
+
+  @override
   String get generalSettingsClosedCaptions => 'సంవృత శీర్షికలు';
 
   @override
@@ -20322,6 +20341,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'సెట్టింగ్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'ఫాంట్ పరిమాణం జూమ్ పెద్ద అక్షరాలు చిన్న అక్షరాలు యాక్సెసిబిలిటీ';
 
   @override
   String get settingsSearchAppearanceKeywords =>

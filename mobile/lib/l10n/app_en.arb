@@ -456,6 +456,30 @@
   "appearanceSettingsSystem": "System default",
   "appearanceSettingsLight": "Light",
   "appearanceSettingsDark": "Dark",
+  "appearanceSettingsTextSize": "Text size",
+  "@appearanceSettingsTextSize": {
+    "description": "Heading on the Appearance settings screen above the choices for how large the app draws its text. Also the title of the matching result in Settings search."
+  },
+  "appearanceSettingsTextSizeSystemSubtitle": "Follows the text size set on your device",
+  "@appearanceSettingsTextSizeSystemSubtitle": {
+    "description": "Line under the \"System default\" choice for the text size: the app uses the text size set in the settings of the phone or computer."
+  },
+  "appearanceSettingsTextSizeSmall": "Small",
+  "@appearanceSettingsTextSizeSmall": {
+    "description": "A choice for the text size. Agrees with \"text size\"."
+  },
+  "appearanceSettingsTextSizeMedium": "Medium",
+  "@appearanceSettingsTextSizeMedium": {
+    "description": "A choice for the text size, the one the app is designed at. Agrees with \"text size\"."
+  },
+  "appearanceSettingsTextSizeLarge": "Large",
+  "@appearanceSettingsTextSizeLarge": {
+    "description": "A choice for the text size. Agrees with \"text size\"."
+  },
+  "appearanceSettingsTextSizeExtraLarge": "Extra large",
+  "@appearanceSettingsTextSizeExtraLarge": {
+    "description": "The largest choice for the text size. Agrees with \"text size\"."
+  },
   "generalSettingsClosedCaptions": "Closed Captions",
   "generalSettingsClosedCaptionsSubtitle": "Show captions when videos include them",
   "generalSettingsVideoShapeSquareOnly": "Square videos only",
@@ -18437,6 +18461,10 @@
   },
   "@settingsSearchNoResults": {
     "description": "Empty state when no available setting matches the query."
+  },
+  "settingsSearchTextSizeKeywords": "font size zoom bigger smaller larger letters accessibility readability",
+  "@settingsSearchTextSizeKeywords": {
+    "description": "Search-only synonyms for Text size. Translate likely words people type for font size, zoom and bigger or smaller letters; never display this list as a sentence."
   },
   "settingsSearchAppearanceKeywords": "theme dark mode light mode colors",
   "@settingsSearchAppearanceKeywords": {

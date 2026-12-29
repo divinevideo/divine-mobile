@@ -437,6 +437,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appearanceSettingsDark => '다크';
 
   @override
+  String get appearanceSettingsTextSize => '텍스트 크기';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle => '기기에 설정된 텍스트 크기를 따라요';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => '작게';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => '보통';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => '크게';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => '아주 크게';
+
+  @override
   String get generalSettingsClosedCaptions => '자막';
 
   @override
@@ -19043,6 +19061,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSearchNoResults => '설정을 찾을 수 없어요. 다른 단어로 검색해 보세요.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      '글꼴 크기 글자 크기 폰트 확대 축소 큰 글씨 작은 글씨 줌 접근성';
 
   @override
   String get settingsSearchAppearanceKeywords => '테마 다크 모드 라이트 모드 색상';

@@ -495,6 +495,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appearanceSettingsDark => 'داكن';
 
   @override
+  String get appearanceSettingsTextSize => 'حجم النص';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'يتبع حجم النص المضبوط على الجهاز';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'صغير';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'متوسط';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'كبير';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'كبير جدًا';
+
+  @override
   String get generalSettingsClosedCaptions => 'الترجمة المصاحبة';
 
   @override
@@ -20005,6 +20024,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsSearchNoResults => 'لم نعثر على إعدادات. جرّب كلمة أخرى.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'حجم الخط تكبير تصغير أحرف أكبر أصغر إمكانية الوصول';
 
   @override
   String get settingsSearchAppearanceKeywords =>

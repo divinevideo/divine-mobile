@@ -509,6 +509,25 @@ class AppLocalizationsAm extends AppLocalizations {
   String get appearanceSettingsDark => 'ጨለማ';
 
   @override
+  String get appearanceSettingsTextSize => 'የጽሑፍ መጠን';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'በመሣሪያዎ ላይ የተቀመጠውን የጽሑፍ መጠን ይከተላል';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'ትንሽ';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'መካከለኛ';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'ትልቅ';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'በጣም ትልቅ';
+
+  @override
   String get generalSettingsClosedCaptions => 'የተዘጉ መግለጫዎች';
 
   @override
@@ -19469,6 +19488,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsSearchNoResults => 'ምንም ቅንብሮች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'የፊደል መጠን ማጉላት ትልቅ ትንሽ ፊደላት ተደራሽነት';
 
   @override
   String get settingsSearchAppearanceKeywords => 'ገጽታ ጨለማ ሁነታ ብርሃን ሁነታ ቀለሞች';

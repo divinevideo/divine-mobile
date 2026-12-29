@@ -70,6 +70,22 @@ void main() {
       },
     );
 
+    test('Text size is found by the words people use for it', () {
+      final cubit = SettingsSearchCubit();
+      addTearDown(cubit.close);
+      const item = SettingsSearchItem.appearanceSettingsTextSize;
+      for (final (locale, queries) in [
+        (const Locale('en'), ['text size', 'font', 'zoom']),
+        (const Locale('de'), ['Schriftgröße', 'Zoom']),
+      ]) {
+        cubit.updateEntries([item.entry(lookupAppLocalizations(locale))]);
+        for (final query in queries) {
+          cubit.search(query);
+          expect(cubit.state.results.single.id, item.name, reason: query);
+        }
+      }
+    });
+
     test('search finds the typing indicators switch under Privacy', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
       final cubit = SettingsSearchCubit();
@@ -220,6 +236,9 @@ class _SettingsTitleVisitor extends RecursiveAstVisitor<void> {
           title == 'context.l10n.safetySettingsDivine') {
         continue;
       }
+      // The sizes are the choices of one setting, which search finds as a whole
+      // under its own title, Text size.
+      if (title.contains('l10n.appearanceSettingsTextSizeSmall')) continue;
       if (RegExp(r'\bl10n\s*\.').hasMatch(title)) missing.add(title);
     }
   }

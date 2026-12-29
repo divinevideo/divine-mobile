@@ -515,6 +515,25 @@ class AppLocalizationsBg extends AppLocalizations {
   String get appearanceSettingsDark => 'Тъмна';
 
   @override
+  String get appearanceSettingsTextSize => 'Размер на текста';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Следва размера на текста, зададен на устройството';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Малък';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Среден';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Голям';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Много голям';
+
+  @override
   String get generalSettingsClosedCaptions => 'Субтитри';
 
   @override
@@ -20083,6 +20102,10 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Няма намерени настройки. Пробвай друга дума.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'размер на шрифта мащаб увеличаване по-големи по-малки букви достъпност';
 
   @override
   String get settingsSearchAppearanceKeywords =>

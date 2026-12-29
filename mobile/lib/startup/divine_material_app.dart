@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/locale/locale_cubit.dart';
 import 'package:openvine/features/app_review/app_review_coordinator.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
+import 'package:openvine/features/appearance/widgets/app_text_scale.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/resolve_app_ui_locale.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
@@ -92,29 +93,33 @@ class DivineMaterialApp extends ConsumerWidget {
         //
         // PlatformReduceMotion sits outermost, so everything below reads
         // iOS's Reduce Motion through MediaQuery.disableAnimations (#11667).
+        // AppTextScale sits right inside it for the same reason: every route,
+        // sheet and gate below reads the chosen text size (#12711).
         builder: (context, child) => PlatformReduceMotion(
-          child: MacosMenuBar(
-            onOpenSupportCenter: () => runDetached(
-              ref.read(goRouterProvider).push<void>(RoutePaths.supportCenter),
-              'open support center from the menu bar',
-              logName: 'DivineMaterialApp',
-              category: LogCategory.ui,
-            ),
-            child: LayerRasterizerHost(
-              rasterizer: ref.read(layerRasterizerProvider),
-              child: RequiredUpdateGate(
-                child: DatabaseCorruptionGate(
-                  child: AppReviewCoordinator(
-                    child: AdaptiveLayoutScope(
-                      child: EyedropperSources(
-                        child: ShareDeliveryHost(
-                          child: EmailConfirmationNotice(
-                            child: BackOnEscape(
-                              // Innermost, so the desktop rail sits beside
-                              // the navigator alone and Escape still goes
-                              // back while the rail has focus.
-                              child: DesktopFrame(
-                                child: child ?? const SizedBox.shrink(),
+          child: AppTextScale(
+            child: MacosMenuBar(
+              onOpenSupportCenter: () => runDetached(
+                ref.read(goRouterProvider).push<void>(RoutePaths.supportCenter),
+                'open support center from the menu bar',
+                logName: 'DivineMaterialApp',
+                category: LogCategory.ui,
+              ),
+              child: LayerRasterizerHost(
+                rasterizer: ref.read(layerRasterizerProvider),
+                child: RequiredUpdateGate(
+                  child: DatabaseCorruptionGate(
+                    child: AppReviewCoordinator(
+                      child: AdaptiveLayoutScope(
+                        child: EyedropperSources(
+                          child: ShareDeliveryHost(
+                            child: EmailConfirmationNotice(
+                              child: BackOnEscape(
+                                // Innermost, so the desktop rail sits beside
+                                // the navigator alone and Escape still goes
+                                // back while the rail has focus.
+                                child: DesktopFrame(
+                                  child: child ?? const SizedBox.shrink(),
+                                ),
                               ),
                             ),
                           ),

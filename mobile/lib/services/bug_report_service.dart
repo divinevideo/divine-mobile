@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:models/models.dart' show BugReportData;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/config/bug_report_config.dart';
+import 'package:openvine/features/appearance/models/text_size.dart';
 import 'package:openvine/l10n/generated/app_localizations.dart';
 import 'package:openvine/l10n/resolve_app_ui_locale.dart';
 import 'package:openvine/services/media_cache_budget_telemetry.dart';
@@ -75,6 +76,7 @@ class BugReportService {
     ui.Locale Function()? resolvedUiLocaleLoader,
     List<ui.Locale> Function()? deviceLocalesLoader,
     bool Function()? hasLocaleOverrideLoader,
+    TextSize Function()? textSizeLoader,
     Future<BugReportData> Function(BugReportData)? sanitizeOffMain,
   }) : _errorTracker = errorTracker ?? ErrorAnalyticsTracker(),
        _storageManagementService = storageManagementService,
@@ -93,6 +95,7 @@ class BugReportService {
            deviceLocalesLoader ??
            (() => ui.PlatformDispatcher.instance.locales),
        _hasLocaleOverrideLoader = hasLocaleOverrideLoader ?? (() => false),
+       _textSizeLoader = textSizeLoader ?? (() => TextSize.system),
        // Runs the sanitizer in a background isolate; injectable so tests can
        // force the isolate-spawn-failure fallback. #7080.
        _sanitizeOffMain =
@@ -116,6 +119,7 @@ class BugReportService {
   final ui.Locale Function() _resolvedUiLocaleLoader;
   final List<ui.Locale> Function() _deviceLocalesLoader;
   final bool Function() _hasLocaleOverrideLoader;
+  final TextSize Function() _textSizeLoader;
   final Future<BugReportData> Function(BugReportData) _sanitizeOffMain;
 
   /// Language codes the app ships a translation for. A device language outside
@@ -427,8 +431,8 @@ class BugReportService {
   Future<void> clearCapturedLogs() => LogCaptureService().clearAllLogs();
 
   /// Environment diagnostics for the export header: network connectivity,
-  /// text scale, active accessibility features, app uptime, device memory
-  /// tier, and cache usage.
+  /// device and in-app text scale, active accessibility features, app uptime,
+  /// device memory tier, and cache usage.
   ///
   /// Every probe is best-effort — a failing or unavailable source omits its
   /// line instead of failing the export. Returns an empty string on web.
@@ -446,6 +450,11 @@ class BugReportService {
     buffer.writeln(
       'Text Scale: ${dispatcher.textScaleFactor.toStringAsFixed(2)}',
     );
+    // A size chosen in Settings replaces the device's scale above.
+    final appTextScale = _textSizeLoader().scaleFactor;
+    if (appTextScale != null) {
+      buffer.writeln('App Text Scale: ${appTextScale.toStringAsFixed(2)}');
+    }
     final accessibility = _activeAccessibilityFeatures(
       dispatcher.accessibilityFeatures,
     );

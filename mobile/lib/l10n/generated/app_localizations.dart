@@ -898,6 +898,42 @@ abstract class AppLocalizations {
   /// **'Dark'**
   String get appearanceSettingsDark;
 
+  /// Heading on the Appearance settings screen above the choices for how large the app draws its text. Also the title of the matching result in Settings search.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get appearanceSettingsTextSize;
+
+  /// Line under the "System default" choice for the text size: the app uses the text size set in the settings of the phone or computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows the text size set on your device'**
+  String get appearanceSettingsTextSizeSystemSubtitle;
+
+  /// A choice for the text size. Agrees with "text size".
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get appearanceSettingsTextSizeSmall;
+
+  /// A choice for the text size, the one the app is designed at. Agrees with "text size".
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get appearanceSettingsTextSizeMedium;
+
+  /// A choice for the text size. Agrees with "text size".
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get appearanceSettingsTextSizeLarge;
+
+  /// The largest choice for the text size. Agrees with "text size".
+  ///
+  /// In en, this message translates to:
+  /// **'Extra large'**
+  String get appearanceSettingsTextSizeExtraLarge;
+
   /// No description provided for @generalSettingsClosedCaptions.
   ///
   /// In en, this message translates to:
@@ -33457,6 +33493,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No settings found. Try another word.'**
   String get settingsSearchNoResults;
+
+  /// Search-only synonyms for Text size. Translate likely words people type for font size, zoom and bigger or smaller letters; never display this list as a sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'font size zoom bigger smaller larger letters accessibility readability'**
+  String get settingsSearchTextSizeKeywords;
 
   /// Search-only synonyms for Appearance. Translate likely words people type for themes and dark/light modes; never display this list as a sentence.
   ///

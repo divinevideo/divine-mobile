@@ -448,6 +448,25 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appearanceSettingsDark => 'Koyu';
 
   @override
+  String get appearanceSettingsTextSize => 'Metin boyutu';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle =>
+      'Cihazında ayarlı metin boyutunu izler';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => 'Küçük';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => 'Orta';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => 'Büyük';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => 'Çok büyük';
+
+  @override
   String get generalSettingsClosedCaptions => 'Altyazılar';
 
   @override
@@ -19825,6 +19844,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get settingsSearchNoResults =>
       'Ayar bulunamadı. Başka bir kelime dene.';
+
+  @override
+  String get settingsSearchTextSizeKeywords =>
+      'yazı tipi boyutu yazı büyüklüğü yakınlaştırma büyütme küçültme daha büyük harfler erişilebilirlik';
 
   @override
   String get settingsSearchAppearanceKeywords =>

@@ -13,7 +13,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/blocs/locale/locale_cubit.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
+import 'package:openvine/features/appearance/bloc/text_size_cubit.dart';
 import 'package:openvine/features/appearance/models/appearance_mode.dart';
+import 'package:openvine/features/appearance/models/text_size.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -31,6 +33,14 @@ class _MockLocaleCubit extends MockCubit<LocaleState> implements LocaleCubit {}
 
 class _MockAppearanceCubit extends MockCubit<AppearanceMode>
     implements AppearanceCubit {}
+
+class _MockTextSizeCubit extends MockCubit<TextSize> implements TextSizeCubit {}
+
+TextSizeCubit _textSize([TextSize size = TextSize.system]) {
+  final cubit = _MockTextSizeCubit();
+  when(() => cubit.state).thenReturn(size);
+  return cubit;
+}
 
 class _MockRequiredUpdateBloc
     extends MockBloc<RequiredUpdateEvent, RequiredUpdateState>
@@ -139,6 +149,7 @@ void main() {
           providers: [
             BlocProvider<LocaleCubit>.value(value: localeCubit),
             BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+            BlocProvider<TextSizeCubit>.value(value: _textSize()),
             BlocProvider<RequiredUpdateBloc>(
               create: (_) => _noRequiredUpdate(),
             ),
@@ -209,6 +220,7 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<TextSizeCubit>.value(value: _textSize()),
               BlocProvider<RequiredUpdateBloc>(
                 create: (_) => _noRequiredUpdate(),
               ),
@@ -223,6 +235,49 @@ void main() {
         tester.getRect(find.byKey(pageKey)),
         equals(const Rect.fromLTRB(0, 0, 867, 669)),
       );
+    });
+
+    testWidgets('draws every route at the text size chosen in Settings', (
+      tester,
+    ) async {
+      final router = _shellRouter(withRetiredRoute: false);
+      addTearDown(router.dispose);
+      final localeCubit = _MockLocaleCubit();
+      when(() => localeCubit.state).thenReturn(const LocaleState());
+      final appearanceCubit = _MockAppearanceCubit();
+      when(() => appearanceCubit.state).thenReturn(AppearanceMode.dark);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            goRouterProvider.overrideWithValue(router),
+            _desktopLayoutOff,
+            crashReportingServiceProvider.overrideWithValue(
+              _RecordingCrashReportingService(),
+            ),
+            currentAuthStateProvider.overrideWithValue(
+              AuthState.unauthenticated,
+            ),
+          ],
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<LocaleCubit>.value(value: localeCubit),
+              BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<TextSizeCubit>.value(
+                value: _textSize(TextSize.extraLarge),
+              ),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
+            ],
+            child: const DivineMaterialApp(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scaler = MediaQuery.textScalerOf(tester.element(find.text('home')));
+      expect(scaler.scale(10), TextSize.extraLarge.scaleFactor! * 10);
     });
 
     testWidgets('frames every route for the desktop layout', (tester) async {
@@ -257,6 +312,7 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<TextSizeCubit>.value(value: _textSize()),
               BlocProvider<RequiredUpdateBloc>(
                 create: (_) => _noRequiredUpdate(),
               ),
@@ -310,6 +366,7 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<TextSizeCubit>.value(value: _textSize()),
               BlocProvider<RequiredUpdateBloc>(
                 create: (_) => _noRequiredUpdate(),
               ),
@@ -372,6 +429,7 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<TextSizeCubit>.value(value: _textSize()),
               BlocProvider<RequiredUpdateBloc>(
                 create: (_) => _noRequiredUpdate(),
               ),

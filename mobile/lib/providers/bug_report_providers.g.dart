@@ -57,4 +57,4 @@ final class BugReportServiceProvider
   }
 }
 
-String _$bugReportServiceHash() => r'2dcf9498c309f0ed4161369bc911e703e4780499';
+String _$bugReportServiceHash() => r'c75e3aad7e8c23a6c0b8feaca9c9a97bb7dfaa27';

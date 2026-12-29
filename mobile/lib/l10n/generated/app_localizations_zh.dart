@@ -466,6 +466,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceSettingsDark => '深色';
 
   @override
+  String get appearanceSettingsTextSize => '文字大小';
+
+  @override
+  String get appearanceSettingsTextSizeSystemSubtitle => '跟随设备上设置的文字大小';
+
+  @override
+  String get appearanceSettingsTextSizeSmall => '小';
+
+  @override
+  String get appearanceSettingsTextSizeMedium => '中';
+
+  @override
+  String get appearanceSettingsTextSizeLarge => '大';
+
+  @override
+  String get appearanceSettingsTextSizeExtraLarge => '特大';
+
+  @override
   String get generalSettingsClosedCaptions => '隐藏字幕';
 
   @override
@@ -18783,6 +18801,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSearchNoResults => '未找到设置。试试其他词语。';
+
+  @override
+  String get settingsSearchTextSizeKeywords => '字体大小 字号 缩放 放大 缩小 大字 小字 无障碍';
 
   @override
   String get settingsSearchAppearanceKeywords => '主题 深色模式 浅色模式 颜色';
