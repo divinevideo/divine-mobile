@@ -404,6 +404,9 @@ class _ClassicVideoItem extends StatelessWidget {
   final List<VideoEvent> videos;
   final VideoGridTapCallback onVideoTap;
 
+  /// Room the author's name takes at the bottom.
+  static const double _authorHeight = 24;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -422,6 +425,7 @@ class _ClassicVideoItem extends StatelessWidget {
             children: [
               VideoGridPreview(
                 video: video,
+                bottomInset: _authorHeight,
                 child: VideoThumbnailWidget(video: video),
               ),
               Positioned(

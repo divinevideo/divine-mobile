@@ -572,6 +572,12 @@ class _VideoItem extends StatelessWidget {
   /// the first row when [ComposableVideoGrid.topOuterRadius] is set.
   final BorderRadiusGeometry borderRadius;
 
+  /// Room the selection circle or episode number takes at the top.
+  static const double _badgeHeight = 34;
+
+  /// Room the author's name and the title take at the bottom.
+  static const double _infoHeight = 44;
+
   @override
   Widget build(BuildContext context) {
     return OwnerVideoActionsTile(
@@ -597,6 +603,10 @@ class _VideoItem extends StatelessWidget {
           children: [
             VideoGridPreview(
               video: video,
+              topInset: isSelected != null || episodeNumber != null
+                  ? _badgeHeight
+                  : 0,
+              bottomInset: _infoHeight,
               captureThumbnail: !(isSelected ?? false),
               child: (isSelected ?? false)
                   ? ColoredBox(
