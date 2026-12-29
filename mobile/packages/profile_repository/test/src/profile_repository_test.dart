@@ -15,7 +15,18 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-class MockNostrClient extends Mock implements NostrClient {}
+class MockNostrClient extends Mock implements NostrClient {
+  MockNostrClient() {
+    // A relay search finds nobody unless a test stubs a result.
+    when(
+      () => queryUsers(
+        any(),
+        limit: any(named: 'limit'),
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer((_) async => []);
+  }
+}
 
 class MockEvent extends Mock implements Event {
   @override
@@ -26,7 +37,12 @@ class MockEvent extends Mock implements Event {
   List<List<String>> get tags => const [];
 }
 
-class MockUserProfilesDao extends Mock implements UserProfilesDao {}
+class MockUserProfilesDao extends Mock implements UserProfilesDao {
+  MockUserProfilesDao() {
+    // The cache is empty unless a test stubs profiles.
+    when(getAllProfiles).thenAnswer((_) async => []);
+  }
+}
 
 Future<Map<String, UserProfile>> _batchUpsertResult(
   Invocation invocation,

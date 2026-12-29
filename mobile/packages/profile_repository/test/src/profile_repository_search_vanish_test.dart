@@ -9,7 +9,7 @@ import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Event;
+import 'package:nostr_sdk/nostr_sdk.dart' show Event, EventKind;
 import 'package:profile_repository/profile_repository.dart';
 
 class _NostrClient extends Mock implements NostrClient {}
@@ -17,6 +17,9 @@ class _NostrClient extends Mock implements NostrClient {}
 class _ApiClient extends Mock implements FunnelcakeApiClient {}
 
 class _Event extends Mock implements Event {
+  @override
+  int get kind => EventKind.metadata;
+
   @override
   DateTime get createdAtDateTime => DateTime.utc(2026);
 
