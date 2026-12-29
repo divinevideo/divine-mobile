@@ -129,6 +129,17 @@ void main() {
 
         expect(draft.playedSelectedSound, _song);
       });
+
+      test('is the camera song again once a swap after Next is undone', () {
+        // Undone after a Next, whose edit replaced the song with another.
+        final draft = _draft(
+          editorStateHistory: const {'position': -1},
+          parametersMeta: _meta([_otherSong]),
+        );
+
+        expect(draft.timelineAudioTracks, isNull);
+        expect(draft.playedSelectedSound, _song);
+      });
     });
   });
 }

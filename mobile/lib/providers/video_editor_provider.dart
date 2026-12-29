@@ -2973,6 +2973,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// (`video_<eventId>`). Skips the video's own clip-anchored audio, which
   /// credits no other creator.
   AudioEvent? _attributionSoundFromEditorTracks() {
+    if (isEditorHistoryBackAtStart(state.editorStateHistory)) return null;
     final tracks =
         state.editorEditingParameters?.audioTracksFromMeta ?? const [];
     for (final track in tracks) {

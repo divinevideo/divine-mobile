@@ -6170,6 +6170,23 @@ void main() {
       expect(await renderedSongUrls(), [song.url]);
       expect(notifier.getActiveDraft().selectedSound, song);
     });
+
+    test('comes back when a swap after Next is undone before saving', () async {
+      storeHistory([
+        const [],
+        [otherSong],
+      ]);
+      tapNext([otherSong]);
+
+      storeHistory(const []);
+      expect(
+        notifier.getActiveDraft().selectedSound,
+        song,
+        reason:
+            'undoing back to the start must ignore stale Next parameters '
+            'from the undone swap',
+      );
+    });
   });
 
   group('updateEditorEditingParameters audio-only changes', () {

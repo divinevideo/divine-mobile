@@ -32,22 +32,25 @@ List<AudioEvent>? storedAudioTracks(Map<String, dynamic> meta) {
   }
 }
 
+/// Whether [editorStateHistory] is a non-empty export with every edit undone
+/// (back at the starting entry, which the editor omits on export).
+bool isEditorHistoryBackAtStart(Map<String, dynamic> editorStateHistory) =>
+    editorStateHistory.isNotEmpty &&
+    !editorHistoryHasEntries(editorStateHistory);
+
 /// The timeline sounds of the edit that [editMeta] belongs to, like
 /// [storedAudioTracks].
 ///
 /// Undoing every edit leaves an [editorStateHistory] without entries, and
 /// [editMeta] is then what the editor handed over on the last Next. That Next
-/// may have come after a deletion that is undone by now, so an empty list says
-/// nothing about the current edit.
+/// may have come after an edit (a deletion or a swap) that is undone by now,
+/// so its stored tracks say nothing about the current edit.
 List<AudioEvent>? editedAudioTracks({
   required Map<String, dynamic> editMeta,
   required Map<String, dynamic> editorStateHistory,
 }) {
-  final tracks = storedAudioTracks(editMeta);
-  final isBackAtStart =
-      editorStateHistory.isNotEmpty &&
-      !editorHistoryHasEntries(editorStateHistory);
-  return isBackAtStart && (tracks?.isEmpty ?? false) ? null : tracks;
+  if (isEditorHistoryBackAtStart(editorStateHistory)) return null;
+  return storedAudioTracks(editMeta);
 }
 
 /// [selectedSound], or `null` when the timeline [tracks] no longer play it.
