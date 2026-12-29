@@ -541,34 +541,40 @@ class _ReplyCard extends StatelessWidget {
       palette: palette,
       radius: 40,
       padding: const .symmetric(horizontal: 28, vertical: 24),
-      child: Row(
-        mainAxisSize: .min,
-        spacing: 20,
-        children: [
-          _ReplyPicture(data: data, palette: palette),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _maxReplyTextWidth),
-            child: Column(
-              mainAxisSize: .min,
-              crossAxisAlignment: .start,
-              spacing: 6,
-              children: [
-                StickerTextLine(
-                  text: data.name ?? '',
-                  style: palette.textStyle(fontSize: 40),
-                ),
-                if (text != null)
+      child: StickerSampleFade(
+        isSample: StickerSampleScope.isSample(
+          context,
+          (filledIn) => filledIn.name,
+        ),
+        child: Row(
+          mainAxisSize: .min,
+          spacing: 20,
+          children: [
+            _ReplyPicture(data: data, palette: palette),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxReplyTextWidth),
+              child: Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .start,
+                spacing: 6,
+                children: [
                   StickerTextLine(
-                    text: text,
-                    style: palette
-                        .textStyle(fontSize: 34)
-                        .copyWith(fontWeight: FontWeight.w400),
-                    maxLines: 3,
+                    text: data.name ?? '',
+                    style: palette.textStyle(fontSize: 40),
                   ),
-              ],
+                  if (text != null)
+                    StickerTextLine(
+                      text: text,
+                      style: palette
+                          .textStyle(fontSize: 34)
+                          .copyWith(fontWeight: FontWeight.w400),
+                      maxLines: 3,
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -75,9 +75,10 @@ class StickerResponses extends Equatable {
 /// The most avatars an interactive card shows.
 const int maxStickerAvatars = 3;
 
-/// Who joined or replied in the editor's previews of an Add yours or replies
-/// sticker, which show it as viewers will see it once people answer: as
-/// many as the card shows avatars, each a made-up person in another color.
+/// Who joined, replied or is in for the editor's previews of an Add yours,
+/// replies or RSVP sticker, which show it as viewers will see it once people
+/// answer: as many as the card shows avatars, each a made-up person in another
+/// color.
 const StickerResponses sampleStickerResponses = StickerResponses(
   count: maxStickerAvatars,
   latest: [

@@ -55,11 +55,14 @@ class SocialStickerPreview extends StatelessWidget {
     }
     return data.copyWith(
       name: _orSample(data.name, sample.name),
-      hashtag: _orSample(
-        data.hashtag,
-        // An Add yours suggests its hashtag from its prompt.
-        SocialStickerData.hashtagForPrompt(data.prompt ?? '') ?? sample.hashtag,
-      ),
+      hashtag: _orSample(data.hashtag, switch (data.prompt?.trim()) {
+        null || '' => sample.hashtag,
+        // An Add yours suggests its hashtag from its prompt. When that makes
+        // none, the one of the sample's prompt would not fit it either.
+        final prompt =>
+          SocialStickerData.hashtagForPrompt(prompt) ??
+              l10n.videoEditorSocialStickerHashtagSample,
+      }),
       playlistTitle: _orSample(data.playlistTitle, sample.playlistTitle),
       countdownTitle: _orSample(data.countdownTitle, sample.countdownTitle),
       pollQuestion: _orSample(data.pollQuestion, sample.pollQuestion),
@@ -120,7 +123,13 @@ class InfoStickerPreview extends StatelessWidget {
   ) => data.copyWith(
     dateTime: data.dateTime ?? sample.dateTime,
     placeName: data.placeName ?? sample.placeName,
-    dayNumber: data.dayNumber ?? sample.dayNumber,
+    dayNumber:
+        data.dayNumber ??
+        switch (data.dayTotal) {
+          // The sample's day would be past the last one.
+          final total? when total < (sample.dayNumber ?? 0) => total,
+          _ => sample.dayNumber,
+        },
     sunrise: data.sunrise ?? sample.sunrise,
     sunset: data.sunset ?? sample.sunset,
     weather: data.weather ?? sample.weather,

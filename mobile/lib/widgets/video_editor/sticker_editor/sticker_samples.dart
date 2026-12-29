@@ -125,8 +125,8 @@ Map<StickerSampleGroup, List<StickerSample>> stickerSamplesOf(
 /// What a sticker of [kind] shows before its creator fills it in: made-up
 /// content, which never goes on a video.
 ///
-/// `null` for a sound credit, a challenge and a reply, whose content comes
-/// from the video.
+/// `null` for a sound credit and a challenge, whose content comes from the
+/// video. So does a reply's, but it loses it once its author is blocked.
 SocialStickerData? socialStickerSampleOf(
   BuildContext context,
   SocialStickerKind kind,
@@ -136,9 +136,11 @@ SocialStickerData? socialStickerSampleOf(
   final localeName = Localizations.localeOf(context).toString();
   final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
   return switch (kind) {
-    SocialStickerKind.soundCredit ||
-    SocialStickerKind.challenge ||
-    SocialStickerKind.reply => null,
+    SocialStickerKind.soundCredit || SocialStickerKind.challenge => null,
+    SocialStickerKind.reply => SocialStickerData(
+      kind: kind,
+      name: l10n.socialStickerKindLabel(kind),
+    ),
     SocialStickerKind.poll => SocialStickerData(
       kind: kind,
       pollQuestion: l10n.videoEditorSocialStickerPollSampleQuestion,
@@ -166,9 +168,12 @@ SocialStickerData? socialStickerSampleOf(
     SocialStickerKind.addYours => SocialStickerData.interactive(
       kind,
       prompt: l10n.videoEditorSocialStickerAddYoursSample,
-      hashtag: SocialStickerData.hashtagForPrompt(
-        l10n.videoEditorSocialStickerAddYoursSample,
-      ),
+      // A prompt without Latin letters or digits makes no hashtag.
+      hashtag:
+          SocialStickerData.hashtagForPrompt(
+            l10n.videoEditorSocialStickerAddYoursSample,
+          ) ??
+          l10n.videoEditorSocialStickerHashtagSample,
     ),
     SocialStickerKind.replies => SocialStickerData.interactive(
       kind,

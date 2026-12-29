@@ -41,8 +41,13 @@ void main() {
   // A slider's emoji loads the sticker emoji font, which outlives the test.
   tearDown(resetStickerEmojiFontForTesting);
 
-  Future<void> pump(WidgetTester tester, Widget preview) => tester.pumpWidget(
+  Future<void> pump(
+    WidgetTester tester,
+    Widget preview, {
+    Locale? locale,
+  }) => tester.pumpWidget(
     testMaterialApp(
+      locale: locale,
       home: Center(
         child: SizedBox(
           width: 360,
@@ -68,7 +73,7 @@ void main() {
   group(SocialStickerPreview, () {
     group('renders', () {
       // A sound credit, a challenge and a reply start with what the video
-      // gives them.
+      // gives them; a reply can lose it, which has a test of its own.
       for (final kind in SocialStickerKind.values.toSet().difference({
         SocialStickerKind.soundCredit,
         SocialStickerKind.challenge,
@@ -154,6 +159,62 @@ void main() {
         expect(isSample(tester, '#showyourcat'), isTrue);
       });
 
+      testWidgets('a hashtag of its own for an Add yours whose prompt makes '
+          'none', (tester) async {
+        await pump(
+          tester,
+          const SocialStickerPreview(
+            data: SocialStickerData(
+              kind: SocialStickerKind.addYours,
+              prompt: '猫を見せて',
+              hashtag: '',
+            ),
+          ),
+        );
+
+        expect(isSample(tester, '猫を見せて'), isFalse);
+        expect(
+          isSample(tester, '#${l10n.videoEditorSocialStickerHashtagSample}'),
+          isTrue,
+        );
+      });
+
+      testWidgets('a hashtag for an empty Add yours in a language whose '
+          'sample prompt makes none', (tester) async {
+        const japanese = Locale('ja');
+        await pump(
+          tester,
+          const SocialStickerPreview(
+            data: SocialStickerData(kind: SocialStickerKind.addYours),
+          ),
+          locale: japanese,
+        );
+
+        final sample = lookupAppLocalizations(
+          japanese,
+        ).videoEditorSocialStickerHashtagSample;
+        expect(isSample(tester, '#$sample'), isTrue);
+      });
+
+      testWidgets('what a reply is called, lighter, once its author is '
+          'blocked', (tester) async {
+        await pump(
+          tester,
+          const SocialStickerPreview(
+            // What the sheet keeps of it then.
+            data: SocialStickerData(kind: SocialStickerKind.reply),
+          ),
+        );
+
+        final fades = tester.widgetList<StickerSampleFade>(
+          find.ancestor(
+            of: find.text(l10n.socialStickerKindLabel(SocialStickerKind.reply)),
+            matching: find.byType(StickerSampleFade),
+          ),
+        );
+        expect(fades.where((fade) => fade.isSample), hasLength(1));
+      });
+
       testWidgets('a crew of one beside a sample second person', (
         tester,
       ) async {
@@ -236,6 +297,29 @@ void main() {
           semantics.dispose();
         });
       }
+
+      testWidgets('no sample day past the last day of a counter', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          const InfoStickerPreview(
+            data: InfoStickerData(
+              kind: InfoStickerKind.dayCount,
+              localeName: 'en',
+              dayTotal: 7,
+            ),
+          ),
+        );
+
+        expect(
+          isSample(
+            tester,
+            l10n.videoEditorInfoStickerDayCountOfValue('7', '7'),
+          ),
+          isTrue,
+        );
+      });
 
       testWidgets('a value that is in as it will look', (tester) async {
         await pump(
