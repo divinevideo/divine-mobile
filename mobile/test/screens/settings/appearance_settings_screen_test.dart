@@ -8,6 +8,7 @@ import 'package:openvine/features/appearance/models/appearance_mode.dart';
 import 'package:openvine/features/appearance/models/text_size.dart';
 import 'package:openvine/features/appearance/repositories/appearance_repository.dart';
 import 'package:openvine/features/appearance/repositories/text_size_repository.dart';
+import 'package:openvine/features/appearance/widgets/app_text_scale.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/settings/appearance_settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,7 +43,7 @@ void main() {
           BlocProvider.value(value: cubit),
           BlocProvider.value(value: textSizeCubit),
         ],
-        child: const AppearanceSettingsScreen(),
+        child: const AppTextScale(child: AppearanceSettingsScreen()),
       ),
     );
 
@@ -94,11 +95,18 @@ void main() {
       tester.view.physicalSize = const Size(1200, 6000);
       addTearDown(tester.view.resetPhysicalSize);
       final l10n = lookupAppLocalizations(const Locale('en'));
+      await textSizeCubit.setSize(TextSize.medium);
       await tester.pumpWidget(subject(theme: VineTheme.theme));
 
       double scaleOf(Finder label) =>
           MediaQuery.textScalerOf(tester.element(label)).scale(10) / 10;
 
+      // The chosen size applies around the previews, so none of them passes
+      // just by inheriting it.
+      expect(
+        scaleOf(find.text(l10n.appearanceSettingsLight)),
+        moreOrLessEquals(1),
+      );
       // The device's own size, whatever is chosen in the app.
       expect(
         scaleOf(find.text(l10n.appearanceSettingsSystem).last),
