@@ -1,6 +1,8 @@
 // ABOUTME: Tests the player for a file only its owner may open.
 // ABOUTME: Covers the signed request and trying again after a refusal.
 
+import 'dart:async';
+
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,5 +132,61 @@ void main() {
       expect(calls.map((call) => call.method), contains('play'));
       expect(find.text(l10n.commonRetry), findsNothing);
     });
+
+    testWidgets(
+      'skips configuring the player if unmounted during initialization',
+      (tester) async {
+        final initCompleter = Completer<Map<String, Object?>>();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              globalChannel,
+              (call) => call.method == 'create'
+                  ? initCompleter.future
+                  : Future<Object?>.value(),
+            );
+        when(() => auth.canCreatePassiveHeaders).thenReturn(true);
+        when(
+          () => auth.createAuthHeaders(
+            sha256Hash: any(named: 'sha256Hash'),
+            serverUrl: any(named: 'serverUrl'),
+          ),
+        ).thenAnswer(
+          (_) async => const ViewerAuthAuthorized({'Authorization': 'Nostr x'}),
+        );
+        installMockDivineVideoPlayer(
+          onMethodCall: (call) async {
+            calls.add(call);
+            return null;
+          },
+          streamHandler: events,
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: OwnerMediaPlayer(
+              video: VideoEvent(
+                id: 'cd' * 32,
+                pubkey: testPubkeyFromSeed(1),
+                createdAt: 1798000000,
+                content: '',
+                timestamp: DateTime(2026, 12, 29),
+                videoUrl: 'https://media.example.com/$hash.mp4',
+              ),
+            ),
+            additionalOverrides: [
+              mediaViewerAuthServiceProvider.overrideWithValue(auth),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        initCompleter.complete({'textureId': 1});
+        await tester.pump();
+
+        expect(calls.map((call) => call.method), isNot(contains('setLooping')));
+        expect(calls.map((call) => call.method), isNot(contains('setClips')));
+      },
+    );
   });
 }

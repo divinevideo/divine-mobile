@@ -229,7 +229,7 @@ enum FeatureFlag {
   ),
   privateVideos(
     'Private Videos',
-    'Choose Only me for a video you already posted, and find it under Private '
+    'Choose Only me for a video you already posted, and find it with a lock '
         'on your profile. Off until the relay, the API and the media server '
         'can hide a posted video.',
     audience: FeatureFlagAudience.internal,

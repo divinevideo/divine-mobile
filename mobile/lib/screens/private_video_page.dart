@@ -88,7 +88,7 @@ class PrivateVideoView extends StatelessWidget {
         title: l10n.profilePrivateLabel,
         leadingIcon: SvgIconSource(DivineIconName.caretLeft.assetPath),
         leadingActionSemanticLabel: l10n.commonBack,
-        onLeadingPressed: context.pop,
+        onLeadingPressed: () => _leavePrivateVideoPage(context),
       ),
       body: SafeArea(
         child: BlocConsumer<PrivateVideoCubit, PrivateVideoState>(
@@ -133,7 +133,7 @@ class PrivateVideoView extends StatelessWidget {
       final snackBar = DivineSnackbarContainer.snackBar(
         l10n.privateVideoPublicAgain,
       );
-      context.pop();
+      _leavePrivateVideoPage(context);
       messenger.showSnackBar(snackBar);
     }
   }
@@ -345,7 +345,15 @@ class _Actions extends StatelessWidget {
     cubit: context.read<OwnerVideoActionsCubit>(),
     onDeleted: () async {
       onDeleted();
-      if (context.mounted) context.pop();
+      if (context.mounted) _leavePrivateVideoPage(context);
     },
   );
+}
+
+void _leavePrivateVideoPage(BuildContext context) {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go(RoutePaths.root);
+  }
 }

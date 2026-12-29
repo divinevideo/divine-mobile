@@ -12,6 +12,7 @@ import 'package:openvine/blocs/private_video/private_video_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/private_video_page.dart';
 
 import '../helpers/go_router.dart';
@@ -50,9 +51,12 @@ void main() {
       WidgetTester tester,
       PrivateVideoState initial, {
       List<PrivateVideoState> then = const [],
+      bool canPop = true,
     }) async {
       cubit = _MockPrivateVideoCubit();
       goRouter = MockGoRouter();
+      when(goRouter.canPop).thenReturn(canPop);
+      when(() => goRouter.go(any())).thenReturn(null);
       when(cubit.makePublic).thenAnswer((_) async {});
       when(cubit.load).thenAnswer((_) async {});
       whenListen(cubit, Stream.fromIterable(then), initialState: initial);
@@ -127,6 +131,28 @@ void main() {
       expect(find.text(l10n.privateVideoPublicAgain), findsOneWidget);
       verify(() => goRouter.pop<Object?>()).called(1);
     });
+
+    testWidgets(
+      'navigates to root when made public from a deep link with nothing to pop',
+      (tester) async {
+        await pumpWith(
+          tester,
+          PrivateVideoState(
+            status: PrivateVideoStatus.publishing,
+            entry: entry,
+          ),
+          then: [
+            PrivateVideoState(status: PrivateVideoStatus.public, entry: entry),
+          ],
+          canPop: false,
+        );
+        await tester.pump();
+
+        expect(find.text(l10n.privateVideoPublicAgain), findsOneWidget);
+        verifyNever(() => goRouter.pop<Object?>());
+        verify(() => goRouter.go(RoutePaths.root)).called(1);
+      },
+    );
 
     testWidgets('stays open when the video could not be made public', (
       tester,

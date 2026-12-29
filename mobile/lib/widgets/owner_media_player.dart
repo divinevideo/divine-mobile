@@ -114,7 +114,9 @@ class _OwnerMediaPlayerState extends ConsumerState<OwnerMediaPlayer>
     });
     try {
       await controller.initialize();
+      if (!mounted || _controller != controller) return;
       await controller.setLooping(looping: true);
+      if (!mounted || _controller != controller) return;
       await controller.setSource(
         VideoClip.network(
           url,
