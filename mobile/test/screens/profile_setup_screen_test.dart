@@ -1369,6 +1369,35 @@ void main() {
           expect(clears(), hasLength(1));
         });
 
+        testWidgets('keeps the handle when the newer copy has no real date', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(
+                eventId: 'rest-$freshEventId',
+                createdAt: cachedProfile().createdAt.add(
+                  const Duration(minutes: 1),
+                ),
+              ),
+              isFresh: false,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+          expect(clears(), isEmpty);
+        });
+
         testWidgets('keeps a Divine handle the settled profile carries', (
           tester,
         ) async {
