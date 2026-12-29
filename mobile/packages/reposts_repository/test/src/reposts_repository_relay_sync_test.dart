@@ -930,6 +930,31 @@ void main() {
         expect(h.liveReposts, equals([id]));
       });
 
+      test('queues an echo whose deletion read did not finish', () async {
+        final h = await _harness();
+        await h.repo.initialize();
+        final old = await h.repostEvent(secondsAgo: 0);
+        h.relay
+          ..hidesDeleted = false
+          ..store.addAll([old, await h.deletionOf(old)])
+          ..replies[_Read.targetedReposts] = _Reply.held
+          ..replies[_Read.deletions] = _Reply.closed;
+        final read = h.relay.nextRead(_Read.targetedReposts);
+        final tap = h.repost();
+        await read;
+        await h.relay.pushLive(old);
+        await pumpEventQueue();
+        h.relay.release();
+
+        final pending = await tap;
+        expect(h.queued, equals(['repost:$_coord']));
+        expect(h.storage.records[_coord]?.repostEventId, pending);
+        expect(h.relay.published, isEmpty);
+        h.relay.replies.clear();
+        final id = await h.replayRepost();
+        expect(h.liveReposts, equals([id]));
+      });
+
       test('adopts a repost that arrives from another device while it '
           'waits', () async {
         final h = await _harness();
@@ -1204,6 +1229,23 @@ void main() {
     });
 
     group('executeRepostAction', () {
+      test('checks a same-second echo received after queuing for a deletion '
+          'even when the relay hides the repost', () async {
+        final h = await _harness();
+        await h.repo.initialize();
+        h.online = false;
+        await h.repost();
+        final old = await h.repostEvent(secondsAgo: 0);
+        h.relay.store.addAll([old, await h.deletionOf(old)]);
+        await h.relay.pushLive(old);
+        await pumpEventQueue();
+        h.online = true;
+
+        final id = await h.replayRepost();
+        expect(h.liveReposts, equals([id]));
+        expect(h.storage.records[_coord]?.repostEventId, id);
+      });
+
       test('publishes nothing when this device already holds the '
           'repost', () async {
         final h = await _harness();

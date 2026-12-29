@@ -607,8 +607,8 @@ class RepostsRepository {
   ///
   /// A queued action can outlive the repost it asks for: the first publish may
   /// have landed without its OK reaching this device, or another device may
-  /// have reposted the video. So a real repost held here is returned, and one
-  /// the relays hold is adopted, instead of publishing a second (#10810).
+  /// have reposted the video. Check for deletions of both held and returned
+  /// reposts before adopting one instead of publishing a second (#10810).
   ///
   /// [requestedAt] is when the user asked for the repost. The held record keeps
   /// it, so that a queued take-back can tell this repost from a later one.
@@ -626,8 +626,6 @@ class RepostsRepository {
   }) async {
     // A replay can start before initialize() has loaded the local reposts.
     await _ensureInitialized();
-    final held = _heldRepost(addressableId);
-    if (held != null) return held.repostEventId;
     final requested = RepostRecord(
       addressableId: addressableId,
       repostEventId: _placeholderIdFor(addressableId),
@@ -1232,28 +1230,32 @@ class RepostsRepository {
     final check = await _checkRelaysForLiveReposts(
       addressableId,
       timeout: timeout,
-      ignored: _retractedRepostIds,
+      includeHeld: true,
     );
     final held = _heldRepost(addressableId);
     if (held == null) return check;
-    if (!_retractedRepostIds.contains(held.repostEventId)) {
-      return (live: [held], isConclusive: true);
-    }
+    final wasChecked = check.live.any(
+      (record) => record.repostEventId == held.repostEventId,
+    );
+    if (wasChecked && check.isConclusive) return check;
 
-    // A subscription echo can replace the placeholder while the read is
-    // in flight. A confirmed deletion wins over that echo. Keep the tap
-    // pending if we still need to publish or queue it.
+    // An echo can replace the placeholder during the read. Keep the tap
+    // pending if that echo was deleted or its deletion check is unresolved.
     await _dropRecord(
       held,
-      description: 'dropping a retracted repost received during the check',
+      description: 'dropping a repost that could not be confirmed',
       site: RepostsRepositoryReportableSites.syncUserRepostsDeleteRecord,
     );
     if (!_takenBack.contains(addressableId) && !_isHeld(addressableId)) {
       await _holdRecord(
         requested,
-        description: 'restoring the repost placeholder after a deletion',
+        description: 'restoring the repost placeholder after a relay check',
         site: RepostsRepositoryReportableSites.repostVideoSavePlaceholder,
       );
+    }
+    // An echo that arrived after the deletion lookup began still needs one.
+    if (!wasChecked && !_retractedRepostIds.contains(held.repostEventId)) {
+      return (live: check.live, isConclusive: false);
     }
     return check;
   }
@@ -1264,12 +1266,12 @@ class RepostsRepository {
   /// Never throws: a check that fails proves nothing either way, so it comes
   /// back inconclusive, like one without a signed-in account to ask about.
   ///
-  /// [ignored] names reposts that do not count as live although the relays may
-  /// still serve them.
+  /// [includeHeld] checks the local record too before publishing.
+  /// A relay may hide a deleted repost while still returning its deletion.
   Future<_RepostCheck> _checkRelaysForLiveReposts(
     String addressableId, {
     required Duration timeout,
-    Set<String> ignored = const {},
+    bool includeHeld = false,
   }) async {
     const unknown = (live: <RepostRecord>[], isConclusive: false);
     try {
@@ -1297,17 +1299,23 @@ class RepostsRepository {
         for (final event in read.events)
           if (event.pubkey == pubkey) ?_recordOf(event),
       ].where((record) => coordinates.contains(record.addressableId)).toList();
+      final held = includeHeld ? _heldRepost(addressableId) : null;
+      if (held != null &&
+          !candidates.any(
+            (record) => record.repostEventId == held.repostEventId,
+          )) {
+        candidates.add(held);
+      }
       final retractions = await _readRetractions(
         {for (final record in candidates) record.repostEventId},
         pubkey: pubkey,
         timeout: timeout,
       );
       _retractedRepostIds.addAll(retractions.retracted);
+      final ignored = includeHeld ? _retractedRepostIds : retractions.retracted;
       final live = [
         for (final record in candidates)
-          if (!retractions.retracted.contains(record.repostEventId) &&
-              !ignored.contains(record.repostEventId))
-            record,
+          if (!ignored.contains(record.repostEventId)) record,
       ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return (
         live: live,
