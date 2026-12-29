@@ -1994,6 +1994,13 @@ void main() {
         );
 
         expect(fresh?.displayName, equals('Before'));
+        verify(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: false,
+          ),
+        ).called(1);
       });
 
       test('upgrades the cache when a newer indexer copy arrives after the '
