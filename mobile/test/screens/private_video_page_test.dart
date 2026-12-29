@@ -12,6 +12,9 @@ import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dar
 import 'package:openvine/blocs/private_video/private_video_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/auth_rpc_capability.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/private_videos_providers.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/private_video_page.dart';
@@ -22,6 +25,16 @@ import '../helpers/test_pubkeys.dart';
 
 class _MockPrivateVideoCubit extends MockCubit<PrivateVideoState>
     implements PrivateVideoCubit {}
+
+class _MockPrivateVideosRepository extends Mock
+    implements PrivateVideosRepository {}
+
+class _Capability extends CurrentAuthRpcCapability {
+  @override
+  AuthRpcCapability build() => AuthRpcCapability.unavailable;
+
+  void set(AuthRpcCapability value) => state = value;
+}
 
 class _MockOwnerVideoActionsCubit extends MockCubit<OwnerVideoActionsState>
     implements OwnerVideoActionsCubit {}
@@ -51,7 +64,10 @@ void main() {
       unpostedEvent: Event(testPubkeyFromSeed(1), 34236, const [], ''),
     );
     late _MockPrivateVideoCubit cubit;
+    late _MockOwnerVideoActionsCubit actions;
     late MockGoRouter goRouter;
+
+    setUpAll(() => registerFallbackValue(entry.video));
 
     Future<void> pumpWith(
       WidgetTester tester,
@@ -68,7 +84,10 @@ void main() {
       when(cubit.deleteUnposted).thenAnswer((_) async {});
       when(cubit.load).thenAnswer((_) async {});
       whenListen(cubit, Stream.fromIterable(then), initialState: initial);
-      final actions = _MockOwnerVideoActionsCubit();
+      actions = _MockOwnerVideoActionsCubit();
+      when(
+        () => actions.deleteVideo(any()),
+      ).thenAnswer((_) async => OwnerVideoDeleteStart.busy);
       whenListen(
         actions,
         const Stream<OwnerVideoActionsState>.empty(),
@@ -320,6 +339,33 @@ void main() {
         verify(() => goRouter.pop<Object?>()).called(1);
       });
 
+      testWidgets('is deleted like a post when it went out after all', (
+        tester,
+      ) async {
+        await pumpWith(
+          tester,
+          PrivateVideoState(
+            status: PrivateVideoStatus.deleting,
+            entry: unposted,
+          ),
+          then: [
+            PrivateVideoState(
+              status: PrivateVideoStatus.deleteAsPosted,
+              entry: entry,
+            ),
+          ],
+        );
+        await tester.pump();
+
+        verify(() => actions.deleteVideo(entry.video)).called(1);
+        expect(find.text(l10n.shareMenuDeleteCleanupConfirmed), findsNothing);
+        expect(find.text(l10n.privateVideoNotice), findsNothing);
+        expect(
+          find.text(l10n.privateVideoNotFullyHiddenMessage),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('stays open when deleting it fails', (tester) async {
         await pumpWith(
           tester,
@@ -358,6 +404,32 @@ void main() {
       await tester.tap(find.text(l10n.commonRetry));
 
       verify(() => cubit.load()).called(1);
+    });
+  });
+
+  group(PrivateVideoPage, () {
+    testWidgets('reads the video again once the signer is online', (
+      tester,
+    ) async {
+      final repository = _MockPrivateVideosRepository();
+      final signer = _Capability();
+      when(() => repository.find('clip')).thenAnswer((_) async => null);
+      await tester.pumpWidget(
+        testMaterialApp(
+          home: const PrivateVideoPage(dTag: 'clip'),
+          additionalOverrides: [
+            privateVideosRepositoryProvider.overrideWithValue(repository),
+            currentAuthRpcCapabilityProvider.overrideWith(() => signer),
+          ],
+        ),
+      );
+      await tester.pump();
+      verify(() => repository.find('clip')).called(1);
+
+      signer.set(AuthRpcCapability.rpcReady);
+      await tester.pump();
+
+      verify(() => repository.find('clip')).called(1);
     });
   });
 }

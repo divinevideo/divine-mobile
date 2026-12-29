@@ -560,6 +560,15 @@ class VideoPublishService {
             )
           : const <String>[];
 
+      // A failed "Only me" upload leaves files closed that this post reuses.
+      if (!draft.postsPrivately) {
+        await privateVideosRepository?.openFiles([
+          pendingUpload.cdnUrl,
+          pendingUpload.thumbnailPath,
+          ...textTrackRefs,
+        ]);
+      }
+
       _seriesParts.report(draftId: draft.id, progress: _progressAfterMetadata);
 
       if (draft.scheduledAt != null && scheduledPostsRepository == null) {
@@ -766,26 +775,11 @@ class VideoPublishService {
 
   /// Closes the uploaded files and has the server keep the signed [event].
   Future<PublishResult> _keepPrivate(PendingUpload upload, Event event) async {
-    try {
-      final access = await privateVideosRepository!.keepUnposted(event);
-      await uploadManager.updateUploadStatus(
-        upload.id,
-        UploadStatus.published,
-      );
-      return PublishedPrivately(
-        fileLinkStillWorks: access == HiddenFilesAccess.linkStillWorks,
-      );
-    } on PrivateVideoException catch (error) {
-      Log.warning(
-        'Could not keep the video private: $error',
-        category: .video,
-      );
-      return PublishError(
-        error.failure == PrivateVideoFailure.limitReached
-            ? PublishErrorKind.privateLimitReached
-            : PublishErrorKind.nostrPublishFailed,
-      );
-    }
+    final access = await privateVideosRepository!.keepUnposted(event);
+    await uploadManager.updateUploadStatus(upload.id, UploadStatus.published);
+    return PublishedPrivately(
+      fileLinkStillWorks: access == HiddenFilesAccess.linkStillWorks,
+    );
   }
 
   /// Stores the signed [event] and hands it to the relay's hold queue.

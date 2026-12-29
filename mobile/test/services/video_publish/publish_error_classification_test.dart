@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart'
     show DraftOverlayRestoreException;
 import 'package:openvine/services/video_publish/publish_error_classification.dart';
@@ -26,6 +27,21 @@ void main() {
           ),
         ),
         PublishErrorKind.accountRestricted,
+      );
+    });
+
+    test('tells the private video limit from a failed attempt', () {
+      expect(
+        classifyPublishErrorObject(
+          const PrivateVideoException(PrivateVideoFailure.limitReached),
+        ),
+        PublishErrorKind.privateLimitReached,
+      );
+      expect(
+        classifyPublishErrorObject(
+          const PrivateVideoException(PrivateVideoFailure.unavailable),
+        ),
+        PublishErrorKind.nostrPublishFailed,
       );
     });
 

@@ -190,6 +190,18 @@ class PrivateVideoView extends StatelessWidget {
       );
       _leavePrivateVideoPage(context);
       messenger.showSnackBar(snackBar);
+    } else if (state.status == PrivateVideoStatus.deleteAsPosted) {
+      runDetached(
+        deleteOwnerVideo(
+          context: context,
+          video: state.entry!.video,
+          cubit: context.read<OwnerVideoActionsCubit>(),
+          onDeleted: () => _onPostDeleted(context, onDeleted),
+        ),
+        'delete a private video that went public',
+        logName: 'PrivateVideoPage',
+        category: LogCategory.ui,
+      );
     }
   }
 
@@ -267,13 +279,16 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final title = entry.video.title?.trim() ?? '';
+    final othersMaySee =
+        status == PrivateVideoStatus.notFullyHidden ||
+        status == PrivateVideoStatus.deleteAsPosted;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Column(
         crossAxisAlignment: .stretch,
         spacing: 12,
         children: [
-          if (status != PrivateVideoStatus.notFullyHidden)
+          if (!othersMaySee)
             DivineInfoCard(
               message: l10n.privateVideoNotice,
               icon: DivineIconName.lockSimple,
@@ -427,10 +442,7 @@ class _Actions extends StatelessWidget {
         context: context,
         video: entry.video,
         cubit: context.read<OwnerVideoActionsCubit>(),
-        onDeleted: () async {
-          onDeleted();
-          if (context.mounted) _leavePrivateVideoPage(context);
-        },
+        onDeleted: () => _onPostDeleted(context, onDeleted),
       );
     }
     final cubit = context.read<PrivateVideoCubit>();
@@ -442,6 +454,11 @@ class _Actions extends StatelessWidget {
       await cubit.deleteUnposted();
     }
   }
+}
+
+Future<void> _onPostDeleted(BuildContext context, VoidCallback notify) async {
+  notify();
+  if (context.mounted) _leavePrivateVideoPage(context);
 }
 
 void _leavePrivateVideoPage(BuildContext context) {

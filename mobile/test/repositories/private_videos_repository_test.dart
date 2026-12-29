@@ -11,6 +11,7 @@ import 'package:models/models.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_pubkeys.dart';
 
@@ -88,6 +89,7 @@ void main() {
     late _MockNip98AuthService nip98;
     late PrivateVideosRepository repository;
     late PostUnpostedVideo postVideo;
+    late ReadPostedVideo readPostedVideo;
 
     /// Every request in the order it was sent.
     late List<String> sent;
@@ -158,7 +160,9 @@ void main() {
         ownerPubkey: _owner,
         mediaServerUrl: _media,
         postVideo: (event) => postVideo(event),
+        readPostedVideo: (address) => readPostedVideo(address),
       );
+      readPostedVideo = (_) async => fail('asked for a video that was posted');
       postVideo = (_) async => fail('posted a video that was hidden before');
     });
 
@@ -495,6 +499,32 @@ void main() {
     });
 
     group('a video that was never posted', () {
+      /// What Divine's relay answers when it is asked for the video.
+      void answerRelay(LatestVideoRevision revision) =>
+          readPostedVideo = (address) async {
+            expect(address, equals('34236:$_owner:clip'));
+            sent.add('read');
+            return revision;
+          };
+
+      setUp(() => answerRelay(const LatestVideoRevisionAbsent()));
+
+      void answerNoPost() => answerPost(
+        () async => throw const FunnelcakeApiException(
+          message: 'not found',
+          statusCode: 404,
+        ),
+      );
+
+      void answerDelete() =>
+          when(
+            () => media.deleteBlob(sha256: any(named: 'sha256')),
+          ).thenAnswer((invocation) async {
+            final sha256 = invocation.namedArguments[#sha256] as String;
+            sent.add('delete ${sha256.substring(0, 2)}');
+            return true;
+          });
+
       void answerKeep({int? failure}) {
         final answer = failure == null
             ? null
@@ -605,12 +635,7 @@ void main() {
           postVideo = attempt;
           // The server knows no post to hide, which is what must not count as
           // a failed rollback.
-          answerPost(
-            () async => throw const FunnelcakeApiException(
-              message: 'not found',
-              statusCode: 404,
-            ),
-          );
+          answerNoPost();
 
           await expectLater(
             repository.show(_unposted()),
@@ -622,6 +647,7 @@ void main() {
               'ab public',
               'cd public',
               '{"d_tag":"clip","private":true}',
+              'read',
               'ab owner',
               'cd owner',
             ]),
@@ -629,13 +655,40 @@ void main() {
         });
       }
 
+      for (final (name, revision) in [
+        ('has the post', LatestVideoRevisionFound(_event())),
+        ('does not answer', const LatestVideoRevisionUnknown()),
+      ]) {
+        test('keeps its files open while the relay $name', () async {
+          answerKeep();
+          answerNoPost();
+          answerRelay(revision);
+          postVideo = (_) async => false;
+
+          await expectLater(
+            repository.show(_unposted()),
+            failsWith(PrivateVideoFailure.notFullyHidden),
+          );
+          await expectLater(
+            repository.hideAgain(_unposted()),
+            failsWith(PrivateVideoFailure.unavailable),
+          );
+
+          expect(sent, isNot(contains('ab owner')));
+          expect(await repository.mayBePosted(_unposted()), isTrue);
+        });
+      }
+
+      test('is not out once the relay answered that it has none', () async {
+        expect(await repository.mayBePosted(_unposted()), isFalse);
+        expect(sent, equals(['read']));
+        // A posted video is hidden or not, whatever the relay still serves.
+        expect(await repository.mayBePosted(_hidden(_video())), isFalse);
+        expect(sent, equals(['read']));
+      });
+
       test('is hidden again although the server knows no post', () async {
-        answerPost(
-          () async => throw const FunnelcakeApiException(
-            message: 'not found',
-            statusCode: 404,
-          ),
-        );
+        answerNoPost();
         expect(
           await repository.hideAgain(_unposted()),
           equals(HiddenFilesAccess.ownerOnly),
@@ -648,17 +701,34 @@ void main() {
 
       test('is deleted with its files', () async {
         answerKeep();
-        when(
-          () => media.deleteBlob(sha256: any(named: 'sha256')),
-        ).thenAnswer((invocation) async {
-          final sha256 = invocation.namedArguments[#sha256] as String;
-          sent.add('delete ${sha256.substring(0, 2)}');
-          return true;
-        });
+        answerDelete();
 
-        await repository.deleteUnposted(_unposted());
+        expect(await repository.deleteUnposted(_unposted()), isNull);
 
-        expect(sent, equals(['forget', 'delete ab', 'delete cd']));
+        expect(sent, equals(['read', 'forget', 'delete ab', 'delete cd']));
+      });
+
+      test('is handed over for a deletion request when it went out', () async {
+        answerKeep();
+        final post = _event();
+        answerRelay(LatestVideoRevisionFound(post));
+
+        final posted = await repository.deleteUnposted(_unposted());
+
+        expect(posted?.video.id, equals(post.id));
+        expect(posted?.wasPosted, isTrue);
+        expect(sent, equals(['read', 'forget']));
+      });
+
+      test('is not deleted while the relay does not answer', () async {
+        answerKeep();
+        answerRelay(const LatestVideoRevisionUnknown());
+
+        await expectLater(
+          repository.deleteUnposted(_unposted()),
+          failsWith(PrivateVideoFailure.unavailable),
+        );
+        expect(sent, equals(['read']));
       });
 
       test('keeps its files when it could not be deleted', () async {
@@ -671,11 +741,48 @@ void main() {
       });
     });
 
-    group('hasOpenFiles', () {
-      void answerOpen(String sha256, {required bool isOpen}) => when(
-        () => media.isBlobPublic(sha256),
-      ).thenAnswer((_) async => isOpen);
+    void answerOpen(String sha256, {required bool isOpen}) => when(
+      () => media.isBlobPublic(sha256),
+    ).thenAnswer((_) async => isOpen);
 
+    group('openFiles', () {
+      const captionEvent = '39307:author:subtitles:clip';
+      final urls = [
+        '$_media/$_videoHash.mp4',
+        '$_media/$_thumbnailHash.jpg',
+        captionEvent,
+        null,
+      ];
+
+      test('opens only what is closed', () async {
+        answerOpen(_videoHash, isOpen: false);
+        answerOpen(_thumbnailHash, isOpen: true);
+
+        await repository.openFiles(urls);
+
+        expect(sent, equals(['ab public']));
+      });
+
+      for (final (result, stops) in [
+        (BlobVisibilityResult.failed, true),
+        // Stored, while cached copies are still being cleared.
+        (BlobVisibilityResult.pendingPurge, false),
+        (BlobVisibilityResult.shared, false),
+      ]) {
+        test('${stops ? 'stops' : 'goes on'} after ${result.name}', () async {
+          answerOpen(_videoHash, isOpen: false);
+          answerOpen(_thumbnailHash, isOpen: true);
+          answerFile(_videoHash, result);
+
+          await expectLater(
+            repository.openFiles(urls),
+            stops ? throwsA(isA<PrivateVideoException>()) : completes,
+          );
+        });
+      }
+    });
+
+    group('hasOpenFiles', () {
       test('finds a cover that is still open', () async {
         answerOpen(_videoHash, isOpen: false);
         answerOpen(_thumbnailHash, isOpen: true);

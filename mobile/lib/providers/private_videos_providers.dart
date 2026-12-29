@@ -32,6 +32,12 @@ final privateVideosRepositoryProvider = Provider<PrivateVideosRepository?>((
     nip98AuthService: ref.watch(nip98AuthServiceProvider),
     ownerPubkey: ownerPubkey,
     mediaServerUrl: ref.watch(currentEnvironmentProvider).blossomUrl,
+    readPostedVideo: (addressableId) => ref
+        .read(videosRepositoryProvider)
+        .fetchVideoRevisionFromRelay(
+          addressableId,
+          relayUrl: ref.read(currentEnvironmentProvider).relayUrl,
+        ),
     postVideo: (event) {
       final publisher = ref.read(videoEventPublisherProvider);
       return PrivatePostPublisher(

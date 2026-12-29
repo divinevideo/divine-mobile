@@ -4351,6 +4351,21 @@ void main() {
               seriesSelection: series,
             );
 
+        test('reopens a failed "Only me" upload as "Only me"', () async {
+          when(
+            () => mockDraftStorage.getDraftById('draft-series'),
+          ).thenAnswer(
+            (_) async => draftWith(
+              null,
+            ).asPrivatePost().copyWith(publishStatus: PublishStatus.failed),
+          );
+
+          final notifier = container.read(videoEditorProvider.notifier);
+          expect(await notifier.restoreDraft('draft-series'), isTrue);
+
+          expect(container.read(videoEditorProvider).localOnly, isTrue);
+        });
+
         test(
           'restores a device-only draft until its creator changes audience',
           () async {

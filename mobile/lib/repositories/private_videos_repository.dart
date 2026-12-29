@@ -13,6 +13,12 @@ import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/utils/blossom_blob_hash.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show
+        LatestVideoRevision,
+        LatestVideoRevisionAbsent,
+        LatestVideoRevisionFound,
+        LatestVideoRevisionUnknown;
 
 /// Why a video's visibility could not be changed or read.
 enum PrivateVideoFailure {
@@ -94,6 +100,11 @@ class PrivateVideo extends Equatable {
 /// Posts a video that was never posted, and returns whether a relay took it.
 typedef PostUnpostedVideo = Future<bool> Function(Event event);
 
+/// Reads from Divine's relay which revision of a video is posted at an address.
+typedef ReadPostedVideo = Future<LatestVideoRevision> Function(
+  String addressableId,
+);
+
 /// A page of hidden videos, last hidden first.
 typedef PrivateVideosPage = ({List<PrivateVideo> videos, String? nextCursor});
 
@@ -113,11 +124,13 @@ class PrivateVideosRepository {
     required String ownerPubkey,
     required String mediaServerUrl,
     required PostUnpostedVideo postVideo,
+    required ReadPostedVideo readPostedVideo,
   }) : _apiClient = apiClient,
        _mediaService = mediaService,
        _nip98AuthService = nip98AuthService,
        _ownerPubkey = ownerPubkey,
        _postVideo = postVideo,
+       _readPostedVideo = readPostedVideo,
        _mediaServerUrl = extractMediaServerUrl(mediaServerUrl);
 
   static const int _pageSize = 50;
@@ -133,6 +146,7 @@ class PrivateVideosRepository {
   final String _ownerPubkey;
   final String? _mediaServerUrl;
   final PostUnpostedVideo _postVideo;
+  final ReadPostedVideo _readPostedVideo;
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
@@ -170,14 +184,54 @@ class PrivateVideosRepository {
     return access;
   }
 
-  /// Deletes a video that was never posted, with its files.
-  Future<void> deleteUnposted(PrivateVideo entry) async {
+  /// Opens the files at [urls] that an earlier [keepUnposted] closed before it
+  /// failed. A post for everyone would not play with them.
+  ///
+  /// Throws [PrivateVideoException] when a file stays closed.
+  Future<void> openFiles(Iterable<String?> urls) => Future.wait([
+    for (final sha256 in _filesAt(urls).hashes) _openFile(sha256),
+  ]);
+
+  Future<void> _openFile(String sha256) async {
+    if (await _mediaService.isBlobPublic(sha256)) return;
+    final result = await _mediaService.setBlobVisibility(
+      sha256: sha256,
+      visibility: BlobVisibility.public,
+    );
+    if (result == BlobVisibilityResult.failed) {
+      throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+    }
+  }
+
+  /// Whether others may see [entry]'s post although the server lists it as
+  /// never posted.
+  Future<bool> mayBePosted(PrivateVideo entry) async =>
+      !entry.wasPosted &&
+      await _readPosted(entry) is! LatestVideoRevisionAbsent;
+
+  /// Deletes a video that was never posted, with its files, and returns null.
+  ///
+  /// If it went out after all, this only deletes the kept copy and returns the
+  /// posted video, which needs a deletion request like any other post.
+  Future<PrivateVideo?> deleteUnposted(PrivateVideo entry) async {
+    final posted = await _readPosted(entry);
+    if (posted is LatestVideoRevisionUnknown) {
+      throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+    }
     await _forgetUnposted(entry);
+    if (posted case LatestVideoRevisionFound(:final event)) {
+      _notifyChanged();
+      return PrivateVideo(
+        video: VideoEvent.fromNostrEvent(event),
+        hiddenAt: entry.hiddenAt,
+      );
+    }
     for (final sha256 in _filesOf(entry.video).hashes) {
       // Nobody else can open a file that stays behind.
       await _mediaService.deleteBlob(sha256: sha256);
     }
     _notifyChanged();
+    return null;
   }
 
   /// Hides [video] from everyone else, then its files.
@@ -374,11 +428,22 @@ class PrivateVideosRepository {
     try {
       await _switchPost(entry.video, isPrivate: true);
     } on PrivateVideoException catch (error) {
-      // It did not get posted, so there is nothing to hide.
       if (entry.wasPosted || error.failure != PrivateVideoFailure.notFound) {
         rethrow;
       }
+      // The server cannot hide a post before it is stored, minutes after the
+      // relay took it. Only a post that is not out needs no hiding.
+      if (await mayBePosted(entry)) {
+        throw const PrivateVideoException(PrivateVideoFailure.unavailable);
+      }
     }
+  }
+
+  Future<LatestVideoRevision> _readPosted(PrivateVideo entry) async {
+    final address = entry.video.addressableId;
+    return address == null
+        ? const LatestVideoRevisionUnknown()
+        : _readPostedVideo(address);
   }
 
   Future<void> _forgetUnposted(PrivateVideo entry) async {
@@ -438,12 +503,16 @@ class PrivateVideosRepository {
 
   /// The hashes of [video]'s files on Divine's media server, and whether it
   /// has files anywhere else.
-  ({Set<String> hashes, bool hasOthers}) _filesOf(VideoEvent video) {
+  ({Set<String> hashes, bool hasOthers}) _filesOf(VideoEvent video) =>
+      _filesAt([video.videoUrl, video.thumbnailUrl, ...video.textTrackRefs]);
+
+  /// Like [_filesOf], for [urls]. Anything else, such as the address of a
+  /// caption event, is skipped.
+  ({Set<String> hashes, bool hasOthers}) _filesAt(Iterable<String?> urls) {
     final hashes = <String>{};
     var hasOthers = false;
-    final captions = video.textTrackRefs.where((ref) => ref.startsWith('http'));
-    for (final url in [video.videoUrl, video.thumbnailUrl, ...captions]) {
-      if (url == null || url.isEmpty) continue;
+    for (final url in urls) {
+      if (url == null || !url.startsWith('http')) continue;
       final sha256 = extractSha256FromBlossomUrl(url);
       if (sha256 != null && extractMediaServerUrl(url) == _mediaServerUrl) {
         hashes.add(sha256);

@@ -4476,6 +4476,41 @@ void main() {
         });
       }
 
+      for (final (name, addTo)
+          in <(String, DivineVideoDraft Function(DivineVideoDraft))>[
+            (
+              'a reply',
+              (draft) => draft.copyWith(
+                videoReplyContext: const VideoReplyContext(
+                  rootEventId: 'root',
+                  rootEventKind: 34236,
+                  rootAuthorPubkey: 'author',
+                  rootAddressableId: '34236:author:root',
+                ),
+              ),
+            ),
+            (
+              'a video with a poll',
+              (draft) => draft.copyWith(
+                editorStateHistory: _historyWith(
+                  SocialStickerData.poll(
+                    SocialStickerKind.poll,
+                  ).copyWith(pollQuestion: 'Sun?', pollOptions: ['Yes', 'No']),
+                ),
+              ),
+            ),
+          ]) {
+        test('are refused for $name, which others would see', () async {
+          expect(
+            await privateService(
+              repository: privateVideos,
+            ).publishVideo(draft: addTo(privateDraft())),
+            equals(const PublishError(PublishErrorKind.localOnly)),
+          );
+          verifyNever(() => privateVideos.keepUnposted(signed));
+        });
+      }
+
       test('are refused, not posted, once private videos are off', () async {
         expect(
           await privateService().publishVideo(draft: privateDraft()),
@@ -4536,6 +4571,65 @@ void main() {
             lang: any(named: 'lang'),
           ),
         );
+      });
+    });
+
+    group('a post for everyone after a failed "Only me" upload', () {
+      late _MockPrivateVideosRepository privateVideos;
+
+      Future<PublishResult> publish() => VideoPublishService(
+        isDmRestricted: () => dmRestricted,
+        draftMaterializer: mockDraftMaterializer,
+        uploadManager: mockUploadManager,
+        authService: mockAuthService,
+        videoEventPublisher: mockVideoEventPublisher,
+        blossomService: mockBlossomService,
+        draftService: mockDraftService,
+        collaboratorInviteService: mockCollaboratorInviteService,
+        privateVideosRepository: privateVideos,
+        onProgressChanged: ({required draftId, required progress}) {},
+      ).publishVideo(draft: _createTestDraft());
+
+      setUp(() {
+        privateVideos = _MockPrivateVideosRepository();
+        _setupSuccessfulPublish(
+          mockAuthService: mockAuthService,
+          mockUploadManager: mockUploadManager,
+          mockDraftService: mockDraftService,
+          mockVideoEventPublisher: mockVideoEventPublisher,
+        );
+      });
+
+      test('opens the files that upload closed', () async {
+        when(
+          () => privateVideos.openFiles(any()),
+        ).thenAnswer((_) async {});
+
+        expect(await publish(), isA<PublishSuccess>());
+
+        final urls = verify(
+          () => privateVideos.openFiles(captureAny()),
+        ).captured.single;
+        expect(
+          urls,
+          equals(['https://test.cdn/video.mp4', _defaultThumbnailPath]),
+        );
+      });
+
+      test('is not posted while they stay closed', () async {
+        when(() => privateVideos.openFiles(any())).thenThrow(
+          const PrivateVideoException(PrivateVideoFailure.unavailable),
+        );
+
+        expect(
+          await publish(),
+          isA<PublishError>().having(
+            (error) => error.kind,
+            'kind',
+            PublishErrorKind.nostrPublishFailed,
+          ),
+        );
+        verifyZeroInteractions(mockVideoEventPublisher);
       });
     });
 
@@ -5186,25 +5280,6 @@ void main() {
             mockVideoEventPublisher: mockVideoEventPublisher,
           );
 
-          Map<String, dynamic> historyWith(SocialStickerData sticker) => {
-            'version': '6.5.0',
-            'position': 0,
-            'references': {
-              'sticker-1': {
-                'id': 'sticker-1',
-                'type': 'widget',
-                'exportConfigs': {'id': 'sticker-1', 'meta': sticker.toMeta()},
-              },
-            },
-            'history': [
-              {
-                'layers': [
-                  {'id': 'sticker-1'},
-                ],
-              },
-            ],
-          };
-
           final exactLimitCaption = 'x' * VideoEditorConstants.maxMetadataBytes;
           for (final sticker in const [
             SocialStickerData(
@@ -5219,7 +5294,7 @@ void main() {
           ]) {
             final draft =
                 _createTestDraft(
-                  editorStateHistory: historyWith(sticker),
+                  editorStateHistory: _historyWith(sticker),
                 ).copyWith(
                   title: '',
                   description: exactLimitCaption,
@@ -6787,6 +6862,26 @@ Future<bool> _verifyPublishVideoEvent(
   onPublishedEvent: any(named: 'onPublishedEvent'),
   onAudioReuseDegraded: any(named: 'onAudioReuseDegraded'),
 );
+
+/// The edit history of a video that carries [sticker] alone.
+Map<String, dynamic> _historyWith(SocialStickerData sticker) => {
+  'version': '6.5.0',
+  'position': 0,
+  'references': {
+    'sticker-1': {
+      'id': 'sticker-1',
+      'type': 'widget',
+      'exportConfigs': {'id': 'sticker-1', 'meta': sticker.toMeta()},
+    },
+  },
+  'history': [
+    {
+      'layers': [
+        {'id': 'sticker-1'},
+      ],
+    },
+  ],
+};
 
 DivineVideoDraft _createTestDraft({
   String description = 'Test description',

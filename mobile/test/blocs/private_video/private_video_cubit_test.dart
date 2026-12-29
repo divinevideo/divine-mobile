@@ -73,7 +73,7 @@ void main() {
         'is deleted on the server that keeps it',
         setUp: () => when(
           () => repository.deleteUnposted(unposted),
-        ).thenAnswer((_) async {}),
+        ).thenAnswer((_) async => null),
         build: () => build(prefetched: unposted),
         act: (cubit) => cubit.deleteUnposted(),
         expect: () => [
@@ -103,6 +103,60 @@ void main() {
           ),
         ],
         errors: () => [unavailable],
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'needs a deletion request when it went out after all',
+        setUp: () => when(
+          () => repository.deleteUnposted(unposted),
+        ).thenAnswer((_) async => entry),
+        build: () => build(prefetched: unposted),
+        act: (cubit) => cubit.deleteUnposted(),
+        skip: 1,
+        expect: () => [
+          PrivateVideoState(
+            status: PrivateVideoStatus.deleteAsPosted,
+            entry: entry,
+          ),
+        ],
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'says that others may see it when it may have gone out',
+        setUp: () {
+          when(
+            () => repository.hasOpenFiles(entry.video),
+          ).thenAnswer((_) async => true);
+          when(() => repository.find('clip')).thenAnswer((_) async => unposted);
+          when(
+            () => repository.mayBePosted(unposted),
+          ).thenAnswer((_) async => true);
+        },
+        build: () => build(prefetched: unposted),
+        act: (cubit) => cubit.load(),
+        expect: () => [
+          PrivateVideoState(
+            status: PrivateVideoStatus.notFullyHidden,
+            entry: unposted,
+          ),
+        ],
+        verify: (_) => verifyNever(() => repository.hideFiles(entry.video)),
+      );
+
+      blocTest<PrivateVideoCubit, PrivateVideoState>(
+        'is a hidden post once that post could be hidden',
+        setUp: () {
+          when(
+            () => repository.hideAgain(unposted),
+          ).thenAnswer((_) async => HiddenFilesAccess.ownerOnly);
+          when(() => repository.find('clip')).thenAnswer((_) async => entry);
+        },
+        build: () => build(prefetched: unposted),
+        act: (cubit) => cubit.lockFiles(),
+        skip: 1,
+        expect: () => [
+          PrivateVideoState(status: PrivateVideoStatus.ready, entry: entry),
+        ],
       );
 
       blocTest<PrivateVideoCubit, PrivateVideoState>(
@@ -164,6 +218,9 @@ void main() {
         ).thenAnswer((_) async => true);
         when(() => repository.find('clip')).thenAnswer((_) async => entry);
         when(
+          () => repository.mayBePosted(entry),
+        ).thenAnswer((_) async => false);
+        when(
           () => repository.hideFiles(entry.video),
         ).thenAnswer((_) async => afterHiding);
       }
@@ -197,7 +254,9 @@ void main() {
         },
         build: () => build(prefetched: entry),
         act: (cubit) => cubit.load(),
-        expect: () => const <PrivateVideoState>[],
+        expect: () => const [
+          PrivateVideoState(status: PrivateVideoStatus.notFound),
+        ],
         verify: (_) => verifyNever(() => repository.hideFiles(entry.video)),
       );
 

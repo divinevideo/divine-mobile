@@ -27,6 +27,10 @@ enum PrivateVideoStatus {
   deleting,
   deleteFailure,
   deleted,
+
+  /// The video that was to be deleted went public after all, so it needs the
+  /// deletion request of a posted video.
+  deleteAsPosted,
 }
 
 /// State for the [PrivateVideoCubit].
