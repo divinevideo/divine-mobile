@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mentions/mention_suggestion.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/mentions/mention_overlay.dart';
 
 void main() {
@@ -39,6 +40,7 @@ void main() {
           expect(
             tester.getSemantics(find.text('GaryVee')),
             isSemantics(
+              label: 'GaryVee\n${NostrKeyUtils.encodePubKey(pubkey)}',
               isButton: true,
               hasEnabledState: true,
               isEnabled: canSelect,

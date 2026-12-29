@@ -113,7 +113,7 @@ void main() {
         );
         expect(
           tester.getSemantics(tile),
-          isSemantics(isButton: true, hasTapAction: true),
+          isSemantics(label: 'Aeontropy', isButton: true, hasTapAction: true),
         );
 
         await pumpTile(tester, isVanished: false, profile: profileWith());

@@ -85,7 +85,6 @@ class SearchUserTile extends ConsumerWidget {
 
     return Semantics(
       identifier: 'search_user_tile_${profile.pubkey}',
-      label: profile.bestDisplayName,
       container: true,
       button: onTap != null,
       child: GestureDetector(
@@ -97,6 +96,9 @@ class SearchUserTile extends ConsumerWidget {
             spacing: 16,
             children: [
               UserAvatar(
+                // The row already names the person. Keep the unwatched
+                // videos announcement without repeating the name.
+                semanticLabel: '',
                 imageUrl: profile.picture,
                 pubkey: profile.pubkey,
                 size: 40,

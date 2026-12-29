@@ -144,6 +144,9 @@ class _MentionSuggestionItem extends ConsumerWidget {
               spacing: 10,
               children: [
                 UserAvatar(
+                  // The row already names the person. Keep the unwatched
+                  // videos announcement without repeating the name.
+                  semanticLabel: '',
                   size: 32,
                   imageUrl: picture,
                   name: displayName,

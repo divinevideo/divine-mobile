@@ -174,7 +174,7 @@ class UserProfileTile extends ConsumerWidget {
 
     return Semantics(
       identifier: 'user_profile_tile_$pubkey',
-      label: isLoadingProfile ? context.l10n.commonLoading : displayName,
+      label: isLoadingProfile ? context.l10n.commonLoading : null,
       container: true,
       button: onTap != null,
       child: GestureDetector(
@@ -186,6 +186,9 @@ class UserProfileTile extends ConsumerWidget {
             children: [
               // Avatar with border (matching video player style)
               UserAvatar(
+                // The row already names the person. Keep the unwatched
+                // videos announcement without repeating the name.
+                semanticLabel: '',
                 imageUrl: vanishedAccountPictureUrl(
                   isVanished: isVanished,
                   pictureUrl: profile?.picture,

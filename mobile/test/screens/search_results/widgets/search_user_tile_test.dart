@@ -76,7 +76,11 @@ void main() {
       await tester.pumpWidget(buildSubject(profileWith(), onTap: () {}));
       expect(
         tester.getSemantics(tile),
-        isSemantics(isButton: true, hasTapAction: true),
+        isSemantics(
+          label: 'Lauren Test\n@lauren',
+          isButton: true,
+          hasTapAction: true,
+        ),
       );
 
       await tester.pumpWidget(buildSubject(profileWith()));
