@@ -142,31 +142,46 @@ class PrivateVideosRepository {
 
   /// Shows [video] to everyone again, its files first.
   ///
-  /// If opening a later file or showing the post fails, closes any files that
-  /// may have been opened as best effort. Throws
+  /// If opening a later file fails before the post is switched, closes any
+  /// files that may have been opened. If showing the post fails ambiguously,
+  /// re-hides the post first so we never lock files behind a public post; only
+  /// once the post is confirmed hidden again are opened files closed. Throws
   /// [PrivateVideoFailure.filesLeftOpen] when closing them cannot be confirmed,
   /// otherwise throws the underlying [PrivateVideoException].
   Future<void> show(VideoEvent video) async {
     final toRollback = <String>[];
+    var postSwitchAttempted = false;
     try {
       for (final sha256 in _filesOf(video).hashes) {
         final result = await _mediaService.setBlobVisibility(
           sha256: sha256,
           visibility: BlobVisibility.public,
         );
-        // A 503-after-retries returns `failed`, but Blossom keeps the stored
-        // visibility change on 503, so attempt rollback for `failed` too.
+        // `pendingPurge` means Blossom stored `public` (503) even though cache
+        // purge retries were exhausted, so include it in rollback. A plain
+        // `failed` (offline, 403, declined signature) did not open the file.
         if (result == BlobVisibilityResult.changed ||
-            result == BlobVisibilityResult.failed) {
+            result == BlobVisibilityResult.pendingPurge) {
           toRollback.add(sha256);
         }
-        if (result == BlobVisibilityResult.failed) {
+        if (result == BlobVisibilityResult.failed ||
+            result == BlobVisibilityResult.pendingPurge) {
           throw const PrivateVideoException(PrivateVideoFailure.unavailable);
         }
       }
+      postSwitchAttempted = true;
       await _switchPost(video, isPrivate: false);
       _notifyChanged();
-    } on PrivateVideoException {
+    } on PrivateVideoException catch (original) {
+      if (postSwitchAttempted) {
+        try {
+          await _switchPost(video, isPrivate: true);
+        } on PrivateVideoException {
+          // Could not confirm the post is hidden again; leave the files open
+          // so nobody sees a public post that does not play.
+          throw original;
+        }
+      }
       if (toRollback.isNotEmpty) {
         var allClosed = true;
         for (final sha256 in toRollback) {
@@ -174,7 +189,8 @@ class PrivateVideosRepository {
             sha256: sha256,
             visibility: BlobVisibility.owner,
           );
-          if (rollback == BlobVisibilityResult.failed) {
+          if (rollback == BlobVisibilityResult.failed ||
+              rollback == BlobVisibilityResult.pendingPurge) {
             allClosed = false;
           }
         }
@@ -282,7 +298,7 @@ class PrivateVideosRepository {
           break;
         case BlobVisibilityResult.shared:
           access = HiddenFilesAccess.linkStillWorks;
-        case BlobVisibilityResult.failed:
+        case BlobVisibilityResult.failed || BlobVisibilityResult.pendingPurge:
           return HiddenFilesAccess.notSwitched;
       }
     }

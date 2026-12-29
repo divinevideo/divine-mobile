@@ -2398,6 +2398,8 @@ void main() {
         expect(sent[1], equals('{"visibility":"owner"}'));
         final options = sent[2] as Options;
         expect(options.headers!['Authorization'], startsWith('Nostr '));
+        expect(options.sendTimeout, isNotNull);
+        expect(options.receiveTimeout, isNotNull);
         expect(options.validateStatus!(404), isTrue);
       });
 
@@ -2421,7 +2423,7 @@ void main() {
 
       for (final (answers, expected, requests) in [
         ([503, 200], BlobVisibilityResult.changed, 2),
-        ([503, 503, 503, 200], BlobVisibilityResult.failed, 3),
+        ([503, 503, 503, 200], BlobVisibilityResult.pendingPurge, 3),
       ]) {
         test(
           'asks $requests times while the server answers $answers',

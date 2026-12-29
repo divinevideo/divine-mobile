@@ -300,6 +300,21 @@ void main() {
             isA<PrivateVideoException>().having(
               (e) => e.failure,
               'failure',
+              PrivateVideoFailure.unavailable,
+            ),
+          ),
+        );
+        expect(sent, equals(['ab public']));
+      });
+
+      test('rolls back a 503-pendingPurge file when show fails', () async {
+        answerFile(_videoHash, BlobVisibilityResult.pendingPurge);
+        await expectLater(
+          repository.show(_video()),
+          throwsA(
+            isA<PrivateVideoException>().having(
+              (e) => e.failure,
+              'failure',
               PrivateVideoFailure.filesLeftOpen,
             ),
           ),
@@ -307,39 +322,82 @@ void main() {
         expect(sent, equals(['ab public', 'ab owner']));
       });
 
-      test('closes opened files again when showing the post fails', () async {
-        answerPost(
-          () async => throw const FunnelcakeApiException(
-            message: 'server error',
-            statusCode: 500,
-          ),
-        );
+      test(
+        're-hides the post before closing opened files when showing the post '
+        'fails',
+        () async {
+          var postCalls = 0;
+          answerPost(() async {
+            postCalls++;
+            if (postCalls == 1) {
+              throw const FunnelcakeApiException(
+                message: 'server error',
+                statusCode: 500,
+              );
+            }
+            return const Duration(seconds: 600);
+          });
 
-        await expectLater(
-          repository.show(_video()),
-          throwsA(
-            isA<PrivateVideoException>().having(
-              (e) => e.failure,
-              'failure',
-              PrivateVideoFailure.unavailable,
+          await expectLater(
+            repository.show(_video()),
+            throwsA(
+              isA<PrivateVideoException>().having(
+                (e) => e.failure,
+                'failure',
+                PrivateVideoFailure.unavailable,
+              ),
             ),
-          ),
-        );
-        expect(
-          sent,
-          equals([
-            'ab public',
-            'cd public',
-            '{"d_tag":"clip","private":false}',
-            'ab owner',
-            'cd owner',
-          ]),
-        );
-      });
+          );
+          expect(
+            sent,
+            equals([
+              'ab public',
+              'cd public',
+              '{"d_tag":"clip","private":false}',
+              '{"d_tag":"clip","private":true}',
+              'ab owner',
+              'cd owner',
+            ]),
+          );
+        },
+      );
 
       test(
-        'reports filesLeftOpen when closing opened files after a failed show '
-        'also fails',
+        'leaves files open if re-hiding the post also fails after an '
+        'ambiguous show failure',
+        () async {
+          answerPost(
+            () async => throw const FunnelcakeApiException(
+              message: 'server error',
+              statusCode: 500,
+            ),
+          );
+
+          await expectLater(
+            repository.show(_video()),
+            throwsA(
+              isA<PrivateVideoException>().having(
+                (e) => e.failure,
+                'failure',
+                PrivateVideoFailure.unavailable,
+              ),
+            ),
+          );
+          expect(
+            sent,
+            equals([
+              'ab public',
+              'cd public',
+              '{"d_tag":"clip","private":false}',
+              '{"d_tag":"clip","private":true}',
+            ]),
+          );
+        },
+      );
+
+      test(
+        'reports filesLeftOpen when re-hide succeeds but closing opened files '
+        'fails',
         () async {
           when(
             () => media.setBlobVisibility(
@@ -350,12 +408,17 @@ void main() {
             sent.add('ab owner');
             return BlobVisibilityResult.failed;
           });
-          answerPost(
-            () async => throw const FunnelcakeApiException(
-              message: 'server error',
-              statusCode: 500,
-            ),
-          );
+          var postCalls = 0;
+          answerPost(() async {
+            postCalls++;
+            if (postCalls == 1) {
+              throw const FunnelcakeApiException(
+                message: 'server error',
+                statusCode: 500,
+              );
+            }
+            return const Duration(seconds: 600);
+          });
 
           await expectLater(
             repository.show(_video()),
@@ -373,6 +436,7 @@ void main() {
               'ab public',
               'cd public',
               '{"d_tag":"clip","private":false}',
+              '{"d_tag":"clip","private":true}',
               'ab owner',
               'cd owner',
             ]),

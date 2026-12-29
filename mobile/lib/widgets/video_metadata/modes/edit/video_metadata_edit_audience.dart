@@ -20,7 +20,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// The Audience switch of a posted video.
 ///
 /// Takes no space while the account cannot hide [video].
-class VideoMetadataEditAudience extends ConsumerWidget {
+class VideoMetadataEditAudience extends ConsumerStatefulWidget {
   const VideoMetadataEditAudience({
     required this.video,
     this.onHidingChanged,
@@ -35,20 +35,80 @@ class VideoMetadataEditAudience extends ConsumerWidget {
   final ValueChanged<bool>? onHidingChanged;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<VideoMetadataEditAudience> createState() =>
+      _VideoMetadataEditAudienceState();
+}
+
+class _VideoMetadataEditAudienceState
+    extends ConsumerState<VideoMetadataEditAudience> {
+  PrivateVideosRepository? _repository;
+  HideVideoCubit? _cubit;
+
+  void _syncCubit(PrivateVideosRepository? repository) {
+    final eligible = repository != null && repository.canHide(widget.video)
+        ? repository
+        : null;
+    // Never tear down a hide already in flight if the provider rebuilds
+    // (for example on an auth capability refresh); keep the cubit alive so it
+    // delivers its outcome and releases the edit screen lock.
+    if (_cubit?.state.status == HideVideoStatus.hiding) return;
+    if (identical(_repository, eligible) &&
+        (eligible == null) == (_cubit == null)) {
+      return;
+    }
+    final oldCubit = _cubit;
+    _repository = eligible;
+    _cubit = eligible == null
+        ? null
+        : HideVideoCubit(
+            repository: eligible,
+            videoEventService: () => ref.read(videoEventServiceProvider),
+          );
+    if (oldCubit != null) {
+      runDetached(
+        oldCubit.close(),
+        'close replaced hide video cubit',
+        logName: 'VideoMetadataEditAudience',
+        category: LogCategory.ui,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    final cubit = _cubit;
+    final wasHiding = cubit?.state.status == HideVideoStatus.hiding;
+    _cubit = null;
+    if (cubit != null) {
+      runDetached(
+        cubit.close(),
+        'close hide video cubit',
+        logName: 'VideoMetadataEditAudience',
+        category: LogCategory.ui,
+      );
+    }
+    if (wasHiding) {
+      final callback = widget.onHidingChanged;
+      if (callback != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => callback(false));
+      }
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final repository = ref.watch(privateVideosRepositoryProvider);
-    if (repository == null || !repository.canHide(video)) {
+    _syncCubit(repository);
+    final cubit = _cubit;
+    if (cubit == null) {
       return const SizedBox.shrink();
     }
-    return BlocProvider(
-      key: ValueKey(repository),
-      create: (_) => HideVideoCubit(
-        repository: repository,
-        videoEventService: () => ref.read(videoEventServiceProvider),
-      ),
+    return BlocProvider<HideVideoCubit>.value(
+      value: cubit,
       child: VideoMetadataEditAudienceView(
-        video: video,
-        onHidingChanged: onHidingChanged,
+        video: widget.video,
+        onHidingChanged: widget.onHidingChanged,
       ),
     );
   }

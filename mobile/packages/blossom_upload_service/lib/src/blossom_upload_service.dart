@@ -653,6 +653,10 @@ class BlossomUploadService {
   /// The pause the server asks for while it clears cached copies.
   static const Duration _visibilityRetryDelay = Duration(seconds: 5);
 
+  /// Upper bound on each visibility request so a stalled connection cannot
+  /// lock the UI indefinitely.
+  static const Duration _visibilityTimeout = Duration(seconds: 30);
+
   /// How long a signed Blossom auth event stays valid. The in-process upload
   /// paths send the request within seconds of signing, so a short window is
   /// fine.
@@ -3747,17 +3751,21 @@ class BlossomUploadService {
       );
       if (signedEvent == null) return BlobVisibilityResult.failed;
 
-      Future<Response<dynamic>> send() => dio.put<dynamic>(
-        '$_defaultServerUrl/$sha256/visibility',
-        data: jsonEncode({'visibility': visibility.name}),
-        options: Options(
-          headers: {
-            'Authorization': _buildAuthHeader(signedEvent),
-            'Content-Type': 'application/json',
-          },
-          validateStatus: (_) => true,
-        ),
-      );
+      Future<Response<dynamic>> send() => dio
+          .put<dynamic>(
+            '$_defaultServerUrl/$sha256/visibility',
+            data: jsonEncode({'visibility': visibility.name}),
+            options: Options(
+              headers: {
+                'Authorization': _buildAuthHeader(signedEvent),
+                'Content-Type': 'application/json',
+              },
+              sendTimeout: _visibilityTimeout,
+              receiveTimeout: _visibilityTimeout,
+              validateStatus: (_) => true,
+            ),
+          )
+          .timeout(_visibilityTimeout);
       var response = await send();
       for (
         var attempt = 1;
@@ -3771,6 +3779,7 @@ class BlossomUploadService {
         200 => BlobVisibilityResult.changed,
         409 => BlobVisibilityResult.shared,
         404 => BlobVisibilityResult.notFound,
+        503 => BlobVisibilityResult.pendingPurge,
         _ => BlobVisibilityResult.failed,
       };
       if (result != BlobVisibilityResult.changed) {

@@ -1,6 +1,8 @@
 // ABOUTME: Tests the Everyone / Only me switch of a posted video.
 // ABOUTME: Covers who gets it, the confirmation, and what each outcome says.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -69,6 +71,63 @@ void main() {
 
       expect(find.text(l10n.videoAudienceOnlyMe), findsNothing);
     });
+
+    testWidgets(
+      'keeps an in-flight hide alive when the repository provider rebuilds',
+      (tester) async {
+        final firstRepo = _MockRepository();
+        final secondRepo = _MockRepository();
+        final hideCompleter = Completer<HiddenFilesAccess>();
+        when(() => firstRepo.canHide(video)).thenReturn(true);
+        when(() => secondRepo.canHide(video)).thenReturn(true);
+        when(
+          () => firstRepo.hide(video),
+        ).thenAnswer((_) => hideCompleter.future);
+
+        final goRouter = MockGoRouter();
+        when(goRouter.canPop).thenReturn(true);
+        final hidingChanges = <bool>[];
+        final activeRepo = ValueNotifier<PrivateVideosRepository?>(firstRepo);
+
+        await tester.pumpWidget(
+          ValueListenableBuilder<PrivateVideosRepository?>(
+            valueListenable: activeRepo,
+            builder: (_, repo, _) => testMaterialApp(
+              home: MockGoRouterProvider(
+                goRouter: goRouter,
+                child: Scaffold(
+                  body: VideoMetadataEditAudience(
+                    video: video,
+                    onHidingChanged: hidingChanges.add,
+                  ),
+                ),
+              ),
+              additionalOverrides: [
+                privateVideosRepositoryProvider.overrideWithValue(repo),
+              ],
+            ),
+          ),
+        );
+
+        await tester.tap(find.text(l10n.videoAudienceOnlyMe));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.privateVideoHideConfirm));
+        await tester.pump();
+
+        expect(hidingChanges, equals([true]));
+
+        // Simulate auth capability refresh rebuilding the repository mid-hide.
+        activeRepo.value = secondRepo;
+        await tester.pump();
+
+        hideCompleter.complete(HiddenFilesAccess.ownerOnly);
+        await tester.pumpAndSettle();
+
+        expect(hidingChanges, equals([true, false]));
+        verify(() => goRouter.pop<Object?>()).called(1);
+        activeRepo.dispose();
+      },
+    );
   });
 
   group(VideoMetadataEditAudienceView, () {
