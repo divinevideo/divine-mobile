@@ -104,12 +104,18 @@ void main() {
       await tester.tap(findByTooltip(l10n.profileSetupEditBannerLabel));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.profileSetupImageUploadFromCameraRoll));
+      // Close the sheet so picking starts, then let native dart:ui image
+      // decoding finish outside FakeAsync before pumping the result.
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
       await tester.pumpAndSettle();
     }
 
     testWidgets('dispatches $ProfileBannerUploadRequested with the cropped '
         'bytes', (tester) async {
-      stubPickedFile([9, 9, 9]);
+      stubPickedFile(validTestPngBytes);
       final croppedBytes = Uint8List.fromList([1, 2, 3, 4]);
       final launcher = _FakeCropLauncher(croppedBytes);
       await pump(tester, launcher.launch);
@@ -143,7 +149,7 @@ void main() {
     });
 
     testWidgets('rejects a pick whose file is gone', (tester) async {
-      stubPickedFile([9, 9, 9]).deleteSync();
+      stubPickedFile(validTestPngBytes).deleteSync();
       final launcher = _FakeCropLauncher(Uint8List.fromList([1, 2, 3]));
       await pump(tester, launcher.launch);
 
@@ -154,12 +160,30 @@ void main() {
       expect(find.text(l10n.profileSetupImageSelectionFailed), findsOneWidget);
     });
 
+    testWidgets(
+      'rejects an undecodable pick before opening the crop editor',
+      (tester) async {
+        stubPickedFile([9, 9, 9]);
+        final launcher = _FakeCropLauncher(Uint8List.fromList([1, 2, 3]));
+        await pump(tester, launcher.launch);
+
+        await pickBannerFromGallery(tester);
+
+        expect(launcher.callCount, 0);
+        verifyNever(() => bloc.add(any()));
+        expect(
+          find.text(l10n.profileSetupImageSelectionFailed),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('drops the upload when the editor closed during the crop', (
       tester,
     ) async {
       // Picking and cropping are full screens; leaving the profile editor
       // while they are open closes the bloc before the crop returns.
-      stubPickedFile([9, 9, 9]);
+      stubPickedFile(validTestPngBytes);
       final launcher = _FakeCropLauncher(Uint8List.fromList([1, 2, 3, 4]));
       await pump(tester, launcher.launch);
       when(() => bloc.isClosed).thenReturn(true);

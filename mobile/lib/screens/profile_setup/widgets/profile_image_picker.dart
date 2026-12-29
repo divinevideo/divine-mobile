@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:file_selector/file_selector.dart';
@@ -81,10 +82,11 @@ class ProfileImageSelection {
 ///
 /// Returns `null` when the picker handed back nothing usable — a missing file,
 /// a zero-byte file (iOS occasionally returns an empty temporary JPEG), an
-/// empty web blob, or an I/O failure while checking. Callers must surface a
-/// recoverable selection failure instead: the crop editor decodes its source
-/// through image providers, so an empty source throws "file is empty" and
-/// "invalid image data" as fatal errors before the user can crop anything.
+/// empty web blob, an undecodable or unsupported image format, or an I/O
+/// failure while checking. Callers must surface a recoverable selection failure
+/// instead: the crop editor decodes its source through image providers and
+/// `decodeImageFromList`, so an empty or corrupt source throws "file is empty"
+/// and "Invalid image data" as uncaught errors before the user can crop.
 Future<ProfileImageSelection?> resolveProfileImageSelection(
   XFile picked,
 ) async {
@@ -96,6 +98,9 @@ Future<ProfileImageSelection?> resolveProfileImageSelection(
         _logEmptySelection();
         return null;
       }
+      if (!await _canDecodeImageBytes(bytes)) {
+        return null;
+      }
       return ProfileImageSelection.bytes(bytes);
     }
 
@@ -105,6 +110,9 @@ Future<ProfileImageSelection?> resolveProfileImageSelection(
     // temporary file is already gone, which lands in the rejection below.
     if (file.lengthSync() == 0) {
       _logEmptySelection();
+      return null;
+    }
+    if (!await _canDecodeImageFile(file)) {
       return null;
     }
     return ProfileImageSelection.file(file);
@@ -119,6 +127,51 @@ Future<ProfileImageSelection?> resolveProfileImageSelection(
       category: LogCategory.ui,
     );
     return null;
+  }
+}
+
+Future<bool> _canDecodeImageFile(File file) async {
+  try {
+    final buffer = await ui.ImmutableBuffer.fromFilePath(file.path);
+    return await _canDecodeImmutableBuffer(buffer);
+  } on Object catch (e) {
+    _logUndecodableSelection(e);
+    return false;
+  }
+}
+
+Future<bool> _canDecodeImageBytes(Uint8List bytes) async {
+  try {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    return await _canDecodeImmutableBuffer(buffer);
+  } on Object catch (e) {
+    _logUndecodableSelection(e);
+    return false;
+  }
+}
+
+/// Validates [buffer] through Flutter's native image codec (`ImageDescriptor`
+/// and `instantiateCodec` at 1x1 target size) so undecodable, corrupt, or
+/// unsupported image formats are rejected before `pro_image_editor` attempts
+/// `instantiateImageCodecWithSize`. Always disposes [buffer].
+Future<bool> _canDecodeImmutableBuffer(ui.ImmutableBuffer buffer) async {
+  ui.ImageDescriptor? descriptor;
+  ui.Codec? codec;
+  try {
+    descriptor = await ui.ImageDescriptor.encoded(buffer);
+    if (descriptor.width <= 0 || descriptor.height <= 0) {
+      _logUndecodableSelection('zero-sized image');
+      return false;
+    }
+    codec = await descriptor.instantiateCodec(targetWidth: 1, targetHeight: 1);
+    return codec.frameCount > 0;
+  } on Object catch (e) {
+    _logUndecodableSelection(e);
+    return false;
+  } finally {
+    codec?.dispose();
+    descriptor?.dispose();
+    buffer.dispose();
   }
 }
 
@@ -141,6 +194,15 @@ void showProfileImageSelectionFailed(BuildContext context) {
 void _logEmptySelection() {
   Log.warning(
     'Picked image is missing or empty; not opening the crop editor',
+    name: 'ProfileSetupScreen',
+    category: LogCategory.ui,
+  );
+}
+
+void _logUndecodableSelection(Object error) {
+  Log.warning(
+    'Picked image could not be decoded (${error.runtimeType}); '
+    'not opening the crop editor',
     name: 'ProfileSetupScreen',
     category: LogCategory.ui,
   );

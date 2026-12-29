@@ -286,6 +286,12 @@ void main() {
         await tester.tap(find.byType(DivineIconButton));
         await tester.pumpAndSettle();
         await tester.tap(find.text(l10n.profileSetupImageUploadFromCameraRoll));
+        // Close the sheet so _pickImage starts, then let native dart:ui image
+        // decoding finish outside FakeAsync before pumping the result.
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
         await tester.pumpAndSettle();
       }
 
@@ -294,7 +300,7 @@ void main() {
         (tester) async {
           debugDefaultTargetPlatformOverride = TargetPlatform.android;
           try {
-            stubPickedFile([9, 9, 9]);
+            stubPickedFile(validTestPngBytes);
             final croppedBytes = Uint8List.fromList([1, 2, 3, 4]);
             final launcher = _FakeCropLauncher(croppedBytes);
             await pump(tester, cropLauncher: launcher.launch);
@@ -324,7 +330,7 @@ void main() {
       ) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         try {
-          stubPickedFile([9, 9, 9]);
+          stubPickedFile(validTestPngBytes);
           final launcher = _FakeCropLauncher(null);
           await pump(tester, cropLauncher: launcher.launch);
 
@@ -364,7 +370,7 @@ void main() {
       testWidgets('rejects a pick whose file is gone', (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         try {
-          stubPickedFile([9, 9, 9]).deleteSync();
+          stubPickedFile(validTestPngBytes).deleteSync();
           final launcher = _FakeCropLauncher(Uint8List.fromList([1, 2, 3]));
           await pump(tester, cropLauncher: launcher.launch);
 
@@ -380,6 +386,29 @@ void main() {
           debugDefaultTargetPlatformOverride = null;
         }
       });
+
+      testWidgets(
+        'rejects an undecodable pick before opening the crop editor',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.android;
+          try {
+            stubPickedFile([9, 9, 9]);
+            final launcher = _FakeCropLauncher(Uint8List.fromList([1, 2, 3]));
+            await pump(tester, cropLauncher: launcher.launch);
+
+            await pickFromGallery(tester);
+
+            expect(launcher.callCount, 0);
+            verifyNever(() => bloc.add(any()));
+            expect(
+              find.text(l10n.profileSetupImageSelectionFailed),
+              findsOneWidget,
+            );
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        },
+      );
 
       testWidgets(
         'camera permission denial shows localized copy, not the exception',
