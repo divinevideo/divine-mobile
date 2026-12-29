@@ -285,6 +285,10 @@ class VideoEditorCanvas extends StatelessWidget {
   /// A mounted editor gets back the instance it started from, not null: it
   /// checks the history again once its video is ready, which can be after a
   /// rebuild.
+  ///
+  /// A history whose edits were all undone holds no entry and starts the
+  /// editor like a new session. Importing it would leave the first entry
+  /// blank, without the clips and the song a session starts with.
   @visibleForTesting
   static ImportStateHistory? resolveInitStateHistory({
     required bool isEditorMounted,
@@ -293,12 +297,13 @@ class VideoEditorCanvas extends StatelessWidget {
   }) {
     if (isEditorMounted) return current;
     if (editorStateHistory.isEmpty) return null;
-    return ImportStateHistory.fromMap(
+    final history = ImportStateHistory.fromMap(
       editorStateHistory,
       configs: const ImportEditorConfigs(
         widgetLoader: videoEditorWidgetLayerLoader,
       ),
     );
+    return history.stateHistory.isEmpty ? null : history;
   }
 
   /// Whether the editor's history can be written to yet.
@@ -390,12 +395,6 @@ class VideoEditorCanvas extends StatelessWidget {
         ).firstOrNull ??
         position;
   }
-
-  @visibleForTesting
-  static bool shouldSeedSelectedSoundAsAudioTrack({
-    required bool hasSelectedSound,
-    required bool seedSelectedSoundAsAudioTrack,
-  }) => hasSelectedSound && seedSelectedSoundAsAudioTrack;
 
   /// Tolerance within which a player position report is treated as having
   /// converged on a pending scrub / swap target. Comfortably wider than a
@@ -3111,20 +3110,45 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     );
   }
 
-  /// Timeline end position for a lip-sync sound seeded on editor init.
+  /// The [song] the clips were recorded against, as the track the timeline
+  /// starts with.
   ///
-  /// Spans from zero up to the sound's own length, capped where the export
+  /// Spans from zero up to the song's own length, capped where the export
   /// stops. The editor re-clamps it to the real video duration once that is
   /// measured.
-  Duration _lipSyncAudioEndTime(double? durationSecs) {
+  AudioEvent _recordedSongTrack(AudioEvent song) {
     final maxMs = ref
         .read(clipManagerProvider)
         .maxOutputDuration
         .inMilliseconds;
-    final soundMs = durationSecs != null
-        ? (durationSecs * 1000).round()
-        : maxMs;
-    return Duration(milliseconds: min(soundMs, maxMs));
+    final duration = song.duration;
+    final songMs = duration != null ? (duration * 1000).round() : maxMs;
+    return song.copyWith(
+      id: '${song.id}-${DateTime.now().millisecondsSinceEpoch}',
+      startTime: Duration.zero,
+      endTime: Duration(milliseconds: min(songMs, maxMs)),
+    );
+  }
+
+  /// Puts the song the clips were recorded against back on the timeline of a
+  /// session that starts from a saved history.
+  ///
+  /// The song is on the timeline from the session's first entry on, which the
+  /// editor leaves out of the history it exports. The export still plays the
+  /// song wherever the edit stores no sounds, so without this it would be in
+  /// the video but could not be seen, heard or deleted.
+  ///
+  /// A draft also keeps a song that was added in the editor as its selected
+  /// sound. That one is in the history already.
+  void _restoreRecordedSong(VideoEditorScope scope) {
+    final song = ref.read(videoEditorProvider).selectedSound;
+    final stateManager = scope.editor?.stateManager;
+    if (song == null ||
+        stateManager == null ||
+        stateManager.everHeldAudioTrack(song.id)) {
+      return;
+    }
+    stateManager.addStartingAudioTrack(_recordedSongTrack(song));
   }
 
   /// Mirrors the main editor's capabilities, overlay items and clip snapshot
@@ -4690,16 +4714,11 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               onAfterViewInit: () {
                 _isInitialized = true;
 
-                if (editorStateHistory.isEmpty) {
+                if (_initStateHistory == null) {
                   final clips = ref.read(clipManagerProvider).clips;
-                  final editorState = ref.read(videoEditorProvider);
-                  final selectedSound = editorState.selectedSound;
-                  final shouldSeedSelectedSound =
-                      VideoEditorCanvas.shouldSeedSelectedSoundAsAudioTrack(
-                        hasSelectedSound: selectedSound != null,
-                        seedSelectedSoundAsAudioTrack:
-                            editorState.seedSelectedSoundAsAudioTrack,
-                      );
+                  final recordedSong = ref
+                      .read(videoEditorProvider)
+                      .selectedSound;
 
                   final firstEntry = scope.requireEditor.stateHistory.first;
                   scope.requireEditor.stateManager.replaceHistory(
@@ -4709,26 +4728,13 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                         VideoEditorConstants.clipsStateHistoryKey: clips
                             .map((e) => e.toJson())
                             .toList(),
-                        // Lip-sync: the recorder picked a sound the clips were
-                        // recorded against (and muted on handoff). Seed it as the
-                        // timeline's audio track only when the recorder marked
-                        // this as a handoff, not for every selected editor/draft
-                        // sound. The editor re-clamps the window to the real
-                        // video duration on the next
-                        // TimelineOverlayTotalDurationChanged.
-                        if (shouldSeedSelectedSound)
+                        // The clips were recorded against this song, so it
+                        // is on the timeline from the start. Without edits
+                        // that also holds for a restored draft: a song added
+                        // in the editor is an edit.
+                        if (recordedSong != null)
                           VideoEditorConstants.audioStateHistoryKey: [
-                            selectedSound!
-                                .copyWith(
-                                  id:
-                                      '${selectedSound.id}-'
-                                      '${DateTime.now().millisecondsSinceEpoch}',
-                                  startTime: Duration.zero,
-                                  endTime: _lipSyncAudioEndTime(
-                                    selectedSound.duration,
-                                  ),
-                                )
-                                .toJson(),
+                            _recordedSongTrack(recordedSong).toJson(),
                           ],
                       },
                     ),
@@ -4738,7 +4744,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
                 // Otherwise onImportHistoryEnd lifts them.
                 if (VideoEditorCanvas.canWriteHistory(
-                  startsFromHistory: editorStateHistory.isNotEmpty,
+                  startsFromHistory: _initStateHistory != null,
                   isHistoryImported: _isHistoryImported,
                 )) {
                   _runDetached(
@@ -4792,6 +4798,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 _isImportingHistory = false;
                 _isHistoryImported = true;
                 InterruptedRenderMonitor.noteEditorPhase('historyImported');
+                _restoreRecordedSong(scope);
                 // Before the view is ready, onAfterViewInit lifts them.
                 if (_isInitialized) {
                   _runDetached(

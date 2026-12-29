@@ -935,28 +935,27 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     state = state.copyWith(
       selectedSound: sound,
       clearSelectedSound: sound == null,
-      seedSelectedSoundAsAudioTrack: false,
+      muteClipsForSelectedSound: false,
       clearAudioShareAttribution: true,
     );
     invalidateFinalRenderedClip();
     triggerAutosave();
   }
 
-  /// Select a recorder-backed sound that should become an editor audio track.
+  /// Select the sound the camera plays while it records.
   ///
-  /// Lip-sync records clips while playing this sound, then mutes those clips
-  /// before opening the editor. The selected sound must therefore be seeded
-  /// into the editor timeline exactly once on editor initialization.
+  /// The clips are recorded against it, so they are muted before the editor
+  /// opens. The editor starts with the sound as a track on its timeline.
   void selectRecorderAudioTrack(AudioEvent? sound) {
     if (sound == state.selectedSound &&
-        state.seedSelectedSoundAsAudioTrack == (sound != null)) {
+        state.muteClipsForSelectedSound == (sound != null)) {
       return;
     }
 
     state = state.copyWith(
       selectedSound: sound,
       clearSelectedSound: sound == null,
-      seedSelectedSoundAsAudioTrack: sound != null,
+      muteClipsForSelectedSound: sound != null,
       clearAudioShareAttribution: true,
     );
     invalidateFinalRenderedClip();
@@ -1903,7 +1902,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       ideasTranscript: draft.ideasTranscript,
       captionMentions: draft.captionMentions,
       selectedSound: draft.selectedSound,
-      seedSelectedSoundAsAudioTrack: false,
+      muteClipsForSelectedSound: false,
       contentWarnings: draft.contentWarnings,
       finalRenderedClip: validFinalRenderedClip,
       clearFinalRenderedClip: validFinalRenderedClip == null,
