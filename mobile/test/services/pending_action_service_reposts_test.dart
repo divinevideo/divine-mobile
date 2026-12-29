@@ -59,6 +59,7 @@ class _MockNostrClient extends Mock implements NostrClient {
     });
     when(() => deleteEvent(any())).thenAnswer((invocation) async {
       onDelete?.call();
+      if (!acceptsDeletions) return null;
       final id = invocation.positionalArguments.single as String;
       _store.add(
         Event(_user, EventKind.eventDeletion, [
@@ -80,6 +81,9 @@ class _MockNostrClient extends Mock implements NostrClient {
 
   /// Whether a deletion's OK reaches this device.
   bool confirmsDeletions = true;
+
+  /// Whether the relay stores the deletion at all.
+  bool acceptsDeletions = true;
 
   /// Runs while the relay is deciding whether to accept the deletion.
   void Function()? onDelete;
@@ -199,7 +203,7 @@ void main() {
               type: isRepost
                   ? PendingActionType.repost
                   : PendingActionType.unrepost,
-              targetId: addressableId,
+              targetId: isRepost ? addressableId : eventId ?? addressableId,
               authorPubkey: originalAuthorPubkey,
               addressableId: addressableId,
               requestedAt: takenBackAt,
@@ -224,8 +228,9 @@ void main() {
         ..registerExecutor(
           PendingActionType.unrepost,
           (action) => running.executeUnrepostAction(
-            action.targetId,
+            action.queueTarget,
             takenBackAt: action.createdAt,
+            repostEventId: action.takenBackRepostId,
           ),
         );
       await repository.initialize();
@@ -304,6 +309,31 @@ void main() {
       await repost();
 
       await expectOneLiveRepost();
+    });
+
+    test('takes back a known repost from a faster clock after an offline '
+        'restart', () async {
+      client.addRepost(DateTime.now().add(const Duration(minutes: 2)));
+      await repository.syncUserReposts();
+      isOnline = false;
+      await repository.unrepostVideo(_video);
+      stopApp();
+      await startApp();
+
+      await expectNoLiveRepost();
+    });
+
+    test('retries a refused deletion of a known repost from a faster '
+        'clock', () async {
+      client.addRepost(DateTime.now().add(const Duration(minutes: 2)));
+      await repository.syncUserReposts();
+      client.acceptsDeletions = false;
+      await repository.unrepostVideo(_video);
+      await queue.syncPendingActions();
+      expect(await queued(), equals([PendingActionType.unrepost]));
+
+      client.acceptsDeletions = true;
+      await expectNoLiveRepost();
     });
 
     test('uses the tap time when a failed deletion reaches the queue after '

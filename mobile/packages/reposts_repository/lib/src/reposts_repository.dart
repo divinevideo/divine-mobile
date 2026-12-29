@@ -57,6 +57,7 @@ typedef IsOnlineCallback = bool Function();
 
 /// Callback to queue an action for offline sync. [takenBackAt] is the time
 /// of the user's tap, even when the deletion failed much later.
+/// For a take-back, [eventId] names the repost itself when known.
 typedef QueueOfflineRepostCallback =
     Future<void> Function({
       required bool isRepost,
@@ -773,6 +774,7 @@ class RepostsRepository {
         isRepost: false,
         addressableId: coordinate,
         originalAuthorPubkey: record.originalAuthorPubkey,
+        eventId: isPlaceholder ? null : record.repostEventId,
         takenBackAt: takenBackAt,
       );
       return;
@@ -862,6 +864,7 @@ class RepostsRepository {
           isRepost: false,
           addressableId: coordinate,
           originalAuthorPubkey: record.originalAuthorPubkey,
+          eventId: record.repostEventId,
           takenBackAt: takenBackAt,
         );
         return false;
@@ -959,6 +962,8 @@ class RepostsRepository {
   ///
   /// [takenBackAt] is when the user took the repost back. A repost made after
   /// that is another one, which the user wants to keep.
+  /// [repostEventId] identifies the exact repost the user took back even
+  /// after a restart, when that event came from a device with a faster clock.
   ///
   /// Throws `UnrepostFailedException` when a deletion fails, and
   /// `UnrepostUnansweredException` when there was nothing to delete and the
@@ -967,11 +972,13 @@ class RepostsRepository {
   Future<void> executeUnrepostAction(
     String coordinate, {
     DateTime? takenBackAt,
+    String? repostEventId,
   }) async {
     await _ensureInitialized();
     // The event of a repost made on another device carries that device's clock.
     bool isTakenBack(RepostRecord repost) =>
         takenBackAt == null ||
+        repost.repostEventId == repostEventId ||
         _retractedRepostIds.contains(repost.repostEventId) ||
         !repost.createdAt.isAfter(takenBackAt);
 

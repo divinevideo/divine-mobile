@@ -80,6 +80,19 @@ class PendingAction {
   final String? lastError;
   final DateTime? lastAttemptAt;
 
+  /// Repost actions conflict by video, even when a take-back also names the
+  /// exact Kind 16 event to delete.
+  String get queueTarget =>
+      type == PendingActionType.repost || type == PendingActionType.unrepost
+      ? addressableId ?? targetId
+      : targetId;
+
+  /// Older queue rows used the video's coordinate for both fields.
+  String? get takenBackRepostId =>
+      type == PendingActionType.unrepost && targetId != queueTarget
+      ? targetId
+      : null;
+
   /// Maximum number of retry attempts before marking as failed
   static const int maxRetries = 5;
 
@@ -113,7 +126,7 @@ class PendingAction {
 
   /// Check if this action cancels another action on the same target
   bool cancels(PendingAction other) {
-    if (targetId != other.targetId) return false;
+    if (queueTarget != other.queueTarget) return false;
     return type == other.oppositeType;
   }
 

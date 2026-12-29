@@ -230,12 +230,21 @@ class PendingActionService extends ChangeNotifier {
     DateTime? requestedAt,
   }) async {
     await initialize();
+    final action = PendingAction.create(
+      type: type,
+      targetId: targetId,
+      userPubkey: _userPubkey,
+      authorPubkey: authorPubkey,
+      addressableId: addressableId,
+      targetKind: targetKind,
+      createdAt: requestedAt,
+    );
     final unsettled = [
-      for (final action in await _dao.getAllActions(_userPubkey))
-        if (action.targetId == targetId &&
-            _isUnsettled(action.status) &&
-            (requestedAt == null || !action.createdAt.isAfter(requestedAt)))
-          action,
+      for (final other in await _dao.getAllActions(_userPubkey))
+        if (other.queueTarget == action.queueTarget &&
+            _isUnsettled(other.status) &&
+            (requestedAt == null || !other.createdAt.isAfter(requestedAt)))
+          other,
     ];
     final isSettled = switch (type) {
       PendingActionType.repost => switch (unsettled.lastOrNull) {
@@ -260,17 +269,6 @@ class PendingActionService extends ChangeNotifier {
       );
       return;
     }
-
-    // Create and save new action
-    final action = PendingAction.create(
-      type: type,
-      targetId: targetId,
-      userPubkey: _userPubkey,
-      authorPubkey: authorPubkey,
-      addressableId: addressableId,
-      targetKind: targetKind,
-      createdAt: requestedAt,
-    );
 
     await _dao.upsertAction(action);
     await _refreshCache();
@@ -312,10 +310,10 @@ class PendingActionService extends ChangeNotifier {
     final actions = await _dao.getAllActions(_userPubkey);
     for (final action in actions.reversed) {
       if (action.type == PendingActionType.unrepost) {
-        takenBack.add(action.targetId);
+        takenBack.add(action.queueTarget);
       } else if (action.type == PendingActionType.repost &&
           _isWaiting(action) &&
-          takenBack.contains(action.targetId)) {
+          takenBack.contains(action.queueTarget)) {
         await _dao.deleteAction(action.id);
       }
     }
@@ -327,7 +325,7 @@ class PendingActionService extends ChangeNotifier {
   /// Check if there's a pending action for a target
   bool hasPendingAction(String targetId, PendingActionType type) {
     return _cachedPendingActions.any(
-      (a) => a.targetId == targetId && a.type == type,
+      (a) => a.queueTarget == targetId && a.type == type,
     );
   }
 
@@ -335,7 +333,7 @@ class PendingActionService extends ChangeNotifier {
   PendingAction? getPendingAction(String targetId, PendingActionType type) {
     try {
       return _cachedPendingActions.firstWhere(
-        (a) => a.targetId == targetId && a.type == type,
+        (a) => a.queueTarget == targetId && a.type == type,
       );
     } catch (_) {
       return null;

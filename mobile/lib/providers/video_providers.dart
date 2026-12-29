@@ -1375,7 +1375,7 @@ RepostsRepository repostsRepository(Ref ref) {
               type: isRepost
                   ? PendingActionType.repost
                   : PendingActionType.unrepost,
-              targetId: addressableId,
+              targetId: isRepost ? addressableId : eventId ?? addressableId,
               authorPubkey: originalAuthorPubkey,
               addressableId: addressableId,
               requestedAt: takenBackAt,
@@ -1389,7 +1389,7 @@ RepostsRepository repostsRepository(Ref ref) {
     pendingActionService.registerExecutor(
       PendingActionType.repost,
       (action) => repository.executeRepostAction(
-        addressableId: action.addressableId ?? action.targetId,
+        addressableId: action.queueTarget,
         originalAuthorPubkey: action.authorPubkey ?? '',
         requestedAt: action.createdAt,
       ),
@@ -1397,8 +1397,9 @@ RepostsRepository repostsRepository(Ref ref) {
     pendingActionService.registerExecutor(
       PendingActionType.unrepost,
       (action) => repository.executeUnrepostAction(
-        action.addressableId ?? action.targetId,
+        action.queueTarget,
         takenBackAt: action.createdAt,
+        repostEventId: action.takenBackRepostId,
       ),
     );
   }
