@@ -20029,13 +20029,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'గరిష్టంగా 3 మంది స్నేహితులను ఆహ్వానించండి. ప్రతి ఒక్కరూ తమ భాగాన్ని చిత్రీకరిస్తారు, అన్నీ ఒక స్ప్లిట్-స్క్రీన్ వీడియోగా కలుస్తాయి.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'గరిష్టంగా 3 మంది స్నేహితులు. ఒకే స్ప్లిట్-స్క్రీన్ వీడియో.';
+
+  @override
   String get collabRoomLobbyInvite => 'స్నేహితులను ఆహ్వానించండి';
 
   @override
   String get collabRoomInvitePickerTitle => 'ఎవరు ఉన్నారు?';
-
-  @override
-  String get collabRoomLobbyRooms => 'మీ రూమ్‌లు';
 
   @override
   String get collabRoomTileHosting => 'మీ రూమ్';
@@ -20044,10 +20045,20 @@ class AppLocalizationsTe extends AppLocalizations {
   String get collabRoomTileGuest => 'స్నేహితుని రూమ్';
 
   @override
-  String get collabRoomPhaseLobby => 'ఇతరులు చేరడం కోసం వేచి ఉంది';
+  String collabRoomTileOwner(String name) {
+    return '$name రూమ్';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'భాగాలు చిత్రీకరించబడుతున్నాయి';
+  String get collabRoomTileInvited => 'మీకు ఆహ్వానం వచ్చింది';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'భాగాలు చిత్రీకరించబడుతున్నాయి · $totalలో $done';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'ఇతరులు చేరడం కోసం వేచి ఉంది';
 
   @override
   String get collabRoomPhaseReady => 'చిత్రీకరణకు సిద్ధం';
@@ -20055,10 +20066,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'హోస్ట్ చిత్రీకరణ మొదలుపెట్టడం కోసం వేచి ఉంది';
-
-  @override
-  String get collabRoomPhaseInvited =>
-      'మీకు ఆహ్వానం వచ్చింది. చేరడానికి నొక్కండి.';
 
   @override
   String get collabRoomCreateFailed =>

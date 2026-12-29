@@ -286,10 +286,16 @@ class VideoEditorEffectsState extends Equatable {
   /// and a new security cam's clock starts at midnight.
   final DateStampDefaults? dateStamp;
 
-  /// The committed effects as a style to save, to put on another video; see
-  /// [EffectStyle.of].
-  EffectStyle get appliedStyle =>
-      EffectStyle.of(applied, videoEnd: timelineEnd, dateStamp: dateStamp);
+  /// The committed effects as a style to save, to put on another video,
+  /// without the [switchedOff] ones; see [EffectStyle.of].
+  EffectStyle get appliedStyle => EffectStyle.of(
+    [
+      for (final entry in applied)
+        if (!switchedOff.contains(entry.type)) entry,
+    ],
+    videoEnd: timelineEnd,
+    dateStamp: dateStamp,
+  );
 
   /// The settings a picked effect of [type] stores next to its intensity:
   /// the user's for the picked type, and otherwise what a new one starts at

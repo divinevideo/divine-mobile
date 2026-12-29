@@ -14,6 +14,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/aspect_ratio_extensions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -174,10 +175,10 @@ class DraftRenderParametersService {
             .copyWith(meta: draft.editMeta);
 
     final audioTracks = buildRenderAudioTracks(
-      metaTracks: base.audioTracksFromMeta,
-      // Mirrors the in-editor export: a recorder-picked sound never becomes a
-      // timeline track, so without this the same draft publishes with music
-      // from the editor and silent from the library.
+      metaTracks: draft.timelineAudioTracks,
+      // Mirrors the in-editor export: a recorder-picked sound only becomes a
+      // timeline track in the editor, so without this a draft that never got
+      // there publishes silent from the library.
       selectedSound: draft.selectedSound,
       logName: _logName,
     );

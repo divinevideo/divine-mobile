@@ -1081,10 +1081,8 @@ void main() {
     /// A handoff to [_peer] a previous session left in the queue, in
     /// [status], charged [retries] failed attempts.
     /// Starts capturing log lines for this test; [loggedLines] reads them.
-    /// The capture is process-wide, so it is cleared again afterwards.
     Future<void> captureLogs() async {
       await LogCaptureService().clearAllLogs();
-      addTearDown(LogCaptureService().clearAllLogs);
     }
 
     /// The messages logged since [captureLogs].
@@ -1376,7 +1374,6 @@ void main() {
 
       test('no ticket value reaches the captured logs', () async {
         await LogCaptureService().clearAllLogs();
-        addTearDown(LogCaptureService().clearAllLogs);
         followed = [(pubkey: _peer, mutual: true)];
         relayAccepts = false;
         expect(await handOff(), equals(1));

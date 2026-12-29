@@ -24,10 +24,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import 'support/live_dm_reads.dart';
+import 'support/one_shot_reads.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     stubQuietLiveDeletions(this);
+    stubReadsWithoutRelay(this);
   }
 }
 
@@ -519,7 +521,6 @@ void main() {
             updatedAt: _now(),
           );
           await LogCaptureService().clearAllLogs();
-          addTearDown(LogCaptureService().clearAllLogs);
           ticketsDao.failOn = 'newestTicketForService.issued';
         });
 
@@ -950,7 +951,6 @@ void main() {
 
         setUp(() async {
           await LogCaptureService().clearAllLogs();
-          addTearDown(LogCaptureService().clearAllLogs);
           final rumor = Event(_owner, EventKind.privateDirectMessage, [
             ['p', _peer],
             ['dm_push_ticket', _ticket],
@@ -1341,7 +1341,6 @@ void main() {
 
       test('no ticket value reaches the captured logs', () async {
         await LogCaptureService().clearAllLogs();
-        addTearDown(LogCaptureService().clearAllLogs);
         final wraps = [
           await _wrap(
             sealSecret: _peerSecret,
@@ -1581,7 +1580,6 @@ void main() {
         'a logged database error quoting a rumor omits its ticket',
         () async {
           await LogCaptureService().clearAllLogs();
-          addTearDown(LogCaptureService().clearAllLogs);
           final tagsJson = jsonEncode([
             ['p', _peer],
             ['dm_push_ticket', _ticket],

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:loop_alignment_repository/loop_alignment_repository.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/extensions/song_tracks_extensions.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
@@ -434,8 +435,11 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// rendered/exported layers can never drift apart. Callable from either the
   /// timeline (by cue id) or the canvas (by the removed layer's cue id).
   ///
+  /// With [skipUpdateHistory] the current entry is changed in place instead;
+  /// see [removeDroppedLayer].
+  ///
   /// No-op when there is no caption track or nothing matches [cueId].
-  void removeCaptionCue(String cueId) {
+  void removeCaptionCue(String cueId, {bool skipUpdateHistory = false}) {
     final track = stateManager.captionTrack;
     if (track == null) return;
 
@@ -451,16 +455,33 @@ extension VideoEditorExtensions on ProImageEditorState {
     final removedLayer = remainingLayers.length != activeLayers.length;
     if (!removedCue && !removedLayer) return;
 
-    addHistory(
-      layers: remainingLayers,
-      meta: {
-        ...stateManager.activeMeta,
-        VideoEditorConstants.captionsStateHistoryKey: track
-            .copyWith(cues: remainingCues)
-            .toJson(),
-      },
-    );
+    final updated = track.copyWith(cues: remainingCues).toJson();
+    if (skipUpdateHistory) {
+      stateManager.activeMeta[VideoEditorConstants.captionsStateHistoryKey] =
+          updated;
+      activeLayers.removeWhere((layer) => captionCueIdOf(layer) == cueId);
+    } else {
+      addHistory(
+        layers: remainingLayers,
+        meta: {
+          ...stateManager.activeMeta,
+          VideoEditorConstants.captionsStateHistoryKey: updated,
+        },
+      );
+    }
     setState(() {});
+  }
+
+  /// Takes [layer], dropped on the trash, off the video within the history
+  /// entry its drag added, so a single undo puts it back where it was. A
+  /// burned-in caption takes its cue along; see [removeCaptionCue].
+  void removeDroppedLayer(Layer layer) {
+    final captionCueId = captionCueIdOf(layer);
+    if (captionCueId == null) {
+      activeLayers.remove(layer);
+    } else {
+      removeCaptionCue(captionCueId, skipUpdateHistory: true);
+    }
   }
 
   /// Updates one caption cue's timing.
@@ -637,7 +658,7 @@ extension VideoEditorExtensions on ProImageEditorState {
           clips.map((c) => c.toJson()).toList(),
         ) &&
         equality.equals(
-          meta[VideoEditorConstants.audioStateHistoryKey],
+          meta[VideoEditorConstants.audioStateHistoryKey] ?? const <Object>[],
           audioTracks.map((e) => e.toJson()).toList(),
         );
   }
@@ -647,6 +668,9 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// Use this when an edit changes both the clip list and the sound timeline
   /// so undo/redo restores the full timeline atomically. [layers], when given,
   /// replace the canvas layers in the same entry.
+  ///
+  /// Writes no list for a timeline that never held a sound: an empty one says
+  /// its sounds were deleted (see [storedAudioTracks]).
   void setClipAndAudioState({
     required List<DivineVideoClip> clips,
     required List<AudioEvent> audioTracks,
@@ -660,9 +684,13 @@ extension VideoEditorExtensions on ProImageEditorState {
       tuneAdjustments: _tunesFollowing(clips, copiedClipIds: copiedClipIds),
       meta: {
         ..._clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
-        VideoEditorConstants.audioStateHistoryKey: audioTracks
-            .map((e) => e.toJson())
-            .toList(),
+        if (audioTracks.isNotEmpty ||
+            stateManager.activeMeta.containsKey(
+              VideoEditorConstants.audioStateHistoryKey,
+            ))
+          VideoEditorConstants.audioStateHistoryKey: audioTracks
+              .map((e) => e.toJson())
+              .toList(),
       },
     );
     setState(() {});

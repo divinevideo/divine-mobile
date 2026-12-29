@@ -40,7 +40,6 @@ import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/extensions/clip_keyframes.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
-import 'package:openvine/extensions/song_tracks_extensions.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/features/challenges/challenge_test_build.dart';
@@ -1213,7 +1212,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// sound first, then the timeline's tracks.
   List<SocialStickerData> get _soundCredits =>
       SocialStickerData.soundCreditsFor([
-        ?ref.read(videoEditorProvider).selectedSound,
+        ?ref.read(videoEditorProvider).playedSelectedSound,
         ..._timelineOverlayBloc.state.audioTracks,
       ]);
 
@@ -1474,15 +1473,6 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       duration: durationSecs > 0 ? durationSecs : null,
     );
     editor.addSong(result, replacing: replacing);
-
-    // A sound picked in the camera, or restored with a draft, is what the post
-    // credits first, so it must not outlive its track.
-    final creditedSound = ref.read(videoEditorProvider).selectedSound;
-    if (replacing != null &&
-        creditedSound != null &&
-        creditedSound.playsSameSoundAs(replacing)) {
-      ref.read(videoEditorProvider.notifier).clearSound();
-    }
   }
 
   /// Opens the voice-over recorder over the editor and appends the recorded

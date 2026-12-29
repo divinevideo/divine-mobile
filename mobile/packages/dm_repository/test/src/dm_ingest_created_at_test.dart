@@ -15,10 +15,12 @@ import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/live_dm_reads.dart';
+import 'support/one_shot_reads.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     stubQuietLiveDeletions(this);
+    stubReadsWithoutRelay(this);
   }
 }
 
@@ -33,6 +35,10 @@ void main() {
     late StreamController<Event> relay;
     late DmRepository repository;
     late Map<String, Event> rumorByWrapId;
+
+    setUpAll(() {
+      registerFallbackValue(Duration.zero);
+    });
 
     setUp(() async {
       SharedPreferences.setMockInitialValues(<String, Object>{});

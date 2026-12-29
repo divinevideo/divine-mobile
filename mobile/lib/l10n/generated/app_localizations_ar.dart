@@ -19719,13 +19719,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'دعوة ما يصل إلى 3 أصدقاء. يصوّر كل شخص جزءه، ثم تجتمع الأجزاء في فيديو واحد بشاشة مقسّمة.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'حتى 3 أصدقاء. فيديو واحد بشاشة مقسّمة.';
+
+  @override
   String get collabRoomLobbyInvite => 'دعوة الأصدقاء';
 
   @override
   String get collabRoomInvitePickerTitle => 'من سيشارك؟';
-
-  @override
-  String get collabRoomLobbyRooms => 'غرفك';
 
   @override
   String get collabRoomTileHosting => 'غرفتك';
@@ -19734,19 +19735,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String get collabRoomTileGuest => 'غرفة صديق';
 
   @override
-  String get collabRoomPhaseLobby => 'بانتظار انضمام المشاركين';
+  String collabRoomTileOwner(String name) {
+    return 'غرفة $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'جارٍ تصوير الأجزاء';
+  String get collabRoomTileInvited => 'لديك دعوة';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'جارٍ تصوير الأجزاء · $done من $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'بانتظار انضمام المشاركين';
 
   @override
   String get collabRoomPhaseReady => 'كل شيء جاهز للتصوير';
 
   @override
   String get collabRoomPhaseWaitingForHost => 'بانتظار بدء التصوير من المضيف';
-
-  @override
-  String get collabRoomPhaseInvited => 'لديك دعوة للانضمام';
 
   @override
   String get collabRoomCreateFailed =>

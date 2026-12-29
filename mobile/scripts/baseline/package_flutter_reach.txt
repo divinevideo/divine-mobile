@@ -25,6 +25,7 @@ badge_repository:plugin # shared_preferences
 blossom_upload_service:plugin # shared_preferences
 blurhash_service:sdk # api: dart:ui (ui.Image, ui.Color) for pixel extraction
 bookmarks_repository:plugin # shared_preferences
+broken_fake_guard:via # unified_logger
 cache_sync:plugin # path_provider
 caption_generator:sdk # native: ships its own flutter: plugin: block (MethodChannel)
 categories_repository:via # cache_sync, funnelcake_api_client, models

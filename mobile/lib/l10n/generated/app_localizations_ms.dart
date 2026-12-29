@@ -19614,13 +19614,14 @@ class AppLocalizationsMs extends AppLocalizations {
       'Jemput sehingga 3 rakan. Semua orang merakam bahagian sendiri, dan semuanya bergabung dalam satu video skrin terbahagi.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Sehingga 3 rakan. Satu video skrin terbahagi.';
+
+  @override
   String get collabRoomLobbyInvite => 'Jemput rakan';
 
   @override
   String get collabRoomInvitePickerTitle => 'Siapa yang join?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Bilik anda';
 
   @override
   String get collabRoomTileHosting => 'Bilik anda sendiri';
@@ -19629,19 +19630,26 @@ class AppLocalizationsMs extends AppLocalizations {
   String get collabRoomTileGuest => 'Bilik rakan';
 
   @override
-  String get collabRoomPhaseLobby => 'Menunggu orang menyertai';
+  String collabRoomTileOwner(String name) {
+    return 'Bilik $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Merakam bahagian';
+  String get collabRoomTileInvited => 'Anda dijemput';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Merakam bahagian · $done daripada $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Menunggu orang menyertai';
 
   @override
   String get collabRoomPhaseReady => 'Sedia untuk mula merakam';
 
   @override
   String get collabRoomPhaseWaitingForHost => 'Menunggu hos mula merakam';
-
-  @override
-  String get collabRoomPhaseInvited => 'Anda dijemput. Ketik untuk menyertai.';
 
   @override
   String get collabRoomCreateFailed =>

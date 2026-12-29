@@ -22,6 +22,7 @@ import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
@@ -988,9 +989,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Builds a [DivineVideoDraft] from the current clips, rendered clip and
   /// metadata.
   ///
-  /// Carries the selected sound ([VideoEditorProviderState.selectedSound], or
-  /// outside autosave the first attributable editor audio track) for the
-  /// publisher to add an `["e", ..., "audio"]` tag. Also auto-populates
+  /// Carries the selected sound
+  /// ([VideoEditorProviderState.playedSelectedSound], or outside autosave the
+  /// first attributable editor audio track) for the publisher to add an
+  /// `["e", ..., "audio"]` tag. Also auto-populates
   /// [DivineVideoDraft.inspiredByVideo] from the sound's
   /// [AudioEvent.sourceVideoReference] if not already set, falling back to a
   /// single imported clip source when every provenance-bearing clip agrees.
@@ -1008,8 +1010,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // sounds as timeline tracks, so fall back to the first attributable track
     // for the publish draft. Skipped for autosave to keep draft round-trips
     // from re-seeding an editor track as the recorder's selected sound.
-    final selectedSound =
-        state.selectedSound ??
+    final creditedSound =
+        state.playedSelectedSound ??
         (isAutosave || _clipManager.postsAsSeries
             ? null
             : _attributionSoundFromEditorTracks());
@@ -1020,10 +1022,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     var inspiredByVideo = state.inspiredByVideo;
     if (!_clipManager.postsAsSeries &&
         inspiredByVideo == null &&
-        selectedSound?.sourceVideoReference != null) {
+        creditedSound?.sourceVideoReference != null) {
       inspiredByVideo = InspiredByInfo(
-        addressableId: selectedSound!.sourceVideoReference!,
-        relayUrl: selectedSound.sourceVideoRelay,
+        addressableId: creditedSound!.sourceVideoReference!,
+        relayUrl: creditedSound.sourceVideoRelay,
       );
     }
     // A series derives clip inspiration per episode after cutting. Saving
@@ -1066,7 +1068,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // restored draft's credits when the timeline has none would re-publish a
       // credit — and notify its creator — for a reused clip the user deleted.
       clipSourceCredits: clipSourceCredits,
-      selectedSound: selectedSound,
+      // An autosave keeps a song deleted in the timeline, so undoing the
+      // deletion after a restore brings it back.
+      selectedSound: isAutosave ? state.selectedSound : creditedSound,
       contentWarning: ContentLabel.toCsv(state.contentWarnings),
       finalRenderedClip: keepRender ? state.finalRenderedClip : null,
       proofManifestJson: keepRender ? state.proofManifestJson : null,
@@ -1145,8 +1149,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // change is audio is invisible here and the snapshot (and the reuse
       // toggle / publish attribution that read it) go stale (#6057).
       final audioMetaChanged = !listEquals(
-        old.audioTracksFromMeta,
-        editingParameters.audioTracksFromMeta,
+        storedAudioTracks(old.meta),
+        storedAudioTracks(editingParameters.meta),
       );
       // Captions live in the `captions` meta key only (never in a diffed
       // field), so a captions-only change needs the same explicit compare.
@@ -2969,6 +2973,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// (`video_<eventId>`). Skips the video's own clip-anchored audio, which
   /// credits no other creator.
   AudioEvent? _attributionSoundFromEditorTracks() {
+    if (isEditorHistoryBackAtStart(state.editorStateHistory)) return null;
     final tracks =
         state.editorEditingParameters?.audioTracksFromMeta ?? const [];
     for (final track in tracks) {
@@ -3006,7 +3011,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final baseParams =
         state.editorEditingParameters ?? CompleteParameters.fromMap({});
 
-    final audioEvents = baseParams.audioTracksFromMeta;
+    // Only these: a render follows Next, and the exported history can still
+    // be a step behind it.
+    final audioEvents = storedAudioTracks(baseParams.meta);
     final audioTracks = buildRenderAudioTracks(
       metaTracks: audioEvents,
       selectedSound: soundTrack,
@@ -3017,7 +3024,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // diagnosable from logs instead of failing quietly — the common cause is
     // an empty/unparsable `audio` meta key.
     Log.info(
-      'Render audio: ${audioEvents.length} track(s) in meta, '
+      'Render audio: ${audioEvents?.length ?? 'no'} track(s) in meta, '
       '${audioTracks.length} resolved for muxing',
       name: 'VideoEditorNotifier',
       category: LogCategory.video,

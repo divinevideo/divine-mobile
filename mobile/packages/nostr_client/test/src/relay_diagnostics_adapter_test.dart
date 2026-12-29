@@ -17,8 +17,6 @@ void main() {
       await capture.clearAllLogs();
     });
 
-    tearDown(() => capture.clearAllLogs());
-
     RelayDiagnostic diagnostic({
       String relayUrl = 'wss://relay.example',
       RelayDiagnosticSite site = RelayDiagnosticSite.connectionLifecycle,

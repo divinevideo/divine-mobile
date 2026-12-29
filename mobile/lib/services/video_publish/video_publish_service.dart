@@ -12,6 +12,7 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/extensions/draft_audio_tracks_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
+import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
@@ -558,6 +559,7 @@ class VideoPublishService {
       final expireTime = draft.expireTime;
       Event? scheduledEvent;
       Event? publishedEvent;
+      final playedSound = draft.playedSelectedSound;
       final published = await timeline.measure(
         PublishPhases.nostr,
         () => videoEventPublisher.publishVideoEvent(
@@ -586,11 +588,11 @@ class VideoPublishService {
           inspiredByNpubs: draft.inspiredByNpubs,
           clipSourceCredits: draft.clipSourceCredits,
           seriesCoordinate: seriesCoordinate,
-          selectedAudio: draft.selectedSound,
+          selectedAudio: playedSound,
           creditedSounds: draft.editorAudioTracks,
           audioShareAttribution: draft.audioShareAttribution,
-          selectedAudioEventId: draft.selectedSound?.id,
-          selectedAudioRelay: draft.selectedSound?.sourceVideoRelay,
+          selectedAudioEventId: playedSound?.id,
+          selectedAudioRelay: playedSound?.sourceVideoRelay,
           language: languagePreferenceService?.declaredContentLanguage,
           // The creator's picks plus the warnings the edit makes mandatory,
           // so a draft posted straight from the library carries them too.

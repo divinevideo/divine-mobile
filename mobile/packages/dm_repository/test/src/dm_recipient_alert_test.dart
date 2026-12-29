@@ -630,10 +630,8 @@ void main() {
     Future<void> settle() => pumpEventQueue(times: 200);
 
     /// Starts capturing log lines for this test; [loggedLines] reads them.
-    /// The capture is process-wide, so it is cleared again afterwards.
     Future<void> captureLogs() async {
       await LogCaptureService().clearAllLogs();
-      addTearDown(LogCaptureService().clearAllLogs);
     }
 
     /// The messages logged since [captureLogs].

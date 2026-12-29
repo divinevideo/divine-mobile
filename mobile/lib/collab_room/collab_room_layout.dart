@@ -145,6 +145,29 @@ extension CollabRoomLayout on CollabRoom {
     return [...seated, ...people.where((m) => m.cell == null)];
   }
 
+  /// Who a small picture of the room shows, in cell order. Before filming
+  /// that includes the people invited, who may still join.
+  List<CollabRoomMember> get previewSeats => [
+    ...seats,
+    if (phase == CollabRoomPhase.lobby)
+      ...members.where((m) => m.status == CollabRoomMemberStatus.invited),
+  ];
+
+  /// The layout a small picture of the room uses: the author's pick if
+  /// everyone in [previewSeats] fits it, otherwise the first that does, or
+  /// `null` for one person alone.
+  SplitScreenLayoutPreset? get previewLayout {
+    final choices = collabRoomLayoutsFor(previewSeats.length);
+    return choices.contains(layoutPreset) ? layoutPreset : choices.firstOrNull;
+  }
+
+  /// Whether [member] did what the room waits for: joined, and once it is
+  /// filming, handed in their part.
+  bool isSeatReady(CollabRoomMember member) =>
+      phase == CollabRoomPhase.recording
+      ? parts.containsKey(member.pubkey)
+      : member.status == CollabRoomMemberStatus.joined;
+
   /// The cell [pubkey] fills, or `null`.
   int? cellOf(String pubkey) =>
       participants.where((m) => m.pubkey == pubkey).firstOrNull?.cell;

@@ -4867,35 +4867,18 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               onScaleEnd: (_) {
                 if (_isLayerBeingTransformed) {
                   final removed = _selectedLayer;
-                  final captionCueId =
-                      bloc.state.isLayerOverRemoveArea && removed != null
-                      ? captionCueIdOf(removed)
-                      : null;
-
-                  if (captionCueId != null) {
-                    // Burn-in caption: drop the cue and its layer together in one
-                    // history step, so the track meta and the exported video stay
-                    // consistent (never leave an orphaned cue behind).
+                  if (bloc.state.isLayerOverRemoveArea && removed != null) {
                     Log.debug(
-                      '🎬 Caption layer removed via drag',
+                      '🎬 Layer removed via drag',
                       name: 'VideoEditorCanvas',
                       category: LogCategory.video,
                     );
-                    scope.editor?.removeCaptionCue(captionCueId);
-                  } else {
-                    if (bloc.state.isLayerOverRemoveArea) {
-                      Log.debug(
-                        '🎬 Layer removed via drag',
-                        name: 'VideoEditorCanvas',
-                        category: LogCategory.video,
-                      );
-                      scope.editor?.activeLayers.remove(removed);
-                    }
-                    _runDetached(
-                      _onStateHistoryChange(scope, bloc),
-                      'persist removed layer history',
-                    );
+                    scope.editor?.removeDroppedLayer(removed);
                   }
+                  _runDetached(
+                    _onStateHistoryChange(scope, bloc),
+                    'persist removed layer history',
+                  );
                   // A text the user is sizing may now wrap at the video
                   // edges; the toolbar offers to let it run past them.
                   context.read<TextWrapHintCubit>().layerTransformed(

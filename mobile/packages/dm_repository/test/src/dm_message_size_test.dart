@@ -13,15 +13,49 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+import 'support/empty_conversations.dart';
+import 'support/one_shot_reads.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    stubReadsWithoutRelay(this);
+  }
+}
 
 class _MockNIP17MessageService extends Mock implements NIP17MessageService {}
 
 class _MockDirectMessagesDao extends Mock implements DirectMessagesDao {}
 
-class _MockConversationsDao extends Mock implements ConversationsDao {}
+class _MockConversationsDao extends Mock implements ConversationsDao {
+  _MockConversationsDao() {
+    stubEmptyConversations(this);
+  }
 
-class _MockOutgoingDmsDao extends Mock implements OutgoingDmsDao {}
+  @override
+  Future<T> runInTransaction<T>(Future<T> Function() action) => action();
+}
+
+class _MockOutgoingDmsDao extends Mock implements OutgoingDmsDao {
+  _MockOutgoingDmsDao() {
+    // Recording a send's outcome finds its queued row.
+    when(
+      () => markRecipientWrapStatus(
+        id: any(named: 'id'),
+        status: any(named: 'status'),
+        eventId: any(named: 'eventId'),
+        lastError: any(named: 'lastError'),
+      ),
+    ).thenAnswer((_) async => true);
+    when(
+      () => markSelfWrapStatus(
+        id: any(named: 'id'),
+        status: any(named: 'status'),
+        eventId: any(named: 'eventId'),
+        lastError: any(named: 'lastError'),
+      ),
+    ).thenAnswer((_) async => true);
+  }
+}
 
 class _FakeEvent extends Fake implements Event {}
 
@@ -45,6 +79,7 @@ void main() {
     setUpAll(() {
       registerFallbackValue(_FakeEvent());
       registerFallbackValue(_FakeOutgoingDm());
+      registerFallbackValue(OutgoingWrapStatus.pending);
       registerFallbackValue(Duration.zero);
     });
 
@@ -76,12 +111,6 @@ void main() {
       when(
         () => outgoingDao.getById(any()),
       ).thenAnswer((_) async => enqueuedRow);
-      // Setting credentials starts post-auth maintenance, which reads the
-      // queue to drop self-addressed rows (#8363). Left unstubbed, that read
-      // throws inside the pass and is swallowed there.
-      when(
-        () => outgoingDao.getAllForOwner(any()),
-      ).thenAnswer((_) async => const <OutgoingDm>[]);
       // The size guard runs after the send-policy gate and after the rumor is
       // built, but still before the enqueue — so the policy gate must permit
       // the send for the size check to be reached at all.

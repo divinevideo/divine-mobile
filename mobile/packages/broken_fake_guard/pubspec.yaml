@@ -1,0 +1,17 @@
+name: broken_fake_guard
+description: Fails a test when the tested code swallows an error from a broken fake.
+version: 0.1.0+1
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  test: ^1.26.3
+  unified_logger:
+    path: ../unified_logger
+
+dev_dependencies:
+  mocktail: ^1.0.4
+  very_good_analysis: ^10.2.0

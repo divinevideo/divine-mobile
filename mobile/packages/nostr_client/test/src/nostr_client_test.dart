@@ -119,7 +119,12 @@ class _MockAppDbClient extends Mock implements AppDbClient {}
 
 class _MockAppDatabase extends Mock implements AppDatabase {}
 
-class _MockNostrEventsDao extends Mock implements NostrEventsDao {}
+class _MockNostrEventsDao extends Mock implements NostrEventsDao {
+  _MockNostrEventsDao() {
+    // Caching a published event succeeds unless a test stubs a failure.
+    when(() => upsertEvent(any())).thenAnswer((_) async {});
+  }
+}
 
 class _FakeEvent extends Fake implements Event {}
 
