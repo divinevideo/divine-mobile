@@ -32950,6 +32950,12 @@ abstract class AppLocalizations {
   /// **'Invite up to 3 friends. Everyone films their own part, and it all comes together in one split-screen video.'**
   String get collabRoomLobbyBody;
 
+  /// Short version of collabRoomLobbyBody, shown in the Together camera mode above the rooms you are in: who can take part and what comes out.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to 3 friends. One split-screen video.'**
+  String get collabRoomLobbyBodyShort;
+
   /// Button that opens the picker to invite friends into a new collaborative video room.
   ///
   /// In en, this message translates to:
@@ -32961,12 +32967,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Who\'s in?'**
   String get collabRoomInvitePickerTitle;
-
-  /// Heading above the collaborative video rooms you are in.
-  ///
-  /// In en, this message translates to:
-  /// **'Your rooms'**
-  String get collabRoomLobbyRooms;
 
   /// Title of a collaborative video room you host, in the list of your rooms.
   ///
@@ -32980,17 +32980,29 @@ abstract class AppLocalizations {
   /// **'A friend\'s room'**
   String get collabRoomTileGuest;
 
+  /// Title of a Together room someone else hosts, in the list of your rooms. {name} is the host's display name, so word it so that the name needs no case ending or gender.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s room'**
+  String collabRoomTileOwner(String name);
+
+  /// Status of a Together room you were asked into and have not answered, in the list of your rooms, next to a Join button.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re invited'**
+  String get collabRoomTileInvited;
+
+  /// Status of a Together room where everyone is filming their part, in the list of your rooms: {done} of the {total} people handed in theirs. Both are numbers already formatted for the locale.
+  ///
+  /// In en, this message translates to:
+  /// **'Filming parts · {done} of {total}'**
+  String collabRoomTilePartsIn(String done, String total);
+
   /// Subtitle of a collaborative video room whose host has not started filming yet.
   ///
   /// In en, this message translates to:
   /// **'Waiting for people to join'**
   String get collabRoomPhaseLobby;
-
-  /// Subtitle of a collaborative video room where everyone is filming their part.
-  ///
-  /// In en, this message translates to:
-  /// **'Filming parts'**
-  String get collabRoomPhaseRecording;
 
   /// Subtitle of a collaborative video room for its host once someone joined, while filming has not started yet.
   ///
@@ -33003,12 +33015,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting for the host to start filming'**
   String get collabRoomPhaseWaitingForHost;
-
-  /// Subtitle of a collaborative video room for someone who was invited and has not joined yet. Tapping the card opens the invite.
-  ///
-  /// In en, this message translates to:
-  /// **'You\'re invited. Tap to join.'**
-  String get collabRoomPhaseInvited;
 
   /// Shown when the invites to a new collaborative video room could not be sent.
   ///

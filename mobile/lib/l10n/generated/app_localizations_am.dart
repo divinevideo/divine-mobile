@@ -19190,13 +19190,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'እስከ 3 ጓደኞች ይጋብዙ። እያንዳንዱ ሰው የራሱን ክፍል ይቀርጻል፣ ሁሉም በአንድ የተከፈለ ማያ ቪዲዮ ይገናኛል።';
 
   @override
+  String get collabRoomLobbyBodyShort => 'እስከ 3 ጓደኞች። አንድ የተከፈለ ማያ ቪዲዮ።';
+
+  @override
   String get collabRoomLobbyInvite => 'ጓደኞችን ይጋብዙ';
 
   @override
   String get collabRoomInvitePickerTitle => 'ማን ይሳተፋል?';
-
-  @override
-  String get collabRoomLobbyRooms => 'የእርስዎ ክፍሎች';
 
   @override
   String get collabRoomTileHosting => 'የእርስዎ ክፍል';
@@ -19205,19 +19205,26 @@ class AppLocalizationsAm extends AppLocalizations {
   String get collabRoomTileGuest => 'የጓደኛ ክፍል';
 
   @override
-  String get collabRoomPhaseLobby => 'ሰዎች እስኪቀላቀሉ በመጠበቅ ላይ';
+  String collabRoomTileOwner(String name) {
+    return 'የ$name ክፍል';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'ክፍሎች እየተቀረጹ ነው';
+  String get collabRoomTileInvited => 'ተጋብዘዋል';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'ክፍሎች እየተቀረጹ ነው · $done ከ$total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'ሰዎች እስኪቀላቀሉ በመጠበቅ ላይ';
 
   @override
   String get collabRoomPhaseReady => 'ለመቅረጽ ዝግጁ';
 
   @override
   String get collabRoomPhaseWaitingForHost => 'አስተናጋጁ መቅረጽ እስኪጀምር በመጠበቅ ላይ';
-
-  @override
-  String get collabRoomPhaseInvited => 'ተጋብዘዋል። ለመቀላቀል ይንኩ።';
 
   @override
   String get collabRoomCreateFailed => 'ግብዣዎቹን መላክ አልተቻለም። እንደገና ይሞክሩ።';

@@ -19535,13 +19535,14 @@ class AppLocalizationsTr extends AppLocalizations {
       '3 arkadaşına kadar davet et. Herkes kendi bölümünü çeker ve hepsi tek bir bölünmüş ekran videoda birleşir.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'En fazla 3 arkadaş. Tek bir bölünmüş ekran video.';
+
+  @override
   String get collabRoomLobbyInvite => 'Arkadaşlarını davet et';
 
   @override
   String get collabRoomInvitePickerTitle => 'Kimler var?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Odaların';
 
   @override
   String get collabRoomTileHosting => 'Senin odan';
@@ -19550,10 +19551,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get collabRoomTileGuest => 'Bir arkadaşın odası';
 
   @override
-  String get collabRoomPhaseLobby => 'Katılımcılar bekleniyor';
+  String collabRoomTileOwner(String name) {
+    return 'Oda: $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Bölümler çekiliyor';
+  String get collabRoomTileInvited => 'Davet edildin';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Bölümler çekiliyor · $done / $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Katılımcılar bekleniyor';
 
   @override
   String get collabRoomPhaseReady => 'Çekime hazır';
@@ -19561,9 +19572,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'Ev sahibinin çekime başlaması bekleniyor';
-
-  @override
-  String get collabRoomPhaseInvited => 'Davet edildin. Katılmak için dokun.';
 
   @override
   String get collabRoomCreateFailed => 'Davetler gönderilemedi. Tekrar dene.';

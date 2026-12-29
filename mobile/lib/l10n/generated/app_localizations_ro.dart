@@ -19997,13 +19997,14 @@ class AppLocalizationsRo extends AppLocalizations {
       'Invită până la 3 prieteni. Fiecare își filmează propria parte și totul se adună într-un singur video cu ecran împărțit.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Tu și până la 3 persoane. Un singur video cu ecran împărțit.';
+
+  @override
   String get collabRoomLobbyInvite => 'Invită prieteni';
 
   @override
   String get collabRoomInvitePickerTitle => 'Cine intră?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Camerele tale';
 
   @override
   String get collabRoomTileHosting => 'Camera ta';
@@ -20012,10 +20013,20 @@ class AppLocalizationsRo extends AppLocalizations {
   String get collabRoomTileGuest => 'Camera unui prieten';
 
   @override
-  String get collabRoomPhaseLobby => 'Așteptăm să intre oameni';
+  String collabRoomTileOwner(String name) {
+    return 'Cameră: $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Se filmează părțile';
+  String get collabRoomTileInvited => 'Ai o invitație';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Se filmează părțile · $done din $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Așteptăm să intre oameni';
 
   @override
   String get collabRoomPhaseReady => 'Gata de filmare';
@@ -20023,9 +20034,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get collabRoomPhaseWaitingForHost =>
       'Așteptăm ca gazda să înceapă filmarea';
-
-  @override
-  String get collabRoomPhaseInvited => 'Ai o invitație. Atinge ca să intri.';
 
   @override
   String get collabRoomCreateFailed =>

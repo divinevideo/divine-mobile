@@ -19552,13 +19552,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mời tối đa 3 người bạn. Mỗi người quay phần của mình, rồi tất cả ghép thành một video chia màn hình.';
 
   @override
+  String get collabRoomLobbyBodyShort =>
+      'Tối đa 3 người bạn. Một video chia màn hình.';
+
+  @override
   String get collabRoomLobbyInvite => 'Mời bạn bè';
 
   @override
   String get collabRoomInvitePickerTitle => 'Ai tham gia?';
-
-  @override
-  String get collabRoomLobbyRooms => 'Phòng của bạn';
 
   @override
   String get collabRoomTileHosting => 'Phòng bạn tạo';
@@ -19567,19 +19568,26 @@ class AppLocalizationsVi extends AppLocalizations {
   String get collabRoomTileGuest => 'Phòng của bạn bè';
 
   @override
-  String get collabRoomPhaseLobby => 'Đang chờ mọi người tham gia';
+  String collabRoomTileOwner(String name) {
+    return 'Phòng của $name';
+  }
 
   @override
-  String get collabRoomPhaseRecording => 'Đang quay các phần';
+  String get collabRoomTileInvited => 'Bạn có lời mời';
+
+  @override
+  String collabRoomTilePartsIn(String done, String total) {
+    return 'Đang quay các phần · $done / $total';
+  }
+
+  @override
+  String get collabRoomPhaseLobby => 'Đang chờ mọi người tham gia';
 
   @override
   String get collabRoomPhaseReady => 'Sẵn sàng quay';
 
   @override
   String get collabRoomPhaseWaitingForHost => 'Đang chờ chủ phòng bắt đầu quay';
-
-  @override
-  String get collabRoomPhaseInvited => 'Bạn có lời mời. Chạm để tham gia.';
 
   @override
   String get collabRoomCreateFailed => 'Không gửi được lời mời. Hãy thử lại.';
