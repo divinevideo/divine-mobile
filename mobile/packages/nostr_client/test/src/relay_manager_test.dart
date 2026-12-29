@@ -13,6 +13,10 @@ import 'package:test/test.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockRelayPool extends Mock implements RelayPool {
+  _MockRelayPool() {
+    when(() => transferQueuedPublishesTo(any())).thenReturn(null);
+  }
+
   Stream<String> statusChanges = const Stream.empty();
   final suspendedUrls = <String>{};
 

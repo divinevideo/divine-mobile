@@ -14,6 +14,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockNostr extends Mock implements Nostr {
+  _MockNostr() {
+    when(() => unsubscribe(any())).thenReturn(null);
+  }
+
   /// What is left of [deadline], never negative — the budget a real read
   /// spends when it is handed one instead of a duration.
   static Duration _remainingUntil(DateTime deadline) {
@@ -108,6 +112,11 @@ class _MockNostr extends Mock implements Nostr {
 }
 
 class _MockRelayManager extends Mock implements RelayManager {
+  _MockRelayManager() {
+    // Nobody listens to the relay diagnostics unless a test stubs a sink.
+    when(() => diagnosticsSink).thenReturn(null);
+  }
+
   @override
   bool get needsBackgroundPublishRecovery => false;
 

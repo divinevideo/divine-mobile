@@ -51,7 +51,10 @@ class _StubPagerNostr extends Mock implements Nostr {
 /// client's settlement of a read can be tested without a relay pool. Records
 /// the deadline each read was given.
 class _ScriptedReadsNostr extends Mock implements Nostr {
-  _ScriptedReadsNostr(this.results);
+  _ScriptedReadsNostr(this.results) {
+    when(beginClose).thenReturn(null);
+    when(close).thenReturn(null);
+  }
 
   final List<QueryResult> results;
   final List<DateTime?> deadlines = [];
@@ -77,6 +80,11 @@ class _ScriptedReadsNostr extends Mock implements Nostr {
 
 /// Holds network reads until the test explicitly releases its query slots.
 class _ControlledNostr extends Mock implements Nostr {
+  _ControlledNostr() {
+    when(beginClose).thenReturn(null);
+    when(close).thenReturn(null);
+  }
+
   final pendingReads = <Completer<QueryResult>>[];
 
   @override

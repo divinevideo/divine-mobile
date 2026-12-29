@@ -1,6 +1,7 @@
-// ABOUTME: Fails a test when the tested code swallows a broken fake's error.
-// ABOUTME: Packages register it as a tearDown in test/flutter_test_config.dart.
+// ABOUTME: Fails a test that passes although one of its fakes is broken.
+// ABOUTME: Packages switch it on in test/flutter_test_config.dart.
 
+import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -19,21 +20,47 @@ final _brokenFake = RegExp(
   'Future already completed',
 );
 
-/// Fails the running test if the tested code caught and logged an error from a
-/// broken fake.
+/// The calls of the running test that a mock had no answer for.
+var _unanswered = <({Invocation call, StackTrace trace})>[];
+
+/// Checks every test for a broken fake.
 ///
-/// Such a test stays green on the code's error path. Register this as a
-/// `tearDown` in the package's `test/flutter_test_config.dart`. It empties the
-/// captured log. A test that feeds in broken data on purpose ends with
-/// `await LogCaptureService().clearAllLogs()`; clearing the log in a teardown
-/// would hide every error from this check, which runs last.
+/// Call it once, in the package's `test/flutter_test_config.dart`.
+void guardAgainstBrokenFakes() {
+  setUp(recordUnansweredCalls);
+  tearDown(expectNoSwallowedFakeErrors);
+}
+
+/// Starts to write down each call that a mock has no answer for.
 ///
-/// It can't see an error the code catches without logging it, nor one it logs
-/// by type alone, except `_TypeError` and `UnimplementedError`.
+/// The mock still returns null, so the code runs as it would without this.
+void recordUnansweredCalls() {
+  _unanswered = [];
+  Mock.throwOnMissingStub(
+    exceptionBuilder: (call) =>
+        _unanswered.add((call: call, trace: StackTrace.current)),
+  );
+}
+
+/// Fails the running test if a mock had no answer for a call, or if the tested
+/// code caught and logged an error from a broken fake.
+///
+/// Such a test stays green on the code's error path. The first check needs
+/// [recordUnansweredCalls]. It counts every call, because mocktail doesn't say
+/// where null is a valid answer: stub a `void` method with `thenReturn(null)`.
+///
+/// The second check reads the captured log and empties it. A test that feeds in
+/// broken data on purpose ends with `await LogCaptureService().clearAllLogs()`;
+/// clearing the log in a teardown would hide every error from this check, which
+/// runs last. It can't see an error the code catches without logging it, nor
+/// one it logs by type alone, except `_TypeError` and `UnimplementedError`.
 Future<void> expectNoSwallowedFakeErrors() async {
-  // Queued work logs here instead of under the next test. A real timer that
-  // fires later still logs there.
+  // Queued work calls and logs here instead of under the next test. A real
+  // timer that fires later still does so there.
   await pumpEventQueue();
+  final unanswered = _unanswered.map(_describe).toSet();
+  _unanswered = [];
+
   final logs = LogCaptureService();
   final swallowed = logs
       .getRecentLogs()
@@ -42,6 +69,12 @@ Future<void> expectNoSwallowedFakeErrors() async {
       .toList();
   await logs.clearAllLogs();
 
+  if (unanswered.isNotEmpty) {
+    fail(
+      'A mock had no answer for a call and returned null.\n\n'
+      '${unanswered.join('\n\n')}',
+    );
+  }
   expect(
     swallowed,
     isEmpty,
@@ -50,4 +83,15 @@ Future<void> expectNoSwallowedFakeErrors() async {
         'Stub the missing call, use a broadcast stream controller, or '
         'complete a completer only once.',
   );
+}
+
+/// The call with its arguments, the mock, and the line that called it.
+String _describe(({Invocation call, StackTrace trace}) unanswered) {
+  final frames = '${unanswered.trace}'
+      .split('\n')
+      .skipWhile((frame) => !frame.contains('Mock.noSuchMethod'))
+      .skip(1)
+      .take(2)
+      .join('\n');
+  return '${MissingStubError(unanswered.call)}\n$frames';
 }

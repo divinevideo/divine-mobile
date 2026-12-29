@@ -1076,6 +1076,7 @@ void main() {
     test('continues when persisting muted authors throws', () async {
       final mockPrefs = _MockSharedPreferences();
       when(() => mockPrefs.getString(any())).thenReturn(null);
+      when(() => mockPrefs.getBool(any())).thenReturn(null);
       when(
         () => mockPrefs.setString(any(), any()),
       ).thenAnswer((_) async => true);
