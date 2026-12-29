@@ -778,6 +778,51 @@ void main() {
     });
   });
 
+  group('addSong', () {
+    AudioEvent track(String id) =>
+        AudioEvent(id: id, pubkey: 'p', createdAt: 1, url: '/$id.mp3');
+    final song = track('song');
+    final voiceOver = track('${AudioEvent.voiceOverIdPrefix}_1');
+    final picked = track('picked');
+
+    setUp(() {
+      final layers = <Layer>[];
+      when(() => editor.activeLayers).thenReturn(layers);
+      when(() => stateManager.historyPointer).thenReturn(0);
+      when(
+        () => stateManager.stateHistory,
+      ).thenReturn([EditorStateHistory(layers: layers)]);
+      when(() => stateManager.activeMeta).thenReturn({
+        VideoEditorConstants.audioStateHistoryKey: [
+          song.toJson(),
+          voiceOver.toJson(),
+        ],
+      });
+    });
+
+    List<Object?> storedIds() {
+      final meta =
+          verify(
+                () => editor.addHistory(meta: captureAny(named: 'meta')),
+              ).captured.single
+              as Map<String, dynamic>;
+      final tracks = meta[VideoEditorConstants.audioStateHistoryKey] as List;
+      return [for (final track in tracks) (track as Map)['id']];
+    }
+
+    test('keeps the songs that are there', () {
+      editor.addSong(picked);
+
+      expect(storedIds(), equals([song.id, voiceOver.id, picked.id]));
+    });
+
+    test('takes only the replaced song away, in the same undo step', () {
+      editor.addSong(picked, replacing: song);
+
+      expect(storedIds(), equals([voiceOver.id, picked.id]));
+    });
+  });
+
   group('appendedSoundEndTime', () {
     AudioEvent sound({Duration? endTime}) => AudioEvent(
       id: 'song',

@@ -2923,6 +2923,7 @@ void main() {
           when(
             () => mainBloc.state,
           ).thenReturn(const VideoEditorMainState(isPlaying: true));
+          when(() => mainBloc.isClosed).thenReturn(false);
 
           final item = TimelineOverlayItem(
             id: track.id,

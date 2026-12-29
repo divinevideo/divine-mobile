@@ -15,6 +15,7 @@ import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bl
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/collab_room/view/collab_room_call_view.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/song_tracks_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
@@ -411,18 +412,23 @@ class _QuickPlayback extends StatelessWidget {
   }
 }
 
+/// Picks the video's song in the start view, where a second pick replaces the
+/// first. The timeline's audio tool is where several songs are combined.
 class _QuickAudioAction extends StatelessWidget {
   const _QuickAudioAction();
 
   @override
   Widget build(BuildContext context) {
     if (!context.isEditorQuickView) return const SizedBox.shrink();
-    final sound = context.select(
-      (TimelineOverlayBloc b) => b.state.audioTracks.lastOrNull,
+    final song = context.select(
+      (TimelineOverlayBloc b) => b.state.audioTracks.lastSong,
     );
+    final scope = VideoEditorScope.of(context);
     return VideoEditorAudioChipButton(
-      selectedSound: sound,
-      onTap: VideoEditorScope.of(context).onOpenMusicLibrary,
+      selectedSound: song,
+      onTap: song == null
+          ? scope.onOpenMusicLibrary
+          : () => scope.onReplaceSong?.call(song),
       isOnGlass: true,
     );
   }

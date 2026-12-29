@@ -46,6 +46,7 @@ import 'package:openvine/widgets/video_editor/effects_editor/exclusive_effect_sn
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/open_filter_editor.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_layer_actions.dart';
+import 'package:openvine/widgets/video_editor/main_editor/pause_preview_while.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/mask_editor/video_editor_mask_editor.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_layer_actions.dart';
@@ -1008,16 +1009,20 @@ class _SoundOverlayControls extends StatelessWidget {
     if (sound == null) return;
     final maxDuration = context.read<ClipEditorBloc>().state.maxOutputDuration;
 
-    final timingResult = await Navigator.of(context).push<AudioTimingResult>(
-      PageRouteBuilder(
-        settings: const RouteSettings(name: 'audio_timing'),
-        opaque: false,
-        barrierColor: VineTheme.transparent,
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-        pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(
-          sound: sound,
-          maxDuration: maxDuration,
+    final navigator = Navigator.of(context);
+    final timingResult = await pausePreviewWhile(
+      context.read<VideoEditorMainBloc>(),
+      () => navigator.push<AudioTimingResult>(
+        PageRouteBuilder(
+          settings: const RouteSettings(name: 'audio_timing'),
+          opaque: false,
+          barrierColor: VineTheme.transparent,
+          transitionsBuilder: (_, animation, _, child) =>
+              FadeTransition(opacity: animation, child: child),
+          pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(
+            sound: sound,
+            maxDuration: maxDuration,
+          ),
         ),
       ),
     );
@@ -1263,21 +1268,15 @@ class _SoundOverlayControls extends StatelessWidget {
         .firstOrNull;
     if (sound == null) return;
 
-    // The sheet loops the take on its own player; the preview playing on
-    // underneath would drown it out.
-    final mainBloc = context.read<VideoEditorMainBloc>();
-    final wasPlaying = mainBloc.state.isPlaying;
-    if (wasPlaying) {
-      mainBloc.add(const VideoEditorExternalPauseRequested(isPaused: true));
-    }
-    final processed = await VideoEditorVoiceEffectSheet.show(
-      context: context,
-      track: sound,
-      timelineItem: item,
+    // The sheet loops the take on its own player.
+    final processed = await pausePreviewWhile(
+      context.read<VideoEditorMainBloc>(),
+      () => VideoEditorVoiceEffectSheet.show(
+        context: context,
+        track: sound,
+        timelineItem: item,
+      ),
     );
-    if (wasPlaying) {
-      mainBloc.add(const VideoEditorExternalPauseRequested(isPaused: false));
-    }
     if (processed == null || !context.mounted) return;
 
     // Re-read the tracks after the async gap, and carry only the processed

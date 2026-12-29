@@ -2,6 +2,7 @@
 // ABOUTME: Allows child widgets to call editor methods directly without callbacks.
 
 import 'package:flutter/widgets.dart';
+import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/extensions/clip_keyframes.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/clip_mask_window.dart';
@@ -57,6 +58,7 @@ class VideoEditorScope extends InheritedWidget {
     this.secondaryCameraPlacementNotifier,
     this.readyTrace,
     this.onAddAudioVisualizer,
+    this.onReplaceSong,
     this.onOpenLayout,
     this.onFreshSessionReady,
     super.child = const SizedBox.shrink(),
@@ -108,8 +110,12 @@ class VideoEditorScope extends InheritedWidget {
   /// Callback to open the clips editor.
   final VoidCallback onOpenClipsEditor;
 
-  /// Callback to open the music library.
+  /// Callback to open the music library and add the song picked there.
   final VoidCallback onOpenMusicLibrary;
+
+  /// Callback to open the music library and put the song picked there in the
+  /// place of the given one, or `null` where the editor offers no swap.
+  final ValueChanged<AudioEvent>? onReplaceSong;
 
   /// Callback to open the voice-over recorder.
   final VoidCallback onOpenVoiceOver;

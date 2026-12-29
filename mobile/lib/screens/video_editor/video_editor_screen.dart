@@ -40,6 +40,7 @@ import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/extensions/clip_keyframes.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
+import 'package:openvine/extensions/song_tracks_extensions.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/features/challenges/challenge_test_build.dart';
@@ -105,6 +106,7 @@ import 'package:openvine/widgets/video_editor/captions_editor/video_editor_capti
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_sheet.dart';
+import 'package:openvine/widgets/video_editor/main_editor/pause_preview_while.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_mask_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
@@ -1438,7 +1440,10 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     }
   }
 
-  Future<void> _openMusicLibrary() async {
+  /// Opens the music library and adds the song picked there, in the place of
+  /// [replacing] when that is given. Closing it without a pick changes
+  /// nothing.
+  Future<void> _openMusicLibrary({AudioEvent? replacing}) async {
     var result = await AudioSelectionBottomSheet.show(
       context,
       videoSoundMatch: _videoSoundMatchCubit,
@@ -1468,16 +1473,16 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       endTime: endTime,
       duration: durationSecs > 0 ? durationSecs : null,
     );
-    final added = result;
-    editor.addHistoryBehindCaptionPreview(
-      () => editor.addHistory(
-        meta: buildAppendedAudioMeta(
-          activeMeta: editor.stateManager.activeMeta,
-          existingTracks: editor.stateManager.audioTracks,
-          newTracks: [added],
-        ),
-      ),
-    );
+    editor.addSong(result, replacing: replacing);
+
+    // A sound picked in the camera, or restored with a draft, is what the post
+    // credits first, so it must not outlive its track.
+    final creditedSound = ref.read(videoEditorProvider).selectedSound;
+    if (replacing != null &&
+        creditedSound != null &&
+        creditedSound.playsSameSoundAs(replacing)) {
+      ref.read(videoEditorProvider.notifier).clearSound();
+    }
   }
 
   /// Opens the voice-over recorder over the editor and appends the recorded
@@ -1856,8 +1861,20 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
                   layer: layer,
                 );
               },
-              onOpenMusicLibrary: () =>
-                  _runDetached(_openMusicLibrary(), 'open music library'),
+              onOpenMusicLibrary: () => _runDetached(
+                pausePreviewWhile(
+                  context.read<VideoEditorMainBloc>(),
+                  _openMusicLibrary,
+                ),
+                'open music library',
+              ),
+              onReplaceSong: (song) => _runDetached(
+                pausePreviewWhile(
+                  context.read<VideoEditorMainBloc>(),
+                  () => _openMusicLibrary(replacing: song),
+                ),
+                'open music library to replace the song',
+              ),
               onOpenVoiceOver: () {
                 final mainBloc = context.read<VideoEditorMainBloc>();
                 _runDetached(
