@@ -26,6 +26,7 @@ void main() {
     Widget createTestWidget({
       required Set<String> listIds,
       required Map<String, CuratedList> listMap,
+      void Function(String listId, String listName)? onListTap,
     }) {
       return MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
@@ -34,6 +35,7 @@ void main() {
           body: ListAttributionChip(
             listIds: listIds,
             listLookup: (id) => listMap[id],
+            onListTap: onListTap,
           ),
         ),
       );
@@ -62,6 +64,46 @@ void main() {
 
       expect(find.text('Cool Videos'), findsOneWidget);
       expect(_divineIcon(DivineIconName.playlist), findsOneWidget);
+    });
+
+    testWidgets('announces each chip as a button of its own', (tester) async {
+      await tester.pumpWidget(
+        createTestWidget(
+          listIds: {'list1', 'list2'},
+          listMap: {
+            'list1': createTestList(id: 'list1', name: 'Cool Videos'),
+            'list2': createTestList(id: 'list2', name: 'Funny Clips'),
+          },
+          onListTap: (_, _) {},
+        ),
+      );
+
+      for (final name in ['Cool Videos', 'Funny Clips']) {
+        expect(
+          tester.getSemantics(find.text(name)),
+          isSemantics(label: name, isButton: true, hasTapAction: true),
+        );
+      }
+    });
+
+    testWidgets('announces a chip that opens nothing as plain text', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        createTestWidget(
+          listIds: {'list1'},
+          listMap: {'list1': createTestList(id: 'list1', name: 'Cool Videos')},
+        ),
+      );
+
+      expect(
+        tester.getSemantics(find.text('Cool Videos')),
+        isSemantics(
+          label: 'Cool Videos',
+          isButton: false,
+          hasTapAction: false,
+        ),
+      );
     });
 
     testWidgets('displays up to 2 list chips when multiple listIds provided', (

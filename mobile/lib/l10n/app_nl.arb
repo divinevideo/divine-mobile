@@ -1773,6 +1773,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Avatar van maker",
+  "userAvatarLabel": "Profielavatar",
+  "userAvatarNamedLabel": "Avatar van {name}",
   "feedForYouEmpty": "Je Voor jou-feed is leeg.\nVerken video's en volg makers om hem vorm te geven.",
   "feedFollowingNothingNew": "Niets nieuws van mensen die je volgt.\nVind meer makers die je leuk vindt en volg ze.",
   "feedFollowingAllSeen": "Je bent helemaal bij.\nJe hebt alle video's gezien van mensen die je volgt.",
@@ -5272,6 +5274,7 @@
   "commentsErrorBlockFailed": "Gebruiker kon niet worden geblokkeerd",
   "commentsErrorDeleteFailed": "Reactie kon niet worden verwijderd",
   "commentsHeaderCount": "{count, plural, =1{{count} reactie} other{{count} reacties}}",
+  "commentsNewCount": "{count} nieuw",
   "commentsVideoReplyPending": "Plaatsen…",
   "commentsVideoReplyPendingSemanticLabel": "Je videoreactie wordt geplaatst",
   "commentsSortRecent": "Recent",

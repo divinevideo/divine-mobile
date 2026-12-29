@@ -5760,6 +5760,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'صورة رمز صانع المحتوى';
 
   @override
+  String get userAvatarLabel => 'الصورة الرمزية';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'صورة $name الرمزية';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'خلاصة لك فارغة.\nاستكشف المقاطع واتبع صناع المحتوى لتخصيصها.';
 
@@ -9980,6 +9988,21 @@ class AppLocalizationsAr extends AppLocalizations {
       two: 'تعليقان',
       one: 'تعليق واحد',
       zero: 'لا توجد تعليقات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count جديد',
+      many: '$count جديدًا',
+      few: '$count جديدة',
+      two: '$count جديدان',
+      one: '$count جديد',
+      zero: '$count جديد',
     );
     return '$_temp0';
   }

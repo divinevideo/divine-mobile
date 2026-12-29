@@ -1773,6 +1773,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Avatar autor",
+  "userAvatarLabel": "Avatar de profil",
+  "userAvatarNamedLabel": "Avatar {name}",
   "feedForYouEmpty": "Feedul tău Pentru tine este gol.\nExplorează videoclipuri și urmărește creatori pentru a-l modela.",
   "feedFollowingNothingNew": "Nimic nou de la persoanele pe care le urmărești.\nGăsește mai mulți creatori care îți plac și urmărește-i.",
   "feedFollowingAllSeen": "Ești la zi.\nAi văzut toate videoclipurile de la persoanele pe care le urmărești.",
@@ -5272,6 +5274,7 @@
   "commentsErrorBlockFailed": "Nu am putut bloca utilizatorul",
   "commentsErrorDeleteFailed": "Nu am putut șterge comentariul",
   "commentsHeaderCount": "{count, plural, =1{{count} comentariu} few{{count} comentarii} other{{count} de comentarii}}",
+  "commentsNewCount": "{count, plural, =1{{count} nou} few{{count} noi} other{{count} noi}}",
   "commentsVideoReplyPending": "Se publică…",
   "commentsVideoReplyPendingSemanticLabel": "Răspunsul tău video se publică",
   "commentsSortRecent": "Recente",

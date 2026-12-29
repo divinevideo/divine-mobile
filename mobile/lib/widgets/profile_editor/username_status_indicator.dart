@@ -188,43 +188,51 @@ class _UsernameReservedIndicator extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              GestureDetector(
-                onTap: () {
-                  final username = context
-                      .read<ProfileEditorBloc>()
-                      .state
-                      .username;
-                  runDetached(
-                    showDialog<void>(
-                      context: context,
-                      builder: (dialogContext) => BlocProvider.value(
-                        value: context.read<ProfileEditorBloc>(),
-                        child: UsernameReservedDialog(username),
+              Semantics(
+                container: true,
+                button: true,
+                child: GestureDetector(
+                  onTap: () {
+                    final username = context
+                        .read<ProfileEditorBloc>()
+                        .state
+                        .username;
+                    runDetached(
+                      showDialog<void>(
+                        context: context,
+                        builder: (dialogContext) => BlocProvider.value(
+                          value: context.read<ProfileEditorBloc>(),
+                          child: UsernameReservedDialog(username),
+                        ),
                       ),
+                      'open reserved username dialog',
+                      logName: 'UsernameStatusIndicator',
+                      category: LogCategory.ui,
+                    );
+                  },
+                  child: Text(
+                    context.l10n.profileSetupContactSupport,
+                    style: TextStyle(
+                      color: context.vineColors.accentPositive,
+                      fontSize: 12,
                     ),
-                    'open reserved username dialog',
-                    logName: 'UsernameStatusIndicator',
-                    category: LogCategory.ui,
-                  );
-                },
-                child: Text(
-                  context.l10n.profileSetupContactSupport,
-                  style: TextStyle(
-                    color: context.vineColors.accentPositive,
-                    fontSize: 12,
                   ),
                 ),
               ),
               const SizedBox(width: 12),
-              GestureDetector(
-                onTap: () => context.read<ProfileEditorBloc>().add(
-                  const UsernameRechecked(),
-                ),
-                child: Text(
-                  context.l10n.profileSetupCheckAgain,
-                  style: TextStyle(
-                    color: context.vineColors.accentPositive,
-                    fontSize: 12,
+              Semantics(
+                container: true,
+                button: true,
+                child: GestureDetector(
+                  onTap: () => context.read<ProfileEditorBloc>().add(
+                    const UsernameRechecked(),
+                  ),
+                  child: Text(
+                    context.l10n.profileSetupCheckAgain,
+                    style: TextStyle(
+                      color: context.vineColors.accentPositive,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),

@@ -394,6 +394,41 @@ void main() {
     });
 
     group('social sign-in', () {
+      testWidgets('disables the forgot-password button while a provider '
+          'signs in', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+        await tester.pumpAndSettle();
+
+        final forgotPassword = find.text(l10n.authForgotPassword);
+        expect(
+          tester.getSemantics(forgotPassword),
+          isSemantics(
+            label: l10n.authForgotPassword,
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+          ),
+        );
+
+        final provider = find.text(l10n.authContinueWithApple);
+        await tester.ensureVisible(provider);
+        await tester.pump();
+        await tester.tap(provider);
+        await tester.pump();
+
+        expect(
+          tester.getSemantics(forgotPassword),
+          isSemantics(
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: false,
+            hasTapAction: false,
+          ),
+        );
+      });
+
       testWidgets('offers Apple and Google after a session expired, so a '
           'password-less account can sign back in', (tester) async {
         await tester.pumpWidget(

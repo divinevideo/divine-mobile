@@ -1053,6 +1053,29 @@ void main() {
         await tester.pump();
       }
 
+      testWidgets('announces every row that opens a post as a button', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(1200, 4000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await pumpAnalyticsScreen(
+          tester,
+          videos: [analyticsVideo(id: 'video-open', views: 120)],
+          goRouter: goRouter,
+        );
+
+        final titles = find.text('Analytics Fixture Video');
+        expect(titles, findsAtLeastNWidgets(2));
+        for (var row = 0; row < titles.evaluate().length; row++) {
+          expect(
+            tester.getSemantics(titles.at(row)),
+            isSemantics(isButton: true, hasTapAction: true),
+          );
+        }
+      });
+
       testWidgets('pushes the detail route with the tapped performance', (
         tester,
       ) async {

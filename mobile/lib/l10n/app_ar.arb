@@ -1763,6 +1763,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "صورة رمز صانع المحتوى",
+  "userAvatarLabel": "الصورة الرمزية",
+  "userAvatarNamedLabel": "صورة {name} الرمزية",
   "feedForYouEmpty": "خلاصة لك فارغة.\nاستكشف المقاطع واتبع صناع المحتوى لتخصيصها.",
   "feedFollowingNothingNew": "لا جديد من المتابَعين.\nيمكن اكتشاف المزيد من صناع المحتوى المفضّلين ومتابعتهم.",
   "feedFollowingAllSeen": "لا جديد لمشاهدته.\nتمت مشاهدة كل الفيديوهات من المتابَعين.",
@@ -5272,6 +5274,7 @@
   "commentsErrorBlockFailed": "تعذّر حظر المستخدم",
   "commentsErrorDeleteFailed": "تعذّر حذف التعليق",
   "commentsHeaderCount": "{count, plural, zero{لا توجد تعليقات} one{تعليق واحد} two{تعليقان} few{{count} تعليقات} many{{count} تعليقًا} other{{count} تعليق}}",
+  "commentsNewCount": "{count, plural, zero{{count} جديد} one{{count} جديد} two{{count} جديدان} few{{count} جديدة} many{{count} جديدًا} other{{count} جديد}}",
   "commentsVideoReplyPending": "جارٍ النشر…",
   "commentsVideoReplyPendingSemanticLabel": "يتم نشر ردك بالفيديو",
   "commentsSortRecent": "الأحدث",

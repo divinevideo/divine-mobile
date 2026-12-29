@@ -515,16 +515,20 @@ class VideoOverlayActions extends ConsumerWidget {
           PositionedDirectional(
             top: videoInsets.top + safeAreaTop + topOffset + 56,
             start: 16 + videoInsets.left,
-            child: GestureDetector(
-              onTap: () => _showContentWarningDetails(
-                context,
-                ref,
-                badgeLabels,
-                isActive,
-              ),
-              child: _ContentWarningBadge(
-                labels: badgeLabels,
-                isNsfw: isNsfw,
+            child: Semantics(
+              container: true,
+              button: true,
+              child: GestureDetector(
+                onTap: () => _showContentWarningDetails(
+                  context,
+                  ref,
+                  badgeLabels,
+                  isActive,
+                ),
+                child: _ContentWarningBadge(
+                  labels: badgeLabels,
+                  isNsfw: isNsfw,
+                ),
               ),
             ),
           ),

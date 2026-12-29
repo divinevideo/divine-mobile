@@ -2897,6 +2897,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "రచయిత అవతార్",
+  "userAvatarLabel": "వినియోగదారు అవతార్",
+  "userAvatarNamedLabel": "{name} అవతార్",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
@@ -5439,6 +5441,7 @@
     "description": "Snackbar shown when deleting one of the user's own comments fails."
   },
   "commentsHeaderCount": "{count, plural, =1{{count}వ్యాఖ్య} other{{count}వ్యాఖ్యలు}}",
+  "commentsNewCount": "{count, plural, =1{{count} కొత్తది} other{{count} కొత్తవి}}",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
     "placeholders": {

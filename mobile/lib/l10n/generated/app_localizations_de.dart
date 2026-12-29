@@ -5814,6 +5814,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Avatar des Urhebers';
 
   @override
+  String get userAvatarLabel => 'Avatar';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Avatar von $name';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Dein Für-dich-Feed ist leer.\nEntdecke Videos und folge Creator:innen, um ihn zu personalisieren.';
 
@@ -10087,6 +10095,11 @@ class AppLocalizationsDe extends AppLocalizations {
       one: '$count Kommentar',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count neu';
   }
 
   @override

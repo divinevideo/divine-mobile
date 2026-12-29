@@ -5797,6 +5797,14 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Аватар на автора';
 
   @override
+  String get userAvatarLabel => 'Аватар на профила';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Аватар на $name';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Твоят фийд „За теб“ е празен.\nРазгледай видеа и последвай творци, за да го оформиш.';
 
@@ -10040,6 +10048,17 @@ class AppLocalizationsBg extends AppLocalizations {
       locale: localeName,
       other: '$count коментара',
       one: '$count коментар',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count нови',
+      one: '$count нов',
     );
     return '$_temp0';
   }

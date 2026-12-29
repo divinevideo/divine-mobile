@@ -7,10 +7,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/comments/widgets/new_comments_pill.dart';
 
+import '../../../helpers/test_provider_overrides.dart';
+
 void main() {
   group(NewCommentsPill, () {
-    Widget buildSubject({required int count, VoidCallback? onTap}) {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    Widget buildSubject({
+      required int count,
+      VoidCallback? onTap,
+      Locale? locale,
+    }) {
       return MaterialApp(
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
@@ -22,13 +31,48 @@ void main() {
     testWidgets('renders count and "new" text', (tester) async {
       await tester.pumpWidget(buildSubject(count: 3));
 
-      expect(find.text('3 new'), findsOneWidget);
+      expect(find.text(l10n.commentsNewCount(3)), findsOneWidget);
+    });
+
+    testWidgets("renders in the app's language", (tester) async {
+      const german = Locale('de');
+      await tester.pumpWidget(buildSubject(count: 3, locale: german));
+
+      expect(
+        find.text(lookupAppLocalizations(german).commentsNewCount(3)),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.commentsNewCount(3)), findsNothing);
+    });
+
+    testWidgets('is announced as a button apart from the title beside it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        testMaterialApp(
+          home: Semantics(
+            container: true,
+            child: Row(
+              children: [
+                Text(l10n.commentsHeaderCount(7)),
+                NewCommentsPill(count: 3, onTap: () {}),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final label = l10n.commentsNewCount(3);
+      expect(
+        tester.getSemantics(find.text(label)),
+        isSemantics(label: label, isButton: true, hasTapAction: true),
+      );
     });
 
     testWidgets('renders different count values', (tester) async {
       await tester.pumpWidget(buildSubject(count: 12));
 
-      expect(find.text('12 new'), findsOneWidget);
+      expect(find.text(l10n.commentsNewCount(12)), findsOneWidget);
     });
 
     testWidgets('calls onTap when tapped', (tester) async {

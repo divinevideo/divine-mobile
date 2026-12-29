@@ -5775,6 +5775,14 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Avatar ng may-akda';
 
   @override
+  String get userAvatarLabel => 'Avatar ng user';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Avatar ni $name';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Walang laman ang For You feed mo.\nMag-explore ng video at mag-follow ng creators para mahubog ito.';
 
@@ -10024,6 +10032,11 @@ class AppLocalizationsFil extends AppLocalizations {
       one: '$count Komento',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count bago';
   }
 
   @override

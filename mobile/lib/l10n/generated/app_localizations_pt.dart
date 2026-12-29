@@ -5798,6 +5798,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Avatar do autor';
 
   @override
+  String get userAvatarLabel => 'Avatar do perfil';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Avatar de $name';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Seu feed Para você está vazio.\nExplore vídeos e siga criadores para personalizá-lo.';
 
@@ -10054,6 +10062,18 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other: '$count comentários',
       one: '$count comentário',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count novos',
+      many: '$count novos',
+      one: '$count novo',
     );
     return '$_temp0';
   }

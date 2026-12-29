@@ -1770,6 +1770,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Yazar avatarı",
+  "userAvatarLabel": "Profil avatarı",
+  "userAvatarNamedLabel": "{name} avatarı",
   "feedForYouEmpty": "Sana Özel akışın boş.\nVideolar keşfet ve içerik üreticileri takip ederek akışını şekillendir.",
   "feedFollowingNothingNew": "Takip ettiğin kişilerden yeni bir şey yok.\nBeğendiğin daha fazla içerik üreticisini bulup takip et.",
   "feedFollowingAllSeen": "Her şeyi gördün.\nTakip ettiğin kişilerin tüm videolarını izledin.",
@@ -5272,6 +5274,7 @@
   "commentsErrorBlockFailed": "Kullanıcı engellenemedi",
   "commentsErrorDeleteFailed": "Yorum silinemedi",
   "commentsHeaderCount": "{count, plural, =1{{count} Yorum} other{{count} Yorum}}",
+  "commentsNewCount": "{count} yeni",
   "commentsVideoReplyPending": "Gönderiliyor…",
   "commentsVideoReplyPendingSemanticLabel": "Video yanıtınız gönderiliyor",
   "commentsSortRecent": "En yeni",

@@ -1323,6 +1323,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "작성자 프로필 사진",
+  "userAvatarLabel": "프로필 사진",
+  "userAvatarNamedLabel": "{name}님의 프로필 사진",
   "feedForYouEmpty": "추천 피드가 비어 있어요.\n동영상을 탐색하고 크리에이터를 팔로우해 피드를 만들어보세요.",
   "feedFollowingNothingNew": "팔로우한 사람들의 새 동영상이 없어요.\n마음에 드는 크리에이터를 더 찾아 팔로우해 보세요.",
   "feedFollowingAllSeen": "모두 확인했어요.\n팔로우한 사람들의 동영상을 모두 봤어요.",
@@ -4832,6 +4834,7 @@
   "commentsErrorBlockFailed": "사용자를 차단하지 못했어요",
   "commentsErrorDeleteFailed": "댓글을 삭제하지 못했어요",
   "commentsHeaderCount": "{count, plural, other{댓글 {count}개}}",
+  "commentsNewCount": "새 댓글 {count}개",
   "commentsVideoReplyPending": "게시 중…",
   "commentsVideoReplyPendingSemanticLabel": "동영상 답글을 게시하는 중입니다",
   "commentsSortRecent": "최신순",

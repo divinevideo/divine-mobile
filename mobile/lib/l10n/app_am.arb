@@ -2253,6 +2253,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "የፈጣሪ ፎቶ",
+  "userAvatarLabel": "የመገለጫ ፎቶ",
+  "userAvatarNamedLabel": "የ{name} ፎቶ",
   "feedForYouEmpty": "የእርስዎ ለአንተ ምግብ ባዶ ነው።\nቪዲዮዎችን ያስሱ እና ለመቅረጽ ፈጣሪዎችን ይከተሉ።",
   "feedFollowingNothingNew": "ከሚከተሏቸው ሰዎች አዲስ ነገር የለም።\nተጨማሪ የሚወዷቸውን ፈጣሪዎች ያግኙ እና ይከተሉዋቸው።",
   "feedFollowingAllSeen": "ሁሉንም አይተዋል።\nከሚከተሏቸው ሰዎች ያሉትን ሁሉንም ቪዲዮዎች አይተዋል።",
@@ -5356,6 +5358,7 @@
   "commentsErrorBlockFailed": "ተጠቃሚውን ማገድ አልተሳካም",
   "commentsErrorDeleteFailed": "አስተያየቱን መሰረዝ አልተሳካም",
   "commentsHeaderCount": "{count, plural, =1{{count} አስተያየት} other{{count} አስተያየቶች}}",
+  "commentsNewCount": "{count, plural, =1{{count} አዲስ} other{{count} አዳዲስ}}",
   "commentsVideoReplyPending": "በመለጠፍ ላይ…",
   "commentsVideoReplyPendingSemanticLabel": "የቪዲዮ ምላሽዎ በመለጠፍ ላይ ነው",
   "commentsSortRecent": "የቅርብ ጊዜ",

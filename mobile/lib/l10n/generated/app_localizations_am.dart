@@ -5610,6 +5610,14 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'የፈጣሪ ፎቶ';
 
   @override
+  String get userAvatarLabel => 'የመገለጫ ፎቶ';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'የ$name ፎቶ';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'የእርስዎ ለአንተ ምግብ ባዶ ነው።\nቪዲዮዎችን ያስሱ እና ለመቅረጽ ፈጣሪዎችን ይከተሉ።';
 
@@ -9727,6 +9735,17 @@ class AppLocalizationsAm extends AppLocalizations {
       locale: localeName,
       other: '$count አስተያየቶች',
       one: '$count አስተያየት',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count አዳዲስ',
+      one: '$count አዲስ',
     );
     return '$_temp0';
   }

@@ -400,6 +400,44 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    for (final opensOrganizer in [true, false]) {
+      testWidgets(
+        'announces the organizer as '
+        '${opensOrganizer ? 'a button' : 'plain text'}',
+        (tester) async {
+          final h = Harness();
+          final definition =
+              cp.parseChallengeEvent(h.definition).value!
+                  as cp.ChallengeDefinition;
+          final read = await h.reads.refresh(definition.coordinate);
+          await surface(
+            tester,
+            ChallengeDetailView(
+              state: ChallengeParticipationState(read: read),
+              onEnter: () {},
+              onRefresh: () async {},
+              onPlay: (_) async {},
+              onWithdraw: (_) async {},
+              allowed: h.reads.isVisible,
+              deliveryActions: const SizedBox.shrink(),
+              organizerName: 'Synthetic organizer',
+              onOrganizerTap: opensOrganizer ? () {} : null,
+            ),
+          );
+
+          expect(
+            tester.getSemantics(find.text('Synthetic organizer')),
+            isSemantics(
+              label: 'Synthetic organizer',
+              isButton: opensOrganizer,
+              hasTapAction: opensOrganizer,
+            ),
+          );
+          await tester.pumpWidget(const SizedBox());
+        },
+      );
+    }
+
     for (final large in [false, true]) {
       testWidgets(
         'signed winner slots retain order and unavailable labels, large=$large',

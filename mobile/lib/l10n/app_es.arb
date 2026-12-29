@@ -1777,6 +1777,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Avatar del autor",
+  "userAvatarLabel": "Avatar del perfil",
+  "userAvatarNamedLabel": "Avatar de {name}",
   "feedForYouEmpty": "Tu feed Para ti está vacío.\nExplora videos y sigue a creadores para personalizarlo.",
   "feedFollowingNothingNew": "No hay nada nuevo de las personas que seguís.\nEncontrá más creadores que te gusten y seguilos.",
   "feedFollowingAllSeen": "Estás al día.\nYa viste todos los videos de las personas que seguís.",
@@ -5272,6 +5274,7 @@
   "commentsErrorBlockFailed": "No se pudo bloquear a la persona",
   "commentsErrorDeleteFailed": "No se pudo borrar el comentario",
   "commentsHeaderCount": "{count, plural, =1{{count} comentario} other{{count} comentarios}}",
+  "commentsNewCount": "{count, plural, =1{{count} nuevo} many{{count} nuevos} other{{count} nuevos}}",
   "commentsVideoReplyPending": "Publicando…",
   "commentsVideoReplyPendingSemanticLabel": "Tu respuesta en vídeo se está publicando",
   "commentsSortRecent": "Recientes",

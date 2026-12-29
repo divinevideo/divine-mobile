@@ -1965,6 +1965,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Аватар на автора",
+  "userAvatarLabel": "Аватар на профила",
+  "userAvatarNamedLabel": "Аватар на {name}",
   "feedForYouEmpty": "Твоят фийд „За теб“ е празен.\nРазгледай видеа и последвай творци, за да го оформиш.",
   "feedFollowingNothingNew": "Няма нищо ново от хората, които следваш.\nНамери още творци, които ти допадат, и ги последвай.",
   "feedFollowingAllSeen": "Всичко е видяно.\nВече видя всички видеа от хората, които следваш.",
@@ -5386,6 +5388,7 @@
   "commentsErrorBlockFailed": "Потребителят не беше блокиран",
   "commentsErrorDeleteFailed": "Коментарът не беше изтрит",
   "commentsHeaderCount": "{count, plural, =1{{count} коментар} other{{count} коментара}}",
+  "commentsNewCount": "{count, plural, =1{{count} нов} other{{count} нови}}",
   "commentsVideoReplyPending": "Публикуване…",
   "commentsVideoReplyPendingSemanticLabel": "Вашият видео отговор се публикува",
   "commentsSortRecent": "Скорошни",

@@ -126,6 +126,15 @@ void main() {
       expect(_actionButton(tester, l10n.authCopyUrl).onTap, isNull);
       expect(_actionButton(tester, l10n.authShare).onTap, isNull);
       expect(_actionButton(tester, l10n.authAddBunker).onTap, isNull);
+      expect(
+        tester.getSemantics(find.text(l10n.authCopyUrl)),
+        isSemantics(
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+          hasTapAction: false,
+        ),
+      );
 
       // Unmount to run dispose() and cancel any pending timers.
       await tester.pumpWidget(const SizedBox());
@@ -160,6 +169,16 @@ void main() {
       // The action bar is live again once loaded.
       expect(_actionButton(tester, l10n.authCopyUrl).onTap, isNotNull);
       expect(_actionButton(tester, l10n.authAddBunker).onTap, isNotNull);
+      expect(
+        tester.getSemantics(find.text(l10n.authCopyUrl)),
+        isSemantics(
+          label: l10n.authCopyUrl,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
 
       await tester.pumpWidget(const SizedBox());
     });

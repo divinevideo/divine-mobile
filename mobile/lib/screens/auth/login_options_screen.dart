@@ -560,15 +560,20 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
 
                   // Forgot password
                   Center(
-                    child: GestureDetector(
-                      onTap: isDisabled ? null : _showForgotPasswordDialog,
-                      child: Text(
-                        context.l10n.authForgotPassword,
-                        style: TextStyle(
-                          color: context.vineColors.primaryText,
-                          fontSize: 14,
-                          decoration: TextDecoration.underline,
-                          decorationColor: context.vineColors.primaryText,
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      enabled: !isDisabled,
+                      child: GestureDetector(
+                        onTap: isDisabled ? null : _showForgotPasswordDialog,
+                        child: Text(
+                          context.l10n.authForgotPassword,
+                          style: TextStyle(
+                            color: context.vineColors.primaryText,
+                            fontSize: 14,
+                            decoration: TextDecoration.underline,
+                            decorationColor: context.vineColors.primaryText,
+                          ),
                         ),
                       ),
                     ),

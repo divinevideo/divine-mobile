@@ -5418,6 +5418,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => '作者のアバター';
 
   @override
+  String get userAvatarLabel => 'ユーザーのアバター';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return '$nameのアバター';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'おすすめフィードはまだ空です。\n動画を見つけてクリエイターをフォローし、あなた向けに育てましょう。';
 
@@ -9477,6 +9485,11 @@ class AppLocalizationsJa extends AppLocalizations {
       other: 'コメント $count 件',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '新着$count件';
   }
 
   @override

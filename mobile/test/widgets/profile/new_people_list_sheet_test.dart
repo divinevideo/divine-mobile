@@ -68,6 +68,49 @@ void main() {
       await bloc.close();
     });
 
+    testWidgets('announces the people row as a button', (tester) async {
+      await tester.pumpWidget(_buildSubject(createBloc: () => bloc));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.text(l10n.peopleListsPeopleNone)),
+        isSemantics(
+          label: l10n.peopleListsPeopleNone,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+    });
+
+    testWidgets('announces the people row as disabled while saving', (
+      tester,
+    ) async {
+      final pending = Completer<PeopleListsOperationResult>();
+      when(() => bloc.submit(any())).thenAnswer((_) => pending.future);
+      await tester.pumpWidget(_buildSubject(createBloc: () => bloc));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'My people');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel(l10n.listDone));
+      await tester.pump();
+
+      expect(
+        tester.getSemantics(find.text(l10n.peopleListsPeopleNone)),
+        isSemantics(
+          label: l10n.peopleListsPeopleNone,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+          hasTapAction: false,
+        ),
+      );
+
+      pending.complete(PeopleListsOperationResult.failed);
+      await tester.pumpAndSettle();
+    });
+
     // The summary line keeps the `UserProfile` the picker handed back and
     // formats its own text, so it does not inherit the picker's own
     // substitution — a deleted collaborator was still named here after the

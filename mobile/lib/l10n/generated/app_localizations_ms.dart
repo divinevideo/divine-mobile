@@ -5727,6 +5727,14 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Avatar pengarang';
 
   @override
+  String get userAvatarLabel => 'Avatar pengguna';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Avatar $name';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Suapan Untuk Anda kosong.\nTerokai video dan ikut pencipta untuk membentuknya.';
 
@@ -9953,6 +9961,11 @@ class AppLocalizationsMs extends AppLocalizations {
       one: '$count Komen',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count baharu';
   }
 
   @override

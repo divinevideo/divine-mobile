@@ -1773,6 +1773,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Awatar autora",
+  "userAvatarLabel": "Awatar profilu",
+  "userAvatarNamedLabel": "Awatar: {name}",
   "feedForYouEmpty": "Twój kanał Dla Ciebie jest pusty.\nOdkrywaj filmy i obserwuj twórców, aby go ukształtować.",
   "feedFollowingNothingNew": "Nic nowego od osób, które obserwujesz.\nZnajdź więcej twórców, których lubisz, i zacznij ich obserwować.",
   "feedFollowingAllSeen": "Jesteś na bieżąco.\nWszystkie filmy od osób, które obserwujesz, są już obejrzane.",
@@ -5272,6 +5274,7 @@
   "commentsErrorBlockFailed": "Nie udało się zablokować użytkownika",
   "commentsErrorDeleteFailed": "Nie udało się usunąć komentarza",
   "commentsHeaderCount": "{count, plural, one{{count} komentarz} few{{count} komentarze} many{{count} komentarzy} other{{count} komentarza}}",
+  "commentsNewCount": "{count, plural, one{{count} nowy} few{{count} nowe} many{{count} nowych} other{{count} nowego}}",
   "commentsVideoReplyPending": "Publikowanie…",
   "commentsVideoReplyPendingSemanticLabel": "Twoja odpowiedź wideo jest publikowana",
   "commentsSortRecent": "Najnowsze",

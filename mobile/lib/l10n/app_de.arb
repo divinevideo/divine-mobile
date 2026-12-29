@@ -1773,6 +1773,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Avatar des Urhebers",
+  "userAvatarLabel": "Avatar",
+  "userAvatarNamedLabel": "Avatar von {name}",
   "feedForYouEmpty": "Dein Für-dich-Feed ist leer.\nEntdecke Videos und folge Creator:innen, um ihn zu personalisieren.",
   "feedFollowingNothingNew": "Nichts Neues von Personen, denen du folgst.\nFinde weitere Creator:innen, die dir gefallen, und folge ihnen.",
   "feedFollowingAllSeen": "Du bist auf dem neuesten Stand.\nDu hast alle Videos von Personen gesehen, denen du folgst.",
@@ -5272,6 +5274,7 @@
   "commentsErrorBlockFailed": "Person konnte nicht blockiert werden",
   "commentsErrorDeleteFailed": "Kommentar konnte nicht gelöscht werden",
   "commentsHeaderCount": "{count, plural, =1{{count} Kommentar} other{{count} Kommentare}}",
+  "commentsNewCount": "{count} neu",
   "commentsVideoReplyPending": "Wird gepostet…",
   "commentsVideoReplyPendingSemanticLabel": "Deine Videoantwort wird gepostet",
   "commentsSortRecent": "Neueste",

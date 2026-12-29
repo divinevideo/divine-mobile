@@ -52,6 +52,7 @@ void main() {
     FollowRelationship relationship = FollowRelationship.none,
     int? videoCount,
     DateTime? lastPostedAt,
+    VoidCallback? onTap,
   }) async {
     await tester.pumpWidget(
       testMaterialApp(
@@ -75,6 +76,7 @@ void main() {
             showFollowButton: false,
             videoCount: videoCount,
             lastPostedAt: lastPostedAt,
+            onTap: onTap,
           ),
         ),
       ),
@@ -96,6 +98,29 @@ void main() {
 
         expect(find.text(l10n.profileDeletedAccountName), findsOneWidget);
         expect(find.text('Aeontropy'), findsNothing);
+      });
+
+      testWidgets('is announced as a button only when a tap opens something', (
+        tester,
+      ) async {
+        final tile = find.bySemanticsIdentifier('user_profile_tile_$pubkey');
+
+        await pumpTile(
+          tester,
+          isVanished: false,
+          profile: profileWith(),
+          onTap: () {},
+        );
+        expect(
+          tester.getSemantics(tile),
+          isSemantics(label: 'Aeontropy', isButton: true, hasTapAction: true),
+        );
+
+        await pumpTile(tester, isVanished: false, profile: profileWith());
+        expect(
+          tester.getSemantics(tile),
+          isSemantics(isButton: false, hasTapAction: false),
+        );
       });
 
       testWidgets("loads a live account's photo", (tester) async {
@@ -389,7 +414,10 @@ void main() {
       Finder icon(DivineIconName name) =>
           find.byWidgetPredicate((w) => w is DivineIcon && w.icon == name);
 
-      Future<void> pumpFollowTile(WidgetTester tester) async {
+      Future<void> pumpFollowTile(
+        WidgetTester tester, {
+        VoidCallback? onTap,
+      }) async {
         await tester.pumpWidget(
           testMaterialApp(
             additionalOverrides: [
@@ -406,6 +434,7 @@ void main() {
                   isFollowing: isFollowing,
                   onFollow: () => follows++,
                   onUnfollow: () => unfollows++,
+                  onTap: onTap,
                 ),
               ),
             ),
@@ -413,6 +442,24 @@ void main() {
         );
         await tester.pumpAndSettle();
       }
+
+      testWidgets('stays a button of its own in a tappable row', (
+        tester,
+      ) async {
+        await pumpFollowTile(tester, onTap: () {});
+
+        final tile = tester.getSemantics(
+          find.bySemanticsIdentifier('user_profile_tile_$pubkey'),
+        );
+        for (final action in [
+          find.bySemanticsIdentifier('follow_user'),
+          findByTooltip(l10n.peopleListsAddToList),
+        ]) {
+          final node = tester.getSemantics(action);
+          expect(node, isSemantics(isButton: true, hasTapAction: true));
+          expect(node.id, isNot(tile.id));
+        }
+      });
 
       testWidgets('tapping Follow calls onFollow, never onUnfollow', (
         tester,

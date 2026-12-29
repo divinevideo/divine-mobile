@@ -256,6 +256,42 @@ void main() {
       );
     });
 
+    testWidgets('WalletView announces the lightning address as a button that '
+        'copies it', (tester) async {
+      final repo = _TestWalletRepository(
+        snapshot: const WalletSnapshot(
+          isEnabled: true,
+          isInitialized: true,
+          mints: <String>['https://mint.example.com'],
+          lightningAddress: 'alice@divine.video',
+        ),
+      );
+      addTearDown(repo.dispose);
+      final bloc = WalletBloc(walletRepository: repo)
+        ..add(const WalletStarted());
+      addTearDown(bloc.close);
+
+      await tester.pumpWidget(
+        _wrap(
+          BlocProvider<WalletBloc>.value(
+            value: bloc,
+            child: const WalletView(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(
+        tester.getSemantics(find.text('alice@divine.video')),
+        isSemantics(
+          label: 'alice@divine.video\n${l10n.shareSheetCopy}',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+    });
+
     testWidgets('WalletView lists every mint that holds part of the balance', (
       tester,
     ) async {

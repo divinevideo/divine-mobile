@@ -315,6 +315,18 @@ void main() {
       },
     );
 
+    testWidgets('announces the badge as a button', (tester) async {
+      await pumpPlaybackOverlay(
+        tester,
+        video: _sampleVideo(moderationLabels: const ['nudity']),
+      );
+
+      expect(
+        tester.getSemantics(find.text(_l10n.contentWarningNsfwBadge)),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+    });
+
     testWidgets('shows NSFW badge for trusted-labeler effectiveBadgeLabels', (
       tester,
     ) async {

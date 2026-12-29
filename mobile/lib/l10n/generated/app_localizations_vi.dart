@@ -5693,6 +5693,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'Ảnh đại diện tác giả';
 
   @override
+  String get userAvatarLabel => 'Ảnh đại diện';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Ảnh đại diện của $name';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'Bảng tin Dành cho bạn đang trống.\nKhám phá video và theo dõi nhà sáng tạo để định hình nó.';
 
@@ -9904,6 +9912,11 @@ class AppLocalizationsVi extends AppLocalizations {
       one: '$count bình luận',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count mới';
   }
 
   @override

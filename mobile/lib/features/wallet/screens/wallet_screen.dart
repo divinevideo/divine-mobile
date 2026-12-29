@@ -700,35 +700,42 @@ class _BalanceCard extends StatelessWidget {
             style: VineTheme.headlineLargeFont(color: colors.onSurface),
           ),
           if (lightningAddress != null && lightningAddress.isNotEmpty)
-            InkWell(
-              onTap: () => copyWalletValue(
-                context,
-                lightningAddress,
-                successMessage: l10n.walletLightningAddressCopied,
-              ),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        lightningAddress,
-                        style: VineTheme.bodySmallFont(
+            Semantics(
+              container: true,
+              button: true,
+              child: InkWell(
+                onTap: () => copyWalletValue(
+                  context,
+                  lightningAddress,
+                  successMessage: l10n.walletLightningAddressCopied,
+                ),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          lightningAddress,
+                          style: VineTheme.bodySmallFont(
+                            color: colors.accentPositive,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      Semantics(
+                        label: l10n.shareSheetCopy,
+                        child: DivineIcon(
+                          icon: DivineIconName.copySimple,
+                          size: 16,
                           color: colors.accentPositive,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    DivineIcon(
-                      icon: DivineIconName.copySimple,
-                      size: 16,
-                      color: colors.accentPositive,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

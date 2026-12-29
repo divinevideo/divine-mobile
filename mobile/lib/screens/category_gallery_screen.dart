@@ -650,36 +650,41 @@ class _CategorySortSheetOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: VineTheme.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: DecoratedBox(
-          key: Key('category-sort-option-${option.value}'),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? context.vineColors.iconButton
-                : context.vineColors.surface,
-            border: Border(
-              bottom: BorderSide(color: context.vineColors.outlineDisabled),
+      child: Semantics(
+        container: true,
+        button: true,
+        selected: isSelected,
+        child: InkWell(
+          onTap: onTap,
+          child: DecoratedBox(
+            key: Key('category-sort-option-${option.value}'),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? context.vineColors.iconButton
+                  : context.vineColors.surface,
+              border: Border(
+                bottom: BorderSide(color: context.vineColors.outlineDisabled),
+              ),
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    option.label,
-                    style: VineTheme.titleMediumFont(
-                      color: context.vineColors.primaryText,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      option.label,
+                      style: VineTheme.titleMediumFont(
+                        color: context.vineColors.primaryText,
+                      ),
                     ),
                   ),
-                ),
-                if (isSelected)
-                  const DivineIcon(
-                    icon: DivineIconName.check,
-                    color: VineTheme.vineGreen,
-                  ),
-              ],
+                  if (isSelected)
+                    const DivineIcon(
+                      icon: DivineIconName.check,
+                      color: VineTheme.vineGreen,
+                    ),
+                ],
+              ),
             ),
           ),
         ),

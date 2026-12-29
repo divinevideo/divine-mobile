@@ -1386,6 +1386,8 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Avatar ng may-akda",
+  "userAvatarLabel": "Avatar ng user",
+  "userAvatarNamedLabel": "Avatar ni {name}",
   "feedForYouEmpty": "Walang laman ang For You feed mo.\nMag-explore ng video at mag-follow ng creators para mahubog ito.",
   "feedFollowingNothingNew": "Walang bago mula sa mga taong fino-follow mo.\nHumanap ng iba pang creators na gusto mo at i-follow sila.",
   "feedFollowingAllSeen": "Updated ka na.\nNapanood mo na ang lahat ng video mula sa mga taong fino-follow mo.",
@@ -4340,6 +4342,7 @@
   "commentsErrorBlockFailed": "Hindi na-block ang user",
   "commentsErrorDeleteFailed": "Hindi na-delete ang komento",
   "commentsHeaderCount": "{count, plural, =1{{count} Komento} other{{count} Komento}}",
+  "commentsNewCount": "{count} bago",
   "commentsVideoReplyPending": "Nagpo-post…",
   "commentsVideoReplyPendingSemanticLabel": "Nagpo-post ang iyong video reply",
   "commentsSortRecent": "Kamakailan",

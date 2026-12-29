@@ -137,33 +137,37 @@ class _ChallengeDetailViewState extends State<ChallengeDetailView> {
                           color: context.vineColors.primaryText,
                         ),
                       ),
-                      InkWell(
-                        onTap: widget.onOrganizerTap,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: Row(
-                            spacing: 8,
-                            children: [
-                              ExcludeSemantics(
-                                child: UserAvatar(
-                                  imageUrl: widget.organizerAvatarUrl,
-                                  size: 32,
-                                  name: widget.organizerName,
-                                  pubkey: definition.event.pubkey,
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  widget.organizerName ??
-                                      l10n.challengeOrganizer,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: VineTheme.bodyMediumFont(
-                                    color: context.vineColors.primaryText,
+                      Semantics(
+                        container: true,
+                        button: widget.onOrganizerTap != null,
+                        child: InkWell(
+                          onTap: widget.onOrganizerTap,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Row(
+                              spacing: 8,
+                              children: [
+                                ExcludeSemantics(
+                                  child: UserAvatar(
+                                    imageUrl: widget.organizerAvatarUrl,
+                                    size: 32,
+                                    name: widget.organizerName,
+                                    pubkey: definition.event.pubkey,
                                   ),
                                 ),
-                              ),
-                            ],
+                                Expanded(
+                                  child: Text(
+                                    widget.organizerName ??
+                                        l10n.challengeOrganizer,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: VineTheme.bodyMediumFont(
+                                      color: context.vineColors.primaryText,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

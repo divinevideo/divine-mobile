@@ -60,30 +60,36 @@ class _ActionTile extends StatelessWidget {
         ? VineTheme.error
         : context.vineColors.onSurface;
 
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: showDivider
-              ? Border(
-                  bottom: BorderSide(color: context.vineColors.outlineDisabled),
-                )
-              : null,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          child: Row(
-            spacing: 16,
-            children: [
-              DivineIcon(icon: icon, color: color),
-              Expanded(
-                child: Text(
-                  label,
-                  style: VineTheme.titleMediumFont(color: color),
+    return Semantics(
+      container: true,
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: showDivider
+                ? Border(
+                    bottom: BorderSide(
+                      color: context.vineColors.outlineDisabled,
+                    ),
+                  )
+                : null,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            child: Row(
+              spacing: 16,
+              children: [
+                DivineIcon(icon: icon, color: color),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: VineTheme.titleMediumFont(color: color),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

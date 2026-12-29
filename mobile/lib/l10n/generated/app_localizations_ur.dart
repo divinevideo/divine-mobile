@@ -5753,6 +5753,14 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoAuthorAvatarSemanticLabel => 'تخلیق کار کا اواتار';
 
   @override
+  String get userAvatarLabel => 'پروفائل اواتار';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return '$name کا اواتار';
+  }
+
+  @override
   String get feedForYouEmpty =>
       'آپ کا \'آپ کے لیے\' فیڈ خالی ہے۔\nاسے سنوارنے کے لیے ویڈیوز دریافت کریں اور کریئیٹرز کو فالو کریں۔';
 
@@ -9960,6 +9968,17 @@ class AppLocalizationsUr extends AppLocalizations {
       locale: localeName,
       other: '$count تبصرے',
       one: '$count تبصرہ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count نئے',
+      one: '$count نیا',
     );
     return '$_temp0';
   }

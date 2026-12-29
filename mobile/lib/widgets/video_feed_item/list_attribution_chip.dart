@@ -45,39 +45,43 @@ class ListAttributionChip extends StatelessWidget {
         final list = listLookup(listId);
         final listName = list?.name ?? context.l10n.listAttributionFallback;
 
-        return GestureDetector(
-          onTap: () {
-            onListTap?.call(listId, listName);
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: context.vineColors.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: context.vineColors.accentPositive.withValues(
-                  alpha: 0.5,
-                ),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ShadowedDivineIcon(
-                  shadows: const [],
-                  icon: DivineIconName.playlist,
-                  size: 14,
-                  color: context.vineColors.accentPositive,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  listName,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: context.vineColors.accentPositive,
+        return Semantics(
+          container: true,
+          button: onListTap != null,
+          child: GestureDetector(
+            onTap: onListTap == null
+                ? null
+                : () => onListTap!(listId, listName),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: context.vineColors.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: context.vineColors.accentPositive.withValues(
+                    alpha: 0.5,
                   ),
                 ),
-              ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ShadowedDivineIcon(
+                    shadows: const [],
+                    icon: DivineIconName.playlist,
+                    size: 14,
+                    color: context.vineColors.accentPositive,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    listName,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.vineColors.accentPositive,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
