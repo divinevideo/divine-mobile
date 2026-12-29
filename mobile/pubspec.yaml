@@ -34,6 +34,7 @@ workspace:
   - packages/blossom_upload_service
   - packages/blurhash_service
   - packages/bookmarks_repository
+  - packages/broken_fake_guard
   - packages/cache_sync
   - packages/caption_generator
   - packages/cashu_client
