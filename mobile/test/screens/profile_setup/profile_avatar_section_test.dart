@@ -2,7 +2,6 @@
 // ABOUTME: Covers avatar rendering, the upload progress indicator, and the
 // ABOUTME: pick → crop → dispatch path via the imageCropLauncherProvider seam.
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -286,6 +285,7 @@ void main() {
       Future<void> pickFromGallery(
         WidgetTester tester, {
         _FakeCropLauncher? launcher,
+        bool expectOutcome = true,
       }) async {
         await tester.tap(find.byType(DivineIconButton));
         await tester.pumpAndSettle();
@@ -293,21 +293,16 @@ void main() {
         // Close the sheet so _pickImage starts, then yield to the real event
         // loop until native dart:ui image decoding settles.
         await tester.pumpAndSettle();
-        for (var i = 0; i < 50; i++) {
-          if ((launcher?.callCount ?? 0) > 0 ||
+        if (!expectOutcome) return;
+        await waitForDecodedImagePick(
+          tester,
+          isSettled: () =>
+              (launcher?.callCount ?? 0) > 0 ||
               find
                   .text(l10n.profileSetupImageSelectionFailed)
                   .evaluate()
-                  .isNotEmpty) {
-            break;
-          }
-          await tester.runAsync(() {
-            final yielded = Completer<void>();
-            Timer.run(yielded.complete);
-            return yielded.future;
-          });
-          await tester.pumpAndSettle();
-        }
+                  .isNotEmpty,
+        );
       }
 
       testWidgets(
@@ -510,7 +505,7 @@ void main() {
           final launcher = _FakeCropLauncher(Uint8List.fromList([1, 2, 3]));
           await pump(tester, cropLauncher: launcher.launch);
 
-          await pickFromGallery(tester);
+          await pickFromGallery(tester, expectOutcome: false);
 
           expect(launcher.callCount, 0);
           verifyNever(() => bloc.add(any()));

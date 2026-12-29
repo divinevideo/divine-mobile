@@ -74,6 +74,20 @@ void main() {
       expect(selection, isNull);
     });
 
+    test('rejects a PNG with a valid header and corrupt pixel data', () async {
+      final corruptPng = List<int>.of(validTestPngBytes);
+      // Corrupt the IDAT zlib payload while keeping the PNG signature and IHDR
+      // intact so header inspection alone would accept it.
+      corruptPng[41] ^= 0xFF;
+      corruptPng[42] ^= 0xFF;
+      final file = File('${tempDir.path}/corrupt_idat.png')
+        ..writeAsBytesSync(corruptPng);
+
+      final selection = await resolveProfileImageSelection(XFile(file.path));
+
+      expect(selection, isNull);
+    });
+
     test('rejects a file the picker never wrote', () async {
       // Stat throws for a missing path; the caller must still get a
       // recoverable null rather than an uncaught exception.
@@ -105,6 +119,30 @@ void main() {
       );
 
       expect(selection, isNull);
+    });
+  });
+
+  group('canDecodeProfileImageBytes', () {
+    test('accepts valid PNG bytes', () async {
+      expect(
+        await canDecodeProfileImageBytes(Uint8List.fromList(validTestPngBytes)),
+        isTrue,
+      );
+    });
+
+    test('rejects invalid image bytes', () async {
+      expect(
+        await canDecodeProfileImageBytes(Uint8List.fromList([1, 2, 3, 4])),
+        isFalse,
+      );
+    });
+
+    test('rejects a PNG with a valid header and corrupt pixel data', () async {
+      final corruptPng = Uint8List.fromList(validTestPngBytes);
+      corruptPng[41] ^= 0xFF;
+      corruptPng[42] ^= 0xFF;
+
+      expect(await canDecodeProfileImageBytes(corruptPng), isFalse);
     });
   });
 }

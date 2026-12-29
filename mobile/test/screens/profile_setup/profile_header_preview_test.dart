@@ -2,7 +2,6 @@
 // ABOUTME: Covers the pick → crop → dispatch path via the
 // ABOUTME: imageCropLauncherProvider seam, including rejected empty picks.
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -111,21 +110,15 @@ void main() {
       // Close the sheet so picking starts, then yield to the real event loop
       // until native dart:ui image decoding settles.
       await tester.pumpAndSettle();
-      for (var i = 0; i < 50; i++) {
-        if ((launcher?.callCount ?? 0) > 0 ||
+      await waitForDecodedImagePick(
+        tester,
+        isSettled: () =>
+            (launcher?.callCount ?? 0) > 0 ||
             find
                 .text(l10n.profileSetupImageSelectionFailed)
                 .evaluate()
-                .isNotEmpty) {
-          break;
-        }
-        await tester.runAsync(() {
-          final yielded = Completer<void>();
-          Timer.run(yielded.complete);
-          return yielded.future;
-        });
-        await tester.pumpAndSettle();
-      }
+                .isNotEmpty,
+      );
     }
 
     testWidgets('dispatches $ProfileBannerUploadRequested with the cropped '

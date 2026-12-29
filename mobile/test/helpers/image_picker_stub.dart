@@ -2,9 +2,11 @@
 // ABOUTME: The canonical handler answers with a path that was never written,
 // ABOUTME: which flows validating the pick reject before any crop/upload runs.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import 'shared_channel_override.dart';
 
@@ -38,4 +40,28 @@ File stubPickedImageFile(Directory directory, List<int> bytes) {
     return call.method == 'pickImage' ? file.path : null;
   });
   return file;
+}
+
+/// Yields to the real Dart event loop until [isSettled] returns `true` so
+/// native `dart:ui` image decoding completes outside FakeAsync.
+Future<void> waitForDecodedImagePick(
+  WidgetTester tester, {
+  required bool Function() isSettled,
+  Duration timeout = const Duration(seconds: 5),
+}) async {
+  final stopwatch = Stopwatch()..start();
+  while (!isSettled()) {
+    if (stopwatch.elapsed >= timeout) {
+      fail(
+        'Timed out after ${timeout.inMilliseconds}ms waiting for picked '
+        'image validation to settle.',
+      );
+    }
+    await tester.runAsync(() {
+      final yielded = Completer<void>();
+      Timer.run(yielded.complete);
+      return yielded.future;
+    });
+    await tester.pumpAndSettle();
+  }
 }

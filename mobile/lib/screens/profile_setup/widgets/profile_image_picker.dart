@@ -150,25 +150,46 @@ Future<bool> _canDecodeImageBytes(Uint8List bytes) async {
   }
 }
 
-/// Validates [buffer] through Flutter's native image codec (`ImageDescriptor`
-/// and `instantiateCodec` at 1x1 target size) so undecodable, corrupt, or
-/// unsupported image formats are rejected before `pro_image_editor` attempts
-/// `instantiateImageCodecWithSize`. Always disposes [buffer].
+/// Exposes the in-memory byte decode probe used by the web branch for unit
+/// tests.
+@visibleForTesting
+Future<bool> canDecodeProfileImageBytes(Uint8List bytes) =>
+    _canDecodeImageBytes(bytes);
+
+/// Validates [buffer] through Flutter's native image codec (`ImageDescriptor`,
+/// `instantiateCodec` at 1x1 target size, and `getNextFrame`) so undecodable,
+/// corrupt, or unsupported image formats are rejected before `pro_image_editor`
+/// attempts `instantiateImageCodecWithSize` / `decodeImageFromList`. Always
+/// disposes all native handles.
 Future<bool> _canDecodeImmutableBuffer(ui.ImmutableBuffer buffer) async {
   ui.ImageDescriptor? descriptor;
   ui.Codec? codec;
+  ui.FrameInfo? frame;
   try {
     descriptor = await ui.ImageDescriptor.encoded(buffer);
-    if (descriptor.width <= 0 || descriptor.height <= 0) {
+    // On web, ImageDescriptor.encoded leaves width/height unset and the
+    // getters throw UnsupportedError; rely on the decoded frame dimensions
+    // below instead.
+    if (!kIsWeb && (descriptor.width <= 0 || descriptor.height <= 0)) {
       _logUndecodableSelection('zero-sized image');
       return false;
     }
     codec = await descriptor.instantiateCodec(targetWidth: 1, targetHeight: 1);
-    return codec.frameCount > 0;
+    if (codec.frameCount <= 0) {
+      _logUndecodableSelection('zero frames');
+      return false;
+    }
+    frame = await codec.getNextFrame();
+    if (frame.image.width <= 0 || frame.image.height <= 0) {
+      _logUndecodableSelection('zero-sized decoded frame');
+      return false;
+    }
+    return true;
   } on Object catch (e) {
     _logUndecodableSelection(e);
     return false;
   } finally {
+    frame?.image.dispose();
     codec?.dispose();
     descriptor?.dispose();
     buffer.dispose();
