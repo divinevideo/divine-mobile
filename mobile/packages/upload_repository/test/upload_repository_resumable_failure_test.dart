@@ -432,6 +432,47 @@ void main() {
       }, timeout: const Timeout(Duration(seconds: 10)));
     }
 
+    test('a retry waits for the stopped run and then uploads again', () async {
+      final repository = buildRepository();
+      await repository.initialize();
+      final attempts = recordAttempts();
+      final thumbnail = Completer<BlossomUploadResult>();
+      when(
+        () => blossom.uploadImageBytes(
+          bytes: any(named: 'bytes'),
+          nostrPubkey: any(named: 'nostrPubkey'),
+          filename: any(named: 'filename'),
+          allowResumable: any(named: 'allowResumable'),
+        ),
+      ).thenAnswer((_) => thumbnail.future);
+      final lookup = Completer<bool>();
+      when(() => blossom.isBlossomEnabled()).thenAnswer((_) => lookup.future);
+      when(
+        () => blossom.cancelBackgroundUpload(any()),
+      ).thenAnswer((_) async {});
+
+      final stopped = expectLater(
+        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+        throwsA(isA<Exception>()),
+      );
+      await pumpEventQueue();
+      final id = repository.pendingUploads.single.id;
+      await repository.cancelUpload(id);
+      lookup.complete(false);
+      final retried = repository.retryUpload(id);
+      await pumpEventQueue();
+      expect(attempts, isEmpty);
+
+      thumbnail.complete(
+        const BlossomUploadResult(success: true, url: _thumbnailUrl),
+      );
+      await stopped;
+      await retried;
+
+      expect(attempts, hasLength(3), reason: '1 try + 2 retries');
+      expect(repository.getUpload(id)?.status, UploadStatus.failed);
+    });
+
     test('offers the OS transfer to no attempt when it is off', () async {
       final repository = buildRepository();
       await repository.initialize();

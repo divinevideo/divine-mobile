@@ -680,7 +680,6 @@ class UploadRepository {
       return;
     }
 
-    // Initialize metrics
     final fileSizeMB = videoFile.lengthSync() / (1024 * 1024);
     Log.info(
       '📊 File size: ${fileSizeMB.toStringAsFixed(2)} MB',
@@ -747,12 +746,10 @@ class UploadRepository {
         final currentUpload = _store.getUpload(upload.id) ?? upload;
         if (_isPurgedOwnerUpload(currentUpload)) return;
 
-        // Validate file still exists
         if (!videoFile.existsSync()) {
           throw Exception('Video file not found: ${upload.localVideoPath}');
         }
 
-        // Execute upload with timeout
         final result = await _executeUploadWithTimeout(
           currentUpload,
           videoFile,
@@ -1153,6 +1150,10 @@ class UploadRepository {
 
   /// Retry a failed upload. Delegates to [UploadRetryPolicy.retryUpload].
   Future<void> retryUpload(String uploadId) async {
+    // A stopped run uploads nothing more, so wait for it instead of joining it.
+    if (_userStoppedUploadIds.contains(uploadId)) {
+      await _inFlightUploads[uploadId];
+    }
     await _retryPolicy.retryUpload(uploadId, performUpload: _performUpload);
   }
 
@@ -1298,8 +1299,7 @@ class UploadRepository {
       _userStoppedUploadIds.add(uploadId);
     }
 
-    // Publish the stop before the transfer can settle while the OS is still
-    // responding. A native error must not prevent the failed state being saved.
+    // Save the stop without waiting for the OS, which can be slow or throw.
     final stopping = Future.wait<void>([
       _store.update(
         upload.copyWith(
