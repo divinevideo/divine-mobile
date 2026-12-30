@@ -25,6 +25,7 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/background_activity_manager.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
+import 'package:openvine/widgets/auth/auth_error_box.dart';
 import 'package:openvine/widgets/auth/auth_terms_notice.dart';
 import 'package:openvine/widgets/auth_back_button.dart';
 
@@ -293,6 +294,59 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('brings a refused sign-up into view on a phone', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(402, 874)
+          ..devicePixelRatio = 1
+          ..padding = const FakeViewPadding(top: 62, bottom: 34);
+        addTearDown(tester.view.reset);
+        when(() => social.isAvailable(any())).thenReturn(true);
+        when(
+          () => mockOAuth.headlessRegister(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+            scope: any(named: 'scope'),
+            marketingConsent: any(named: 'marketingConsent'),
+            appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessRegisterResult.error('Refused by the server'),
+            'test-verifier',
+          ),
+        );
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        for (final (label, text) in [
+          (l10n.authEmailLabel, 'test@example.com'),
+          (l10n.authPasswordLabel, 'SecurePass123!'),
+          (l10n.authConfirmPasswordLabel, 'SecurePass123!'),
+        ]) {
+          await tester.enterText(
+            find.descendant(
+              of: find.widgetWithText(DivineAuthTextField, label),
+              matching: find.byType(TextField),
+            ),
+            text,
+          );
+        }
+        await tester.tap(
+          find.widgetWithText(DivineButton, l10n.authContinueWithEmail),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getRect(find.byType(AuthErrorBox)).bottom,
+          lessThanOrEqualTo(
+            tester.getRect(find.byType(CustomScrollView)).bottom,
+          ),
+        );
+      });
+
       testWidgets('Advanced explains the risk and how to add recovery', (
         tester,
       ) async {
