@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "To konto jest niedostępne",
   "profileInvalidId": "Nieprawidłowy ID profilu",
-  "profileShareText": "Sprawdź {displayName} na Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} na Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -2000,17 +1989,6 @@
   "listMakePrivateWarning": "Filmy zostaną zaszyfrowane, więc zobaczysz je tylko ty. Nazwa, opis, tagi i okładka pozostają widoczne, a już udostępnione kopie mogą się zachować.",
   "listMakePublicTitle": "Ustawić tę listę jako publiczną?",
   "listMakePublicWarning": "Każdy, kto ma link, zobaczy tę listę i jej filmy.",
-  "listShareText": "Zobacz {name} na Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} na Divine",
   "@listShareSubject": {
     "placeholders": {

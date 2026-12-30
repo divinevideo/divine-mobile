@@ -153,20 +153,20 @@ class _MoreActionsSection extends ConsumerWidget {
     }
 
     final actions = <VideoActionRowItem>[
-      ...ownerActions,
+      copyLink,
+      shareVia,
+      ?instagramStories,
+      ?crosspost,
+      ...downloads,
       saveVideoActionItem(
         context,
         bloc: contentActions,
         isSaved: isSaved,
         isPending: isSavePending,
       ),
-      ...downloads,
-      ?addToClips,
-      ?crosspost,
       addToList,
-      copyLink,
-      shareVia,
-      ?instagramStories,
+      ?addToClips,
+      ...ownerActions,
       ...debugTools,
     ];
 

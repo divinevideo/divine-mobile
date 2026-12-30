@@ -703,11 +703,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get profileInvalidId => 'ID profil tidak sah';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return 'Lihat $displayName di Divine!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return '$displayName di Divine';
   }
@@ -6636,11 +6631,6 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get listMakePublicWarning =>
       'Sesiapa yang ada pautan boleh melihat senarai ini dan videonya.';
-
-  @override
-  String listShareText(String name, String url) {
-    return 'Tengok $name di Divine: $url';
-  }
 
   @override
   String listShareSubject(String name) {

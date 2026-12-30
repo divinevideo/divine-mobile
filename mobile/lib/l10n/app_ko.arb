@@ -302,7 +302,6 @@
   "contentPreferencesDoneCount": "완료 ({count}개 선택)",
   "profileBlockedAccountNotAvailable": "이 계정은 이용할 수 없어요",
   "profileInvalidId": "잘못된 프로필 ID",
-  "profileShareText": "Divine에서 {displayName}님을 확인해보세요!\n\n{url}",
   "profileShareSubject": "Divine의 {displayName}",
   "profileShareFailed": "프로필을 공유하지 못했어요. 다시 시도해보세요.",
   "profileShowLessForYou": "추천에서 이 계정의 영상 줄이기",
@@ -1550,17 +1549,6 @@
   "listMakePrivateWarning": "동영상이 암호화돼서 나만 볼 수 있어요. 이름, 설명, 태그, 커버는 계속 보이고, 이미 공유한 사본은 남아 있을 수 있어요.",
   "listMakePublicTitle": "이 목록을 공개로 바꿀까요?",
   "listMakePublicWarning": "링크가 있는 사람은 누구나 이 목록과 동영상을 볼 수 있어요.",
-  "listShareText": "Divine에서 {name} 확인해 보세요: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "Divine의 {name}",
   "@listShareSubject": {
     "placeholders": {

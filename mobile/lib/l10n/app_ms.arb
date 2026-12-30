@@ -362,17 +362,6 @@
   "contentFiltersAgeGateOpenSettings": "Buka {settingsPage}",
   "profileBlockedAccountNotAvailable": "Akaun ini tidak tersedia",
   "profileInvalidId": "ID profil tidak sah",
-  "profileShareText": "Lihat {displayName} di Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} di Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -2776,17 +2765,6 @@
   "listMakePrivateWarning": "Video akan disulitkan supaya hanya anda yang boleh melihatnya. Nama, keterangan, tag dan kulit kekal kelihatan, dan salinan yang sudah dikongsi mungkin masih ada.",
   "listMakePublicTitle": "Jadikan senarai ini awam?",
   "listMakePublicWarning": "Sesiapa yang ada pautan boleh melihat senarai ini dan videonya.",
-  "listShareText": "Tengok {name} di Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} di Divine",
   "@listShareSubject": {
     "placeholders": {

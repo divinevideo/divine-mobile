@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "Esta conta não está disponível",
   "profileInvalidId": "ID de perfil inválido",
-  "profileShareText": "Confira {displayName} no Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} no Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -2000,17 +1989,6 @@
   "listMakePrivateWarning": "Os vídeos são criptografados, então só você vai ver. Nome, descrição, tags e capa continuam visíveis, e cópias já compartilhadas podem persistir.",
   "listMakePublicTitle": "Tornar esta lista pública?",
   "listMakePublicWarning": "Qualquer pessoa com o link pode ver esta lista e os vídeos dela.",
-  "listShareText": "Dá uma olhada em {name} no Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} no Divine",
   "@listShareSubject": {
     "placeholders": {

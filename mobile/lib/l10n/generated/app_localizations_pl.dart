@@ -747,11 +747,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get profileInvalidId => 'Nieprawidłowy ID profilu';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return 'Sprawdź $displayName na Divine!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return '$displayName na Divine';
   }
@@ -6817,11 +6812,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get listMakePublicWarning =>
       'Każdy, kto ma link, zobaczy tę listę i jej filmy.';
-
-  @override
-  String listShareText(String name, String url) {
-    return 'Zobacz $name na Divine: $url';
-  }
 
   @override
   String listShareSubject(String name) {

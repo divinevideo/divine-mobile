@@ -722,11 +722,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profileInvalidId => 'معرّف الملف الشخصي غير صالح';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return 'شاهد $displayName على Divine!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return '$displayName على Divine';
   }
@@ -6657,11 +6652,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get listMakePublicWarning =>
       'يمكن لأي شخص لديه الرابط رؤية هذه القائمة ومقاطعها.';
-
-  @override
-  String listShareText(String name, String url) {
-    return 'شاهد $name على Divine: $url';
-  }
 
   @override
   String listShareSubject(String name) {

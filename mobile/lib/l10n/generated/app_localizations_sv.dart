@@ -724,11 +724,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get profileInvalidId => 'Ogiltigt profil-ID';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return 'Kolla in $displayName på Divine!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return '$displayName på Divine';
   }
@@ -6638,11 +6633,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get listMakePublicWarning =>
       'Alla med länken kan se listan och dess videor.';
-
-  @override
-  String listShareText(String name, String url) {
-    return 'Kolla in $name på Divine: $url';
-  }
 
   @override
   String listShareSubject(String name) {

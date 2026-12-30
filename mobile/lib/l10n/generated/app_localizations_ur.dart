@@ -736,11 +736,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get profileInvalidId => 'غلط پروفائل ID';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return 'Divine پر $displayName کو دیکھیں!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return 'Divine پر $displayName';
   }
@@ -6652,11 +6647,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get listMakePublicWarning =>
       'جس کے پاس بھی لنک ہو، وہ یہ فہرست اور اس کی ویڈیوز دیکھ سکتا ہے۔';
-
-  @override
-  String listShareText(String name, String url) {
-    return 'Divine پر $name دیکھیں: $url';
-  }
 
   @override
   String listShareSubject(String name) {

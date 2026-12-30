@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "Dit account is niet beschikbaar",
   "profileInvalidId": "Ongeldige profiel-ID",
-  "profileShareText": "Bekijk {displayName} op Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} op Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -2000,17 +1989,6 @@
   "listMakePrivateWarning": "De video's worden versleuteld, zodat alleen jij ze kunt zien. Naam, beschrijving, tags en omslag blijven zichtbaar, en al gedeelde kopieën kunnen blijven bestaan.",
   "listMakePublicTitle": "Deze lijst openbaar maken?",
   "listMakePublicWarning": "Iedereen met de link kan deze lijst en de video's erin zien.",
-  "listShareText": "Check {name} op Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} op Divine",
   "@listShareSubject": {
     "placeholders": {

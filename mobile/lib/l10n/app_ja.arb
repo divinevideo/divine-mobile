@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "このアカウントは見れないよ",
   "profileInvalidId": "無効なプロフィール ID",
-  "profileShareText": "Divine の {displayName} をチェックしてみて!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "Divine の {displayName}",
   "@profileShareSubject": {
     "placeholders": {
@@ -1990,17 +1979,6 @@
   "listMakePrivateWarning": "動画は暗号化されて、見られるのはあなただけになるよ。名前、説明、タグ、カバーは見えたままで、すでに共有したコピーは残ることがあるよ。",
   "listMakePublicTitle": "このリストを公開する？",
   "listMakePublicWarning": "リンクを知っている人なら誰でも、このリストと動画を見られるよ。",
-  "listShareText": "Divineで{name}をチェックしてみて: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "Divineの{name}",
   "@listShareSubject": {
     "placeholders": {

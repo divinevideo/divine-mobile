@@ -742,11 +742,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get profileInvalidId => 'చెల్లని ప్రొఫైల్ ID';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return 'Divineలో $displayNameని చూడండి!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return 'Divineలో $displayName';
   }
@@ -6828,11 +6823,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get listMakePublicWarning =>
       'లింక్‌ని కలిగి ఉన్న ఎవరైనా ఈ జాబితాను మరియు దాని వీడియోలను చూడగలరు.';
-
-  @override
-  String listShareText(String name, String url) {
-    return 'Divineలో $nameని చూడండి: $url';
-  }
 
   @override
   String listShareSubject(String name) {

@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "Akun ini tidak tersedia",
   "profileInvalidId": "ID profil tidak valid",
-  "profileShareText": "Lihat {displayName} di Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} di Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -1997,17 +1986,6 @@
   "listMakePrivateWarning": "Videonya dienkripsi jadi cuma kamu yang bisa lihat. Nama, deskripsi, tag, dan sampul tetap terlihat, dan salinan yang sudah dibagikan bisa tetap ada.",
   "listMakePublicTitle": "Jadikan daftar ini publik?",
   "listMakePublicWarning": "Siapa pun yang punya tautannya bisa melihat daftar ini dan videonya.",
-  "listShareText": "Lihat {name} di Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} di Divine",
   "@listShareSubject": {
     "placeholders": {

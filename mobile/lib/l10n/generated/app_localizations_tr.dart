@@ -673,11 +673,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get profileInvalidId => 'Geçersiz profil kimliği';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return '$displayName adlı kişiye Divine\'de göz at!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return 'Divine\'de $displayName';
   }
@@ -6586,11 +6581,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get listMakePublicWarning =>
       'Bağlantıya sahip herkes bu listeyi ve videolarını görebilir.';
-
-  @override
-  String listShareText(String name, String url) {
-    return '$name listesine Divine\'da göz at: $url';
-  }
 
   @override
   String listShareSubject(String name) {

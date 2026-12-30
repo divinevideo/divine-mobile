@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "Този акаунт не е наличен",
   "profileInvalidId": "Невалиден ID на профил",
-  "profileShareText": "Виж {displayName} в Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} в Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -2192,17 +2181,6 @@
   "listMakePrivateWarning": "Видеата се криптират, така че само ти да ги виждаш. Името, описанието, таговете и корицата остават видими, а вече споделени копия може да останат.",
   "listMakePublicTitle": "Да направим ли този списък публичен?",
   "listMakePublicWarning": "Всеки с линка може да види този списък и видеата в него.",
-  "listShareText": "Виж {name} в Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} в Divine",
   "@listShareSubject": {
     "placeholders": {

@@ -34,7 +34,7 @@ Future<void> shareListLink(
     final result = await showShareSheet(
       context,
       ShareParams(
-        text: l10n.listShareText(name, url),
+        text: url,
         subject: l10n.listShareSubject(name),
       ),
     );

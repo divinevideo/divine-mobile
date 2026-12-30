@@ -412,17 +412,6 @@
   "contentFiltersAgeGateOpenSettings": "{settingsPage} ይክፈቱ",
   "profileBlockedAccountNotAvailable": "ይህ መለያ አይገኝም",
   "profileInvalidId": "ልክ ያልሆነ የመገለጫ መታወቂያ",
-  "profileShareText": "{displayName} በDivine ላይ ይመልከቱ!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} በ Divine ላይ",
   "@profileShareSubject": {
     "placeholders": {
@@ -2457,17 +2446,6 @@
   "listMakePrivateWarning": "ቪዲዮዎቹ ይመሰጠራሉ፤ ስለዚህ እርስዎ ብቻ ማየት ይችላሉ። ስም፣ መግለጫ፣ መለያዎች እና ሽፋን ይታያሉ፣ እስካሁን የተጋሩ ቅጂዎችም ሊቀሩ ይችላሉ።",
   "listMakePublicTitle": "ይህ ዝርዝር ይፋዊ ይሁን?",
   "listMakePublicWarning": "አገናኙ ያለው ማንኛውም ሰው ይህን ዝርዝርና ቪዲዮዎቹን ማየት ይችላል።",
-  "listShareText": "{name}ን በDivine ላይ ይመልከቱ፦ {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} በDivine ላይ",
   "@listShareSubject": {
     "placeholders": {

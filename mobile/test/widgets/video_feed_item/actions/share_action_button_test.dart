@@ -1720,7 +1720,17 @@ void main() {
               ],
             );
 
-            await tester.tap(find.text(l10n.shareMenuDeleteVideo));
+            final deleteAction = find.text(l10n.shareMenuDeleteVideo);
+            await tester.scrollUntilVisible(
+              deleteAction,
+              150,
+              scrollable: find.descendant(
+                of: find.byType(ListView).last,
+                matching: find.byType(Scrollable),
+              ),
+            );
+            await tester.pumpAndSettle();
+            await tester.tap(deleteAction);
             await tester.pumpAndSettle();
             await tester.tap(find.text(l10n.shareMenuDelete));
             // The delete spinner never settles, so pump past the dialog's exit
@@ -1827,7 +1837,42 @@ void main() {
         );
 
         testWidgets(
-          'counts the Crosspost row only once when scrolled into view',
+          'puts external share actions at the front of the mobile action row',
+          (tester) async {
+            tester.view.physicalSize = const Size(400, 900);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            final instagram = _MockInstagramStoryShareService();
+            when(instagram.isAvailable).thenAnswer((_) async => true);
+            await pumpOwnerSheet(
+              tester,
+              additionalOverrides: [
+                appOAuthSupportProvider.overrideWith((ref) async => true),
+                instagramStoryShareServiceProvider.overrideWithValue(instagram),
+              ],
+            );
+
+            final copyX = tester.getTopLeft(find.text(l10n.shareSheetCopy)).dx;
+            final shareViaX = tester
+                .getTopLeft(find.text(l10n.shareSheetShareVia))
+                .dx;
+            final instagramX = tester
+                .getTopLeft(find.text(l10n.shareSheetInstagramStories))
+                .dx;
+            final crosspostX = tester
+                .getTopLeft(find.text(l10n.shareSheetCrosspost))
+                .dx;
+
+            expect(copyX, lessThan(shareViaX));
+            expect(shareViaX, lessThan(instagramX));
+            expect(instagramX, lessThan(crosspostX));
+            expect(crosspostX, lessThan(400));
+          },
+        );
+
+        testWidgets(
+          'counts the Crosspost row only once when shown and scrolled',
           (
             tester,
           ) async {
@@ -1845,19 +1890,16 @@ void main() {
                 crosspostingApiClientProvider.overrideWithValue(client),
               ],
             );
-            expect(sink.events, isEmpty);
-            final actions = find.byType(ListView).last;
-            await tester.drag(actions, const Offset(-500, 0));
-            await tester.pumpAndSettle();
             expect(sink.events, hasLength(1));
             expect(sink.events.last.name, 'crosspost_cta_shown');
             expect(sink.events.last.parameters, {
               'surface': 'share_sheet',
               'cta': 'crosspost_row',
             });
-            await tester.drag(actions, const Offset(500, 0));
-            await tester.pumpAndSettle();
+            final actions = find.byType(ListView).last;
             await tester.drag(actions, const Offset(-500, 0));
+            await tester.pumpAndSettle();
+            await tester.drag(actions, const Offset(500, 0));
             await tester.pumpAndSettle();
             expect(sink.events, hasLength(1));
             verifyNever(client.getConnections);
