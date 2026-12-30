@@ -633,6 +633,41 @@ void main() {
         expect(find.text(l10n.relaySettingsFailedToOpenLink), findsOneWidget);
       });
 
+      testWidgets('keeps the page when its sheet closes before a link fails', (
+        tester,
+      ) async {
+        UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+          launchResult: false,
+        );
+        late BuildContext sheetContext;
+        final router = await _pumpSheetHost(
+          tester,
+          sheet: (context) {
+            sheetContext = context;
+            return const Text('sheet');
+          },
+        );
+
+        Navigator.of(sheetContext).pop();
+        await tester.pump();
+        expect(sheetContext.mounted, isTrue);
+
+        await LinkifiedTextNavigation.handleUrlTap(
+          'https://example.com',
+          context: sheetContext,
+          dismissModalBeforeNavigation: true,
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text('open sheet'), findsOneWidget);
+        expect(find.text(l10n.relaySettingsFailedToOpenLink), findsOneWidget);
+        expect(
+          router.routerDelegate.currentConfiguration.matches,
+          hasLength(1),
+        );
+      });
+
       testWidgets(
         'dismisses modal before pushing a Divine link when requested',
         (tester) async {

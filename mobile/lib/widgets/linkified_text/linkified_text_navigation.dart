@@ -185,11 +185,15 @@ final class LinkifiedTextNavigation {
     beforeNavigate?.call();
     final opened = await launchExternalUrl(uri);
     if (opened || context == null || !context.mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      DivineSnackbarContainer.snackBar(
-        context.l10n.relaySettingsFailedToOpenLink,
-        error: true,
-      ),
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final message = context.l10n.relaySettingsFailedToOpenLink;
+    // A snackbar raised while the modal is open lands underneath it.
+    if (dismissModalBeforeNavigation &&
+        ModalRoute.isCurrentOf(context) == true) {
+      Navigator.of(context).pop();
+    }
+    messenger?.showSnackBar(
+      DivineSnackbarContainer.snackBar(message, error: true),
     );
   }
 
