@@ -12,7 +12,7 @@ from release_train.allocator import (  # noqa: E402
     AllocationError,
     allocate,
     bootstrap,
-    claimed_versions,
+    ios_claimed_versions,
     derive_version,
     map_play_version_codes,
     reconcile,
@@ -259,7 +259,7 @@ class FailClosedMappingTest(unittest.TestCase):
 
 
 class ClaimedVersionsTest(unittest.TestCase):
-    def test_parses_versions_from_claim_paths_only(self) -> None:
+    def test_only_ios_submission_claims_advance_the_shared_version(self) -> None:
         paths = frozenset(
             {
                 "allocations/claims/1.0.27/app-store.json",
@@ -268,7 +268,7 @@ class ClaimedVersionsTest(unittest.TestCase):
             }
         )
         self.assertEqual(
-            sorted(claimed_versions(paths)), [v("1.0.27"), v("1.0.29")]
+            ios_claimed_versions(paths), [v("1.0.27")]
         )
 
 
@@ -551,7 +551,6 @@ def run_allocate(ledger, platform="ios", **kw):
         codemagic_build_id="cm1",
         store_latest=0,
         shorebird_versions=frozenset(),
-        stable_tags=[],
         now=NOW,
     )
     args.update(kw)
@@ -583,10 +582,28 @@ class AllocateTest(unittest.TestCase):
         self.assertEqual(result.release_version, "1.0.30+1")
         self.assertFalse(result.reused)
 
-    def test_allocate_counts_stable_tags_as_claims(self) -> None:
-        ledger = MemoryLedgerStore(dict(BOOT))
-        result = run_allocate(ledger, stable_tags=[v("1.0.40")])
-        self.assertEqual(result.version, v("1.0.41"))
+    def test_only_an_ios_submission_advances_all_platforms_once(self) -> None:
+        ledger = MemoryLedgerStore({
+            **BOOT,
+            "allocations/claims/1.0.47/app-store.json": {},
+            "allocations/claims/1.0.48/github-stable.json": {},
+            "allocations/claims/1.0.48/play-production.json": {},
+            "allocations/claims/1.0.48/mac-app-store.json": {},
+        })
+        for platform in ("ios", "android", "macos"):
+            first = run_allocate(ledger, platform, reservation_key="manual/first")
+            second = run_allocate(ledger, platform, reservation_key="manual/second")
+            self.assertEqual(first.version, v("1.0.48"))
+            self.assertEqual(second.version, first.version)
+            self.assertGreater(second.build_number, first.build_number)
+
+        # A manual iOS submission can skip versions. Repeated observations
+        # and the other stores claiming the new number cannot bump it twice.
+        for _ in range(2):
+            reconcile("ios", ledger=ledger, store_versions=[v("1.0.52")], now=NOW)
+        for platform in ("ios", "macos", "android"):
+            result = run_allocate(ledger, platform, reservation_key="manual/next")
+            self.assertEqual(result.version, v("1.0.53"))
 
     def test_manual_build_after_ios_ran_ahead_of_pubspec_gets_the_train_version(
         self,
@@ -608,9 +625,10 @@ class AllocateTest(unittest.TestCase):
         self.assertEqual(first.version, second.version)
         self.assertEqual(second.build_number, first.build_number + 1)
 
-    def test_android_production_version_is_claimed_and_exceeded(self) -> None:
+    def test_play_promotion_records_claim_without_advancing_version(self) -> None:
         ledger = MemoryLedgerStore(
-            {**BOOT, "releases/android/1.0.50+300.json": {}}
+            {**BOOT, "releases/android/1.0.50+300.json": {},
+             "allocations/claims/1.0.49/app-store.json": {}}
         )
         result = run_allocate(
             ledger,
@@ -618,7 +636,7 @@ class AllocateTest(unittest.TestCase):
             store_version_codes=[300],
             reservation_key="manual/abc",
         )
-        self.assertEqual(result.version, v("1.0.51"))
+        self.assertEqual(result.version, v("1.0.50"))
         self.assertIn(
             "allocations/claims/1.0.50/play-production.json", ledger.creates
         )

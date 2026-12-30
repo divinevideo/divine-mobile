@@ -24,7 +24,7 @@ from pathlib import Path
 from start_ios_release import APP_ID as CM_APP_ID
 from start_ios_release import TEAM_ID as CM_TEAM_ID
 
-from release_train.allocator import reconcile
+from release_train.allocator import derive_version, ios_claimed_versions, reconcile
 from release_train.campaign_drafts import publish_release_drafts
 from release_train.coordinator import (
     ACTIVE,
@@ -78,7 +78,7 @@ from release_train.store_review import (
     STORE_REVIEW_MODES,
     screen as screen_store_review,
 )
-from release_train.versions import parse_version
+from release_train.versions import parse_version, pubspec_version
 
 STATE_PATH = "coordinator/state-v1.json"
 # Recent scheduled candidates read per tick; older evidence is superseded.
@@ -517,6 +517,35 @@ def record_invalid_android_upload(ledger, state, number, errors):
         errors.append(f"android: could not record rejected bundle {number}")
         return
     finish_android_rejection(state, number)
+
+
+def screen_macos_build(plan, snapshot, ledger):
+    """Avoid dispatching a Mac build the allocator would refuse until iOS advances."""
+    for key in ("actions", "proposed"):
+        for action in list(plan.get(key, [])):
+            if action["kind"] != "build" or action["platform"] != "macos":
+                continue
+            submitted = [
+                parse_version(v["version"]) for v in snapshot["macos"].get("versions", [])
+                if v["state"] not in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}
+            ]
+            if not submitted:
+                continue
+            try:
+                source = subprocess.check_output(
+                    ["git", "show", f"{action['sha']}:mobile/pubspec.yaml"], text=True
+                )
+                version = derive_version(pubspec_version(source), ios_claimed_versions(ledger.paths()))
+            except (OSError, subprocess.CalledProcessError, ValueError, LedgerError):
+                plan[key].remove(action)
+                plan["errors"].append("macos: could not verify the shared marketing version")
+                continue
+            if version <= max(submitted):
+                plan[key].remove(action)
+                plan["reasons"].append(
+                    f"macos: already submitted {max(submitted)}. "
+                    "Waiting for iOS to open the next shared version"
+                )
 
 
 def screen_android_build_preview(plan, runtime, dry):
@@ -2930,6 +2959,7 @@ def main(env=os.environ):
     elif acknowledgement_note:
         plan["reasons"].append(acknowledgement_note)
     plan["errors"].extend(backfill_errors)
+    screen_macos_build(plan, snapshot, runtime.ledger)
     screen_android_build_preview(plan, runtime, dry)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")
