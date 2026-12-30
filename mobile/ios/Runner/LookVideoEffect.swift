@@ -15,9 +15,10 @@ import pro_video_editor
 /// look's 33×33×33 lookup table, as a film stock or a colourist's grade would
 /// map it.
 ///
-/// The table is the look's PNG in the Flutter assets, which
-/// `tools/generate_looks.dart` writes: 33 slices of 33×33 side by side, one per
-/// blue level, with red growing to the right and green downwards. Core Image's
+/// The table is a PNG as `tools/generate_looks.dart` writes it: 33 slices of
+/// 33×33 side by side, one per blue level, with red growing to the right and
+/// green downwards. A look the app carries has it in the Flutter assets, one
+/// loaded from the effect catalog in a file on the device. Core Image's
 /// `CIColorCube` applies it with trilinear interpolation, measured to within
 /// 0.56/255 of a CPU reference, which the Android `LookVideoEffect` shader and
 /// the picker tile's `shaders/look.frag` interpolate the same way. Every
@@ -48,29 +49,49 @@ final class LookVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
     var id: String { "divine.look.\(self)" }
   }
 
+  /// The id every look loaded from the effect catalog is drawn under: its
+  /// table is the file its `tablePath` param names, so a new look needs no id
+  /// of its own here.
+  static let tableFileId = "divine.lookTable"
+
   /// Points per side of a look's table.
   static let points = 33
 
   let historyOffsetsUs: [Int64] = []
   let historyScale = 1.0
 
-  private let look: Look
+  /// The look's table as `CIColorCube` data, or `nil` when it cannot be read,
+  /// which leaves the picture as it is.
+  private let cube: () -> Data?
   private let intensity: Double
   private let fade: EffectFade
 
-  init(look: Look, params: [String: Any]) {
-    self.look = look
+  private init(cube: @escaping () -> Data?, params: [String: Any]) {
+    self.cube = cube
     intensity = ShaderVideoEffect.readIntensity(params)
     fade = EffectFade.read(params)
   }
 
-  /// Registers every look, each under its own id, for exports and for the
-  /// editor preview.
+  convenience init(look: Look, params: [String: Any]) {
+    self.init(cube: { Self.cube(of: look) }, params: params)
+  }
+
+  /// A look whose table is the file the `tablePath` in `params` names.
+  convenience init(tableFileParams params: [String: Any]) {
+    let path = params["tablePath"] as? String
+    self.init(cube: { path.flatMap { Self.fileCubes.cube(at: $0) } }, params: params)
+  }
+
+  /// Registers every look the app carries, each under its own id, and the
+  /// looks loaded from the effect catalog under `tableFileId`, for exports and
+  /// for the editor preview.
   static func register() {
     for look in Look.allCases {
       CustomVideoEffects.register(look.id) { params in LookVideoEffect(look: look, params: params) }
       VideoFrameEffects.register(look.id) { params in LookVideoEffect(look: look, params: params) }
     }
+    CustomVideoEffects.register(tableFileId) { params in LookVideoEffect(tableFileParams: params) }
+    VideoFrameEffects.register(tableFileId) { params in LookVideoEffect(tableFileParams: params) }
   }
 
   func render(_ frame: CustomVideoEffectFrame) -> CIImage {
@@ -85,7 +106,7 @@ final class LookVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
 
   private func grade(_ image: CIImage, effectTimeUs: Int64) -> CIImage {
     let intensity = self.intensity * fade.at(effectTimeUs)
-    guard intensity > 0, let cube = Self.cube(of: look) else { return image }
+    guard intensity > 0, let cube = cube() else { return image }
     let graded = image.applyingFilter(
       "CIColorCube",
       parameters: ["inputCubeDimension": Self.points, "inputCubeData": cube])
@@ -94,6 +115,8 @@ final class LookVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
       "CIMix",
       parameters: [kCIInputBackgroundImageKey: image, kCIInputAmountKey: intensity])
   }
+
+  private static let fileCubes = LookTableFileCache()
 
   private static let lock = NSLock()
   private static var cubes: [Look: Data] = [:]
@@ -153,5 +176,39 @@ final class LookVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
       }
     }
     return cube.withUnsafeBufferPointer { Data(buffer: $0) }
+  }
+}
+
+/// The cubes of the tables read from files last, 575 KB each: only `capacity`
+/// of them, as any number of looks can be loaded from the effect catalog.
+///
+/// A file is named after its content, so what was read from a path never goes
+/// out of date.
+final class LookTableFileCache {
+  private let capacity: Int
+  private let lock = NSLock()
+  private var cubes: [String: Data] = [:]
+
+  /// The paths in `cubes`, the one used last at the end.
+  private(set) var paths: [String] = []
+
+  init(capacity: Int = 8) {
+    self.capacity = capacity
+  }
+
+  /// The table at `path`, read when it is not among the last ones, or `nil`
+  /// when it cannot be read.
+  func cube(at path: String) -> Data? {
+    lock.lock()
+    defer { lock.unlock() }
+    guard
+      let cube = cubes[path]
+        ?? LookVideoEffect.cubeData(fromTableAt: URL(fileURLWithPath: path))
+    else { return nil }
+    cubes[path] = cube
+    paths.removeAll { $0 == path }
+    paths.append(path)
+    if paths.count > capacity { cubes[paths.removeFirst()] = nil }
+    return cube
   }
 }

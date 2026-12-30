@@ -7851,6 +7851,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => 'Pakai versi diam';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Nuansa tidak terunduh';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Kami tidak bisa mengunduh salah satu nuansa di video ini. Coba lagi, atau lanjutkan tanpanya.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Lanjutkan tanpa nuansa';
+
+  @override
   String get videoMetadataGenerationFailed => 'Pembuatan gagal';
 
   @override
@@ -14281,6 +14291,14 @@ class AppLocalizationsId extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Kami tidak bisa mengunduh animasi untuk $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Kami tidak bisa mengunduh salah satu nuansa di video ini. Pratinjau diputar tanpanya.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Salah satu nuansa di video ini sudah tidak tersedia, jadi tidak ditampilkan.';
 
   @override
   String get videoEditorStickersStill => 'Diam';

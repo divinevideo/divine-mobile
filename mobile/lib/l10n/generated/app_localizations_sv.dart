@@ -7927,6 +7927,16 @@ class AppLocalizationsSv extends AppLocalizations {
       'Använd stilla version';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Looken laddades inte ner';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Vi kunde inte ladda ner en look i den här videon. Försök igen eller fortsätt utan den.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Fortsätt utan looken';
+
+  @override
   String get videoMetadataGenerationFailed => 'Genereringen misslyckades';
 
   @override
@@ -14397,6 +14407,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Vi kunde inte ladda ner animationen för $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Vi kunde inte ladda ner en look i den här videon. Förhandsvisningen spelas utan den.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'En look i den här videon finns inte längre och visas inte.';
 
   @override
   String get videoEditorStickersStill => 'Stilla';

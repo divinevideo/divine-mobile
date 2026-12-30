@@ -26,6 +26,8 @@ import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
+import '../../../helpers/fake_effect_catalog.dart';
+
 class _MockVideoEditorMainBloc
     extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
     implements VideoEditorMainBloc {}
@@ -140,6 +142,7 @@ void main() {
             onAddEditTextLayer: ([layer]) async => null,
             child: MultiBlocProvider(
               providers: [
+                emptyEffectCatalogProvider(),
                 BlocProvider<VideoEditorEffectsCubit>.value(value: cubit),
                 BlocProvider<EffectShortcutsCubit>.value(value: shortcuts),
                 BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),

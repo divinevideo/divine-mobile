@@ -7936,6 +7936,16 @@ class AppLocalizationsUr extends AppLocalizations {
       'ساکن ورژن استعمال کریں';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'انداز ڈاؤن لوڈ نہیں ہوا';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'ہم اس ویڈیو کا ایک انداز ڈاؤن لوڈ نہیں کر سکے۔ دوبارہ کوشش کریں، یا اس کے بغیر جاری رکھیں۔';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'اس کے بغیر جاری رکھیں';
+
+  @override
   String get videoMetadataGenerationFailed => 'بنانا ناکام';
 
   @override
@@ -14386,6 +14396,14 @@ class AppLocalizationsUr extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'ہم $names کی اینیمیشن ڈاؤن لوڈ نہیں کر سکے۔';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'ہم اس ویڈیو کا ایک انداز ڈاؤن لوڈ نہیں کر سکے۔ پیش منظر اس کے بغیر چلتا ہے۔';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'اس ویڈیو کا ایک انداز اب دستیاب نہیں، اس لیے وہ نظر نہیں آئے گا۔';
 
   @override
   String get videoEditorStickersStill => 'ساکن';

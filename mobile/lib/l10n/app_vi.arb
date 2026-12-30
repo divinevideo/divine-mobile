@@ -3545,6 +3545,9 @@
   "videoMetadataAnimatedStickersMissingTitle": "Chưa tải được ảnh động",
   "videoMetadataAnimatedStickersMissingBody": "Không tải được ảnh động cho {names}. Hãy thử lại hoặc tiếp tục với phiên bản tĩnh.",
   "videoMetadataAnimatedStickersMissingUseStill": "Dùng phiên bản tĩnh",
+  "videoMetadataLooksMissingTitle": "Chưa tải được tông màu",
+  "videoMetadataLooksMissingBody": "Không tải được một tông màu trong video này. Hãy thử lại hoặc tiếp tục mà không có tông màu đó.",
+  "videoMetadataLooksMissingLeaveOut": "Tiếp tục không có tông màu",
   "videoMetadataGenerationFailed": "Tạo thất bại",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -6368,6 +6371,8 @@
   "videoEditorFeedPreviewContent": "Tránh đặt nội dung sau những khu vực này.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
   "videoEditorAnimatedStickerDownloadFailed": "Không tải được ảnh động cho {names}.",
+  "videoEditorLookDownloadFailed": "Không tải được một tông màu trong video này. Bản xem trước sẽ phát mà không có tông màu đó.",
+  "videoEditorLookBlocked": "Một tông màu trong video này không còn nữa nên sẽ không hiển thị.",
   "videoEditorStickersStill": "Tĩnh",
   "videoEditorStickersAnimated": "Động",
   "videoEditorStickersModeSemanticLabel": "Nhãn dán tĩnh hoặc động",

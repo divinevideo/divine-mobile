@@ -3545,6 +3545,9 @@
   "videoMetadataAnimatedStickersMissingTitle": "Animasi tidak dimuat turun",
   "videoMetadataAnimatedStickersMissingBody": "Kami tidak dapat memuat turun animasi untuk {names}. Cuba lagi, atau teruskan dengan versi statik.",
   "videoMetadataAnimatedStickersMissingUseStill": "Guna versi statik",
+  "videoMetadataLooksMissingTitle": "Rona tidak dimuat turun",
+  "videoMetadataLooksMissingBody": "Kami tidak dapat memuat turun satu rona dalam video ini. Cuba lagi, atau teruskan tanpanya.",
+  "videoMetadataLooksMissingLeaveOut": "Teruskan tanpa rona",
   "videoMetadataGenerationFailed": "Penjanaan gagal",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -6368,6 +6371,8 @@
   "videoEditorFeedPreviewContent": "Elakkan meletakkan kandungan di belakang kawasan ini.",
   "videoEditorStickersDivineOriginals": "Divine Originals",
   "videoEditorAnimatedStickerDownloadFailed": "Kami tidak dapat memuat turun animasi untuk {names}.",
+  "videoEditorLookDownloadFailed": "Kami tidak dapat memuat turun satu rona dalam video ini. Pratonton dimainkan tanpanya.",
+  "videoEditorLookBlocked": "Satu rona dalam video ini tidak lagi tersedia, jadi ia tidak dipaparkan.",
   "videoEditorStickersStill": "Statik",
   "videoEditorStickersAnimated": "Animasi",
   "videoEditorStickersModeSemanticLabel": "Pelekat statik atau animasi",

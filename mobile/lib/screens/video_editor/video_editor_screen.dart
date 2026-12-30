@@ -15,6 +15,7 @@ import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_
 import 'package:openvine/blocs/video_editor/captions_editor/captions_editor_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
@@ -94,6 +95,7 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/editor_text_fonts.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:openvine/utils/emoji_picture.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/utils/path_resolver.dart';
@@ -1757,6 +1759,15 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(create: (_) => StyleClipboardCubit()),
         BlocProvider(create: (_) => TextWrapHintCubit()),
         BlocProvider(create: (_) => AnimatedStickersCubit()),
+        BlocProvider(
+          // Read right away: a draft's looks show their names on the timeline.
+          lazy: false,
+          create: (_) {
+            final cubit = EffectCatalogCubit(repository: openVineEffectCatalog);
+            _runDetached(cubit.loadStored(), 'read the effect catalog');
+            return cubit;
+          },
+        ),
         BlocProvider(
           create: (_) =>
               LoopSuggestionCubit(repository: createLoopAlignmentRepository()),

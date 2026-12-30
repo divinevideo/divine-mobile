@@ -8137,6 +8137,16 @@ class AppLocalizationsTe extends AppLocalizations {
       'స్థిర వెర్షన్ వాడండి';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'లుక్ డౌన్‌లోడ్ కాలేదు';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'ఈ వీడియోలోని ఒక లుక్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి లేదా అది లేకుండా కొనసాగించండి.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'లుక్ లేకుండా కొనసాగించండి';
+
+  @override
   String get videoMetadataGenerationFailed => 'జనరేషన్ విఫలమైంది';
 
   @override
@@ -14689,6 +14699,14 @@ class AppLocalizationsTe extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return '$names యానిమేషన్‌ను డౌన్‌లోడ్ చేయలేకపోయాం.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'ఈ వీడియోలోని ఒక లుక్‌ను డౌన్‌లోడ్ చేయలేకపోయాం. ప్రివ్యూ అది లేకుండా ప్లే అవుతుంది.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'ఈ వీడియోలోని ఒక లుక్ ఇప్పుడు అందుబాటులో లేదు, కాబట్టి అది కనిపించదు.';
 
   @override
   String get videoEditorStickersStill => 'స్థిరం';

@@ -6330,6 +6330,18 @@
   "@videoMetadataAnimatedStickersMissingUseStill": {
     "description": "Secondary button of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle: generates the video with the still image of those stickers instead of the moving one."
   },
+  "videoMetadataLooksMissingTitle": "Look didn't download",
+  "@videoMetadataLooksMissingTitle": {
+    "description": "Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more color looks the user put on it (see videoEditorEffectCategoryLooks) did not download."
+  },
+  "videoMetadataLooksMissingBody": "We couldn't download a look on this video. Try again, or continue without it.",
+  "@videoMetadataLooksMissingBody": {
+    "description": "Body of the bottom sheet titled videoMetadataLooksMissingTitle. Its buttons are commonRetry and videoMetadataLooksMissingLeaveOut."
+  },
+  "videoMetadataLooksMissingLeaveOut": "Continue without it",
+  "@videoMetadataLooksMissingLeaveOut": {
+    "description": "Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the looks that did not download."
+  },
   "videoMetadataGenerationFailed": "Generation failed",
   "@videoMetadataGenerationFailed": {
     "description": "Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button."
@@ -12628,6 +12640,14 @@
         "example": "Heart, Fire"
       }
     }
+  },
+  "videoEditorLookDownloadFailed": "We couldn't download a look on this video, so the preview plays without it.",
+  "@videoEditorLookDownloadFailed": {
+    "description": "Snackbar in the video editor, with a Retry action, when a color look on the video (see videoEditorEffectCategoryLooks) could not be downloaded."
+  },
+  "videoEditorLookBlocked": "A look on this video is no longer available, so it won't show.",
+  "@videoEditorLookBlocked": {
+    "description": "Snackbar in the video editor when a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
   },
   "videoEditorStickersStill": "Still",
   "@videoEditorStickersStill": {

@@ -36,6 +36,7 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -1702,6 +1703,78 @@ void main() {
 
         notifier.updateEditorEditingParameters(CompleteParameters.fromMap({}));
         expect(container.read(videoEditorProvider).stillStickers, isEmpty);
+      });
+
+      test('leaves a look out of the current export only', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        container
+            .read(clipManagerProvider.notifier)
+            .addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/docs/clip.mp4'),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+              duration: const Duration(seconds: 2),
+            );
+        final tableHash = 'a' * 64;
+        final edits = CompleteParameters.fromMap(const {}).copyWith(
+          meta: {
+            VideoEditorConstants.effectsStateHistoryKey: [
+              EditorVideoEffect.of(
+                id: 'sunset',
+                type: const EditorEffectType.custom('divine.remoteLook.sunset'),
+                intensity: 1,
+                remoteLook: RemoteLook(version: 1, tableHash: tableHash),
+              ).toMap(),
+            ],
+          },
+        );
+        notifier.updateEditorEditingParameters(edits);
+        final renderedClip = DivineVideoClip(
+          id: 'rendered-without-look',
+          video: EditorVideo.file('/docs/rendered.mp4'),
+          duration: const Duration(seconds: 2),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: .vertical,
+          originalAspectRatio: 9 / 16,
+        );
+        VideoEditorRenderService.renderVideoToClipOverride =
+            ({
+              required clips,
+              required editorStateHistory,
+              maxOutputDuration,
+              parameters,
+              taskId,
+            }) async {
+              if (parameters!.customVideoEffectsFromCompleteMeta.isNotEmpty) {
+                throw LooksUnavailableException({tableHash});
+              }
+              return (renderedClip, null);
+            };
+
+        await notifier.startRenderVideo();
+        final failed = container.read(videoEditorProvider);
+        expect(
+          failed.renderFailureReason,
+          VideoRenderFailureReason.lookUnavailable,
+        );
+        expect(failed.unavailableLooks, {tableHash});
+
+        await notifier.renderWithoutLooks();
+        expect(
+          container.read(videoEditorProvider).finalRenderedClip,
+          renderedClip,
+        );
+        expect(notifier.getActiveDraft().finalRenderedClip, isNull);
+        expect(
+          notifier.getActiveDraft(forPublish: true).finalRenderedClip,
+          renderedClip,
+        );
+
+        notifier.updateEditorEditingParameters(edits);
+        final edited = container.read(videoEditorProvider);
+        expect(edited.leftOutLooks, isEmpty);
+        expect(edited.finalRenderedClip, isNull);
       });
 
       test(

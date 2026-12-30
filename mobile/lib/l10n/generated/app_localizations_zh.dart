@@ -7465,6 +7465,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => '使用静态版本';
 
   @override
+  String get videoMetadataLooksMissingTitle => '调色未下载成功';
+
+  @override
+  String get videoMetadataLooksMissingBody => '无法下载此视频中的一个调色。请重试，或不带该调色继续。';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => '不带调色继续';
+
+  @override
   String get videoMetadataGenerationFailed => '生成失败';
 
   @override
@@ -13589,6 +13598,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return '无法下载$names的动画。';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed => '无法下载此视频中的一个调色，预览将不显示它。';
+
+  @override
+  String get videoEditorLookBlocked => '此视频中的一个调色已不可用，因此不会显示。';
 
   @override
   String get videoEditorStickersStill => '静态';

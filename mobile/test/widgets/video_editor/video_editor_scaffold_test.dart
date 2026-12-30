@@ -60,6 +60,7 @@ import 'package:pro_video_editor/pro_video_editor.dart'
     show ChromaKey, EditorVideo;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/fake_effect_catalog.dart';
 import '../../helpers/video_editor/loop_repair.dart';
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
@@ -218,7 +219,10 @@ void main() {
                 BlocProvider<VideoEditorDrawBloc>.value(value: drawBloc),
               if (tuneBloc != null)
                 BlocProvider<VideoEditorTuneBloc>.value(value: tuneBloc),
-              if (effectsCubit != null) ...[
+              emptyEffectCatalogProvider(),
+              if (effectsCubit == null)
+                BlocProvider(create: (_) => VideoEditorEffectsCubit())
+              else ...[
                 BlocProvider<VideoEditorEffectsCubit>.value(
                   value: effectsCubit,
                 ),

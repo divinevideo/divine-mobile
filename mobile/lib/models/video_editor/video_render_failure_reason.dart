@@ -33,6 +33,12 @@ enum VideoRenderFailureReason {
   /// sticker standing still when the editor showed it moving.
   stickerUnavailable('sticker_unavailable'),
 
+  /// The color table of a look that is not in the app could not be fetched.
+  ///
+  /// As with [stickerUnavailable], the export stops rather than shipping the
+  /// video without the look the user picked.
+  lookUnavailable('look_unavailable'),
+
   /// The device ran out of decoders compositing the detached clips (#10141).
   ///
   /// The export decodes all detached clips at once, one decoder each, on top

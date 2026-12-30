@@ -1,6 +1,6 @@
 # Loading video effects from the backend
 
-**Status:** Proposed, not scheduled ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)). Of the plan, only the part of step 1 that keeps unknown effects in drafts is built ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)); saved styles still drop them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts, which were updated on 2026-12-30.
+**Status:** The app side of stage 1 is built ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)): the renderers, the catalog, the storage and the picker tiles. It stays inactive until `AppConfig.effectCatalogKeys` holds a key. The publish script, the keys and the first look are still open, and stage 2 is not started. Drafts keep effects the app does not know ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)); saved styles still drop them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts, which were updated on 2026-12-30.
 
 ## Goal
 
@@ -92,6 +92,8 @@ Keeping the tables works because they are small: today's 12 looks take 221 KB to
 
 - **Display:** The picker shows the stored catalog at once and refreshes it in the background.
 - **Download:** The app loads into a temporary file, checks size and hash, and only then renames it.
+- **Clear cache:** The storage settings keep the color tables and a copy of the last accepted catalog, and do not count them as cache. Without the copy, a blocked look would be drawn again and an older `revision` accepted.
+- **Sound:** A loaded look cannot follow the sound, because no flash check in the app has seen its colors.
 - **Offline without a catalog:** Only the built-in looks appear, with no error message.
 - **Color table fails to load:** The tile shows the unchanged picture, and a tap tries again.
 - **Memory:** One decoded table takes 575 KB on iOS and 144 KB on Android. The app keeps only the most recently used ones in memory, for example eight.
@@ -111,7 +113,7 @@ A draft stores the look's ID, version and hash, but no file path. The path chang
 | App does not know the effect | The entry stays saved, and the app points it out |
 | Look is blocked (`blocked`) | It is not drawn, and the app points it out |
 
-Animated stickers already ask this question at export (`AnimatedStickerRenderPrompt`). The same rules apply to saved effect styles and clips in the library.
+Animated stickers already ask this question at export (`MissingFilesRenderPrompt`). The same rules apply to saved effect styles and clips in the library.
 
 Published videos are not affected: the look is rendered into the video, and viewers need no file.
 

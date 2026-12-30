@@ -1,0 +1,188 @@
+import 'dart:io';
+
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/looks_missing_choice.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
+import 'package:openvine/services/video_editor/look_tables.dart';
+import 'package:openvine/services/video_editor/video_render_failures.dart';
+import 'package:openvine/utils/effect_catalog.dart';
+import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
+import 'package:pro_video_editor/pro_video_editor.dart';
+
+import '../../helpers/fake_effect_catalog.dart';
+
+/// A catalog whose downloads find the disk full.
+class _FullDiskEffectCatalog extends FakeEffectCatalog {
+  @override
+  Future<String> keepTable(String tableHash) async =>
+      throw const FileSystemException(
+        'writeFrom failed',
+        '/looks/a.png.part',
+        OSError('No space left on device', 28),
+      );
+}
+
+void main() {
+  const sunsetId = 'divine.remoteLook.sunset';
+  const duneId = 'divine.remoteLook.dune';
+  final sunsetHash = 'a' * 64;
+  final duneHash = 'b' * 64;
+
+  EditorVideoEffect look(String id, String tableHash) => EditorVideoEffect.of(
+    id: id,
+    type: EditorEffectType.custom(id),
+    intensity: 1,
+    remoteLook: RemoteLook(version: 1, tableHash: tableHash),
+  );
+  final sunset = look(sunsetId, sunsetHash);
+  final dune = look(duneId, duneHash);
+  const snow = CustomVideoEffect(id: snowVideoEffectId);
+
+  tearDown(() => debugEffectCatalog = null);
+
+  group('withLoadedLooks', () {
+    test(
+      'downloads the tables and hands their paths to the renderer',
+      () async {
+        debugEffectCatalog = FakeEffectCatalog(
+          tables: {sunsetHash: '/looks/a.png', duneHash: '/looks/b.png'},
+        );
+
+        final drawn = await withLoadedLooks([
+          snow,
+          sunset.custom!,
+          dune.custom!,
+        ]);
+
+        expect(drawn.map((effect) => effect.id), [
+          snowVideoEffectId,
+          lookTableRendererId,
+          lookTableRendererId,
+        ]);
+        expect(drawn.map((effect) => effect.params[lookTablePathParam]), [
+          null,
+          '/looks/a.png',
+          '/looks/b.png',
+        ]);
+      },
+    );
+
+    test('names every table that did not download', () async {
+      debugEffectCatalog = FakeEffectCatalog();
+
+      await expectLater(
+        withLoadedLooks([sunset.custom!, dune.custom!]),
+        throwsA(
+          isA<LooksUnavailableException>().having(
+            (error) => error.tableHashes,
+            'tableHashes',
+            {sunsetHash, duneHash},
+          ),
+        ),
+      );
+    });
+
+    test('blames a full disk rather than the look', () async {
+      debugEffectCatalog = _FullDiskEffectCatalog();
+
+      await expectLater(
+        withLoadedLooks([sunset.custom!]),
+        throwsA(
+          isA<VideoRenderFailedException>().having(
+            (error) => error.reason,
+            'reason',
+            VideoRenderFailureReason.insufficientStorage,
+          ),
+        ),
+      );
+    });
+
+    test('neither downloads nor draws a blocked look', () async {
+      final catalog = FakeEffectCatalog(
+        stored: EffectCatalog(
+          revision: 1,
+          looks: [catalogLook(state: CatalogLookState.blocked)],
+        ),
+      );
+      debugEffectCatalog = catalog;
+
+      expect(await withLoadedLooks([snow, sunset.custom!]), [snow]);
+      expect(catalog.requestedTables, isEmpty);
+    });
+  });
+
+  group('withoutLooks', () {
+    CompleteParameters parametersWith(List<Map<String, dynamic>> effects) =>
+        CompleteParameters.fromMap(const {}).copyWith(
+          meta: {
+            VideoEditorConstants.effectsStateHistoryKey: effects,
+            'other': 1,
+          },
+        );
+
+    test('takes out the looks with those tables and nothing else', () {
+      const unknown = {
+        'id': 'later',
+        'custom': {'id': 'divine.fromANewerBuild'},
+      };
+      final parameters = parametersWith([
+        sunset.toMap(),
+        unknown,
+        dune.toMap(),
+      ]);
+
+      final left = withoutLooks(parameters, {sunsetHash})!;
+
+      expect(left.meta, {
+        VideoEditorConstants.effectsStateHistoryKey: [unknown, dune.toMap()],
+        'other': 1,
+      });
+    });
+  });
+
+  group('renderWithLookFallback', () {
+    final parameters = CompleteParameters.fromMap(const {}).copyWith(
+      meta: {
+        VideoEditorConstants.effectsStateHistoryKey: [sunset.toMap()],
+      },
+    );
+
+    /// Renders with [choices] made one after the other; every render of the
+    /// look fails. Returns how many effects each render was given.
+    Future<List<int>> render(List<LooksMissingChoice?> choices) async {
+      final given = <int>[];
+      final left = [...choices];
+      await renderWithLookFallback<void>(
+        parameters: parameters,
+        render: (parameters) async {
+          final effects =
+              parameters!.meta[VideoEditorConstants.effectsStateHistoryKey]
+                  as List;
+          given.add(effects.length);
+          if (effects.isNotEmpty) {
+            throw LooksUnavailableException({sunsetHash});
+          }
+        },
+        choose: () async => left.removeAt(0),
+      );
+      return given;
+    }
+
+    test('renders again with the look, and then without it', () async {
+      expect(
+        await render([LooksMissingChoice.retry, LooksMissingChoice.leaveOut]),
+        [1, 1, 0],
+      );
+    });
+
+    test('keeps the failure when the question is dismissed', () async {
+      await expectLater(
+        render([null]),
+        throwsA(isA<LooksUnavailableException>()),
+      );
+    });
+  });
+}

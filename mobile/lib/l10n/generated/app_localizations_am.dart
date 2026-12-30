@@ -7752,6 +7752,16 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => 'የማይንቀሳቀሰውን ተጠቀም';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'ገጽታው አልወረደም';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'በዚህ ቪዲዮ ውስጥ ያለ ገጽታ ማውረድ አልቻልንም። እንደገና ይሞክሩ፣ ወይም ያለ እሱ ይቀጥሉ።';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'ያለ እሱ ቀጥል';
+
+  @override
   String get videoMetadataGenerationFailed => 'ማመንጨት አልተሳካም';
 
   @override
@@ -14074,6 +14084,14 @@ class AppLocalizationsAm extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'የ$names እንቅስቃሴን ማውረድ አልቻልንም።';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'በዚህ ቪዲዮ ውስጥ ያለ ገጽታ ማውረድ አልቻልንም። ቅድመ እይታው ያለ እሱ ይጫወታል።';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'በዚህ ቪዲዮ ውስጥ ያለ አንድ ገጽታ ከእንግዲህ አይገኝም፣ ስለዚህ አይታይም።';
 
   @override
   String get videoEditorStickersStill => 'የማይንቀሳቀሱ';

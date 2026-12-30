@@ -14,6 +14,7 @@ import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show
@@ -902,8 +903,9 @@ class EditorEffectType {
   const EditorEffectType.custom(String this.customId) : builtIn = null;
 
   /// Reads a type written by [name], or `null` for one this build does not
-  /// know.
+  /// know. Every remote look is known, by its id alone (see [isRemoteLook]).
   static EditorEffectType? byName(String name) {
+    if (isRemoteLookId(name)) return EditorEffectType.custom(name);
     for (final type in values) {
       if (type.name == name) return type;
     }
@@ -2171,7 +2173,7 @@ class EditorEffectType {
       cyberpunkVideoEffectId ||
       vaporwaveVideoEffectId ||
       rainbowCycleVideoEffectId => EditorEffectCategory.looks,
-      final id? when lookTableAssets.containsKey(id) =>
+      final id? when lookTableAssets.containsKey(id) || isRemoteLook =>
         EditorEffectCategory.looks,
       _ when placement == EditorEffectPlacement.opening =>
         EditorEffectCategory.intro,
@@ -2238,6 +2240,11 @@ class EditorEffectType {
   /// degrees. See [EditorVideoEffect.withFades].
   bool get canFade => !isIntroOutro && builtIn != VideoEffectType.splitScreen;
 
+  /// Whether this type is a look of the effect catalog, which is not among
+  /// [values]: its color table is loaded (see [RemoteLook]).
+  bool get isRemoteLook =>
+      isRemoteLookId(customId) || customId == lookTableRendererId;
+
   /// Whether an effect of this type can grow and shrink with how loud the
   /// video's sound is (#11693): every one that can fade, as the sound scales
   /// its strength the way a fade does, but two that take the place of the
@@ -2250,10 +2257,12 @@ class EditorEffectType {
   /// picture at their largest settings, and the sandstorm's gusts do it over a
   /// picture that is half light, as the sand drawing's waves do. The cube turns
   /// the picture's light and dark parts past each other, and the sparkler's
-  /// sparks add up with the pulses over a red picture. See
+  /// sparks add up with the pulses over a red picture. Neither can a remote
+  /// look, whose colors no flash check in the app has seen. See
   /// [EditorVideoEffect.soundBand].
   bool get canFollowSound =>
       canFade &&
+      !isRemoteLook &&
       customId != rainbowCycleVideoEffectId &&
       customId != colorPowderVideoEffectId &&
       customId != frozenWindowVideoEffectId &&
@@ -2376,7 +2385,9 @@ class EditorVideoEffect extends Equatable {
   /// [EditorEffectType.supportsOnBeat], and [soundBand] to one that
   /// [EditorEffectType.canFollowSound]. A custom effect stores [settings] next
   /// to its intensity, and a built-in one those that differ from their
-  /// defaults in its `VideoEffect.params` (see [effectSettingsOf]).
+  /// defaults in its `VideoEffect.params` (see [effectSettingsOf]). A type
+  /// that [EditorEffectType.isRemoteLook] also stores [remoteLook], which it
+  /// cannot be read back without.
   factory EditorVideoEffect.of({
     required String id,
     required EditorEffectType type,
@@ -2386,6 +2397,7 @@ class EditorVideoEffect extends Equatable {
     bool onBeat = false,
     EffectSoundBand? soundBand,
     Map<String, Object> settings = const {},
+    RemoteLook? remoteLook,
   }) {
     final followed = type.canFollowSound ? soundBand : null;
     final builtIn = type.builtIn;
@@ -2419,6 +2431,7 @@ class EditorVideoEffect extends Equatable {
             if (key != onBeatParam) key: value,
           if (onBeat && type.supportsOnBeat) onBeatParam: true,
           if (followed != null) soundBandParam: followed.param,
+          if (type.isRemoteLook) ...?remoteLook?.params,
           intensityParam: intensity,
         },
         startTime: startTime,
@@ -2431,7 +2444,8 @@ class EditorVideoEffect extends Equatable {
   ///
   /// An entry without an id, as a saved library clip carries, gets
   /// [fallbackId]. Throws when the effect itself cannot be read, which
-  /// includes a custom effect this build does not know.
+  /// includes a custom effect this build does not know and a remote look that
+  /// does not say which color table it shows.
   factory EditorVideoEffect.fromMap(
     Map<String, dynamic> map, {
     required String fallbackId,
@@ -2445,6 +2459,9 @@ class EditorVideoEffect extends Equatable {
       );
       if (EditorEffectType.byName(effect.id) == null) {
         throw ArgumentError.value(effect.id, 'id', 'Unknown custom effect');
+      }
+      if (isRemoteLookId(effect.id) && RemoteLook.ofEffect(effect) == null) {
+        throw ArgumentError.value(effect.id, 'id', 'Look without a table');
       }
       return EditorVideoEffect.custom(id: id, custom: effect);
     }
@@ -2583,6 +2600,11 @@ class EditorVideoEffect extends Equatable {
   EditorEffectType get type => effect != null
       ? EditorEffectType.builtIn(effect!.type)
       : EditorEffectType.custom(custom!.id);
+
+  /// Which version of its look a remote look shows; `null` for any other
+  /// effect.
+  RemoteLook? get remoteLook =>
+      custom == null ? null : RemoteLook.ofEffect(custom!);
 
   /// How strong the effect is, from 0 to 1; for an intro or outro, the
   /// structure of its look (see [IntroOutroLook]).
