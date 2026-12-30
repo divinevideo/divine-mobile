@@ -10,6 +10,33 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get creationPromptMorning =>
+      'Your morning in six seconds. Film the window, your mug, then the first sip.';
+
+  @override
+  String get creationPromptMagic =>
+      'A six-second magic trick. Show a coin, cover it, then reveal an empty hand.';
+
+  @override
+  String get creationPromptTry => 'Try it';
+
+  @override
+  String get creationDraftTomorrow => 'Remind me in Home tomorrow';
+
+  @override
+  String get creationDraftCancel => 'Cancel draft reminder';
+
+  @override
+  String get creationDraftSaved => 'Look for your draft in Home tomorrow.';
+
+  @override
+  String get creationDraftFailed =>
+      'Couldn’t update the reminder. Please try again.';
+
+  @override
+  String get creationDraftResume => 'Finish your draft?';
+
+  @override
   String get homeNewCreator => 'Nuevo creador';
 
   @override

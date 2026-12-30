@@ -22,6 +22,8 @@ import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
+import 'package:openvine/features/creation_prompt/creation_prompt_card.dart';
+import 'package:openvine/features/creation_prompt/creation_prompt_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -2216,6 +2218,19 @@ class __OverlayState extends ConsumerState<_Overlay> {
                                     ),
                               ),
                             ),
+                            if (creationPromptEnabled &&
+                                widget.isActive &&
+                                widget.isFeedActive &&
+                                safetySurface == null &&
+                                stageStyle == null)
+                              Positioned.fill(
+                                child: FeedImmersiveChrome(
+                                  child: CreationPromptCard(
+                                    key: ValueKey(video.id),
+                                    video: video,
+                                  ),
+                                ),
+                              ),
                             Positioned.fill(
                               child: DoubleTapHeartOverlay(
                                 trigger: _heartTrigger,

@@ -456,6 +456,21 @@ class DraftStorageService {
     ...keptAnimatedStickerPathsInHistory(history, documentsPath),
   };
 
+  /// Never offer a reminder for a legacy, deleted, scheduled, series-bound,
+  /// failed/publishing, empty or posted draft.
+  Stream<bool> watchEditableDraft(String id) {
+    final owner = ownerPubkey;
+    if (owner == null || owner.isEmpty) {
+      return Stream<bool>.value(false);
+    }
+    return _draftsDao.watchReminderRows(id: id, ownerPubkey: owner).asyncMap((
+      rows,
+    ) async {
+      final summaries = await _summarize(rows, reminderId: id);
+      return summaries.any((draft) => draft.canResumeFromReminder);
+    }).distinct();
+  }
+
   /// Get total count of drafts without loading their data.
   Future<int> getDraftCount() => _draftsDao.getCount(ownerPubkey: ownerPubkey);
 
@@ -963,6 +978,15 @@ class DraftStorageService {
   /// recovery and missing-media filtering; none escape into Library state.
   Future<List<DraftSummary>> getDraftSummaries() async {
     final rows = await _draftsDao.getDraftSummaries(ownerPubkey: ownerPubkey);
+    return _summarize(rows);
+  }
+
+  /// Related rows only supply series locks in a reminder check. Only a full
+  /// Library load can reclaim empty drafts.
+  Future<List<DraftSummary>> _summarize(
+    List<DraftSummaryRow> rows, {
+    String? reminderId,
+  }) async {
     final documentsPath = await getDocumentsPath();
     final pending = _pendingSeriesDraftIds(rows);
     final partParents = {
@@ -973,6 +997,10 @@ class DraftStorageService {
     final summaries = <DraftSummary>[];
     final emptyDraftIds = <String>[];
     for (final row in rows) {
+      if (reminderId != null &&
+          (row.id != reminderId || !row.canAddToSeries || row.hasPostTime)) {
+        continue;
+      }
       if (pending.contains(row.id)) continue;
       final clipRows = await _clipsDao.getClipsByDraftId(row.id);
       if (clipRows.isEmpty) {
@@ -1047,7 +1075,7 @@ class DraftStorageService {
         );
       }
     }
-    await _removeEmptyDrafts(emptyDraftIds);
+    if (reminderId == null) await _removeEmptyDrafts(emptyDraftIds);
     return summaries;
   }
 

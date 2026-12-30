@@ -11,6 +11,7 @@ import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/config/adaptive_classics.dart';
+import 'package:openvine/features/creation_prompt/creation_prompt_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/social_return/following_catch_up.dart';
@@ -154,6 +155,25 @@ class VideoFeedPage extends ConsumerWidget {
           viewerPubkey,
         )),
         providers: [
+          if (creationPromptEnabled &&
+              viewerPubkey != null &&
+              viewerPubkey.isNotEmpty)
+            BlocProvider(
+              create: (_) => CreationPromptCubit(
+                preferences: sharedPreferences,
+                owner: viewerPubkey,
+                progress: ref
+                    .read(classicsWarmupWriterProvider(viewerPubkey))
+                    .progress,
+                watchDraft: (id) {
+                  final storage = ref.read(draftStorageServiceProvider);
+                  if (storage.ownerPubkey != viewerPubkey) {
+                    return const Stream<bool>.empty();
+                  }
+                  return storage.watchEditableDraft(id);
+                },
+              ),
+            ),
           BlocProvider(
             create: (context) {
               final starterFeed = createOnboardingStarterFeed(
@@ -380,6 +400,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     // wipe the just-served cached feed and reset the resume index.
     if (state == AppLifecycleState.resumed && _wasBackgrounded) {
       _wasBackgrounded = false;
+      if (creationPromptEnabled) {
+        context.read<CreationPromptCubit?>()?.refreshReminder();
+      }
       context.read<VideoFeedBloc>().add(const VideoFeedAutoRefreshRequested());
     }
   }
@@ -469,6 +492,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     );
     final shouldBeActive = isHomeRoute && !isObscured && !hasOverlay;
     if (shouldBeActive == _isNewFeedActive) return;
+    if (creationPromptEnabled && shouldBeActive) {
+      context.read<CreationPromptCubit?>()?.refreshReminder();
+    }
     setState(() => _isNewFeedActive = shouldBeActive);
   }
 

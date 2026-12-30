@@ -74,6 +74,33 @@ void main() {
       ],
     );
 
+    test(
+      'reminders select only the owned draft and related lock rows',
+      () async {
+        await seed('selected', account: owner);
+        await seed('other', account: owner);
+        await seed('legacy');
+        const copy = '{"sourceDraftId":"selected"}';
+        await seed('part', account: owner, data: copy);
+        await seed('legacy-lock', data: copy);
+        await seed('foreign-lock', account: foreign, data: copy);
+        Future<Iterable<String>> ids(String id) async {
+          final rows = await db.draftsDao
+              .watchReminderRows(id: id, ownerPubkey: owner)
+              .first;
+          return rows.map((row) => row.id);
+        }
+
+        expect(
+          await ids('selected'),
+          unorderedEquals(['selected', 'part', 'legacy-lock']),
+        );
+        expect(jsonEncode(recorder.rows), isNot(contains('history-payload')));
+        expect(await ids('legacy'), isEmpty);
+        expect(await ids('foreign-lock'), isEmpty);
+      },
+    );
+
     test('summary result never transfers the editor payload', () async {
       await seed('owned', account: owner);
       final summary = (await db.draftsDao.getDraftSummaries(

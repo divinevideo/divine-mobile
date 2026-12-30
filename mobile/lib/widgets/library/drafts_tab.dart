@@ -13,19 +13,21 @@ import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
+import 'package:openvine/features/creation_prompt/creation_prompt_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/draft_summary.dart';
+import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/curated_list_editor_session_provider.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
-import 'package:openvine/router/routes/video_routes.dart';
-import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/draft_copy_naming.dart';
 import 'package:openvine/widgets/library/add_drafts_to_series.dart';
 import 'package:openvine/widgets/library/draft_dm_share_sheet.dart';
 import 'package:openvine/widgets/library/draft_list_tile.dart';
 import 'package:openvine/widgets/library/empty_library_state.dart';
+import 'package:openvine/widgets/library/open_library_draft.dart';
 import 'package:openvine/widgets/library/scheduled_section.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -72,6 +74,7 @@ enum _DraftOption {
   share,
   addToSeries,
   edit,
+  reminder,
   duplicate,
   convertToClip,
   delete,
@@ -222,6 +225,18 @@ class _DraftsList extends ConsumerWidget {
             ref.read(canPostIntoSeriesProvider)
         ? ref.read(curatedListEditorSessionProvider).currentOwnerPubkey
         : null;
+    final viewer = creationPromptEnabled && standalone
+        ? ref.read(authServiceProvider).currentPublicKeyHex
+        : null;
+    final hasViewer = viewer != null && viewer.isNotEmpty;
+    final scheduled =
+        hasViewer &&
+        context.read<DraftsLibraryBloc>().hasReminder(
+          ref.read(sharedPreferencesProvider),
+          viewer,
+          draft.id,
+        );
+    final canRemind = hasViewer && (scheduled || draft.canResumeFromReminder);
     _DraftOption? chosen;
     await VineBottomSheetActionMenu.show(
       context: context,
@@ -250,6 +265,14 @@ class _DraftsList extends ConsumerWidget {
             iconPath: DivineIconName.pencilSimple.assetPath,
             label: context.l10n.libraryDraftActionEdit,
             onTap: () => chosen = .edit,
+          ),
+        if (canRemind)
+          VineBottomSheetActionData(
+            iconPath: DivineIconName.bellSimple.assetPath,
+            label: scheduled
+                ? context.l10n.creationDraftCancel
+                : context.l10n.creationDraftTomorrow,
+            onTap: () => chosen = .reminder,
           ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.copySimple.assetPath,
@@ -285,6 +308,38 @@ class _DraftsList extends ConsumerWidget {
         }
       case .edit:
         await _openDraft(context, ref, draft);
+      case .reminder:
+        if (!canRemind ||
+            ref.read(authServiceProvider).currentPublicKeyHex != viewer) {
+          return;
+        }
+        var saved = false;
+        try {
+          saved = await context.read<DraftsLibraryBloc>().updateReminder(
+            preferences: ref.read(sharedPreferencesProvider),
+            owner: viewer,
+            id: draft.id,
+            cancel: scheduled,
+            currentViewer: () => context.mounted
+                ? ref.read(authServiceProvider).currentPublicKeyHex
+                : null,
+          );
+        } on Exception {
+          // The confirmation below reports a failed local write.
+          saved = false;
+        }
+        if (!context.mounted ||
+            ref.read(authServiceProvider).currentPublicKeyHex != viewer) {
+          return;
+        }
+        final message = !saved
+            ? context.l10n.creationDraftFailed
+            : scheduled
+            ? context.l10n.videoStickerCountdownReminderRemoved
+            : context.l10n.creationDraftSaved;
+        ScaffoldMessenger.of(context).showSnackBar(
+          DivineSnackbarContainer.snackBar(message),
+        );
       case .duplicate:
         _duplicateDraft(context, draft);
       case .convertToClip:
@@ -393,18 +448,7 @@ class _DraftsList extends ConsumerWidget {
       category: LogCategory.video,
     );
 
-    // Resolve the app-scoped cleanup owner before this library can unmount.
-    final publisher = ref.read(videoPublishProvider.notifier);
-    await publisher.clearAll(keepAutosavedDraft: true);
-
-    if (!context.mounted) return;
-
-    await VideoEditorDraftRouteData(
-      draftId: draft.id,
-      from: VideoEditorScreen.libraryOrigin,
-    ).push<void>(context);
-
-    await publisher.clearAll(keepAutosavedDraft: true);
+    await openLibraryDraft(context, ref, draft.id);
 
     // The editor saves clips to the library without telling this screen,
     // so the clips list reloads along with the drafts.

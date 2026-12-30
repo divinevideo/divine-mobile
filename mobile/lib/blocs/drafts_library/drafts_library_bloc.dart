@@ -10,7 +10,9 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/services/creation_prompt_store.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'drafts_library_event.dart';
@@ -54,6 +56,28 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   }
 
   final DraftStorageService _draftStorageService;
+
+  bool hasReminder(SharedPreferences preferences, String owner, String id) =>
+      CreationPromptStore(preferences, owner).reminder?.id == id;
+
+  /// The Library can display legacy rows without an owner. Home cannot
+  /// resume those. Keep the previous reminder until this row and viewer
+  /// have both been revalidated after the options sheet closes.
+  Future<bool> updateReminder({
+    required SharedPreferences preferences,
+    required String owner,
+    required String id,
+    required bool cancel,
+    required String? Function() currentViewer,
+  }) async {
+    if (isClosed || owner.isEmpty || currentViewer() != owner) return false;
+    final store = CreationPromptStore(preferences, owner);
+    if (cancel) return store.cancel(id);
+    if (_draftStorageService.ownerPubkey != owner) return false;
+    final editable = await _draftStorageService.watchEditableDraft(id).first;
+    if (!editable || isClosed || currentViewer() != owner) return false;
+    return store.schedule(id);
+  }
 
   /// Whether the in-progress autosave draft may appear in the list.
   ///
