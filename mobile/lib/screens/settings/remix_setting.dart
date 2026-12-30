@@ -13,6 +13,9 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/profile/profile_relays_unanswered_notice.dart';
+import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Page: provides a [RemixSettingsCubit] scoped to this switch.
@@ -54,7 +57,8 @@ class RemixSetting extends ConsumerWidget {
 }
 
 /// View: the switch once the stored answer is read, a retry when the read
-/// fails, plus the snackbar when a save fails.
+/// fails, plus a snackbar when a save fails, or a notice that stays when
+/// silent relays are why.
 class RemixSettingView extends StatelessWidget {
   @visibleForTesting
   const RemixSettingView({super.key});
@@ -64,14 +68,25 @@ class RemixSettingView extends StatelessWidget {
     final state = context.watch<RemixSettingsCubit>().state;
     return BlocListener<RemixSettingsCubit, RemixSettingsState>(
       listenWhen: (previous, current) =>
-          previous.saveStatus != current.saveStatus,
+          previous.saveStatus != current.saveStatus ||
+          previous.unansweredRelays != current.unansweredRelays,
       listener: (context, state) {
+        if (state.unansweredRelays case final relays?) {
+          announceDetached(
+            context,
+            profileRelaysUnansweredText(context.l10n, relays),
+            description: 'announce relays that did not answer',
+            logName: 'RemixSetting',
+          );
+          return;
+        }
         final message = switch (state.saveStatus) {
           RemixSettingsSaveStatus.failedNoRelays =>
             context.l10n.profileSetupNoRelaysConnected,
           RemixSettingsSaveStatus.failedRead ||
           RemixSettingsSaveStatus.failedPublish =>
             context.l10n.remixSettingSaveFailed,
+          RemixSettingsSaveStatus.failedRelaysUnanswered ||
           RemixSettingsSaveStatus.idle ||
           RemixSettingsSaveStatus.saving => null,
         };
@@ -89,22 +104,35 @@ class RemixSettingView extends StatelessWidget {
         // The switch defaults to on, so showing it before the stored answer is
         // read would tell a creator who blocked remixing that it is allowed.
         child: switch (state.loadStatus) {
-          RemixSettingsLoadStatus.ready => DivineSwitchTile(
-            leadingIcon: DivineIconName.filmSlate,
-            title: SettingsSearchItem.remixSettingAllowTitle.title(
-              context.l10n,
-            ),
-            subtitle: context.l10n.remixSettingAllowSubtitle,
-            value: state.allowVideoReuse,
-            // Disabled while a publish is in flight, so a second flip cannot
-            // land on an unconfirmed one.
-            onChanged: state.canEdit
-                ? (value) => context
-                      .read<RemixSettingsCubit>()
-                      .setAllowVideoReuse(value)
-                : null,
+          RemixSettingsLoadStatus.ready => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DivineSwitchTile(
+                leadingIcon: DivineIconName.filmSlate,
+                title: SettingsSearchItem.remixSettingAllowTitle.title(
+                  context.l10n,
+                ),
+                subtitle: context.l10n.remixSettingAllowSubtitle,
+                value: state.allowVideoReuse,
+                // Disabled while a publish is in flight, so a second flip
+                // cannot land on an unconfirmed one.
+                onChanged: state.canEdit
+                    ? (value) => context
+                          .read<RemixSettingsCubit>()
+                          .setAllowVideoReuse(value)
+                    : null,
+              ),
+              if (state.unansweredRelays case final relays?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: ProfileRelaysUnansweredNotice(relays: relays),
+                ),
+            ],
           ),
-          RemixSettingsLoadStatus.failure => const _RemixSettingLoadFailure(),
+          RemixSettingsLoadStatus.failure => switch (state.unansweredRelays) {
+            final relays? => _RemixSettingRelaysUnanswered(relays: relays),
+            null => const _RemixSettingLoadFailure(),
+          },
           RemixSettingsLoadStatus.loading => const _RemixSettingLoading(),
           // No account or profile repository yet, so no read has started. A
           // spinner here would turn forever; the row appears once the provider
@@ -127,6 +155,35 @@ class _RemixSettingLoading extends StatelessWidget {
         child: DivineCircularProgressIndicator(
           semanticsLabel: context.l10n.commonLoading,
         ),
+      ),
+    );
+  }
+}
+
+class _RemixSettingRelaysUnanswered extends StatelessWidget {
+  const _RemixSettingRelaysUnanswered({required this.relays});
+
+  final UnansweredProfileRelays relays;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Text(
+            context.l10n.remixSettingAllowTitle,
+            style: VineTheme.titleMediumFont(
+              color: context.vineColors.primaryText,
+            ),
+          ),
+          ProfileRelaysUnansweredNotice(
+            relays: relays,
+            onRetry: () => context.read<RemixSettingsCubit>().load(),
+          ),
+        ],
       ),
     );
   }

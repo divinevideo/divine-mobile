@@ -7,7 +7,7 @@ import 'package:profile_repository/profile_repository.dart';
 /// A fresh profile read, and whether an empty answer can be trusted.
 ///
 /// `conclusive` is false when the read could not rule out a profile it never
-/// saw: a relay stayed silent or refused the REQ, none was connected, the
+/// saw: a relay stayed silent, refused the REQ or could not be reached, the
 /// read threw, the pubkey is blocked, or a raw read found the account
 /// recorded as erased. An editor or settings read also reports false when a
 /// newer profile than the one it returns is known. A null `profile` with

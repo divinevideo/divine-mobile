@@ -23,6 +23,8 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 const _pubkey =
     'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
 
+const _silentRelays = UnansweredProfileRelays(['wss://silent.example']);
+
 UserProfile _profile({bool? allowVideoReuse}) => UserProfile(
   pubkey: _pubkey,
   displayName: 'Creator',
@@ -48,6 +50,7 @@ void main() {
       when(
         () => repository.readProfileForSettingsSave(
           pubkey: _pubkey,
+          includeDefaultRelay: true,
           retryDelays: any(named: 'retryDelays'),
         ),
       ).thenAnswer((_) async => (profile: _profile(), conclusive: true));
@@ -81,6 +84,7 @@ void main() {
       when(
         () => repository.readProfileForSettingsSave(
           pubkey: _pubkey,
+          includeDefaultRelay: true,
           retryDelays: any(named: 'retryDelays'),
         ),
       ).thenAnswer((_) => answer());
@@ -131,7 +135,10 @@ void main() {
 
       testWidgets('reflects a blocked account', (tester) async {
         when(
-          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+          () => repository.readProfileForSettingsSave(
+            pubkey: _pubkey,
+            includeDefaultRelay: true,
+          ),
         ).thenAnswer(
           (_) async =>
               (profile: _profile(allowVideoReuse: false), conclusive: true),
@@ -147,7 +154,10 @@ void main() {
         tester,
       ) async {
         when(
-          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+          () => repository.readProfileForSettingsSave(
+            pubkey: _pubkey,
+            includeDefaultRelay: true,
+          ),
         ).thenAnswer((_) async => (profile: null, conclusive: true));
 
         await pumpSetting(tester);
@@ -199,6 +209,7 @@ void main() {
         verifyNever(
           () => repository.readProfileForSettingsSave(
             pubkey: any(named: 'pubkey'),
+            includeDefaultRelay: any(named: 'includeDefaultRelay'),
           ),
         );
       });
@@ -214,6 +225,36 @@ void main() {
         expect(find.text(l10n.commonSomethingWentWrong), findsOneWidget);
         expect(
           find.widgetWithText(DivineButton, l10n.commonRetry),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('a relay that does not answer the load is named, with a '
+          'retry and the relay list', (tester) async {
+        stubRead(
+          () async =>
+              throw const ProfileRelaysUnansweredException(_silentRelays),
+        );
+
+        await pumpSetting(tester);
+
+        expect(find.byType(DivineSwitch), findsNothing);
+        expect(find.text(l10n.remixSettingAllowTitle), findsOneWidget);
+        expect(
+          find.text(l10n.profileRelaysUnanswered(1, 'silent.example')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.commonSomethingWentWrong), findsNothing);
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          [l10n.profileRelaysUnanswered(1, 'silent.example')],
+        );
+        expect(
+          find.widgetWithText(DivineButton, l10n.commonRetry),
+          findsOneWidget,
+        );
+        expect(
+          find.widgetWithText(DivineButton, l10n.relaysManageAction),
           findsOneWidget,
         );
       });
@@ -258,7 +299,10 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(
-          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+          () => repository.readProfileForSettingsSave(
+            pubkey: _pubkey,
+            includeDefaultRelay: true,
+          ),
         ).called(2);
         expect(remixSwitch(tester).value, isFalse);
         expect(find.text(l10n.commonSomethingWentWrong), findsNothing);
@@ -328,6 +372,61 @@ void main() {
             currentProfile: any(named: 'currentProfile'),
           ),
         );
+      });
+
+      testWidgets('a relay that does not answer the save is named under the '
+          'reverted switch until the next try', (tester) async {
+        await pumpSetting(tester);
+        stubRead(
+          () async =>
+              throw const ProfileRelaysUnansweredException(_silentRelays),
+        );
+        stubSave(() async => _profile(allowVideoReuse: false));
+        final notice = find.text(
+          l10n.profileRelaysUnanswered(1, 'silent.example'),
+        );
+
+        await tester.tap(find.byType(DivineSwitch));
+        await tester.pumpAndSettle();
+
+        expect(remixSwitch(tester).value, isTrue);
+        expect(notice, findsOneWidget);
+        expect(
+          find.widgetWithText(DivineButton, l10n.relaysManageAction),
+          findsOneWidget,
+        );
+        expect(find.byType(SnackBar), findsNothing);
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          [l10n.profileRelaysUnanswered(1, 'silent.example')],
+        );
+
+        stubRead(() async => (profile: _profile(), conclusive: true));
+        await tester.tap(find.byType(DivineSwitch));
+        await tester.pumpAndSettle();
+
+        expect(remixSwitch(tester).value, isFalse);
+        expect(notice, findsNothing);
+      });
+
+      testWidgets('a silent Divine relay is not offered for removal', (
+        tester,
+      ) async {
+        await pumpSetting(tester);
+        stubRead(
+          () async => throw const ProfileRelaysUnansweredException(
+            UnansweredProfileRelays(
+              ['wss://relay.divine.test'],
+              includesDefaultRelay: true,
+            ),
+          ),
+        );
+
+        await tester.tap(find.byType(DivineSwitch));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.profileDivineRelayUnanswered), findsOneWidget);
+        expect(find.text(l10n.relaysManageAction), findsNothing);
       });
 
       testWidgets('an offline save names the network', (tester) async {

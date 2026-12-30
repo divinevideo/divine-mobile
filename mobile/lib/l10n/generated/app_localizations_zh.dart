@@ -789,6 +789,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileSaveRetryingAction => '重试中';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$relays 没有响应，所以我们无法确认你的个人资料是否有更新的更改。请重试，或移除没有响应的中继。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Divine 的中继没有响应，所以我们无法确认你的个人资料是否有更新的更改。过一会儿再试。';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable => '暂时无法重试合作邀请。';
 
   @override
@@ -14837,7 +14851,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '这个徽章已经不在你的中继上了，所以没有可更新的内容。它可能已在其他应用中被删除。';
 
   @override
-  String get badgeEditorManageRelays => '管理中继';
+  String get relaysManageAction => '管理中继';
 
   @override
   String get badgeEditorLoadError => '无法加载这个徽章';

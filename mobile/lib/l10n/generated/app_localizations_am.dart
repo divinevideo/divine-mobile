@@ -843,6 +843,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get profileSaveRetryingAction => 'እንደገና በመሞከር ላይ';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays ምላሽ አልሰጡም፣ ስለዚህ በመገለጫዎ ላይ አዳዲስ ለውጦች መኖራቸውን ማረጋገጥ አንችልም። እንደገና ይሞክሩ ወይም እነዚያን ቅብብሎሾች ያስወግዱ።',
+      one:
+          '$relays ምላሽ አልሰጠም፣ ስለዚህ በመገለጫዎ ላይ አዳዲስ ለውጦች መኖራቸውን ማረጋገጥ አንችልም። እንደገና ይሞክሩ ወይም ያንን ቅብብሎሽ ያስወግዱ።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'የDivine ቅብብሎሽ ምላሽ አልሰጠም፣ ስለዚህ በመገለጫዎ ላይ አዳዲስ ለውጦች መኖራቸውን ማረጋገጥ አንችልም። ከጥቂት ቆይታ በኋላ እንደገና ይሞክሩ።';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'የተባባሪ ግብዣ እንደገና መሞከር አሁን አይገኝም።';
 
@@ -15382,7 +15399,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህ ባጅ ከአሁን በኋላ በቅብብሎሾችዎ ላይ የለም፣ ስለዚህ የሚዘመን ነገር የለም። በሌላ መተግበሪያ ተሰርዞ ሊሆን ይችላል።';
 
   @override
-  String get badgeEditorManageRelays => 'ቅብብሎሾችን ያስተዳድሩ';
+  String get relaysManageAction => 'ቅብብሎሾችን ያስተዳድሩ';
 
   @override
   String get badgeEditorLoadError => 'ይህን ባጅ መጫን አልተቻለም';

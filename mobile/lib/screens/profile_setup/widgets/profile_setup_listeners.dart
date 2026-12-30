@@ -77,6 +77,9 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
   String? _seededExternalNip05;
   String? _seededBanner;
 
+  /// When the profile that last filled in a NIP-05 was created.
+  DateTime? _nip05SeedCreatedAt;
+
   /// Whether a profile has reached the form yet.
   bool _hasSeeded = false;
 
@@ -201,6 +204,11 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     }
     _seededBanner = profile.banner;
 
+    final nip05SeedCreatedAt = _nip05SeedCreatedAt;
+    if (usernameUntouched &&
+        (extractedUsername != null || externalNip05 != null)) {
+      _nip05SeedCreatedAt = profile.createdAt;
+    }
     if (extractedUsername != null && usernameUntouched) {
       if (!_hasSeededUsername || previousSeededUsername != extractedUsername) {
         _hasSeededUsername = true;
@@ -224,15 +232,22 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
           ..add(ExternalNip05Changed(externalNip05));
       }
     }
-    // A settled read is the newest Kind 0. When it carries no NIP-05, the one
-    // an older copy seeded was removed since, so Save must not publish it back.
+    // A settled read is the newest Kind 0, and a copy newer than the seed is
+    // proof enough while a silent relay keeps the read from settling. When it
+    // carries no NIP-05, the one an older copy seeded was removed since, so
+    // Save must not publish it back.
     final settled = state is MyProfileLoaded && state.isFresh;
-    if (settled &&
+    final newerThanSeed =
+        nip05SeedCreatedAt != null &&
+        profile.hasAuthoritativeTimestamp &&
+        profile.createdAt.isAfter(nip05SeedCreatedAt);
+    if ((settled || newerThanSeed) &&
         extractedUsername == null &&
         externalNip05 == null &&
         usernameUntouched) {
       _seededUsername = null;
       _seededExternalNip05 = null;
+      _nip05SeedCreatedAt = null;
       widget.nip05Controller.clear();
       editorBloc.add(const InitialNip05Cleared());
     }

@@ -791,6 +791,23 @@ class AppLocalizationsTr extends AppLocalizations {
   String get profileSaveRetryingAction => 'Tekrar deneniyor';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays yanıt vermedi, bu yüzden profilinde daha yeni değişiklikler olup olmadığını kontrol edemiyoruz. Tekrar dene ya da o röleleri kaldır.',
+      one:
+          '$relays yanıt vermedi, bu yüzden profilinde daha yeni değişiklikler olup olmadığını kontrol edemiyoruz. Tekrar dene ya da o röleyi kaldır.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Divine\'ın rölesi yanıt vermedi, bu yüzden profilinde daha yeni değişiklikler olup olmadığını kontrol edemiyoruz. Birazdan tekrar dene.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'İş birlikçi davetini tekrar deneme şu anda kullanılamıyor.';
 
@@ -15632,7 +15649,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu rozet artık rölelerinde yok, bu yüzden güncellenecek bir şey de yok. Başka bir uygulamada silinmiş olabilir.';
 
   @override
-  String get badgeEditorManageRelays => 'Röleleri yönet';
+  String get relaysManageAction => 'Röleleri yönet';
 
   @override
   String get badgeEditorLoadError => 'Bu rozet yüklenemedi';

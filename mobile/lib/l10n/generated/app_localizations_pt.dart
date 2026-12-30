@@ -863,6 +863,25 @@ class AppLocalizationsPt extends AppLocalizations {
   String get profileSaveRetryingAction => 'Tentando novamente';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays não responderam, então não dá para verificar se há alterações mais recentes no seu perfil. Tente de novo ou remova esses relays.',
+      many:
+          '$relays não responderam, então não dá para verificar se há alterações mais recentes no seu perfil. Tente de novo ou remova esses relays.',
+      one:
+          '$relays não respondeu, então não dá para verificar se há alterações mais recentes no seu perfil. Tente de novo ou remova esse relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'O relay do Divine não respondeu, então não dá para verificar se há alterações mais recentes no seu perfil. Tente de novo em instantes.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Não é possível reenviar o convite de colaborador agora.';
 
@@ -15875,7 +15894,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Este selo não está mais nos seus relays, então não há nada para atualizar. Talvez tenha sido excluído em outro app.';
 
   @override
-  String get badgeEditorManageRelays => 'Gerenciar relays';
+  String get relaysManageAction => 'Gerenciar relays';
 
   @override
   String get badgeEditorLoadError => 'Não foi possível carregar este selo';

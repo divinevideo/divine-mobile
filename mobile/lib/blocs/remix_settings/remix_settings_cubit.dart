@@ -22,8 +22,8 @@ typedef RemixProfileSaved = FutureOr<void> Function(UserProfile profile);
 /// strict raw kind 0 and takes those fields from that read rather than from
 /// [load]. An account that confirmably has no kind 0 loads as allowed, and a
 /// save then publishes its first kind 0 from the locally cached profile.
-/// [load] reads the way that save seeds, so a profile REST has and no
-/// connected relay serves, which the save would wait for, fails the load.
+/// [load] reads the way that save seeds, so whatever would stop the save, such
+/// as a relay on the account's list that doesn't answer, fails the load too.
 class RemixSettingsCubit extends Cubit<RemixSettingsState>
     with CloseGuardedEmit<RemixSettingsState> {
   RemixSettingsCubit({
@@ -54,6 +54,7 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
     try {
       final read = await repository.readProfileForSettingsSave(
         pubkey: pubkey,
+        includeDefaultRelay: true,
       );
       final profile = read.profile;
       // An account that confirmably has no kind 0 has blocked nothing; it
@@ -80,6 +81,15 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
         state.copyWith(
           loadStatus: RemixSettingsLoadStatus.ready,
           allowVideoReuse: profile.allowsVideoReuse,
+        ),
+      );
+    } on ProfileRelaysUnansweredException catch (error, stackTrace) {
+      if (isClosed) return;
+      addError(error, stackTrace);
+      emit(
+        state.copyWith(
+          loadStatus: RemixSettingsLoadStatus.failure,
+          unansweredRelays: error.relays,
         ),
       );
     } on Exception catch (error, stackTrace) {
@@ -121,6 +131,17 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
     final UserProfile? seed;
     try {
       seed = await _readSaveSeed(repository, pubkey);
+    } on ProfileRelaysUnansweredException catch (error, stackTrace) {
+      _revertUnanswered(previous, error, stackTrace);
+      return;
+    } on NoRelaysConnectedException catch (error, stackTrace) {
+      _revert(
+        previous,
+        RemixSettingsSaveStatus.failedNoRelays,
+        error,
+        stackTrace,
+      );
+      return;
     } on Exception catch (error, stackTrace) {
       _revert(previous, RemixSettingsSaveStatus.failedRead, error, stackTrace);
       return;
@@ -167,6 +188,8 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
         error,
         stackTrace,
       );
+    } on ProfileRelaysUnansweredException catch (error, stackTrace) {
+      _revertUnanswered(previous, error, stackTrace);
     } on ProfilePublishSeedUnavailableException catch (error, stackTrace) {
       _revert(previous, RemixSettingsSaveStatus.failedRead, error, stackTrace);
     } on ProfilePublishFailedException catch (error, stackTrace) {
@@ -197,16 +220,22 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
   /// enabled for a profile this read then refuses. `null` means the account
   /// has no kind 0 and nothing is cached for it.
   ///
-  /// Throws [_RemixProfileReadFailedException], before anything is published,
-  /// when the read is inconclusive or answers for another account.
+  /// Throws, before anything is published:
+  ///
+  /// * [ProfileRelaysUnansweredException] when a relay on the account's list,
+  ///   or Divine's relay, which this save publishes to, didn't answer.
+  /// * [NoRelaysConnectedException] when none of them did.
+  /// * [_RemixProfileReadFailedException] when the read is inconclusive or
+  ///   answers for another account.
   Future<UserProfile?> _readSaveSeed(
     ProfileRepository repository,
     String pubkey,
   ) async {
     final read = await repository.readProfileForSettingsSave(
       pubkey: pubkey,
-      // One retry gives a transiently busy query pool time to recover without
-      // unbounded requests. Each attempt keeps the repository/client timeout.
+      includeDefaultRelay: true,
+      // One retry for a read that fails or finds no profile. A relay that does
+      // not answer is reported without it.
       retryDelays: const [Duration(milliseconds: 250)],
     );
     final profile = read.profile;
@@ -222,12 +251,25 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
     throw const _RemixProfileReadFailedException();
   }
 
+  void _revertUnanswered(
+    bool previous,
+    ProfileRelaysUnansweredException error,
+    StackTrace stackTrace,
+  ) => _revert(
+    previous,
+    RemixSettingsSaveStatus.failedRelaysUnanswered,
+    error,
+    stackTrace,
+    unansweredRelays: error.relays,
+  );
+
   void _revert(
     bool previous,
     RemixSettingsSaveStatus failure,
     Object error,
-    StackTrace stackTrace,
-  ) {
+    StackTrace stackTrace, {
+    UnansweredProfileRelays? unansweredRelays,
+  }) {
     if (isClosed) return;
     Log.warning(
       'Could not save account remix setting: ${failure.name}',
@@ -235,7 +277,13 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
       category: LogCategory.system,
     );
     addError(error, stackTrace);
-    emit(state.copyWith(allowVideoReuse: previous, saveStatus: failure));
+    emit(
+      state.copyWith(
+        allowVideoReuse: previous,
+        saveStatus: failure,
+        unansweredRelays: unansweredRelays,
+      ),
+    );
   }
 }
 

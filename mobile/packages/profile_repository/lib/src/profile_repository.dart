@@ -15,7 +15,8 @@ import 'package:http/http.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Event, Filter, Nip19, RelayType;
+import 'package:nostr_sdk/nostr_sdk.dart'
+    show Event, EventKind, Filter, Nip19, RelayType;
 import 'package:profile_repository/profile_repository.dart';
 import 'package:profile_repository/src/identity_event_selection.dart';
 import 'package:profile_repository/src/legacy_profile_version.dart';
@@ -40,9 +41,15 @@ const _divineIdentityCacheTtl = Duration(hours: 24);
 // platform's TCP timeout (~20s on Android).
 const _nameServerHttpTimeout = Duration(seconds: 10);
 
-// Bounds each publish seed read so an unresponsive relay, API or signer
-// defers Save instead of blocking it indefinitely.
-const _publishSeedReadTimeout = Duration(seconds: 4);
+// Bounds the API and relay read behind a publish seed. A signing request has no
+// such limit, see [_maxSaveQueueWait]. Covers the API's own 15 s, the 10 s a
+// strict relay read takes to name a silent relay, and [_indexerWaitTimeout]:
+// with less, a save behind a slow API could not say which relay it waited for.
+const _publishSeedReadTimeout = Duration(seconds: 30);
+
+// Bounds each check that confirms a legacy seed, so an unresponsive relay, API
+// or signer defers Save.
+const _legacySeedCheckTimeout = Duration(seconds: 4);
 
 // How long a raw read waits for an indexer that may hold a newer copy. Shorter
 // than [_publishSeedReadTimeout], so a hanging indexer does not defer a save
@@ -55,13 +62,33 @@ const _indexerWaitTimeout = Duration(seconds: 3);
 const _maxUnconfirmedFutureSkew = 30;
 
 // How long a save waits for its turn. Covers one earlier save's seed read,
-// Keycast signature and two publishes (4 + 20 + 15 + 15 s), but is bounded: a
+// Keycast signature and two publishes (30 + 20 + 15 + 15 s), but is bounded: a
 // browser extension can leave a signing request unanswered forever. Confirming
-// a legacy seed can add 8 s to that; a save that waits longer is deferred.
-const _maxSaveQueueWait = Duration(seconds: 60);
+// a legacy seed can add 8 s to that, and a second seed read 30 s; a save that
+// waits longer is deferred.
+const _maxSaveQueueWait = Duration(seconds: 90);
 
-/// Local alias of [FreshProfileRead].
-typedef _ProfileRead = FreshProfileRead;
+/// A [FreshProfileRead] that also knows which relays left it unfinished.
+class _ProfileRead {
+  const _ProfileRead(this.profile, {required this.conclusive, this.relayGap});
+
+  final UserProfile? profile;
+  final bool conclusive;
+
+  /// Set when a raw read stopped because a relay it needs did not answer, or
+  /// because time ran out after every one had.
+  final CurrentVersionFailed? relayGap;
+
+  /// This read's outcome with [profile], which came from another source and so
+  /// proves nothing about what the relays hold.
+  _ProfileRead unconfirmed(UserProfile? profile) =>
+      _ProfileRead(profile, conclusive: false, relayGap: relayGap);
+
+  FreshProfileRead get asFreshRead => (
+    profile: profile,
+    conclusive: conclusive,
+  );
+}
 
 /// Evidence from one save attempt, including an indexer result that arrives
 /// after the first relay read but before the version checks finish.
@@ -345,9 +372,10 @@ class ProfileRepository implements ProfileReader {
   /// Session-scoped — cleared on app restart.
   final _confirmedMissing = <String>{};
 
-  /// Pubkeys with no raw Kind 0: every connected relay answered an explicit
-  /// raw-Kind-0 fetch with nothing, or the account vanished. A read that timed
-  /// out, was refused or reached no relay is not recorded here. This is
+  /// Pubkeys with no raw Kind 0: every relay on the user's list answered an
+  /// explicit raw-Kind-0 fetch with nothing, or the account vanished. A read
+  /// that a relay left unanswered is not recorded here. A save always asks
+  /// again, because the first Kind 0 can come from another device. This is
   /// narrower than [_confirmedMissing]: Funnelcake may still have a REST
   /// projection for the user, but there is no raw Kind 0 to recover fields
   /// that REST strips.
@@ -1087,7 +1115,9 @@ class ProfileRepository implements ProfileReader {
   /// 1. Funnelcake REST API (fast, broad coverage)
   /// 2. Connected relays and indexer relays —
   ///    both fired **in parallel**, first valid result returns immediately
-  ///    and slower sources may upgrade the cache if they are newer
+  ///    and slower sources may upgrade the cache if they are newer. With
+  ///    [requireRawKind0], every relay on the user's list has to answer
+  ///    instead, connected or not
   ///
   /// Skips all fetches if the pubkey is confirmed missing.
   /// Deduplicates concurrent calls for the same pubkey —
@@ -1124,11 +1154,14 @@ class ProfileRepository implements ProfileReader {
     required String pubkey,
     bool requireRawKind0 = false,
     List<Duration> rawKind0RetryDelays = const [],
-  }) => _readFreshProfile(
-    pubkey: pubkey,
-    requireRawKind0: requireRawKind0,
-    rawKind0RetryDelays: rawKind0RetryDelays,
-  );
+  }) async {
+    final read = await _readFreshProfile(
+      pubkey: pubkey,
+      requireRawKind0: requireRawKind0,
+      rawKind0RetryDelays: rawKind0RetryDelays,
+    );
+    return read.asFreshRead;
+  }
 
   @override
   Future<FreshProfileRead> readProfileForEditing({
@@ -1144,7 +1177,7 @@ class ProfileRepository implements ProfileReader {
     );
     // A later save must re-read Kind 0 for its tags and custom metadata,
     // including when this editor found a profile already cached by ingestion.
-    if (_vanished.containsKey(pubkey)) return strict;
+    if (_vanished.containsKey(pubkey)) return strict.asFreshRead;
     _rawKind0ConfirmedMissing.remove(pubkey);
     final read = strict.profile == null
         ? await _readFreshProfile(pubkey: pubkey)
@@ -1180,22 +1213,28 @@ class ProfileRepository implements ProfileReader {
   ///
   /// `conclusive` is false when the copies found would defer that save, and
   /// `profile` is then null. A null `profile` with `conclusive` true means the
-  /// account has confirmably published no Kind 0. This waits longer for slow
-  /// relays than a save does, so they can still defer the save itself.
+  /// account has confirmably published no Kind 0.
   ///
   /// [retryDelays] are the waits before each further relay read when one finds
-  /// no Kind 0.
+  /// no Kind 0. Pass [includeDefaultRelay] when the save will also publish to
+  /// the default relay whether or not it is on the user's list, as one with
+  /// `allowVideoReuse` does.
+  ///
+  /// Throws [ProfileRelaysUnansweredException] when some of the relays did not
+  /// answer, and [NoRelaysConnectedException] when none did.
   ///
   /// Not part of [ProfileReader]: confirming an ambiguously dated cached
   /// profile signs an API request.
   Future<FreshProfileRead> readProfileForSettingsSave({
     required String pubkey,
     List<Duration> retryDelays = const [],
+    bool includeDefaultRelay = false,
   }) async {
     final (:seed, :deferReason) = await _findPublishSeed(
       pubkey,
       null,
       useLatestProfileFields: true,
+      includeDefaultRelay: includeDefaultRelay,
       isLoad: true,
       retryDelays: retryDelays,
     );
@@ -1289,6 +1328,7 @@ class ProfileRepository implements ProfileReader {
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
     bool includeRestProjection = false,
+    bool includeDefaultRelay = false,
     DateTime? indexerWaitFor,
     _LegacyProfileSeedRead? legacySeedRead,
   }) {
@@ -1296,7 +1336,7 @@ class ProfileRepository implements ProfileReader {
       revalidateVanishOnce(pubkey);
       // The relays are not asked, so a raw read, which a save is seeded from,
       // reports itself unfinished rather than absent.
-      return Future.value((profile: null, conclusive: !requireRawKind0));
+      return Future.value(_ProfileRead(null, conclusive: !requireRawKind0));
     }
 
     return _readFreshProfileUnguarded(
@@ -1305,6 +1345,7 @@ class ProfileRepository implements ProfileReader {
       rawKind0RetryDelays: rawKind0RetryDelays,
       recheckMissingRawProfile: recheckMissingRawProfile,
       includeRestProjection: includeRestProjection,
+      includeDefaultRelay: includeDefaultRelay,
       indexerWaitFor: indexerWaitFor,
       legacySeedRead: legacySeedRead,
     );
@@ -1327,6 +1368,7 @@ class ProfileRepository implements ProfileReader {
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
     bool includeRestProjection = false,
+    bool includeDefaultRelay = false,
     DateTime? indexerWaitFor,
     _LegacyProfileSeedRead? legacySeedRead,
   }) {
@@ -1334,7 +1376,7 @@ class ProfileRepository implements ProfileReader {
         !recheckMissingRawProfile &&
         legacySeedRead == null &&
         _rawKind0ConfirmedMissing.contains(pubkey)) {
-      return Future.value((profile: null, conclusive: true));
+      return Future.value(const _ProfileRead(null, conclusive: true));
     }
 
     // Clear stale _confirmedMissing so we always re-check the REST API.
@@ -1349,6 +1391,7 @@ class ProfileRepository implements ProfileReader {
         requireRawKind0: requireRawKind0,
         rawKind0RetryDelays: rawKind0RetryDelays,
         includeRestProjection: includeRestProjection,
+        includeDefaultRelay: includeDefaultRelay,
         indexerWaitFor: indexerWaitFor,
         legacySeedRead: legacySeedRead,
       );
@@ -1360,9 +1403,12 @@ class ProfileRepository implements ProfileReader {
         : requireRawKind0
         ? '$pubkey#raw-kind0#retry-${rawKind0RetryDelays.length}'
         : pubkey;
-    final fetchKey = indexerWaitFor == null
-        ? baseKey
-        : '$baseKey#indexer-${indexerWaitFor.microsecondsSinceEpoch}';
+    final fetchKey = [
+      baseKey,
+      if (includeDefaultRelay) 'default-relay',
+      if (indexerWaitFor != null)
+        'indexer-${indexerWaitFor.microsecondsSinceEpoch}',
+    ].join('#');
     final existing = _inFlightFetches[fetchKey];
     if (existing != null) return existing;
 
@@ -1371,6 +1417,7 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
       includeRestProjection: includeRestProjection,
+      includeDefaultRelay: includeDefaultRelay,
       indexerWaitFor: indexerWaitFor,
     );
     _inFlightFetches[fetchKey] = future;
@@ -1383,6 +1430,7 @@ class ProfileRepository implements ProfileReader {
     required bool requireRawKind0,
     required List<Duration> rawKind0RetryDelays,
     required bool includeRestProjection,
+    required bool includeDefaultRelay,
     DateTime? indexerWaitFor,
     _LegacyProfileSeedRead? legacySeedRead,
   }) async {
@@ -1390,12 +1438,16 @@ class ProfileRepository implements ProfileReader {
       pubkey,
       requireRawKind0: requireRawKind0,
       includeRestProjection: includeRestProjection,
+      includeDefaultRelay: includeDefaultRelay,
       indexerWaitFor: indexerWaitFor,
       legacySeedRead: legacySeedRead,
     );
     if (!requireRawKind0 || read.profile != null) return read;
 
     for (final delay in rawKind0RetryDelays) {
+      // The strict relay read already asked again over new connections, so
+      // another round would only keep the user waiting for the same silence.
+      if (read.relayGap != null) return read;
       if (delay > Duration.zero) {
         await Future<void>.delayed(delay);
       }
@@ -1403,12 +1455,13 @@ class ProfileRepository implements ProfileReader {
       // asked for more attempts, so the read is unfinished, not proof that no
       // Kind 0 exists: a save seeded from it would drop the relay copy's tags.
       if (_vanished.containsKey(pubkey)) {
-        return (profile: null, conclusive: false);
+        return const _ProfileRead(null, conclusive: false);
       }
       read = await _doFetchFreshProfile(
         pubkey,
         requireRawKind0: true,
         includeRestProjection: includeRestProjection,
+        includeDefaultRelay: includeDefaultRelay,
         indexerWaitFor: indexerWaitFor,
         legacySeedRead: legacySeedRead,
       );
@@ -1428,12 +1481,16 @@ class ProfileRepository implements ProfileReader {
     String pubkey, {
     required bool requireRawKind0,
     required bool includeRestProjection,
+    required bool includeDefaultRelay,
     DateTime? indexerWaitFor,
     _LegacyProfileSeedRead? legacySeedRead,
   }) async {
+    // The relays are not asked about an erased account, so a raw read, which a
+    // save is seeded from, reports itself unfinished rather than absent.
+    final vanished = _ProfileRead(null, conclusive: !requireRawKind0);
     // A blocked account is never looked up, so its miss proves nothing.
     if (_blockFilter?.call(pubkey) ?? false) {
-      return (profile: null, conclusive: false);
+      return const _ProfileRead(null, conclusive: false);
     }
 
     UserProfile? restProjection;
@@ -1450,7 +1507,7 @@ class ProfileRepository implements ProfileReader {
           // Another lookup erased the account while this answer was pending,
           // so the answer is older than that verdict. A raw read never reached
           // the relays, so it reports itself unfinished rather than absent.
-          return (profile: null, conclusive: !requireRawKind0);
+          return vanished;
         }
         switch (result) {
           case UserProfileVanished():
@@ -1471,7 +1528,7 @@ class ProfileRepository implements ProfileReader {
                 stackTrace: stackTrace,
               );
             }
-            return (profile: null, conclusive: !requireRawKind0);
+            return vanished;
           case UserProfileFound():
             apiTimestamp = result.profile.createdAt;
             // Self-heal: the server says this account is live, so forget any
@@ -1479,7 +1536,7 @@ class ProfileRepository implements ProfileReader {
             // `has_vanish_request: true` + null profile would erase the account
             // from this device forever.
             if (!await _clearVanish(pubkey)) {
-              return (profile: null, conclusive: !requireRawKind0);
+              return vanished;
             }
             final funnelcakeProfile = UserProfile.fromUserProfileFound(
               result,
@@ -1508,8 +1565,8 @@ class ProfileRepository implements ProfileReader {
               // would hand the caller a profile that disagrees with the
               // cache and may be missing fields the local one carries
               // (lud06, eventId, custom rawData).
-              return (
-                profile: funnelcakeWon
+              return _ProfileRead(
+                funnelcakeWon
                     ? funnelcakeProfile
                     : existing?.copyWith(
                         hasAuthoritativeTimestamp:
@@ -1531,7 +1588,7 @@ class ProfileRepository implements ProfileReader {
             final existing = await _userProfilesDao.getProfile(pubkey);
             if (existing == null && !requireRawKind0) {
               await _userProfilesDao.upsertProfile(funnelcakeProfile);
-              return (profile: funnelcakeProfile, conclusive: true);
+              return _ProfileRead(funnelcakeProfile, conclusive: true);
             }
           // Local profile exists — let the relay/indexer path below run
           // so a newer Kind 0 can still win.
@@ -1539,14 +1596,14 @@ class ProfileRepository implements ProfileReader {
             // User exists but has no Kind 0. Cache stats and skip relay
             // fallback — the profile genuinely does not exist yet.
             if (!await _clearVanish(pubkey)) {
-              return (profile: null, conclusive: !requireRawKind0);
+              return vanished;
             }
             await _cacheProfileStatsFromResult(pubkey, result);
             if (requireRawKind0) {
               break;
             }
             _confirmedMissing.add(pubkey);
-            return (profile: null, conclusive: true);
+            return const _ProfileRead(null, conclusive: true);
           case null:
             // 404 — user not found at all; fall through to relay.
             break;
@@ -1564,20 +1621,21 @@ class ProfileRepository implements ProfileReader {
     // one REST recheck available, while suppressing relay fallback until
     // Funnelcake confirms the account is active again.
     if (_vanished.containsKey(pubkey)) {
-      return (profile: null, conclusive: !requireRawKind0);
+      return vanished;
     }
 
-    // Step 2: Fire connected relays and indexer relays concurrently.
-    // Return the first valid profile immediately, then let slower
-    // sources upgrade the cache if they have a newer kind 0 event.
+    // Step 2: Ask the user's relays and the indexer relays concurrently. A
+    // display read returns the first valid profile and lets slower sources
+    // upgrade the cache; a raw read waits for every relay it needs.
     final relayRead = await _fetchFromRelaysParallel(
       pubkey,
       requireRawKind0: requireRawKind0,
+      includeDefaultRelay: includeDefaultRelay,
       indexerWaitFor: indexerWaitFor,
       legacySeedRead: legacySeedRead,
     );
     if (_vanished.containsKey(pubkey)) {
-      return (profile: null, conclusive: !requireRawKind0);
+      return vanished;
     }
     final relayProfile = relayRead.profile;
     // Keep the successful REST response from this load when relays have no
@@ -1589,10 +1647,10 @@ class ProfileRepository implements ProfileReader {
       if (!restProjection.hasAuthoritativeTimestamp) {
         // An undated projection cannot establish recency over a cached event.
         final cached = await getCachedProfile(pubkey: pubkey);
-        if (cached != null) return (profile: cached, conclusive: false);
+        if (cached != null) return relayRead.unconfirmed(cached);
       }
       await _cacheProfileIfNewer(restProjection);
-      return (profile: restProjection, conclusive: false);
+      return relayRead.unconfirmed(restProjection);
     }
     // The API already has a newer Kind 0 than the relays serve, or one they do
     // not have. A raw read must not present the older copy as current.
@@ -1600,12 +1658,12 @@ class ProfileRepository implements ProfileReader {
         apiTimestamp != null &&
         (relayProfile == null ||
             apiTimestamp.isAfter(relayProfile.createdAt))) {
-      return (profile: null, conclusive: false);
+      return relayRead.unconfirmed(null);
     }
     if (relayProfile != null) {
       await _cacheProfileIfNewer(relayProfile);
       if (_vanished.containsKey(pubkey)) {
-        return (profile: null, conclusive: !requireRawKind0);
+        return vanished;
       }
       return relayRead;
     }
@@ -1618,7 +1676,7 @@ class ProfileRepository implements ProfileReader {
     // (e.g. Funnelcake had a hit but we skipped its upsert to protect
     // a freshly-saved bio), return it as a fallback rather than null.
     final fallback = await _userProfilesDao.getProfile(pubkey);
-    if (fallback != null) return (profile: fallback, conclusive: true);
+    if (fallback != null) return _ProfileRead(fallback, conclusive: true);
 
     // Empty relay/indexer results are indeterminate: queryEvents discards
     // timeout and participation details, so only an explicit server sentinel
@@ -1628,7 +1686,7 @@ class ProfileRepository implements ProfileReader {
       name: 'ProfileRepository.fetchFreshProfile',
       category: LogCategory.relay,
     );
-    return (profile: null, conclusive: relayRead.conclusive);
+    return _ProfileRead(null, conclusive: relayRead.conclusive);
   }
 
   void _noteRestProfile(UserProfile profile) {
@@ -1700,22 +1758,25 @@ class ProfileRepository implements ProfileReader {
     return true;
   }
 
-  /// Queries connected relays and indexer relays in parallel for a
+  /// Queries the user's relays and indexer relays in parallel for a
   /// kind 0 profile event. Display reads return the first valid profile,
   /// then upgrade the cache if a slower source yields a newer event. Raw
-  /// reads wait for the connected relays to settle before choosing a profile,
-  /// because that is the source a subsequent publish will replace.
+  /// reads need an answer from every relay on the user's list, connected or
+  /// not, and with [includeDefaultRelay] from the default relay too, because
+  /// a subsequent publish replaces the copy each of them holds. When one does
+  /// not answer, the read reports it as [_ProfileRead.relayGap].
   ///
-  /// A raw-read miss is conclusive as soon as the connected relays answer.
-  /// Indexers can supply a copy if they answered by then, but the read does
-  /// not wait for them, because republished profiles do not land there. Only
-  /// with [indexerWaitFor] does a raw read that has nothing or an older copy
-  /// wait up to [_indexerWaitTimeout] for the indexer, which may hold the newer
-  /// one. A conclusive raw read also counts the last save this repository
-  /// confirmed, which the relays may not serve yet.
+  /// A raw-read miss is conclusive as soon as those relays answer. Indexers
+  /// can supply a copy if they answered by then, but the read does not wait
+  /// for them, because republished profiles do not land there. Only with
+  /// [indexerWaitFor] does a raw read that has nothing or an older copy wait up
+  /// to [_indexerWaitTimeout] for the indexer, which may hold the newer one. A
+  /// conclusive raw read also counts the last save this repository confirmed,
+  /// which the relays may not serve yet.
   Future<_ProfileRead> _fetchFromRelaysParallel(
     String pubkey, {
     required bool requireRawKind0,
+    bool includeDefaultRelay = false,
     bool useCache = true,
     bool propagateProgrammingErrors = false,
     DateTime? indexerWaitFor,
@@ -1738,8 +1799,8 @@ class ProfileRepository implements ProfileReader {
           indexerCompleted = true;
           legacySeedRead?.indexerProfile = profile;
           // Preserve cache upgrades when an indexer returns a newer copy
-          // after a conclusive connected read that found a profile. A
-          // conclusive connected miss remains authoritative for raw reads.
+          // after a conclusive relay read that found a profile. A
+          // conclusive miss there remains authoritative for raw reads.
           if (profile != null &&
               connectedReadCompleted &&
               connectedReadConclusive &&
@@ -1756,19 +1817,15 @@ class ProfileRepository implements ProfileReader {
       final indexerWait = indexerWaitFor == null
           ? null
           : indexerDone.timeout(_indexerWaitTimeout, onTimeout: () {});
-      final connectedRead = await _fetchFromConnectedRelays(
+      final connectedRead = await _readCurrentKind0(
         pubkey,
-        requireRawKind0: true,
+        includeDefaultRelay: includeDefaultRelay,
       );
       connectedReadCompleted = true;
       connectedReadConclusive = connectedRead.conclusive;
       connectedReadFoundProfile = connectedRead.profile != null;
 
-      // queryEventsDetailed retains partial events when it times out. They are
-      // useful for display, but are not safe to seed a whole-event replacement.
-      if (!connectedRead.conclusive) {
-        return (profile: null, conclusive: false);
-      }
+      if (!connectedRead.conclusive) return connectedRead;
 
       var newestProfile = _newerVersion(
         connectedRead.profile,
@@ -1782,12 +1839,11 @@ class ProfileRepository implements ProfileReader {
       if (indexerCompleted) {
         newestProfile = _newerVersion(newestProfile, indexerProfile);
       }
-      return (profile: newestProfile, conclusive: true);
+      return _ProfileRead(newestProfile, conclusive: true);
     }
 
     final completer = Completer<_ProfileRead>();
     UserProfile? newestProfile;
-    var connectedConclusive = false;
     var remaining = 2;
 
     Future<void> handleSource(Future<UserProfile?> source) async {
@@ -1800,7 +1856,7 @@ class ProfileRepository implements ProfileReader {
           if (isNewer) {
             newestProfile = profile;
             if (!completer.isCompleted) {
-              completer.complete((profile: profile, conclusive: true));
+              completer.complete(_ProfileRead(profile, conclusive: true));
             } else {
               await _cacheProfileIfNewer(profile);
             }
@@ -1828,74 +1884,78 @@ class ProfileRepository implements ProfileReader {
       } finally {
         remaining--;
         if (remaining == 0 && !completer.isCompleted) {
-          completer.complete((profile: null, conclusive: connectedConclusive));
+          completer.complete(const _ProfileRead(null, conclusive: false));
         }
       }
     }
 
     unawaited(
-      handleSource(
-        _fetchFromConnectedRelays(
-          pubkey,
-          requireRawKind0: requireRawKind0,
-          useCache: useCache,
-        ).then((read) {
-          connectedConclusive = read.conclusive;
-          return read.profile;
-        }),
-      ),
+      handleSource(_fetchFromConnectedRelays(pubkey, useCache: useCache)),
     );
     unawaited(handleSource(_fetchFromIndexerRelays(pubkey)));
 
     return completer.future;
   }
 
-  Future<_ProfileRead> _fetchFromConnectedRelays(
+  /// The current Kind 0 on the user's relays, for a read that can seed a
+  /// republish. A publish replaces the profile on every relay it reaches, so
+  /// one that did not answer leaves this unfinished: it may hold the only copy
+  /// of a newer version (#11317).
+  Future<_ProfileRead> _readCurrentKind0(
     String pubkey, {
-    required bool requireRawKind0,
-    bool useCache = true,
+    required bool includeDefaultRelay,
   }) async {
     try {
-      final UserProfile? profile;
-      var conclusive = false;
-      if (requireRawKind0) {
-        // A raw read can seed a republish, so it waits for every connected
-        // relay to settle and reports whether each did: an empty answer from
-        // a relay that stayed silent or refused proves nothing about the copy
-        // a publish would replace. A relay that never took the REQ is not
-        // counted, so the read can look conclusive without it (#11317).
-        final read = await _nostrClient.queryEventsDetailed(
-          [
-            // The client applies limits across merged relay results before
-            // the repository can compare same-second event IDs.
-            Filter(kinds: [0], authors: [pubkey]),
-          ],
-          useCache: false,
-          requireAllRelaysSettled: true,
-        );
-        profile = _newestKind0Profile(read.events);
-        conclusive = !read.timedOut && !read.noRelays;
-      } else {
-        final event = useCache
-            ? await _nostrClient.fetchProfile(pubkey)
-            : await _nostrClient.fetchProfile(pubkey, useCache: false);
-        profile = event == null ? null : UserProfile.fromNostrEvent(event);
-      }
-      if (profile != null) {
-        Log.debug(
-          'Fetched profile from connected relay',
-          name: 'ProfileRepository.fetchFreshProfile',
-          category: LogCategory.relay,
-        );
-      }
-      return (profile: profile, conclusive: conclusive);
+      final read = await _nostrClient.readCurrentVersion(
+        kind: EventKind.metadata,
+        pubkey: pubkey,
+        extraRelays: [if (includeDefaultRelay) _nostrClient.defaultRelayUrl],
+      );
+      return switch (read) {
+        CurrentVersionFound(:final event) => _ProfileRead(
+          UserProfile.fromNostrEvent(event),
+          conclusive: true,
+        ),
+        CurrentVersionAbsent() => const _ProfileRead(null, conclusive: true),
+        CurrentVersionFailed() => _ProfileRead(
+          null,
+          conclusive: false,
+          relayGap: read,
+        ),
+      };
+    } on Exception catch (e) {
+      Log.warning(
+        'Reading the current Kind 0 failed: $e',
+        name: 'ProfileRepository.fetchFreshProfile',
+        category: LogCategory.relay,
+      );
+      return const _ProfileRead(null, conclusive: false);
+    }
+  }
+
+  Future<UserProfile?> _fetchFromConnectedRelays(
+    String pubkey, {
+    required bool useCache,
+  }) async {
+    try {
+      final event = useCache
+          ? await _nostrClient.fetchProfile(pubkey)
+          : await _nostrClient.fetchProfile(pubkey, useCache: false);
+      if (event == null) return null;
+      final profile = UserProfile.fromNostrEvent(event);
+      Log.debug(
+        'Fetched profile from connected relay',
+        name: 'ProfileRepository.fetchFreshProfile',
+        category: LogCategory.relay,
+      );
+      return profile;
     } on Exception catch (e) {
       Log.warning(
         'Connected relay fetch failed: $e',
         name: 'ProfileRepository.fetchFreshProfile',
         category: LogCategory.relay,
       );
-      return (profile: null, conclusive: false);
+      return null;
     }
   }
 
@@ -2007,7 +2067,9 @@ class ProfileRepository implements ProfileReader {
   ///
   /// Throws [ProfileSaveCancelledException] if [shouldPublish] returns false
   /// after the preparatory reads, before sending the event.
-  /// Throws [NoRelaysConnectedException] when no relays are connected.
+  /// Throws [ProfileRelaysUnansweredException] before publishing when some of
+  /// the relays it has to read did not answer, and [NoRelaysConnectedException]
+  /// when none did or none is connected for the publish.
   /// Throws [ProfilePublishFailedException] when relays were reached but none
   /// confirmed the event (rejection, timeout, or a send failure such as the
   /// signer returning null). Throws [ProfilePublishSeedUnavailableException]
@@ -2015,7 +2077,8 @@ class ProfileRepository implements ProfileReader {
   /// A Kind 0 replaces the previous one whole, so publishing from a local
   /// copy that cannot carry its tags would erase them. The save is deferred
   /// for the caller or the durable pending-save retry to try again. A save
-  /// still waiting for an earlier one after a minute is deferred the same way.
+  /// still waiting for an earlier one after [_maxSaveQueueWait] is deferred the
+  /// same way.
   Future<UserProfile> saveProfileEvent({
     required String displayName,
     String? about,
@@ -2081,6 +2144,25 @@ class ProfileRepository implements ProfileReader {
     }
   }
 
+  /// The `created_at` of a save built from [seed], or null when this device's
+  /// clock is already past it.
+  ///
+  /// Relays keep the newest Kind 0, and the lowest id on a tie (NIP-01), but
+  /// still accept the one they drop. The save has to be newer than the version
+  /// it was built from, even when this device's clock is behind.
+  int? _createdAtAfter(UserProfile? seed) {
+    if (seed == null) return null;
+    final replacedAt = seed.createdAt.millisecondsSinceEpoch ~/ 1000;
+    return replacedAt >= _nowSeconds() ? replacedAt + 1 : null;
+  }
+
+  /// Whether only the default relay can confirm a save stamped [createdAt].
+  bool _isFarAhead(int? createdAt) =>
+      createdAt != null &&
+      createdAt > _nowSeconds() + _maxUnconfirmedFutureSkew;
+
+  int _nowSeconds() => clock.now().millisecondsSinceEpoch ~/ 1000;
+
   Future<UserProfile> _saveProfileEvent({
     required String displayName,
     String? about,
@@ -2112,12 +2194,21 @@ class ProfileRepository implements ProfileReader {
     // cached profile for the signing key — competes with the relay copy on
     // recency. Settings-only saves also consider a newer local Kind 0 that
     // arrived since the screen opened. A failed relay read defers the save.
-    final seed = await _resolvePublishSeed(
-      currentProfile,
-      useLatestProfileFields: useLatestProfileFields,
-      openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
-      knownProfileCreatedAt: knownProfileCreatedAt,
-    );
+    Future<UserProfile?> resolveSeed({required bool includeDefaultRelay}) =>
+        _resolvePublishSeed(
+          currentProfile,
+          useLatestProfileFields: useLatestProfileFields,
+          openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
+          knownProfileCreatedAt: knownProfileCreatedAt,
+          includeDefaultRelay: includeDefaultRelay,
+        );
+    // A save that needs the default relay replaces the copy there, also when
+    // the user's list lacks it, so the read has to hear it first. Only the
+    // seed's date shows whether the save would be stamped too far ahead.
+    var seed = await resolveSeed(includeDefaultRelay: allowVideoReuse != null);
+    if (allowVideoReuse == null && _isFarAhead(_createdAtAfter(seed))) {
+      seed = await resolveSeed(includeDefaultRelay: true);
+    }
 
     final newContent = Map<String, dynamic>.from(seed?.rawData ?? const {});
 
@@ -2203,23 +2294,13 @@ class ProfileRepository implements ProfileReader {
     // untouched. Adding new editable fields here MUST keep that invariant.
 
     final rawTags = seed?.rawTags ?? const <List<String>>[];
-    // Relays keep the newest Kind 0, and the lowest id on a tie (NIP-01), but
-    // still accept the one they drop. The save has to be newer than the version
-    // it was built from, even when this device's clock is behind.
-    final now = clock.now().millisecondsSinceEpoch ~/ 1000;
-    final replacedAt = seed == null
-        ? null
-        : seed.createdAt.millisecondsSinceEpoch ~/ 1000;
-    final createdAt = replacedAt != null && replacedAt >= now
-        ? replacedAt + 1
-        : null;
+    final createdAt = _createdAtAfter(seed);
     // Remix consent readers trust the default relay's kind 0 on its own, so
     // a save that sets the block only counts once the default relay has it.
     // Nor can this device tell whether that relay refuses a stamp far ahead of
     // the local clock: that depends on the relay's own clock.
     final requireDefaultRelay =
-        allowVideoReuse != null ||
-        (createdAt != null && createdAt > now + _maxUnconfirmedFutureSkew);
+        allowVideoReuse != null || _isFarAhead(createdAt);
     if (shouldPublish?.call() == false) {
       throw const ProfileSaveCancelledException();
     }
@@ -2362,7 +2443,8 @@ class ProfileRepository implements ProfileReader {
   /// [PendingSaveDriveOutcome.confirmed]. Slot bookkeeping on failure (retry
   /// count, mark-failed) is the caller's (retry service's) job — this method
   /// reports the typed outcome, writes the newest profile timestamps it saw
-  /// into the queued payload, and never increments retries.
+  /// and the relays that did not answer into the queued payload, and never
+  /// increments retries.
   ///
   /// Every slot mutation here (claim-confirmed, payload, clear) is guarded by
   /// the generation captured at read time, so a newer save that replaces the
@@ -2410,8 +2492,8 @@ class ProfileRepository implements ProfileReader {
       }
     }
 
-    final currentProfile = await getCachedProfile(pubkey: pubkey);
     try {
+      final currentProfile = await getCachedProfile(pubkey: pubkey);
       // saveProfileEvent only returns on a relay-confirmed OK true, and its
       // post-publish cache write is non-fatal, so reaching here means the
       // kind-0 landed. Clearing the slot is generation-guarded: if a newer
@@ -2436,15 +2518,26 @@ class ProfileRepository implements ProfileReader {
       );
       await dao.clear(pubkey, generation: generation);
       return PendingSaveDriveOutcome.confirmed;
+    } on ProfileRelaysUnansweredException catch (e) {
+      await _keepDriveEvidence(
+        dao,
+        payload,
+        generation,
+        unansweredRelays: e.relays,
+      );
+      return PendingSaveDriveOutcome.retryableFailure;
     } on NoRelaysConnectedException {
-      await _keepProfileEvidence(dao, payload, generation);
+      await _keepDriveEvidence(dao, payload, generation);
       return PendingSaveDriveOutcome.retryableFailure;
     } on ProfilePublishSeedUnavailableException {
-      await _keepProfileEvidence(dao, payload, generation);
+      await _keepDriveEvidence(dao, payload, generation);
       return PendingSaveDriveOutcome.retryableFailure;
     } on ProfilePublishFailedException {
-      await _keepProfileEvidence(dao, payload, generation);
+      await _keepDriveEvidence(dao, payload, generation);
       return PendingSaveDriveOutcome.retryableFailure;
+    } on Object {
+      await _keepDriveEvidence(dao, payload, generation);
+      rethrow;
     }
   }
 
@@ -2453,11 +2546,15 @@ class ProfileRepository implements ProfileReader {
   /// it must not undo. That is a raw Kind 0 a publish-seed read returned, or
   /// for a settings-only save also one the REST API reported, and the newest
   /// raw Kind 0 with tags.
-  Future<void> _keepProfileEvidence(
+  ///
+  /// [unansweredRelays] replaces what an earlier drive wrote, so a save that
+  /// now fails for another reason stops naming a relay.
+  Future<void> _keepDriveEvidence(
     PendingProfileSavesDao dao,
     PendingProfileSave payload,
-    String generation,
-  ) async {
+    String generation, {
+    UnansweredProfileRelays? unansweredRelays,
+  }) async {
     final known = _latest([
       payload.knownProfileCreatedAt,
       _newestSeenCreatedAt(
@@ -2470,15 +2567,17 @@ class ProfileRepository implements ProfileReader {
       _newestTaggedProfileCreatedAt[payload.pubkey],
     ]);
     if (known == payload.knownProfileCreatedAt &&
-        tagged == payload.openingTaggedProfileCreatedAt) {
+        tagged == payload.openingTaggedProfileCreatedAt &&
+        unansweredRelays == payload.unansweredRelays) {
       return;
     }
     await dao.updatePayload(
       payload.pubkey,
       payload
-          .withProfileEvidence(
+          .withDriveEvidence(
             openingTaggedProfileCreatedAt: tagged,
             knownProfileCreatedAt: known,
+            unansweredRelays: unansweredRelays,
           )
           .encode(),
       generation: generation,
@@ -2489,12 +2588,15 @@ class ProfileRepository implements ProfileReader {
   /// [_findPublishSeed].
   ///
   /// Throws [ProfilePublishSeedUnavailableException] before anything is
-  /// published when no copy can safely seed the save.
+  /// published when no copy can safely seed the save, naming the relays that
+  /// did not answer in a [ProfileRelaysUnansweredException]. Throws
+  /// [NoRelaysConnectedException] when none of them answered.
   Future<UserProfile?> _resolvePublishSeed(
     UserProfile? currentProfile, {
     required bool useLatestProfileFields,
     required DateTime? openingTaggedProfileCreatedAt,
     required DateTime? knownProfileCreatedAt,
+    required bool includeDefaultRelay,
   }) async {
     // `??` short-circuits, so the signer is consulted only when the caller gave
     // us no profile to take a pubkey from.
@@ -2508,6 +2610,7 @@ class ProfileRepository implements ProfileReader {
       useLatestProfileFields: useLatestProfileFields,
       openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
       knownProfileCreatedAt: knownProfileCreatedAt,
+      includeDefaultRelay: includeDefaultRelay,
     );
     if (deferReason != null) throw _deferSave(pubkey, deferReason);
     return seed;
@@ -2526,11 +2629,15 @@ class ProfileRepository implements ProfileReader {
   ///
   /// Returns the relay copy unless the local seed is strictly newer and
   /// carries the relay copy's tags when it has any. Returns the local seed, or
-  /// null, when every connected relay answered and none holds a Kind 0.
+  /// null, when every relay answered and none holds a Kind 0.
+  ///
+  /// Throws [ProfileRelaysUnansweredException] or [NoRelaysConnectedException]
+  /// when a relay on the user's list, or with [includeDefaultRelay] the default
+  /// relay, did not answer.
   ///
   /// Returns a `deferReason` instead when:
-  /// - the relay read is inconclusive (timeout, refusal, no relay, exception,
-  ///   or [_publishSeedReadTimeout]),
+  /// - the relay read ended early for another reason (an exception, or
+  ///   [_publishSeedReadTimeout]),
   /// - REST returns a newer timestamped profile than the relays serve, or one
   ///   they do not have; for a settings-only save an undated one counts too,
   /// - the relays and a raw local seed are behind a known authoritative
@@ -2554,6 +2661,7 @@ class ProfileRepository implements ProfileReader {
     String pubkey,
     UserProfile? currentProfile, {
     required bool useLatestProfileFields,
+    required bool includeDefaultRelay,
     DateTime? openingTaggedProfileCreatedAt,
     DateTime? knownProfileCreatedAt,
     bool isLoad = false,
@@ -2605,16 +2713,12 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: true,
       rawKind0RetryDelays: retryDelays,
       // An earlier raw read can have recorded a miss before the creator
-      // published their first Kind 0 on another device, and a save that
-      // knows of a profile or its tags cannot take an earlier miss as proof
-      // of none.
-      recheckMissingRawProfile:
-          useLatestProfileFields ||
-          knownCreatedAt != null ||
-          newestTaggedAt() != null,
-      // REST holding an undated profile no connected relay serves also shows
+      // published their first Kind 0 on another device.
+      recheckMissingRawProfile: true,
+      // REST holding an undated profile that no relay serves also shows
       // the relays are behind. Settings-only saves wait for its raw metadata.
       includeRestProjection: useLatestProfileFields,
+      includeDefaultRelay: includeDefaultRelay,
       // A known newer copy can be one only an indexer still serves. So can the
       // raw copy of a cached profile, which a load has no opening tags for.
       indexerWaitFor: _latest([
@@ -2627,8 +2731,11 @@ class ProfileRepository implements ProfileReader {
         ? await reading
         : await reading.timeout(
             _publishSeedReadTimeout,
-            onTimeout: () => (profile: null, conclusive: false),
+            onTimeout: () => const _ProfileRead(null, conclusive: false),
           );
+    if (read.relayGap case final gap?) {
+      if (_relayGapFailure(gap) case final failure?) throw failure;
+    }
     // The relays, or a shared read that began earlier, can miss the last save
     // this repository confirmed. It is the full Kind 0, with the tags and
     // unknown fields that a cached or REST copy cannot carry.
@@ -2637,8 +2744,8 @@ class ProfileRepository implements ProfileReader {
         (fresh != null &&
             _supersedesProfile(legacySeedRead?.indexerProfile, fresh))) {
       return defer(
-        'the current Kind 0 could not be confirmed: a relay or indexer did '
-        'not answer, or the relays are behind an indexer or the REST API',
+        'the current Kind 0 could not be confirmed: the read did not finish, '
+        'or the relays are behind an indexer or the REST API',
       );
     }
     if (fresh != null) _noteNewest(_newestRelayProfileCreatedAt, fresh);
@@ -2813,6 +2920,40 @@ class ProfileRepository implements ProfileReader {
     return _compareProfileVersions(second, first) > 0 ? second : first;
   }
 
+  /// The failure to throw when [gap] left the current profile unknown, or null
+  /// when every relay answered and the read ran out of time after that.
+  ProfileRepositoryException? _relayGapFailure(CurrentVersionFailed gap) {
+    // Not one relay answered, which points at the connection.
+    if (gap.answeredRelays.isEmpty) {
+      return const NoRelaysConnectedException(
+        'No relay answered. Check your connection and try again.',
+      );
+    }
+    final urls = {...gap.unansweredRelays, ...gap.incompleteRelays};
+    if (urls.isEmpty) return null;
+    final defaultRelay = normalizeRelayUrl(_nostrClient.defaultRelayUrl);
+    return ProfileRelaysUnansweredException(
+      UnansweredProfileRelays(
+        urls.map(_withoutSecrets).toSet().toList(),
+        includesDefaultRelay: urls.any(
+          (url) => normalizeRelayUrl(url) == defaultRelay,
+        ),
+      ),
+    );
+  }
+
+  /// [relayUrl] without its login, query and fragment, which can hold a secret.
+  /// A queued save keeps the address on the device, even after a sign-out.
+  static String _withoutSecrets(String relayUrl) {
+    final uri = Uri.parse(relayUrl);
+    return Uri(
+      scheme: uri.scheme,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: uri.path,
+    ).toString();
+  }
+
   /// Logs why a save is deferred and returns the retryable failure to throw.
   ///
   /// [drivePendingSave] maps it to a retryable outcome, so an editor save
@@ -2859,7 +3000,7 @@ class ProfileRepository implements ProfileReader {
       final eventId = await _confirmProfileVersion(
         api,
         pubkey: localSeed.pubkey,
-      ).timeout(_publishSeedReadTimeout);
+      ).timeout(_legacySeedCheckTimeout);
       final pubkey = localSeed.pubkey;
       if (eventId != relayProfile.eventId ||
           isVanished(pubkey) ||
@@ -2871,7 +3012,7 @@ class ProfileRepository implements ProfileReader {
         nostrClient: _nostrClient,
         pubkey: pubkey,
         eventId: relayProfile.eventId,
-        timeout: _publishSeedReadTimeout,
+        timeout: _legacySeedCheckTimeout,
         readDefaultRelay: (url) =>
             readRawProfileFromRelays(pubkey: pubkey, onlyRelayUrl: url),
       )) {

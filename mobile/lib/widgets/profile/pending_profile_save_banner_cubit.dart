@@ -23,12 +23,17 @@ enum PendingProfileSaveBannerStatus {
 class PendingProfileSaveBannerState extends Equatable {
   const PendingProfileSaveBannerState({
     this.status = PendingProfileSaveBannerStatus.hidden,
+    this.unansweredRelays,
   });
 
   final PendingProfileSaveBannerStatus status;
 
+  /// The relays whose silence held the save back on its last try, `null` when
+  /// something else did.
+  final UnansweredProfileRelays? unansweredRelays;
+
   @override
-  List<Object?> get props => [status];
+  List<Object?> get props => [status, unansweredRelays];
 }
 
 class PendingProfileSaveBannerCubit extends Cubit<PendingProfileSaveBannerState>
@@ -61,9 +66,11 @@ class PendingProfileSaveBannerCubit extends Cubit<PendingProfileSaveBannerState>
   /// Sends the failed save again with a fresh retry budget.
   Future<void> retry() async {
     if (state.status != PendingProfileSaveBannerStatus.failed) return;
+    final unansweredRelays = state.unansweredRelays;
     emit(
-      const PendingProfileSaveBannerState(
+      PendingProfileSaveBannerState(
         status: PendingProfileSaveBannerStatus.retrying,
+        unansweredRelays: unansweredRelays,
       ),
     );
     try {
@@ -74,19 +81,34 @@ class PendingProfileSaveBannerCubit extends Cubit<PendingProfileSaveBannerState>
     } on Object catch (e, stackTrace) {
       addError(e, stackTrace);
       emitIfOpen(
-        const PendingProfileSaveBannerState(
+        PendingProfileSaveBannerState(
           status: PendingProfileSaveBannerStatus.failed,
+          unansweredRelays: unansweredRelays,
         ),
       );
     }
   }
 
-  PendingProfileSaveBannerState _stateFor(PendingProfileSaveEntry? entry) =>
-      PendingProfileSaveBannerState(
-        status: entry?.status == PendingProfileSaveStatus.failed
-            ? PendingProfileSaveBannerStatus.failed
-            : PendingProfileSaveBannerStatus.hidden,
-      );
+  PendingProfileSaveBannerState _stateFor(PendingProfileSaveEntry? entry) {
+    if (entry == null || entry.status != PendingProfileSaveStatus.failed) {
+      return const PendingProfileSaveBannerState();
+    }
+    return PendingProfileSaveBannerState(
+      status: PendingProfileSaveBannerStatus.failed,
+      unansweredRelays: _unansweredRelaysOf(entry),
+    );
+  }
+
+  UnansweredProfileRelays? _unansweredRelaysOf(PendingProfileSaveEntry entry) {
+    try {
+      return PendingProfileSave.decode(entry.payloadJson).unansweredRelays;
+    } on Object catch (e, stackTrace) {
+      // A save that cannot be decoded fails every try too, and its failure
+      // still has to be shown.
+      addError(e, stackTrace);
+      return null;
+    }
+  }
 
   @override
   Future<void> close() async {

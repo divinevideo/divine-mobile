@@ -432,6 +432,8 @@
   "profileSaveFailedDetail": "Kami menyimpannya. Cuba semula untuk menghantarnya sekarang.",
   "profileSaveRetryAction": "Cuba Semula",
   "profileSaveRetryingAction": "Sedang mencuba semula",
+  "profileRelaysUnanswered": "{count, plural, other{{relays} tidak menjawab, jadi kami tidak dapat menyemak sama ada terdapat perubahan yang lebih baharu pada profil anda. Cuba lagi, atau buang relay itu.}}",
+  "profileDivineRelayUnanswered": "Relay Divine tidak menjawab, jadi kami tidak dapat menyemak sama ada terdapat perubahan yang lebih baharu pada profil anda. Cuba lagi sebentar lagi.",
   "profileCollaboratorInviteRetryUnavailable": "Cubaan semula jemputan kolaborator tidak tersedia sekarang.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Jemputan kolaborator dihantar.} =1{1 jemputan kolaborator masih perlu dihantar.} other{{count} jemputan kolaborator masih perlu dihantar.}}",
   "@profileCollaboratorInviteRetryResult": {
@@ -6850,7 +6852,7 @@
   "badgeEditorDivineRelayUnanswered": "Relay Divine tidak menjawab, jadi jika anda menerbitkan lencana ini sekarang, lencana yang tidak dapat kami lihat mungkin akan diganti. Tiada apa yang diterbitkan. Cuba lagi sebentar lagi.",
   "badgeEditorRelaysUnreachable": "Tiada satu pun relay anda dapat dihubungi, jadi tiada apa yang diterbitkan. Semak sambungan anda dan cuba lagi.",
   "badgeEditorDefinitionMissing": "Lencana ini sudah tiada pada relay anda, jadi tiada apa yang boleh dikemas kini. Ia mungkin telah dipadam dalam apl lain.",
-  "badgeEditorManageRelays": "Urus relay",
+  "relaysManageAction": "Urus relay",
   "badgeEditorLoadError": "Lencana ini gagal dimuatkan",
   "badgeDetailTitle": "Lencana",
   "badgeDetailMadeBy": "Dicipta oleh",

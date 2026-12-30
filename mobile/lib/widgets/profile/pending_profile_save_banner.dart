@@ -8,7 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/manage_relays_button.dart';
 import 'package:openvine/widgets/profile/pending_profile_save_banner_cubit.dart';
+import 'package:openvine/widgets/profile/profile_relays_unanswered_notice.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Shows the signed-in user that a profile edit could not be published after
@@ -40,13 +42,12 @@ class _PendingProfileSaveBannerView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = context.select(
-      (PendingProfileSaveBannerCubit cubit) => cubit.state.status,
-    );
-    if (status == PendingProfileSaveBannerStatus.hidden) {
+    final state = context.watch<PendingProfileSaveBannerCubit>().state;
+    if (state.status == PendingProfileSaveBannerStatus.hidden) {
       return const SizedBox.shrink();
     }
-    final retrying = status == PendingProfileSaveBannerStatus.retrying;
+    final retrying = state.status == PendingProfileSaveBannerStatus.retrying;
+    final unansweredRelays = state.unansweredRelays;
     final colors = context.vineColors;
     final l10n = context.l10n;
     return Padding(
@@ -97,7 +98,12 @@ class _PendingProfileSaveBannerView extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            l10n.profileSaveFailedDetail,
+                            unansweredRelays == null
+                                ? l10n.profileSaveFailedDetail
+                                : profileRelaysUnansweredText(
+                                    l10n,
+                                    unansweredRelays,
+                                  ),
                             style: VineTheme.bodySmallFont(
                               color: colors.onSurfaceVariant,
                             ),
@@ -110,20 +116,32 @@ class _PendingProfileSaveBannerView extends StatelessWidget {
               ),
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: DivineButton(
-                  label: retrying
-                      ? l10n.profileSaveRetryingAction
-                      : l10n.profileSaveRetryAction,
-                  size: DivineButtonSize.small,
-                  maxLines: 3,
-                  onPressed: retrying
-                      ? null
-                      : () => runDetached(
-                          context.read<PendingProfileSaveBannerCubit>().retry(),
-                          'retry failed profile save',
-                          logName: 'PendingProfileSaveBanner',
-                          category: LogCategory.ui,
-                        ),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: _BannerTokens.buttonSpacing,
+                  runSpacing: _BannerTokens.buttonSpacing,
+                  children: [
+                    if (unansweredRelays != null &&
+                        !unansweredRelays.includesDefaultRelay)
+                      const ManageRelaysButton(),
+                    DivineButton(
+                      label: retrying
+                          ? l10n.profileSaveRetryingAction
+                          : l10n.profileSaveRetryAction,
+                      size: DivineButtonSize.small,
+                      maxLines: 3,
+                      onPressed: retrying
+                          ? null
+                          : () => runDetached(
+                              context
+                                  .read<PendingProfileSaveBannerCubit>()
+                                  .retry(),
+                              'retry failed profile save',
+                              logName: 'PendingProfileSaveBanner',
+                              category: LogCategory.ui,
+                            ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -141,4 +159,5 @@ abstract final class _BannerTokens {
   static const double iconTopPadding = 2;
   static const double contentSpacing = 12;
   static const double textSpacing = 4;
+  static const double buttonSpacing = 8;
 }

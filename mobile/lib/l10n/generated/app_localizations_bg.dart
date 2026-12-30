@@ -862,6 +862,23 @@ class AppLocalizationsBg extends AppLocalizations {
   String get profileSaveRetryingAction => 'Опитване';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays не отговориха, така че не можем да проверим за по-нови промени в профила ти. Опитай пак или премахни тези релета.',
+      one:
+          '$relays не отговори, така че не можем да проверим за по-нови промени в профила ти. Опитай пак или премахни това реле.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Релето на Divine не отговори, така че не можем да проверим за по-нови промени в профила ти. Опитай пак след малко.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Повторното изпращане на покани за сътрудници не е налично в момента.';
 
@@ -15846,7 +15863,7 @@ class AppLocalizationsBg extends AppLocalizations {
       'Този знак вече го няма на релетата ти, така че няма какво да се обнови. Може да е изтрит в друго приложение.';
 
   @override
-  String get badgeEditorManageRelays => 'Управление на релетата';
+  String get relaysManageAction => 'Управление на релетата';
 
   @override
   String get badgeEditorLoadError => 'Този знак не можа да се зареди';

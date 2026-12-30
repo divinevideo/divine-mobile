@@ -17,17 +17,22 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 void main() {
   final pubkey = testPubkeyFromSeed(1);
 
-  PendingProfileSaveEntry entry(PendingProfileSaveStatus status) =>
-      PendingProfileSaveEntry(
-        userPubkey: pubkey,
-        payloadJson: PendingProfileSave(
-          pubkey: pubkey,
-          displayName: 'After',
-        ).encode(),
-        claimConfirmed: true,
-        status: status,
-        queuedAt: DateTime.utc(2026, 12, 19),
-      );
+  const silentRelays = UnansweredProfileRelays(['wss://silent.example']);
+
+  PendingProfileSaveEntry entry(
+    PendingProfileSaveStatus status, {
+    UnansweredProfileRelays? unansweredRelays,
+  }) => PendingProfileSaveEntry(
+    userPubkey: pubkey,
+    payloadJson: PendingProfileSave(
+      pubkey: pubkey,
+      displayName: 'After',
+      unansweredRelays: unansweredRelays,
+    ).encode(),
+    claimConfirmed: true,
+    status: status,
+    queuedAt: DateTime.utc(2026, 12, 19),
+  );
 
   group(PendingProfileSaveBannerCubit, () {
     late _MockProfileRepository repository;
@@ -69,6 +74,43 @@ void main() {
           ),
           PendingProfileSaveBannerState(),
         ],
+      );
+
+      blocTest<PendingProfileSaveBannerCubit, PendingProfileSaveBannerState>(
+        'names the relays that held the failed save back',
+        build: build,
+        act: (_) => slot.add(
+          entry(
+            PendingProfileSaveStatus.failed,
+            unansweredRelays: silentRelays,
+          ),
+        ),
+        expect: () => const [
+          PendingProfileSaveBannerState(
+            status: PendingProfileSaveBannerStatus.failed,
+            unansweredRelays: silentRelays,
+          ),
+        ],
+      );
+
+      blocTest<PendingProfileSaveBannerCubit, PendingProfileSaveBannerState>(
+        'still shows a failed save it cannot decode',
+        build: build,
+        act: (_) => slot.add(
+          PendingProfileSaveEntry(
+            userPubkey: pubkey,
+            payloadJson: '{}',
+            claimConfirmed: true,
+            status: PendingProfileSaveStatus.failed,
+            queuedAt: DateTime.utc(2026, 12, 19),
+          ),
+        ),
+        expect: () => const [
+          PendingProfileSaveBannerState(
+            status: PendingProfileSaveBannerStatus.failed,
+          ),
+        ],
+        errors: () => [isA<TypeError>()],
       );
 
       blocTest<PendingProfileSaveBannerCubit, PendingProfileSaveBannerState>(
@@ -176,14 +218,17 @@ void main() {
         },
         seed: () => const PendingProfileSaveBannerState(
           status: PendingProfileSaveBannerStatus.failed,
+          unansweredRelays: silentRelays,
         ),
         act: (cubit) => cubit.retry(),
         expect: () => const [
           PendingProfileSaveBannerState(
             status: PendingProfileSaveBannerStatus.retrying,
+            unansweredRelays: silentRelays,
           ),
           PendingProfileSaveBannerState(
             status: PendingProfileSaveBannerStatus.failed,
+            unansweredRelays: silentRelays,
           ),
         ],
         errors: () => [isA<StateError>()],

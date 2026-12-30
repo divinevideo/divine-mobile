@@ -842,6 +842,23 @@ class AppLocalizationsSv extends AppLocalizations {
   String get profileSaveRetryingAction => 'Försöker igen';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays svarade inte, så vi kan inte se om det finns nyare ändringar i din profil. Försök igen eller ta bort de relerna.',
+      one:
+          '$relays svarade inte, så vi kan inte se om det finns nyare ändringar i din profil. Försök igen eller ta bort den relen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Divines rel svarade inte, så vi kan inte se om det finns nyare ändringar i din profil. Försök igen om en stund.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Det går inte att skicka samarbetsinbjudan igen just nu.';
 
@@ -15742,7 +15759,7 @@ class AppLocalizationsSv extends AppLocalizations {
       'Den här badgen finns inte längre på dina reler, så det finns inget att uppdatera. Den kan ha tagits bort i en annan app.';
 
   @override
-  String get badgeEditorManageRelays => 'Hantera reler';
+  String get relaysManageAction => 'Hantera reler';
 
   @override
   String get badgeEditorLoadError => 'Den här badgen kunde inte laddas';

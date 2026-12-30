@@ -877,6 +877,25 @@ class AppLocalizationsRo extends AppLocalizations {
   String get profileSaveRetryingAction => 'Se reîncearcă';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays nu au răspuns, așa că nu putem verifica dacă profilul tău are modificări mai noi. Încearcă din nou sau elimină acele relay-uri.',
+      few:
+          '$relays nu au răspuns, așa că nu putem verifica dacă profilul tău are modificări mai noi. Încearcă din nou sau elimină acele relay-uri.',
+      one:
+          '$relays nu a răspuns, așa că nu putem verifica dacă profilul tău are modificări mai noi. Încearcă din nou sau elimină acel relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Relay-ul Divine nu a răspuns, așa că nu putem verifica dacă profilul tău are modificări mai noi. Încearcă din nou în scurt timp.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Reîncercarea invitației de colaborator nu e disponibilă acum.';
 
@@ -16013,7 +16032,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'Insigna asta nu mai este pe relay-urile tale, așa că nu e nimic de actualizat. Poate a fost ștearsă în altă aplicație.';
 
   @override
-  String get badgeEditorManageRelays => 'Gestionează relay-urile';
+  String get relaysManageAction => 'Gestionează relay-urile';
 
   @override
   String get badgeEditorLoadError => 'Această insignă nu a putut fi încărcată';

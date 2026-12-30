@@ -241,6 +241,146 @@ void main() {
       );
     });
 
+    testWidgets('a load names the relay that did not answer and can be '
+        'retried', (tester) async {
+      final repository = _MockProfileRepository();
+      when(
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer(
+        (_) async => throw const ProfileRelaysUnansweredException(
+          UnansweredProfileRelays(['wss://silent.example']),
+        ),
+      );
+      final notice = find.text(
+        l10n.profileRelaysUnanswered(1, 'silent.example'),
+      );
+
+      await _mount(tester, repository: repository, auth: _auth());
+
+      expect(notice, findsOneWidget);
+      expect(find.text(l10n.relaysManageAction), findsOneWidget);
+      expect(find.text(l10n.commonSomethingWentWrong), findsNothing);
+      expect(
+        tester.takeAnnouncements().map((a) => a.message),
+        [l10n.profileRelaysUnanswered(1, 'silent.example')],
+      );
+
+      _stubRead(repository, _profile(links: _links));
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pump();
+      await tester.pump();
+
+      expect(notice, findsNothing);
+      expect(
+        tester.widget<Switch>(find.byType(Switch).first).onChanged,
+        isNotNull,
+      );
+    });
+
+    testWidgets('a save names the relay that did not answer above Save, and '
+        'keeps the draft', (tester) async {
+      final repository = _MockProfileRepository();
+      _stubRead(repository, _profile(links: _links));
+      when(
+        () => repository.saveProfileEvent(
+          displayName: any(named: 'displayName'),
+          about: any(named: 'about'),
+          website: any(named: 'website'),
+          picture: any(named: 'picture'),
+          banner: any(named: 'banner'),
+          monetizationLinks: any(named: 'monetizationLinks'),
+          currentProfile: any(named: 'currentProfile'),
+          useLatestProfileFields: any(named: 'useLatestProfileFields'),
+          replacedMonetizationProviders: any(
+            named: 'replacedMonetizationProviders',
+          ),
+        ),
+      ).thenAnswer(
+        (_) async => throw const ProfileRelaysUnansweredException(
+          UnansweredProfileRelays(['wss://silent.example']),
+        ),
+      );
+      final notice = find.text(
+        l10n.profileRelaysUnanswered(1, 'silent.example'),
+      );
+      await _mount(tester, repository: repository, auth: _auth());
+      await tester.enterText(find.byType(TextFormField).first, r'$draft');
+
+      await tester.tap(find.byType(DivineButton).last);
+      await tester.pumpAndSettle();
+
+      expect(notice, findsOneWidget);
+      expect(find.text(l10n.relaysManageAction), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        tester.takeAnnouncements().map((a) => a.message),
+        [l10n.profileRelaysUnanswered(1, 'silent.example')],
+      );
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).first)
+            .controller!
+            .text,
+        r'$draft',
+      );
+      expect(
+        tester.widget<DivineButton>(find.byType(DivineButton).last).onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('a failed save leaves the form and Save on a small screen with '
+        'the largest text', (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 568)
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final repository = _MockProfileRepository();
+      _stubRead(repository, _profile(links: _links));
+      when(
+        () => repository.saveProfileEvent(
+          displayName: any(named: 'displayName'),
+          about: any(named: 'about'),
+          website: any(named: 'website'),
+          picture: any(named: 'picture'),
+          banner: any(named: 'banner'),
+          monetizationLinks: any(named: 'monetizationLinks'),
+          currentProfile: any(named: 'currentProfile'),
+          useLatestProfileFields: any(named: 'useLatestProfileFields'),
+          replacedMonetizationProviders: any(
+            named: 'replacedMonetizationProviders',
+          ),
+        ),
+      ).thenAnswer(
+        (_) async => throw const ProfileRelaysUnansweredException(
+          UnansweredProfileRelays([
+            'wss://first-relay.silent.example',
+            'wss://second-relay.silent.example',
+            'wss://third-relay.silent.example',
+          ]),
+        ),
+      );
+      await _mount(tester, repository: repository, auth: _auth());
+
+      await tester.tap(find.byType(DivineButton).last);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DivineButton).last.hitTestable(), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(ListView)).height,
+        greaterThan(100),
+      );
+      await tester.ensureVisible(find.text(l10n.relaysManageAction));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n.relaysManageAction).hitTestable(),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('background profile updates preserve unsaved drafts', (
       tester,
     ) async {

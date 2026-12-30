@@ -868,6 +868,27 @@ class AppLocalizationsPl extends AppLocalizations {
   String get profileSaveRetryingAction => 'Ponawianie';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Brak odpowiedzi od $relays, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj ponownie albo usuń te przekaźniki.',
+      many:
+          'Brak odpowiedzi od $relays, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj ponownie albo usuń te przekaźniki.',
+      few:
+          'Brak odpowiedzi od $relays, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj ponownie albo usuń te przekaźniki.',
+      one:
+          'Brak odpowiedzi od $relays, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj ponownie albo usuń ten przekaźnik.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Przekaźnik Divine nie odpowiedział, więc nie możemy sprawdzić, czy w twoim profilu są nowsze zmiany. Spróbuj za chwilę.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Ponawianie zaproszenia dla współtwórcy jest teraz niedostępne.';
 
@@ -16006,7 +16027,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Tej odznaki nie ma już na twoich przekaźnikach, więc nie ma czego aktualizować. Mogła zostać usunięta w innej aplikacji.';
 
   @override
-  String get badgeEditorManageRelays => 'Zarządzaj przekaźnikami';
+  String get relaysManageAction => 'Zarządzaj przekaźnikami';
 
   @override
   String get badgeEditorLoadError => 'Nie udało się wczytać tej odznaki';

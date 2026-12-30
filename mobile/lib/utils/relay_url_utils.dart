@@ -88,6 +88,13 @@ bool relayUrlsEquivalent(String a, String b) {
       normalizedA == normalizedB;
 }
 
+/// A relay's address without its scheme, which says nothing to a reader, and
+/// without a login or query, which can carry a secret.
+String relayDisplayName(String url) {
+  final uri = Uri.parse(url);
+  return '${uri.host}${uri.hasPort ? ':${uri.port}' : ''}${uri.path}';
+}
+
 /// Convert a relay WebSocket URL to an HTTP(S) base URL.
 ///
 /// Examples:

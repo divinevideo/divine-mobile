@@ -32,6 +32,10 @@ class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 const _pubkey =
     'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
 
+const _defaultRelay = 'wss://relay.divine.test';
+
+const _silentRelays = UnansweredProfileRelays(['wss://silent.example']);
+
 UserProfile _profile({
   bool? allowVideoReuse,
   String pubkey = _pubkey,
@@ -73,11 +77,15 @@ void main() {
     /// Answers the load's read and each save's seed read from [answer].
     void stubReadResult(Future<FreshProfileRead> Function() answer) {
       when(
-        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+        () => repository.readProfileForSettingsSave(
+          pubkey: _pubkey,
+          includeDefaultRelay: true,
+        ),
       ).thenAnswer((_) => answer());
       when(
         () => repository.readProfileForSettingsSave(
           pubkey: _pubkey,
+          includeDefaultRelay: true,
           retryDelays: const [Duration(milliseconds: 250)],
         ),
       ).thenAnswer((_) => answer());
@@ -135,7 +143,10 @@ void main() {
           ),
         ],
         verify: (_) => verify(
-          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+          () => repository.readProfileForSettingsSave(
+            pubkey: _pubkey,
+            includeDefaultRelay: true,
+          ),
         ).called(1),
       );
 
@@ -249,6 +260,34 @@ void main() {
             loadStatus: RemixSettingsLoadStatus.ready,
             allowVideoReuse: false,
           ),
+        ],
+      );
+
+      blocTest<RemixSettingsCubit, RemixSettingsState>(
+        'names the relays that did not answer, and clears them on a retry',
+        setUp: () {
+          var reads = 0;
+          stubReadResult(() async {
+            if (++reads == 1) {
+              throw const ProfileRelaysUnansweredException(_silentRelays);
+            }
+            return (profile: _profile(), conclusive: true);
+          });
+        },
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.load();
+        },
+        errors: () => [isA<ProfileRelaysUnansweredException>()],
+        expect: () => const [
+          RemixSettingsState(loadStatus: RemixSettingsLoadStatus.loading),
+          RemixSettingsState(
+            loadStatus: RemixSettingsLoadStatus.failure,
+            unansweredRelays: _silentRelays,
+          ),
+          RemixSettingsState(loadStatus: RemixSettingsLoadStatus.loading),
+          RemixSettingsState(loadStatus: RemixSettingsLoadStatus.ready),
         ],
       );
 
@@ -437,6 +476,7 @@ void main() {
           verify(
             () => repository.readProfileForSettingsSave(
               pubkey: _pubkey,
+              includeDefaultRelay: true,
               retryDelays: const [Duration(milliseconds: 250)],
             ),
           ).called(2);
@@ -537,10 +577,95 @@ void main() {
       );
 
       blocTest<RemixSettingsCubit, RemixSettingsState>(
+        'reports a failed read when the save is held back without a relay to '
+        'name',
+        setUp: () => stubSave(
+          (_) async =>
+              throw const ProfilePublishSeedUnavailableException('deferred'),
+        ),
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.setAllowVideoReuse(false);
+        },
+        skip: 3,
+        errors: () => [isA<ProfilePublishSeedUnavailableException>()],
+        expect: () => const [
+          RemixSettingsState(
+            loadStatus: RemixSettingsLoadStatus.ready,
+            saveStatus: RemixSettingsSaveStatus.failedRead,
+          ),
+        ],
+      );
+
+      blocTest<RemixSettingsCubit, RemixSettingsState>(
         'names the network when no relays are connected',
         setUp: () => stubSave(
           (_) async => throw const NoRelaysConnectedException('offline'),
         ),
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.setAllowVideoReuse(false);
+        },
+        skip: 3,
+        errors: () => [isA<NoRelaysConnectedException>()],
+        expect: () => const [
+          RemixSettingsState(
+            loadStatus: RemixSettingsLoadStatus.ready,
+            saveStatus: RemixSettingsSaveStatus.failedNoRelays,
+          ),
+        ],
+      );
+
+      blocTest<RemixSettingsCubit, RemixSettingsState>(
+        'names the relays that kept the save from reading the profile, and '
+        'clears them on the next try',
+        setUp: () {
+          var reads = 0;
+          stubReadResult(() async {
+            if (++reads == 2) {
+              throw const ProfileRelaysUnansweredException(_silentRelays);
+            }
+            return (profile: _profile(), conclusive: true);
+          });
+          stubSave((allow) async => _profile(allowVideoReuse: allow));
+        },
+        build: buildCubit,
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.setAllowVideoReuse(false);
+          await cubit.setAllowVideoReuse(false);
+        },
+        skip: 3,
+        errors: () => [isA<ProfileRelaysUnansweredException>()],
+        expect: () => const [
+          RemixSettingsState(
+            loadStatus: RemixSettingsLoadStatus.ready,
+            saveStatus: RemixSettingsSaveStatus.failedRelaysUnanswered,
+            unansweredRelays: _silentRelays,
+          ),
+          RemixSettingsState(
+            loadStatus: RemixSettingsLoadStatus.ready,
+            allowVideoReuse: false,
+            saveStatus: RemixSettingsSaveStatus.saving,
+          ),
+          RemixSettingsState(
+            loadStatus: RemixSettingsLoadStatus.ready,
+            allowVideoReuse: false,
+          ),
+        ],
+      );
+
+      blocTest<RemixSettingsCubit, RemixSettingsState>(
+        'names the network when no relay answers the read before the save',
+        setUp: () {
+          var reads = 0;
+          stubReadResult(() async {
+            if (++reads == 2) throw const NoRelaysConnectedException('offline');
+            return (profile: _profile(), conclusive: true);
+          });
+        },
         build: buildCubit,
         act: (cubit) async {
           await cubit.load();
@@ -600,6 +725,18 @@ void main() {
         onProfileSaved: savedProfiles.add,
       );
 
+      /// Answers every read of the current kind 0 from the relays on the
+      /// account's list and the default relay, which a remix save must reach.
+      void stubKind0(Future<CurrentVersionRead> Function() answer) {
+        when(
+          () => client.readCurrentVersion(
+            kind: 0,
+            pubkey: _pubkey,
+            extraRelays: const [_defaultRelay],
+          ),
+        ).thenAnswer((_) => answer());
+      }
+
       /// Answers a save that must reach the default relay with [result].
       void stubDefaultRelayPublish(PublishResult Function(Event) result) {
         when(
@@ -633,16 +770,9 @@ void main() {
           httpClient: _MockHttpClient(),
         );
         when(() => client.publicKey).thenReturn(_pubkey);
+        when(() => client.defaultRelayUrl).thenReturn(_defaultRelay);
         // Every relay answers, and none holds a kind 0 for the account.
-        when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-          ),
-        ).thenAnswer(
-          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
-        );
+        stubKind0(() async => const CurrentVersionAbsent());
         when(
           () => client.queryEvents(
             any(),
@@ -671,33 +801,38 @@ void main() {
       tearDown(() => db.close());
 
       test(
-        'classifies an inconclusive publish-seed read as a read failure',
+        'names a relay that goes silent once the repository reads again',
         () async {
+          final event = Event(
+            _pubkey,
+            0,
+            const [],
+            '{"display_name":"Creator"}',
+          );
           var reads = 0;
-          when(
-            () => client.queryEventsDetailed(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-            ),
-          ).thenAnswer((_) async {
-            reads++;
-            return (
-              events: [
-                Event(_pubkey, 0, const [], '{"display_name":"Creator"}'),
-              ],
-              timedOut: reads >= 3,
-              noRelays: false,
-            );
-          });
+          stubKind0(
+            () async => ++reads >= 3
+                ? CurrentVersionFailed(
+                    noRelay: false,
+                    answeredRelays: const [_defaultRelay],
+                    unansweredRelays: _silentRelays.urls,
+                  )
+                : CurrentVersionFound(event),
+          );
           final cubit = buildPublishingCubit();
           addTearDown(cubit.close);
           await cubit.load();
 
           await cubit.setAllowVideoReuse(false);
 
-          expect(cubit.state.saveStatus, RemixSettingsSaveStatus.failedRead);
-          expect(cubit.state.allowVideoReuse, isTrue);
+          expect(
+            cubit.state,
+            const RemixSettingsState(
+              loadStatus: RemixSettingsLoadStatus.ready,
+              saveStatus: RemixSettingsSaveStatus.failedRelaysUnanswered,
+              unansweredRelays: _silentRelays,
+            ),
+          );
           expect(savedProfiles, isEmpty);
           verifyNever(
             () => client.sendProfileAwaitOk(
@@ -726,18 +861,8 @@ void main() {
           createdAt: 1790000001,
         );
         var reads = 0;
-        when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
-        ).thenAnswer(
-          (_) async => (
-            events: [if (++reads <= 2) earlier else later],
-            timedOut: false,
-            noRelays: false,
-          ),
+        stubKind0(
+          () async => CurrentVersionFound(++reads <= 2 ? earlier : later),
         );
         stubDefaultRelayPublish((event) => PublishSuccess(event: event));
         final cubit = buildPublishingCubit();
@@ -754,22 +879,15 @@ void main() {
 
       test('does not publish after close during the repository read', () async {
         final event = Event(_pubkey, 0, const [], '{"display_name":"Creator"}');
-        final read = (events: [event], timedOut: false, noRelays: false);
         final started = Completer<void>();
         final finish = Completer<void>();
         var reads = 0;
-        when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
-        ).thenAnswer((_) async {
+        stubKind0(() async {
           if (++reads == 3) {
             started.complete();
             await finish.future;
           }
-          return read;
+          return CurrentVersionFound(event);
         });
         final cubit = buildPublishingCubit();
         addTearDown(cubit.close);
@@ -808,18 +926,8 @@ void main() {
           createdAt: 1790000001,
         );
         var reads = 0;
-        when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
-        ).thenAnswer(
-          (_) async => (
-            events: [if (++reads <= 2) earlier else later],
-            timedOut: false,
-            noRelays: false,
-          ),
+        stubKind0(
+          () async => CurrentVersionFound(++reads <= 2 ? earlier : later),
         );
         stubDefaultRelayPublish((event) => PublishSuccess(event: event));
         final cubit = buildPublishingCubit();
@@ -848,16 +956,7 @@ void main() {
           '{"display_name":"Creator","about":"New bio"}',
           createdAt: 1700000000,
         );
-        when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
-        ).thenAnswer(
-          (_) async =>
-              (events: [firstProfile], timedOut: false, noRelays: false),
-        );
+        stubKind0(() async => CurrentVersionFound(firstProfile));
 
         await cubit.setAllowVideoReuse(false);
 
@@ -959,18 +1058,8 @@ void main() {
           await db.userProfilesDao.upsertProfile(
             UserProfile.fromNostrEvent(newer),
           );
-          when(
-            () => client.queryEventsDetailed(
-              any(),
-              useCache: false,
-              requireAllRelaysSettled: true,
-            ),
-          ).thenAnswer(
-            (_) async => (
-              events: [kind0('Older', 1790000000)],
-              timedOut: false,
-              noRelays: false,
-            ),
+          stubKind0(
+            () async => CurrentVersionFound(kind0('Older', 1790000000)),
           );
           when(
             () => client.queryEvents(
@@ -979,7 +1068,7 @@ void main() {
               useCache: any(named: 'useCache'),
             ),
           ).thenAnswer((_) async {
-            // The connected relays have long answered by now.
+            // The account's own relays have long answered by now.
             await pumpEventQueue();
             return [newer];
           });
@@ -998,7 +1087,7 @@ void main() {
       );
 
       test(
-        'fails to load while REST has a profile no connected relay serves',
+        'fails to load while REST has a profile no relay on the list serves',
         () async {
           // A save would wait for the relays to serve this profile, so the
           // screen must not offer a switch that cannot be saved.

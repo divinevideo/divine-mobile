@@ -763,6 +763,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileSaveRetryingAction => '再試行中';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays から応答がなかったため、プロフィールに新しい変更がないか確認できません。もう一度試すか、応答しないリレーを削除してください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'Divine のリレーから応答がなかったため、プロフィールに新しい変更がないか確認できません。少ししてからもう一度お試しください。';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable => '今はコラボ招待の再送信ができないよ。';
 
   @override
@@ -15026,7 +15041,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'このバッジはもうリレーにないため、更新できません。他のアプリで削除された可能性があります。';
 
   @override
-  String get badgeEditorManageRelays => 'リレーを管理';
+  String get relaysManageAction => 'リレーを管理';
 
   @override
   String get badgeEditorLoadError => 'このバッジを読み込めませんでした';

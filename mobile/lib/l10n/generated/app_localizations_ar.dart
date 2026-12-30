@@ -843,6 +843,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profileSaveRetryingAction => 'جارٍ إعادة المحاولة';
 
   @override
+  String profileRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'لم يستجب $relays، لذا لا يمكننا التحقق من وجود تغييرات أحدث في ملفك الشخصي. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      many:
+          'لم يستجب $relays، لذا لا يمكننا التحقق من وجود تغييرات أحدث في ملفك الشخصي. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      few:
+          'لم يستجب $relays، لذا لا يمكننا التحقق من وجود تغييرات أحدث في ملفك الشخصي. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      two:
+          'لم يستجب $relays، لذا لا يمكننا التحقق من وجود تغييرات أحدث في ملفك الشخصي. يمكن إعادة المحاولة أو إزالة هذين المحولين.',
+      one:
+          'لم يستجب $relays، لذا لا يمكننا التحقق من وجود تغييرات أحدث في ملفك الشخصي. يمكن إعادة المحاولة أو إزالة ذلك المحول.',
+      zero:
+          'لم يستجب $relays، لذا لا يمكننا التحقق من وجود تغييرات أحدث في ملفك الشخصي. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get profileDivineRelayUnanswered =>
+      'لم يستجب محول Divine، لذا لا يمكننا التحقق من وجود تغييرات أحدث في ملفك الشخصي. يمكن إعادة المحاولة بعد قليل.';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'إعادة محاولة دعوة التعاون غير متاحة الآن.';
 
@@ -15755,7 +15780,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'لم تعد هذه الشارة موجودة على محولاتك، لذا لا يوجد ما يمكن تحديثه. ربما حُذفت في تطبيق آخر.';
 
   @override
-  String get badgeEditorManageRelays => 'إدارة المحولات';
+  String get relaysManageAction => 'إدارة المحولات';
 
   @override
   String get badgeEditorLoadError => 'تعذّر تحميل هذه الشارة';

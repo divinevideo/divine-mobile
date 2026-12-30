@@ -1,3 +1,5 @@
+import 'package:profile_repository/src/unanswered_profile_relays.dart';
+
 /// Base exception for profile repository operations.
 class ProfileRepositoryException implements Exception {
   /// Creates a profile repository exception with an optional [message].
@@ -32,18 +34,34 @@ class ProfilePublishSeedUnavailableException
   String toString() => 'ProfilePublishSeedUnavailableException: $message';
 }
 
+/// Thrown before publishing when some relays a save needs did not answer, while
+/// others did. One of them may hold a newer profile, so nothing is published.
+class ProfileRelaysUnansweredException
+    extends ProfilePublishSeedUnavailableException {
+  /// Creates an exception for a read that [relays] left unfinished.
+  const ProfileRelaysUnansweredException(this.relays)
+    : super('Not every relay answered. Please try again.');
+
+  /// The relays that did not answer.
+  final UnansweredProfileRelays relays;
+
+  @override
+  String toString() => 'ProfileRelaysUnansweredException: $message';
+}
+
 /// Thrown when a caller cancels a save before publication starts.
 class ProfileSaveCancelledException extends ProfileRepositoryException {
   /// Creates a profile save cancellation exception.
   const ProfileSaveCancelledException();
 }
 
-/// Thrown when profile publish fails because no relays are connected.
+/// Thrown when profile publish fails because no relays are connected, or none
+/// answered when the current profile was read.
 ///
 /// A sibling of [ProfilePublishFailedException] — both extend
 /// [ProfileRepositoryException] directly. This exception signals that the
-/// device has no active Nostr relay connections rather than a relay actively
-/// rejecting the event. The caller can show a connectivity-specific error and
+/// device reaches no Nostr relay rather than a relay actively rejecting the
+/// event. The caller can show a connectivity-specific error and
 /// offer a reconnect/retry action.
 class NoRelaysConnectedException extends ProfileRepositoryException {
   /// Creates a no-relays-connected exception with an optional [message].

@@ -4885,7 +4885,7 @@
   "badgeEditorDivineRelayUnanswered": "El relay de Divine no respondió, así que publicar podría reemplazar una insignia que no podemos ver. No se publicó nada. Probá de nuevo en un momento.",
   "badgeEditorRelaysUnreachable": "No pudimos contactar a ninguno de tus relays, así que no se publicó nada. Revisá tu conexión y probá de nuevo.",
   "badgeEditorDefinitionMissing": "Esta insignia ya no está en tus relays, así que no hay nada que actualizar. Puede que se haya borrado en otra app.",
-  "badgeEditorManageRelays": "Gestionar relays",
+  "relaysManageAction": "Gestionar relays",
   "badgeEditorLoadError": "No se pudo cargar esta insignia",
   "badgeDetailTitle": "Insignia",
   "badgeDetailMadeBy": "Creada por",
@@ -5552,6 +5552,8 @@
   "profileSaveFailedDetail": "Los guardamos. Reintentá para enviarlos ahora.",
   "profileSaveRetryAction": "Reintentar",
   "profileSaveRetryingAction": "Reintentando",
+  "profileRelaysUnanswered": "{count, plural, one{{relays} no respondió, así que no podemos ver si tu perfil tiene cambios más nuevos. Probá de nuevo o quitá ese relay.} many{{relays} no respondieron, así que no podemos ver si tu perfil tiene cambios más nuevos. Probá de nuevo o quitá esos relays.} other{{relays} no respondieron, así que no podemos ver si tu perfil tiene cambios más nuevos. Probá de nuevo o quitá esos relays.}}",
+  "profileDivineRelayUnanswered": "El relay de Divine no respondió, así que no podemos ver si tu perfil tiene cambios más nuevos. Probá de nuevo en un momento.",
   "profileCollaboratorInviteRetryUnavailable": "El reintento de invitaciones de colaborador no está disponible ahora mismo.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Invitaciones de colaborador enviadas.} =1{Falta enviar 1 invitación de colaborador.} other{Faltan enviar {count} invitaciones de colaborador.}}",
   "@profileCollaboratorInviteRetryResult": {

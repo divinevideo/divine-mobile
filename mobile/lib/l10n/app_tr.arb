@@ -4885,7 +4885,7 @@
   "badgeEditorDivineRelayUnanswered": "Divine'ın rölesi yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Birazdan tekrar dene.",
   "badgeEditorRelaysUnreachable": "Rölelerinin hiçbirine ulaşılamadı, bu yüzden hiçbir şey yayınlanmadı. Bağlantını kontrol edip tekrar dene.",
   "badgeEditorDefinitionMissing": "Bu rozet artık rölelerinde yok, bu yüzden güncellenecek bir şey de yok. Başka bir uygulamada silinmiş olabilir.",
-  "badgeEditorManageRelays": "Röleleri yönet",
+  "relaysManageAction": "Röleleri yönet",
   "badgeEditorLoadError": "Bu rozet yüklenemedi",
   "badgeDetailTitle": "Rozet",
   "badgeDetailMadeBy": "Yapan",
@@ -5552,6 +5552,8 @@
   "profileSaveFailedDetail": "Onları sakladık. Şimdi göndermek için tekrar dene.",
   "profileSaveRetryAction": "Tekrar dene",
   "profileSaveRetryingAction": "Tekrar deneniyor",
+  "profileRelaysUnanswered": "{count, plural, one{{relays} yanıt vermedi, bu yüzden profilinde daha yeni değişiklikler olup olmadığını kontrol edemiyoruz. Tekrar dene ya da o röleyi kaldır.} other{{relays} yanıt vermedi, bu yüzden profilinde daha yeni değişiklikler olup olmadığını kontrol edemiyoruz. Tekrar dene ya da o röleleri kaldır.}}",
+  "profileDivineRelayUnanswered": "Divine'ın rölesi yanıt vermedi, bu yüzden profilinde daha yeni değişiklikler olup olmadığını kontrol edemiyoruz. Birazdan tekrar dene.",
   "profileCollaboratorInviteRetryUnavailable": "İş birlikçi davetini tekrar deneme şu anda kullanılamıyor.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{İş birlikçi davetleri gönderildi.} =1{1 iş birlikçi daveti hâlâ gönderilmeyi bekliyor.} other{{count} iş birlikçi daveti hâlâ gönderilmeyi bekliyor.}}",
   "@profileCollaboratorInviteRetryResult": {

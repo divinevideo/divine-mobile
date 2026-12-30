@@ -14,7 +14,13 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:profile_repository/profile_repository.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+import '../support/current_version_answers.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => defaultRelayUrl).thenReturn('wss://divine.example');
+  }
+}
 
 class _MockHttpClient extends Mock implements Client {}
 
@@ -48,13 +54,13 @@ void main() {
     /// so a save composes from an empty seed.
     void stubRelaysHoldNoProfile() {
       when(
-        () => nostrClient.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        () => nostrClient.readCurrentVersion(
+          kind: 0,
+          pubkey: any(named: 'pubkey'),
+          extraRelays: any(named: 'extraRelays'),
         ),
       ).thenAnswer(
-        (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        (_) async => const CurrentVersionAbsent(),
       );
       when(
         () => nostrClient.queryEvents(
@@ -234,13 +240,13 @@ void main() {
             createdAt: 1790000100,
           );
           when(
-            () => nostrClient.queryEventsDetailed(
-              any(),
-              useCache: any(named: 'useCache'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            () => nostrClient.readCurrentVersion(
+              kind: 0,
+              pubkey: any(named: 'pubkey'),
+              extraRelays: any(named: 'extraRelays'),
             ),
           ).thenAnswer(
-            (_) async => (events: [newer], timedOut: false, noRelays: false),
+            (_) async => relaysHold([newer]),
           );
           await repository.enqueuePendingSave(
             const PendingProfileSave(
