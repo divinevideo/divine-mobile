@@ -299,6 +299,7 @@ class _PassiveAuthThumbnailImageState extends State<PassiveAuthThumbnailImage> {
   ProviderSubscription<int>? _contentFilterSubscription;
   ProviderSubscription<int>? _adultMediaAccessSubscription;
   Map<String, String>? _authHeaders;
+  final _failedVariants = <String>{};
   bool _authRetryAttempted = false;
   bool _passiveAuthSuppressed = false;
   Future<void>? _authRetryInFlight;
@@ -479,7 +480,31 @@ class _PassiveAuthThumbnailImageState extends State<PassiveAuthThumbnailImage> {
     );
   }
 
+  // Request a named CDN size only for unsigned Blossom poster URLs. Keep
+  // the original URL for auth, image metadata callbacks and error handling.
+  static final _poster = RegExp(
+    r'^https://media\.divine\.video/[0-9a-f]{64}(?:\.jpe?g|/thumbnail)?$',
+  );
+
+  String _requestUrl(int? width) {
+    if (_authHeaders != null ||
+        width == null ||
+        width <= 0 ||
+        width > 960 ||
+        !_poster.hasMatch(widget.url)) {
+      return widget.url;
+    }
+    final size = switch (width) {
+      <= 320 => 320,
+      <= 480 => 480,
+      _ => 960,
+    };
+    final variant = '${widget.url}?class=grid$size';
+    return _failedVariants.contains(variant) ? widget.url : variant;
+  }
+
   void _resetPassiveAuthState() {
+    _failedVariants.clear();
     _authHeaders = null;
     _authRetryAttempted = false;
     _passiveAuthSuppressed = false;
@@ -531,10 +556,13 @@ class _PassiveAuthThumbnailImageState extends State<PassiveAuthThumbnailImage> {
             }
           }
 
+          final decodeWidth = widget.memCacheWidth ?? cacheWidth;
+          final requestUrl = _requestUrl(decodeWidth);
+          final generation = _imageGeneration;
           final imageProvider = ResizeImage.resizeIfNeeded(
-            widget.memCacheWidth ?? cacheWidth,
+            decodeWidth,
             null,
-            NetworkImage(resolvedUrl, headers: _authHeaders),
+            NetworkImage(requestUrl, headers: _authHeaders),
           );
           final image = Image(
             key: ValueKey('network-image-${widget.url}-$_imageGeneration'),
@@ -557,6 +585,21 @@ class _PassiveAuthThumbnailImageState extends State<PassiveAuthThumbnailImage> {
               );
             },
             errorBuilder: (context, error, stackTrace) {
+              if (requestUrl != resolvedUrl && !_isAuthChallenge(error)) {
+                // A missing variant or a decode failure should not hide a
+                // usable original. Image.errorBuilder runs during build.
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted &&
+                      generation == _imageGeneration &&
+                      !_failedVariants.contains(requestUrl)) {
+                    setState(() => _failedVariants.add(requestUrl));
+                  }
+                });
+                return _TransparentImageBox(
+                  width: widget.width,
+                  height: widget.height,
+                );
+              }
               unawaited(_maybeRetryWithPassiveAuth(error));
               _logNetworkImageError(error, stackTrace);
               final errorWidget = widget.errorWidget;
