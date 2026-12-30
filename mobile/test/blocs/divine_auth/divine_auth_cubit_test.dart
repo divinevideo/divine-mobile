@@ -135,7 +135,6 @@ void main() {
         emailConfirmationRepository: emailConfirmationRepository,
         sharedPreferences: sharedPreferences,
         appVersion: appVersion,
-        validationMessages: AuthValidationMessages.englishDefaults,
         analyticsTracker: analyticsTracker,
       );
     }
@@ -194,7 +193,7 @@ void main() {
         'updates email and clears email and general errors',
         build: buildCubit,
         seed: () => const DivineAuthFormState(
-          emailError: 'old error',
+          emailError: EmailValidationError.invalid,
           generalError: AuthFormError.unknown,
         ),
         act: (cubit) => cubit.updateEmail(testEmail),
@@ -214,7 +213,7 @@ void main() {
         'updates password and clears password and general errors',
         build: buildCubit,
         seed: () => const DivineAuthFormState(
-          passwordError: 'old error',
+          passwordError: PasswordValidationError.tooShort,
           generalError: AuthFormError.unknown,
         ),
         act: (cubit) => cubit.updatePassword(testPassword),
@@ -282,7 +281,7 @@ void main() {
             isA<DivineAuthFormState>().having(
               (s) => s.emailError,
               'emailError',
-              isNotNull,
+              EmailValidationError.missing,
             ),
           ],
         );
@@ -299,7 +298,7 @@ void main() {
             isA<DivineAuthFormState>().having(
               (s) => s.emailError,
               'emailError',
-              isNotNull,
+              EmailValidationError.invalid,
             ),
           ],
         );
@@ -313,7 +312,7 @@ void main() {
             isA<DivineAuthFormState>().having(
               (s) => s.passwordError,
               'passwordError',
-              isNotNull,
+              PasswordValidationError.missing,
             ),
           ],
         );
@@ -328,7 +327,7 @@ void main() {
             isA<DivineAuthFormState>().having(
               (s) => s.passwordError,
               'passwordError',
-              isNotNull,
+              PasswordValidationError.tooShort,
             ),
           ],
         );
@@ -340,10 +339,44 @@ void main() {
           act: (cubit) => cubit.submit(),
           expect: () => [
             isA<DivineAuthFormState>()
-                .having((s) => s.emailError, 'emailError', isNotNull)
-                .having((s) => s.passwordError, 'passwordError', isNotNull),
+                .having(
+                  (s) => s.emailError,
+                  'emailError',
+                  EmailValidationError.missing,
+                )
+                .having(
+                  (s) => s.passwordError,
+                  'passwordError',
+                  PasswordValidationError.missing,
+                ),
           ],
         );
+
+        for (final (confirmPassword, error) in const [
+          ('', ConfirmPasswordValidationError.missing),
+          ('password124', ConfirmPasswordValidationError.mismatch),
+        ]) {
+          blocTest<DivineAuthCubit, DivineAuthState>(
+            'emits ${error.name} for the confirmation "$confirmPassword"',
+            build: buildCubit,
+            seed: () => DivineAuthFormState(
+              email: testEmail,
+              password: testPassword,
+              confirmPassword: confirmPassword,
+              requiresPasswordConfirmation: true,
+            ),
+            act: (cubit) => cubit.submit(),
+            expect: () => [
+              DivineAuthFormState(
+                email: testEmail,
+                password: testPassword,
+                confirmPassword: confirmPassword,
+                requiresPasswordConfirmation: true,
+                confirmPasswordError: error,
+              ),
+            ],
+          );
+        }
 
         blocTest<DivineAuthCubit, DivineAuthState>(
           'does nothing when state is not $DivineAuthFormState',
@@ -2262,7 +2295,7 @@ void main() {
         const state = DivineAuthFormState(
           email: testEmail,
           password: testPassword,
-          emailError: 'Invalid',
+          emailError: EmailValidationError.invalid,
         );
         expect(state.canSubmit, isFalse);
       });
@@ -2271,7 +2304,7 @@ void main() {
         const state = DivineAuthFormState(
           email: testEmail,
           password: testPassword,
-          passwordError: 'Too short',
+          passwordError: PasswordValidationError.tooShort,
         );
         expect(state.canSubmit, isFalse);
       });
@@ -2299,8 +2332,8 @@ void main() {
           email: testEmail,
           password: testPassword,
           isSignIn: true,
-          emailError: 'err',
-          passwordError: 'perr',
+          emailError: EmailValidationError.invalid,
+          passwordError: PasswordValidationError.tooShort,
           generalError: AuthFormError.network,
           obscurePassword: false,
           isSubmitting: true,
@@ -2312,8 +2345,8 @@ void main() {
       test('copyWith clears errors when clear flags are set', () {
         const original = DivineAuthFormState(
           email: testEmail,
-          emailError: 'err',
-          passwordError: 'perr',
+          emailError: EmailValidationError.invalid,
+          passwordError: PasswordValidationError.tooShort,
           generalError: AuthFormError.network,
         );
         final cleared = original.copyWith(
@@ -2331,8 +2364,8 @@ void main() {
           email: testEmail,
           password: testPassword,
           isSignIn: true,
-          emailError: 'e',
-          passwordError: 'p',
+          emailError: EmailValidationError.invalid,
+          passwordError: PasswordValidationError.tooShort,
           generalError: AuthFormError.network,
           signInFailureReason: SignInFailureReason.invalidCredentials,
           obscurePassword: false,

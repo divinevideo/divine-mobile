@@ -9,10 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/change_password/change_password_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/l10n/auth_validation_error_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/account_credentials_providers.dart';
 import 'package:openvine/screens/settings/general_settings_screen.dart';
-import 'package:openvine/utils/validators.dart';
 import 'package:openvine/widgets/account/password_setup_prompt.dart';
 import 'package:openvine/widgets/rounded_content_panel.dart';
 
@@ -171,10 +171,10 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
                                       autofillHints: const [
                                         AutofillHints.newPassword,
                                       ],
-                                      errorText: _passwordErrorText(
-                                        context,
-                                        state.newPasswordError,
-                                      ),
+                                      errorText: context.l10n
+                                          .passwordValidationMessage(
+                                            state.newPasswordError,
+                                          ),
                                       textInputAction: TextInputAction.next,
                                       onChanged: cubit.updateNewPassword,
                                       showPasswordSemanticLabel:
@@ -192,10 +192,10 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
                                       autofillHints: const [
                                         AutofillHints.newPassword,
                                       ],
-                                      errorText: _confirmPasswordErrorText(
-                                        context,
-                                        state.confirmPasswordError,
-                                      ),
+                                      errorText: context.l10n
+                                          .confirmPasswordValidationMessage(
+                                            state.confirmPasswordError,
+                                          ),
                                       textInputAction: TextInputAction.done,
                                       onSubmitted: (_) => cubit.submit(),
                                       onChanged: cubit.updateConfirmPassword,
@@ -232,26 +232,6 @@ class _ChangePasswordViewState extends State<ChangePasswordView> {
       ),
     );
   }
-
-  String? _passwordErrorText(
-    BuildContext context,
-    PasswordValidationError? error,
-  ) => switch (error) {
-    PasswordValidationError.missing => context.l10n.authPasswordRequired,
-    PasswordValidationError.tooShort => context.l10n.authPasswordTooShort,
-    null => null,
-  };
-
-  String? _confirmPasswordErrorText(
-    BuildContext context,
-    ConfirmPasswordValidationError? error,
-  ) => switch (error) {
-    ConfirmPasswordValidationError.missing =>
-      context.l10n.authConfirmPasswordRequired,
-    ConfirmPasswordValidationError.mismatch =>
-      context.l10n.authPasswordsDoNotMatch,
-    null => null,
-  };
 }
 
 /// The refusal copy for [reason].

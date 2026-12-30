@@ -31,7 +31,6 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     required KeycastOAuth oauthClient,
     required AuthService authService,
     required PendingVerificationService pendingVerificationService,
-    required AuthValidationMessages validationMessages,
     required AuthAnalyticsTracker analyticsTracker,
     EmailConfirmationRepository? emailConfirmationRepository,
     SharedPreferences? sharedPreferences,
@@ -42,7 +41,6 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
        _sharedPreferences = sharedPreferences,
        _authService = authService,
        _pendingVerificationService = pendingVerificationService,
-       _validationMessages = validationMessages,
        _requirePasswordConfirmation = requirePasswordConfirmation,
        _appVersion = appVersion,
        _analyticsTracker = analyticsTracker,
@@ -51,7 +49,6 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
   final KeycastOAuth _oauthClient;
   final AuthService _authService;
   final PendingVerificationService _pendingVerificationService;
-  final AuthValidationMessages _validationMessages;
   final EmailConfirmationRepository? _emailConfirmationRepository;
 
   /// Enrolls an instant sign-up in the Classics warmup; null skips it.
@@ -145,20 +142,13 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     if (current.isSubmitting || current.isSkipping) return;
 
     // Validate fields
-    final emailError = Validators.validateEmail(
-      current.email,
-      messages: _validationMessages,
-    );
-    final passwordError = Validators.validatePassword(
-      current.password,
-      messages: _validationMessages,
-    );
+    final emailError = Validators.emailError(current.email);
+    final passwordError = Validators.passwordError(current.password);
     final confirmPasswordError =
         current.requiresPasswordConfirmation && !current.isSignIn
-        ? Validators.validateConfirmPassword(
+        ? Validators.confirmPasswordError(
             current.confirmPassword,
             password: current.password,
-            messages: _validationMessages,
           )
         : null;
 

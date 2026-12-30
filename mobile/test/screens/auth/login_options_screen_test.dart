@@ -265,6 +265,24 @@ void main() {
         expect(_optionsHint(l10n.authSignInOptionsHintCta), findsNothing);
       });
 
+      testWidgets('flags empty fields in the app language', (tester) async {
+        final german = lookupAppLocalizations(const Locale('de'));
+        await tester.pumpWidget(createTestWidget(locale: const Locale('de')));
+        await tester.pumpAndSettle();
+
+        final submit = find.widgetWithText(
+          DivineButton,
+          german.authSignInButton,
+        );
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+
+        expect(find.text(german.authEmailRequired), findsOneWidget);
+        expect(find.text(german.authPasswordRequired), findsOneWidget);
+      });
+
       testWidgets('shows the recovery error in the app language', (
         tester,
       ) async {

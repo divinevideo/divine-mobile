@@ -398,10 +398,7 @@ void main() {
 
         expect(find.text(l10n.authAccountCleanupFailed), findsOneWidget);
         expect(find.text('Private storage detail'), findsNothing);
-        expect(
-          find.text('Failed to create account. Please try again.'),
-          findsNothing,
-        );
+        expect(find.text(l10n.authSignInErrorGeneric), findsNothing);
         expect(tester.widget<TextButton>(skipButton).onPressed, isNotNull);
         expect(find.byType(CreateAccountScreen), findsOneWidget);
       });
@@ -663,6 +660,25 @@ void main() {
           );
         },
       );
+
+      testWidgets('flags empty fields in the app language', (tester) async {
+        final german = lookupAppLocalizations(const Locale('de'));
+        await tester.pumpWidget(createTestWidget(locale: const Locale('de')));
+        await tester.pumpAndSettle();
+
+        final submit = find.widgetWithText(
+          DivineButton,
+          german.authContinueWithEmail,
+        );
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+
+        expect(find.text(german.authEmailRequired), findsOneWidget);
+        expect(find.text(german.authPasswordRequired), findsOneWidget);
+        expect(find.text(german.authConfirmPasswordRequired), findsOneWidget);
+      });
 
       testWidgets('explains a refused password in the app language', (
         tester,
