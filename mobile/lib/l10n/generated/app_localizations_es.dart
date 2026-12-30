@@ -8008,6 +8008,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'Usar la versión fija';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'No se descargó el look';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'No pudimos descargar un look de este video. Intentá de nuevo o seguí sin él.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Seguir sin el look';
+
+  @override
   String get videoMetadataGenerationFailed => 'Generación fallida';
 
   @override
@@ -14520,6 +14530,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'No pudimos descargar la animación de $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'No pudimos descargar un look de este video. La vista previa se reproduce sin él.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Un look de este video ya no está disponible, así que no se va a ver.';
 
   @override
   String get videoEditorStickersStill => 'Fijos';

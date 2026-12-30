@@ -7926,6 +7926,16 @@ class AppLocalizationsMs extends AppLocalizations {
       'Guna versi statik';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Rona tidak dimuat turun';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Kami tidak dapat memuat turun satu rona dalam video ini. Cuba lagi, atau teruskan tanpanya.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Teruskan tanpa rona';
+
+  @override
   String get videoMetadataGenerationFailed => 'Penjanaan gagal';
 
   @override
@@ -14380,6 +14390,14 @@ class AppLocalizationsMs extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Kami tidak dapat memuat turun animasi untuk $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Kami tidak dapat memuat turun satu rona dalam video ini. Pratonton dimainkan tanpanya.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Satu rona dalam video ini tidak lagi tersedia, jadi ia tidak dipaparkan.';
 
   @override
   String get videoEditorStickersStill => 'Statik';

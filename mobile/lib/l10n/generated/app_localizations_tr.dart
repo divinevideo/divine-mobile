@@ -7865,6 +7865,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sabit sürümü kullan';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Görünüm indirilemedi';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Bu videodaki bir görünümü indiremedik. Tekrar dene veya onsuz devam et.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Görünüm olmadan devam et';
+
+  @override
   String get videoMetadataGenerationFailed => 'Oluşturma başarısız';
 
   @override
@@ -14289,6 +14299,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Şunun animasyonunu indiremedik: $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Bu videodaki bir görünümü indiremedik. Önizleme onsuz oynatılıyor.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Bu videodaki bir görünüm artık kullanılamıyor ve gösterilmeyecek.';
 
   @override
   String get videoEditorStickersStill => 'Sabit';

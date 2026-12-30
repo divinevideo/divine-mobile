@@ -7878,6 +7878,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dùng phiên bản tĩnh';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Chưa tải được tông màu';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Không tải được một tông màu trong video này. Hãy thử lại hoặc tiếp tục mà không có tông màu đó.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Tiếp tục không có tông màu';
+
+  @override
   String get videoMetadataGenerationFailed => 'Tạo thất bại';
 
   @override
@@ -14318,6 +14328,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Không tải được ảnh động cho $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Không tải được một tông màu trong video này. Bản xem trước sẽ phát mà không có tông màu đó.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Một tông màu trong video này không còn nữa nên sẽ không hiển thị.';
 
   @override
   String get videoEditorStickersStill => 'Tĩnh';

@@ -7550,6 +7550,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoMetadataAnimatedStickersMissingUseStill => '정지 버전 사용';
 
   @override
+  String get videoMetadataLooksMissingTitle => '룩을 다운로드하지 못했어요';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      '이 동영상의 룩을 다운로드하지 못했어요. 다시 시도하거나 룩 없이 계속하세요.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => '룩 없이 계속';
+
+  @override
   String get videoMetadataGenerationFailed => '생성 실패';
 
   @override
@@ -13761,6 +13771,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return '$names 애니메이션을 다운로드하지 못했어요.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      '이 동영상의 룩을 다운로드하지 못했어요. 미리보기는 룩 없이 재생돼요.';
+
+  @override
+  String get videoEditorLookBlocked => '이 동영상의 룩은 더 이상 사용할 수 없어서 표시되지 않아요.';
 
   @override
   String get videoEditorStickersStill => '정지';

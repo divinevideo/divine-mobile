@@ -4574,6 +4574,8 @@
   "videoEditorFeedPreviewContent": "ከእነዚህ አካባቢዎች በስተጀርባ ይዘትን ከማስቀመጥ ተቆጠብ።",
   "videoEditorStickersDivineOriginals": "Divine ኦሪጅናል",
   "videoEditorAnimatedStickerDownloadFailed": "የ{names} እንቅስቃሴን ማውረድ አልቻልንም።",
+  "videoEditorLookDownloadFailed": "በዚህ ቪዲዮ ውስጥ ያለ ገጽታ ማውረድ አልቻልንም። ቅድመ እይታው ያለ እሱ ይጫወታል።",
+  "videoEditorLookBlocked": "በዚህ ቪዲዮ ውስጥ ያለ አንድ ገጽታ ከእንግዲህ አይገኝም፣ ስለዚህ አይታይም።",
   "videoEditorStickersStill": "የማይንቀሳቀሱ",
   "videoEditorStickersAnimated": "የሚንቀሳቀሱ",
   "videoEditorStickersModeSemanticLabel": "የማይንቀሳቀሱ ወይም የሚንቀሳቀሱ ተለጣፊዎች",
@@ -5187,6 +5189,9 @@
   "videoMetadataAnimatedStickersMissingTitle": "እንቅስቃሴው አልወረደም",
   "videoMetadataAnimatedStickersMissingBody": "የ{names} እንቅስቃሴን ማውረድ አልቻልንም። እንደገና ይሞክሩ፣ ወይም በማይንቀሳቀሰው ስሪት ይቀጥሉ።",
   "videoMetadataAnimatedStickersMissingUseStill": "የማይንቀሳቀሰውን ተጠቀም",
+  "videoMetadataLooksMissingTitle": "ገጽታው አልወረደም",
+  "videoMetadataLooksMissingBody": "በዚህ ቪዲዮ ውስጥ ያለ ገጽታ ማውረድ አልቻልንም። እንደገና ይሞክሩ፣ ወይም ያለ እሱ ይቀጥሉ።",
+  "videoMetadataLooksMissingLeaveOut": "ያለ እሱ ቀጥል",
   "videoMetadataGenerationFailed": "ማመንጨት አልተሳካም",
   "@videoMetadataEditCoverSuccessAnnouncement": {
     "description": "Screen-reader announcement spoken after the user confirms a new cover thumbnail and the screen is about to close. Visual users get the screen pop as feedback; this is the audio equivalent."

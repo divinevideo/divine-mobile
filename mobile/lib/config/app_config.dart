@@ -76,6 +76,29 @@ class AppConfig {
           defaultValue: 'https://static.divine.video/stickers/v1',
         );
 
+  /// The folder the catalog of color looks and their color tables are
+  /// downloaded from, without a slash at the end. Empty on web, which has no
+  /// video editor to draw them.
+  static const String effectCatalogUrl = kIsWeb
+      ? ''
+      : String.fromEnvironment(
+          'EFFECT_CATALOG_URL',
+          defaultValue: 'https://static.divine.video/effects/v1',
+        );
+
+  /// The public keys, in hex, the catalog of color looks may be signed with.
+  /// Without one the app offers its built-in looks and downloads nothing.
+  ///
+  /// A test build trusts the key it is built with. The production keys go
+  /// here once they exist (#12572), so a store build never trusts another one.
+  static const Set<String> effectCatalogKeys = {
+    if (_testEffectCatalogKey != '') _testEffectCatalogKey,
+  };
+
+  static const String _testEffectCatalogKey = String.fromEnvironment(
+    'EFFECT_CATALOG_KEY',
+  );
+
   // App configuration
   static const String appName = 'Divine';
 }

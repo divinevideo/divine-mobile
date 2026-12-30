@@ -13304,6 +13304,24 @@ abstract class AppLocalizations {
   /// **'Use still version'**
   String get videoMetadataAnimatedStickersMissingUseStill;
 
+  /// Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more color looks the user put on it (see videoEditorEffectCategoryLooks) did not download.
+  ///
+  /// In en, this message translates to:
+  /// **'Look didn\'t download'**
+  String get videoMetadataLooksMissingTitle;
+
+  /// Body of the bottom sheet titled videoMetadataLooksMissingTitle. Its buttons are commonRetry and videoMetadataLooksMissingLeaveOut.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t download a look on this video. Try again, or continue without it.'**
+  String get videoMetadataLooksMissingBody;
+
+  /// Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the looks that did not download.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue without it'**
+  String get videoMetadataLooksMissingLeaveOut;
+
   /// Warning shown over the metadata screen preview when rendering (generating) the final video failed and no clip was produced. Sits above a retry icon button.
   ///
   /// In en, this message translates to:
@@ -24614,6 +24632,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We couldn\'t download the animation for {names}.'**
   String videoEditorAnimatedStickerDownloadFailed(String names);
+
+  /// Snackbar in the video editor, with a Retry action, when a color look on the video (see videoEditorEffectCategoryLooks) could not be downloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t download a look on this video, so the preview plays without it.'**
+  String get videoEditorLookDownloadFailed;
+
+  /// Snackbar in the video editor when a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more.
+  ///
+  /// In en, this message translates to:
+  /// **'A look on this video is no longer available, so it won\'t show.'**
+  String get videoEditorLookBlocked;
 
   /// Beside the Divine Originals heading of the sticker picker, the option that shows the stickers as still images. Paired with videoEditorStickersAnimated.
   ///

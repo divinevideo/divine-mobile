@@ -8117,6 +8117,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Folosește versiunea statică';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Look-ul nu s-a descărcat';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Nu am putut descărca un look din acest videoclip. Încearcă din nou sau continuă fără el.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Continuă fără look';
+
+  @override
   String get videoMetadataGenerationFailed => 'Generarea a eșuat';
 
   @override
@@ -14645,6 +14655,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Nu am putut descărca animația pentru $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Nu am putut descărca un look din acest videoclip. Previzualizarea rulează fără el.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Un look din acest videoclip nu mai este disponibil și nu va mai apărea.';
 
   @override
   String get videoEditorStickersStill => 'Statice';

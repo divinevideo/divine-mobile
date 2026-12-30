@@ -18,6 +18,7 @@ import 'package:openvine/widgets/video_editor/clip_operation_progress_overlays.d
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_overlay_controls.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/remote_look_listener.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_overlay_controls.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_bottom_bar.dart';
@@ -75,9 +76,12 @@ class VideoEditorScaffold extends StatelessWidget {
                 body: LayerTrackingResultListener(
                   child: ClipEditorResultListeners(
                     child: AnimatedStickerDownloadListener(
-                      // For the dock and the buttons at the top, which share a blur.
-                      child: BackdropGroup(
-                        child: _ScaffoldBody(isLoading: isLoading),
+                      child: RemoteLookListener(
+                        // For the dock and the buttons at the top, which share
+                        // a blur.
+                        child: BackdropGroup(
+                          child: _ScaffoldBody(isLoading: isLoading),
+                        ),
                       ),
                     ),
                   ),

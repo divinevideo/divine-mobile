@@ -8,6 +8,7 @@ import 'package:meta/meta.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/services/windows_secure_storage.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -206,7 +207,7 @@ class CacheRecoveryService {
   /// Clear app support directory (NOT Documents - that's sandboxed on macOS),
   /// preserving the durable database directory (see
   /// [_durableDatabaseDirSegments]), the durable Hive boxes, the Windows
-  /// sign-in and the wallets.
+  /// sign-in, the wallets and the color tables of the looks drafts use.
   static Future<int> _clearAppSupportDirectory() async {
     try {
       final appSupportDir = await getApplicationSupportDirectory();
@@ -218,6 +219,7 @@ class CacheRecoveryService {
           ..._durableHiveBoxPaths(appSupportDir),
           ..._durableWindowsStoragePaths(appSupportDir),
           _walletPath(appSupportDir),
+          lookTablesPath(appSupportDir),
         ],
       );
     } catch (e) {
@@ -391,6 +393,7 @@ class CacheRecoveryService {
           ..._durableHiveBoxPaths(appSupportDir),
           ..._durableWindowsStoragePaths(appSupportDir),
           _walletPath(appSupportDir),
+          lookTablesPath(appSupportDir),
         ],
       );
     }

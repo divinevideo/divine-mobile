@@ -18,6 +18,7 @@ import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
@@ -848,6 +849,50 @@ void main() {
         addTearDown(cubit.close);
 
         expect(cubit.confirm().effects, const [vhs]);
+      });
+    });
+
+    group('a look that is not in the app', () {
+      const type = EditorEffectType.custom('divine.remoteLook.sunset');
+      final first = RemoteLook(version: 1, tableHash: 'a' * 64);
+      final second = RemoteLook(version: 2, tableHash: 'b' * 64);
+
+      /// The look on the video after picking it in [first]'s version.
+      EditorVideoEffect committed(VideoEditorEffectsCubit cubit) {
+        cubit
+          ..startEditing()
+          ..selectType(type, remoteLook: first);
+        final (:effects, replaced: _, :used) = cubit.confirm();
+        expect(used, type);
+        return effects.single;
+      }
+
+      test('is put on the video in the version that was picked', () {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        expect(committed(cubit).remoteLook, first);
+      });
+
+      test('keeps its version while it is edited, until it is picked '
+          'again', () {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        final id = committed(cubit).id;
+
+        cubit
+          ..startEditing(effectId: id)
+          ..setIntensity(0.3);
+        final edited = cubit.confirm().effects.single;
+        expect(edited.intensity, 0.3);
+        expect(edited.remoteLook, first);
+
+        cubit
+          ..startEditing(effectId: id)
+          ..selectType(type, remoteLook: second);
+        final updated = cubit.confirm().effects.single;
+        expect(updated.intensity, 0.3);
+        expect(updated.remoteLook, second);
       });
     });
 

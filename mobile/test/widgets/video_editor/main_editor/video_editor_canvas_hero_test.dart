@@ -32,6 +32,7 @@ import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/divine_video_player_channel.dart';
+import '../../../helpers/fake_effect_catalog.dart';
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/video_editor/loop_repair.dart';
 import '../../../helpers/video_editor/pro_video_editor_streams.dart';
@@ -105,6 +106,7 @@ class _EditorBody extends StatelessWidget {
         BlocProvider<TimelineOverlayBloc>.value(value: session.overlayBloc),
         BlocProvider(create: (_) => VideoEditorDrawBloc()),
         BlocProvider(create: (_) => VideoEditorFilterBloc()),
+        emptyEffectCatalogProvider(),
         BlocProvider<VideoEditorEffectsCubit>.value(
           value: session.effectsCubit,
         ),

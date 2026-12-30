@@ -8,6 +8,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/saved_effect_styles/saved_effect_styles_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
@@ -32,16 +33,21 @@ Future<EffectStyle?> showEffectStylesSheet(
   required EffectStyle currentStyle,
   DateStampDefaults? dateStamp,
 }) {
+  // The sheet opens above the editor, out of its providers' reach.
+  final effectCatalog = context.read<EffectCatalogCubit>();
   return VineBottomSheet.show<EffectStyle>(
     context: context,
     title: Text(
       context.l10n.videoEditorEffectStylesTitle,
       style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
     ),
-    buildScrollBody: (scrollController) => SavedEffectStylesSheetPage(
-      currentStyle: currentStyle,
-      dateStamp: dateStamp,
-      scrollController: scrollController,
+    buildScrollBody: (scrollController) => BlocProvider.value(
+      value: effectCatalog,
+      child: SavedEffectStylesSheetPage(
+        currentStyle: currentStyle,
+        dateStamp: dateStamp,
+        scrollController: scrollController,
+      ),
     ),
   );
 }

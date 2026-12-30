@@ -7994,6 +7994,16 @@ class AppLocalizationsBg extends AppLocalizations {
       'Използвай статичната версия';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Визията не се изтегли';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Не успяхме да изтеглим визия от това видео. Опитай пак или продължи без нея.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Продължи без нея';
+
+  @override
   String get videoMetadataGenerationFailed => 'Генерирането е неуспешно';
 
   @override
@@ -14496,6 +14506,14 @@ class AppLocalizationsBg extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Не успяхме да изтеглим анимацията за $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Не успяхме да изтеглим визия от това видео. Прегледът се възпроизвежда без нея.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Визия от това видео вече не е налична и няма да се показва.';
 
   @override
   String get videoEditorStickersStill => 'Статични';

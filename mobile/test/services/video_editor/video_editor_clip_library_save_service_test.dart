@@ -24,6 +24,8 @@ import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/looks_missing_choice.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
@@ -1030,6 +1032,53 @@ void main() {
           );
         },
       );
+
+      test('renders without a look that did not download when asked '
+          'to', () async {
+        final tableHash = 'a' * 64;
+        final renders = <List<CustomVideoEffect>>[];
+        VideoEditorRenderService.renderVideoToClipOverride =
+            ({
+              required clips,
+              required editorStateHistory,
+              maxOutputDuration,
+              parameters,
+              taskId,
+            }) async {
+              final effects = parameters!.customVideoEffectsFromCompleteMeta;
+              renders.add(effects);
+              if (effects.length > 1) {
+                throw LooksUnavailableException({tableHash});
+              }
+              return (_createClip(id: 'clip-rendered'), null);
+            };
+        const snow = CustomVideoEffect(id: snowVideoEffectId);
+
+        await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+          draft: draft(
+            clips: [_createClip()],
+            effects: [
+              EditorVideoEffect.of(
+                id: 'sunset',
+                type: const EditorEffectType.custom('divine.remoteLook.sunset'),
+                intensity: 1,
+                remoteLook: RemoteLook(version: 1, tableHash: tableHash),
+              ),
+              const EditorVideoEffect.custom(id: 'snow', custom: snow),
+            ],
+          ),
+          renderParameters: DraftRenderParametersService(
+            rasterizer: rasterizer,
+          ),
+          renderId: 'convert-without-look',
+          chooseMissingLooks: () async => LooksMissingChoice.leaveOut,
+        );
+
+        expect(renders, [
+          hasLength(2),
+          [snow],
+        ]);
+      });
 
       for (final marked in [true, false]) {
         test('draft conversion retains detached video mark $marked', () async {

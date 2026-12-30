@@ -7948,6 +7948,16 @@ class AppLocalizationsAr extends AppLocalizations {
       'استخدام النسخة الثابتة';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'لم يتم تنزيل الإطلالة';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'تعذّر تنزيل إطلالة في هذا الفيديو. حاول مرّة أخرى، أو تابع بدونها.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'المتابعة بدونها';
+
+  @override
   String get videoMetadataGenerationFailed => 'فشل الإنشاء';
 
   @override
@@ -14406,6 +14416,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'تعذّر تنزيل الرسوم المتحركة للملصق: $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'تعذّر تنزيل إطلالة في هذا الفيديو. تُعرض المعاينة بدونها.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'لم تعد إحدى إطلالات هذا الفيديو متاحة، لذلك لن تظهر.';
 
   @override
   String get videoEditorStickersStill => 'ثابتة';

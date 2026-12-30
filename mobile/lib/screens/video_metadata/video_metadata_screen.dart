@@ -15,7 +15,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/widgets/video_editor/sticker_editor/animated_sticker_render_prompt.dart';
+import 'package:openvine/widgets/video_editor/missing_files_render_prompt.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_stack.dart';
 import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_stack.dart';
 
@@ -221,7 +221,7 @@ class _VideoMetadataScreenState extends ConsumerState<VideoMetadataScreen> {
         unawaited(ref.read(videoEditorProvider.notifier).cancelRenderVideo());
       },
       // Dismiss keyboard when tapping outside input fields
-      child: AnimatedStickerRenderPrompt(
+      child: MissingFilesRenderPrompt(
         child: GestureDetector(
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           child: switch (recorderMode) {

@@ -84,6 +84,19 @@ void main() {
         );
       });
 
+      testWidgets('that a look is missing when one could not be fetched', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            renderFailed: true,
+            reason: VideoRenderFailureReason.lookUnavailable,
+          ),
+        );
+
+        expect(find.text(l10n.videoMetadataLooksMissingTitle), findsOneWidget);
+      });
+
       testWidgets('what to change when the device ran out of decoders', (
         tester,
       ) async {

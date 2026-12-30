@@ -17,6 +17,7 @@ import 'package:models/models.dart' show AudioEvent, AudioSourceKind;
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
@@ -50,6 +51,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/interactive_card_placement.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
@@ -2804,6 +2806,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// and `adjustVideoEffectsOf`); while the Adjust editor is open its sliders
   /// stand in for them.
   ///
+  /// A look that is not in the app shows once its color table is here (see
+  /// `RemoteLookListener`).
+  ///
   /// An effect limited to a shape brings it along (see [_frameEffectMaskPieces]).
   /// Unlike in the export, the effects run through every clip, also past
   /// where the export stops (see `TransitionTimelineMap.throughAllClips`).
@@ -2813,8 +2818,13 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     final isTuning =
         context.read<VideoEditorMainBloc>().state.openSubEditor ==
         SubEditorType.tune;
+    final looks = context.read<EffectCatalogCubit>().state;
     final effects = [
-      ...customVideoEffectsInRenderOrder(state.previewCustomEffects),
+      ...withLookTables(
+        customVideoEffectsInRenderOrder(state.previewCustomEffects),
+        tablePaths: looks.tablePaths,
+        blocked: looks.blockedLooks,
+      ),
       ...previewAdjustVideoEffects(
         applied:
             VideoEditorScope.of(
@@ -4006,6 +4016,18 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 current.previewCustomEffects,
               ) ||
               !listEquals(previous.beats, current.beats),
+          listener: (context, state) => _syncFrameEffects(),
+        ),
+        // A look that is not in the app shows as soon as its table is here.
+        BlocListener<EffectCatalogCubit, EffectCatalogState>(
+          listenWhen: (previous, current) =>
+              context
+                  .read<VideoEditorEffectsCubit>()
+                  .state
+                  .previewCustomEffects
+                  .any((effect) => isRemoteLookId(effect.id)) &&
+              (previous.tablePaths != current.tablePaths ||
+                  previous.catalog != current.catalog),
           listener: (context, state) => _syncFrameEffects(),
         ),
         // An effect that follows the sound needs it read.

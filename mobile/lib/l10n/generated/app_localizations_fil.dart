@@ -7976,6 +7976,16 @@ class AppLocalizationsFil extends AppLocalizations {
       'Gamitin ang hindi gumagalaw';
 
   @override
+  String get videoMetadataLooksMissingTitle => 'Hindi na-download ang look';
+
+  @override
+  String get videoMetadataLooksMissingBody =>
+      'Hindi namin ma-download ang isang look sa video na ito. Subukan ulit, o magpatuloy nang wala ito.';
+
+  @override
+  String get videoMetadataLooksMissingLeaveOut => 'Magpatuloy nang wala ito';
+
+  @override
   String get videoMetadataGenerationFailed => 'Nabigo ang paggawa';
 
   @override
@@ -14477,6 +14487,14 @@ class AppLocalizationsFil extends AppLocalizations {
   String videoEditorAnimatedStickerDownloadFailed(String names) {
     return 'Hindi namin ma-download ang animation para sa $names.';
   }
+
+  @override
+  String get videoEditorLookDownloadFailed =>
+      'Hindi namin ma-download ang isang look sa video na ito. Nagpe-play ang preview nang wala ito.';
+
+  @override
+  String get videoEditorLookBlocked =>
+      'Hindi na available ang isang look sa video na ito, kaya hindi na ito ipapakita.';
 
   @override
   String get videoEditorStickersStill => 'Hindi gumagalaw';

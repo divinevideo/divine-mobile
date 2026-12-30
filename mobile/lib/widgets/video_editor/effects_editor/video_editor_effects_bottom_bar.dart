@@ -9,11 +9,13 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/picker_search/video_editor_picker_search_cubit.dart';
@@ -27,6 +29,7 @@ import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/models/video_editor/heartbeat_pulse.dart';
+import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -50,6 +53,10 @@ import 'package:unified_logger/unified_logger.dart';
 /// [EffectShortcutsCubit]: one row of the effects they used last, and their
 /// favourites under a Favorites tab, shown once there is one. Pressing and
 /// holding a tile stars its effect, or unstars it; see [FavoritePickerTile].
+///
+/// The looks of the effect catalog follow the ones in the app, in the order it
+/// lists them. The recent and favourite effects leave out a look the catalog
+/// no longer lists.
 ///
 /// The effects can be searched by name, or by their category's name; see
 /// [VideoEditorCategoryPickerSearch].
@@ -84,6 +91,10 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
     final appliedTypes = context.select(
       (VideoEditorEffectsCubit c) => c.state.appliedTypes,
     );
+    final catalog = context.select((EffectCatalogCubit c) => c.state.catalog);
+    final sections = _sectionsOf(catalog);
+    final recent = _offered(shortcuts.recent, sections);
+    final favorites = _offered(shortcuts.favorites, sections);
     // Above the transition, so a search outlasts a pick's settings.
     return BlocProvider(
       create: (_) => VideoEditorPickerSearchCubit<EditorEffectType>(),
@@ -94,11 +105,10 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
           sections: {
             if (appliedTypes.isNotEmpty)
               EffectShortcutSection.onVideo: appliedTypes,
-            if (shortcuts.recent.isNotEmpty)
-              EffectShortcutSection.recent: shortcuts.recent,
-            if (shortcuts.favorites.isNotEmpty)
-              EffectShortcutSection.favorites: shortcuts.favorites,
-            ..._sections,
+            if (recent.isNotEmpty) EffectShortcutSection.recent: recent,
+            if (favorites.isNotEmpty)
+              EffectShortcutSection.favorites: favorites,
+            ...sections,
           },
           sectionsWithoutTab: const {
             EffectShortcutSection.onVideo,
@@ -118,7 +128,7 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
                 _AppliedEffectItem(type: type, thumbnailPath: thumbnailPath),
           },
           search: VideoEditorCategoryPickerSearch(
-            entries: _searchEntries(context),
+            entries: _searchEntries(context, sections),
             hintText: context.l10n.videoEditorEffectSearchHint,
             noResultsText: context.l10n.videoEditorEffectSearchNoResults,
           ),
@@ -131,8 +141,9 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
 /// Every effect of the categories, findable by its name and its category's.
 List<LocalSearchEntry<EditorEffectType>> _searchEntries(
   BuildContext context,
+  Map<EditorEffectCategory, List<EditorEffectType>> sections,
 ) => [
-  for (final MapEntry(key: category, value: types) in _sections.entries)
+  for (final MapEntry(key: category, value: types) in sections.entries)
     for (final type in types)
       LocalSearchEntry(
         item: type,
@@ -158,10 +169,29 @@ enum EffectShortcutSection {
   favorites,
 }
 
-/// The effects of each category, in picker order.
-final Map<EditorEffectCategory, List<EditorEffectType>> _sections = {
-  for (final category in EditorEffectCategory.values) category: category.types,
+/// The effects of each category, in picker order, with the looks [catalog]
+/// lists behind the ones in the app.
+Map<EditorEffectCategory, List<EditorEffectType>> _sectionsOf(
+  EffectCatalog? catalog,
+) => {
+  for (final category in EditorEffectCategory.values)
+    category: [
+      ...category.types,
+      if (category == EditorEffectCategory.looks)
+        for (final look in catalog?.listedLooks ?? const <CatalogLook>[])
+          EditorEffectType.custom(look.id),
+    ],
 };
+
+/// The effects among [types] that [sections] offer: all but the looks the
+/// catalog no longer lists.
+List<EditorEffectType> _offered(
+  List<EditorEffectType> types,
+  Map<EditorEffectCategory, List<EditorEffectType>> sections,
+) => [
+  for (final type in types)
+    if (!type.isRemoteLook || sections[type.category]!.contains(type)) type,
+];
 
 class _EffectItem extends StatelessWidget {
   const _EffectItem({
@@ -179,13 +209,39 @@ class _EffectItem extends StatelessWidget {
     final isFavorite = context.select(
       (EffectShortcutsCubit cubit) => cubit.state.isFavorite(type),
     );
+    final look = type.isRemoteLook
+        ? context.select(
+            (EffectCatalogCubit cubit) =>
+                cubit.state.catalog?.lookById(type.customId),
+          )
+        : null;
     return FavoritePickerTile(
       label: videoEffectLabel(context, type),
       isSelected: isSelected,
       isFavorite: isFavorite,
-      onTap: () => context.read<VideoEditorEffectsCubit>().selectType(type),
+      onTap: () => _pick(context, look),
       toggle: () => context.read<EffectShortcutsCubit>().toggleFavorite(type),
-      preview: _EffectTilePreview(type: type, thumbnailPath: thumbnailPath),
+      preview: _EffectTilePreview(
+        type: type,
+        thumbnailPath: thumbnailPath,
+        lookTable: look?.tableHash,
+      ),
+    );
+  }
+
+  /// Picks the effect, and tries again to load the color table of [look] if
+  /// that failed before.
+  void _pick(BuildContext context, CatalogLook? look) {
+    context.read<VideoEditorEffectsCubit>().selectType(
+      type,
+      remoteLook: look == null ? null : RemoteLook.of(look),
+    );
+    if (look == null) return;
+    runDetached(
+      context.read<EffectCatalogCubit>().keepTable(look.tableHash),
+      'load the color table of the picked look',
+      logName: 'VideoEditorEffectsBottomBar',
+      category: LogCategory.video,
     );
   }
 }
@@ -204,6 +260,15 @@ class _AppliedEffectItem extends StatelessWidget {
       (VideoEditorEffectsCubit cubit) =>
           !cubit.state.switchedOff.contains(type),
     );
+    final lookTable = type.isRemoteLook
+        ? context.select(
+            (VideoEditorEffectsCubit cubit) => cubit.state.applied
+                .where((effect) => effect.type == type)
+                .firstOrNull
+                ?.remoteLook
+                ?.tableHash,
+          )
+        : null;
     return Stack(
       fit: .expand,
       children: [
@@ -220,6 +285,7 @@ class _AppliedEffectItem extends StatelessWidget {
             child: _EffectTilePreview(
               type: type,
               thumbnailPath: thumbnailPath,
+              lookTable: lookTable,
             ),
           ),
         ),
@@ -272,13 +338,20 @@ class _CheckBadge extends StatelessWidget {
 
 /// The frame of the video at [thumbnailPath] with the effect [type] on it.
 class _EffectTilePreview extends StatelessWidget {
-  const _EffectTilePreview({required this.type, required this.thumbnailPath});
+  const _EffectTilePreview({
+    required this.type,
+    required this.thumbnailPath,
+    this.lookTable,
+  });
 
   /// A playhead that never moves, so each tile shows a still.
   static final ValueListenable<Duration> _still = ValueNotifier(Duration.zero);
 
   final EditorEffectType type;
   final String? thumbnailPath;
+
+  /// The hash of the color table of a look that is not in the app.
+  final String? lookTable;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +368,11 @@ class _EffectTilePreview extends StatelessWidget {
     );
     return path == null || path.isEmpty
         ? const SizedBox.expand()
+        : type.isRemoteLook
+        ? _RemoteLookFiltered(
+            tableHash: lookTable,
+            child: _Thumbnail(path: path),
+          )
         : type == EditorEffectType.echo
         ? _EchoThumbnail(path: path)
         : type == EditorEffectType.stutter
@@ -2095,10 +2173,7 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.size]),
     ],
   ),
-  final id? when lookTableAssets.containsKey(id) => (
-    asset: 'shaders/look.frag',
-    values: const [1.0],
-  ),
+  final id? when lookTableAssets.containsKey(id) => _lookTile,
   colorSplashVideoEffectId => (
     asset: 'shaders/color_splash.frag',
     values: [
@@ -2274,6 +2349,10 @@ String? shaderTileTextureOf(EditorEffectType type) => switch (type.customId) {
   null => null,
 };
 
+/// The tile of a look, from the table bound as its second texture: at full
+/// strength.
+const ShaderTile _lookTile = (asset: 'shaders/look.frag', values: [1.0]);
+
 /// Stands for the atlas [drawEmojiAtlas] draws, where a tile names the asset of
 /// its second texture.
 const _emojiAtlasTexture = 'emoji atlas';
@@ -2330,6 +2409,7 @@ class _ShaderFiltered extends StatefulWidget {
     required this.child,
     this.texture,
     this.picture,
+    this.tablePath,
   });
 
   final Widget child;
@@ -2345,6 +2425,10 @@ class _ShaderFiltered extends StatefulWidget {
   /// [EffectEmojiSetting]); `null` for the effects without one.
   final String? picture;
 
+  /// The file bound as the shader's second texture instead of [texture]: the
+  /// color table of a look that is not in the app; `null` for the others.
+  final String? tablePath;
+
   @override
   State<_ShaderFiltered> createState() => _ShaderFilteredState();
 }
@@ -2357,6 +2441,10 @@ class _ShaderFilteredState extends State<_ShaderFiltered> {
 
   ui.FragmentShader? _shader;
 
+  /// The decoded [_ShaderFiltered.tablePath]. Not shared as the others are:
+  /// the catalog can list any number of looks.
+  ui.Image? _table;
+
   @override
   void initState() {
     super.initState();
@@ -2368,9 +2456,9 @@ class _ShaderFilteredState extends State<_ShaderFiltered> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tile.asset != widget.tile.asset ||
         oldWidget.texture != widget.texture ||
-        oldWidget.picture != widget.picture) {
-      _shader?.dispose();
-      _shader = null;
+        oldWidget.picture != widget.picture ||
+        oldWidget.tablePath != widget.tablePath) {
+      _release();
       _load();
     } else if (!listEquals(oldWidget.tile.values, widget.tile.values)) {
       final shader = _shader;
@@ -2383,6 +2471,7 @@ class _ShaderFilteredState extends State<_ShaderFiltered> {
     final asset = widget.tile.asset;
     final texture = widget.texture;
     final picture = widget.picture;
+    final tablePath = widget.tablePath;
     Future<void> load() async {
       final program = await (_programs[asset] ??= ui.FragmentProgram.fromAsset(
         asset,
@@ -2391,13 +2480,18 @@ class _ShaderFilteredState extends State<_ShaderFiltered> {
           ? await (_textures[texture] ??= _decodeTexture(texture))
           : picture != null
           ? await (_pictures[picture] ??= _decodePicture(picture))
+          : tablePath != null
+          ? await _decode(await File(tablePath).readAsBytes())
           : null;
       if (!mounted ||
           widget.tile.asset != asset ||
           widget.texture != texture ||
-          widget.picture != picture) {
+          widget.picture != picture ||
+          widget.tablePath != tablePath) {
+        if (tablePath != null) image?.dispose();
         return;
       }
+      if (tablePath != null) _table = image;
       final shader = _configure(program.fragmentShader());
       // Sampler 0 is the thumbnail, which the engine binds. Bilinear
       // filtering interpolates red and green within a slice of a look's
@@ -2423,19 +2517,17 @@ class _ShaderFilteredState extends State<_ShaderFiltered> {
   static Future<ui.Image> _decodeTexture(String asset) async {
     if (asset == _emojiAtlasTexture) return drawEmojiAtlas();
     final data = await rootBundle.load(asset);
-    final codec = await ui.instantiateImageCodec(
+    return _decode(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     );
-    try {
-      return (await codec.getNextFrame()).image;
-    } finally {
-      codec.dispose();
-    }
   }
 
   /// Decodes an emoji's [picture], a PNG, base64-encoded.
-  static Future<ui.Image> _decodePicture(String picture) async {
-    final codec = await ui.instantiateImageCodec(base64Decode(picture));
+  static Future<ui.Image> _decodePicture(String picture) =>
+      _decode(base64Decode(picture));
+
+  static Future<ui.Image> _decode(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(bytes);
     try {
       return (await codec.getNextFrame()).image;
     } finally {
@@ -2452,9 +2544,16 @@ class _ShaderFilteredState extends State<_ShaderFiltered> {
     return shader;
   }
 
+  void _release() {
+    _shader?.dispose();
+    _shader = null;
+    _table?.dispose();
+    _table = null;
+  }
+
   @override
   void dispose() {
-    _shader?.dispose();
+    _release();
     super.dispose();
   }
 
@@ -2466,6 +2565,60 @@ class _ShaderFilteredState extends State<_ShaderFiltered> {
       imageFilter: ui.ImageFilter.shader(shader),
       child: widget.child,
     );
+  }
+}
+
+/// [child] through a look that is not in the app, once its color table
+/// [tableHash] is on the device; the plain [child] until then.
+///
+/// Loads the table when it shows, so the picker only downloads the looks
+/// someone scrolls to.
+class _RemoteLookFiltered extends StatefulWidget {
+  const _RemoteLookFiltered({required this.tableHash, required this.child});
+
+  final String? tableHash;
+  final Widget child;
+
+  @override
+  State<_RemoteLookFiltered> createState() => _RemoteLookFilteredState();
+}
+
+class _RemoteLookFilteredState extends State<_RemoteLookFiltered> {
+  @override
+  void initState() {
+    super.initState();
+    _keepTable();
+  }
+
+  @override
+  void didUpdateWidget(_RemoteLookFiltered oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tableHash != widget.tableHash) _keepTable();
+  }
+
+  void _keepTable() {
+    final tableHash = widget.tableHash;
+    if (tableHash == null) return;
+    runDetached(
+      context.read<EffectCatalogCubit>().keepTable(tableHash),
+      'load the color table of a look tile',
+      logName: 'VideoEditorEffectsBottomBar',
+      category: LogCategory.video,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final path = context.select(
+      (EffectCatalogCubit cubit) => cubit.state.tablePaths[widget.tableHash],
+    );
+    return path == null
+        ? widget.child
+        : _ShaderFiltered(
+            tile: _lookTile,
+            tablePath: path,
+            child: widget.child,
+          );
   }
 }
 
@@ -2505,6 +2658,13 @@ class EffectStylePreview extends StatelessWidget {
         if (!effect.type.isIntroOutro) ?effect.custom,
     ])) {
       final type = EditorEffectType.custom(effect.id);
+      if (type.isRemoteLook) {
+        picture = _RemoteLookFiltered(
+          tableHash: RemoteLook.ofEffect(effect)?.tableHash,
+          child: picture,
+        );
+        continue;
+      }
       final tile = shaderTileOf(type, dateStamp: dateStamp);
       if (tile == null) continue;
       picture = _ShaderFiltered(
@@ -2526,12 +2686,24 @@ class EffectStylePreview extends StatelessWidget {
   }
 }
 
+/// The name the catalog gives the look [type], in the user's language where it
+/// has one, or what looks are called while there is no catalog to say.
+String _remoteLookLabel(BuildContext context, EditorEffectType type) =>
+    context
+        .read<EffectCatalogCubit>()
+        .state
+        .catalog
+        ?.lookById(type.customId)
+        ?.nameIn(Localizations.localeOf(context).languageCode) ??
+    context.l10n.videoEditorEffectCategoryLooks;
+
 /// The localized name of [type], or of "no effect" for `null`.
 String videoEffectLabel(BuildContext context, EditorEffectType? type) {
   if (type == null) return context.l10n.videoEditorEffectNone;
   if (type.builtIn case final builtIn?) {
     return builtInVideoEffectLabel(context, builtIn);
   }
+  if (type.isRemoteLook) return _remoteLookLabel(context, type);
   // The others Divine renders itself.
   return switch (type.customId) {
     timeSplitVideoEffectId => context.l10n.videoEditorEffectTimeSplit,
