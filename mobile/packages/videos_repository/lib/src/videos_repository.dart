@@ -955,6 +955,7 @@ class VideosRepository {
     // Whether a video was hidden for want of a verdict the backend could not
     // be asked for.
     var unanswered = false;
+    var timedOut = false;
     int? nextBefore;
     // One row past the page, so a full read usually still fills it after its
     // oldest second is left for the next read.
@@ -974,6 +975,7 @@ class VideosRepository {
       // A read that runs out of time still returns what arrived, so only a
       // read that finished can say the feed has nothing older.
       final read = await _nostrClient.queryEventsDetailed([filter]);
+      timedOut = timedOut || read.timedOut;
       if (read.events.isEmpty) {
         // Ask for the same window again on the next page.
         if (read.timedOut) nextBefore = pageBefore;
@@ -1045,7 +1047,10 @@ class VideosRepository {
       pageCount: pageCount,
       nextBefore: nextBefore,
       seenVideosHidden: seenVideosHidden,
-      hiddenReasons: Set.unmodifiable(hiddenReasons),
+      // Filters explain an empty feed only when nothing else could.
+      hiddenReasons: timedOut || unanswered
+          ? const {}
+          : Set.unmodifiable(hiddenReasons),
     );
   }
 

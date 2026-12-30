@@ -236,6 +236,52 @@ void main() {
       expect(result.videos.map((video) => video.id), equals([_acceptedId]));
     });
 
+    group('the Following relay fallback blames no filter', () {
+      test('when the relays ran out of time', () async {
+        var timedOut = false;
+        when(() => nostr.queryEventsDetailed(any())).thenAnswer(
+          (_) async => (
+            events: [_relayVideo(_rejectedId, createdAt: 1704067300)],
+            timedOut: timedOut,
+            noRelays: false,
+          ),
+        );
+        Future<HomeFeedResult> read() =>
+            repository.getHomeFeedVideos(authors: [_pubkey]);
+        expect((await read()).hiddenReasons, {FeedHiddenReason.camera});
+
+        timedOut = true;
+        final result = await read();
+
+        expect(result.videos, isEmpty);
+        expect(result.hiddenReasons, isEmpty);
+        expect(result.hasMore, isTrue);
+      });
+
+      test('when the backend could not be asked about a video', () async {
+        final repo = VideosRepository(
+          nostrClient: nostr,
+          funnelcakeApiClient: api,
+          visibilityPolicy: VideoVisibilityPolicy(
+            isSourceHidden: (video) => !video.hasAcceptedProof,
+            isShapeHidden: (video) => video.id == _rejectedId,
+          ),
+        );
+        Future<HomeFeedResult> read() =>
+            repo.getHomeFeedVideos(authors: [_pubkey]);
+        expect((await read()).videos.single.id, _acceptedId);
+
+        when(() => api.isDisposed).thenReturn(false);
+        when(
+          () => api.getBulkVideoStats(any()),
+        ).thenThrow(Exception('bulk stats unavailable'));
+        final result = await read();
+
+        expect(result.videos, isEmpty);
+        expect(result.hiddenReasons, isEmpty);
+      });
+    });
+
     test('hides a rejected video read by event ID', () async {
       final videos = await repository.getVideosByIds([
         _rejectedId,
