@@ -36,6 +36,7 @@ void main() {
     late TextEditingController bioController;
     late TextEditingController websiteController;
     late TextEditingController nip05Controller;
+    late int confirmedSaves;
 
     setUp(() {
       editorStates = StreamController<ProfileEditorState>.broadcast();
@@ -61,6 +62,7 @@ void main() {
       bioController = TextEditingController();
       websiteController = TextEditingController();
       nip05Controller = TextEditingController();
+      confirmedSaves = 0;
       addTearDown(nameController.dispose);
       addTearDown(bioController.dispose);
       addTearDown(websiteController.dispose);
@@ -81,6 +83,7 @@ void main() {
               bioController: bioController,
               websiteController: websiteController,
               nip05Controller: nip05Controller,
+              onSaveConfirmed: () => confirmedSaves++,
               child: const Scaffold(body: SizedBox.shrink()),
             ),
           ),
@@ -118,6 +121,7 @@ void main() {
                     bioController: bioController,
                     websiteController: websiteController,
                     nip05Controller: nip05Controller,
+                    onSaveConfirmed: () => confirmedSaves++,
                     child: const Scaffold(body: Text('Profile editor')),
                   ),
                 );
@@ -258,7 +262,7 @@ void main() {
         await tester.tap(find.text(l10n.profileSetupPublishButton));
         await tester.pumpAndSettle();
 
-        verify(() => editorBloc.add(const ProfileSaveConfirmed())).called(1);
+        expect(confirmedSaves, equals(1));
         expect(find.text(l10n.profileSetupCreateNewProfile), findsNothing);
       });
 
@@ -271,7 +275,25 @@ void main() {
         await tester.tap(find.text(l10n.profileCancelButton));
         await tester.pumpAndSettle();
 
-        verifyNever(() => editorBloc.add(const ProfileSaveConfirmed()));
+        expect(confirmedSaves, isZero);
+        expect(find.text(l10n.profileSetupCreateNewProfile), findsNothing);
+      });
+
+      testWidgets('Publish closes the dialog without saving when the app '
+          'rebuilt without the editor', (tester) async {
+        await pumpListeners(tester);
+        editorStates.add(confirmation);
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(testMaterialApp(home: const Scaffold()));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(ProfileSetupListeners), findsNothing);
+
+        await tester.tap(find.text(l10n.profileSetupPublishButton));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(confirmedSaves, isZero);
         expect(find.text(l10n.profileSetupCreateNewProfile), findsNothing);
       });
     });

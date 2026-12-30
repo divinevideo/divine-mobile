@@ -1119,7 +1119,80 @@ void main() {
       );
     }
 
-    // Defensive try/catch on the 5 handlers + narrowed publish branch +
+    group('ProfileSaved with almost no data and no existing profile', () {
+      const minimalSave = ProfileSaved(pubkey: testPubkey, displayName: 'Al');
+
+      Matcher hasStatus(ProfileEditorStatus status) =>
+          isA<ProfileEditorState>().having((s) => s.status, 'status', status);
+
+      blocTest<ProfileEditorBloc, ProfileEditorState>(
+        'asks before publishing, and asks again once the question was closed',
+        build: () => createBloc(hasExistingProfile: false),
+        act: (bloc) async {
+          bloc.add(minimalSave);
+          await pumpEventQueue();
+          bloc.add(const ProfileSaveConfirmationClosed());
+          await pumpEventQueue();
+          bloc.add(minimalSave);
+        },
+        expect: () => [
+          hasStatus(ProfileEditorStatus.confirmationRequired),
+          hasStatus(ProfileEditorStatus.initial),
+          hasStatus(ProfileEditorStatus.confirmationRequired),
+        ],
+        verify: (_) => verifyNever(
+          () => mockProfileRepository.enqueuePendingSave(
+            any(),
+            claimConfirmed: any(named: 'claimConfirmed'),
+          ),
+        ),
+      );
+
+      blocTest<ProfileEditorBloc, ProfileEditorState>(
+        'publishes without asking when the user already confirmed',
+        setUp: () {
+          when(
+            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+        },
+        build: () => createBloc(hasExistingProfile: false),
+        act: (bloc) => bloc.add(
+          const ProfileSaved(
+            pubkey: testPubkey,
+            displayName: 'Al',
+            isConfirmed: true,
+          ),
+        ),
+        expect: () => [
+          hasStatus(ProfileEditorStatus.loading),
+          hasStatus(ProfileEditorStatus.success),
+        ],
+        verify: (_) => verify(
+          () => mockProfileRepository.enqueuePendingSave(
+            any(
+              that: isA<PendingProfileSave>().having(
+                (save) => save.displayName,
+                'displayName',
+                'Al',
+              ),
+            ),
+            claimConfirmed: any(named: 'claimConfirmed'),
+          ),
+        ).called(1),
+      );
+
+      blocTest<ProfileEditorBloc, ProfileEditorState>(
+        'keeps the status of a save that already started when the question '
+        'closes',
+        build: () => createBloc(hasExistingProfile: false),
+        seed: () =>
+            const ProfileEditorState(status: ProfileEditorStatus.loading),
+        act: (bloc) => bloc.add(const ProfileSaveConfirmationClosed()),
+        expect: () => const <ProfileEditorState>[],
+      );
+    });
+
+    // Defensive try/catch on the 4 handlers + narrowed publish branch +
     // mention-resolution wrap. Per .claude/rules/error_handling.md, only
     // `Error` subclasses (StateError, TypeError, RangeError) escape the
     // repository's `on Exception` filters; these tests pin that the bloc
@@ -1257,50 +1330,6 @@ void main() {
             ),
           ),
         ),
-        expect: () => [
-          isA<ProfileEditorState>().having(
-            (s) => s.status,
-            'status',
-            ProfileEditorStatus.loading,
-          ),
-          isA<ProfileEditorState>().having(
-            (s) => s.status,
-            'status',
-            ProfileEditorStatus.success,
-          ),
-        ],
-        errors: () => [
-          isA<Reportable<Object>>().having(
-            (r) => r.unwrap(),
-            'unwrap',
-            isA<StateError>(),
-          ),
-        ],
-      );
-
-      blocTest<ProfileEditorBloc, ProfileEditorState>(
-        'wraps unexpected drivePendingSave Error in _onProfileSaveConfirmed '
-        'as Reportable but keeps the optimistic success emitted earlier',
-        setUp: () {
-          when(
-            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
-          ).thenAnswer((_) async => null);
-          when(
-            () => mockProfileRepository.drivePendingSave(
-              testPubkey,
-              expectedGeneration: any(named: 'expectedGeneration'),
-            ),
-          ).thenThrow(StateError('confirmed save invariant'));
-        },
-        build: () => createBloc(hasExistingProfile: false),
-        seed: () => const ProfileEditorState(
-          status: ProfileEditorStatus.confirmationRequired,
-          pendingEvent: ProfileSaved(
-            pubkey: testPubkey,
-            displayName: testDisplayName,
-          ),
-        ),
-        act: (bloc) => bloc.add(const ProfileSaveConfirmed()),
         expect: () => [
           isA<ProfileEditorState>().having(
             (s) => s.status,
@@ -2905,6 +2934,28 @@ void main() {
       );
 
       blocTest<ProfileEditorBloc, ProfileEditorState>(
+        'seeding the persisted profile keeps a banner color picked before it '
+        'arrived',
+        build: createBloc,
+        act: (bloc) => bloc
+          ..add(const ProfileBannerColorSelected(Color(0xFF33CCBF)))
+          ..add(const InitialPersistedBannerSet(testPersistedUrl)),
+        verify: (bloc) {
+          expect(bloc.state.effectiveBanner, '0x33ccbf');
+          expect(bloc.state.persistedBanner, testPersistedUrl);
+        },
+      );
+
+      blocTest<ProfileEditorBloc, ProfileEditorState>(
+        'seeding a newer profile replaces a banner color the user left alone',
+        build: createBloc,
+        act: (bloc) => bloc
+          ..add(const InitialPersistedBannerSet('0x33ccbf'))
+          ..add(const InitialPersistedBannerSet(testPersistedUrl)),
+        verify: (bloc) => expect(bloc.state.effectiveBanner, testPersistedUrl),
+      );
+
+      blocTest<ProfileEditorBloc, ProfileEditorState>(
         'upload failure leaves pendingPictureUrl untouched and emits failed',
         setUp: () {
           when(
@@ -3746,43 +3797,26 @@ void main() {
       );
 
       blocTest<ProfileEditorBloc, ProfileEditorState>(
-        'ProfileSaveConfirmed while banner upload is in flight is dropped',
+        'a confirmed ProfileSaved while banner upload is in flight is dropped',
         build: () => createBloc(hasExistingProfile: false),
         seed: () => const ProfileEditorState(
-          status: ProfileEditorStatus.confirmationRequired,
-          pendingEvent: ProfileSaved(
+          pendingBannerStatus: PendingBannerStatus.uploading,
+        ),
+        act: (bloc) => bloc.add(
+          const ProfileSaved(
             pubkey: testPubkey,
             displayName: testDisplayName,
             about: testAbout,
+            isConfirmed: true,
           ),
-          pendingBannerStatus: PendingBannerStatus.uploading,
         ),
-        act: (bloc) => bloc.add(const ProfileSaveConfirmed()),
         expect: () => const <ProfileEditorState>[],
-        verify: (_) {
-          verifyNever(
-            () => mockProfileRepository.enqueuePendingSave(
-              any(),
-              claimConfirmed: any(named: 'claimConfirmed'),
-            ),
-          );
-          verifyNever(
-            () => mockProfileRepository.drivePendingSave(
-              any(),
-              expectedGeneration: any(named: 'expectedGeneration'),
-            ),
-          );
-          verifyNever(
-            () => mockProfileRepository.claimUsername(
-              username: any(named: 'username'),
-            ),
-          );
-          verifyNever(
-            () => mockProfileRepository.getCachedProfile(
-              pubkey: any(named: 'pubkey'),
-            ),
-          );
-        },
+        verify: (_) => verifyNever(
+          () => mockProfileRepository.enqueuePendingSave(
+            any(),
+            claimConfirmed: any(named: 'claimConfirmed'),
+          ),
+        ),
       );
 
       blocTest<ProfileEditorBloc, ProfileEditorState>(

@@ -20,10 +20,6 @@ abstract class ProfileEditorReportableSites {
   /// dispatched from the dedicated NIP-05 entry point.
   static const String onProfileNip05Saved = '_onProfileNip05Saved';
 
-  /// `_onProfileSaveConfirmed` outer wrap — same coverage as [onProfileSaved],
-  /// dispatched after the blank-profile-overwrite confirmation dialog.
-  static const String onProfileSaveConfirmed = '_onProfileSaveConfirmed';
-
   /// `_onUsernameChanged` outer wrap — `checkUsernameAvailability` catches
   /// `on Exception` and returns a typed `UsernameCheckError`, but `Error`
   /// subclasses (a JSON decode `TypeError`, an unexpected `StateError`)

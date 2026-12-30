@@ -81,7 +81,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     on<InitialPersistedPictureSet>(_onInitialPersistedPictureSet);
     on<ProfileSaved>(_onProfileSaved);
     on<ProfileNip05Saved>(_onProfileNip05Saved);
-    on<ProfileSaveConfirmed>(_onProfileSaveConfirmed);
+    on<ProfileSaveConfirmationClosed>(_onProfileSaveConfirmationClosed);
     on<UsernameChanged>(
       _onUsernameChanged,
       transformer: _debounceRestartable(),
@@ -406,13 +406,18 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
       emit(state.copyWith(persistedBanner: banner));
       return;
     }
-    final parsedColor = state.pendingBannerUrl == null
+    final stagedColor = state.pendingBannerColor;
+    // The last seed stages its own color, so only another one is the user's.
+    final isUserColor =
+        stagedColor != null &&
+        stagedColor != _parseBannerHexColor(state.persistedBanner);
+    final seededColor = state.pendingBannerUrl == null
         ? _parseBannerHexColor(banner)
         : null;
     emit(
       state.copyWith(
         persistedBanner: banner,
-        pendingBannerColor: parsedColor,
+        pendingBannerColor: isUserColor ? stagedColor : seededColor,
         bannerCleared: false,
       ),
     );
@@ -634,16 +639,15 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
       final effectivePicture = _resolveEffectivePicture(event);
 
       // Guard: about to overwrite existing profile with minimal data?
-      if (!_hasExistingProfile && _isMinimal(event, effectivePicture)) {
+      if (!event.isConfirmed &&
+          !_hasExistingProfile &&
+          _isMinimal(event, effectivePicture)) {
         Log.info(
           '⚠️ Blank profile warning: no existing profile found, requesting confirmation',
           name: 'ProfileEditorBloc',
         );
         emit(
-          state.copyWith(
-            status: ProfileEditorStatus.confirmationRequired,
-            pendingEvent: event,
-          ),
+          state.copyWith(status: ProfileEditorStatus.confirmationRequired),
         );
         return;
       }
@@ -775,50 +779,12 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     }
   }
 
-  Future<void> _onProfileSaveConfirmed(
-    ProfileSaveConfirmed event,
+  void _onProfileSaveConfirmationClosed(
+    ProfileSaveConfirmationClosed event,
     Emitter<ProfileEditorState> emit,
-  ) async {
-    try {
-      if (_shouldDropSaveBecauseUploadInFlight('ProfileSaveConfirmed')) return;
-
-      final pending = state.pendingEvent;
-      if (pending == null) {
-        Log.error(
-          'ProfileSaveConfirmed called without pending event',
-          name: 'ProfileEditorBloc',
-        );
-        return;
-      }
-
-      Log.info(
-        '✅ User confirmed blank profile publish',
-        name: 'ProfileEditorBloc',
-      );
-
-      await _saveProfile(pending, _resolveEffectivePicture(pending), emit);
-    } on Object catch (error, stackTrace) {
-      // Classification: Invariant — matrix-YES. Same coverage as
-      // [_onProfileSaved] — `Error` types that escape `_saveProfile`'s typed
-      // branches.
-      Log.error(
-        'Profile save-confirmed handler threw: $error',
-        name: 'ProfileEditorBloc',
-      );
-      addError(
-        Reportable(
-          error,
-          context: ProfileEditorReportableSites.onProfileSaveConfirmed,
-        ),
-        stackTrace,
-      );
-      emit(
-        state.copyWith(
-          status: ProfileEditorStatus.failure,
-          error: ProfileEditorError.publishFailed,
-        ),
-      );
-    }
+  ) {
+    if (state.status != ProfileEditorStatus.confirmationRequired) return;
+    emit(state.copyWith(status: ProfileEditorStatus.initial));
   }
 
   Future<void> _onUsernameChanged(
