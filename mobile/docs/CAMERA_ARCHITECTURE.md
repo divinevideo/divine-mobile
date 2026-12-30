@@ -215,7 +215,7 @@ A [`CaptureLook`](../lib/models/video_recorder/capture_look.dart) is one of the 
 1. Ignores a second tap while the first is still on its way (`editorNavigationInProgress`), and finishes a clip deletion that could still be undone. Without a signed-in account it saves a draft and opens the welcome screen instead.
 2. Mutes the clips when they were recorded against a sound picked in the recorder.
 3. Locks recording (`VideoRecorderRecordingLockedForNavigation`) so a volume or Bluetooth trigger racing the transition cannot leave a recording nobody can stop.
-4. Pushes the video editor, or in Classic the metadata screen while the video renders in the background.
+4. Pushes the video editor, or in Classic the metadata screen while the video renders in the background. The editor opens out of the clip button at the bottom left: the first frame of the video, extracted as soon as there is a clip, grows from it to where the editor shows the video ([`recorder_editor_flight`](../lib/widgets/recorder_editor_flight/)). With reduced motion it only fades in.
 5. Disposes the camera once the push transition has covered the preview (`VideoRecorderCameraPausedForNavigation`).
 6. Re-initializes the camera when the pushed route pops.
 

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_setup_loading_indicator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_thumbnail.dart';
 
@@ -14,6 +15,7 @@ void main() {
       required Size renderSize,
       required Size bodySize,
       required model.AspectRatio targetAspectRatio,
+      CaptureLook? look,
     }) {
       return tester.pumpWidget(
         ProviderScope(
@@ -27,6 +29,7 @@ void main() {
                   renderSize: renderSize,
                   bodySize: bodySize,
                   targetAspectRatio: targetAspectRatio,
+                  look: look,
                 ),
               ),
             ),
@@ -51,6 +54,26 @@ void main() {
         find.byType(VideoEditorThumbnail),
       );
       expect(thumbnail.contentSize, const Size(400, 400));
+    });
+
+    testWidgets('shows the thumbnail through the look it was recorded with', (
+      tester,
+    ) async {
+      await pumpIndicator(
+        tester,
+        renderSize: const Size(225, 400),
+        bodySize: const Size(400, 800),
+        targetAspectRatio: model.AspectRatio.vertical,
+        look: const CaptureLook(filter: 'Clarendon'),
+      );
+
+      expect(
+        find.ancestor(
+          of: find.byType(VideoEditorThumbnail),
+          matching: find.byType(ColorFiltered),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('scales the canvas radius from the visible width', (

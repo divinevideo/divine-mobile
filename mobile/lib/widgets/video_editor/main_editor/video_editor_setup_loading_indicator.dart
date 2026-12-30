@@ -4,6 +4,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
+import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_thumbnail.dart';
 
 /// Fills the canvas with the [VideoEditorThumbnail] picture while the editor's
@@ -14,6 +16,7 @@ class VideoEditorSetupLoadingIndicator extends StatelessWidget {
     required this.renderSize,
     required this.bodySize,
     required this.targetAspectRatio,
+    this.look,
     super.key,
   });
 
@@ -25,6 +28,10 @@ class VideoEditorSetupLoadingIndicator extends StatelessWidget {
 
   /// Aspect ratio the clip is being edited to.
   final model.AspectRatio targetAspectRatio;
+
+  /// The look the first clip was recorded with, if the editor is about to put
+  /// it over the video as its filters. The picture is the raw camera picture.
+  final CaptureLook? look;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +49,10 @@ class VideoEditorSetupLoadingIndicator extends StatelessWidget {
         borderRadius: BorderRadius.all(containRadius),
         child: SizedBox.fromSize(
           size: containSize,
-          child: VideoEditorThumbnail(contentSize: containSize),
+          child: CaptureLookFiltered(
+            look: look,
+            child: VideoEditorThumbnail(contentSize: containSize),
+          ),
         ),
       ),
     );

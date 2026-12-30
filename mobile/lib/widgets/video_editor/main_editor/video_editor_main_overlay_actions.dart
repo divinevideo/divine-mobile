@@ -22,6 +22,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/video_editor_audio_chip.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_inset.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
@@ -57,14 +58,36 @@ class VideoEditorMainOverlayActions extends StatelessWidget {
         child: const Stack(
           fit: .expand,
           children: [
-            _QuickShade(),
-            _QuickPlayback(),
-            Align(alignment: .topCenter, child: _TopActions()),
+            RecorderEditorLandedReveal(
+              child: Stack(
+                fit: .expand,
+                children: [_QuickShade(), _QuickPlayback()],
+              ),
+            ),
+            Align(alignment: .topCenter, child: _ArrivingTopActions()),
           ],
         ),
       ),
     );
   }
+}
+
+/// Slides the top row in from above while the editor opens out of the
+/// recorder, as the dock comes from below.
+///
+/// It must not fade in: its buttons share their blur with the dock, which
+/// would then blur the fading layer instead of the video and flash.
+class _ArrivingTopActions extends StatelessWidget {
+  const _ArrivingTopActions();
+
+  @override
+  Widget build(BuildContext context) => RecorderEditorArrivalBuilder(
+    builder: (context, arrival, topActions) => FractionalTranslation(
+      translation: Offset(0, arrival - 1),
+      child: topActions,
+    ),
+    child: const _TopActions(),
+  );
 }
 
 /// Top row actions: close and done buttons, plus the stop-motion frames chip
