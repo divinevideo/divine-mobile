@@ -1,0 +1,346 @@
+package com.divinevideo.divine_video_player
+
+import android.content.Context
+import android.media.AudioDeviceCallback
+import android.media.AudioManager
+import android.os.Handler
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * What of each overlay track is heard, and when, over a video whose position
+ * is synced every 200 ms. The players are simulated: like a real audio output,
+ * one sounds, and falls silent, only a while after it was told to.
+ */
+@UnstableApi
+class AudioOverlayManagerTest {
+
+    private var nowMs = 0L
+    private val timers = mutableListOf<Pair<Long, Runnable>>()
+    private val players = mutableListOf<SimulatedPlayer>()
+    private var outputDelayMs = 60L
+    private var lapMs = 6_000L
+    private var loopsGaplessly = true
+
+    private val handler = mockk<Handler>(relaxed = true) {
+        every { postDelayed(any(), any()) } answers {
+            timers.add(nowMs + secondArg<Long>() to firstArg())
+            true
+        }
+        every { removeCallbacks(any<Runnable>()) } answers {
+            timers.removeAll { it.second === firstArg<Runnable>() }
+        }
+    }
+
+    private val deviceCallbacks = mutableListOf<AudioDeviceCallback>()
+    private val audioManager = mockk<AudioManager>(relaxed = true) {
+        every { registerAudioDeviceCallback(any(), any()) } answers {
+            deviceCallbacks.add(firstArg())
+            // The devices there already are.
+            firstArg<AudioDeviceCallback>().onAudioDevicesAdded(emptyArray())
+        }
+        every { unregisterAudioDeviceCallback(any()) } answers {
+            deviceCallbacks.remove(firstArg())
+        }
+    }
+
+    private val manager = AudioOverlayManager(
+        context = mockk(relaxed = true) {
+            every { getSystemService(Context.AUDIO_SERVICE) } returns audioManager
+        },
+        handler = handler,
+        nowNanos = { nowMs * NANOS_PER_MS },
+        playerFactory = { _, clock -> SimulatedPlayer(clock).also(players::add).player },
+    )
+
+    @Test
+    fun `starts a sound on its place, from its first sample`() {
+        setTrack(videoStartMs = 1_130, trackStartMs = 400)
+
+        play(untilMs = 3_000)
+
+        assertEquals(listOf(Heard(atMs = 1_130, fromMs = 400)), heard())
+    }
+
+    @Test
+    fun `learns how long the output takes to sound`() {
+        outputDelayMs = 150
+        setTrack(videoStartMs = 1_130, videoEndMs = 2_000)
+
+        play(untilMs = 14_500)
+
+        // Late by what the output took longer than assumed, then on time.
+        assertEquals(listOf(1_220L, 7_130L, 13_130L), heard().map { it.atMs })
+        assertTrue(heard().all { it.fromMs == 0L })
+    }
+
+    @Test
+    fun `starts a song that runs through the loop on time in every lap`() {
+        setTrack(videoStartMs = 0)
+        // Ready from the pause the editor starts from.
+        rest(atMs = 0)
+
+        play(untilMs = 13_000)
+
+        assertEquals(2, players.size)
+        assertEquals(listOf(6_000L, 12_000L), heard().drop(1).map { it.atMs })
+        assertTrue(heard().all { it.fromMs == 0L })
+        // The lap that ended does not sound on over the new one.
+        assertEquals(6_000L, players[0].stoppedAtMs.first())
+    }
+
+    @Test
+    fun `stops a sound shorter than a sync where it ends`() {
+        setTrack(videoStartMs = 1_050, trackEndMs = 100)
+
+        play(untilMs = 3_000)
+
+        assertEquals(1_050L, heard().single().atMs)
+        assertEquals(1_150L, players[0].stoppedAtMs.last())
+    }
+
+    /** Its player reports the file's end from then on, which looks like drift. */
+    @Test
+    fun `lets a sound end with its file and starts it again in the next lap`() {
+        setTrack(videoStartMs = 1_130)
+        players[0].fileMs = 300
+
+        play(untilMs = 8_000)
+
+        assertEquals(1, players.size)
+        assertEquals(
+            listOf(Heard(atMs = 1_130, fromMs = 0), Heard(atMs = 7_130, fromMs = 0)),
+            heard(),
+        )
+        assertTrue(players[0].stoppedAtMs.first() >= 1_430)
+    }
+
+    /** A player was measured reporting 250 ms behind what was heard of it. */
+    @Test
+    fun `leaves a sound alone that is heard on the picture`() {
+        setTrack(videoStartMs = 1_130)
+        players[0].reportsBehindMs = 300
+
+        play(untilMs = 4_000)
+
+        assertEquals(0, players[0].seeks)
+    }
+
+    @Test
+    fun `does not start a sound the video was paused ahead of`() {
+        setTrack(videoStartMs = 1_130)
+
+        play(untilMs = 1_010)
+        manager.pauseAll()
+        rest(atMs = 1_010)
+        elapse(1_000)
+
+        assertEquals(emptyList<Heard>(), heard())
+    }
+
+    @Test
+    fun `plays on from a pause inside a sound without a seek`() {
+        setTrack(videoStartMs = 1_000)
+        rest(atMs = 1_900)
+        val seeksBefore = players[0].seeks
+
+        play(fromMs = 1_900, untilMs = 2_500)
+
+        assertEquals(900L, heard().single().fromMs)
+        assertEquals(seeksBefore, players[0].seeks)
+    }
+
+    @Test
+    fun `starts the next lap from its second player when the lap is restarted by a seek`() {
+        loopsGaplessly = false
+        setTrack(videoStartMs = 0)
+        play(untilMs = 5_990)
+        // The restart takes the player a while, which its position does not show.
+        update(positionMs = 0, isPlaying = false)
+        elapse(350)
+        update(positionMs = 0, isPlaying = true)
+        elapse(200)
+
+        assertEquals(Heard(atMs = nowMs - 200 + outputDelayMs, fromMs = 0), heard().last())
+    }
+
+    @Test
+    fun `seeks onto the picture when a sound was still loading at its cue`() {
+        setTrack(videoStartMs = 1_130)
+        players[0].state = Player.STATE_BUFFERING
+
+        play(untilMs = 1_190)
+        players[0].state = Player.STATE_READY
+        play(fromMs = 1_200, untilMs = 1_400)
+
+        assertEquals(listOf(Heard(atMs = nowMs - 200 + outputDelayMs, fromMs = 70)), heard())
+    }
+
+    /** Android drops what a paused output holds when the sound moves elsewhere. */
+    @Test
+    fun `plays a sound from its first sample after headphones connected`() {
+        setTrack(videoStartMs = 1_130)
+        rest(atMs = 0)
+        players[0].dropFilled()
+        deviceCallbacks.single().onAudioDevicesAdded(emptyArray())
+
+        play(untilMs = 3_000)
+
+        assertEquals(listOf(Heard(atMs = 1_130, fromMs = 0)), heard())
+    }
+
+    @Test
+    fun `stops watching the devices once its tracks are gone`() {
+        setTrack(videoStartMs = 1_130)
+        setTrack(videoStartMs = 2_000)
+        assertEquals(1, deviceCallbacks.size)
+
+        manager.releaseAll()
+
+        assertEquals(0, deviceCallbacks.size)
+    }
+
+    private data class Heard(val atMs: Long, val fromMs: Long)
+
+    private fun heard(): List<Heard> = players.flatMap { it.heard }.sortedBy { it.atMs }
+
+    private fun setTrack(
+        videoStartMs: Long,
+        videoEndMs: Long? = null,
+        trackStartMs: Long = 0,
+        trackEndMs: Long? = null,
+    ) = manager.setTracks(
+        listOf(
+            mapOf(
+                "uri" to "/sound.m4a",
+                "videoStartMs" to videoStartMs,
+                "videoEndMs" to videoEndMs,
+                "trackStartMs" to trackStartMs,
+                "trackEndMs" to trackEndMs,
+            ),
+        ),
+        currentPlaybackSpeed = 1f,
+    )
+
+    /** Plays the video, its clock at [fromMs] now, with a sync every 200 ms. */
+    private fun play(fromMs: Long = 0, untilMs: Long) {
+        val startedAtMs = nowMs - fromMs
+        while (nowMs - startedAtMs < untilMs) {
+            update(positionMs = (nowMs - startedAtMs) % lapMs, isPlaying = true)
+            elapse(minOf(200, untilMs - (nowMs - startedAtMs)))
+        }
+    }
+
+    /** Rests the paused video at [atMs], in no time. */
+    private fun rest(atMs: Long) {
+        update(positionMs = atMs, isPlaying = false)
+        elapse(200)
+        timeZero()
+    }
+
+    private fun timeZero() {
+        check(timers.isEmpty()) { "Nothing is timed over a resting video" }
+        nowMs = 0
+    }
+
+    private fun update(positionMs: Long, isPlaying: Boolean) = manager.update(
+        AudioOverlayClock(
+            positionMs = positionMs,
+            isPlaying = isPlaying,
+            lapMs = lapMs,
+            loopsGaplessly = loopsGaplessly,
+        ),
+    )
+
+    private fun elapse(ms: Long) {
+        val untilMs = nowMs + ms
+        while (true) {
+            val next = timers.filter { it.first <= untilMs }.minByOrNull { it.first } ?: break
+            timers.remove(next)
+            nowMs = maxOf(nowMs, next.first)
+            next.second.run()
+        }
+        nowMs = untilMs
+    }
+
+    private inner class SimulatedPlayer(clock: OverlayOutputClock) {
+        var state = Player.STATE_READY
+        var fileMs = 60_000L
+
+        /** How far the position it reports is behind what is heard. */
+        var reportsBehindMs = 0L
+        var seeks = 0
+        val stoppedAtMs = mutableListOf<Long>()
+
+        private val starts = mutableListOf<Heard>()
+        private var restingAtMs = 0L
+        private var isFilled = true
+        private var soundsFromMs: Long? = null
+
+        /** The starts that lasted until they sounded. */
+        val heard: List<Heard> get() = starts.filter { it.atMs <= nowMs }
+
+        val player: ExoPlayer = mockk(relaxed = true) {
+            every { playbackState } answers { state }
+            every { duration } answers { fileMs }
+            every { bufferedPosition } answers { fileMs }
+            every { currentPosition } answers { positionMs() - reportsBehindMs }
+            every { setMediaItem(any(), any<Long>()) } answers { restingAtMs = secondArg() }
+            every { seekTo(any<Long>()) } answers {
+                seeks++
+                // ExoPlayer ignores a seek to where it stands.
+                if (firstArg<Long>() != restingAtMs) isFilled = true
+                restingAtMs = firstArg()
+                if (soundsFromMs != null) sound()
+            }
+            every { play() } answers { if (soundsFromMs == null) sound() }
+            every { pause() } answers {
+                val sinceMs = soundsFromMs
+                if (sinceMs != null) {
+                    restingAtMs = positionMs()
+                    if (sinceMs > nowMs) starts.removeAt(starts.lastIndex)
+                    soundsFromMs = null
+                    stoppedAtMs.add(nowMs + outputDelayMs)
+                }
+            }
+        }
+
+        init {
+            clock.heardFrames = {
+                soundsFromMs?.takeIf { it <= nowMs }?.let {
+                    OverlayOutputClock.HeardFrames(
+                        frames = nowMs - it,
+                        atNanos = nowMs * NANOS_PER_MS,
+                        sampleRate = 1_000,
+                    )
+                }
+            }
+        }
+
+        fun positionMs(): Long =
+            restingAtMs + (soundsFromMs?.let { (nowMs - it).coerceAtLeast(0) } ?: 0)
+
+        fun dropFilled() {
+            isFilled = false
+        }
+
+        private fun sound() {
+            soundsFromMs = nowMs + outputDelayMs
+            val fromMs = if (isFilled) restingAtMs else restingAtMs + FILLED_MS
+            starts.add(Heard(atMs = nowMs + outputDelayMs, fromMs = fromMs))
+        }
+    }
+
+    private companion object {
+        const val NANOS_PER_MS = 1_000_000L
+
+        /** What a paused output holds. */
+        const val FILLED_MS = 250L
+    }
+}

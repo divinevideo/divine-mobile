@@ -2467,7 +2467,15 @@ internal class DivineVideoPlayerInstance(
     private fun syncAudioOverlays() {
         val videoPlayer = player ?: return
         val globalPositionMs = currentGlobalPlaybackMs(videoPlayer)
-        audioOverlayManager.update(globalPositionMs, videoPlayer.isPlaying)
+        audioOverlayManager.update(
+            AudioOverlayClock(
+                positionMs = globalPositionMs,
+                isPlaying = videoPlayer.isPlaying,
+                speed = speed,
+                lapMs = if (isLooping) computeTotalDuration(videoPlayer).takeIf { it > 0 } else null,
+                loopsGaplessly = !loopsBySeeking,
+            ),
+        )
     }
 
     /**
@@ -2988,6 +2996,7 @@ internal class DivineVideoPlayerInstance(
                 mainHandler.removeCallbacks(clipAudioSyncRunnable)
                 clipAudioLoop?.pause()
                 audioOverlayManager.pauseAndDeactivateAll()
+                syncAudioOverlays()
                 reportUnrequestedStop()
             }
             sendStateUpdate()

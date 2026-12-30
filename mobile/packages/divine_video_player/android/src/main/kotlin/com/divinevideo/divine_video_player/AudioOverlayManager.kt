@@ -1,6 +1,9 @@
 package com.divinevideo.divine_video_player
 
 import android.content.Context
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
@@ -9,13 +12,26 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import kotlin.math.abs
 
 /**
  * Manages audio overlay tracks that play alongside the main video.
  *
  * Each overlay is an independent [ExoPlayer] instance positioned and
- * synced to the main video timeline. Drift correction keeps audio
- * aligned within [DRIFT_THRESHOLD_MS].
+ * synced to the main video timeline.
+ *
+ * A track is started from its [AudioOverlayCue]: its player is seeked to where
+ * the sound starts ahead of time, and started shortly before the video gets
+ * there, by as long as its audio output takes to sound; see [startLeadMs]. So
+ * the beginning plays in full and on time. A track that sounds up to where the
+ * video loops has a second player ready for the next lap.
+ *
+ * Drift correction keeps audio aligned within [DRIFT_THRESHOLD_MS]. A track
+ * that becomes audible without having been made ready, as one added while the
+ * video plays, is started by a seek onto the picture.
+ *
+ * When the sound moves to another device, the players standing ready are
+ * filled again; see [refillReady].
  *
  * A track with an [AudioOverlayFade] or an [AudioOverlayVolumeCurve] has its
  * volume stepped every
@@ -34,9 +50,32 @@ import androidx.media3.exoplayer.ExoPlayer
 internal class AudioOverlayManager(
     private val context: Context,
     private val handler: Handler = Handler(Looper.getMainLooper()),
+    private val nowNanos: () -> Long = System::nanoTime,
+    private val playerFactory: (
+        TrackEqualizerAudioProcessor,
+        OverlayOutputClock,
+    ) -> ExoPlayer = { equalizer, clock -> buildOverlayPlayer(context, equalizer, clock) },
 ) {
 
-    private val overlays = mutableListOf<AudioOverlayEntry>()
+    private val tracks = mutableListOf<AudioOverlayTrack>()
+
+    /** Every player of every track. */
+    private val overlays: List<AudioOverlayEntry> get() = tracks.flatMap { it.entries }
+
+    /**
+     * How long a player standing ready takes to sound once it is started,
+     * learned from the last start and kept across tracks set again: the
+     * editor sets them anew on every confirmed change.
+     */
+    var startLeadMs: Long = DEFAULT_START_LEAD_MS
+        private set
+
+    private var restRunnable: Runnable? = null
+
+    private val audioManager =
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+    private var deviceCallback: AudioDeviceCallback? = null
 
     private var fadeTickerScheduled = false
 
@@ -70,52 +109,109 @@ internal class AudioOverlayManager(
             val trackSpeed = (map["playbackSpeed"] as? Number)?.toDouble()
                 ?.takeIf { it > 0.0 && it.isFinite() } ?: 1.0
 
-            val equalizer = TrackEqualizerAudioProcessor().apply {
-                this.equalizer = AudioEqualizer.fromMap(map["equalizer"] as? Map<*, *>)
-            }
-            val overlay = ExoPlayer.Builder(
-                context,
-                TrackEqualizerRenderersFactory(context, equalizer),
-            ).setLoadControl(
-                // Kept behind the playhead, so the seek back to the start of
-                // the track when the video loops plays from memory instead of
-                // reloading it, which took ~0.45 s on a streamed song.
-                DefaultLoadControl.Builder()
-                    .setBackBuffer(BACK_BUFFER_MS, true)
-                    .build(),
-            ).build()
-            overlay.setMediaItem(MediaItem.fromUri(uri))
-            overlay.prepare()
-            overlay.setPlaybackSpeed(currentPlaybackSpeed * trackSpeed.toFloat())
-
-            val entry = AudioOverlayEntry(
-                player = overlay,
-                videoStartMs = videoStartMs,
-                videoEndMs = videoEndMs,
-                trackStartMs = trackStartMs,
-                trackEndMs = trackEndMs,
-                speed = trackSpeed,
-                baseVolume = vol,
-                fade = AudioOverlayFade.fromMap(map),
-                volumeCurve = AudioOverlayVolumeCurve.fromMap(map),
-                equalizer = equalizer,
+            tracks.add(
+                AudioOverlayTrack(
+                    addPlayer(
+                        currentPlaybackSpeed,
+                        AudioOverlayWindow(
+                            videoStartMs = videoStartMs,
+                            videoEndMs = videoEndMs,
+                            trackStartMs = trackStartMs,
+                            trackEndMs = trackEndMs,
+                            speed = trackSpeed,
+                        ),
+                        AudioOverlaySound(
+                            uri = uri,
+                            fade = AudioOverlayFade.fromMap(map),
+                            volumeCurve = AudioOverlayVolumeCurve.fromMap(map),
+                        ),
+                        volume = vol,
+                        equalizer = AudioEqualizer.fromMap(map["equalizer"] as? Map<*, *>),
+                    ),
+                ),
             )
-            // media3 generates the session off the main thread, so it can
-            // arrive after the first volume was applied.
-            overlay.addListener(object : Player.Listener {
-                override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                    entry.boost.attach(audioSessionId)
-                }
-            })
-            applyFadeGain(entry, trackStartMs)
-            overlays.add(entry)
         }
+        if (tracks.isNotEmpty()) watchDevices()
+    }
+
+    private fun watchDevices() {
+        val callback = object : AudioDeviceCallback() {
+            // Registering reports every device there is as added.
+            private var knowsDevices = false
+
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) {
+                if (knowsDevices) refillReady()
+                knowsDevices = true
+            }
+
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) =
+                refillReady()
+        }
+        deviceCallback = callback
+        audioManager?.registerAudioDeviceCallback(callback, handler)
+    }
+
+    /**
+     * Fills the players standing ready again after the sound moved to another
+     * device, as when headphones connect: Android drops what their paused
+     * outputs held, and they would start without their beginning.
+     */
+    fun refillReady() {
+        for (entry in overlays) {
+            // Measured on the output it had before.
+            entry.startedFromMs = null
+            if (entry.isActive) continue
+            val readyAtMs = entry.readyAtMs ?: continue
+            // ExoPlayer ignores a seek to where it already stands.
+            entry.player.seekTo(readyAtMs + 1)
+            entry.player.seekTo(readyAtMs)
+        }
+    }
+
+    /** A new player for a track, loading from where its sound starts. */
+    private fun addPlayer(
+        playbackSpeed: Float,
+        window: AudioOverlayWindow,
+        sound: AudioOverlaySound,
+        volume: Float,
+        equalizer: AudioEqualizer?,
+    ): AudioOverlayEntry {
+        val processor = TrackEqualizerAudioProcessor().apply { this.equalizer = equalizer }
+        val outputClock = OverlayOutputClock()
+        val overlay = playerFactory(processor, outputClock)
+        overlay.setMediaItem(MediaItem.fromUri(sound.uri), window.trackStartMs)
+        overlay.prepare()
+        overlay.setPlaybackSpeed(playbackSpeed * window.speed.toFloat())
+
+        val entry = AudioOverlayEntry(
+            player = overlay,
+            videoStartMs = window.videoStartMs,
+            videoEndMs = window.videoEndMs,
+            trackStartMs = window.trackStartMs,
+            trackEndMs = window.trackEndMs,
+            speed = window.speed,
+            baseVolume = volume,
+            fade = sound.fade,
+            volumeCurve = sound.volumeCurve,
+            equalizer = processor,
+            sound = sound,
+            outputClock = outputClock,
+        )
+        entry.readyAtMs = window.trackStartMs
+        // media3 generates the session off the main thread, so it can
+        // arrive after the first volume was applied.
+        overlay.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                entry.boost.attach(audioSessionId)
+            }
+        })
+        applyFadeGain(entry, window.trackStartMs)
+        return entry
     }
 
     /** Sets volume for the overlay at [index]. */
     fun setTrackVolume(index: Int, volume: Float) {
-        if (index in overlays.indices) {
-            val entry = overlays[index]
+        for (entry in tracks.getOrNull(index)?.entries.orEmpty()) {
             entry.baseVolume = volume
             applyFadeGain(entry, entry.player.currentPosition)
         }
@@ -126,12 +222,16 @@ internal class AudioOverlayManager(
      * Heard from the track's next buffer on, without reloading it.
      */
     fun setTrackEqualizer(index: Int, equalizer: AudioEqualizer?) {
-        overlays.getOrNull(index)?.equalizer?.equalizer = equalizer
+        for (entry in tracks.getOrNull(index)?.entries.orEmpty()) {
+            entry.equalizer?.equalizer = equalizer
+        }
     }
 
     /** Updates playback speed on all overlay players, times each track's own. */
     fun setPlaybackSpeed(speed: Float) {
         for (entry in overlays) {
+            // What it has played so far ran at another speed.
+            entry.startedFromMs = null
             entry.player.setPlaybackSpeed(speed * entry.speed.toFloat())
         }
     }
@@ -147,23 +247,23 @@ internal class AudioOverlayManager(
     /** Pauses all overlay players without changing active state. */
     fun pauseAll() {
         for (entry in overlays) {
+            // One still waiting for its cue must not start by itself.
+            cancelTimers(entry)
             entry.player.pause()
         }
     }
 
     /** Pauses all overlay players and marks them inactive. */
     fun pauseAndDeactivateAll() {
-        for (entry in overlays) {
-            entry.player.pause()
-            entry.isActive = false
-        }
+        for (entry in overlays) halt(entry)
     }
 
     /** Stops all overlay players and marks them inactive. */
     fun stopAndDeactivateAll() {
+        cancelRest()
         for (entry in overlays) {
+            halt(entry)
             entry.player.stop()
-            entry.isActive = false
         }
     }
 
@@ -173,70 +273,294 @@ internal class AudioOverlayManager(
      * Starts, pauses, or drift-corrects each overlay based on whether
      * the video position falls within that track's active range.
      */
-    fun update(globalPositionMs: Long, isPlaying: Boolean) {
-        for (entry in overlays) {
-            val inRange = globalPositionMs >= entry.videoStartMs &&
-                (entry.videoEndMs == null || globalPositionMs < entry.videoEndMs)
-
-            if (inRange && isPlaying) {
-                val expectedAudioMs = entry.audioPositionAt(globalPositionMs)
-
-                // Clamp to trackEnd if set.
-                if (entry.trackEndMs != null && expectedAudioMs >= entry.trackEndMs) {
-                    if (entry.isActive) {
-                        entry.player.pause()
-                        entry.isActive = false
-                    }
-                    continue
-                }
-
-                if (!entry.isActive) {
-                    // Set the level before the first sample plays, so a
-                    // start inside a fade in does not blip at full volume.
-                    applyFadeGain(entry, expectedAudioMs)
-                    entry.player.seekTo(entry.startTargetFor(expectedAudioMs))
-                    entry.player.play()
-                    entry.isActive = true
-                } else {
-                    val actualMs = entry.player.currentPosition
-                    val targetMs = entry.correctionSeekMs(
-                        expectedMs = expectedAudioMs,
-                        actualMs = actualMs,
-                        loadedToMs = loadedToMs(entry.player),
-                        thresholdMs = DRIFT_THRESHOLD_MS,
-                    )
-                    if (targetMs != null) {
-                        val offMs = entry.videoMsOf(expectedAudioMs - actualMs)
-                        val leadMs = entry.videoMsOf(entry.seekLeadMs)
-                        DivineVideoPlayerLog.debug(
-                            "Overlay $offMs ms off the picture; " +
-                                "seeking $leadMs ms ahead of it",
-                            name = "DivineVideoPlayer.Audio",
-                        )
-                        applyFadeGain(entry, expectedAudioMs)
-                        entry.player.seekTo(targetMs)
-                    }
-                }
-            } else {
-                if (entry.isActive) {
-                    entry.player.pause()
-                    entry.isActive = false
-                }
-            }
+    fun update(clock: AudioOverlayClock) {
+        cancelRest()
+        if (tracks.isEmpty()) return
+        if (!clock.isPlaying) {
+            rest(clock)
+            return
+        }
+        for (track in tracks) {
+            follow(track, clock)
+            cueNext(track, clock)
         }
         ensureFadeTicker()
     }
 
+    /** Starts, stops or corrects the player of [track] that sounds in this lap. */
+    private fun follow(track: AudioOverlayTrack, clock: AudioOverlayClock) {
+        val entry = track.sounding
+        // Where the video loops, its clock can still read the end of the last
+        // lap after the sound has started the next one on time.
+        entry.steadyFromMs?.let { steadyFromMs ->
+            if (nowMs() < steadyFromMs) return
+            entry.steadyFromMs = null
+            if (entry.isActive) learnStartLead(entry)
+        }
+        if (!entry.window.covers(clock.positionMs)) {
+            if (entry.isActive) halt(entry)
+            return
+        }
+
+        if (entry.settledFromMs?.let { nowMs() < it } == true) {
+            stopWhenOver(entry, clock)
+            return
+        }
+
+        val expectedAudioMs = entry.audioPositionAt(clock.positionMs)
+        val actualMs = heardPositionMs(entry, clock) ?: entry.player.currentPosition
+        val inPlace = entry.isActive &&
+            abs(entry.videoMsOf(expectedAudioMs - actualMs)) <= DRIFT_THRESHOLD_MS
+        // Not in place where the video plays on from a pause, or looped by a
+        // seek, which no start could be timed to.
+        val ready = if (inPlace) null else track.entries.find { isReady(it, expectedAudioMs) }
+        if (ready != null) {
+            if (ready !== entry) {
+                halt(entry)
+                track.handOver()
+            }
+            startReady(ready)
+            stopWhenOver(ready, clock)
+            return
+        }
+
+        stopWhenOver(entry, clock)
+        if (!entry.isActive) {
+            // Set the level before the first sample plays, so a
+            // start inside a fade in does not blip at full volume.
+            applyFadeGain(entry, expectedAudioMs)
+            entry.readyAtMs = null
+            entry.player.seekTo(entry.startTargetFor(expectedAudioMs))
+            entry.player.play()
+            entry.isActive = true
+            return
+        }
+        val targetMs = entry.correctionSeekMs(
+            expectedMs = expectedAudioMs,
+            actualMs = actualMs,
+            loadedToMs = loadedToMs(entry.player),
+            thresholdMs = DRIFT_THRESHOLD_MS,
+        ) ?: return
+        val offMs = entry.videoMsOf(expectedAudioMs - actualMs)
+        val leadMs = entry.videoMsOf(entry.seekLeadMs)
+        DivineVideoPlayerLog.debug(
+            "Overlay $offMs ms off the picture; seeking $leadMs ms ahead of it",
+            name = "DivineVideoPlayer.Audio",
+        )
+        applyFadeGain(entry, expectedAudioMs)
+        entry.startedFromMs = null
+        entry.player.seekTo(targetMs)
+    }
+
+    /**
+     * Where in its file [entry] is heard now, by its output, or null for one
+     * seeked since it started. Its player's own position was measured up to
+     * 250 ms behind that on an emulator, seconds after the start, and the
+     * track was seeked off the picture for it.
+     */
+    private fun heardPositionMs(entry: AudioOverlayEntry, clock: AudioOverlayClock): Long? {
+        val startedFromMs = entry.startedFromMs ?: return null
+        val firstHeardNanos = entry.outputClock?.firstHeardNanos() ?: return null
+        val heardMs = (nowNanos() - firstHeardNanos) / NANOS_PER_MS
+        return startedFromMs + Math.round(heardMs * clock.speed * entry.speed)
+    }
+
+    /**
+     * Makes a player of [track] ready for the next time the track starts, and
+     * times its start once that is near.
+     */
+    private fun cueNext(track: AudioOverlayTrack, clock: AudioOverlayClock) {
+        val sounding = track.sounding
+        // Just started, up to its lead ahead of its cue: the video may still
+        // have to reach the cue, which is not another one.
+        if (sounding.steadyFromMs != null) return
+        val cue = sounding.window.nextCue(clock.positionMs, clock.lapMs) ?: return
+        val standby = track.standby
+        val entry = when {
+            // Stays the one for this cue, also once the other is free again:
+            // the two would sound at once.
+            standby != null && standby.readyAtMs == cue.audioMs -> standby
+            !sounding.isActive -> sounding
+            // Its own player is free again in time for a later cue.
+            !sounding.window.needsSecondPlayer(cue, clock.lapMs) -> return
+            // Still playing the end of the last lap.
+            standby?.isActive == true -> return
+            else -> standby ?: secondPlayer(sounding, clock).also { track.standby = it }
+        }
+        makeReady(entry, cue.audioMs)
+
+        val delayMs = clock.realMsUntil(cue.videoMs) - startLeadMs
+        val canBeTimed = !cue.inNextLap || clock.loopsGaplessly
+        if (!canBeTimed || delayMs > LOOKAHEAD_MS ||
+            entry.player.playbackState != Player.STATE_READY
+        ) {
+            cancelStart(entry)
+            return
+        }
+        // Timed again at every sync, by the video's latest position.
+        cancelStart(entry)
+        val start = Runnable {
+            entry.pendingStart = null
+            if (entry !== track.sounding) {
+                // What it is stopped at sounds on for as long as this start
+                // takes to sound, which is up to where the video loops.
+                halt(track.sounding)
+                track.handOver()
+            }
+            startReady(entry)
+            entry.steadyFromMs = nowMs() + STEADY_AFTER_MS
+            // A short sound is over before the next sync looks at it.
+            stopWhenOver(
+                entry,
+                clock.copy(positionMs = entry.videoStartMs - clock.videoMsIn(startLeadMs)),
+            )
+            ensureFadeTicker()
+        }
+        entry.pendingStart = start
+        handler.postDelayed(start, delayMs.coerceAtLeast(0L))
+    }
+
+    private fun secondPlayer(entry: AudioOverlayEntry, clock: AudioOverlayClock) = addPlayer(
+        clock.speed.toFloat(),
+        entry.window,
+        requireNotNull(entry.sound),
+        volume = entry.baseVolume,
+        equalizer = entry.equalizer?.equalizer,
+    )
+
+    /** Seeks [entry]'s idle player to [audioMs], unless it stands there. */
+    private fun makeReady(entry: AudioOverlayEntry, audioMs: Long) {
+        if (entry.isActive || entry.readyAtMs == audioMs) return
+        entry.player.seekTo(audioMs)
+        entry.readyAtMs = audioMs
+        applyFadeGain(entry, audioMs)
+    }
+
+    /** Whether [entry] stands ready close enough to [audioMs] to play on. */
+    private fun isReady(entry: AudioOverlayEntry, audioMs: Long): Boolean {
+        val readyAtMs = entry.readyAtMs ?: return false
+        return entry.player.playbackState == Player.STATE_READY &&
+            abs(entry.videoMsOf(audioMs - readyAtMs)) <= READY_TOLERANCE_MS
+    }
+
+    /** Plays [entry] from where its player stands ready. */
+    private fun startReady(entry: AudioOverlayEntry) {
+        cancelTimers(entry)
+        entry.forgetSeek()
+        entry.readyAtMs?.let { applyFadeGain(entry, it) }
+        entry.startedFromMs = entry.readyAtMs
+        entry.readyAtMs = null
+        entry.startedAtNanos = nowNanos()
+        entry.settledFromMs = nowMs() + SETTLED_AFTER_MS
+        entry.player.play()
+        entry.isActive = true
+    }
+
+    /** Learns [startLeadMs] from [entry], just started on its cue. */
+    private fun learnStartLead(entry: AudioOverlayEntry) {
+        val startedAtNanos = entry.startedAtNanos ?: return
+        val firstHeardNanos = entry.outputClock?.firstHeardNanos() ?: return
+        startLeadMs = Math.round((firstHeardNanos - startedAtNanos) / NANOS_PER_MS)
+            .coerceIn(0L, MAX_START_LEAD_MS)
+        DivineVideoPlayerLog.debug(
+            "Overlay heard $startLeadMs ms after its start",
+            name = "DivineVideoPlayer.Audio",
+        )
+    }
+
+    private fun nowMs(): Long = (nowNanos() / NANOS_PER_MS).toLong()
+
+    /**
+     * Stops [entry] where its track ends on the video, not up to a sync later.
+     * Like a start, a stop is heard only [startLeadMs] after it is made.
+     */
+    private fun stopWhenOver(entry: AudioOverlayEntry, clock: AudioOverlayClock) {
+        cancelStop(entry)
+        val endMs = entry.slot.endMs(clock.lapMs) ?: return
+        // Its file is over by then and plays out in full.
+        val fileMs = entry.player.duration
+        if (fileMs != C.TIME_UNSET && fileMs <= entry.slot.audioMsAt(endMs)) return
+        val delayMs = clock.realMsUntil(endMs) - startLeadMs
+        if (delayMs > LOOKAHEAD_MS) return
+        val stop = Runnable {
+            halt(entry)
+            // Until the picture has reached the end too, it would start again.
+            entry.steadyFromMs = nowMs() + startLeadMs
+        }
+        entry.pendingStop = stop
+        handler.postDelayed(stop, delayMs.coerceAtLeast(0L))
+    }
+
+    /**
+     * Stops what still sounds over the paused video, and makes every track
+     * ready to play on from where it rests: the sound at the picture, or its
+     * next start. Waits until the video rests, so scrubbing does not seek the
+     * tracks at every step.
+     */
+    private fun rest(clock: AudioOverlayClock) {
+        pauseAndDeactivateAll()
+        val rest = Runnable {
+            restRunnable = null
+            for (track in tracks) {
+                val entry = track.sounding
+                val audioMs = if (entry.window.covers(clock.positionMs)) {
+                    entry.audioPositionAt(clock.positionMs)
+                } else {
+                    entry.window.nextCue(clock.positionMs, clock.lapMs)?.audioMs
+                }
+                if (audioMs != null) makeReady(entry, audioMs)
+            }
+        }
+        restRunnable = rest
+        handler.postDelayed(rest, REST_SETTLE_MS)
+    }
+
+    private fun cancelRest() {
+        restRunnable?.let(handler::removeCallbacks)
+        restRunnable = null
+    }
+
+    /** Stops [entry]. One that only stood ready stays so. */
+    private fun halt(entry: AudioOverlayEntry) {
+        cancelTimers(entry)
+        entry.player.pause()
+        if (entry.isActive) entry.readyAtMs = null
+        entry.steadyFromMs = null
+        entry.settledFromMs = null
+        entry.startedFromMs = null
+        entry.startedAtNanos = null
+        entry.isActive = false
+    }
+
+    private fun cancelTimers(entry: AudioOverlayEntry) {
+        cancelStart(entry)
+        cancelStop(entry)
+    }
+
+    private fun cancelStart(entry: AudioOverlayEntry) {
+        entry.pendingStart?.let(handler::removeCallbacks)
+        entry.pendingStart = null
+    }
+
+    private fun cancelStop(entry: AudioOverlayEntry) {
+        entry.pendingStop?.let(handler::removeCallbacks)
+        entry.pendingStop = null
+    }
+
     /** Releases all overlay players and clears the list. */
     fun releaseAll() {
+        deviceCallback?.let { audioManager?.unregisterAudioDeviceCallback(it) }
+        deviceCallback = null
         handler.removeCallbacks(fadeTicker)
         fadeTickerScheduled = false
+        cancelRest()
         for (entry in overlays) {
+            cancelTimers(entry)
             entry.boost.release()
             entry.player.stop()
             entry.player.release()
         }
-        overlays.clear()
+        tracks.clear()
     }
 
     /**
@@ -253,28 +577,12 @@ internal class AudioOverlayManager(
             ?.volumeAt((entry.videoStartMs + elapsedMs).toDouble())?.toFloat() ?: 1f
         val gain = entry.fade.gainAt(
             elapsedMs = elapsedMs,
-            audibleMs = audibleMs(entry),
+            audibleMs = entry.window.endMs(lapMs = null)?.minus(entry.videoStartMs),
         ) * curveGain
         val volume = AudioSessionBoost.attenuationOf(entry.baseVolume) * gain
         if (entry.player.volume != volume) entry.player.volume = volume
         entry.boost.attach(entry.player.audioSessionId)
         entry.boost.setGain(AudioSessionBoost.boostOf(entry.baseVolume))
-    }
-
-    /**
-     * How long [entry] sounds in video time, which is where its fade out ends:
-     * the end of its slot on the video timeline, the end of its trimmed audio,
-     * or the end of the file, whichever comes first. Null while none of them
-     * is known.
-     */
-    private fun audibleMs(entry: AudioOverlayEntry): Long? {
-        val fileDurationMs = entry.player.duration
-        return listOfNotNull(
-            entry.videoEndMs?.let { it - entry.videoStartMs },
-            entry.trackEndMs?.let { entry.videoMsOf(it - entry.trackStartMs) },
-            fileDurationMs.takeIf { it != C.TIME_UNSET }
-                ?.let { entry.videoMsOf(it - entry.trackStartMs) },
-        ).minOrNull()
     }
 
     /**
@@ -309,6 +617,78 @@ internal class AudioOverlayManager(
 
         /** How often a fading track's volume is stepped. */
         private const val FADE_TICK_MS = 20L
+
+        /** How far ahead a start or stop is timed: two syncs and a little more. */
+        private const val LOOKAHEAD_MS = 450L
+
+        /** How far from where it stands ready a track may start without a seek. */
+        private const val READY_TOLERANCE_MS = 60L
+
+        /** How long after its cue a track is left alone before it is judged. */
+        private const val STEADY_AFTER_MS = 300L
+
+        /**
+         * How long after a start a player's position is not judged: it is
+         * estimated until its output reports; see [OverlayOutputClock].
+         */
+        private const val SETTLED_AFTER_MS = 1_000L
+
+        /** How long the paused video has to rest before the tracks follow it. */
+        private const val REST_SETTLE_MS = 100L
+
+        /** What a start costs until the first one has been measured. */
+        private const val DEFAULT_START_LEAD_MS = 60L
+
+        /** Longer than any audio output takes to start. */
+        private const val MAX_START_LEAD_MS = 500L
+
+        private const val NANOS_PER_MS = 1_000_000.0
+
+        private fun buildOverlayPlayer(
+            context: Context,
+            equalizer: TrackEqualizerAudioProcessor,
+            clock: OverlayOutputClock,
+        ): ExoPlayer = ExoPlayer.Builder(
+            context,
+            TrackEqualizerRenderersFactory(context, equalizer, clock),
+        ).setLoadControl(
+            // Kept behind the playhead, so the seek back to the start of
+            // the track when the video loops plays from memory instead of
+            // reloading it, which took ~0.45 s on a streamed song.
+            DefaultLoadControl.Builder()
+                .setBackBuffer(BACK_BUFFER_MS, true)
+                .build(),
+        ).build()
+    }
+}
+
+/** What a track plays, kept to load it into a second player. */
+internal class AudioOverlaySound(
+    val uri: String,
+    val fade: AudioOverlayFade,
+    val volumeCurve: AudioOverlayVolumeCurve?,
+)
+
+/** One track's players. */
+@UnstableApi
+internal class AudioOverlayTrack(sounding: AudioOverlayEntry) {
+    /** The one that sounds in this lap, or starts next. */
+    var sounding: AudioOverlayEntry = sounding
+        private set
+
+    /**
+     * The one that takes over where the video loops, for a track that sounds
+     * up to there. Made once the track first needs it.
+     */
+    var standby: AudioOverlayEntry? = null
+
+    val entries: List<AudioOverlayEntry> get() = listOfNotNull(sounding, standby)
+
+    /** Swaps the two: the one that sounded stands by for the next lap. */
+    fun handOver() {
+        val next = standby ?: return
+        standby = sounding
+        sounding = next
     }
 }
 
@@ -332,14 +712,46 @@ internal class AudioOverlayEntry(
     val boost: AudioSessionBoost = AudioSessionBoost(),
     /** The track's equalizer, in its player's audio sink. */
     val equalizer: TrackEqualizerAudioProcessor? = null,
+    val sound: AudioOverlaySound? = null,
+    val outputClock: OverlayOutputClock? = null,
 ) {
+    /** Where the track sits on the video, and the part of its file it may play. */
+    val slot = AudioOverlayWindow(videoStartMs, videoEndMs, trackStartMs, trackEndMs, speed)
+
+    /** [slot], up to the file's end once that is known to come first. */
+    val window: AudioOverlayWindow
+        get() {
+            val fileEndMs = player.duration.takeIf { it != C.TIME_UNSET } ?: return slot
+            return slot.copy(trackEndMs = minOf(trackEndMs ?: fileEndMs, fileEndMs))
+        }
+
+    /** Where in the file its idle player stands ready to start, if anywhere. */
+    var readyAtMs: Long? = null
+
+    /** Where in its file it was last started, unless it was seeked since. */
+    var startedFromMs: Long? = null
+
+    /** When it was last started from where it stood ready. */
+    var startedAtNanos: Long? = null
+
+    /** Until when it is left alone after starting on its cue. */
+    var steadyFromMs: Long? = null
+
+    /** Until when its position is not judged after such a start. */
+    var settledFromMs: Long? = null
+
+    /** Starts it on its cue, once that is near. */
+    var pendingStart: Runnable? = null
+
+    /** Stops it where its track ends, once that is near. */
+    var pendingStop: Runnable? = null
+
     /** Whether this track is sounding with a fade or curve that needs stepping. */
     val isFading: Boolean
         get() = isActive && player.playWhenReady && (!fade.isNone || volumeCurve != null)
 
     /** The position in the file that plays at [videoPositionMs]. */
-    fun audioPositionAt(videoPositionMs: Long): Long =
-        trackStartMs + Math.round((videoPositionMs - videoStartMs) * speed)
+    fun audioPositionAt(videoPositionMs: Long): Long = slot.audioMsAt(videoPositionMs)
 
     /** How long [fileMs] of the file takes to play, in video time. */
     fun videoMsOf(fileMs: Long): Long = Math.round(fileMs / speed)
@@ -375,8 +787,13 @@ internal class AudioOverlayEntry(
      * playing, so what it costs is not learned as [seekLeadMs].
      */
     fun startTargetFor(expectedMs: Long): Long {
-        pendingSeek = null
+        forgetSeek()
         return expectedMs + seekLeadMs
+    }
+
+    /** Drops the last seek, which says nothing about a track started since. */
+    fun forgetSeek() {
+        pendingSeek = null
     }
 
     /**
@@ -409,7 +826,7 @@ internal class AudioOverlayEntry(
             }
             pendingSeek = null
         }
-        val driftMs = kotlin.math.abs(expectedMs - actualMs) / speed
+        val driftMs = abs(expectedMs - actualMs) / speed
         if (driftMs <= thresholdMs) return null
         val targetMs = expectedMs + seekLeadMs
         pendingSeek = PendingSeek(
