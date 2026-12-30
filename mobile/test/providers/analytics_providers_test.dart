@@ -1,15 +1,26 @@
 // ABOUTME: Tests authenticated identity fan-out to Analytics and Crashlytics.
 
+import 'dart:async';
+
 import 'package:analytics/analytics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/recording_consumption_analytics.dart';
+
+class _MockAuthService extends Mock implements AuthService {}
+
+class _MockCrashReportingService extends Mock
+    implements CrashReportingService {}
 
 class _RecordingFirebaseSink extends FirebaseAnalyticsEventSink {
   final properties = <String, String?>{};
@@ -24,15 +35,25 @@ class _RecordingFirebaseSink extends FirebaseAnalyticsEventSink {
 class _RecordingSink implements AnalyticsEventSink {
   final userIds = <String?>[];
   final eventNames = <String>[];
+  final callOrder = <String>[];
+  Completer<void>? setUserIdGate;
 
   @override
-  Future<void> setUserId(String? userId) async => userIds.add(userId);
+  Future<void> setUserId(String? userId) async {
+    callOrder.add('setUserId:$userId');
+    final gate = setUserIdGate;
+    if (gate != null) await gate.future;
+    userIds.add(userId);
+  }
 
   @override
   Future<void> logEvent({
     required String name,
     required Map<String, Object> parameters,
-  }) async => eventNames.add(name);
+  }) async {
+    callOrder.add('logEvent:$name');
+    eventNames.add(name);
+  }
 
   @override
   Future<void> logScreenView({
@@ -133,6 +154,53 @@ void main() {
       await pumpEventQueue();
       expect(sink.eventNames, ['auth_method_started']);
     });
+
+    test(
+      'awaits setUserId on AnalyticsIdentityCoordinator before logging '
+      'auth_method_completed success',
+      () async {
+        SharedPreferences.setMockInitialValues({'analytics_enabled': true});
+        addTearDown(() => SharedPreferences.setMockInitialValues({}));
+        final preferences = await SharedPreferences.getInstance();
+        final setUserIdGate = Completer<void>();
+        final sink = _RecordingSink()..setUserIdGate = setUserIdGate;
+        final authService = _MockAuthService();
+        when(() => authService.currentPublicKeyHex).thenReturn(pubkey);
+        final crashReporting = _MockCrashReportingService();
+        when(() => crashReporting.setUserId(any())).thenAnswer((_) async {});
+
+        final container = ProviderContainer(
+          overrides: [
+            analyticsEventSinkProvider.overrideWithValue(sink),
+            sharedPreferencesProvider.overrideWithValue(preferences),
+            authServiceProvider.overrideWithValue(authService),
+            crashReportingServiceProvider.overrideWithValue(crashReporting),
+          ],
+        );
+        addTearDown(container.dispose);
+        final tracker = container.read(authAnalyticsTrackerProvider);
+
+        tracker.recordCompleted(
+          method: AuthAnalyticsMethod.apple,
+          flow: AuthAnalyticsFlow.social,
+          outcome: AuthAnalyticsOutcome.success,
+          newlyRegistered: true,
+        );
+        await pumpEventQueue();
+
+        expect(sink.callOrder, ['setUserId:$pubkey']);
+        expect(sink.eventNames, isEmpty);
+
+        setUserIdGate.complete();
+        await pumpEventQueue();
+
+        expect(sink.userIds, [pubkey]);
+        expect(sink.callOrder, [
+          'setUserId:$pubkey',
+          'logEvent:auth_method_completed',
+        ]);
+      },
+    );
   });
 
   group('analyticsUserPropertySetterProvider', () {

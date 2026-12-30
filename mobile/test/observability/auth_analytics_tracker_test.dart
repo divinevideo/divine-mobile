@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:analytics/analytics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/auth_result.dart';
@@ -275,5 +277,108 @@ void main() {
       ]);
       expect(sink.events, isEmpty);
     });
+
+    test(
+      'awaits syncAuthenticatedIdentity before logging a successful '
+      'auth_method_completed event',
+      () async {
+        final sink = _RecordingAnalyticsSink();
+        final order = <String>[];
+        final identityReady = Completer<void>();
+        final tracker = AuthAnalyticsTracker(
+          analytics: sink,
+          collectionAllowed: () => true,
+          syncAuthenticatedIdentity: () async {
+            order.add('sync_start');
+            await identityReady.future;
+            order.add('sync_done');
+          },
+        );
+
+        tracker.recordCompleted(
+          method: AuthAnalyticsMethod.apple,
+          flow: AuthAnalyticsFlow.social,
+          outcome: AuthAnalyticsOutcome.success,
+          newlyRegistered: true,
+        );
+        await pumpEventQueue();
+
+        expect(order, ['sync_start']);
+        expect(sink.events, isEmpty);
+
+        identityReady.complete();
+        await pumpEventQueue();
+
+        expect(order, ['sync_start', 'sync_done']);
+        expect(sink.events, hasLength(1));
+        expect(sink.events.single['name'], 'auth_method_completed');
+      },
+    );
+
+    test(
+      'skips syncAuthenticatedIdentity for started and non-success outcomes',
+      () async {
+        final sink = _RecordingAnalyticsSink();
+        var syncCalls = 0;
+        final tracker = AuthAnalyticsTracker(
+          analytics: sink,
+          collectionAllowed: () => true,
+          syncAuthenticatedIdentity: () async => syncCalls++,
+        );
+
+        tracker
+          ..recordStarted(
+            method: AuthAnalyticsMethod.google,
+            flow: AuthAnalyticsFlow.social,
+          )
+          ..recordCompleted(
+            method: AuthAnalyticsMethod.google,
+            flow: AuthAnalyticsFlow.social,
+            outcome: AuthAnalyticsOutcome.cancelled,
+          )
+          ..recordCompleted(
+            method: AuthAnalyticsMethod.google,
+            flow: AuthAnalyticsFlow.social,
+            outcome: AuthAnalyticsOutcome.failure,
+            failureReason: AuthAnalyticsFailureReason.unexpected,
+          );
+        await pumpEventQueue();
+
+        expect(syncCalls, 0);
+        expect(sink.events, hasLength(3));
+      },
+    );
+
+    test(
+      'still logs auth_method_completed if syncAuthenticatedIdentity throws',
+      () async {
+        await LogCaptureService().clearAllLogs();
+        final sink = _RecordingAnalyticsSink();
+        final tracker = AuthAnalyticsTracker(
+          analytics: sink,
+          collectionAllowed: () => true,
+          syncAuthenticatedIdentity: () async =>
+              throw StateError('identity sync unavailable'),
+        );
+
+        tracker.recordCompleted(
+          method: AuthAnalyticsMethod.email,
+          flow: AuthAnalyticsFlow.signUp,
+          outcome: AuthAnalyticsOutcome.success,
+          newlyRegistered: true,
+        );
+        await pumpEventQueue();
+
+        expect(sink.events, hasLength(1));
+        expect(sink.events.single['name'], 'auth_method_completed');
+        final warnings = LogCaptureService()
+            .getRecentLogs(minLevel: LogLevel.warning)
+            .map((entry) => entry.message)
+            .where((message) => message.contains('identity sync failed'));
+        expect(warnings, [
+          'Auth analytics identity sync failed (event=auth_method_completed, error=StateError)',
+        ]);
+      },
+    );
   });
 }
