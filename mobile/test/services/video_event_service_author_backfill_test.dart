@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart'
@@ -78,6 +79,28 @@ void main() {
     tearDown(() async {
       service.dispose();
       await eventStream.close();
+    });
+
+    test("asks for the author's deletions before their videos", () async {
+      await service.subscribeToUserVideos(_authorA);
+
+      final filters =
+          verify(
+                () => nostr.subscribe(
+                  captureAny(),
+                  onEose: any(named: 'onEose'),
+                ),
+              ).captured.single
+              as List<Filter>;
+      expect(filters.map((filter) => filter.kinds), [
+        [EventKind.eventDeletion],
+        NIP71VideoKinds.getAllVideoKinds(),
+        [EventKind.genericRepost],
+      ]);
+      expect(filters.map((filter) => filter.limit), [50, 50, 10]);
+      for (final filter in filters) {
+        expect(filter.authors, [_authorA]);
+      }
     });
 
     test('backfills only this author across feeds, newest first', () async {

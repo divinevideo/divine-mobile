@@ -3,7 +3,7 @@
 Status: Current
 Validated against: `mobile/lib/services/video_event_service.dart`,
 `mobile/lib/services/feed_load_trace.dart`, and
-`mobile/lib/services/performance_monitoring_service.dart` on 2026-12-25.
+`mobile/lib/services/performance_monitoring_service.dart` on 2026-12-30.
 
 The `feed_load_*` custom traces measure how long a newly created feed load
 takes to reach its first terminal milestone. They cover the cache lookup and
@@ -136,20 +136,27 @@ first completion call wins; all later completion calls are no-ops.
 | `completion` | What the duration ends at | Winning `event_count` |
 | --- | --- | ---: |
 | `cache` | A nonempty cache result has been processed and listeners have been notified | Number of events returned by the cache query |
-| `first_relay_event` | The first raw relay event reaches the stream listener | `1` |
-| `eose_empty` | EOSE arrives before any relay event reaches the listener | `0` |
-| `timeout` | The 30-second no-event, no-EOSE fuse fires | `0` |
+| `first_relay_event` | The first raw relay event other than a deletion reaches the stream listener | `1` |
+| `eose_empty` | EOSE arrives before any relay event other than a deletion reaches the listener | `0` |
+| `timeout` | The 30-second fuse fires with no EOSE and no event other than a deletion | `0` |
 | `error` | The relay stream errors before another completion wins | `0` |
 | `done` | The relay stream closes before another completion wins | `0` |
 | `cancelled` | The load is unsubscribed or replaced before another completion wins | `0` |
 | `disposed` | The service is torn down while the load is still pending | `0` |
 | `setup_error` | Creating the relay subscription throws before another completion wins | `0` |
-| `eose` | EOSE arrives after one or more relay events | Not currently observable as the winning value |
+| `eose` | EOSE arrives after one or more relay events other than deletions | Not currently observable as the winning value |
 
 The `eose` call site remains in the implementation, but the first relay event
-completes the same trace as `first_relay_event`. By the time EOSE can report a
-positive relay count, that earlier completion has already won. An EOSE with no
-listener-delivered events reports `eose_empty` instead.
+other than a deletion completes the same trace as `first_relay_event`. By the
+time EOSE can report a positive relay count, that earlier completion has already
+won. An EOSE with no listener-delivered events other than deletions reports
+`eose_empty` instead.
+
+A profile load asks for the author's Kind 5 deletions before their videos,
+because Divine's relay answers the filters of one request in order (#12309). A
+deletion therefore completes no trace, adds nothing to `event_count` and does
+not stop the 30-second fuse: it says nothing about whether the videos are
+coming.
 
 `timeout` counts a load that has no other result when its 30-second fuse fires,
 also a hashtag's or a profile's while another one is open on top of it
@@ -292,11 +299,11 @@ events are then passed through normal ingestion, which can reject duplicates,
 blocked content, hidden content, and other events that should not enter the
 feed. The count can therefore be greater than the number added to the feed.
 
-For relay processing, the counter increments as soon as each raw event reaches
-the stream listener, before kind checks, duplicate detection, block filtering,
-content filtering, or parsing. In current first-wins behavior, the only
-successful relay value that retains a nonzero count is `first_relay_event`,
-which reports `1`.
+For relay processing, the counter increments as soon as each raw event other
+than a deletion reaches the stream listener, before the remaining kind checks,
+duplicate detection, block filtering, content filtering, or parsing. In current
+first-wins behavior, the only successful relay value that retains a nonzero
+count is `first_relay_event`, which reports `1`.
 
 Do not use `event_count` as an impression, rendered-video, accepted-video, or
 unique-video metric.

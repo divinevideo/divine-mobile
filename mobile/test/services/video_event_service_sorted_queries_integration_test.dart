@@ -9,6 +9,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/constants/app_constants.dart';
+import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/relay_capability_service.dart';
@@ -199,8 +200,7 @@ void main() {
           () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
         ).called(1);
 
-        final filters = capturedFiltersList.last;
-        final filterJson = filters[0].toJson();
+        final filterJson = _videoFilter(capturedFiltersList.last).toJson();
 
         // Should have sort AND other filters
         expect(filterJson['sort']['field'], 'loop_count');
@@ -394,8 +394,7 @@ void main() {
           () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
         ).called(1);
 
-        final filters = capturedFiltersList.last;
-        final filterJson = filters[0].toJson();
+        final filterJson = _videoFilter(capturedFiltersList.last).toJson();
 
         expect(filterJson['sort']['field'], 'created_at');
         expect(filterJson['authors'], ['pubkey1', 'pubkey2']);
@@ -432,8 +431,7 @@ void main() {
           () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
         ).called(1);
 
-        final filters = capturedFiltersList.last;
-        final filterJson = filters[0].toJson();
+        final filterJson = _videoFilter(capturedFiltersList.last).toJson();
 
         expect(filterJson['sort']['field'], 'loop_count');
         expect(filterJson['authors'], ['user_pubkey']);
@@ -441,3 +439,8 @@ void main() {
     });
   });
 }
+
+/// The request's video filter: an author's deletions are asked for before it.
+Filter _videoFilter(List<Filter> filters) => filters.singleWhere(
+  (filter) => filter.kinds!.any(NIP71VideoKinds.isVideoKind),
+);

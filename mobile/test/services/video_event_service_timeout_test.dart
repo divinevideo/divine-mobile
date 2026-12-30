@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/connection_status_service.dart';
@@ -238,6 +239,27 @@ void main() {
               'the retry must re-establish the feed that timed out, which is '
               'only possible if the timeout kept its stored parameters',
         );
+      });
+    });
+
+    test('re-issues a profile whose relay sent deletions but no video', () {
+      fakeAsync((fake) {
+        openProfile();
+        fake.flushMicrotasks();
+        relayStreams.single.add(
+          Event(
+            author,
+            EventKind.eventDeletion,
+            [
+              ['e', 'f' * 64],
+            ],
+            '',
+            createdAt: 1000,
+          ),
+        );
+        fake.elapse(const Duration(seconds: 41));
+
+        expect(subscribeCalls, hasLength(2));
       });
     });
 
