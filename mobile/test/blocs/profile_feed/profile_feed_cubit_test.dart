@@ -174,6 +174,7 @@ class _Harness {
       return () {};
     });
     when(() => blocklist.shouldFilterFromFeeds(any())).thenReturn(false);
+    when(() => blocklist.canUnblock(any())).thenReturn(true);
     when(() => pins.readCached(any())).thenAnswer((_) async => null);
     when(() => pins.fetch(any())).thenAnswer((_) async => const []);
     when(() => pins.releaseDeleted(any())).thenAnswer((_) async => null);
