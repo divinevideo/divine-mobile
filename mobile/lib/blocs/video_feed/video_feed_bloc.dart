@@ -434,6 +434,14 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       includeUnavailable: true,
       onHidden: reasons.add,
     );
+    if (videos.isEmpty && reasons.isEmpty) {
+      // The session filters its queue without saying why it dropped a video.
+      _removalRepository.applyContentPreferences(
+        state.videos,
+        includeUnavailable: true,
+        onHidden: reasons.add,
+      );
+    }
     final activeKey = state.videos.isEmpty
         ? null
         : state

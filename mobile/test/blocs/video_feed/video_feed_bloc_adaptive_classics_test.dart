@@ -258,6 +258,53 @@ void main() {
 
         expect(bloc.state.videos, [_video(20), _video(22)]);
       });
+
+      test('says that a block emptied the feed', () async {
+        final blocked = _video(21);
+        final bloc = VideoFeedBloc(
+          videosRepository: videosRepository,
+          followRepository: followRepository,
+          curatedListRepository: curatedListRepository,
+          classicSession: ClassicFeedSession(
+            loadPage: (_) async =>
+                HomeFeedResult(videos: [blocked], hasMore: false),
+            // Home's session filters its own queue the same way.
+            filter: (videos) => videosRepository.applyContentPreferences(
+              videos,
+              includeUnavailable: true,
+            ),
+          ),
+          adaptiveClassicsEnabledStream: gate.stream,
+        );
+        addTearDown(bloc.close);
+        gate.add(true);
+        bloc.add(
+          const VideoFeedStarted(mode: FeedMode.classic, forceMode: true),
+        );
+        await pumpEventQueue();
+        expect(bloc.state.videos, [blocked]);
+
+        when(
+          () => videosRepository.applyContentPreferences(
+            any(),
+            includeUnavailable: true,
+            onHidden: any(named: 'onHidden'),
+          ),
+        ).thenAnswer((call) {
+          final onHidden =
+              call.namedArguments[#onHidden]
+                  as void Function(FeedHiddenReason)?;
+          for (final _ in call.positionalArguments.single as List<VideoEvent>) {
+            onHidden?.call(FeedHiddenReason.blocked);
+          }
+          return [];
+        });
+        bloc.add(VideoFeedBlocklistChanged(blockedPubkey: blocked.pubkey));
+        await pumpEventQueue();
+
+        expect(bloc.state.videos, isEmpty);
+        expect(bloc.state.hiddenReasons, {FeedHiddenReason.blocked});
+      });
     });
 
     test(
