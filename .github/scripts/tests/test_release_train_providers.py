@@ -17,6 +17,7 @@ from release_train.providers import (
     Play,
     ProviderError,
     ResponseUnavailable,
+    WEAR_VERSION_CODE_OFFSET,
     request_json,
     verify_bundle,
 )
@@ -531,6 +532,24 @@ class PlayDraftRecoveryTest(unittest.TestCase):
                         self.run_upload(*first, {"id": "fresh"}, self.older, second)
                     self.assertEqual(sum("/bundles?" in c[1] for c in self.http.calls), 2)
                     self.assertFalse(any(":commit" in c[1] for c in self.http.calls))
+
+    def test_wear_bundle_does_not_stop_recovery(self):
+        # The watch app shares the package; its codes start at this offset.
+        gradle = Path(__file__).resolve().parents[3] / "mobile/android/wear/build.gradle.kts"
+        self.assertIn(f"wearVersionCodeOffset = {WEAR_VERSION_CODE_OFFSET:_}\n", gradle.read_text())
+        wear = {"versionCode": WEAR_VERSION_CODE_OFFSET + 9}
+        older = {"bundles": [{"versionCode": 9}, wear]}
+        landed = {"bundles": [{"versionCode": 10, "sha256": self.digest}, wear]}
+        lost = ResponseUnavailable("lost")
+        for responses in [
+            (lost, landed),
+            (lost, older, {}, {"id": "fresh"}, older, {"versionCode": 10}),
+            (self.expired, {"id": "fresh"}, older, {"versionCode": 10}),
+        ]:
+            with self.subTest(responses=responses):
+                self.http = StrictHTTP()
+                self.run_upload(*responses, {}, {})
+                self.assertIn(":commit?", self.http.calls[-1][1])
 
     def test_unexpected_upload_reply_reaches_no_track(self):
         for reply in [{"versionCode": 11}, {}, []]:

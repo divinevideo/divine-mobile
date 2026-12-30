@@ -31,6 +31,9 @@ from release_train.coordinator import (
 APP_ID = "6747959501"
 PACKAGE = "co.openvine.app"
 PLAY_EDIT_RETRY_DELAYS = (5, 15, 30)
+# Wear OS bundles share the package and use version codes from here up
+# (mobile/android/wear/build.gradle.kts).
+WEAR_VERSION_CODE_OFFSET = 1_000_000_000
 
 
 class ProviderError(RuntimeError):
@@ -566,7 +569,9 @@ class Play:
             not isinstance(b, dict) or type(b.get("versionCode")) is not int for b in bundles
         ):
             raise ProviderError("Cannot verify Play draft inventory")
-        current = [b for b in bundles if b["versionCode"] >= int(number)]
+        current = [
+            b for b in bundles if int(number) <= b["versionCode"] < WEAR_VERSION_CODE_OFFSET
+        ]
         if not current:
             return None
         if (len(current) == 1 and current[0]["versionCode"] == int(number)
