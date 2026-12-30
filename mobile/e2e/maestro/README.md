@@ -475,8 +475,9 @@ live relay. `fullRegression` additionally fails outright on a PRODUCTION build,
 because `searchTags` asserts the `STG` badge.
 
 ```bash
-# iOS Simulator
-flutter build ios --simulator \
+# iOS Simulator. Flutter asks which one because the app embeds a Watch app.
+# Pass the UDID, not the name: xcrun simctl list devices available
+flutter build ios --simulator -d <udid> \
   --dart-define=DEFAULT_ENV=STAGING
 
 # Android emulator

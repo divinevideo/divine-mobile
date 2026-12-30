@@ -204,6 +204,94 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             workflow["artifacts"],
         )
 
+    def test_ios_simulator_builds_name_a_simulator(self) -> None:
+        # The app embeds a Watch app, and Flutter refuses to build such an app
+        # for a simulator without a device id (#12848). Run the real steps
+        # with a flutter that refuses the same way.
+        workflows = self._resolved_config()["workflows"]
+        simulator_build = re.compile(r"flutter build ios(?! --config-only).*--simulator")
+        selected = [
+            name
+            for name, workflow in workflows.items()
+            if any(
+                simulator_build.search(step.get("script", ""))
+                for step in workflow.get("scripts", [])
+            )
+        ]
+        self.assertEqual(["ios-simulator-build", "e2e-smoke-ios"], selected)
+
+        for name in selected:
+            with self.subTest(workflow=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                self._write_ios_simulator_build_stubs(root)
+                steps = workflows[name]["scripts"]
+                names = [step["name"] for step in steps]
+                build = names.index("Build iOS Simulator app")
+                env = {
+                    "PATH": f"{root}:{os.environ['PATH']}",
+                    "CM_ENV": str(root / "cm_env"),
+                }
+                if "Pick iOS Simulator" in names[:build]:
+                    pick = steps[names.index("Pick iOS Simulator")]["script"]
+                    self._run_step(pick, root, env)
+                    # Codemagic hands CM_ENV lines to the steps that follow.
+                    exported = (root / "cm_env").read_text().splitlines()
+                    env.update(line.split("=", 1) for line in exported)
+
+                self._run_step(steps[build]["script"], root, env)
+
+                self.assertIn("-d PICKED-UDID", (root / "flutter.args").read_text())
+                # Downloaded and run by hand, so it has to open on Intel too.
+                # The E2E app only ever runs on the machine that built it.
+                self.assertEqual(
+                    "NO" if name == "ios-simulator-build" else "unset",
+                    (root / "flutter.only_active_arch").read_text(),
+                )
+
+    def _run_step(self, script: str, root: Path, env: dict[str, str]) -> None:
+        # Codemagic fills in ${{ inputs.NAME }} before the shell sees the step.
+        filled = re.sub(r"\$\{\{.*?\}\}", "INPUT", script)
+        result = subprocess.run(
+            ["bash", "-e", "-c", filled],
+            cwd=root,
+            env=env,
+            check=False,
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+
+    def _write_ios_simulator_build_stubs(self, root: Path) -> None:
+        devices = {
+            "devices": {
+                "iOS": [
+                    {"name": "iPad mini", "udid": "OTHER-UDID", "isAvailable": True},
+                    {"name": "iPhone 17 Pro", "udid": "PICKED-UDID", "isAvailable": True},
+                ]
+            }
+        }
+        (root / "devices.json").write_text(json.dumps(devices))
+        (root / "scripts").mkdir()
+        (root / "scripts" / "check_ios_analytics_product.sh").write_text("exit 0\n")
+        stubs = {
+            "xcodebuild": "exit 0\n",
+            "xcrun": f"cat {shlex.quote(str(root / 'devices.json'))}\n",
+            "flutter": (
+                'printf "%s" "$*" > flutter.args\n'
+                'printf "%s" "${FLUTTER_XCODE_ONLY_ACTIVE_ARCH:-unset}"'
+                " > flutter.only_active_arch\n"
+                'while [ "$#" -gt 0 ]; do\n'
+                '  if [ "$1" = -d ] && [ -n "$2" ]; then exit 0; fi\n'
+                "  shift\n"
+                "done\n"
+                'echo "No simulator device ID has been set." >&2\n'
+                "exit 1\n"
+            ),
+        }
+        for name, body in stubs.items():
+            (root / name).write_text("#!/bin/sh\n" + body)
+            (root / name).chmod(0o755)
+
     def test_pod_install_only_targets_the_app_workspace(self) -> None:
         pod_install = self._definition_block("pod_install")
 

@@ -127,7 +127,8 @@ For safe capture:
    both builds; the trigger event must resolve to the synthetic video so the
    base behavior can be observed.
 3. Build each revision from `mobile/` using
-   `flutter build ios --simulator --debug --dart-define=DEFAULT_ENV=LOCAL`.
+   `flutter build ios --simulator --debug -d <device> --dart-define=DEFAULT_ENV=LOCAL`,
+   where `<device>` is the capture simulator's UDID.
    Install `build/ios/iphonesimulator/Runner.app` on the capture simulator, sign
    into the synthetic account, and enable notification permission.
 4. Background the app and inject an alert with `xcrun simctl push` using the
