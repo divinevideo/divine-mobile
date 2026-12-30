@@ -68,6 +68,10 @@ class EffectCatalogCubit extends Cubit<EffectCatalogState>
     try {
       await for (final catalog in _repository.watchCatalog()) {
         if (isClosed) return;
+        // The cache can hold an older catalog than the one loadStored found
+        // on the device, and showing it would offer a look it blocks.
+        final current = state.catalog;
+        if (current != null && catalog.revision < current.revision) continue;
         emitIfOpen(state.copyWith(catalog: catalog));
       }
     } on EffectCatalogRejectedException catch (error, stackTrace) {

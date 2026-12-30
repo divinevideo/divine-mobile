@@ -18,6 +18,20 @@ class _FailingEffectCatalog extends FakeEffectCatalog {
   }
 }
 
+/// A device whose cache still holds an older catalog than the one it
+/// accepted last, as after a cache write that failed, and that is offline.
+class _OlderCacheEffectCatalog extends FakeEffectCatalog {
+  _OlderCacheEffectCatalog({required this.cached, super.stored});
+
+  final EffectCatalog cached;
+
+  @override
+  Stream<EffectCatalog> watchCatalog() async* {
+    yield cached;
+    throw const EffectCatalogDownloadException('offline');
+  }
+}
+
 void main() {
   group(EffectCatalogCubit, () {
     final stored = EffectCatalog(revision: 1, looks: [catalogLook()]);
@@ -67,6 +81,21 @@ void main() {
           expect: () => [EffectCatalogState(catalog: stored)],
         );
       }
+
+      blocTest<EffectCatalogCubit, EffectCatalogState>(
+        'never goes back to an older catalog than the one it shows',
+        build: () => EffectCatalogCubit(
+          repository: _OlderCacheEffectCatalog(
+            cached: stored,
+            stored: published,
+          ),
+        ),
+        act: (cubit) async {
+          await cubit.loadStored();
+          await cubit.refresh();
+        },
+        expect: () => [EffectCatalogState(catalog: published)],
+      );
     });
 
     group('keepTable', () {
