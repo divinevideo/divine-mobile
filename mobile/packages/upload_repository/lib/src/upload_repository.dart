@@ -88,13 +88,14 @@ class UploadRepository {
   }) {}
 
   /// Attempts the OS background uploader
-  /// ([BlossomUploadService.uploadVideoInBackground]) *first* for a fresh
-  /// publish — it survives app suspension and is fastest on a healthy
-  /// connection — then falls back to the in-process chunked resumable path if
-  /// that OS attempt fails (a user cancel is treated as terminal and does NOT
-  /// fall back). Set to `false` to skip the OS attempt and go straight to the
-  /// in-process path. Requires the blossom service to have been built with a
-  /// background transport.
+  /// ([BlossomUploadService.uploadVideoInBackground]) *first* for fresh small
+  /// publishes (within the resumable threshold) — it survives app suspension
+  /// and is fastest on a healthy connection — then falls back to the
+  /// in-process chunked resumable path if that OS attempt fails (a user cancel
+  /// is treated as terminal and does NOT fall back). Larger videos and retries
+  /// skip the OS-first direct `PUT` and start on chunked resumable directly.
+  /// Set to `false` to skip the OS attempt regardless of size. Requires the
+  /// blossom service to have been built with a background transport.
   final bool useBackgroundUpload;
 
   // Core services

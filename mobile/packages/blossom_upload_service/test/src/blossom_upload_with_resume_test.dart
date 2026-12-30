@@ -1697,8 +1697,8 @@ void main() {
     );
 
     test(
-      'keeps OS-first direct PUT when cached server does not support '
-      'resumable sessions or file cannot be stat-ed',
+      'keeps OS-first direct PUT for cold-cache and non-resumable custom '
+      'servers',
       () async {
         final transport = _FakeTransport();
         final service = BlossomUploadService(
@@ -1708,18 +1708,28 @@ void main() {
           backgroundTransport: transport,
         );
 
-        // Server does not advertise resumable-sessions (and sends malformed
-        // threshold headers that must be ignored cleanly).
+        // Cold cache on a non-Divine custom server keeps OS-first even when
+        // the file exceeds the direct threshold.
+        final coldResult = await service.uploadVideoWithResume(
+          videoFile: videoFile,
+          nostrPubkey: _testPublicKey,
+          taskId: 'task-custom-cold',
+          title: 'Cold custom server',
+          description: null,
+          hashtags: null,
+          proofManifestJson: null,
+          directUploadThresholdBytes: 1,
+        );
+        expect(coldResult.success, isTrue);
+        expect(transport.enqueuedTaskIds, equals(['task-custom-cold']));
+
+        // Server does not advertise resumable-sessions.
         when(
           () => dio.head<dynamic>(any(), options: any(named: 'options')),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
             statusCode: 200,
-            headers: Headers.fromMap({
-              DivineUploadHeaders.resumableThreshold: ['not-a-number'],
-              DivineUploadHeaders.directUploadMaxBytes: ['0'],
-            }),
           ),
         );
         when(
@@ -1752,9 +1762,8 @@ void main() {
         );
         expect(warmup.success, isTrue);
 
-        // Even with a low threshold override, a known non-resumable server
-        // keeps OS-first direct PUT.
-        final result = await service.uploadVideoWithResume(
+        // Cached non-resumable custom server also keeps OS-first direct PUT.
+        final cachedResult = await service.uploadVideoWithResume(
           videoFile: videoFile,
           nostrPubkey: _testPublicKey,
           taskId: 'task-custom-non-resumable',
@@ -1764,16 +1773,31 @@ void main() {
           proofManifestJson: null,
           directUploadThresholdBytes: 1,
         );
-        expect(result.success, isTrue);
+        expect(cachedResult.success, isTrue);
         expect(
           transport.enqueuedTaskIds,
-          equals(['task-custom-non-resumable']),
+          equals(['task-custom-cold', 'task-custom-non-resumable']),
+        );
+      },
+    );
+
+    test(
+      'missing file does not throw from size check on a Divine host and '
+      'returns a failure result',
+      () async {
+        final transport = _FakeTransport();
+        final service = BlossomUploadService(
+          authProvider: auth,
+          dio: dio,
+          defaultServerUrl: _testServer,
+          backgroundTransport: transport,
         );
 
-        // Missing file does not throw from the size check; it falls through
-        // cleanly and returns a failure result.
+        // Cold-cache Divine host runs videoFile.length(), catches
+        // FileSystemException, and lets the upload path surface a failure
+        // result cleanly.
         final missingFile = File('${tempDir.path}/does_not_exist.mp4');
-        final missingResult = await service.uploadVideoWithResume(
+        final result = await service.uploadVideoWithResume(
           videoFile: missingFile,
           nostrPubkey: _testPublicKey,
           taskId: 'task-missing',
@@ -1782,7 +1806,162 @@ void main() {
           hashtags: null,
           proofManifestJson: null,
         );
-        expect(missingResult.success, isFalse);
+
+        expect(result.success, isFalse);
+        expect(transport.enqueuedTaskIds, isEmpty);
+      },
+    );
+
+    test(
+      'honors zero resumable threshold and ignores malformed threshold headers',
+      () async {
+        final transport = _FakeTransport();
+        final zeroService = BlossomUploadService(
+          authProvider: auth,
+          dio: dio,
+          defaultServerUrl: _testServer,
+          backgroundTransport: transport,
+        );
+
+        when(
+          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+        ).thenAnswer(
+          (_) async => Response(
+            requestOptions: RequestOptions(path: '/upload'),
+            statusCode: 200,
+            headers: Headers.fromMap({
+              DivineUploadHeaders.extensions: [
+                DivineUploadExtensions.resumableSessions,
+              ],
+              DivineUploadHeaders.resumableThreshold: ['0'],
+              DivineUploadHeaders.directUploadMaxBytes: ['0'],
+            }),
+          ),
+        );
+        when(
+          () => dio.post<dynamic>(
+            any(),
+            cancelToken: any(named: 'cancelToken'),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ),
+        ).thenAnswer((invocation) async {
+          final url = invocation.positionalArguments.first as String;
+          if (url.endsWith('/upload/init')) {
+            return Response(
+              requestOptions: RequestOptions(path: '/upload/init'),
+              statusCode: 200,
+              data: {
+                'uploadId': 'up_zero',
+                'uploadUrl': 'https://upload.divine.video/sessions/up_zero',
+                'chunkSize': 4,
+                'nextOffset': 0,
+                'requiredHeaders': {'Authorization': 'Bearer session-token'},
+              },
+            );
+          }
+          if (url.endsWith('/upload/up_zero/complete')) {
+            return Response(
+              requestOptions: RequestOptions(path: '/upload/up_zero/complete'),
+              statusCode: 200,
+              data: {
+                'url': '$_testServer/zero-final',
+                'fallbackUrl': '$_testServer/zero-final',
+              },
+            );
+          }
+          throw StateError('Unexpected POST url: $url');
+        });
+        when(
+          () => dio.put<dynamic>(
+            any(),
+            cancelToken: any(named: 'cancelToken'),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+            onSendProgress: any(named: 'onSendProgress'),
+          ),
+        ).thenAnswer((invocation) async {
+          final options = invocation.namedArguments[#options] as Options;
+          final contentRange = options.headers?['Content-Range'] as String;
+          final nextOffset = switch (contentRange) {
+            'bytes 0-3/8' => '4',
+            'bytes 4-7/8' => '8',
+            _ => throw StateError('Unexpected range: $contentRange'),
+          };
+          return Response(
+            requestOptions: RequestOptions(path: '/sessions/up_zero'),
+            statusCode: 204,
+            headers: Headers.fromMap({
+              DivineUploadHeaders.uploadOffset: [nextOffset],
+            }),
+          );
+        });
+
+        // Warm cache with threshold=0 (forces all videos straight to resumable)
+        // and invalid directUploadMaxBytes=0 (ignored cleanly).
+        final warmup = await zeroService.uploadVideo(
+          videoFile: videoFile,
+          nostrPubkey: _testPublicKey,
+          title: 'Warmup zero threshold',
+          description: null,
+          hashtags: null,
+          proofManifestJson: null,
+        );
+        expect(warmup.success, isTrue);
+
+        final zeroResult = await zeroService.uploadVideoWithResume(
+          videoFile: videoFile,
+          nostrPubkey: _testPublicKey,
+          taskId: 'task-zero-threshold',
+          title: 'Zero threshold forces resumable',
+          description: null,
+          hashtags: null,
+          proofManifestJson: null,
+        );
+        expect(zeroResult.success, isTrue);
+        expect(transport.enqueuedTaskIds, isEmpty);
+
+        // A server sending a non-numeric threshold falls back to the 1 MiB
+        // default so an 8-byte video stays OS-first.
+        final malformedService = BlossomUploadService(
+          authProvider: auth,
+          dio: dio,
+          defaultServerUrl: _testServer,
+          backgroundTransport: transport,
+        );
+        when(
+          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+        ).thenAnswer(
+          (_) async => Response(
+            requestOptions: RequestOptions(path: '/upload'),
+            statusCode: 200,
+            headers: Headers.fromMap({
+              DivineUploadHeaders.extensions: [
+                DivineUploadExtensions.resumableSessions,
+              ],
+              DivineUploadHeaders.resumableThreshold: ['not-a-number'],
+            }),
+          ),
+        );
+        await malformedService.uploadVideo(
+          videoFile: videoFile,
+          nostrPubkey: _testPublicKey,
+          title: 'Warmup malformed threshold',
+          description: null,
+          hashtags: null,
+          proofManifestJson: null,
+        );
+        final fallbackResult = await malformedService.uploadVideoWithResume(
+          videoFile: videoFile,
+          nostrPubkey: _testPublicKey,
+          taskId: 'task-malformed-threshold',
+          title: 'Malformed threshold uses 1 MiB default',
+          description: null,
+          hashtags: null,
+          proofManifestJson: null,
+        );
+        expect(fallbackResult.success, isTrue);
+        expect(transport.enqueuedTaskIds, equals(['task-malformed-threshold']));
       },
     );
   });

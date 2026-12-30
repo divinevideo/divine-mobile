@@ -1279,13 +1279,13 @@ class BlossomUploadService {
         headers.value('Upload-Expires'),
   );
 
-  int? _parsePositiveIntHeader(Headers headers, String name) {
+  int? _parseIntHeader(Headers headers, String name, {required int minValue}) {
     final raw = headers.value(name)?.trim();
     if (raw == null || raw.isEmpty) {
       return null;
     }
     final parsed = int.tryParse(raw);
-    return (parsed != null && parsed > 0) ? parsed : null;
+    return (parsed != null && parsed >= minValue) ? parsed : null;
   }
 
   _DivineUploadCapability? _cachedCapabilityFor(String serverUrl) {
@@ -1303,7 +1303,11 @@ class BlossomUploadService {
     final serverUrls = await _getServerUrlsForUpload();
     final primaryServer = serverUrls.first;
     final cached = _cachedCapabilityFor(primaryServer);
-    if (cached != null && !cached.supportsResumable) {
+    if (cached != null) {
+      if (!cached.supportsResumable) {
+        return true;
+      }
+    } else if (!_isDivineOwnedUploadHost(primaryServer)) {
       return true;
     }
 
@@ -1367,13 +1371,15 @@ class BlossomUploadService {
         supportsResumable: supportsResumable,
         controlHost: response.headers.value(DivineUploadHeaders.controlHost),
         dataHost: response.headers.value(DivineUploadHeaders.dataHost),
-        resumableThresholdBytes: _parsePositiveIntHeader(
+        resumableThresholdBytes: _parseIntHeader(
           response.headers,
           DivineUploadHeaders.resumableThreshold,
+          minValue: 0,
         ),
-        directUploadMaxBytes: _parsePositiveIntHeader(
+        directUploadMaxBytes: _parseIntHeader(
           response.headers,
           DivineUploadHeaders.directUploadMaxBytes,
+          minValue: 1,
         ),
       );
 
