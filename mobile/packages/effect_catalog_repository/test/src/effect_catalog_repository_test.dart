@@ -323,6 +323,9 @@ void main() {
         final page = List.filled(100, 0x3c);
         for (final (hash, bytes) in [
           (hash, other),
+          // A table of the right size, but another one than the catalog
+          // names: only its hash tells them apart.
+          (hash, [...table, 0]),
           (hashOf(other), other),
           (hashOf(page), page),
           (hashOf(const []), const <int>[]),

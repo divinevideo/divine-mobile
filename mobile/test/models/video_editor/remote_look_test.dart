@@ -56,6 +56,22 @@ void main() {
       });
     }
 
+    test('cannot be read under the id the renderers draw looks with, which '
+        'reads a table from any path', () {
+      final map = {
+        EditorVideoEffect.idKey: 'a',
+        EditorVideoEffect.customKey: const CustomVideoEffect(
+          id: lookTableRendererId,
+          params: {lookTablePathParam: '/elsewhere.png'},
+        ).toMap(),
+      };
+
+      expect(
+        () => EditorVideoEffect.fromMap(map, fallbackId: 'x'),
+        throwsArgumentError,
+      );
+    });
+
     test('grades the finished picture, after the other effects', () {
       const echo = CustomVideoEffect(id: echoVideoEffectId);
       const snow = CustomVideoEffect(id: snowVideoEffectId);
@@ -106,6 +122,21 @@ void main() {
           endTime: const Duration(seconds: 4),
         ),
       ]);
+    });
+
+    test('reads a table only from the path its hash names, never from one '
+        'the effect carries', () {
+      final carried = CustomVideoEffect(
+        id: sunsetId,
+        params: {...sunset.custom!.params, 'tablePath': '/elsewhere.png'},
+      );
+
+      final drawn = withLookTables(
+        [carried],
+        tablePaths: {hash: '/looks/a.png'},
+      );
+
+      expect(drawn.single.params['tablePath'], '/looks/a.png');
     });
 
     test('leaves out a look whose table is not here, or that is blocked', () {
