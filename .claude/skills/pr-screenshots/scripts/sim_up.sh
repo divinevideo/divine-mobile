@@ -143,7 +143,8 @@ if [ -z "$UDID" ]; then
     || { echo "error: could not create a '$DEVICE_TYPE' simulator; pass a type from 'xcrun simctl list devicetypes'" >&2; exit 1; }
 fi
 xcrun simctl bootstatus "$UDID" -b > /dev/null
-open -a Simulator
+# Only a person watching needs the window. Xcode 27 replaced Simulator with Device Hub.
+open -a DeviceHub 2> /dev/null || open -a Simulator 2> /dev/null || true
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 
 echo "Building a LOCAL debug app (log: $LOG_DIR/build.log)..."
@@ -152,8 +153,9 @@ cd "$ROOT/mobile"
 mkdir -p build/ios/SourcePackages build/macos/SourcePackages
 mise exec -- flutter pub get > "$LOG_DIR/build.log" 2>&1 \
   || { echo "error: flutter pub get failed; see $LOG_DIR/build.log" >&2; exit 1; }
+# The app embeds a Watch app, so Flutter builds only for a named simulator.
 build_app() {
-  mise exec -- flutter build ios --simulator --debug --no-pub --dart-define=DEFAULT_ENV=LOCAL >> "$LOG_DIR/build.log" 2>&1
+  mise exec -- flutter -d "$UDID" build ios --simulator --debug --no-pub --dart-define=DEFAULT_ENV=LOCAL >> "$LOG_DIR/build.log" 2>&1
 }
 if ! build_app; then
   # On a cold machine or fresh worktree Flutter can leave the generated Swift

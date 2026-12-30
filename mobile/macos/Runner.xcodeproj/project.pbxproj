@@ -90,6 +90,11 @@
 		315596000E0659CF476CA1E8 /* SnowCoverVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69162C4A8CF3CC5845FD4019 /* SnowCoverVideoEffect.swift */; };
 		B4038AE357C63A84134459D5 /* SparklerVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA7AD0AD090444DA9205A2A /* SparklerVideoEffect.swift */; };
 		18E0854F85F84FDB8F250C82 /* GhostsVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66523434DEE80C1A1C1B6965 /* GhostsVideoEffect.swift */; };
+		9C8933E81FF313F39C32A25A /* EndlessZoomVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0118BF2819B4D932CC04B5 /* EndlessZoomVideoEffect.swift */; };
+		BE63891DDFB5B4ADC8E4B19C /* ZoetropeVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82BC18DAAC5A0EF9394EC2B9 /* ZoetropeVideoEffect.swift */; };
+		D16716E8BFB1E7A9EE03BF46 /* DoodleNotebookVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44E4E025FF7290CD3F9B01E4 /* DoodleNotebookVideoEffect.swift */; };
+		5F8B0320B0B1D02060E78FC8 /* HeartBokehVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6C52EB12255D975FCBCC2D /* HeartBokehVideoEffect.swift */; };
+		C4EF437AA28B467C340CA56C /* ConfettiCannonVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1BFF9D86C5C8E957EBB6B76 /* ConfettiCannonVideoEffect.swift */; };
 		3F2F4194E67B9C88FCB76E9E /* DivineClipTransitions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D07AAD2BFCD492BA17BC856 /* DivineClipTransitions.swift */; };
 		900CCE6F99B36F62D9F5DFC0 /* FrozenWindowVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF0982C4C250C14EC4469A2 /* FrozenWindowVideoEffect.swift */; };
 		042B0D737ABE1A2D42E067FE /* PixelDustVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0712118E93C594BA7E5F6474 /* PixelDustVideoEffect.swift */; };
@@ -256,6 +261,11 @@
 		69162C4A8CF3CC5845FD4019 /* SnowCoverVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SnowCoverVideoEffect.swift; path = ../ios/Runner/SnowCoverVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		DFA7AD0AD090444DA9205A2A /* SparklerVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SparklerVideoEffect.swift; path = ../ios/Runner/SparklerVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		66523434DEE80C1A1C1B6965 /* GhostsVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = GhostsVideoEffect.swift; path = ../ios/Runner/GhostsVideoEffect.swift; sourceTree = SOURCE_ROOT; };
+		AE0118BF2819B4D932CC04B5 /* EndlessZoomVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EndlessZoomVideoEffect.swift; path = ../ios/Runner/EndlessZoomVideoEffect.swift; sourceTree = SOURCE_ROOT; };
+		82BC18DAAC5A0EF9394EC2B9 /* ZoetropeVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ZoetropeVideoEffect.swift; path = ../ios/Runner/ZoetropeVideoEffect.swift; sourceTree = SOURCE_ROOT; };
+		44E4E025FF7290CD3F9B01E4 /* DoodleNotebookVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DoodleNotebookVideoEffect.swift; path = ../ios/Runner/DoodleNotebookVideoEffect.swift; sourceTree = SOURCE_ROOT; };
+		4E6C52EB12255D975FCBCC2D /* HeartBokehVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HeartBokehVideoEffect.swift; path = ../ios/Runner/HeartBokehVideoEffect.swift; sourceTree = SOURCE_ROOT; };
+		A1BFF9D86C5C8E957EBB6B76 /* ConfettiCannonVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConfettiCannonVideoEffect.swift; path = ../ios/Runner/ConfettiCannonVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		3D07AAD2BFCD492BA17BC856 /* DivineClipTransitions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DivineClipTransitions.swift; path = ../ios/Runner/DivineClipTransitions.swift; sourceTree = SOURCE_ROOT; };
 		CAF0982C4C250C14EC4469A2 /* FrozenWindowVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = FrozenWindowVideoEffect.swift; path = ../ios/Runner/FrozenWindowVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		0712118E93C594BA7E5F6474 /* PixelDustVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PixelDustVideoEffect.swift; path = ../ios/Runner/PixelDustVideoEffect.swift; sourceTree = SOURCE_ROOT; };
@@ -470,6 +480,11 @@
 				69162C4A8CF3CC5845FD4019 /* SnowCoverVideoEffect.swift */,
 				DFA7AD0AD090444DA9205A2A /* SparklerVideoEffect.swift */,
 				66523434DEE80C1A1C1B6965 /* GhostsVideoEffect.swift */,
+				AE0118BF2819B4D932CC04B5 /* EndlessZoomVideoEffect.swift */,
+				82BC18DAAC5A0EF9394EC2B9 /* ZoetropeVideoEffect.swift */,
+				44E4E025FF7290CD3F9B01E4 /* DoodleNotebookVideoEffect.swift */,
+				4E6C52EB12255D975FCBCC2D /* HeartBokehVideoEffect.swift */,
+				A1BFF9D86C5C8E957EBB6B76 /* ConfettiCannonVideoEffect.swift */,
 				3D07AAD2BFCD492BA17BC856 /* DivineClipTransitions.swift */,
 				CAF0982C4C250C14EC4469A2 /* FrozenWindowVideoEffect.swift */,
 				0712118E93C594BA7E5F6474 /* PixelDustVideoEffect.swift */,
@@ -868,6 +883,11 @@
 				315596000E0659CF476CA1E8 /* SnowCoverVideoEffect.swift in Sources */,
 				B4038AE357C63A84134459D5 /* SparklerVideoEffect.swift in Sources */,
 				18E0854F85F84FDB8F250C82 /* GhostsVideoEffect.swift in Sources */,
+				9C8933E81FF313F39C32A25A /* EndlessZoomVideoEffect.swift in Sources */,
+				BE63891DDFB5B4ADC8E4B19C /* ZoetropeVideoEffect.swift in Sources */,
+				D16716E8BFB1E7A9EE03BF46 /* DoodleNotebookVideoEffect.swift in Sources */,
+				5F8B0320B0B1D02060E78FC8 /* HeartBokehVideoEffect.swift in Sources */,
+				C4EF437AA28B467C340CA56C /* ConfettiCannonVideoEffect.swift in Sources */,
 				3F2F4194E67B9C88FCB76E9E /* DivineClipTransitions.swift in Sources */,
 				900CCE6F99B36F62D9F5DFC0 /* FrozenWindowVideoEffect.swift in Sources */,
 				042B0D737ABE1A2D42E067FE /* PixelDustVideoEffect.swift in Sources */,

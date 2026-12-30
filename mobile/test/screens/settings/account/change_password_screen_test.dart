@@ -168,6 +168,25 @@ void main() {
       expect(find.byType(ChangePasswordView), findsOneWidget);
     });
 
+    testWidgets('tells a long but common password apart from a short one', (
+      tester,
+    ) async {
+      stubResult(
+        ChangePasswordResult.failure(ChangePasswordFailure.weakPassword),
+      );
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      await fillForm(tester, newPassword: 'password1', confirm: 'password1');
+      await tester.tap(
+        find.widgetWithText(DivineButton, l10n.authUpdatePassword),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.authPasswordTooWeak), findsOneWidget);
+      expect(find.text(l10n.authPasswordTooShort), findsNothing);
+    });
+
     testWidgets('leaves the screen and confirms once the password changed', (
       tester,
     ) async {

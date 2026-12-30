@@ -1,6 +1,7 @@
 """Small explicit store clients. Never retry a mutation after an ambiguous response.
 
-Opening a Google Play edit is the one exception: see Play.edit.
+Google Play drafts are the only exception, because nothing in an uncommitted
+edit is released: see Play.edit and Play._stage_bundle.
 """
 
 from __future__ import annotations
@@ -31,6 +32,9 @@ from release_train.coordinator import (
 APP_ID = "6747959501"
 PACKAGE = "co.openvine.app"
 PLAY_EDIT_RETRY_DELAYS = (5, 15, 30)
+# Wear OS bundles share the package and use version codes from here up
+# (mobile/android/wear/build.gradle.kts).
+WEAR_VERSION_CODE_OFFSET = 1_000_000_000
 
 
 class ProviderError(RuntimeError):
@@ -39,6 +43,9 @@ class ProviderError(RuntimeError):
         # Provider response details are private diagnostic data, never log text.
         self.diagnostic = diagnostic
 
+
+class ResponseUnavailable(ProviderError):
+    """No usable response arrived. A write may have succeeded."""
 
 
 class BeforeStoreMutationError(ProviderError):
@@ -205,7 +212,7 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             getattr(error, "reason", None), TimeoutError
         )
         detail = "Provider request timed out" if timed_out else "Provider response unavailable"
-        raise ProviderError(
+        raise ResponseUnavailable(
             detail + "; reconcile any mutation before retrying"
         ) from None
 
@@ -473,17 +480,24 @@ class Play:
     def edit(self):
         """Open an edit, waiting out short Google outages (HTTP 5xx).
 
-        Retrying is safe here alone: an open edit is a private draft, and a new
-        one invalidates any edit a lost response left behind.
+        Retrying is safe: an open edit is a private draft, and a new one
+        invalidates any edit a failed request left behind.
         """
         for delay in PLAY_EDIT_RETRY_DELAYS:
             try:
-                return self.call("POST", "/edits", {})["id"]
+                return self._open_edit()
             except ProviderError as error:
                 if (error.diagnostic or {}).get("code", 0) < 500:
                     raise
             self.sleep(delay)
-        return self.call("POST", "/edits", {})["id"]
+        return self._open_edit()
+
+    def _open_edit(self):
+        reply = self.call("POST", "/edits", {})
+        edit = reply.get("id") if isinstance(reply, dict) else None
+        if not isinstance(edit, str) or not edit:
+            raise ProviderError("Google Play edit failed: no edit ID in the response")
+        return edit
 
     def commit(self, edit, *, changes_not_sent_for_review=False):
         query = "changesInReviewBehavior=ERROR_IF_IN_REVIEW"
@@ -539,30 +553,99 @@ class Play:
             ) from None
         return self.commit(edit)
 
+    def _send_bundle(self, edit, raw):
+        url = (
+            "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/"
+            + PACKAGE
+            + f"/edits/{edit}/bundles?uploadType=media"
+        )
+        # Large AAB uploads need more time than small metadata requests.
+        # Google recommends at least two minutes for edits.bundles.upload.
+        return self.request(
+            "POST",
+            url,
+            self.headers | {"Content-Type": "application/octet-stream"},
+            raw,
+            timeout=300,
+        )
+
+    def _draft_bundle(self, edit, number, digest):
+        """Return this exact bundle if Play lists it, or None if it is absent.
+
+        Raises ProviderError when the inventory is unreadable, the digest
+        differs or a newer phone bundle exists.
+        """
+        result = self.call("GET", f"/edits/{edit}/bundles")
+        bundles = result.get("bundles") if isinstance(result, dict) else None
+        if not isinstance(bundles, list) or any(
+            not isinstance(b, dict) or type(b.get("versionCode")) is not int for b in bundles
+        ):
+            raise ProviderError("Cannot verify Play draft inventory")
+        current = [
+            b for b in bundles if int(number) <= b["versionCode"] < WEAR_VERSION_CODE_OFFSET
+        ]
+        if not current:
+            return None
+        if (len(current) == 1 and current[0]["versionCode"] == int(number)
+                and current[0].get("sha256") == digest):
+            return current[0]
+        raise ProviderError("Conflicting or newer bundle in Play draft")
+
+    def _stage_bundle(self, edit, raw, number, digest):
+        # No track changes or commit have been attempted. Limit recovery to
+        # this draft stage and at most one additional upload of verified bytes.
+        try:
+            return edit, self._send_bundle(edit, raw)
+        except ProviderError as error:
+            detail = error.diagnostic or {}
+            lost = isinstance(error, ResponseUnavailable)
+            if not lost and (
+                detail.get("code") != 400
+                or not re.match(r"^(?:this )?edit has expired\b", detail.get("message", ""), re.I)
+            ):
+                raise
+            first = str(error)
+        try:
+            return self._recover_bundle(edit, raw, number, digest, lost=lost)
+        except ProviderError as stop:
+            raise ProviderError(
+                f"{first}. Recovery stopped: {stop}", diagnostic=stop.diagnostic
+            ) from None
+
+    def _recover_bundle(self, edit, raw, number, digest, *, lost):
+        """Find a lost upload in its draft, or send it once more in a new one."""
+        if lost:
+            present = self._draft_bundle(edit, number, digest)
+            if present is not None:
+                logging.getLogger(__name__).warning(
+                    "Google Play upload response was lost; the exact bundle was "
+                    "found in its draft. Continuing."
+                )
+                return edit, present
+            # Fence off a late upload before starting a replacement draft.
+            self.call("DELETE", f"/edits/{edit}")
+
+        fresh = self.edit()
+        if self._draft_bundle(fresh, number, digest) is not None:
+            raise ProviderError("Bundle already present outside the original Play draft")
+        logging.getLogger(__name__).warning(
+            "Google Play upload was lost or its draft expired; sending the same "
+            "bundle once more in a new draft."
+        )
+        return fresh, self._send_bundle(fresh, raw)
+
     def upload(self, path, number, digest, *, notes, allow_console_review=False):
         from release_train.release_notes import PLAY_LOCALES, validate_localizations
 
         notes = validate_localizations(notes, limit=500, required=PLAY_LOCALES)
         raw = verify_bundle(path, digest)
         edit = self.edit()
-        url = (
-            "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/"
-            + PACKAGE
-            + f"/edits/{edit}/bundles?uploadType=media"
-        )
         try:
-            # Large AAB uploads need more time than small metadata requests.
-            # Google recommends at least two minutes for edits.bundles.upload.
-            bundle = self.request(
-                "POST",
-                url,
-                self.headers | {"Content-Type": "application/octet-stream"},
-                raw,
-                timeout=300,
-            )
+            edit, bundle = self._stage_bundle(edit, raw, number, digest)
         except ProviderError as error:
-            raise ProviderError("Google Play bundle upload failed: " + str(error), diagnostic=error.diagnostic) from None
-        if str(bundle.get("versionCode")) != str(number):
+            raise ProviderError("Google Play bundle upload failed: " + str(error),
+                                diagnostic=error.diagnostic) from None
+        if not isinstance(bundle, dict) or str(bundle.get("versionCode")) != str(number):
             raise ProviderError(
                 "Uploaded AAB versionCode differs from authenticated release identity"
             )

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/app_router.dart' show goRouterProvider;
@@ -326,17 +327,15 @@ void main() {
       });
 
       test('sign in matches the recovery builder for the same values', () {
-        const error = 'This email is already registered. Please sign in.';
-
         expect(
           const LoginOptionsRouteData(
             email: 'person+tag@example.com',
-            error: error,
+            error: WelcomeScreen.emailAlreadyRegisteredError,
           ).location,
           equals(
             WelcomeScreen.loginOptionsPathWithRecovery(
               email: 'person+tag@example.com',
-              error: error,
+              emailAlreadyRegistered: true,
             ),
           ),
         );
@@ -531,7 +530,10 @@ void main() {
 
         final screen = build(
           'login-options',
-          '/welcome/login-options?email=person%40example.com&error=Nope',
+          WelcomeScreen.loginOptionsPathWithRecovery(
+            email: 'person@example.com',
+            emailAlreadyRegistered: true,
+          ),
         );
 
         expect(
@@ -542,8 +544,40 @@ void main() {
                 'initialEmail',
                 'person@example.com',
               )
-              .having((s) => s.initialError, 'initialError', 'Nope'),
+              .having(
+                (s) => s.initialError,
+                'initialError',
+                AuthFormError.emailAlreadyRegistered,
+              ),
         );
+      });
+
+      testWidgets('sign in shows nothing for an unrecognized error', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        for (final error in [
+          'Nope',
+          '',
+          AuthFormError.network.name,
+          WelcomeScreen.emailAlreadyRegisteredError.toUpperCase(),
+        ]) {
+          expect(
+            build(
+              'login-options',
+              Uri(
+                path: RoutePaths.welcomeLoginOptions,
+                queryParameters: {AuthQueryParameters.error: error},
+              ).toString(),
+            ),
+            isA<LoginOptionsScreen>().having(
+              (s) => s.initialError,
+              'initialError',
+              isNull,
+            ),
+            reason: error,
+          );
+        }
       });
 
       testWidgets('recovery marker does not reconstruct an email prefill', (

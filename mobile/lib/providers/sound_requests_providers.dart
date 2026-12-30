@@ -42,7 +42,12 @@ final soundRequestsRepositoryProvider = Provider<SoundRequestsRepository?>((
     ownerPubkey: owner,
     currentOwner: () => disposed ? null : auth.currentPublicKeyHex,
     readSource: (address) async {
-      final candidates = await videos.getVideosByAddressableIds([address]);
+      final candidates = await videos.getVideosByAddressableIds(
+        [address],
+        // The feed's shape setting decides what the feed plays, not whose
+        // sound can be asked for. Every other rule still applies.
+        includeFeedShape: false,
+      );
       final matching =
           candidates.where((v) => v.addressableId == address).toList()..sort(
             (a, b) => (b.eventCreatedAt ?? b.createdAt).compareTo(

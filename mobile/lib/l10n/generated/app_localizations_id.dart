@@ -4628,6 +4628,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get authPasswordTooShort => 'Kata sandi harus minimal 8 karakter';
 
   @override
+  String get authPasswordTooWeak =>
+      'Kata sandi itu terlalu mudah ditebak. Gunakan minimal 8 karakter dan hindari kata sandi yang umum.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Reset kata sandi berhasil. Silakan login.';
 
@@ -11399,6 +11403,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Ukuran awan';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Ukuran kelopak';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -11525,6 +11532,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Hantu';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Zoom Tanpa Akhir';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoetrop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Buku Coretan';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh Hati';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Meriam Konfeti';
+
+  @override
   String get videoEditorEffectScratchOff => 'Gosok';
 
   @override
@@ -11541,6 +11563,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Awan Tertutup';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Kelopak Terbang';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Kelopak Mawar';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Alami';
@@ -13914,6 +13942,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Gelombang Air';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Asap';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edit transisi';

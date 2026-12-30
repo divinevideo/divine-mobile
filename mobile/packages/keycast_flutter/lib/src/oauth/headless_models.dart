@@ -5,6 +5,10 @@
 enum KeycastRegisterFailure {
   emailAlreadyRegistered,
   invalidEmail,
+
+  /// The password is too short or on the server's list of common passwords
+  /// (HTTP 400).
+  weakPassword,
   rateLimited,
   server,
   network,
@@ -79,10 +83,13 @@ class HeadlessRegisterResult {
         return KeycastRegisterFailure.emailAlreadyRegistered;
       case 'INVALID_EMAIL':
         return KeycastRegisterFailure.invalidEmail;
+      case 'WEAK_PASSWORD':
+        return KeycastRegisterFailure.weakPassword;
       case 'rate_limited':
         return KeycastRegisterFailure.rateLimited;
       case 'server_error':
         return KeycastRegisterFailure.server;
+      case 'timeout':
       case 'connection_error':
       case 'network_error':
         return KeycastRegisterFailure.network;
@@ -749,7 +756,7 @@ enum ChangePasswordFailure {
   /// clears it.
   needsSignIn,
 
-  /// The server rejected the new password (it enforces its own minimum length).
+  /// The server rejected the new password as too short or too common.
   weakPassword,
 
   /// The account has no password: it was created with Google or Apple. The

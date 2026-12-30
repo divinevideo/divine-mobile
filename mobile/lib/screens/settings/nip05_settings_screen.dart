@@ -94,7 +94,12 @@ class _Nip05SettingsViewState extends State<Nip05SettingsView> {
   final _externalController = TextEditingController();
   final _usernameFocusNode = FocusNode();
   final _externalFocusNode = FocusNode();
-  bool _didSeedInitialValues = false;
+
+  /// The address the form was last filled with, or null before the first fill.
+  ({String username, String externalNip05})? _seeded;
+
+  /// Whether the user switched between a Divine username and an own address.
+  bool _didSwitchMode = false;
 
   @override
   void initState() {
@@ -138,8 +143,8 @@ class _Nip05SettingsViewState extends State<Nip05SettingsView> {
           listeners: [
             BlocListener<MyProfileBloc, MyProfileState>(
               listenWhen: (previous, current) =>
-                  !_didSeedInitialValues && _profileFromState(current) != null,
-              listener: _seedInitialValues,
+                  _profileFromState(current) != null,
+              listener: _seedFrom,
             ),
             BlocListener<ProfileEditorBloc, ProfileEditorState>(
               listenWhen: (previous, current) =>
@@ -335,32 +340,37 @@ class _Nip05SettingsViewState extends State<Nip05SettingsView> {
     );
   }
 
-  void _seedInitialValues(BuildContext context, MyProfileState state) {
-    final profile = _profileFromState(state);
-    if (profile == null || _didSeedInitialValues) return;
+  /// Fills the form from the first answer, then again from the final one if
+  /// that has another address and the user has not changed the form.
+  void _seedFrom(BuildContext context, MyProfileState state) {
+    final next = (
+      username: _extractedUsernameFromState(state) ?? '',
+      externalNip05: _externalNip05FromState(state) ?? '',
+    );
+    if (next == _seeded || !_isUntouched) return;
+    _seeded = next;
 
-    final extractedUsername = _extractedUsernameFromState(state);
-    final externalNip05 = _externalNip05FromState(state);
-
-    if (extractedUsername != null) {
-      _usernameController.text = extractedUsername;
+    _usernameController.text = next.username;
+    _externalController.text = next.externalNip05;
+    final editorBloc = context.read<ProfileEditorBloc>()
+      ..add(const InitialNip05Cleared());
+    if (next.username.isNotEmpty) {
+      editorBloc.add(InitialUsernameSet(next.username));
     }
-    if (externalNip05 != null) {
-      _externalController.text = externalNip05;
-    }
-
-    final editorBloc = context.read<ProfileEditorBloc>();
-    if (extractedUsername != null) {
-      editorBloc.add(InitialUsernameSet(extractedUsername));
-    }
-    if (externalNip05 != null) {
+    if (next.externalNip05.isNotEmpty) {
       editorBloc
-        ..add(InitialExternalNip05Set(externalNip05))
+        ..add(InitialExternalNip05Set(next.externalNip05))
         ..add(const Nip05ModeChanged(Nip05Mode.external_))
-        ..add(ExternalNip05Changed(externalNip05));
+        ..add(ExternalNip05Changed(next.externalNip05));
     }
+  }
 
-    _didSeedInitialValues = true;
+  bool get _isUntouched {
+    final seeded = _seeded;
+    if (seeded == null) return true;
+    return !_didSwitchMode &&
+        _usernameController.text == seeded.username &&
+        _externalController.text == seeded.externalNip05;
   }
 
   void _onSaveStatusChanged(BuildContext context, ProfileEditorState state) {
@@ -389,6 +399,7 @@ class _Nip05SettingsViewState extends State<Nip05SettingsView> {
   ) async {
     final bloc = context.read<ProfileEditorBloc>();
     if (state.nip05Mode == Nip05Mode.external_) {
+      _didSwitchMode = true;
       bloc
         ..add(const Nip05ModeChanged(Nip05Mode.divine))
         ..add(const ExternalNip05Changed(''));
@@ -397,6 +408,7 @@ class _Nip05SettingsViewState extends State<Nip05SettingsView> {
 
     final confirmed = await _showConfirmDialog(context);
     if (!confirmed || !context.mounted) return;
+    _didSwitchMode = true;
     bloc
       ..add(const Nip05ModeChanged(Nip05Mode.external_))
       ..add(ExternalNip05Changed(_externalController.text));
@@ -559,13 +571,14 @@ class _Nip05SettingsLoadError extends StatelessWidget {
   }
 }
 
-/// The profile once the editor load has finished.
+/// The profile once the editor load has answered.
 ///
 /// While [MyProfileLoading] carries only the cached copy, the screen neither
-/// seeds the address from it nor offers Save. A finished load can still be
-/// inconclusive when the relays did not settle or lag behind a cached Kind 0
-/// ([MyProfileLoaded.isFresh] is false); the NIP-05 save takes every other
-/// field from the profile as it is when the save goes out.
+/// seeds the address from it nor offers Save. An answer can be inconclusive
+/// ([MyProfileLoaded.isFresh] is false): an early one while a relay is still
+/// silent, or a final one when the relays did not settle or lag behind a cached
+/// Kind 0. The NIP-05 save takes every other field from the profile as it is
+/// when the save goes out.
 UserProfile? _profileFromState(MyProfileState state) {
   return switch (state) {
     MyProfileLoaded(:final profile) => profile,

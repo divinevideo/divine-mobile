@@ -25,6 +25,7 @@ import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/registered_key_conflict_store.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
+import 'package:openvine/widgets/auth/auth_error_box.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -675,6 +676,45 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Email already registered'), findsOneWidget);
+      });
+
+      testWidgets('brings a failure into view on a small phone', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(375, 667)
+          ..devicePixelRatio = 1
+          ..padding = const FakeViewPadding(top: 20);
+        addTearDown(tester.view.reset);
+        when(() => mockAuthService.exportNsec()).thenAnswer((_) async => null);
+        await tester.pumpWidget(buildTestWidget());
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        for (final (label, text) in [
+          (l10n.authEmailLabel, 'test@example.com'),
+          (l10n.authPasswordLabel, 'SecurePass123!'),
+          (l10n.authConfirmPasswordLabel, 'SecurePass123!'),
+        ]) {
+          await tester.enterText(
+            find.descendant(
+              of: find.widgetWithText(DivineAuthTextField, label),
+              matching: find.byType(TextField),
+            ),
+            text,
+          );
+        }
+        await tester.tap(
+          find.widgetWithText(DivineButton, l10n.authSecureAccountTitle),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getRect(find.byType(AuthErrorBox)).bottom,
+          lessThanOrEqualTo(
+            tester.getRect(find.byType(CustomScrollView)).bottom,
+          ),
+        );
       });
 
       testWidgets('shows error when nsec export fails', (tester) async {

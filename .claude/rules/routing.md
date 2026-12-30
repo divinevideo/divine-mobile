@@ -139,6 +139,22 @@ const CategoriesRouteData().go(context);
 final result = await const PickColorRouteData().push<String>(context);
 ```
 
+### Open a Page Once
+A go_router push draws its page with the next frame, so a second tap before then
+would push a second copy. `PagePushTapGuard`
+(`mobile/lib/ui/page_push_tap_guard.dart`), above every page in
+`DivineMaterialApp`, drops the taps in between, as `Navigator.push` does by
+itself (#12824). A control that pushes in its tap handler needs no check of its
+own.
+
+A control that waits first, for example for a lookup, keeps taking taps in the
+meantime. Ask `claimLinkNavigation` after the wait and push only on `true`:
+
+```dart
+final videoId = await resolver.resolve(targetId);
+if (!context.mounted || !claimLinkNavigation(context)) return;
+```
+
 ### Prefer the Route Class
 A typed route follows its path, its name and its parameters when they change:
 

@@ -21,6 +21,7 @@ import 'package:openvine/blocs/saved_sounds/saved_sounds_scope.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/auth/email_verification_screen.dart';
+import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/geo_blocking_service.dart';
@@ -192,7 +193,8 @@ void main() {
                 path: '/welcome/login-options',
                 builder: (_, state) => Scaffold(
                   body: Text(
-                    'Login Options ${state.uri.queryParameters['email'] ?? ''}',
+                    'Login Options ${state.uri.queryParameters['email'] ?? ''}'
+                    ' error:${state.uri.queryParameters['error'] ?? ''}',
                   ),
                 ),
               ),
@@ -1091,7 +1093,13 @@ void main() {
         await tester.tap(find.widgetWithText(DivineButton, 'Sign in'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Login Options user@example.com'), findsOneWidget);
+        expect(
+          find.text(
+            'Login Options user@example.com'
+            ' error:${WelcomeScreen.emailAlreadyRegisteredError}',
+          ),
+          findsOneWidget,
+        );
         verify(() => mockPendingVerification.clearAttempt(any()))
             .called(greaterThan(0));
         verify(() => mockCubit.stopPolling()).called(greaterThan(0));

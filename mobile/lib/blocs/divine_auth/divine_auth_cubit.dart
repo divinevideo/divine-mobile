@@ -31,7 +31,6 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     required KeycastOAuth oauthClient,
     required AuthService authService,
     required PendingVerificationService pendingVerificationService,
-    required AuthValidationMessages validationMessages,
     required AuthAnalyticsTracker analyticsTracker,
     EmailConfirmationRepository? emailConfirmationRepository,
     SharedPreferences? sharedPreferences,
@@ -42,7 +41,6 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
        _sharedPreferences = sharedPreferences,
        _authService = authService,
        _pendingVerificationService = pendingVerificationService,
-       _validationMessages = validationMessages,
        _requirePasswordConfirmation = requirePasswordConfirmation,
        _appVersion = appVersion,
        _analyticsTracker = analyticsTracker,
@@ -51,7 +49,6 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
   final KeycastOAuth _oauthClient;
   final AuthService _authService;
   final PendingVerificationService _pendingVerificationService;
-  final AuthValidationMessages _validationMessages;
   final EmailConfirmationRepository? _emailConfirmationRepository;
 
   /// Enrolls an instant sign-up in the Classics warmup; null skips it.
@@ -64,7 +61,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
   void initialize({
     bool isSignIn = false,
     String? initialEmail,
-    String? initialGeneralError,
+    AuthFormError? initialGeneralError,
   }) {
     emit(
       DivineAuthFormState(
@@ -145,20 +142,13 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     if (current.isSubmitting || current.isSkipping) return;
 
     // Validate fields
-    final emailError = Validators.validateEmail(
-      current.email,
-      messages: _validationMessages,
-    );
-    final passwordError = Validators.validatePassword(
-      current.password,
-      messages: _validationMessages,
-    );
+    final emailError = Validators.emailError(current.email);
+    final passwordError = Validators.passwordError(current.password);
     final confirmPasswordError =
         current.requiresPasswordConfirmation && !current.isSignIn
-        ? Validators.validateConfirmPassword(
+        ? Validators.confirmPasswordError(
             current.confirmPassword,
             password: current.password,
-            messages: _validationMessages,
           )
         : null;
 
@@ -227,7 +217,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         emitIfOpen(
           currentState.copyWith(
             isSubmitting: false,
-            generalError: 'An unexpected error occurred. Please try again.',
+            generalError: AuthFormError.unknown,
           ),
         );
       }
@@ -346,15 +336,12 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         failureReason: result.failure,
       );
 
-      // Convert server error codes to localized messages
-      final errorMsg = _getLocalizedRegistrationError(result);
-
       final current = state;
       if (current is DivineAuthFormState) {
         emitIfOpen(
           current.copyWith(
             isSubmitting: false,
-            generalError: errorMsg,
+            generalError: _registrationError(result),
             showLoginOptionsRecovery:
                 result.failure == KeycastRegisterFailure.emailAlreadyRegistered,
           ),
@@ -425,7 +412,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         emitIfOpen(
           current.copyWith(
             isSubmitting: false,
-            generalError: 'Registration complete. Please check your email.',
+            generalError: AuthFormError.confirmationPending,
           ),
         );
       }
@@ -523,7 +510,10 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
       final current = state;
       if (current is DivineAuthFormState) {
         emitIfOpen(
-          current.copyWith(isSubmitting: false, generalError: e.message),
+          current.copyWith(
+            isSubmitting: false,
+            generalError: AuthFormError.signInIncomplete,
+          ),
         );
       }
     } catch (e, stackTrace) {
@@ -547,7 +537,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         emitIfOpen(
           current.copyWith(
             isSubmitting: false,
-            generalError: 'Failed to complete authentication',
+            generalError: AuthFormError.signInIncomplete,
           ),
         );
       }
@@ -665,7 +655,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         emitIfOpen(
           currentState.copyWith(
             isSkipping: false,
-            generalError: 'Failed to create account. Please try again.',
+            generalError: AuthFormError.unknown,
           ),
         );
       }
@@ -691,19 +681,23 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
     }
   }
 
-  /// Converts typed registration failures to user-facing messages.
-  String _getLocalizedRegistrationError(HeadlessRegisterResult result) {
+  /// Maps a refused sign-up to the reason the UI translates.
+  ///
+  /// The server's own description is English, so it stays in the logs.
+  AuthFormError _registrationError(HeadlessRegisterResult result) {
     switch (result.failure) {
       case KeycastRegisterFailure.emailAlreadyRegistered:
-        return 'This email is already registered. Please sign in instead.';
+        return AuthFormError.emailAlreadyRegistered;
       case KeycastRegisterFailure.invalidEmail:
-        return 'Please enter a valid email address.';
+        return AuthFormError.invalidEmail;
+      case KeycastRegisterFailure.weakPassword:
+        return AuthFormError.weakPassword;
       case KeycastRegisterFailure.rateLimited:
-        return 'Too many attempts. Please try again later.';
-      case KeycastRegisterFailure.server:
-        return 'Server error. Please try again later.';
+        return AuthFormError.rateLimited;
       case KeycastRegisterFailure.network:
-        return 'Cannot connect to server. Please check your internet connection.';
+        return AuthFormError.network;
+      case KeycastRegisterFailure.server:
+        return AuthFormError.unknown;
       case KeycastRegisterFailure.unknown:
         // For unknown error codes, log it so we can add handling later
         if (result.errorCode != null &&
@@ -714,9 +708,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
             category: LogCategory.auth,
           );
         }
-        // Fall back to server description or generic message
-        return result.errorDescription ??
-            'Registration failed. Please try again.';
+        return AuthFormError.unknown;
     }
   }
 }

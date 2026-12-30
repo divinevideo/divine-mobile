@@ -37,8 +37,7 @@ class _MoreActionsSection extends ConsumerWidget {
   final VoidCallback onCrosspostShown;
 
   /// Whether to lay the actions out as the desktop dialog's tiles, which
-  /// lead with the ways to share and leave Save to the video's own menu,
-  /// rather than as the sheet's row.
+  /// leave Save to the video's own menu, rather than as the sheet's row.
   final bool asTiles;
 
   @override

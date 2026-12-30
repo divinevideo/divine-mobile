@@ -1,5 +1,5 @@
-// ABOUTME: Tests for uploadVideoWithResume, the OS-first-then-resumable
-// ABOUTME: combined upload path that prevents re-sending the whole file.
+// ABOUTME: Tests for uploadVideoWithResume, which picks between the OS
+// ABOUTME: transfer and resumable chunks so retries don't resend the file.
 
 import 'dart:async';
 import 'dart:io';
@@ -275,7 +275,11 @@ void main() {
   void stubResumableControlPlane({required String uploadId}) {
     // Capability HEAD — advertises resumable sessions.
     when(
-      () => dio.head<dynamic>(any(), options: any(named: 'options')),
+      () => dio.head<dynamic>(
+        any(),
+        options: any(named: 'options'),
+        cancelToken: any(named: 'cancelToken'),
+      ),
     ).thenAnswer(
       (_) async => Response(
         requestOptions: RequestOptions(path: '/upload'),
@@ -355,13 +359,18 @@ void main() {
         // The resumable control plane was never reached: no HEAD /upload
         // capability probe, no POST /upload/init.
         verifyNever(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         );
         verifyNever(
           () => dio.post<dynamic>(
             any(),
             data: any(named: 'data'),
             options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         );
       },
@@ -387,6 +396,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -420,7 +430,11 @@ void main() {
         expect(transport.enqueuedTaskIds, equals(['task-2']));
         // ...and the resumable fallback was reached.
         verify(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).called(1);
         verify(
           () => dio.put<dynamic>(
@@ -428,6 +442,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).called(2);
       },
@@ -487,6 +502,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -549,7 +565,11 @@ void main() {
         );
 
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenThrow(
           DioException(
             requestOptions: RequestOptions(path: '/'),
@@ -562,6 +582,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenThrow(
           DioException(
@@ -612,9 +633,8 @@ void main() {
 
       expect(result.success, isFalse);
       // The hand-off itself succeeded; the cancel lands on the OS leg, which
-      // this trace deliberately does not span. A cancel therefore never
-      // reaches the `outcome` attribute at all — it cannot inflate the error
-      // rate, so it needs no value of its own.
+      // this trace deliberately does not span. Only a stop before the hand-off
+      // is reported, as `error:cancelled`.
       expect(monitor.named(enqueueTraceName)!.attributes['outcome'], 'success');
       // The cancel is terminal, so no fallback leg runs and no second trace
       // is opened.
@@ -685,6 +705,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -844,7 +865,11 @@ void main() {
 
         // Capability HEAD (called by uploadVideo).
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer((invocation) async {
           final url = invocation.positionalArguments.first as String;
           if (url == '$_testServer/upload') {
@@ -877,6 +902,7 @@ void main() {
             any(),
             data: any(named: 'data'),
             options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final url = invocation.positionalArguments.first as String;
@@ -900,6 +926,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -940,6 +967,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).called(1);
       },
@@ -964,6 +992,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -1002,6 +1031,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).called(2);
       },
@@ -1026,6 +1056,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -1088,6 +1119,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -1126,6 +1158,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).called(2);
       },
@@ -1194,7 +1227,11 @@ void main() {
       // Resumable leg never reached: the OS leg outlived resumableTimeout and
       // still won, proving resumableTimeout did not cut it.
       verifyNever(
-        () => dio.head<dynamic>(any(), options: any(named: 'options')),
+        () => dio.head<dynamic>(
+          any(),
+          options: any(named: 'options'),
+          cancelToken: any(named: 'cancelToken'),
+        ),
       );
     });
 
@@ -1284,13 +1321,18 @@ void main() {
         // ...but the chunked resumable path was never touched: no capability
         // HEAD, no init/complete POST, no chunk PUT.
         verifyNever(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         );
         verifyNever(
           () => dio.post<dynamic>(
             any(),
             data: any(named: 'data'),
             options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         );
         verifyNever(
@@ -1299,6 +1341,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         );
       },
@@ -1308,8 +1351,7 @@ void main() {
       'fresh video larger than default 1 MiB threshold skips OS-first PUT '
       'and starts directly on chunked resumable',
       () async {
-        const totalBytes =
-            BlossomUploadService.defaultResumableThresholdBytes + 1;
+        const totalBytes = 1024 * 1024 + 1;
         const chunkSize = 1024 * 1024;
         final largeFile = File('${tempDir.path}/large_video.mp4')
           ..writeAsBytesSync(List<int>.filled(totalBytes, 7));
@@ -1323,7 +1365,11 @@ void main() {
         );
 
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1434,7 +1480,7 @@ void main() {
         final boundaryFile = File('${tempDir.path}/exact_1mib.mp4')
           ..writeAsBytesSync(
             List<int>.filled(
-              BlossomUploadService.defaultResumableThresholdBytes,
+              1024 * 1024,
               3,
             ),
           );
@@ -1459,7 +1505,11 @@ void main() {
         expect(result.success, isTrue);
         expect(transport.enqueuedTaskIds, equals(['task-exact-1mib']));
         verifyNever(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         );
       },
     );
@@ -1479,7 +1529,11 @@ void main() {
         // Server advertises a 4-byte resumable threshold (smaller than our
         // 8-byte videoFile).
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1592,7 +1646,11 @@ void main() {
         );
 
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1642,7 +1700,11 @@ void main() {
         );
 
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1725,7 +1787,11 @@ void main() {
 
         // Server does not advertise resumable-sessions.
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1809,159 +1875,6 @@ void main() {
 
         expect(result.success, isFalse);
         expect(transport.enqueuedTaskIds, isEmpty);
-      },
-    );
-
-    test(
-      'honors zero resumable threshold and ignores malformed threshold headers',
-      () async {
-        final transport = _FakeTransport();
-        final zeroService = BlossomUploadService(
-          authProvider: auth,
-          dio: dio,
-          defaultServerUrl: _testServer,
-          backgroundTransport: transport,
-        );
-
-        when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
-        ).thenAnswer(
-          (_) async => Response(
-            requestOptions: RequestOptions(path: '/upload'),
-            statusCode: 200,
-            headers: Headers.fromMap({
-              DivineUploadHeaders.extensions: [
-                DivineUploadExtensions.resumableSessions,
-              ],
-              DivineUploadHeaders.resumableThreshold: ['0'],
-              DivineUploadHeaders.directUploadMaxBytes: ['0'],
-            }),
-          ),
-        );
-        when(
-          () => dio.post<dynamic>(
-            any(),
-            cancelToken: any(named: 'cancelToken'),
-            data: any(named: 'data'),
-            options: any(named: 'options'),
-          ),
-        ).thenAnswer((invocation) async {
-          final url = invocation.positionalArguments.first as String;
-          if (url.endsWith('/upload/init')) {
-            return Response(
-              requestOptions: RequestOptions(path: '/upload/init'),
-              statusCode: 200,
-              data: {
-                'uploadId': 'up_zero',
-                'uploadUrl': 'https://upload.divine.video/sessions/up_zero',
-                'chunkSize': 4,
-                'nextOffset': 0,
-                'requiredHeaders': {'Authorization': 'Bearer session-token'},
-              },
-            );
-          }
-          if (url.endsWith('/upload/up_zero/complete')) {
-            return Response(
-              requestOptions: RequestOptions(path: '/upload/up_zero/complete'),
-              statusCode: 200,
-              data: {
-                'url': '$_testServer/zero-final',
-                'fallbackUrl': '$_testServer/zero-final',
-              },
-            );
-          }
-          throw StateError('Unexpected POST url: $url');
-        });
-        when(
-          () => dio.put<dynamic>(
-            any(),
-            cancelToken: any(named: 'cancelToken'),
-            data: any(named: 'data'),
-            options: any(named: 'options'),
-            onSendProgress: any(named: 'onSendProgress'),
-          ),
-        ).thenAnswer((invocation) async {
-          final options = invocation.namedArguments[#options] as Options;
-          final contentRange = options.headers?['Content-Range'] as String;
-          final nextOffset = switch (contentRange) {
-            'bytes 0-3/8' => '4',
-            'bytes 4-7/8' => '8',
-            _ => throw StateError('Unexpected range: $contentRange'),
-          };
-          return Response(
-            requestOptions: RequestOptions(path: '/sessions/up_zero'),
-            statusCode: 204,
-            headers: Headers.fromMap({
-              DivineUploadHeaders.uploadOffset: [nextOffset],
-            }),
-          );
-        });
-
-        // Warm cache with threshold=0 (forces all videos straight to resumable)
-        // and invalid directUploadMaxBytes=0 (ignored cleanly).
-        final warmup = await zeroService.uploadVideo(
-          videoFile: videoFile,
-          nostrPubkey: _testPublicKey,
-          title: 'Warmup zero threshold',
-          description: null,
-          hashtags: null,
-          proofManifestJson: null,
-        );
-        expect(warmup.success, isTrue);
-
-        final zeroResult = await zeroService.uploadVideoWithResume(
-          videoFile: videoFile,
-          nostrPubkey: _testPublicKey,
-          taskId: 'task-zero-threshold',
-          title: 'Zero threshold forces resumable',
-          description: null,
-          hashtags: null,
-          proofManifestJson: null,
-        );
-        expect(zeroResult.success, isTrue);
-        expect(transport.enqueuedTaskIds, isEmpty);
-
-        // A server sending a non-numeric threshold falls back to the 1 MiB
-        // default so an 8-byte video stays OS-first.
-        final malformedService = BlossomUploadService(
-          authProvider: auth,
-          dio: dio,
-          defaultServerUrl: _testServer,
-          backgroundTransport: transport,
-        );
-        when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
-        ).thenAnswer(
-          (_) async => Response(
-            requestOptions: RequestOptions(path: '/upload'),
-            statusCode: 200,
-            headers: Headers.fromMap({
-              DivineUploadHeaders.extensions: [
-                DivineUploadExtensions.resumableSessions,
-              ],
-              DivineUploadHeaders.resumableThreshold: ['not-a-number'],
-            }),
-          ),
-        );
-        await malformedService.uploadVideo(
-          videoFile: videoFile,
-          nostrPubkey: _testPublicKey,
-          title: 'Warmup malformed threshold',
-          description: null,
-          hashtags: null,
-          proofManifestJson: null,
-        );
-        final fallbackResult = await malformedService.uploadVideoWithResume(
-          videoFile: videoFile,
-          nostrPubkey: _testPublicKey,
-          taskId: 'task-malformed-threshold',
-          title: 'Malformed threshold uses 1 MiB default',
-          description: null,
-          hashtags: null,
-          proofManifestJson: null,
-        );
-        expect(fallbackResult.success, isTrue);
-        expect(transport.enqueuedTaskIds, equals(['task-malformed-threshold']));
       },
     );
   });

@@ -1,6 +1,6 @@
 Status: Draft Divine Extension
 
-Mobile client status: Implemented behind capability discovery and legacy fallback in `mobile/packages/blossom_upload_service/lib/src/blossom_upload_service.dart` and `mobile/lib/services/upload_manager.dart`. A fresh publish attempts the OS-backed whole-file `PUT` first (`uploadVideoInBackground`); on failure, or when a persisted resumable session already exists, `uploadVideoWithResume` falls through to the chunked resumable protocol so retries resume from the server's last committed `Upload-Offset` instead of byte 0.
+Mobile client status: Implemented behind capability discovery and legacy fallback in `mobile/packages/blossom_upload_service/lib/src/blossom_upload_service.dart` and `mobile/packages/upload_repository/lib/src/upload_repository.dart`. A fresh publish of a video up to the resumable threshold (1 MiB unless the server advertises another) attempts the OS-backed whole-file `PUT` first (`uploadVideoInBackground`). For servers with resumable support, larger videos and retries start in chunks. A saved session lets the client resume from the server's last committed `Upload-Offset`. Servers known to lack resumable support and custom servers with unknown support keep the whole-file `PUT` on retries.
 
 # Divine Resumable Upload Sessions for Blossom
 
@@ -39,10 +39,14 @@ Example response headers:
 X-Divine-Upload-Extensions: resumable-sessions
 X-Divine-Upload-Control-Host: https://media.divine.video
 X-Divine-Upload-Data-Host: https://upload.divine.video
+X-Divine-Upload-Resumable-Threshold: 1048576
+X-Divine-Direct-Upload-Max-Bytes: 16777216
 ```
 
-Clients must treat absence of these headers as "legacy single-shot upload only".
-The current mobile implementation probes `HEAD /upload` before each video upload attempt and only enters the resumable flow when `resumable-sessions` is present.
+The last two are optional byte counts. `X-Divine-Upload-Resumable-Threshold` (0 or more, default 1 MiB) is the largest video a client may send as a whole-file `PUT` before trying a session. `X-Divine-Direct-Upload-Max-Bytes` (1 or more, default 16 MiB) is the largest body a client may send as a direct `PUT` after a session fails. Clients ignore values outside those ranges.
+
+Clients must treat absence of the `resumable-sessions` extension as "legacy single-shot upload only".
+The mobile client probes `HEAD /upload` before an in-process video upload and caches the answer for five minutes. If a transient error prevents discovery on a Divine host, the client assumes resumable support.
 
 ## Control Plane
 
@@ -229,6 +233,7 @@ This keeps the heavy chunk path cheap while preserving Blossom ownership of uplo
 - `422`: final size or SHA-256 mismatch during completion
 
 Servers should include an explanatory reason in the response body or `X-Reason` header.
+After a chunk PUT returns `409` or `416`, the mobile client queries the session. If the stored offset advanced, the client continues from that offset. A conflict at initialization or completion follows the normal failure path.
 The current mobile client treats `404` and `410` session errors as terminal "session expired" failures and clears the persisted resumable session state.
 
 ## Storage Backend

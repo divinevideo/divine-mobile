@@ -625,10 +625,8 @@ class _EmailVerificationScreenState
     context.go(RoutePaths.root);
   }
 
-  Future<void> _handleSignInRecovery(
-    String? email,
-    EmailVerificationError errorCode,
-  ) async {
+  /// Leaves for sign-in because the email already has an account.
+  Future<void> _handleSignInRecovery(String? email) async {
     if (!_claimLeavingVerification()) return;
     _cubit.stopPolling();
     await _clearPendingVerification();
@@ -636,7 +634,7 @@ class _EmailVerificationScreenState
     context.go(
       WelcomeScreen.loginOptionsPathWithRecovery(
         email: email,
-        error: context.l10n.emailVerificationErrorMessage(errorCode),
+        emailAlreadyRegistered: true,
       ),
     );
   }
@@ -809,7 +807,6 @@ class _EmailVerificationScreenState
                                         ? () => runDetached(
                                             _handleSignInRecovery(
                                               state.pendingEmail,
-                                              state.errorCode!,
                                             ),
                                             'recover through sign in',
                                             logName: 'EmailVerificationScreen',

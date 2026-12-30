@@ -2008,6 +2008,7 @@
   "authNewPasswordLabel": "Kata Laluan Baharu",
   "authConfirmNewPasswordLabel": "Sahkan kata laluan baharu",
   "authPasswordTooShort": "Kata laluan mestilah sekurang-kurangnya 8 aksara",
+  "authPasswordTooWeak": "Kata laluan itu terlalu mudah diteka. Gunakan sekurang-kurangnya 8 aksara dan elakkan kata laluan yang lazim.",
   "authPasswordResetSuccess": "Kata laluan berjaya ditetapkan semula. Sila log masuk.",
   "authPasswordResetFailed": "Tetapan semula kata laluan gagal",
   "authUnexpectedError": "Ralat tidak dijangka berlaku. Sila cuba lagi.",
@@ -5253,6 +5254,7 @@
   "videoEditorEffectShapeCoinSize": "Saiz syiling",
   "videoEditorEffectShapeBalloonSize": "Saiz belon",
   "videoEditorEffectShapeCloudSize": "Saiz awan",
+  "videoEditorEffectShapePetalSize": "Saiz kelopak",
   "videoEditorEffectFadeIn": "Muncul Perlahan",
   "videoEditorEffectFadeOut": "Pudar Perlahan",
   "videoEditorEffectCircleOpen": "Bulatan Buka",
@@ -5295,12 +5297,19 @@
   "videoEditorEffectSnowCover": "Selimut Salji",
   "videoEditorEffectSparkler": "Bunga Api Tangan",
   "videoEditorEffectGhosts": "Hantu",
+  "videoEditorEffectEndlessZoom": "Zum Tanpa Henti",
+  "videoEditorEffectZoetrope": "Zoetrop",
+  "videoEditorEffectDoodleNotebook": "Buku Contengan",
+  "videoEditorEffectHeartBokeh": "Bokeh Hati",
+  "videoEditorEffectConfettiCannon": "Meriam Konfeti",
   "videoEditorEffectScratchOff": "Gores Buka",
   "videoEditorEffectScratchCard": "Kad Gores",
   "videoEditorEffectBalloonsAway": "Belon Terbang",
   "videoEditorEffectBalloonWall": "Dinding Belon",
   "videoEditorEffectCloudsPart": "Awan Buka",
   "videoEditorEffectCloudsClose": "Awan Tutup",
+  "videoEditorEffectPetalsAway": "Kelopak Berterbangan",
+  "videoEditorEffectRosePetals": "Kelopak Mawar",
   "videoEditorFilterCategoryNatural": "Semula jadi",
   "videoEditorFilterCategoryVibrant": "Terang",
   "videoEditorFilterCategoryWarm": "Hangat",
@@ -6194,6 +6203,7 @@
   "videoEditorTransitionInk": "Dakwat",
   "videoEditorTransitionGlass": "Kaca Pecah",
   "videoEditorTransitionWave": "Gelombang Air",
+  "videoEditorTransitionSmoke": "Asap",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },
@@ -7117,7 +7127,7 @@
   },
   "profileCouldNotOpenWebsite": "Tidak dapat membuka laman web",
   "@profileCouldNotOpenWebsite": {
-    "description": "Snackbar message shown when url_launcher fails to open the profile website link."
+    "description": "Shown when a web link cannot be opened: as a snackbar for a profile website or verified account, and as a notice inside a sheet."
   },
   "videoMetadataEditCoverTitle": "Sunting muka depan",
   "videoMetadataEditCoverCloseSemanticLabel": "Buang perubahan muka depan",

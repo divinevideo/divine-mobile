@@ -1,6 +1,7 @@
 // ABOUTME: Pins what an upload does when the resumable transfer gives up on a
 // ABOUTME: server outage: it retries, keeps its session, and is not reported.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -96,7 +97,11 @@ void main() {
     late File videoFile;
     late List<BlossomResumableUploadSession?> sessionsPassed;
 
-    UploadRepository buildRepository({bool useBackgroundUpload = false}) {
+    UploadRepository buildRepository({
+      bool useBackgroundUpload = false,
+      Duration retryDelay = Duration.zero,
+      Future<UploadConnectivity> Function()? connectivity,
+    }) {
       final repository = UploadRepository(
         blossomService: blossom,
         openPendingUploadsBox: _openUploadsBox,
@@ -109,16 +114,17 @@ void main() {
             }) async => (bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF])),
         blurhashGenerator: (Uint8List bytes) async => null,
         transientRenderCleaner: _NoopTransientRenderCleaner(),
-        connectivityProvider: () async => UploadConnectivity.wifi,
+        connectivityProvider:
+            connectivity ?? () async => UploadConnectivity.wifi,
         debugStateProvider: () => const <String, Object?>{},
         platformName: 'test',
         isWeb: false,
         defaultThumbnailTimestamp: Duration.zero,
         useBackgroundUpload: useBackgroundUpload,
-        retryConfig: const UploadRetryConfig(
+        retryConfig: UploadRetryConfig(
           maxRetries: 2,
-          initialDelay: Duration.zero,
-          maxDelay: Duration.zero,
+          initialDelay: retryDelay,
+          maxDelay: retryDelay,
         ),
       );
       addTearDown(repository.dispose);
@@ -153,6 +159,7 @@ void main() {
           hashtags: any(named: 'hashtags'),
           proofManifestJson: any(named: 'proofManifestJson'),
           useBackgroundFirst: any(named: 'useBackgroundFirst'),
+          directUploadThresholdBytes: any(named: 'directUploadThresholdBytes'),
           resumableTimeout: any(named: 'resumableTimeout'),
           resumableSession: any(named: 'resumableSession'),
           onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),
@@ -277,67 +284,291 @@ void main() {
       },
     );
 
+    /// Fails every video upload and records what each attempt was offered.
+    List<(bool, int?)> recordAttempts() {
+      final attempts = <(bool, int?)>[];
+      when(() => blossom.isBlossomEnabled()).thenAnswer((_) async => false);
+      when(
+        () => blossom.uploadImageBytes(
+          bytes: any(named: 'bytes'),
+          nostrPubkey: any(named: 'nostrPubkey'),
+          filename: any(named: 'filename'),
+          allowResumable: any(named: 'allowResumable'),
+        ),
+      ).thenAnswer(
+        (_) async => const BlossomUploadResult(
+          success: true,
+          url: _thumbnailUrl,
+          fallbackUrl: _thumbnailUrl,
+        ),
+      );
+      when(
+        () => blossom.uploadVideoWithResume(
+          videoFile: any(named: 'videoFile'),
+          nostrPubkey: any(named: 'nostrPubkey'),
+          taskId: any(named: 'taskId'),
+          title: any(named: 'title'),
+          description: any(named: 'description'),
+          hashtags: any(named: 'hashtags'),
+          proofManifestJson: any(named: 'proofManifestJson'),
+          useBackgroundFirst: any(named: 'useBackgroundFirst'),
+          directUploadThresholdBytes: any(
+            named: 'directUploadThresholdBytes',
+          ),
+          resumableTimeout: any(named: 'resumableTimeout'),
+          resumableSession: any(named: 'resumableSession'),
+          onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),
+          onProgress: any(named: 'onProgress'),
+        ),
+      ).thenAnswer((invocation) async {
+        attempts.add((
+          invocation.namedArguments[#useBackgroundFirst] as bool,
+          invocation.namedArguments[#directUploadThresholdBytes] as int?,
+        ));
+        return _recoverableResumableFailure(503);
+      });
+      return attempts;
+    }
+
     test(
-      'attempts OS-first only on initial try and skips it on automatic '
-      'and manual retries',
+      'offers the OS transfer to every attempt, but sends retries in chunks '
+      'wherever the server supports them',
       () async {
         final repository = buildRepository(useBackgroundUpload: true);
         await repository.initialize();
 
-        final backgroundFirstFlags = <bool>[];
-        when(() => blossom.isBlossomEnabled()).thenAnswer((_) async => false);
-        when(
-          () => blossom.uploadImageBytes(
-            bytes: any(named: 'bytes'),
-            nostrPubkey: any(named: 'nostrPubkey'),
-            filename: any(named: 'filename'),
-            allowResumable: any(named: 'allowResumable'),
-          ),
-        ).thenAnswer(
-          (_) async => const BlossomUploadResult(
-            success: true,
-            url: _thumbnailUrl,
-            fallbackUrl: _thumbnailUrl,
-          ),
-        );
-        when(
-          () => blossom.uploadVideoWithResume(
-            videoFile: any(named: 'videoFile'),
-            nostrPubkey: any(named: 'nostrPubkey'),
-            taskId: any(named: 'taskId'),
-            title: any(named: 'title'),
-            description: any(named: 'description'),
-            hashtags: any(named: 'hashtags'),
-            proofManifestJson: any(named: 'proofManifestJson'),
-            useBackgroundFirst: any(named: 'useBackgroundFirst'),
-            resumableTimeout: any(named: 'resumableTimeout'),
-            resumableSession: any(named: 'resumableSession'),
-            onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),
-            onProgress: any(named: 'onProgress'),
-          ),
-        ).thenAnswer((invocation) async {
-          backgroundFirstFlags.add(
-            invocation.namedArguments[#useBackgroundFirst] as bool,
-          );
-          return _recoverableResumableFailure(503);
-        });
+        final attempts = recordAttempts();
 
         await expectLater(
           repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
           throwsA(isA<Exception>()),
         );
 
-        // Attempt 1 allows OS-first (for small files); automatic retries 2 and
-        // 3 go straight to resumable even without a saved resumable session.
-        expect(backgroundFirstFlags, equals([true, false, false]));
+        expect(attempts, equals([(true, null), (true, 0), (true, 0)]));
 
         final id = repository.pendingUploads.single.id;
-        backgroundFirstFlags.clear();
+        attempts.clear();
         await repository.retryUpload(id);
 
-        // Manual retry (retryCount > 0) also skips OS-first on every attempt.
-        expect(backgroundFirstFlags, equals([false, false, false]));
+        expect(attempts, equals([(true, 0), (true, 0), (true, 0)]));
       },
     );
+
+    test('cancelling during server lookup prevents the transfer', () async {
+      final repository = buildRepository();
+      await repository.initialize();
+      final attempts = recordAttempts();
+      final lookup = Completer<bool>();
+      final thumbnail = Completer<BlossomUploadResult>();
+      when(
+        () => blossom.uploadImageBytes(
+          bytes: any(named: 'bytes'),
+          nostrPubkey: any(named: 'nostrPubkey'),
+          filename: any(named: 'filename'),
+          allowResumable: any(named: 'allowResumable'),
+        ),
+      ).thenAnswer((_) => thumbnail.future);
+      when(() => blossom.isBlossomEnabled()).thenAnswer((_) => lookup.future);
+      final nativeCancel = Completer<void>();
+      when(
+        () => blossom.cancelBackgroundUpload(any()),
+      ).thenAnswer((_) => nativeCancel.future);
+
+      var finished = false;
+      final stopped = expectLater(
+        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+        throwsA(isA<Exception>()),
+      ).then((_) => finished = true);
+      await pumpEventQueue();
+      verify(() => blossom.isBlossomEnabled()).called(1);
+      final cancel = repository.cancelUpload(
+        repository.pendingUploads.single.id,
+      );
+      lookup.complete(false);
+      await pumpEventQueue();
+      expect(finished, isFalse);
+      thumbnail.complete(
+        const BlossomUploadResult(success: true, url: _thumbnailUrl),
+      );
+      await stopped;
+      nativeCancel.complete();
+      await cancel;
+
+      expect(attempts, isEmpty);
+    });
+
+    for (final nativeFailure in [false, true]) {
+      test('cancelling during backoff stops the next video attempt '
+          '(native failure: $nativeFailure)', () async {
+        final repository = buildRepository(
+          retryDelay: const Duration(minutes: 5),
+        );
+        await repository.initialize();
+        final attempts = recordAttempts();
+        when(() => blossom.cancelBackgroundUpload(any())).thenAnswer((_) async {
+          if (nativeFailure) throw StateError('native transport unavailable');
+        });
+
+        final stopped = expectLater(
+          repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+          throwsA(isA<Exception>()),
+        );
+        await pumpEventQueue();
+        final id = repository.pendingUploads.single.id;
+        expect(repository.isUploadWaitingForRetryBackoff(id), isTrue);
+
+        final cancel = repository.cancelUpload(id);
+        if (nativeFailure) {
+          await expectLater(cancel, throwsStateError);
+        } else {
+          await cancel;
+        }
+        await stopped;
+
+        expect(attempts, hasLength(1));
+        expect(repository.getUpload(id)?.status, UploadStatus.failed);
+        expect(
+          repository.getUpload(id)?.errorMessage,
+          'Upload cancelled by user',
+        );
+      }, timeout: const Timeout(Duration(seconds: 10)));
+    }
+
+    test('a retry waits for the stopped run and then uploads again', () async {
+      final repository = buildRepository();
+      await repository.initialize();
+      final attempts = recordAttempts();
+      final thumbnail = Completer<BlossomUploadResult>();
+      when(
+        () => blossom.uploadImageBytes(
+          bytes: any(named: 'bytes'),
+          nostrPubkey: any(named: 'nostrPubkey'),
+          filename: any(named: 'filename'),
+          allowResumable: any(named: 'allowResumable'),
+        ),
+      ).thenAnswer((_) => thumbnail.future);
+      final lookup = Completer<bool>();
+      when(() => blossom.isBlossomEnabled()).thenAnswer((_) => lookup.future);
+      when(
+        () => blossom.cancelBackgroundUpload(any()),
+      ).thenAnswer((_) async {});
+
+      final stopped = expectLater(
+        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+        throwsA(isA<Exception>()),
+      );
+      await pumpEventQueue();
+      final id = repository.pendingUploads.single.id;
+      await repository.cancelUpload(id);
+      lookup.complete(false);
+      final retried = repository.retryUpload(id);
+      await pumpEventQueue();
+      expect(attempts, isEmpty);
+
+      thumbnail.complete(
+        const BlossomUploadResult(success: true, url: _thumbnailUrl),
+      );
+      await stopped;
+      await retried;
+
+      expect(attempts, hasLength(3), reason: '1 try + 2 retries');
+      expect(repository.getUpload(id)?.status, UploadStatus.failed);
+    });
+
+    test('an interrupted upload that was stopped can be retried', () async {
+      final repository = buildRepository();
+      await repository.initialize();
+      final attempts = recordAttempts();
+      when(
+        () => blossom.cancelBackgroundUpload(any()),
+      ).thenAnswer((_) async {});
+      // The row an earlier app run left behind. Nothing is running for it.
+      final interrupted = PendingUpload.create(
+        localVideoPath: videoFile.path,
+        nostrPubkey: _pubkey,
+      ).copyWith(status: UploadStatus.uploading);
+      await Hive.box<PendingUpload>(
+        'pending_uploads',
+      ).put(interrupted.id, interrupted);
+
+      await repository.cancelUpload(interrupted.id);
+      await repository.retryUpload(interrupted.id);
+
+      expect(attempts, hasLength(3), reason: '1 try + 2 retries');
+      expect(repository.getUpload(interrupted.id)?.status, UploadStatus.failed);
+    });
+
+    test(
+      'a stop while the upload is being saved prevents the transfer',
+      () async {
+        final repository = buildRepository();
+        await repository.initialize();
+        final attempts = recordAttempts();
+        when(
+          () => blossom.cancelBackgroundUpload(any()),
+        ).thenAnswer((_) async {});
+        final saved = Hive.box<PendingUpload>('pending_uploads').watch().first;
+
+        final stopped = expectLater(
+          repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+          throwsA(
+            isA<Exception>().having(
+              (error) => error.toString(),
+              'message',
+              contains('Upload cancelled by user'),
+            ),
+          ),
+        );
+        final id = (await saved).key as String;
+        expect(repository.isUploadInFlight(id), isFalse);
+        await repository.cancelUpload(id);
+        await stopped;
+
+        expect(attempts, isEmpty);
+      },
+    );
+
+    test('a stop while a run fails without its video does not block a later '
+        'retry', () async {
+      final connectivity = Completer<UploadConnectivity>();
+      final repository = buildRepository(
+        connectivity: () => connectivity.future,
+      );
+      await repository.initialize();
+      final attempts = recordAttempts();
+      when(
+        () => blossom.cancelBackgroundUpload(any()),
+      ).thenAnswer((_) async {});
+      videoFile.deleteSync();
+
+      final failed = expectLater(
+        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+        throwsA(isA<Exception>()),
+      );
+      await pumpEventQueue();
+      final id = repository.pendingUploads.single.id;
+      expect(repository.isUploadInFlight(id), isTrue);
+      await repository.cancelUpload(id);
+      connectivity.complete(UploadConnectivity.wifi);
+      await failed;
+
+      videoFile.writeAsBytesSync([0, 1, 2, 3]);
+      await repository.retryUpload(id);
+
+      expect(attempts, hasLength(3), reason: '1 try + 2 retries');
+    });
+
+    test('offers the OS transfer to no attempt when it is off', () async {
+      final repository = buildRepository();
+      await repository.initialize();
+      final attempts = recordAttempts();
+
+      await expectLater(
+        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+        throwsA(isA<Exception>()),
+      );
+
+      expect(attempts, equals([(false, null), (false, 0), (false, 0)]));
+    });
   });
 }

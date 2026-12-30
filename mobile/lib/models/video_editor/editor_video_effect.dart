@@ -264,6 +264,26 @@ const sparklerVideoEffectId = 'divine.sparkler';
 /// native `GhostsVideoEffect` on Android, iOS and macOS.
 const ghostsVideoEffectId = 'divine.ghosts';
 
+/// The id Divine's endless zoom is registered under with pro_video_editor, by the
+/// native `EndlessZoomVideoEffect` on Android, iOS and macOS.
+const endlessZoomVideoEffectId = 'divine.endlessZoom';
+
+/// The id Divine's zoetrope is registered under with pro_video_editor, by the
+/// native `ZoetropeVideoEffect` on Android, iOS and macOS.
+const zoetropeVideoEffectId = 'divine.zoetrope';
+
+/// The id Divine's doodle notebook is registered under with pro_video_editor, by the
+/// native `DoodleNotebookVideoEffect` on Android, iOS and macOS.
+const doodleNotebookVideoEffectId = 'divine.doodleNotebook';
+
+/// The id Divine's heart bokeh is registered under with pro_video_editor, by the
+/// native `HeartBokehVideoEffect` on Android, iOS and macOS.
+const heartBokehVideoEffectId = 'divine.heartBokeh';
+
+/// The id Divine's confetti cannon is registered under with pro_video_editor, by the
+/// native `ConfettiCannonVideoEffect` on Android, iOS and macOS.
+const confettiCannonVideoEffectId = 'divine.confettiCannon';
+
 /// The ids Divine's falling and floating particles are registered under with
 /// pro_video_editor, one per style, all drawn by the native
 /// `ParticlesVideoEffect` on Android, iOS and macOS.
@@ -560,6 +580,8 @@ const introBalloonsVideoEffectId = 'divine.introBalloons';
 const outroBalloonsVideoEffectId = 'divine.outroBalloons';
 const introCloudsVideoEffectId = 'divine.introClouds';
 const outroCloudsVideoEffectId = 'divine.outroClouds';
+const introPetalsVideoEffectId = 'divine.introPetals';
+const outroPetalsVideoEffectId = 'divine.outroPetals';
 
 /// How long a new intro or outro lasts, except a countdown (see
 /// [countdownEffectDuration]); the timeline can trim it.
@@ -658,8 +680,8 @@ enum EditorEffectCategory {
   motion,
 
   /// The picture is built from earlier frames as well as the current one, so
-  /// all but the time mirror only show where something moves: trails, rainbow
-  /// ghosts, held frames, bands from different moments.
+  /// all but the time mirror and the zoetrope only show where something moves:
+  /// trails, rainbow ghosts, held frames, bands from different moments.
   time,
 
   /// Things fall or float over the picture.
@@ -805,15 +827,19 @@ enum IntroOutroLook {
 
   /// Clouds that close in front of the picture, or drift apart from its
   /// middle: small ones at 0, large ones at 1.
-  clouds;
+  clouds,
+
+  /// Rose petals the wind lays down on the picture, or carries off it: small
+  /// ones at 0, large ones at 1.
+  petals;
 
   /// The intensity a newly picked intro or outro of this look starts at:
   /// black, a slightly soft circle, the classic two bars, medium folds, a
   /// medium blur, a slight glow, half-worn film, half-sliced blocks, medium
   /// pixels, seven blades, twelve slats, a medium blur behind the lids, three
   /// ink drops, medium teeth, a slightly wide glow, medium fog, two passes of
-  /// the wiper, seven strokes of the coin, fairly large balloons and medium
-  /// clouds.
+  /// the wiper, seven strokes of the coin, fairly large balloons, medium
+  /// clouds and medium petals.
   double get startingIntensity => switch (this) {
     fade => 0,
     circle => 0.15,
@@ -835,6 +861,7 @@ enum IntroOutroLook {
     scratchCard => 0.5,
     balloons => 0.6,
     clouds => 0.5,
+    petals => 0.5,
   };
 
   /// Whether this look has an outro as well as an intro: every one but the
@@ -1168,6 +1195,31 @@ class EditorEffectType {
   /// Ghosts: see-through ghosts float over the picture, which wobbles behind
   /// them.
   static const ghosts = EditorEffectType.custom(ghostsVideoEffectId);
+
+  /// Endless zoom: the picture holds a print of itself, and that one another,
+  /// and the eye flies into them, or out, a whole number of times over its
+  /// window. It takes the place of the whole picture; see [canFollowSound].
+  static const endlessZoom = EditorEffectType.custom(endlessZoomVideoEffectId);
+
+  /// Zoetrope: a drum with slits turns in front of the picture, with a strip of
+  /// pictures of the video inside, from the current frame back to half a second
+  /// earlier. It takes the place of the whole picture; see [canFollowSound].
+  static const zoetrope = EditorEffectType.custom(zoetropeVideoEffectId);
+
+  /// Doodle notebook: the picture drawn with a ballpoint pen on squared paper,
+  /// by a hand that draws it anew eight times a second.
+  static const doodleNotebook = EditorEffectType.custom(
+    doodleNotebookVideoEffectId,
+  );
+
+  /// Heart bokeh: lights in the picture open into soft hearts in their colour.
+  static const heartBokeh = EditorEffectType.custom(heartBokehVideoEffectId);
+
+  /// Confetti cannon: cannons in both bottom corners fire confetti over the
+  /// picture, every few seconds or on the beat.
+  static const confettiCannon = EditorEffectType.custom(
+    confettiCannonVideoEffectId,
+  );
 
   /// Snow: soft flakes fall over the picture.
   static const snow = EditorEffectType.custom(snowVideoEffectId);
@@ -1690,6 +1742,16 @@ class EditorEffectType {
     outroCloudsVideoEffectId,
   );
 
+  /// Petals away: the wind carries rose petals off the picture.
+  static const introPetals = EditorEffectType.custom(
+    introPetalsVideoEffectId,
+  );
+
+  /// Rose petals: the wind lays rose petals down until they cover the picture.
+  static const outroPetals = EditorEffectType.custom(
+    outroPetalsVideoEffectId,
+  );
+
   /// Every type the effects editor offers, in picker order.
   static final List<EditorEffectType> values = List.unmodifiable([
     for (final type in VideoEffectType.values) EditorEffectType.builtIn(type),
@@ -1703,6 +1765,7 @@ class EditorEffectType {
     timeWarp,
     cloneTrail,
     tapeRewind,
+    zoetrope,
     datamosh,
     pixelSort,
     deepFried,
@@ -1723,6 +1786,7 @@ class EditorEffectType {
     lightning,
     lensFlare,
     starGlint,
+    heartBokeh,
     neonFrame,
     sparkler,
     passingCar,
@@ -1746,6 +1810,7 @@ class EditorEffectType {
     starFlight,
     paperPlanes,
     confetti,
+    confettiCannon,
     streamers,
     colorPowder,
     emojiRain,
@@ -1790,6 +1855,7 @@ class EditorEffectType {
     subwoofer,
     heartbeat,
     slowZoom,
+    endlessZoom,
     plasma,
     energyWave,
     smokeBurst,
@@ -1808,6 +1874,7 @@ class EditorEffectType {
     watercolor,
     oilPaint,
     pencilSketch,
+    doodleNotebook,
     chalkboard,
     sandDrawing,
     comic,
@@ -1885,6 +1952,8 @@ class EditorEffectType {
     outroBalloons,
     introClouds,
     outroClouds,
+    introPetals,
+    outroPetals,
   ]);
 
   /// The built-in effect, or `null` for a custom one.
@@ -1909,7 +1978,8 @@ class EditorEffectType {
   /// police lights have a hit, the stutter holds frames for a moment after
   /// each beat, the tunnels take one step deeper on each beat, disco and laser
   /// change colour and direction on each beat, shattered glass breaks anew on
-  /// each beat, a firework bursts on each beat, and the speed lines rush in
+  /// each beat, a firework bursts on each beat, the confetti cannons fire on the
+  /// beat (see [confettiCannonMinimumBeatGap]), and the speed lines rush in
   /// together on each beat; the others play all through their window.
   bool get supportsOnBeat => builtIn != null
       ? canFireOnBeat(builtIn!)
@@ -1929,6 +1999,7 @@ class EditorEffectType {
             customId == lightningVideoEffectId ||
             customId == policeLightsVideoEffectId ||
             customId == fireworksVideoEffectId ||
+            customId == confettiCannonVideoEffectId ||
             customId == speedLinesVideoEffectId;
 
   /// Whether this type reads earlier frames as well as the current one: the
@@ -1990,6 +2061,7 @@ class EditorEffectType {
       lineReliefVideoEffectId ||
       emojiMosaicVideoEffectId ||
       sandDrawingVideoEffectId ||
+      doodleNotebookVideoEffectId ||
       scratchArtVideoEffectId => EditorEffectCategory.art,
       fisheyeVideoEffectId ||
       pinchVideoEffectId ||
@@ -2028,6 +2100,7 @@ class EditorEffectType {
       neonFrameVideoEffectId ||
       dayNightVideoEffectId ||
       sparklerVideoEffectId ||
+      heartBokehVideoEffectId ||
       passingCarVideoEffectId => EditorEffectCategory.light,
       handheldSwayVideoEffectId ||
       zoomBlurVideoEffectId ||
@@ -2042,6 +2115,7 @@ class EditorEffectType {
       smokeBurstVideoEffectId ||
       videoCubeVideoEffectId ||
       burningMotionVideoEffectId ||
+      endlessZoomVideoEffectId ||
       tilt3dVideoEffectId => EditorEffectCategory.motion,
       echoVideoEffectId ||
       timeSplitVideoEffectId ||
@@ -2052,6 +2126,7 @@ class EditorEffectType {
       cloneTrailVideoEffectId ||
       tapeRewindVideoEffectId ||
       timeMirrorVideoEffectId ||
+      zoetropeVideoEffectId ||
       lenticularVideoEffectId => EditorEffectCategory.time,
       datamoshVideoEffectId ||
       pixelSortVideoEffectId ||
@@ -2090,6 +2165,7 @@ class EditorEffectType {
       fourSeasonsVideoEffectId ||
       snowCoverVideoEffectId ||
       ghostsVideoEffectId ||
+      confettiCannonVideoEffectId ||
       sandstormVideoEffectId => EditorEffectCategory.particles,
       colorSplashVideoEffectId ||
       cyberpunkVideoEffectId ||
@@ -2127,7 +2203,8 @@ class EditorEffectType {
     introWiperVideoEffectId ||
     introScratchCardVideoEffectId ||
     introBalloonsVideoEffectId ||
-    introCloudsVideoEffectId => EditorEffectPlacement.opening,
+    introCloudsVideoEffectId ||
+    introPetalsVideoEffectId => EditorEffectPlacement.opening,
     outroFadeVideoEffectId ||
     outroCircleVideoEffectId ||
     outroCinemaVideoEffectId ||
@@ -2146,7 +2223,8 @@ class EditorEffectType {
     outroWiperVideoEffectId ||
     outroScratchCardVideoEffectId ||
     outroBalloonsVideoEffectId ||
-    outroCloudsVideoEffectId => EditorEffectPlacement.ending,
+    outroCloudsVideoEffectId ||
+    outroPetalsVideoEffectId => EditorEffectPlacement.ending,
     _ => EditorEffectPlacement.wholeVideo,
   };
 
@@ -2162,7 +2240,9 @@ class EditorEffectType {
 
   /// Whether an effect of this type can grow and shrink with how loud the
   /// video's sound is (#11693): every one that can fade, as the sound scales
-  /// its strength the way a fade does, but seven that change the picture on
+  /// its strength the way a fade does, but two that take the place of the
+  /// whole picture, the endless zoom and the zoetrope, which would come and go
+  /// with every note, and seven that change the picture on
   /// their own already, where the sound's pulses on top could flash as often as
   /// the flash detector flags. The rainbow cycle turns its hues, which could
   /// swing a saturated red; see the native `RainbowCycle`. The color powder's
@@ -2180,7 +2260,9 @@ class EditorEffectType {
       customId != sandstormVideoEffectId &&
       customId != sandDrawingVideoEffectId &&
       customId != videoCubeVideoEffectId &&
-      customId != sparklerVideoEffectId;
+      customId != sparklerVideoEffectId &&
+      customId != endlessZoomVideoEffectId &&
+      customId != zoetropeVideoEffectId;
 
   /// Whether the centre of an effect of this type can follow an object
   /// tracked in the video (#11691): every one whose centre can be moved
@@ -2247,6 +2329,8 @@ class EditorEffectType {
     outroBalloonsVideoEffectId => IntroOutroLook.balloons,
     introCloudsVideoEffectId ||
     outroCloudsVideoEffectId => IntroOutroLook.clouds,
+    introPetalsVideoEffectId ||
+    outroPetalsVideoEffectId => IntroOutroLook.petals,
     _ => null,
   };
 
@@ -3312,13 +3396,28 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   final offsets = _offsetsInWindow(
     effect,
     timelineMap,
-    effect.id == fireworksVideoEffectId
-        ? _spacedForFireworks(inWindow)
-        : inWindow,
+    switch (effect.id) {
+      fireworksVideoEffectId => _spaced(inWindow, fireworksMinimumBeatGap),
+      confettiCannonVideoEffectId => _spaced(
+        inWindow,
+        confettiCannonMinimumBeatGap,
+      ),
+      _ => inWindow,
+    },
     toPlayer: toPlayer,
   );
   if (offsets.isEmpty) return null;
-  return {...effect.params, EditorVideoEffect.beatsParam: offsets};
+  return {
+    ...effect.params,
+    EditorVideoEffect.beatsParam: offsets,
+    // What the cannons fired is gone from the air as their window ends.
+    if (effect.id == confettiCannonVideoEffectId)
+      EditorVideoEffect.durationParam: loopingEffectWindowUs(
+        effect,
+        timelineMap,
+        toPlayer: toPlayer,
+      ),
+  };
 }
 
 /// A full double pulse in less than the shortest duration setting can make
@@ -3344,12 +3443,17 @@ List<int> _spacedHeartbeatStrikes(List<int> offsets) {
 /// detection finds, would push the oldest sparks out before they fade.
 const fireworksMinimumBeatGap = Duration(milliseconds: 250);
 
-/// [beats], sorted, without each beat closer than [fireworksMinimumBeatGap]
-/// to the last one kept.
-List<Duration> _spacedForFireworks(List<Duration> beats) {
+/// The shortest time between two shots of the confetti cannon on the beat.
+///
+/// Its pieces show for up to four seconds, and the shader draws the last two
+/// shots (`ConfettiShots`), so closer ones would cut the oldest off in the air.
+const confettiCannonMinimumBeatGap = Duration(seconds: 2);
+
+/// [beats], sorted, without each beat closer than [gap] to the last one kept.
+List<Duration> _spaced(List<Duration> beats, Duration gap) {
   final kept = <Duration>[];
   for (final beat in beats) {
-    if (kept.isEmpty || beat - kept.last >= fireworksMinimumBeatGap) {
+    if (kept.isEmpty || beat - kept.last >= gap) {
       kept.add(beat);
     }
   }
@@ -3369,8 +3473,11 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 /// number of times over it, the vinyl record and the lenticular card, which
 /// turn and tilt a whole number of times over it, the day and night, the four
 /// seasons and the cube, which go once round over it, the snow cover, which
-/// grows until shortly before it ends, and the instant photo and the frost,
-/// which have developed and grown well before a short one ends; see
+/// grows until shortly before it ends, the endless zoom, which flies a whole
+/// number of times into its print over it, the zoetrope, which turns by a whole
+/// number of pictures over it, the confetti cannon, whose shots spread evenly
+/// over it, and the instant photo and the frost, which have developed and grown
+/// well before a short one ends; see
 /// [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
@@ -3391,6 +3498,9 @@ const Set<String> _loopingVideoEffectIds = {
   fourSeasonsVideoEffectId,
   videoCubeVideoEffectId,
   snowCoverVideoEffectId,
+  endlessZoomVideoEffectId,
+  zoetropeVideoEffectId,
+  confettiCannonVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the

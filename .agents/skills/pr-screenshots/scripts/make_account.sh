@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# ABOUTME: Mints a throwaway Nostr account on the LOCAL relay only, so the app has someone to message or view.
-# ABOUTME: Usage: bash make_account.sh "Display Name"; prints the npub. The secret is written to $SCRATCH/keys/<pubkey>.sec.
+# ABOUTME: Mints a throwaway Nostr account on a LOCAL relay only, so the app has someone to message or view.
+# ABOUTME: Usage: bash make_account.sh "Display Name" [relay]; prints the npub. The secret is written to $SCRATCH/keys/<pubkey>.sec.
 set -euo pipefail
 # The key file is only for this user, even under the /tmp fallback.
 umask 077
 
-NAME="${1:?usage: make_account.sh \"Display Name\"}"
-RELAY=ws://localhost:47777
+NAME="${1:?usage: make_account.sh \"Display Name\" [relay]}"
+RELAY="${2-ws://localhost:47777}"
+# Test accounts must never leave this machine.
+[[ "$RELAY" =~ ^ws://(localhost|127\.0\.0\.1):[0-9]+/?$ ]] \
+  || { echo "error: '$RELAY' is not on this machine; pass ws://localhost:<port>" >&2; exit 1; }
 KEY_DIR="${SCRATCH:?set SCRATCH to the scratch folder for this run, see SKILL.md}/keys"
 mkdir -p "$KEY_DIR"
 

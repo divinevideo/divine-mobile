@@ -376,7 +376,7 @@ MockProfileRepository createMockProfileRepository() {
   // answer keeps the cached-or-error fallback the display read had here.
   when(
     () => mockRepo.readProfileForEditing(pubkey: any(named: 'pubkey')),
-  ).thenAnswer((_) async => (profile: null, conclusive: false));
+  ).thenAnswer((_) => Stream.value((profile: null, conclusive: false)));
   when(
     () => mockRepo.watchProfile(pubkey: any(named: 'pubkey')),
   ).thenAnswer((_) => Stream.value(null));

@@ -59,7 +59,18 @@ enum class DivineClipTransition(val id: String, val shader: String) {
      * glint on their tops. The wave rises from still water and has calmed down
      * again by the end.
      */
-    WAVE("divine.wave", WAVE_SHADER)
+    WAVE("divine.wave", WAVE_SHADER),
+
+    /**
+     * Smoke: a bank of smoke rolls up over the outgoing clip and thins out over
+     * the incoming one.
+     *
+     * The bank is widest halfway up the frame when the transition is halfway, and
+     * the clips change over inside it, where nothing shows through. Noise that is
+     * bent by noise of its own gives it billows, which turn over as they rise and
+     * are lit from above.
+     */
+    SMOKE("divine.smoke", SMOKE_SHADER)
 }
 
 /**
@@ -270,5 +281,59 @@ void main() {
   float glint = pow(clamp(0.5 + 0.5 * sin(phase + 0.9), 0.0, 1.0), 14.0) * swell * (0.45 + 0.55 * clamp(dot(n, vec2(-0.55, 0.83)), 0.0, 1.0));
   color += (1.0 - clamp(color, 0.0, 1.0)) * 0.6 * glint;
   gl_FragColor = vec4(color, 1.0);
+}
+"""
+
+private const val SMOKE_SHADER = PRELUDE + """
+float hash1(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 3.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+float noise(vec2 x) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  vec2 w = f * f * (3.0 - 2.0 * f);
+  float a = hash1(i);
+  float b = hash1(i + vec2(1.0, 0.0));
+  float c = hash1(i + vec2(0.0, 1.0));
+  float d = hash1(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+}
+
+// How thick the smoke is at x, billow by billow, 0 to 1.
+float billows(vec2 x) {
+  float sum = 0.0;
+  float share = 0.5;
+  for (int i = 0; i < 5; i++) {
+    sum += share * noise(x);
+    x = vec2(1.62 * x.x + 1.21 * x.y, 1.62 * x.y - 1.21 * x.x) + 5.3;
+    share *= 0.52;
+  }
+  return sum;
+}
+
+void main() {
+  vec2 p = vTexCoord * uSize;
+  float s = min(uSize.x, uSize.y);
+  float k = uProgress;
+  vec2 x = p / s;
+  // The billows rise with the bank and turn over.
+  vec2 y = 2.4 * x - vec2(0.0, 2.2 * k);
+  vec2 bend = vec2(billows(y + vec2(0.0, 0.7 * k)), billows(y + vec2(5.2, 1.3 - 0.6 * k))) - 0.5;
+  float thick = billows(y + 0.9 * bend);
+  float over = billows(y + 0.9 * bend + vec2(-0.13, 0.3));
+  // How far below the middle of the bank the pixel lies, in heights.
+  float up = p.y / uSize.y + 0.16 * bend.x;
+  float below = mix(-0.75, 1.75, k) - up;
+  float body = 1.0 - smoothstep(0.16, 0.74, abs(below) + 0.9 * (0.5 - thick));
+  float veil = smoothstep(0.0, 0.55, body) * smoothstep(0.0, 0.06, k) * (1.0 - smoothstep(0.94, 1.0, k));
+  vec3 smoke = mix(vec3(0.5, 0.52, 0.58), vec3(0.95, 0.95, 0.96), clamp(0.56 + 1.5 * (thick - over) + 1.1 * (thick - 0.5), 0.0, 1.0));
+  // It drags the picture along a little where it is thin.
+  vec2 pull = 0.05 * s * bend * veil;
+  vec3 seen = mix(outgoing(p + pull), incoming(p + pull), smoothstep(-0.07, 0.07, below + 0.2 * (thick - 0.5)) * step(0.001, k));
+  if (k >= 0.999) seen = incoming(p);
+  gl_FragColor = vec4(mix(seen, smoke, veil), 1.0);
 }
 """

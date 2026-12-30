@@ -4756,6 +4756,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Passwort muss mindestens 8 Zeichen lang sein';
 
   @override
+  String get authPasswordTooWeak =>
+      'Dieses Passwort ist zu leicht zu erraten. Nimm mindestens 8 Zeichen und kein gängiges Passwort.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Passwort erfolgreich zurückgesetzt. Bitte melde dich an.';
 
@@ -11631,6 +11635,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Größe der Wolken';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Größe der Blätter';
+
+  @override
   String get videoEditorEffectFadeIn => 'Einblenden';
 
   @override
@@ -11757,6 +11764,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Geister';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Endloszoom';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Wundertrommel';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Kritzelheft';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Herz-Bokeh';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Konfettikanone';
+
+  @override
   String get videoEditorEffectScratchOff => 'Freirubbeln';
 
   @override
@@ -11773,6 +11795,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Wolken zu';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Blätter verweht';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Rosenblätter';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natürlich';
@@ -14161,6 +14189,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Wasserwelle';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Rauch';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Übergang bearbeiten';

@@ -11,6 +11,7 @@ import 'package:openvine/screens/verify/verify_platform_labels.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/profile/verified_account_chip.dart';
 import 'package:openvine/widgets/profile/verified_account_platform_icon.dart';
+import 'package:openvine/widgets/sheet_external_link.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:verifier_client/verifier_client.dart';
 
@@ -125,40 +126,7 @@ class _ProfileConfirmationSheetContentState
             ),
           if (_launchFailed) ...[
             const SizedBox(height: 4),
-            Semantics(
-              liveRegion: true,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.errorContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 8,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: DivineIcon(
-                          icon: DivineIconName.info,
-                          size: 16,
-                          color: colors.onErrorContainer,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          l10n.profileCouldNotOpenWebsite,
-                          style: VineTheme.bodySmallFont(
-                            color: colors.onErrorContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            const LinkLaunchFailedNotice(),
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 8),

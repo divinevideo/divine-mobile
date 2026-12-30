@@ -2008,6 +2008,7 @@
   "authNewPasswordLabel": "新密码",
   "authConfirmNewPasswordLabel": "确认新密码",
   "authPasswordTooShort": "密码至少 8 个字符",
+  "authPasswordTooWeak": "这个密码太容易被猜到了。请至少使用 8 个字符，并避免使用常见密码。",
   "authPasswordResetSuccess": "密码重置成功，请登录。",
   "authPasswordResetFailed": "密码重置失败",
   "authUnexpectedError": "发生意外错误，请重试。",
@@ -5253,6 +5254,7 @@
   "videoEditorEffectShapeCoinSize": "硬币大小",
   "videoEditorEffectShapeBalloonSize": "气球大小",
   "videoEditorEffectShapeCloudSize": "云朵大小",
+  "videoEditorEffectShapePetalSize": "花瓣大小",
   "videoEditorEffectFadeIn": "淡入",
   "videoEditorEffectFadeOut": "淡出",
   "videoEditorEffectCircleOpen": "圆形展开",
@@ -5295,12 +5297,19 @@
   "videoEditorEffectSnowCover": "积雪",
   "videoEditorEffectSparkler": "仙女棒",
   "videoEditorEffectGhosts": "小幽灵",
+  "videoEditorEffectEndlessZoom": "无限变焦",
+  "videoEditorEffectZoetrope": "走马灯",
+  "videoEditorEffectDoodleNotebook": "涂鸦本",
+  "videoEditorEffectHeartBokeh": "爱心光斑",
+  "videoEditorEffectConfettiCannon": "彩纸炮",
   "videoEditorEffectScratchOff": "刮开",
   "videoEditorEffectScratchCard": "刮刮卡",
   "videoEditorEffectBalloonsAway": "气球飞走",
   "videoEditorEffectBalloonWall": "气球墙",
   "videoEditorEffectCloudsPart": "云开",
   "videoEditorEffectCloudsClose": "云合",
+  "videoEditorEffectPetalsAway": "花瓣飞散",
+  "videoEditorEffectRosePetals": "玫瑰花瓣",
   "videoEditorFilterCategoryNatural": "自然",
   "videoEditorFilterCategoryVibrant": "鲜艳",
   "videoEditorFilterCategoryWarm": "暖色",
@@ -6194,6 +6203,7 @@
   "videoEditorTransitionInk": "墨水",
   "videoEditorTransitionGlass": "碎玻璃",
   "videoEditorTransitionWave": "水波",
+  "videoEditorTransitionSmoke": "烟雾",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },
@@ -7117,7 +7127,7 @@
   },
   "profileCouldNotOpenWebsite": "无法打开网站",
   "@profileCouldNotOpenWebsite": {
-    "description": "Snackbar message shown when url_launcher fails to open the profile website link."
+    "description": "Shown when a web link cannot be opened: as a snackbar for a profile website or verified account, and as a notice inside a sheet."
   },
   "videoMetadataEditCoverTitle": "编辑封面",
   "videoMetadataEditCoverCloseSemanticLabel": "放弃封面更改",

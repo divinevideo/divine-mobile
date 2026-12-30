@@ -2008,6 +2008,7 @@
   "authNewPasswordLabel": "نیا پاس ورڈ",
   "authConfirmNewPasswordLabel": "نئے پاس ورڈ کی تصدیق کریں",
   "authPasswordTooShort": "پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے",
+  "authPasswordTooWeak": "اس پاس ورڈ کا اندازہ لگانا بہت آسان ہے۔ کم از کم 8 حروف استعمال کریں اور عام پاس ورڈز سے بچیں۔",
   "authPasswordResetSuccess": "پاس ورڈ ری سیٹ کامیاب۔ براہ کرم لاگ ان کریں۔",
   "authPasswordResetFailed": "پاس ورڈ ری سیٹ ناکام",
   "authUnexpectedError": "ایک غیر متوقع خرابی پیش آئی۔ براہ کرم دوبارہ کوشش کریں۔",
@@ -5253,6 +5254,7 @@
   "videoEditorEffectShapeCoinSize": "سکے کا سائز",
   "videoEditorEffectShapeBalloonSize": "غباروں کا سائز",
   "videoEditorEffectShapeCloudSize": "بادلوں کا سائز",
+  "videoEditorEffectShapePetalSize": "پنکھڑیوں کا سائز",
   "videoEditorEffectFadeIn": "آہستہ ظاہر ہونا",
   "videoEditorEffectFadeOut": "آہستہ غائب ہونا",
   "videoEditorEffectCircleOpen": "دائرہ کھلنا",
@@ -5295,12 +5297,19 @@
   "videoEditorEffectSnowCover": "برف کی چادر",
   "videoEditorEffectSparkler": "پھلجھڑی",
   "videoEditorEffectGhosts": "بھوت",
+  "videoEditorEffectEndlessZoom": "لامتناہی زوم",
+  "videoEditorEffectZoetrope": "زوئٹروپ",
+  "videoEditorEffectDoodleNotebook": "خاکوں کی کاپی",
+  "videoEditorEffectHeartBokeh": "دلوں کا بوکے",
+  "videoEditorEffectConfettiCannon": "کنفیٹی توپ",
   "videoEditorEffectScratchOff": "کھرچ کر کھولیں",
   "videoEditorEffectScratchCard": "اسکریچ کارڈ",
   "videoEditorEffectBalloonsAway": "اڑتے غبارے",
   "videoEditorEffectBalloonWall": "غباروں کی دیوار",
   "videoEditorEffectCloudsPart": "بادل چھٹنا",
   "videoEditorEffectCloudsClose": "بادل چھانا",
+  "videoEditorEffectPetalsAway": "اڑتی پنکھڑیاں",
+  "videoEditorEffectRosePetals": "گلاب کی پنکھڑیاں",
   "videoEditorFilterCategoryNatural": "قدرتی",
   "videoEditorFilterCategoryVibrant": "شوخ",
   "videoEditorFilterCategoryWarm": "گرم",
@@ -6194,6 +6203,7 @@
   "videoEditorTransitionInk": "سیاہی",
   "videoEditorTransitionGlass": "ٹوٹا شیشہ",
   "videoEditorTransitionWave": "پانی کی لہر",
+  "videoEditorTransitionSmoke": "دھواں",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },
@@ -7117,7 +7127,7 @@
   },
   "profileCouldNotOpenWebsite": "ویب سائٹ نہیں کھل سکی",
   "@profileCouldNotOpenWebsite": {
-    "description": "Snackbar message shown when url_launcher fails to open the profile website link."
+    "description": "Shown when a web link cannot be opened: as a snackbar for a profile website or verified account, and as a notice inside a sheet."
   },
   "videoMetadataEditCoverTitle": "کور میں ترمیم کریں",
   "videoMetadataEditCoverCloseSemanticLabel": "کور کی تبدیلیاں مسترد کریں",

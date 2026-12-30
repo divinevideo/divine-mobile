@@ -283,11 +283,11 @@ BlossomUploadService blossomUploadService(Ref ref) {
   );
 }
 
-/// Whether video publishing routes through the OS background uploader so the
-/// transfer survives app suspension. Kept as a kill-switch: flip to `false` to
-/// fall back to the in-process chunked/resumable upload path if a regression
-/// surfaces in the OS-backed path (iOS/macOS URLSession + Android foreground
-/// service).
+/// Whether small videos, and videos for servers without resumable sessions, go
+/// through the OS background uploader so the transfer survives app suspension.
+/// Kept as a kill-switch: flip to `false` to send every video in-process if a
+/// regression surfaces in the OS-backed path (iOS/macOS URLSession + Android
+/// foreground service).
 const _backgroundUploadEnabled = true;
 
 /// Upload manager uses only Blossom upload service
