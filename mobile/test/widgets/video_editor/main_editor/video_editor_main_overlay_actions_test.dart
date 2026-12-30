@@ -24,10 +24,13 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
+import 'package:openvine/providers/recorder_start_frame_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_listener.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_glass.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_glass_icon_button.dart';
@@ -241,6 +244,32 @@ void main() {
         ),
       );
     }
+
+    testWidgets('slides the top buttons in from above while the editor opens '
+        'out of the recorder', (tester) async {
+      final arrival = AnimationController(vsync: tester);
+      addTearDown(arrival.dispose);
+      final flight = RecorderEditorFlight(
+        opening: RecorderEditorOpening(
+          firstClip: null,
+          startFrame: RecorderStartFrame(),
+        ),
+        motion: kAlwaysCompleteAnimation,
+        pictureOpacity: kAlwaysCompleteAnimation,
+        arrival: arrival,
+      );
+      addTearDown(flight.dispose);
+      await tester.pumpWidget(
+        RecorderEditorFlightScope(flight: flight, child: buildWidget()),
+      );
+      final toolbar = find.byType(VideoEditorToolbar);
+      expect(tester.getRect(toolbar).bottom, lessThanOrEqualTo(0));
+
+      arrival.value = 1;
+      await tester.pump();
+
+      expect(tester.getRect(toolbar).top, greaterThanOrEqualTo(0));
+    });
 
     group('renders', () {
       testWidgets(

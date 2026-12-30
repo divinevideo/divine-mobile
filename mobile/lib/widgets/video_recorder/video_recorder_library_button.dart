@@ -11,6 +11,8 @@ import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_clip_origin.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_picture_preload.dart';
 import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
@@ -31,6 +33,8 @@ class VideoRecorderLibraryButton extends ConsumerStatefulWidget {
 
 class _VideoRecorderLibraryButtonState
     extends ConsumerState<VideoRecorderLibraryButton> {
+  static const _thumbnailRadius = BorderRadius.all(Radius.circular(14));
+
   /// Last non-null thumbnail seen, used as fallback while a new clip's
   /// thumbnail is still being generated (~1 s delay).
   _ClipThumbnail? _lastKnownThumbnail;
@@ -229,43 +233,49 @@ class _VideoRecorderLibraryButtonState
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ClipRRect(
-                    borderRadius: .circular(14),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      transitionBuilder: (child, animation) =>
-                          FadeTransition(opacity: animation, child: child),
-                      layoutBuilder: (currentChild, previousChildren) => Stack(
-                        alignment: .center,
-                        fit: .expand,
-                        children: [...previousChildren, ?currentChild],
+                  // The editor opens out of this button with it.
+                  if (widget.interactive) const RecorderEditorPicturePreload(),
+                  RecorderClipPictureBoundary(
+                    borderRadius: _thumbnailRadius,
+                    child: ClipRRect(
+                      borderRadius: _thumbnailRadius,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        transitionBuilder: (child, animation) =>
+                            FadeTransition(opacity: animation, child: child),
+                        layoutBuilder: (currentChild, previousChildren) =>
+                            Stack(
+                              alignment: .center,
+                              fit: .expand,
+                              children: [...previousChildren, ?currentChild],
+                            ),
+                        child: thumbnail != null
+                            ? CaptureLookFiltered(
+                                key: ValueKey(thumbnail),
+                                look: thumbnail.look,
+                                child: ClipThumbnailImage(
+                                  key: ValueKey(thumbnail.path),
+                                  path: thumbnail.path,
+                                  fit: BoxFit.cover,
+                                  // Stop-motion stills are full-resolution
+                                  // photos; bound the decode to the 40px button.
+                                  cacheHeight:
+                                      (40 *
+                                              MediaQuery.devicePixelRatioOf(
+                                                context,
+                                              ))
+                                          .round(),
+                                  placeholder: const SizedBox.shrink(),
+                                ),
+                              )
+                            // The library holds clips of this type, but none
+                            // with a thumbnail on disk. Without the tile the
+                            // button would look like an empty library; session
+                            // clips need none, their badge shows the count.
+                            : hasClips && count == 0
+                            ? const MissingClipThumbnail()
+                            : const SizedBox.shrink(),
                       ),
-                      child: thumbnail != null
-                          ? CaptureLookFiltered(
-                              key: ValueKey(thumbnail),
-                              look: thumbnail.look,
-                              child: ClipThumbnailImage(
-                                key: ValueKey(thumbnail.path),
-                                path: thumbnail.path,
-                                fit: BoxFit.cover,
-                                // Stop-motion stills are full-resolution
-                                // photos; bound the decode to the 40px button.
-                                cacheHeight:
-                                    (40 *
-                                            MediaQuery.devicePixelRatioOf(
-                                              context,
-                                            ))
-                                        .round(),
-                                placeholder: const SizedBox.shrink(),
-                              ),
-                            )
-                          // The library holds clips of this type, but none
-                          // with a thumbnail on disk. Without the tile the
-                          // button would look like an empty library; session
-                          // clips need none, their badge shows the count.
-                          : hasClips && count == 0
-                          ? const MissingClipThumbnail()
-                          : const SizedBox.shrink(),
                     ),
                   ),
                   _SelectionCountBadge(count: count),

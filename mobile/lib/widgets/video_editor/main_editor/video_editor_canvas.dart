@@ -77,6 +77,7 @@ import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:openvine/utils/video_editor_playhead.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_player.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_player_registry.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/paint_editor_stroke_width.dart';
@@ -4705,6 +4706,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   renderSize: widget.renderSize,
                   bodySize: widget.bodySize,
                   targetAspectRatio: targetAspectRatio,
+                  // A new session shows its takes the way they were recorded;
+                  // one with a history has filters of its own. The picture
+                  // flying in from the recorder shows the recorded look either
+                  // way, so it stays until the video takes over.
+                  look:
+                      _initStateHistory == null ||
+                          RecorderEditorFlightScope.maybeOf(context) != null
+                      ? clip.captureLook
+                      : null,
                 ),
               ),
             ),
@@ -5086,13 +5096,16 @@ class _CanvasFitter extends ConsumerWidget {
             child: VideoEditorCutAreaOverlay(
               child: HitTestExpander(
                 visibleSize: geometry.targetSize,
-                child: VideoEditorCanvasFit(
+                child: RecorderEditorLandingTarget(
                   geometry: geometry,
-                  child: Navigator(
-                    clipBehavior: Clip.none,
-                    onGenerateRoute: (_) => PageRouteBuilder(
-                      pageBuilder: (_, _, _) =>
-                          builder(bodySize, geometry.renderSize),
+                  child: VideoEditorCanvasFit(
+                    geometry: geometry,
+                    child: Navigator(
+                      clipBehavior: Clip.none,
+                      onGenerateRoute: (_) => PageRouteBuilder(
+                        pageBuilder: (_, _, _) =>
+                            builder(bodySize, geometry.renderSize),
+                      ),
                     ),
                   ),
                 ),

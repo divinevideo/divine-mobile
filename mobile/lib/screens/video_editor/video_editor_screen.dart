@@ -97,6 +97,7 @@ import 'package:openvine/utils/editor_text_fonts.dart';
 import 'package:openvine/utils/emoji_picture.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/utils/path_resolver.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_selection_bottom_sheet.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_layer_actions.dart';
@@ -1720,6 +1721,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           lazy: widget.draftId != null || !_startsOnVideo,
           create: (_) => LoopStartFrameCubit(
             clip: ref.read(clipManagerProvider).clips.first,
+            // The recorder extracts it ahead of time.
+            frameExtractor: switch (widget.openRequest) {
+              final RecorderEditorOpening opening => opening.startFrameOf,
+              _ => null,
+            },
           ),
         ),
         BlocProvider.value(value: _stickerBloc),

@@ -18,6 +18,7 @@ import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/widgets/recorder_editor_flight/recorder_clip_origin.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
 import 'package:pro_video_editor/core/models/video/editor_video_model.dart';
@@ -433,6 +434,22 @@ void main() {
             matching: find.byType(ColorFiltered),
           ),
           findsOneWidget,
+        );
+      });
+
+      testWidgets('gives the editor the place of its picture to open out of', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(recorderState: stopMotionState));
+        await tester.pump();
+
+        final origin = RecorderClipOrigin.find(
+          tester.element(find.byType(VideoRecorderLibraryButton)),
+        );
+
+        expect(
+          origin?.rect,
+          equals(tester.getRect(find.byKey(const ValueKey('/frames/c.jpg')))),
         );
       });
 
