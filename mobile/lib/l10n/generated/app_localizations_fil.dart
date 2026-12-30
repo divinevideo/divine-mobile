@@ -19723,7 +19723,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get inviteFriendsDefaultMessage =>
-      'Gumagawa ako ng loops sa Divine. Puwede kang mag-react at makipag-collab sa akin!';
+      'Naalala mo pa ang Vine? Balik na, at bawal na ang AI!';
 
   @override
   String inviteFriendsLinkNote(String url) {

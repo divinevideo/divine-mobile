@@ -19930,7 +19930,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get inviteFriendsDefaultMessage =>
-      'Fac bucle pe Divine. Poți reacționa și colabora cu mine!';
+      'Mai ții minte Vine? A revenit și au interzis AI-ul!';
 
   @override
   String inviteFriendsLinkNote(String url) {

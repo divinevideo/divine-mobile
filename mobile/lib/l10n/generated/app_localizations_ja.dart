@@ -18695,8 +18695,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get inviteFriendsMessageLabel => 'メッセージ';
 
   @override
-  String get inviteFriendsDefaultMessage =>
-      'Divineでループを作っています。リアクションしたり、一緒にコラボしたりできます！';
+  String get inviteFriendsDefaultMessage => 'Vine、覚えてますか？復活しました！しかもAI禁止です！';
 
   @override
   String inviteFriendsLinkNote(String url) {

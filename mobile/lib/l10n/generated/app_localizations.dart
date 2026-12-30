@@ -32815,7 +32815,7 @@ abstract class AppLocalizations {
   /// Default, editable invite message a creator sends a friend. The download link is added after it on its own line.
   ///
   /// In en, this message translates to:
-  /// **'I\'m making loops on Divine. You can react and collaborate with me!'**
+  /// **'Remember Vine? It\'s back, and they banned AI!'**
   String get inviteFriendsDefaultMessage;
 
   /// Note under the invite message explaining that the Divine download link is always appended. {url} is the link; keep it unchanged.

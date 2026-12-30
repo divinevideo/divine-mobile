@@ -19477,7 +19477,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get inviteFriendsDefaultMessage =>
-      'Mình đang làm loop trên Divine. Bạn có thể thả cảm xúc và cùng hợp tác với mình!';
+      'Còn nhớ Vine không? Vine trở lại rồi, mà họ còn cấm cả AI nữa!';
 
   @override
   String inviteFriendsLinkNote(String url) {

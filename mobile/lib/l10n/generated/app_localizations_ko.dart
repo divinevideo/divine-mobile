@@ -18706,8 +18706,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inviteFriendsMessageLabel => '내 메시지';
 
   @override
-  String get inviteFriendsDefaultMessage =>
-      'Divine에서 루프를 만들고 있어요. 반응하고 저와 함께 콜라보할 수 있어요!';
+  String get inviteFriendsDefaultMessage => 'Vine 기억나요? 다시 돌아왔는데 이제 AI는 금지래요!';
 
   @override
   String inviteFriendsLinkNote(String url) {

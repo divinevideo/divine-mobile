@@ -19465,7 +19465,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get inviteFriendsDefaultMessage =>
-      'Divine\'da döngüler yapıyorum. Tepki verebilir ve benimle iş birliği yapabilirsin!';
+      'Vine’ı hatırlıyor musun? Geri döndü, üstelik yapay zekâyı da yasakladılar!';
 
   @override
   String inviteFriendsLinkNote(String url) {

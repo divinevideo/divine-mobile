@@ -19725,7 +19725,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get inviteFriendsDefaultMessage =>
-      'Правя лупове в Divine. Можеш да реагираш и да си сътрудничиш с мен!';
+      'Помниш ли Vine? Върна се и забраниха изкуствения интелект!';
 
   @override
   String inviteFriendsLinkNote(String url) {
