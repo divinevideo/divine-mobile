@@ -556,6 +556,25 @@ void main() {
     });
 
     group('an OS transfer left by an earlier attempt', () {
+      test('reuses a transfer that finishes while signing the retry', () async {
+        useCustomServer();
+        auth.onSign = () async {
+          transport.bufferedEvent = const BlossomBackgroundTransferEvent(
+            taskId: 'task-1',
+            status: BlossomBackgroundTransferStatus.completed,
+            httpStatusCode: 200,
+            responseBody: '{"url": "https://blossom.example/finished"}',
+          );
+        };
+
+        final result = await upload(videoOf(1), directUploadThresholdBytes: 0);
+
+        expect(result.url, 'https://blossom.example/finished');
+        expect(transport.enqueuedTaskIds, isEmpty);
+        expect(server.requests, isEmpty);
+        expect(monitor.outcomes[enqueueTraceName], 'reused');
+      });
+
       for (final useBackgroundFirst in [true, false]) {
         test('reuses a stored blob after a buffered 409 '
             '(useBackgroundFirst: $useBackgroundFirst)', () async {

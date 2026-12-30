@@ -2554,27 +2554,24 @@ class BlossomUploadService {
 
       final serverUrl = (await _getServerUrlsForUpload()).first;
 
-      // Startup reconciliation: if the OS already finished this upload while
-      // the app was dead, its terminal event was buffered by the transport.
-      // Claim it and skip re-uploading the whole file. A failed buffered event
-      // is logged and a cancelled one is dropped; either way this retry
-      // proceeds normally.
-      final buffered = await transport.takeBufferedTerminalEvent(taskId);
-      if (buffered != null) {
+      // An older PUT can finish before relaunch or while the signer is busy.
+      // Claim its result before signing and again before handing off the file.
+      Future<BlossomUploadResult?> claimFinishedTransfer() async {
+        final buffered = await transport.takeBufferedTerminalEvent(taskId);
+        if (buffered == null) return null;
         final result = _backgroundTransferResult(
           buffered,
           fileHash: fileHash,
           serverUrl: serverUrl,
         );
-        if (result.success) {
-          onProgress?.call(1);
-          // The OS finished this transfer while the app was dead, so no
-          // handoff happened. Tagged rather than reported as a fast enqueue,
-          // which would understate the real distribution.
-          await stopTraceOnce(_outcomeReused);
-          return result;
-        }
+        if (!result.success) return null;
+        onProgress?.call(1);
+        await stopTraceOnce(_outcomeReused);
+        return result;
       }
+
+      final restored = await claimFinishedTransfer();
+      if (restored != null) return restored;
 
       final uploadUrl = '$serverUrl/upload';
       final authHeader = await _createBlossomAuthHeader(
@@ -2585,6 +2582,8 @@ class BlossomUploadService {
         contentDescription: 'Upload video to Blossom server',
         authTtl: _backgroundAuthTtl,
       );
+      final finishedWhileSigning = await claimFinishedTransfer();
+      if (finishedWhileSigning != null) return finishedWhileSigning;
       if (authHeader == null) {
         const result = BlossomUploadResult(
           success: false,
