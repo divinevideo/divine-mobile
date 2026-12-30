@@ -1703,5 +1703,52 @@ void main() {
         expect(saved.pubkeys, [alice]);
       },
     );
+
+    test(
+      'republish persists the newer list read while the send was in flight',
+      () async {
+        final initial = contactList(createdAt: 1000, follows: [alice]);
+        final key = FollowingCacheRecord.storageKey(owner);
+        SharedPreferences.setMockInitialValues({
+          key: FollowingCacheRecord(
+            pubkeys: [alice],
+            createdAt: initial.createdAt,
+            eventId: initial.id,
+          ).encode(),
+        });
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        final sending = Completer<void>();
+        final response = Completer<Event>();
+        when(() => mockNostrClient.sendContactList(any(), any())).thenAnswer(
+          (_) {
+            sending.complete();
+            return response.future;
+          },
+        );
+        final republish = repository.republishContactList();
+        await sending.future;
+
+        final newer = contactList(createdAt: 3000, follows: [alice, carol]);
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: [newer], timedOut: false, noRelays: false),
+        );
+        await repository.refreshFollowingForFeed();
+        response.complete(contactList(createdAt: 2000, follows: [alice]));
+        await republish;
+
+        final prefs = await SharedPreferences.getInstance();
+        final saved = FollowingCacheRecord.decode(prefs.getString(key)!);
+        expect(saved.eventId, newer.id);
+        expect(saved.pubkeys, [alice, carol]);
+      },
+    );
   });
 }
