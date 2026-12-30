@@ -21,7 +21,7 @@ import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/creator_analytics/analytics_widgets.dart';
 import 'package:openvine/utils/detached_future.dart';
 
-class CreatorWeekSection extends ConsumerWidget {
+class CreatorWeekSection extends ConsumerStatefulWidget {
   const CreatorWeekSection({
     required this.owner,
     required this.catalog,
@@ -36,10 +36,21 @@ class CreatorWeekSection extends ConsumerWidget {
   final DateTime loadedAt;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CreatorWeekSection> createState() => _CreatorWeekSectionState();
+}
+
+class _CreatorWeekSectionState extends ConsumerState<CreatorWeekSection>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
     ref.watch(currentAuthStateProvider);
     ref.watch(currentAccountActivationReceiptProvider);
     final auth = ref.watch(authServiceProvider);
+    final owner = widget.owner;
     bool isOwner() =>
         owner.isNotEmpty &&
         auth.isAuthenticated &&
@@ -53,7 +64,7 @@ class CreatorWeekSection extends ConsumerWidget {
     return BlocProvider(
       key: ValueKey((
         owner,
-        loadedAt,
+        widget.loadedAt,
         auth,
         client,
         responses,
@@ -72,9 +83,9 @@ class CreatorWeekSection extends ConsumerWidget {
           ),
           owner: owner,
           isOwner: isOwner,
-          loadedAt: loadedAt,
-          catalog: catalog,
-          complete: complete,
+          loadedAt: widget.loadedAt,
+          catalog: widget.catalog,
+          complete: widget.complete,
         );
         unawaited(cubit.load());
         return cubit;
