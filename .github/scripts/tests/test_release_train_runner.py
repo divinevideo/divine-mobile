@@ -843,6 +843,17 @@ class RetryIdentityTest(unittest.TestCase):
         android = [a for a in calls if a["platform"] == "android"]
         return android, runtime.store.save.call_args.args[0], output.getvalue()
 
+    def test_global_preview_projects_manual_ios_submission_without_writes(self):
+        ledger = release_train_fakes.MemoryLedgerStore({"allocations/claims/1.0.52/app-store.json": {}})
+        for state in ("READY_FOR_REVIEW", "WAITING_FOR_REVIEW"):
+            with self.subTest(state=state):
+                output = self.mixed_tick("build", {}, ledger, dry=True, extra={
+                    "ios": {"builds": [], "versions": [{"id": "v", "version": "1.0.53", "state": state}]},
+                    "android": {"production": [{"number": 42, "version": "1.0.54"}]},
+                })
+                self.assertEqual("android: build" in output, state == "WAITING_FOR_REVIEW")
+                self.assertEqual(ledger.creates, [])
+
     def test_mixed_preview_preserves_an_interruption_in_internal_testing(self):
         from test_release_train_coordinator import snapshot
 

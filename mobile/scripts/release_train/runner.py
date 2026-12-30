@@ -519,12 +519,17 @@ def record_invalid_android_upload(ledger, state, number, errors):
     finish_android_rejection(state, number)
 
 
+def _submitted_apple_versions(data):
+    return [
+        parse_version(item["version"]) for item in data.get("versions", [])
+        if item["state"] not in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}
+    ]
+
+
 def _store_versions(platform, data, actions):
     if platform == "macos":
         kind = "app-store"
-        for item in data.get("versions", []):
-            if item["state"] not in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}:
-                yield parse_version(item["version"])
+        yield from _submitted_apple_versions(data)
     else:
         kind = "play-production"
         for build in data.get("production", []):
@@ -542,7 +547,7 @@ def _store_versions(platform, data, actions):
             yield parse_version(action["build"]["version"])
 
 
-def screen_build_versions(plan, snapshot, ledger):
+def screen_build_versions(plan, snapshot, ledger, *, projected_ios=()):
     """Defer builds that the allocator would refuse until iOS advances."""
     for key in ("actions", "proposed"):
         for action in list(plan.get(key, [])):
@@ -556,7 +561,8 @@ def screen_build_versions(plan, snapshot, ledger):
                 source = subprocess.check_output(
                     ["git", "show", f"{action['sha']}:mobile/pubspec.yaml"], text=True
                 )
-                version = derive_version(pubspec_version(source), ios_claimed_versions(ledger.paths()))
+                claims = ios_claimed_versions(ledger.paths())
+                version = derive_version(pubspec_version(source), [*claims, *projected_ios])
             except (OSError, subprocess.CalledProcessError, KeyError, ValueError, LedgerError):
                 plan[key].remove(action)
                 plan["errors"].append(f"{platform}: could not verify the shared marketing version")
@@ -2903,23 +2909,22 @@ def main(env=os.environ):
             # and report the failure without aborting independent releases.
             confirmation_error = str(error)
     # Repair claims after an accepted store mutation, including manual releases.
-    if not dry:
+    projected_ios = ()
+    if dry:
+        # A live run would record manual iOS submissions before planning builds.
+        ios = snapshot.get("ios", {})
+        if levels["ios"] not in {"off", "dry-run"} and not ios.get("error"):
+            projected_ios = _submitted_apple_versions(ios)
+    else:
         for platform in ["ios", "macos", "android"]:
             data = snapshot.get(platform, {})
             if levels[platform] in {"off", "dry-run"} or data.get("error"):
                 continue
             if platform in APPLE_PLATFORMS:
-                from release_train.versions import parse_version
-
-                versions = [
-                    parse_version(v["version"])
-                    for v in data.get("versions", [])
-                    if v["state"] not in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}
-                ]
                 reconcile(
                     platform,
                     ledger=runtime.ledger,
-                    store_versions=versions,
+                    store_versions=_submitted_apple_versions(data),
                     now=datetime.now(UTC),
                 )
             else:
@@ -2991,7 +2996,7 @@ def main(env=os.environ):
         confirmed=state.get("store_review_confirmations", {}),
         mode=store_review_mode,
     )
-    screen_build_versions(plan, snapshot, runtime.ledger)
+    screen_build_versions(plan, snapshot, runtime.ledger, projected_ios=projected_ios)
     rejection_notes = []
     if not dry:
         if confirmations:
