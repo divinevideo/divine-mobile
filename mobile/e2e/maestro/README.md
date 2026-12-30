@@ -105,7 +105,7 @@ or Maestro version change. The `e2e-smoke-android` workflow is manual.
 
 ## The recorder flows
 
-Three of the recorder's four modes are covered, one flow each:
+Three of the recorder's six modes are covered, one flow each:
 
 | Flow | Mode | Covers |
 |---|---|---|
@@ -113,9 +113,10 @@ Three of the recorder's four modes are covered, one flow each:
 | `flows/stopMotionModeFlow.yaml` | stop-motion | open, drive the control rail, shoot two stills, undo them, close |
 | `flows/classicModeFlow.yaml` | classic | open, drive the action row, record a clip off the preview, prove a second recording stops itself at the duration limit, delete both, close |
 
-Upload is not covered yet, and neither is capture's color mask: the rail
-offers it only where the renderer can key the viewfinder live, so whether it
-shows depends on the device.
+Together, 60s Series and Upload are not covered yet. The wheel leaves 60s
+Series out at the flag defaults the flows run with. Capture's color mask is
+not covered either: the rail offers it only where the renderer can key the
+viewfinder live, so whether it shows depends on the device.
 
 Lip sync is capture with a sound: the top-bar chip opens the sound picker as a
 sheet, and the takes recorded afterwards play against the picked sound.
@@ -216,6 +217,7 @@ bar, its own action rows, and no record button at all.
 | `camera_grid_button` | ✅ | ✅ | ✅ |
 | `camera_dual_camera_button` | device | — | — |
 | `camera_color_mask_button` | device | — | — |
+| `camera_settings_button` | ✅ | ✅ | — |
 | `camera_rail_options_button` | ✅ | ✅ | — |
 
 The capture stack's rail opens **folded**: flash, the lens switch, aspect
@@ -298,19 +300,21 @@ Shared:
   block prints `SKIPPED` rather than failing — check the run output before
   reading a green run as full rail coverage. Both were exercised for real on
   the SM-S942B's back lens.
-- **Everything the recorder persists, which is more than the mode.** Four
-  preferences survive a run and every one of them is asserted as a default
-  somewhere: `camera_last_used_recorder_mode` (absent ⇒ Capture),
-  `camera_last_used_lens` (absent ⇒ back, which the rail asserts first),
+- **Everything the recorder persists, which is more than the mode.** Of the
+  preferences that survive a run, four are asserted as a default somewhere:
+  `camera_last_used_recorder_mode` (absent ⇒ Capture), `camera_last_used_lens`
+  (absent ⇒ back, which the rail asserts first),
   `camera_last_used_stabilization` and `camera_grid_lines_enabled` (absent ⇒
   on, which `stopMotionModeControls` and `classicModeControls` both assert
-  first). Run from the top this is handled — `loginFreshInstall`'s `clearState`
-  wipes all four — but a standalone run inherits whatever the last session left.
-  A phone whose last session used the front lens fails the rail on its first
-  `.*Back camera.*`, and the three flows leave the mode key on different values,
-  so a `captureModeFlow` run straight after a stop-motion or classic one,
-  skipping the login step, opens on the wrong mode. When iterating
-  standalone, either reset the keys or start from a flow that clears state.
+  first). The level, the filters and the low-light boost are remembered too,
+  but no flow asserts them. Run from the top this is handled —
+  `loginFreshInstall`'s `clearState` wipes them all — but a standalone run
+  inherits whatever the last session left. A phone whose last session used the
+  front lens fails the rail on its first `.*Back camera.*`, and the three flows
+  leave the mode key on different values, so a `captureModeFlow` run straight
+  after a stop-motion or classic one, skipping the login step, opens on the
+  wrong mode. When iterating standalone, either reset the keys or start from a
+  flow that clears state.
 - **An empty session when the rail is driven.** The aspect-ratio control is
   disabled once the session holds a clip, because clips of mixed ratios cannot
   share an editor timeline. `captureModeControls` therefore runs before the
@@ -384,13 +388,13 @@ Stop-motion only:
 
 Classic only:
 
-- **Reaching the mode at all.** Classic sits two places from Capture —
-  further than any other mode a flow has to travel on a lazy `ListView` that
-  only builds entries near the armed one. `openClassicMode` selects rather
-  than asserts, because the recorder falls back to Capture whenever the
-  persisted key is absent, and it hops one entry at a time, guarded on Classic
-  not already being on screen: on a rerun the recorder opens straight on
-  Classic (selecting a mode persists it).
+- **Reaching the mode at all.** Classic sits three places from Capture, past
+  Stop Motion and Together — further than any other mode a flow has to travel
+  on a lazy `ListView` that only builds entries near the armed one.
+  `openClassicMode` selects rather than asserts, because the recorder falls
+  back to Capture whenever the persisted key is absent, and it hops one entry
+  at a time, guarded on Classic not already being on screen: on a rerun the
+  recorder opens straight on Classic (selecting a mode persists it).
   `test/tools/maestro_mode_wheel_walk_test.dart` holds every mode-selecting
   helper to this walk, so a mode added between Capture and a helper's target
   fails it until the helper hops through the new entry.
@@ -399,7 +403,7 @@ Classic only:
   `utils/recordClassicClip.yaml`. Both wait on the close button leaving and
   coming back, because classic fades its whole top-bar row out while recording.
 - **One 6.3s budget for the whole session, and Maestro's own overhead eats
-  most of it.** Classic is the only mode that declares `hasRecordingLimit`, so
+  most of it.** Of the covered modes only classic has `hasRecordingLimit`, so
   every clip comes out of one budget and the bloc refuses to start a recording
   below 30ms remaining. Maestro dumps the view hierarchy around every command,
   which on the SM-S942B makes a tap cost 2-3.5s of wall-clock; the two taps in
@@ -425,7 +429,7 @@ the feed's camera button and the feed is not public.
 The stop-motion assemble step — "next", which collects the stills into a clip
 and opens the editor — is out of scope on purpose: it leaves the recorder, and
 the editor has no coverage to hand off to yet. So is classic's "next", which
-skips the editor entirely (classic is the one mode declaring no
+skips the editor entirely (classic is the one filming mode without
 `hasVideoEditor`) and pushes the metadata screen with a render already started.
 
 ---
