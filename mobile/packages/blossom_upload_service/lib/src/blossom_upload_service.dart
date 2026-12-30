@@ -660,7 +660,7 @@ class BlossomUploadService {
   /// Default maximum body size (16 MiB) accepted by Divine's direct
   /// `PUT /upload` path. Overridden when the server advertises
   /// [DivineUploadHeaders.directUploadMaxBytes].
-  static const int defaultDirectUploadMaxBytes = 16 * 1024 * 1024;
+  static const int _defaultDirectUploadMaxBytes = 16 * 1024 * 1024;
 
   /// How long a signed Blossom auth event stays valid. The in-process upload
   /// paths send the request within seconds of signing, so a short window is
@@ -1189,8 +1189,8 @@ class BlossomUploadService {
     required Future<BlossomUploadResult> Function() uploadResumable,
     required Future<BlossomUploadResult> Function(String fallbackReason)
     uploadLegacyFallback,
-    int? fileSize,
-    int? directUploadMaxBytes,
+    required int fileSize,
+    required int? directUploadMaxBytes,
   }) async {
     final isDivineOwnedHost = _isDivineOwnedUploadHost(serverUrl);
     Object? resumableError;
@@ -1233,8 +1233,8 @@ class BlossomUploadService {
     }
 
     final effectiveDirectMax =
-        directUploadMaxBytes ?? defaultDirectUploadMaxBytes;
-    if (fileSize != null && fileSize > effectiveDirectMax) {
+        directUploadMaxBytes ?? _defaultDirectUploadMaxBytes;
+    if (fileSize > effectiveDirectMax) {
       Log.warning(
         'Skipping legacy direct PUT fallback for $serverUrl: '
         '$fileSize bytes exceeds direct upload limit '

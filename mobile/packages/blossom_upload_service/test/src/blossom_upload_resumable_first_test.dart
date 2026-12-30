@@ -9,6 +9,7 @@ import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const int _mebibyte = 1024 * 1024;
@@ -274,6 +275,52 @@ void main() {
 
         expect(transport.enqueuedTaskIds, equals(['task-1']));
         expect(server.requests, isEmpty);
+      });
+    });
+
+    group('the direct upload limit', () {
+      void advertise(int bytes) => server.capabilityHeaders = {
+        DivineUploadHeaders.directUploadMaxBytes: ['$bytes'],
+      };
+
+      setUp(() => server.initStatus = 400);
+
+      test('is 16 MiB unless the server says otherwise', () async {
+        await upload(videoOf(16 * _mebibyte));
+        await upload(videoOf(16 * _mebibyte + 1));
+
+        expect(
+          server.requests,
+          equals([
+            'media.divine.video init',
+            'media.divine.video PUT',
+            'media.divine.video init',
+          ]),
+        );
+      });
+
+      test('keeps a larger image from falling back to a direct PUT', () async {
+        advertise(1);
+
+        final result = await service.uploadImageBytes(
+          bytes: img.encodePng(img.Image(width: 2, height: 3)),
+          nostrPubkey: _pubkey,
+        );
+
+        expect(result.success, isFalse);
+        expect(server.requests, equals(['media.divine.video init']));
+      });
+
+      test('keeps a larger encrypted file from falling back to a direct '
+          'PUT', () async {
+        advertise(1);
+
+        final result = await service.uploadEncryptedFile(
+          ciphertextFile: videoOf(2),
+        );
+
+        expect(result.success, isFalse);
+        expect(server.requests, equals(['media.divine.video init']));
       });
     });
 
