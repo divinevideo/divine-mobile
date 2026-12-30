@@ -4240,13 +4240,10 @@ class FollowRepository {
     final published = await _broadcastContactList();
     if (published && !_isDisposed) {
       final confirmed = _confirmedContactList;
-      final pubkeysToSave =
-          confirmed != null && confirmed.id == _followingProvenance?.id
-          ? confirmed.pubkeys.toList()
-          : _followingPubkeys;
+      final matched = confirmed?.id == _followingProvenance?.id;
       await _saveToLocalStorage(
         expectedOwner: owner,
-        pubkeys: pubkeysToSave,
+        pubkeys: matched ? confirmed?.pubkeys.toList() : null,
       );
     }
   }
