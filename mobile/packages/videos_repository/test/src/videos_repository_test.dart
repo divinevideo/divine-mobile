@@ -27708,6 +27708,23 @@ void main() {
             createdAt: createdAt ?? 1704067200 + index,
           );
 
+      test('does not wait for the own relay list', () async {
+        final forDisplay = <bool>[];
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((_) async {
+          forDisplay.add(NostrClient.isReadingForDisplay);
+          return (events: [relayVideo(1)], timedOut: false, noRelays: false);
+        });
+
+        await repository.getVideosByAuthors(authorPubkeys: [memberKey(1)]);
+
+        expect(forDisplay, equals([true]));
+      });
+
       test('returns nothing for a list with no members', () async {
         final result = await repository.getVideosByAuthors(
           authorPubkeys: const [],

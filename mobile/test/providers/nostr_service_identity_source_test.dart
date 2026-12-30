@@ -26,7 +26,10 @@ import 'package:unified_logger/unified_logger.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  @override
+  OwnRelayListSource? ownRelayList;
+}
 
 class _MockAppDbClient extends Mock implements AppDbClient {}
 
@@ -162,14 +165,14 @@ void main() {
     await authStream.close();
   });
 
-  ProviderContainer createContainer() {
+  ProviderContainer createContainer({
+    EnvironmentConfig environment = EnvironmentConfig.production,
+  }) {
     return ProviderContainer(
       overrides: [
         authServiceProvider.overrideWithValue(mockAuth),
         relayStatisticsServiceProvider.overrideWithValue(mockStats),
-        currentEnvironmentProvider.overrideWithValue(
-          EnvironmentConfig.production,
-        ),
+        currentEnvironmentProvider.overrideWithValue(environment),
         appDbClientProvider.overrideWithValue(mockDbClient),
         nostrClientFactoryProvider.overrideWithValue(factory.call),
         nostrSignatureVerificationPolicyProvider.overrideWithValue(
@@ -1393,6 +1396,76 @@ void main() {
         );
       },
     );
+  });
+
+  group('the source of the own relay list (#12788)', () {
+    void signIn(NostrIdentity? identity) {
+      when(() => mockAuth.currentIdentity).thenReturn(identity);
+      when(() => mockAuth.currentPublicKeyHex).thenReturn(identity?.pubkey);
+    }
+
+    test('looks up the list of the signed-in account', () async {
+      signIn(identityA);
+      when(() => mockAuth.publishedRelayUrls(pubkeyA)).thenAnswer(
+        (_) async => ['wss://own.example', 'ws://plain.example'],
+      );
+      final container = createContainer();
+      addTearDown(container.dispose);
+
+      final source = container.read(nostrServiceProvider).ownRelayList;
+
+      expect(source?.pubkey, pubkeyA);
+      // The rule for discovered relays applies: no unencrypted ones.
+      expect(await source!.lookUp(), ['wss://own.example']);
+    });
+
+    test('reports a list that is not known as unknown', () async {
+      signIn(identityA);
+      when(
+        () => mockAuth.publishedRelayUrls(pubkeyA),
+      ).thenAnswer((_) async => null);
+      final container = createContainer();
+      addTearDown(container.dispose);
+
+      final source = container.read(nostrServiceProvider).ownRelayList;
+
+      expect(await source!.lookUp(), isNull);
+    });
+
+    test('follows an account switch', () async {
+      signIn(identityA);
+      final container = createContainer();
+      addTearDown(container.dispose);
+      container.read(nostrServiceProvider);
+      await pumpEventQueue();
+
+      signIn(identityB);
+      authStream.add(AuthState.authenticated);
+      await pumpEventQueue();
+
+      expect(
+        container.read(nostrServiceProvider).ownRelayList?.pubkey,
+        pubkeyB,
+      );
+    });
+
+    test('is missing while nobody is signed in', () {
+      final container = createContainer();
+      addTearDown(container.dispose);
+
+      expect(container.read(nostrServiceProvider).ownRelayList, isNull);
+    });
+
+    test('is missing outside production, where the client may only use the '
+        "environment's own relay", () {
+      signIn(identityA);
+      final container = createContainer(
+        environment: const EnvironmentConfig(environment: AppEnvironment.local),
+      );
+      addTearDown(container.dispose);
+
+      expect(container.read(nostrServiceProvider).ownRelayList, isNull);
+    });
   });
 
   // An offline Divine OAuth restore builds the client for a pubkey-only

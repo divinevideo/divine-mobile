@@ -374,7 +374,37 @@ class NostrService extends _$NostrService {
     authService.registerBootstrapRelayListCallback(
       bootstrapCallbackFor(client),
     );
+    // Outside production the client stays on the environment's own relay, so
+    // it can't use the account's list and must not wait for it.
+    if (pubkey != null && ref.read(currentEnvironmentProvider).isProduction) {
+      client.ownRelayList = (
+        pubkey: pubkey,
+        lookUp: () async {
+          final urls = await authService.publishedRelayUrls(pubkey);
+          return urls == null ? null : _admitDiscoveredRelays(urls);
+        },
+      );
+    }
   }
+
+  /// Applies the rule for relays that came from outside the app. Discovery
+  /// already does; this covers a list that did not come straight from it
+  /// (#6585).
+  List<String> _admitDiscoveredRelays(List<String> relayUrls) =>
+      admitRemoteSuppliedRelays(
+        relayUrls,
+        cap: RelayListCaps.nip65,
+        onRejected: (url) => Log.warning(
+          '[NostrService] Refusing discovered relay: $url',
+          name: 'NostrService',
+          category: LogCategory.system,
+        ),
+        onTruncated: (kept, total) => Log.warning(
+          '[NostrService] Discovery returned $total relays; adding $kept',
+          name: 'NostrService',
+          category: LogCategory.system,
+        ),
+      );
 
   Future<void> _initializeClient({
     required NostrClient client,
@@ -819,24 +849,7 @@ class NostrService extends _$NostrService {
       if (targetPubkey == null || pubkey != targetPubkey || relayUrls.isEmpty) {
         return;
       }
-      // Last gate before this callback's discovered relays become permanent
-      // pool members. Discovery already applies the same rule; keeping it
-      // here protects the late-add path if a future caller hands the callback
-      // a list that did not come straight from discovery (#6585).
-      final admitted = admitRemoteSuppliedRelays(
-        relayUrls,
-        cap: RelayListCaps.nip65,
-        onRejected: (url) => Log.warning(
-          '[NostrService] Refusing discovered relay: $url',
-          name: 'NostrService',
-          category: LogCategory.system,
-        ),
-        onTruncated: (kept, total) => Log.warning(
-          '[NostrService] Discovery returned $total relays; adding $kept',
-          name: 'NostrService',
-          category: LogCategory.system,
-        ),
-      );
+      final admitted = _admitDiscoveredRelays(relayUrls);
       if (admitted.isEmpty) return;
       runProviderDetached(
         Future.microtask(() async {
@@ -892,8 +905,8 @@ class NostrService extends _$NostrService {
   @visibleForTesting
   static BootstrapRelayListCallback bootstrapCallbackFor(NostrClient client) {
     return (event, targetRelays) => serializeRelayListWrite(client, () async {
-      // Discovery cannot distinguish absence from failed indexers; only this
-      // complete relay read can authorize replacing an empty list.
+      // One indexer without the list is enough for discovery, so ask every
+      // relay before a starter list replaces whatever they hold.
       final read = await client.queryEventsDetailed(
         [
           nostr_filter.Filter(

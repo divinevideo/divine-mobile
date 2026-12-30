@@ -1694,6 +1694,28 @@ void main() {
     });
 
     group('loadSubscribedHolders', () {
+      test('does not wait for the own relay list, unlike a save', () async {
+        final forDisplay = <bool>[];
+        when(
+          () => nostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+            acceptRelayClosedWhenOthersAnswered: true,
+          ),
+        ).thenAnswer((_) async {
+          forDisplay.add(NostrClient.isReadingForDisplay);
+          return (events: <Event>[], timedOut: false, noRelays: false);
+        });
+
+        await repository.loadSubscribedHolders();
+        await repository.setSubscription(
+          BadgeCoordinate(pubkey: _pubkey(2), identifier: 'daily'),
+          subscribed: true,
+        );
+
+        expect(forDisplay, equals([true, false]));
+      });
+
       group('verified empty session', () {
         void deferRead(Completer<_SubscriptionRead> pending) {
           when(

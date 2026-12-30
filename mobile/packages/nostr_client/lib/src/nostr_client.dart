@@ -75,6 +75,9 @@ typedef NostrClientInitializationObserver =
 /// What a Kind 5 names for deletion: event ids and addressable coordinates.
 typedef _DeletionTargets = ({List<String> eventIds, List<AId> addressableIds});
 
+/// What [NostrClient.queryEventsDetailed] returns.
+typedef _DetailedRead = ({List<Event> events, bool timedOut, bool noRelays});
+
 /// What a read over new connections brought back, and which of the relays it
 /// asked answered.
 typedef _FreshConnectionsRead = ({
@@ -84,6 +87,16 @@ typedef _FreshConnectionsRead = ({
   List<String> answeredRelays,
   List<String> unansweredRelays,
   List<String> incompleteRelays,
+});
+
+/// How [NostrClient] finds the relays on the signed-in user's published list.
+///
+/// `lookUp` returns the relays [NostrClient] should ask besides the ones it
+/// has, an empty list when `pubkey` published no list, and null when that
+/// could not be found out.
+typedef OwnRelayListSource = ({
+  String pubkey,
+  Future<List<String>?> Function() lookUp,
 });
 
 /// {@template nostr_client}
@@ -799,6 +812,23 @@ class NostrClient {
     }
   }
 
+  /// Finds the relays on the signed-in user's published list, or null when
+  /// this client should not look for them.
+  ///
+  /// A replaceable event is replaced whole, so a save built without the relay
+  /// that holds the newest version deletes it. While this is set,
+  /// [readCurrentVersion], [queryEventsOnFreshConnections] and every read with
+  /// `requireAllRelaysSettled` first wait for the list (up to 12 seconds) and
+  /// for the relays still connecting (up to 13), on top of their own timeout.
+  /// If another relay joins during the read, they wait and read once more.
+  /// Without the list, with a relay still connecting, or before the relays
+  /// saved on this device are loaded, the read is unfinished, whatever the
+  /// other relays answered.
+  ///
+  /// That applies only to filters for this user's replaceable events, not to a
+  /// read that asks only the relays it names or runs in [readForDisplay].
+  OwnRelayListSource? ownRelayList;
+
   /// Optional observer for tracking statistics (subscriptions, events)
   NostrClientStatisticsObserver? statisticsObserver;
 
@@ -1089,7 +1119,8 @@ class NostrClient {
   /// network query is skipped and only cached results are returned.
   ///
   /// [timeout] is an end-to-end deadline for the cache read, reconnect sweep,
-  /// query-pool acquisition, and WebSocket query together. Exhausting it
+  /// query-pool acquisition, and WebSocket query together. Only the wait for
+  /// the user's own relays comes on top, see [ownRelayList]. Exhausting it
   /// returns `timedOut: true` alongside whatever the relays that did answer
   /// had delivered by then. The relay SDK's one-second settle window is
   /// reserved for the WebSocket leg; preparatory work that cannot finish
@@ -1181,27 +1212,43 @@ class NostrClient {
     bool acceptRelayClosedWhenOthersAnswered = false,
     Duration? silentRelayTimeout,
     QueryPriority? priority,
-  }) async {
-    final first = await _read(
+  }) {
+    Future<_DetailedRead> read() async {
+      final first = await _read(
+        filters,
+        subscriptionId: subscriptionId,
+        tempRelays: tempRelays,
+        relayTypes: relayTypes,
+        sendAfterAuth: sendAfterAuth,
+        useCache: useCache,
+        useQueryPool: useQueryPool,
+        timeout: timeout,
+        requireAllRelaysSettled: requireAllRelaysSettled,
+        silentRelayTimeout: silentRelayTimeout,
+        priority: priority,
+      );
+      return (
+        events: first.result.events,
+        timedOut:
+            first.timedOut &&
+            !(acceptRelayClosedWhenOthersAnswered &&
+                isSettledByRefusals(first.result)),
+        noRelays: first.noRelays,
+      );
+    }
+
+    if (!requireAllRelaysSettled || !relayTypes.contains(RelayType.normal)) {
+      return read();
+    }
+    return _readWithOwnRelays(
       filters,
-      subscriptionId: subscriptionId,
-      tempRelays: tempRelays,
-      relayTypes: relayTypes,
-      sendAfterAuth: sendAfterAuth,
-      useCache: useCache,
-      useQueryPool: useQueryPool,
-      timeout: timeout,
-      requireAllRelaysSettled: requireAllRelaysSettled,
-      silentRelayTimeout: silentRelayTimeout,
-      priority: priority,
-    );
-    return (
-      events: first.result.events,
-      timedOut:
-          first.timedOut &&
-          !(acceptRelayClosedWhenOthersAnswered &&
-              isSettledByRefusals(first.result)),
-      noRelays: first.noRelays,
+      read: read,
+      amend: (read, {required finished, earlier}) => _amendDetailedRead(
+        read,
+        finished: finished,
+        earlier: earlier,
+        limit: filters.length == 1 ? filters.single.limit : null,
+      ),
     );
   }
 
@@ -1236,17 +1283,173 @@ class NostrClient {
     List<Filter> filters, {
     Duration timeout = const Duration(seconds: 10),
     List<String> requiredRelays = const [],
+  }) => _readWithOwnRelays(
+    filters,
+    read: () async {
+      final read = await _readOnFreshConnections(
+        filters,
+        timeout: timeout,
+        requiredRelays: requiredRelays,
+      );
+      return (
+        events: read.events,
+        timedOut: read.timedOut,
+        noRelays: read.noRelays,
+      );
+    },
+    amend: _amendDetailedRead,
+  );
+
+  /// Runs [read], a read that needs every relay's answer. When [filters] ask
+  /// for the user's own replaceable events, it runs once their relays have
+  /// joined the pool, and a second time when another relay joined meanwhile.
+  ///
+  /// [amend] adds what an earlier run found to a result and, for `finished:
+  /// false`, marks it as one that did not hear every relay.
+  Future<T> _readWithOwnRelays<T>(
+    List<Filter> filters, {
+    required Future<T> Function() read,
+    required T Function(T result, {required bool finished, T? earlier}) amend,
   }) async {
-    final read = await _readOnFreshConnections(
-      filters,
-      timeout: timeout,
-      requiredRelays: requiredRelays,
+    if (!_readsOwnReplaceables(filters)) return read();
+    final own = await _joinOwnRelays();
+    final asked = configuredRelays.toSet();
+    final first = await read();
+    if (!own.connected) return amend(first, finished: false);
+    if (asked.containsAll(configuredRelays)) return first;
+    final rejoined = await _joinOwnRelays();
+    final askedAgain = configuredRelays.toSet();
+    final second = await read();
+    return amend(
+      second,
+      earlier: first,
+      finished: rejoined.connected && askedAgain.containsAll(configuredRelays),
     );
-    return (
-      events: read.events,
-      timedOut: read.timedOut,
-      noRelays: read.noRelays,
-    );
+  }
+
+  _DetailedRead _amendDetailedRead(
+    _DetailedRead read, {
+    required bool finished,
+    _DetailedRead? earlier,
+    int? limit,
+  }) => (
+    events: _mergeEvents(
+      earlier?.events ?? const [],
+      read.events,
+      limit: limit,
+    ),
+    timedOut: read.timedOut || !finished,
+    noRelays: read.noRelays,
+  );
+
+  /// Whether [filters] ask only for replaceable events of [ownRelayList]'s
+  /// user, which is what a save of theirs is built on.
+  bool _readsOwnReplaceables(List<Filter> filters) {
+    final owner = ownRelayList?.pubkey;
+    if (owner == null || _isDisposed || _isClosing) return false;
+    if (isReadingForDisplay) return false;
+    return filters.isNotEmpty &&
+        filters.every((filter) {
+          final authors = filter.authors ?? const [];
+          final kinds = filter.kinds ?? const [];
+          return authors.length == 1 &&
+              authors.single == owner &&
+              kinds.isNotEmpty &&
+              kinds.every(
+                (kind) =>
+                    EventKind.isReplaceable(kind) ||
+                    EventKind.isParameterizedReplaceable(kind),
+              );
+        });
+  }
+
+  static final Object _displayReadKey = Object();
+
+  /// Whether the current code runs inside [readForDisplay].
+  static bool get isReadingForDisplay => Zone.current[_displayReadKey] == true;
+
+  /// Runs [body], whose reads only show what they find.
+  ///
+  /// They ask the relays connected now instead of waiting for [ownRelayList].
+  /// Never build a replaceable event on such a read. It rides the zone, as
+  /// [observeSkippedReads] does.
+  static R readForDisplay<R>(R Function() body) =>
+      runZoned(body, zoneValues: {_displayReadKey: true});
+
+  /// Longer than the 10 seconds a connected indexer gets to answer.
+  static const _ownRelayListTimeout = Duration(seconds: 12);
+
+  /// Longer than one attempt at a relay that never answers: 10 seconds, and 2
+  /// more to close it. That relay then counts as out of reach.
+  static const _ownRelayConnectTimeout = Duration(seconds: 13);
+
+  /// Adds the relays on [ownRelayList] to the pool.
+  ///
+  /// `listed` says the list was found, so [configuredRelays] now names every
+  /// relay to ask. `connected` says none of them is still connecting.
+  Future<({bool listed, bool connected})> _joinOwnRelays() async {
+    final source = ownRelayList;
+    if (source == null) return (listed: true, connected: true);
+    final scope = ReadScope.current;
+    // Its own future, so that it can end with null whatever [lookUp] returns.
+    Future<List<String>?> lookUp() async => source.lookUp();
+    var listed = false;
+    try {
+      final urls = await _unlessScopeEnds(
+        lookUp().timeout(_ownRelayListTimeout, onTimeout: () => null),
+        scope,
+      );
+      if (_isDisposed || _isClosing || (scope?.isEnded ?? false)) {
+        return (listed: false, connected: false);
+      }
+      if (!_relayManager.hasLoadedRelays) {
+        Log.warning(
+          'The saved relays are not loaded yet, so a read of the own events of '
+          '${pubkeyForLogs(source.pubkey)} is unfinished',
+          name: 'NostrClient',
+          category: LogCategory.relay,
+        );
+        return (listed: false, connected: false);
+      }
+      if (urls != null) {
+        listed = true;
+        final connected = await _unlessScopeEnds(
+          _connectOwnRelays(urls).timeout(
+            _ownRelayConnectTimeout,
+            onTimeout: () => false,
+          ),
+          scope,
+        );
+        return (listed: true, connected: connected ?? false);
+      }
+      Log.warning(
+        'The relay list of ${pubkeyForLogs(source.pubkey)} could not be '
+        'looked up, so a read of their own events is unfinished',
+        name: 'NostrClient',
+        category: LogCategory.relay,
+      );
+    } on Object catch (e, st) {
+      Log.warning(
+        'The relays of ${pubkeyForLogs(source.pubkey)} could not be added, '
+        'so a read of their own events is unfinished',
+        name: 'NostrClient',
+        category: LogCategory.relay,
+        error: e,
+        stackTrace: st,
+      );
+    }
+    return (listed: listed, connected: false);
+  }
+
+  /// Completes with true once every connection attempt has ended.
+  Future<bool> _connectOwnRelays(List<String> urls) async {
+    final known = configuredRelays.toSet();
+    await addRelays([
+      for (final url in urls)
+        if (!known.contains(normalizeRelayUrl(url))) url,
+    ]);
+    await _relayManager.runningConnectionAttempts();
+    return true;
   }
 
   /// Keeps the first spelling of each relay, preferring the caller's list.
@@ -1573,25 +1776,71 @@ class NostrClient {
     int? maxCollectedBytes,
     bool preserveAllPageEvents = false,
     QueryPriority? priority,
-  }) async {
-    final read = await _read(
+  }) {
+    Future<QueryResult> read() async {
+      final (:result, timedOut: _, noRelays: _) = await _read(
+        filters,
+        subscriptionId: subscriptionId,
+        tempRelays: tempRelays,
+        relayTypes: relayTypes,
+        sendAfterAuth: sendAfterAuth,
+        useCache: useCache,
+        useQueryPool: useQueryPool,
+        timeout: timeout,
+        requireAllRelaysSettled: requireAllRelaysSettled,
+        silentRelayTimeout: silentRelayTimeout,
+        maxCollectedEvents: maxCollectedEvents,
+        maxCollectedBytes: maxCollectedBytes,
+        preserveAllPageEvents: preserveAllPageEvents,
+        priority: priority,
+      );
+      return result;
+    }
+
+    if (!requireAllRelaysSettled || !relayTypes.contains(RelayType.normal)) {
+      return read();
+    }
+    return _readWithOwnRelays(
       filters,
-      subscriptionId: subscriptionId,
-      tempRelays: tempRelays,
-      relayTypes: relayTypes,
-      sendAfterAuth: sendAfterAuth,
-      useCache: useCache,
-      useQueryPool: useQueryPool,
-      timeout: timeout,
-      requireAllRelaysSettled: requireAllRelaysSettled,
-      silentRelayTimeout: silentRelayTimeout,
-      maxCollectedEvents: maxCollectedEvents,
-      maxCollectedBytes: maxCollectedBytes,
-      preserveAllPageEvents: preserveAllPageEvents,
-      priority: priority,
+      read: read,
+      amend: (result, {required finished, earlier}) => _amendQueryResult(
+        result,
+        events: _mergeEvents(
+          earlier?.events ?? const [],
+          result.events,
+          limit: !preserveAllPageEvents && filters.length == 1
+              ? filters.single.limit
+              : null,
+        ),
+        finished: finished,
+      ),
     );
-    return read.result;
   }
+
+  static QueryResult _amendQueryResult(
+    QueryResult result, {
+    required List<Event> events,
+    required bool finished,
+  }) => QueryResult(
+    events: events,
+    endedBy: finished || !result.isComplete
+        ? result.endedBy
+        : QueryEnd.deadline,
+    answeredNetworkRelayCount: result.answeredNetworkRelayCount,
+    answeredRelays: result.answeredRelays,
+    unsentNetworkRelayCount: result.unsentNetworkRelayCount,
+    unansweredRelayCount: result.unansweredRelayCount,
+    rateLimitedRelayCount: result.rateLimitedRelayCount,
+    closedRelayReasons: result.closedRelayReasons,
+    relays: result.relays,
+    cappedWithoutEvents: result.cappedWithoutEvents,
+    authRestrictedRelays: result.authRestrictedRelays,
+    moreRelays: result.moreRelays,
+    sentTo: result.sentTo,
+    possiblyCapped: result.possiblyCapped,
+    hasCapEvidence: result.hasCapEvidence,
+    confirmedExhaustive: finished && result.confirmedExhaustive,
+  );
 
   /// Reads the current version of one replaceable or addressable event:
   /// [kind] and [pubkey], plus [dTag] for an addressable kind.
@@ -1607,7 +1856,9 @@ class NostrClient {
   /// * [CurrentVersionFailed]: a relay did not answer — it stayed silent,
   ///   refused, dropped, could not be reached, ran out of time, or declared
   ///   it withheld events — even if another relay returned a version. Do not
-  ///   publish. It names the relays with missing or incomplete answers.
+  ///   publish. It names the relays with missing or incomplete answers, or
+  ///   none when [ownRelayList] could not be looked up or the relays saved on
+  ///   this device are not loaded yet.
   ///
   /// [extraRelays] names relays outside the user's set that the replacement
   /// will also go to, such as the indexers a relay list is published to. A
@@ -1663,14 +1914,22 @@ class NostrClient {
       authors: [pubkey],
       d: dTag == null ? null : [dTag],
     );
-    final requiredRelays = {
+    if (_readsOwnReplaceables([filter]) && !(await _joinOwnRelays()).listed) {
+      return const CurrentVersionFailed(noRelay: true);
+    }
+    // Read again after every step: a relay can join while one is running.
+    List<String> requiredRelays() => {
       ..._relayManager.configuredRelays,
       ...extraRelays,
     }.toList();
-    final first = await readEvents(
+    final (result: first, timedOut: _, noRelays: _) = await _read(
       [filter],
+      subscriptionId: null,
       tempRelays: extraRelays.isEmpty ? null : extraRelays,
+      relayTypes: RelayType.all,
+      sendAfterAuth: false,
       useCache: false,
+      useQueryPool: true,
       requireAllRelaysSettled: true,
       timeout: timeout,
     );
@@ -1679,16 +1938,24 @@ class NostrClient {
     if (first.isComplete &&
         first.authRestrictedRelays.isEmpty &&
         first.moreRelays.isEmpty &&
-        _unansweredOf(requiredRelays, first.answeredRelays).isEmpty) {
+        _unansweredOf(requiredRelays(), first.answeredRelays).isEmpty) {
       return _newestVersionOf(first.events, dTag);
     }
+    final asked = requiredRelays();
     final retry = await _readOnFreshConnections(
       [filter],
       timeout: timeout,
-      requiredRelays: requiredRelays,
+      requiredRelays: asked,
     );
-    if (retry.noRelays || retry.timedOut || retry.incompleteRelays.isNotEmpty) {
-      final silent = retry.unansweredRelays.map(_endpointForLog).join(', ');
+    final unanswered = [
+      ...retry.unansweredRelays,
+      ..._unansweredOf(requiredRelays(), [...asked, ...retry.answeredRelays]),
+    ];
+    if (retry.noRelays ||
+        retry.timedOut ||
+        unanswered.isNotEmpty ||
+        retry.incompleteRelays.isNotEmpty) {
+      final silent = unanswered.map(_endpointForLog).join(', ');
       final incomplete = retry.incompleteRelays.map(_endpointForLog).join(', ');
       final why = retry.noRelays
           ? 'no relay took the read'
@@ -1708,7 +1975,7 @@ class NostrClient {
       return CurrentVersionFailed(
         noRelay: retry.noRelays,
         answeredRelays: retry.answeredRelays,
-        unansweredRelays: retry.unansweredRelays,
+        unansweredRelays: unanswered,
         incompleteRelays: retry.incompleteRelays,
       );
     }
@@ -2719,7 +2986,8 @@ class NostrClient {
     return _relayManager.addRelay(relayUrl, source: source);
   }
 
-  /// Adds multiple relay connections
+  /// Adds multiple relay connections, all at once: a relay that is slow to
+  /// connect keeps none of the others off the list.
   ///
   /// This should be called and awaited BEFORE calling initialize() to ensure
   /// all relays are connected before the client starts making requests.
@@ -2729,14 +2997,10 @@ class NostrClient {
     List<String> relayUrls, {
     RelayAddSource source = RelayAddSource.automatic,
   }) async {
-    var addedCount = 0;
-    for (final relayUrl in relayUrls) {
-      final added = await addRelay(relayUrl, source: source);
-      if (added) {
-        addedCount++;
-      }
-    }
-    return addedCount;
+    final added = await Future.wait([
+      for (final relayUrl in relayUrls) addRelay(relayUrl, source: source),
+    ]);
+    return added.where((connected) => connected).length;
   }
 
   /// Filters one-off [relays] (e.g. `targetRelays` / `tempRelays`) to those

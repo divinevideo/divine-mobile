@@ -45,6 +45,8 @@ const _nameServerHttpTimeout = Duration(seconds: 10);
 // such limit, see [_maxSaveQueueWait]. Covers the API's own 15 s, the 10 s a
 // strict relay read takes to name a silent relay, and [_indexerWaitTimeout]:
 // with less, a save behind a slow API could not say which relay it waited for.
+// The wait for the user's relay list is not covered: it normally ends long
+// before a save, and a longer limit would only delay the failure.
 const _publishSeedReadTimeout = Duration(seconds: 30);
 
 // Bounds each check that confirms a legacy seed, so an unresponsive relay, API
