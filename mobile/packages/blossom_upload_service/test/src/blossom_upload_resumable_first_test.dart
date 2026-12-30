@@ -18,6 +18,9 @@ const _pubkey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 class _FakeAuthProvider implements BlossomAuthProvider {
+  /// Runs before an event is signed, like a remote signer that takes a while.
+  Future<void> Function()? onSign;
+
   @override
   bool get isAuthenticated => true;
 
@@ -26,17 +29,20 @@ class _FakeAuthProvider implements BlossomAuthProvider {
     required int kind,
     required String content,
     required List<List<String>> tags,
-  }) async => BlossomSignedEvent(
-    json: {
-      'id': 'event-id',
-      'pubkey': _pubkey,
-      'created_at': 0,
-      'kind': kind,
-      'tags': tags,
-      'content': content,
-      'sig': 'signature',
-    },
-  );
+  }) async {
+    await onSign?.call();
+    return BlossomSignedEvent(
+      json: {
+        'id': 'event-id',
+        'pubkey': _pubkey,
+        'created_at': 0,
+        'kind': kind,
+        'tags': tags,
+        'content': content,
+        'sig': 'signature',
+      },
+    );
+  }
 }
 
 /// A Blossom server that supports resumable sessions and records each request
@@ -196,6 +202,7 @@ void main() {
     late Directory tempDir;
     late _FakeBlossomServer server;
     late _FakeTransport transport;
+    late _FakeAuthProvider auth;
     late _RecordingPerformanceMonitor monitor;
     late BlossomUploadService service;
 
@@ -204,9 +211,10 @@ void main() {
       tempDir = await Directory.systemTemp.createTemp('resumable_first');
       server = _FakeBlossomServer();
       transport = _FakeTransport();
+      auth = _FakeAuthProvider();
       monitor = _RecordingPerformanceMonitor();
       service = BlossomUploadService(
-        authProvider: _FakeAuthProvider(),
+        authProvider: auth,
         dio: Dio()..httpClientAdapter = server,
         defaultServerUrl: _divineServer,
         backgroundTransport: transport,
@@ -492,6 +500,23 @@ void main() {
           );
         });
       }
+
+      test(
+        'keeps a video that is still being signed from reaching the OS',
+        () async {
+          auth.onSign = () => service.cancelBackgroundUpload('task-1');
+
+          final result = await upload(videoOf(1));
+
+          expect(
+            result.failureReason,
+            equals(BlossomUploadFailureReason.cancelled),
+          );
+          expect(transport.enqueuedTaskIds, isEmpty);
+          expect(server.requests, isEmpty);
+          expect(monitor.outcomes[enqueueTraceName], equals('error:cancelled'));
+        },
+      );
 
       test('stops the chunked transfer that follows a failed OS one', () async {
         transport.outcome = BlossomBackgroundTransferStatus.failed;

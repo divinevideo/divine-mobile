@@ -2492,13 +2492,15 @@ class BlossomUploadService {
   /// [taskId] correlates the transfer; pass a stable id (e.g. the pending-
   /// upload id) so it can be reconciled after a relaunch. Returns a failure
   /// result (rather than throwing) when no transport is configured, the user
-  /// is unauthenticated, or the auth header cannot be built.
+  /// is unauthenticated, the auth header cannot be built, or [cancelToken] was
+  /// cancelled before the OS got the file.
   Future<BlossomUploadResult> uploadVideoInBackground({
     required File videoFile,
     required String taskId,
     required String? proofManifestJson,
     void Function(double)? onProgress,
     Duration timeout = _backgroundUploadTimeout,
+    CancelToken? cancelToken,
   }) async {
     final transport = backgroundTransport;
     if (transport == null) {
@@ -2601,6 +2603,17 @@ class BlossomUploadService {
       final stringHeaders = headers.map(
         (key, value) => MapEntry(key, value.toString()),
       );
+
+      // A stop during hashing or signing found no OS transfer to cancel.
+      if (cancelToken?.isCancelled ?? false) {
+        const result = BlossomUploadResult(
+          success: false,
+          errorMessage: _userStopReason,
+          failureReason: BlossomUploadFailureReason.cancelled,
+        );
+        await stopTraceOnce(_traceOutcome(result));
+        return result;
+      }
 
       final completer = Completer<BlossomUploadResult>();
       final sub = transport.events
@@ -2750,6 +2763,7 @@ class BlossomUploadService {
                 proofManifestJson: proofManifestJson,
                 directUploadThresholdBytes: directUploadThresholdBytes,
                 onProgress: onProgress,
+                stopToken: stopToken,
               )
             : null;
         final settled =
@@ -2820,6 +2834,7 @@ class BlossomUploadService {
     required String? proofManifestJson,
     required int? directUploadThresholdBytes,
     required void Function(double)? onProgress,
+    required CancelToken stopToken,
   }) async {
     if (!await _shouldAttemptDirectBackgroundUpload(
       videoFile: videoFile,
@@ -2840,6 +2855,7 @@ class BlossomUploadService {
         taskId: taskId,
         proofManifestJson: proofManifestJson,
         onProgress: onProgress,
+        cancelToken: stopToken,
       );
       if (backgroundResult.success) {
         return backgroundResult;
