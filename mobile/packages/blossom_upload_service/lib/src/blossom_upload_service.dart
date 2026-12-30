@@ -1293,12 +1293,17 @@ class BlossomUploadService {
   );
 
   int? _parseIntHeader(Headers headers, String name, {required int minValue}) {
-    final raw = headers.value(name)?.trim();
-    if (raw == null || raw.isEmpty) {
-      return null;
-    }
-    final parsed = int.tryParse(raw);
-    return (parsed != null && parsed >= minValue) ? parsed : null;
+    // Not `headers.value`: it throws when a proxy sends the header twice.
+    final raw = headers[name]?.firstOrNull;
+    if (raw == null) return null;
+    final parsed = int.tryParse(raw.trim());
+    if (parsed != null && parsed >= minValue) return parsed;
+    Log.warning(
+      'Ignoring invalid $name header: ${_serverTextForLog(raw)}',
+      name: 'BlossomUploadService',
+      category: LogCategory.video,
+    );
+    return null;
   }
 
   _DivineUploadCapability? _cachedCapabilityFor(String serverUrl) {

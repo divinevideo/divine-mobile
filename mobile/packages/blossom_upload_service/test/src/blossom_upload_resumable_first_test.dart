@@ -241,6 +241,20 @@ void main() {
       directUploadThresholdBytes: directUploadThresholdBytes,
     );
 
+    group('advertised limits', () {
+      test('sent twice do not fail the upload', () async {
+        server.capabilityHeaders = {
+          DivineUploadHeaders.resumableThreshold: ['1048576', '1048576'],
+          DivineUploadHeaders.directUploadMaxBytes: ['1', '1'],
+        };
+
+        final result = await upload(videoOf(2 * _mebibyte));
+
+        expect(result.success, isTrue);
+        expect(server.requests.last, equals('media.divine.video complete'));
+      });
+    });
+
     group('a direct upload threshold of zero', () {
       test('sends the smallest video to Divine in chunks', () async {
         await upload(videoOf(1), directUploadThresholdBytes: 0);
