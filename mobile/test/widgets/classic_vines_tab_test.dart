@@ -28,6 +28,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
@@ -442,6 +443,7 @@ void main() {
           await tester.pumpWidget(
             testMaterialApp(
               additionalOverrides: [
+                feedPerformanceTrackerProvider.overrideWithValue(tracker),
                 classicVinesAvailableProvider.overrideWith((ref) async => true),
                 classicVinesFeedProvider.overrideWith(
                   () => _CompleterClassicVinesFeed(loadedCompleter),
@@ -450,7 +452,7 @@ void main() {
               ],
               home: MockGoRouterProvider(
                 goRouter: router,
-                child: Scaffold(body: ClassicVinesTab(feedTracker: tracker)),
+                child: const Scaffold(body: ClassicVinesTab()),
               ),
             ),
           );
@@ -480,6 +482,7 @@ void main() {
           await tester.pumpWidget(
             testMaterialApp(
               additionalOverrides: [
+                feedPerformanceTrackerProvider.overrideWithValue(tracker),
                 classicVinesAvailableProvider.overrideWith((ref) async => true),
                 classicVinesFeedProvider.overrideWith(
                   () => _CompleterClassicVinesFeed(emptyCompleter),
@@ -488,7 +491,7 @@ void main() {
               ],
               home: MockGoRouterProvider(
                 goRouter: router,
-                child: Scaffold(body: ClassicVinesTab(feedTracker: tracker)),
+                child: const Scaffold(body: ClassicVinesTab()),
               ),
             ),
           );

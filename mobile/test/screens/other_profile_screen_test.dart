@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
@@ -24,6 +25,7 @@ import 'package:openvine/blocs/other_profile/other_profile_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -264,6 +266,7 @@ void main() {
     UserProfile? sharedProfile,
     UserProfile? heldProfile,
     MockSharedPreferences? preferences,
+    FeedPerformanceTracker? feedTracker,
     Nip05VerificationStatus verificationStatus =
         Nip05VerificationStatus.verified,
   }) {
@@ -318,6 +321,8 @@ void main() {
           ).overrideWith((ref) => Stream.value(heldProfile)),
         if (isVanished)
           profileVanishedProvider(targetPubkey).overrideWith((ref) => true),
+        if (feedTracker != null)
+          feedPerformanceTrackerProvider.overrideWithValue(feedTracker),
       ],
     );
   }
@@ -1756,5 +1761,94 @@ void main() {
         await tester.pump();
       },
     );
+
+    testWidgets(
+      'emits feed_first_content_visible after cold REST load settles instead '
+      'of closing on the empty initial-load placeholder state',
+      (tester) async {
+        final events = <(String, Map<String, Object>)>[];
+        final tracker = FeedPerformanceTracker(
+          sink: _RecordingProfileFeedSink(events),
+        );
+        final restCompleter = Completer<AuthorFeedResult>();
+        when(
+          () => videosRepository.getAuthorFeed(
+            authorPubkey: any(named: 'authorPubkey'),
+            before: any(named: 'before'),
+            relaySeed: any(named: 'relaySeed'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((_) => restCompleter.future);
+
+        final restricted = StateProvider<bool>((ref) => false);
+        final container = createContainer(restricted, feedTracker: tracker);
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(buildSubject(container: container));
+        // Pump frames while REST is still in flight: ProfileFeedCubit emits
+        // ready with empty videos and isInitialLoad: true.
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          events.where((e) => e.$1 == 'feed_first_content_visible'),
+          isEmpty,
+        );
+
+        final video = VideoEvent(
+          id: 'c' * 64,
+          pubkey: targetPubkey,
+          createdAt: DateTime(2026).millisecondsSinceEpoch ~/ 1000,
+          content: 'Profile clip',
+          timestamp: DateTime(2026),
+          videoUrl: 'https://example.com/clip.mp4',
+          thumbnailUrl: 'https://example.com/clip.jpg',
+        );
+        restCompleter.complete(
+          AuthorFeedResult(
+            authorPubkey: targetPubkey,
+            videos: [video],
+            totalCount: 1,
+            hasMore: false,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final fcvEvents = events
+            .where((e) => e.$1 == 'feed_first_content_visible')
+            .toList();
+        expect(fcvEvents, hasLength(1));
+        expect(fcvEvents.single.$2['feed_type'], 'profile');
+        expect(fcvEvents.single.$2['video_count'], 1);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
   });
+}
+
+class _RecordingProfileFeedSink implements AnalyticsEventSink {
+  _RecordingProfileFeedSink(this.events);
+
+  final List<(String, Map<String, Object>)> events;
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async {
+    events.add((name, Map<String, Object>.from(parameters)));
+  }
+
+  @override
+  Future<void> logScreenView({
+    required String screenName,
+    String? screenClass,
+    Map<String, Object>? parameters,
+  }) async {}
+
+  @override
+  Future<void> setUserId(String? userId) async {}
 }

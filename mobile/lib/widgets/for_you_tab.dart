@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
 import 'package:openvine/providers/for_you_provider.dart';
@@ -32,8 +33,7 @@ import 'package:unified_logger/unified_logger.dart';
 class ForYouTab extends ConsumerStatefulWidget {
   const ForYouTab({super.key, this.feedTracker});
 
-  /// Analytics tracker. Null unless a caller supplies one — this tab does not
-  /// report feed-load timing in production (see #4743).
+  /// Optional analytics override; defaults to the app's shared tracker.
   final FeedPerformanceTracker? feedTracker;
 
   @override
@@ -41,14 +41,15 @@ class ForYouTab extends ConsumerStatefulWidget {
 }
 
 class _ForYouTabState extends ConsumerState<ForYouTab> {
-  late final FeedPerformanceTracker? _feedTracker;
+  late final FeedPerformanceTracker _feedTracker;
   DateTime? _feedLoadStartTime;
   FeedLoadHandle? _feedLoad;
 
   @override
   void initState() {
     super.initState();
-    _feedTracker = widget.feedTracker;
+    _feedTracker =
+        widget.feedTracker ?? ref.read(feedPerformanceTrackerProvider);
   }
 
   @override
@@ -76,7 +77,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     // Track feed loading start
     if (forYouAsync.isLoading && _feedLoadStartTime == null) {
       _feedLoadStartTime = DateTime.now();
-      _feedLoad = _feedTracker?.startFeedLoad('for_you');
+      _feedLoad = _feedTracker.startFeedLoad('for_you');
     }
 
     // Check hasValue FIRST before isLoading
@@ -85,13 +86,13 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     }
 
     if (forYouAsync.hasError) {
-      _feedTracker?.trackFeedError(
+      _feedTracker.trackFeedError(
         'for_you',
         errorType: 'load_failed',
         errorMessage: forYouAsync.error.toString(),
       );
       final feedLoad = _feedLoad;
-      if (feedLoad != null) _feedTracker?.abandonFeedLoad(feedLoad);
+      if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
       _feedLoad = null;
       _feedLoadStartTime = null;
       return RefreshableFeedStateView(
@@ -117,22 +118,22 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     if (_feedLoadStartTime != null) {
       final feedLoad = _feedLoad;
       if (feedLoad != null) {
-        _feedTracker?.markFirstVideosReceived(feedLoad, videos.length);
+        _feedTracker.markFirstVideosReceived(feedLoad, videos.length);
         if (videos.isNotEmpty) {
-          _feedTracker?.markFirstVisibleContent(
+          _feedTracker.markFirstVisibleContent(
             feedLoad,
             videos.length,
             servedFromCache: false,
           );
         }
-        _feedTracker?.markFeedDisplayed(feedLoad, videos.length);
+        _feedTracker.markFeedDisplayed(feedLoad, videos.length);
       }
       _feedLoad = null;
       _feedLoadStartTime = null;
     }
 
     if (videos.isEmpty) {
-      _feedTracker?.trackEmptyFeed('for_you');
+      _feedTracker.trackEmptyFeed('for_you');
     }
 
     return _ForYouContent(
@@ -164,7 +165,7 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
   @override
   void dispose() {
     final feedLoad = _feedLoad;
-    if (feedLoad != null) _feedTracker?.abandonFeedLoad(feedLoad);
+    if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
     super.dispose();
   }
 }

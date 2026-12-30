@@ -2,6 +2,9 @@
 // is a single labelled button rather than a silent tap region wrapped around a
 // second labelled button, and activating it opens the algorithm explainer.
 
+import 'dart:async';
+
+import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
@@ -290,5 +294,85 @@ void main() {
         lessThanOrEqualTo(_narrowWidth),
       );
     });
+
+    testWidgets(
+      'emits feed_first_content_visible via default feedPerformanceTrackerProvider '
+      'when non-empty videos load',
+      (tester) async {
+        final events = <(String, Map<String, Object>)>[];
+        final tracker = FeedPerformanceTracker(
+          sink: _RecordingForYouSink(events),
+        );
+        final completer = Completer<VideoFeedState>();
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              ...getStandardTestOverrides(),
+              feedPerformanceTrackerProvider.overrideWithValue(tracker),
+              forYouAvailableProvider.overrideWithValue(true),
+              forYouFeedProvider.overrideWith(
+                () => _CompleterForYouFeed(completer),
+              ),
+            ],
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(body: ForYouTab()),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        completer.complete(
+          VideoFeedState(
+            videos: [_video('for-you-1'), _video('for-you-2')],
+            hasMoreContent: false,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final fcvEvents = events
+            .where((e) => e.$1 == 'feed_first_content_visible')
+            .toList();
+        expect(fcvEvents, hasLength(1));
+        expect(fcvEvents.single.$2['feed_type'], 'for_you');
+        expect(fcvEvents.single.$2['video_count'], 2);
+      },
+    );
   });
+}
+
+class _CompleterForYouFeed extends ForYouFeed {
+  _CompleterForYouFeed(this._completer);
+
+  final Completer<VideoFeedState> _completer;
+
+  @override
+  Future<VideoFeedState> build() => _completer.future;
+}
+
+class _RecordingForYouSink implements AnalyticsEventSink {
+  _RecordingForYouSink(this.events);
+
+  final List<(String, Map<String, Object>)> events;
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async {
+    events.add((name, Map<String, Object>.from(parameters)));
+  }
+
+  @override
+  Future<void> logScreenView({
+    required String screenName,
+    String? screenClass,
+    Map<String, Object>? parameters,
+  }) async {}
+
+  @override
+  Future<void> setUserId(String? userId) async {}
 }

@@ -11,6 +11,7 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/scroll_pagination_mixin.dart';
 import 'package:openvine/models/view_traffic_source.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
@@ -41,8 +42,7 @@ import 'package:unified_logger/unified_logger.dart';
 class ClassicVinesTab extends ConsumerStatefulWidget {
   const ClassicVinesTab({super.key, this.feedTracker});
 
-  /// Analytics tracker. Null unless a caller supplies one — this tab does not
-  /// report feed-load timing in production (see #4743).
+  /// Optional analytics override; defaults to the app's shared tracker.
   final FeedPerformanceTracker? feedTracker;
 
   @override
@@ -50,14 +50,15 @@ class ClassicVinesTab extends ConsumerStatefulWidget {
 }
 
 class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
-  late final FeedPerformanceTracker? _feedTracker;
+  late final FeedPerformanceTracker _feedTracker;
   DateTime? _feedLoadStartTime;
   FeedLoadHandle? _feedLoad;
 
   @override
   void initState() {
     super.initState();
-    _feedTracker = widget.feedTracker;
+    _feedTracker =
+        widget.feedTracker ?? ref.read(feedPerformanceTrackerProvider);
   }
 
   @override
@@ -91,7 +92,7 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
     if ((classicVinesAsync.isLoading || isReplacingWindow) &&
         _feedLoadStartTime == null) {
       _feedLoadStartTime = DateTime.now();
-      _feedLoad = _feedTracker?.startFeedLoad('classics');
+      _feedLoad = _feedTracker.startFeedLoad('classics');
     }
 
     // Start the independent ranking request while the first video page loads.
@@ -108,13 +109,13 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
     }
 
     if (classicVinesAsync.hasError) {
-      _feedTracker?.trackFeedError(
+      _feedTracker.trackFeedError(
         'classics',
         errorType: 'load_failed',
         errorMessage: classicVinesAsync.error.toString(),
       );
       final feedLoad = _feedLoad;
-      if (feedLoad != null) _feedTracker?.abandonFeedLoad(feedLoad);
+      if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
       _feedLoad = null;
       _feedLoadStartTime = null;
       return RefreshableFeedStateView(
@@ -141,22 +142,22 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
     if (_feedLoadStartTime != null) {
       final feedLoad = _feedLoad;
       if (feedLoad != null) {
-        _feedTracker?.markFirstVideosReceived(feedLoad, videos.length);
+        _feedTracker.markFirstVideosReceived(feedLoad, videos.length);
         if (videos.isNotEmpty) {
-          _feedTracker?.markFirstVisibleContent(
+          _feedTracker.markFirstVisibleContent(
             feedLoad,
             videos.length,
             servedFromCache: false,
           );
         }
-        _feedTracker?.markFeedDisplayed(feedLoad, videos.length);
+        _feedTracker.markFeedDisplayed(feedLoad, videos.length);
       }
       _feedLoad = null;
       _feedLoadStartTime = null;
     }
 
     if (videos.isEmpty) {
-      _feedTracker?.trackEmptyFeed('classics');
+      _feedTracker.trackEmptyFeed('classics');
       if (feedState.hiddenReasons.isNotEmpty && feedState.error == null) {
         return RefreshableFeedStateView(
           onRefresh: _refreshClassics,
@@ -196,7 +197,7 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
   @override
   void dispose() {
     final feedLoad = _feedLoad;
-    if (feedLoad != null) _feedTracker?.abandonFeedLoad(feedLoad);
+    if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
     super.dispose();
   }
 }

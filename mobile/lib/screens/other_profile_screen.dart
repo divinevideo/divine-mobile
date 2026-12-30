@@ -243,8 +243,11 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView>
       child: Builder(
         builder: (context) {
           final feedState = context.watch<ProfileFeedCubit>().state;
-          // Track analytics when data is loaded
-          if (feedState.status == ProfileFeedStatus.ready) {
+          // Track analytics when data is loaded (wait for initial REST load
+          // to settle so a cold open's empty placeholder state does not close
+          // the session before videos arrive).
+          if (feedState.status == ProfileFeedStatus.ready &&
+              !feedState.isInitialLoad) {
             ref
                 .read(screenAnalyticsServiceProvider)
                 .markDataLoaded(
