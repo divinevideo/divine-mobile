@@ -216,6 +216,12 @@ void main() {
 
     tearDown(() => tempDir.delete(recursive: true));
 
+    /// Puts a custom server ahead of the Divine one.
+    void useCustomServer() => SharedPreferences.setMockInitialValues(const {
+      'blossom_server_url': 'https://blossom.example',
+      'use_blossom_upload': true,
+    });
+
     File videoOf(int bytes) {
       final file = File('${tempDir.path}/video.mp4');
       file.openSync(mode: FileMode.write)
@@ -311,6 +317,27 @@ void main() {
       });
     });
 
+    group('a large video for a custom server', () {
+      setUp(useCustomServer);
+
+      test('goes through the OS while its support is unknown', () async {
+        await upload(videoOf(2 * _mebibyte));
+
+        expect(transport.enqueuedTaskIds, equals(['task-1']));
+        expect(server.requests, isEmpty);
+      });
+
+      test('goes out in chunks once the server is known to support '
+          'them', () async {
+        await warmUp();
+
+        await upload(videoOf(2 * _mebibyte));
+
+        expect(transport.enqueuedTaskIds, isEmpty);
+        expect(server.requests.first, equals('blossom.example init'));
+      });
+    });
+
     group('a direct upload threshold of zero', () {
       test('sends the smallest video to Divine in chunks', () async {
         await upload(videoOf(1), directUploadThresholdBytes: 0);
@@ -321,10 +348,7 @@ void main() {
 
       test('keeps the OS transfer for a server without resumable '
           'sessions', () async {
-        SharedPreferences.setMockInitialValues(const {
-          'blossom_server_url': 'https://blossom.example',
-          'use_blossom_upload': true,
-        });
+        useCustomServer();
 
         await upload(videoOf(1), directUploadThresholdBytes: 0);
 
@@ -444,10 +468,7 @@ void main() {
       for (final timeout in [const Duration(minutes: 10), null]) {
         test('stops a chunked transfer without trying anything else '
             '(resumableTimeout: $timeout)', () async {
-          SharedPreferences.setMockInitialValues(const {
-            'blossom_server_url': 'https://blossom.example',
-            'use_blossom_upload': true,
-          });
+          useCustomServer();
           await warmUp();
           server.onChunk = stopDuringFirstChunk;
 

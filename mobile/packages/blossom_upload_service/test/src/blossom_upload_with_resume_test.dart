@@ -1352,8 +1352,7 @@ void main() {
       'fresh video larger than default 1 MiB threshold skips OS-first PUT '
       'and starts directly on chunked resumable',
       () async {
-        const totalBytes =
-            BlossomUploadService.defaultResumableThresholdBytes + 1;
+        const totalBytes = 1024 * 1024 + 1;
         const chunkSize = 1024 * 1024;
         final largeFile = File('${tempDir.path}/large_video.mp4')
           ..writeAsBytesSync(List<int>.filled(totalBytes, 7));
@@ -1482,7 +1481,7 @@ void main() {
         final boundaryFile = File('${tempDir.path}/exact_1mib.mp4')
           ..writeAsBytesSync(
             List<int>.filled(
-              BlossomUploadService.defaultResumableThresholdBytes,
+              1024 * 1024,
               3,
             ),
           );

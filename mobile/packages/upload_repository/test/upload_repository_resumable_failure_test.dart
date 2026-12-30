@@ -278,6 +278,52 @@ void main() {
       },
     );
 
+    /// Fails every video upload and records what each attempt was offered.
+    List<(bool, int?)> recordAttempts() {
+      final attempts = <(bool, int?)>[];
+      when(() => blossom.isBlossomEnabled()).thenAnswer((_) async => false);
+      when(
+        () => blossom.uploadImageBytes(
+          bytes: any(named: 'bytes'),
+          nostrPubkey: any(named: 'nostrPubkey'),
+          filename: any(named: 'filename'),
+          allowResumable: any(named: 'allowResumable'),
+        ),
+      ).thenAnswer(
+        (_) async => const BlossomUploadResult(
+          success: true,
+          url: _thumbnailUrl,
+          fallbackUrl: _thumbnailUrl,
+        ),
+      );
+      when(
+        () => blossom.uploadVideoWithResume(
+          videoFile: any(named: 'videoFile'),
+          nostrPubkey: any(named: 'nostrPubkey'),
+          taskId: any(named: 'taskId'),
+          title: any(named: 'title'),
+          description: any(named: 'description'),
+          hashtags: any(named: 'hashtags'),
+          proofManifestJson: any(named: 'proofManifestJson'),
+          useBackgroundFirst: any(named: 'useBackgroundFirst'),
+          directUploadThresholdBytes: any(
+            named: 'directUploadThresholdBytes',
+          ),
+          resumableTimeout: any(named: 'resumableTimeout'),
+          resumableSession: any(named: 'resumableSession'),
+          onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),
+          onProgress: any(named: 'onProgress'),
+        ),
+      ).thenAnswer((invocation) async {
+        attempts.add((
+          invocation.namedArguments[#useBackgroundFirst] as bool,
+          invocation.namedArguments[#directUploadThresholdBytes] as int?,
+        ));
+        return _recoverableResumableFailure(503);
+      });
+      return attempts;
+    }
+
     test(
       'offers the OS transfer to every attempt, but sends retries in chunks '
       'wherever the server supports them',
@@ -285,47 +331,7 @@ void main() {
         final repository = buildRepository(useBackgroundUpload: true);
         await repository.initialize();
 
-        final attempts = <(bool, int?)>[];
-        when(() => blossom.isBlossomEnabled()).thenAnswer((_) async => false);
-        when(
-          () => blossom.uploadImageBytes(
-            bytes: any(named: 'bytes'),
-            nostrPubkey: any(named: 'nostrPubkey'),
-            filename: any(named: 'filename'),
-            allowResumable: any(named: 'allowResumable'),
-          ),
-        ).thenAnswer(
-          (_) async => const BlossomUploadResult(
-            success: true,
-            url: _thumbnailUrl,
-            fallbackUrl: _thumbnailUrl,
-          ),
-        );
-        when(
-          () => blossom.uploadVideoWithResume(
-            videoFile: any(named: 'videoFile'),
-            nostrPubkey: any(named: 'nostrPubkey'),
-            taskId: any(named: 'taskId'),
-            title: any(named: 'title'),
-            description: any(named: 'description'),
-            hashtags: any(named: 'hashtags'),
-            proofManifestJson: any(named: 'proofManifestJson'),
-            useBackgroundFirst: any(named: 'useBackgroundFirst'),
-            directUploadThresholdBytes: any(
-              named: 'directUploadThresholdBytes',
-            ),
-            resumableTimeout: any(named: 'resumableTimeout'),
-            resumableSession: any(named: 'resumableSession'),
-            onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),
-            onProgress: any(named: 'onProgress'),
-          ),
-        ).thenAnswer((invocation) async {
-          attempts.add((
-            invocation.namedArguments[#useBackgroundFirst] as bool,
-            invocation.namedArguments[#directUploadThresholdBytes] as int?,
-          ));
-          return _recoverableResumableFailure(503);
-        });
+        final attempts = recordAttempts();
 
         await expectLater(
           repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
@@ -341,5 +347,18 @@ void main() {
         expect(attempts, equals([(true, 0), (true, 0), (true, 0)]));
       },
     );
+
+    test('offers the OS transfer to no attempt when it is off', () async {
+      final repository = buildRepository();
+      await repository.initialize();
+      final attempts = recordAttempts();
+
+      await expectLater(
+        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+        throwsA(isA<Exception>()),
+      );
+
+      expect(attempts, equals([(false, null), (false, 0), (false, 0)]));
+    });
   });
 }
