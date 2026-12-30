@@ -733,7 +733,7 @@ class BlossomUploadService {
 
   /// Tokens of the running [uploadVideoWithResume] calls keyed by task id, so
   /// [cancelBackgroundUpload] can stop their in-process transfer.
-  final Map<String, CancelToken> _uploadTokens = {};
+  final Map<String, Set<CancelToken>> _uploadTokens = {};
 
   /// Determine which Blossom server to use for upload
   ///
@@ -2695,7 +2695,12 @@ class BlossomUploadService {
   /// stopped [uploadVideoWithResume] returns
   /// [BlossomUploadFailureReason.cancelled].
   Future<void> cancelBackgroundUpload(String taskId) async {
-    _uploadTokens[taskId]?.cancel(_userStopReason);
+    final tokens = _uploadTokens[taskId];
+    if (tokens != null) {
+      for (final token in tokens) {
+        token.cancel(_userStopReason);
+      }
+    }
     await backgroundTransport?.cancel(taskId);
   }
 
@@ -2747,7 +2752,9 @@ class BlossomUploadService {
     void Function(BlossomResumableUploadSession)? onResumableSessionUpdated,
     void Function(double)? onProgress,
   }) async {
-    final stopToken = _uploadTokens[taskId] = CancelToken();
+    final stopToken = CancelToken();
+    final tokens = _uploadTokens.putIfAbsent(taskId, () => <CancelToken>{});
+    tokens.add(stopToken);
     try {
       if (backgroundTransport != null) {
         // A prior attempt already created a session with committed chunks on
@@ -2817,10 +2824,8 @@ class BlossomUploadService {
         ),
       );
     } finally {
-      // A retry under the same id may already have registered its own token.
-      if (identical(_uploadTokens[taskId], stopToken)) {
-        _uploadTokens.remove(taskId);
-      }
+      tokens.remove(stopToken);
+      if (tokens.isEmpty) _uploadTokens.remove(taskId);
     }
   }
 

@@ -695,6 +695,30 @@ void main() {
         answers.complete();
       });
 
+      test('stops both transfers when two callers share a task id', () async {
+        final video = videoOf(2 * _mebibyte);
+        final firstChunk = Completer<void>();
+        final secondChunk = Completer<void>();
+        final release = Completer<void>();
+        server.onChunk = (chunk) {
+          if (chunk == 1) firstChunk.complete();
+          if (chunk == 2) secondChunk.complete();
+          return release.future;
+        };
+
+        final first = upload(video);
+        await firstChunk.future;
+        final second = upload(video);
+        await secondChunk.future;
+        await service.cancelBackgroundUpload('task-1');
+        release.complete();
+
+        for (final result in await Future.wait([first, second])) {
+          expect(result.failureReason, BlossomUploadFailureReason.cancelled);
+        }
+        expect(server.requests, hasLength(4));
+      });
+
       test('leaves other uploads running', () async {
         server.onChunk = (_) => service.cancelBackgroundUpload('task-2');
 
