@@ -36,6 +36,25 @@ class Provider:
 
 
 class RunnerTest(unittest.TestCase):
+    @patch("release_train.runner.subprocess.check_output", return_value="version: 1.0.30+820")
+    def test_play_ahead_waits_for_ios_but_equal_version_allows_new_codes(self, _):
+        ledger = release_train_fakes.MemoryLedgerStore({"allocations/claims/1.0.42/app-store.json": {}})
+        android = {"kind": "build", "platform": "android", "sha": "a" * 40}
+        ios = {"kind": "build", "platform": "ios", "sha": "a" * 40}
+        ahead = {"version": "1.0.47"}
+        promotion = {"kind": "play-production", "platform": "android", "build": ahead}
+        for key in ("actions", "proposed"):
+            for case in ("published", "pending", "same tick", "equal"):
+                with self.subTest(key=key, case=case):
+                    data = {"production": [ahead if case == "published" else {"version": "1.0.43"}]}
+                    if case == "pending":
+                        data["releases"] = [{"track": "production", "state": "IN_REVIEW", "builds": [ahead]}]
+                    others = [ios, promotion] if case == "same tick" else [ios]
+                    plan = {key: [android, *others], "reasons": [], "errors": []}
+                    runner.screen_build_versions(plan, {"android": data}, ledger)
+                    self.assertEqual(plan[key], [android, ios] if case == "equal" else others)
+                    self.assertEqual(plan["errors"], [])
+
     def test_credential_refresh_failure_does_not_consume_attempt_or_hold_queue(self):
         class PreparationFailure(Provider):
             def prepare_build(self, action, snapshot):
@@ -808,7 +827,8 @@ class RetryIdentityTest(unittest.TestCase):
         output = io.StringIO()
         with (
             patch.object(runner, "Runtime", return_value=runtime),
-            patch.object(runner.subprocess, "check_output", return_value=candidate),
+            patch.object(runner.subprocess, "check_output", side_effect=lambda cmd, **_:
+                         "version: 1.0.30+820" if cmd[:2] == ["git", "show"] else candidate),
             patch.object(runner, "reconcile"),
             patch.object(runner, "publish_release_drafts", return_value=[]),
             redirect_stdout(output),
@@ -822,6 +842,17 @@ class RetryIdentityTest(unittest.TestCase):
         self.assertEqual([a["kind"] for a in calls if a["platform"] == "ios"], ["build"])
         android = [a for a in calls if a["platform"] == "android"]
         return android, runtime.store.save.call_args.args[0], output.getvalue()
+
+    def test_global_preview_projects_manual_ios_submission_without_writes(self):
+        ledger = release_train_fakes.MemoryLedgerStore({"allocations/claims/1.0.52/app-store.json": {}})
+        for state in ("READY_FOR_REVIEW", "WAITING_FOR_REVIEW"):
+            with self.subTest(state=state):
+                output = self.mixed_tick("build", {}, ledger, dry=True, extra={
+                    "ios": {"builds": [], "versions": [{"id": "v", "version": "1.0.53", "state": state}]},
+                    "android": {"production": [{"number": 42, "version": "1.0.54"}]},
+                })
+                self.assertEqual("android: build" in output, state == "WAITING_FOR_REVIEW")
+                self.assertEqual(ledger.creates, [])
 
     def test_mixed_preview_preserves_an_interruption_in_internal_testing(self):
         from test_release_train_coordinator import snapshot
@@ -1218,7 +1249,7 @@ class RetryIdentityTest(unittest.TestCase):
         })
         state = {}
         for production, expected in ((97, 98), (99, 100)):
-            android = {"lifecycle_complete": True, "production": [{"number": production}]}
+            android = {"lifecycle_complete": True, "production": [{"number": production, "version": "1.0.30"}]}
             actions, state, _ = self.mixed_tick(
                 "production", state, ledger, candidate=str(expected).zfill(40), extra={"android": android},
             )
@@ -1445,7 +1476,7 @@ class RetryIdentityTest(unittest.TestCase):
         })
         with patch.object(ledger, "create_json", side_effect=runner.LedgerError("outage")):
             android, saved, output = self.mixed_tick("production", state, ledger, extra={
-                "android": {"lifecycle_complete": True, "production": [{"number": 11}]},
+                "android": {"lifecycle_complete": True, "production": [{"number": 11, "version": "1.0.30"}]},
             })
         self.assertIn("could not record rejected bundle 10", output)
         self.assertEqual(saved["resolved_android_uploads"], [10])

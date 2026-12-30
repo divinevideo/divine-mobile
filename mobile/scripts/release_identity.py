@@ -14,13 +14,19 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from release_train.allocator import AllocationError, allocate, bootstrap, claim_builder, claimed_versions, derive_version
+from release_train.allocator import (
+    AllocationError,
+    allocate,
+    bootstrap,
+    claim_builder,
+    derive_version,
+    ios_claimed_versions,
+)
 from release_train.ledger import BOOTSTRAP_PATH, GhLedgerStore, LedgerError
 from release_train.store_state import (
     ios_submitted_versions,
     play_production_version_codes,
     shorebird_release_versions,
-    stable_tag_versions,
 )
 from release_train.versions import pubspec_version
 
@@ -62,7 +68,8 @@ def _parser():
         help="minimum build number to allocate; separate from observed store uploads",
     )
     alloc.add_argument("--shorebird-releases")
-    alloc.add_argument("--stable-tags", required=True)
+    # Accept legacy callers without making tag discovery a build dependency.
+    alloc.add_argument("--stable-tags", help=argparse.SUPPRESS)
     alloc.add_argument("--app-store-versions")
     alloc.add_argument("--play-production-track")
     alloc.add_argument("--output", required=True)
@@ -70,7 +77,7 @@ def _parser():
     direct = commands.add_parser("direct", help="derive the shared version for direct macOS distribution")
     direct.add_argument("--pubspec", required=True)
     direct.add_argument("--source-sha", required=True)
-    direct.add_argument("--stable-tags", required=True)
+    direct.add_argument("--stable-tags", help=argparse.SUPPRESS)
     direct.add_argument("--build-number", type=_build_number, required=True)
     direct.add_argument("--output", required=True)
 
@@ -164,9 +171,6 @@ def _allocate(args, ledger, now):
         store_latest=args.store_latest_build,
         build_floor=args.build_number_floor,
         shorebird_versions=shorebird_versions,
-        stable_tags=stable_tag_versions(
-            Path(args.stable_tags).read_text().splitlines()
-        ),
         store_versions=(
             ios_submitted_versions(
                 _json(args.app_store_versions), allow_empty=args.platform == "macos"
@@ -195,8 +199,9 @@ def _direct(args, ledger):
         raise AllocationError("direct release source must be a full lowercase SHA")
     if BOOTSTRAP_PATH not in ledger.paths():
         raise AllocationError("release ledger is not bootstrapped")
-    version = derive_version(pubspec_version(Path(args.pubspec).read_text()),
-        claimed_versions(ledger.paths()) + stable_tag_versions(Path(args.stable_tags).read_text().splitlines()))
+    version = derive_version(
+        pubspec_version(Path(args.pubspec).read_text()), ios_claimed_versions(ledger.paths())
+    )
     atomic_write(args.output, "\n".join([
         f"SHOREBIRD_BUILD_NAME={version}",
         f"SHOREBIRD_BUILD_NUMBER={args.build_number}",

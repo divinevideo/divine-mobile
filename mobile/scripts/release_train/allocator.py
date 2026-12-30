@@ -19,7 +19,7 @@ from release_train.versions import Version, bump_patch, parse_version
 
 CHANNEL = {"ios": "app-store", "macos": "mac-app-store", "android": "play-production"}
 
-_CLAIM_RE = re.compile(r"^allocations/claims/([^/]+)/[^/]+\.json$")
+_IOS_CLAIM_RE = re.compile(r"^allocations/claims/([^/]+)/app-store\.json$")
 _PROVENANCE_RE = re.compile(
     r"^releases/android/(\d+\.\d+\.\d+)\+(\d+)\.json$", re.ASCII
 )
@@ -33,10 +33,11 @@ class AllocationError(RuntimeError):
     pass
 
 
-def claimed_versions(paths: frozenset[str]) -> list[Version]:
+def ios_claimed_versions(paths: frozenset[str]) -> list[Version]:
+    """Only iOS App Store submissions advance the shared marketing version."""
     found = []
     for path in paths:
-        match = _CLAIM_RE.match(path)
+        match = _IOS_CLAIM_RE.match(path)
         if match:
             found.append(parse_version(match.group(1)))
     return found
@@ -344,7 +345,6 @@ def allocate(
     store_latest: int,
     build_floor: int = 0,
     shorebird_versions: frozenset[str],
-    stable_tags: list[Version],
     store_versions: Iterable[Version] = (),
     store_version_codes: Iterable[int] = (),
     now: datetime,
@@ -364,9 +364,7 @@ def allocate(
         store_version_codes=codes,
         now=now,
     )
-    version = derive_version(
-        pubspec, claimed_versions(ledger.paths()) + list(stable_tags)
-    )
+    version = derive_version(pubspec, ios_claimed_versions(ledger.paths()))
     if platform in {"ios", "macos"} and observed_versions and version <= max(observed_versions):
         raise AllocationError(
             f"derived version {version} is not newer than the highest App Store "

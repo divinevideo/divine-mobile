@@ -57,11 +57,6 @@ def allocate_build(platform, env=os.environ, run=subprocess.run):
             + " build number; refusing to guess"
         )
     latest = raw_latest
-    tags = capture("stable_tags.txt", ["git", "ls-remote", "--tags", "origin"])
-    # ls-remote includes object IDs; the allocator accepts ref names only.
-    tags.write_text(
-        "\n".join(line.split()[-1] for line in tags.read_text().splitlines()) + "\n"
-    )
     source = run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
@@ -79,8 +74,6 @@ def allocate_build(platform, env=os.environ, run=subprocess.run):
         env["CM_BUILD_ID"],
         "--store-latest-build",
         latest,
-        "--stable-tags",
-        str(tags),
         "--output",
         str(directory / (platform + "_release.env")),
     ]
