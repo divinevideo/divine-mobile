@@ -54,6 +54,9 @@ final class AudioOverlayManager {
     /// a seek, in seconds of video.
     private let readyToleranceSec = 0.03
 
+    /// How close to its end a stopped player stands to have played to it.
+    private let endToleranceSec = 0.05
+
     /// How long after its cue a track is left alone, in seconds.
     private let steadyAfterSec = 0.3
 
@@ -556,15 +559,13 @@ final class AudioOverlayManager {
         let expectedAudioSec = entry.audioSec(atVideoSec: clock.videoSec)
         let rate = clock.speed * entry.speed
         setEnd(of: entry, lap: clock.lap)
-        // Drift is measured in video time: that is how far the sound is off
-        // the picture, whatever the track's speed.
         let playerSec = CMTimeGetSeconds(entry.player.currentTime())
         let behindSec = expectedAudioSec - (playerSec + entry.playingStartSec)
         let isRunning = entry.player.rate > 0
-        // It has ended slightly ahead of the picture. Started again, it would
-        // repeat its last moment.
-        if entry.isActive, !isRunning,
-            abs(entry.videoSec(ofFileSec: behindSec)) <= AudioOverlaySeekLead.driftThresholdSec
+        // It has ended, at most slightly ahead of the picture. Started again, it
+        // would repeat its last moment.
+        if entry.isActive, !isRunning, hasEnded(entry),
+            entry.videoSec(ofFileSec: behindSec) >= -AudioOverlaySeekLead.driftThresholdSec
         {
             return
         }
@@ -589,6 +590,8 @@ final class AudioOverlayManager {
             return
         }
 
+        // Correct drift, measured in video time: that is how far the sound is
+        // off the picture, whatever the track's speed.
         if seekLead.needsSeek(
             behindSec: behindSec,
             trackSpeed: entry.speed,
@@ -771,6 +774,16 @@ final class AudioOverlayManager {
             itemTime(entry.audioSec(atVideoSec: $0) - entry.playingStartSec)
         } ?? .invalid
         if item.forwardPlaybackEndTime != end { item.forwardPlaybackEndTime = end }
+    }
+
+    /// Whether [entry]'s player stands at the end of its item, the one set by
+    /// [setEnd] or else its file's.
+    private func hasEnded(_ entry: AudioOverlayEntry) -> Bool {
+        guard let item = entry.player.currentItem else { return false }
+        let setEnd = item.forwardPlaybackEndTime
+        let end = setEnd.isNumeric ? setEnd : item.duration
+        return end.isNumeric
+            && entry.player.currentTime().seconds >= end.seconds - endToleranceSec
     }
 
     /// Releases all overlay players, clears the list and deletes the files
