@@ -624,7 +624,7 @@ void main() {
       return (image.image as ResizeImage).imageProvider as NetworkImage;
     }
 
-    Widget thumbnail(String url, int pixels) => MaterialApp(
+    Widget thumbnail(String url, int pixels) => testMaterialApp(
       home: PassiveAuthThumbnailImage(url: url, memCacheWidth: pixels),
     );
 
