@@ -36,23 +36,25 @@ class _CreationPromptCardState extends ConsumerState<CreationPromptCard> {
   bool _blocked = false;
   bool _resuming = false;
 
-  Future<void> _resume(CreationPromptCubit cubit, String id) async {
-    if (_resuming) return;
+  Future<void> _resume(CreationPromptCubit cubit) async {
+    final reminder = cubit.store.reminder;
+    if (_resuming || reminder == null) return;
     _resuming = true;
     try {
       final storage = ref.read(draftStorageServiceProvider);
       final viewer = cubit.store.owner;
       if (storage.ownerPubkey != viewer) return;
       // Revalidate the Library's current summary and series lock on tap.
-      final drafts = await storage.getDraftSummaries();
+      final editable = await storage.watchEditableDraft(reminder.id).first;
+      // Skip or a replacement reminder can win while validation is pending.
       if (!mounted ||
           cubit.isClosed ||
+          cubit.state != CreationOffer.draft ||
+          cubit.store.reminder != reminder ||
           ref.read(authServiceProvider).currentPublicKeyHex != viewer) {
         return;
       }
-      if (!drafts.any(
-        (draft) => draft.id == id && draft.canResumeFromReminder,
-      )) {
+      if (!editable) {
         unawaited(cubit.dismiss());
         ScaffoldMessenger.of(context).showSnackBar(
           DivineSnackbarContainer.snackBar(
@@ -62,7 +64,7 @@ class _CreationPromptCardState extends ConsumerState<CreationPromptCard> {
         return;
       }
       unawaited(cubit.dismiss());
-      await openLibraryDraft(context, ref, id);
+      await openLibraryDraft(context, ref, reminder.id);
     } finally {
       _resuming = false;
     }
@@ -161,12 +163,10 @@ class _CreationPromptCardState extends ConsumerState<CreationPromptCard> {
                             size: .small,
                             onPressed: () {
                               if (cubit.state != offer) return;
-                              final id = cubit.store.reminder?.id;
-                              if (draft && id == null) return;
                               if (!draft) unawaited(cubit.dismiss());
                               runDetached(
                                 draft
-                                    ? _resume(cubit, id!)
+                                    ? _resume(cubit)
                                     : context.pushToCameraWithPermission(
                                         entryPoint: CreationEntryPoint.direct,
                                       ),

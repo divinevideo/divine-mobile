@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,12 +15,16 @@ import 'package:openvine/features/creation_prompt/creation_prompt_card.dart';
 import 'package:openvine/features/creation_prompt/creation_prompt_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/classics_warmup.dart';
+import 'package:openvine/services/draft_storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/go_router.dart';
 import '../../helpers/test_provider_overrides.dart';
+
+class _Storage extends Mock implements DraftStorageService {}
 
 class _Consent extends Mock implements RemixConsentRepository {}
 
@@ -40,6 +45,8 @@ void main() {
 
   late CreationPromptCubit cubit;
   late _Consent consent;
+  late _Storage storage;
+  late bool editorRequested;
   late _Camera camera;
   late MockGoRouter router;
   late StreamController<CameraPermissionState> permissions;
@@ -53,9 +60,12 @@ void main() {
       preferences: prefs,
       owner: owner,
       progress: const Stream<void>.empty(),
-      watchDraft: (_) => const Stream<bool>.empty(),
+      watchDraft: (_) => Stream.value(true),
     );
     consent = _Consent();
+    storage = _Storage();
+    when(() => storage.ownerPubkey).thenReturn(owner);
+    editorRequested = false;
     camera = _Camera();
     router = MockGoRouter();
     permissions = StreamController<CameraPermissionState>.broadcast();
@@ -74,6 +84,11 @@ void main() {
         createMockAuthService(currentPublicKeyHex: owner),
       ),
       remixConsentRepositoryProvider.overrideWithValue(consent),
+      draftStorageServiceProvider.overrideWithValue(storage),
+      videoPublishProvider.overrideWith(() {
+        editorRequested = true;
+        throw StateError('The editor should not be opened');
+      }),
     ],
     child: MockGoRouterProvider(
       goRouter: router,
@@ -100,6 +115,47 @@ void main() {
   });
 
   group('interactions', () {
+    Future<Completer<bool>> startEdit(WidgetTester tester) async {
+      await withClock(
+        Clock.fixed(DateTime(2020)),
+        () => cubit.store.schedule('draft'),
+      );
+      cubit.refreshReminder();
+      final check = Completer<bool>();
+      when(() => storage.watchEditableDraft('draft'))
+          .thenAnswer((_) => check.future.asStream());
+      await tester.pumpWidget(subject());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pump();
+      verify(() => storage.watchEditableDraft('draft')).called(1);
+      return check;
+    }
+
+    testWidgets('Skip wins while Edit is validating a draft', (tester) async {
+      final check = await startEdit(tester);
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+      check.complete(true);
+      await tester.pumpAndSettle();
+      expect(cubit.store.reminder, isNull);
+      expect(editorRequested, isFalse);
+      verifyZeroInteractions(router);
+    });
+
+    testWidgets('Edit leaves a newer reminder for the same draft intact', (
+      tester,
+    ) async {
+      final check = await startEdit(tester);
+      await cubit.store.schedule('draft');
+      final replacement = cubit.store.reminder;
+      check.complete(true);
+      await tester.pumpAndSettle();
+      expect(cubit.store.reminder, replacement);
+      expect(editorRequested, isFalse);
+      verifyZeroInteractions(router);
+    });
+
     testWidgets('Skip persists without opening a route', (tester) async {
       await tester.pumpWidget(subject());
       await tester.tap(find.text('Skip'));

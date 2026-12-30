@@ -187,6 +187,20 @@ void main() {
           renderedThumbnailPath: null,
           data: jsonEncode(data),
         );
+        // Empty rows may belong to another in-progress save. A read-only
+        // reminder check must never run Library cleanup on them.
+        await database.draftsDao.upsertDraft(
+          id: 'unrelated',
+          ownerPubkey: 'a' * 64,
+          title: '',
+          description: '',
+          publishStatus: 'draft',
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+          data: '{}',
+        );
         await writeClip();
         final stream = StreamIterator(owned.watchEditableDraft('reminder'));
         addTearDown(stream.cancel);
@@ -198,6 +212,12 @@ void main() {
         await write(null, 'draft');
         await expectEditable(value: false);
         await write('a' * 64, 'draft');
+        await expectEditable(value: true);
+        expect(await database.draftsDao.getDraftById('unrelated'), isNotNull);
+        await database.clipsDao.deleteClip(clip.id);
+        await expectEditable(value: false);
+        expect(await database.draftsDao.getDraftById('reminder'), isNotNull);
+        await writeClip();
         await expectEditable(value: true);
         // Adding a scheduled post time makes the draft ineligible.
         await write(
@@ -233,6 +253,10 @@ void main() {
           data: jsonEncode({'sourceDraftId': 'reminder'}),
         );
         await expectEditable(value: false);
+        expect(
+          await database.draftsDao.getDraftById('reminder_publish_copy'),
+          isNotNull,
+        );
         await database.draftsDao.deleteDraft('reminder_publish_copy');
         await expectEditable(value: true);
         await write('a' * 64, 'published');
