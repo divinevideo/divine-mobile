@@ -719,9 +719,28 @@ void _authenticityTests() {
       );
     });
 
+    test(
+      'a malformed event cannot establish that the user has no list',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final indexer = await _HostileIndexer.startSending(
+          (id) => [
+            ['EVENT', id, 'not an event'],
+            ['EOSE', id],
+          ],
+        );
+        addTearDown(indexer.stop);
+        final result = await RelayDiscoveryService(
+          indexerRelays: [indexer.url],
+        ).discoverRelays(Nip19.encodePubKey(victimPubkey));
+        expect(result.isFailure, isTrue);
+        expect(result.isEmpty, isFalse);
+      },
+    );
+
     test('rejects a frame with no signature', () async {
       final unsigned = signedRelayList(privateKey: victimKey)..['sig'] = '';
-      expect(await query(unsigned), isEmpty);
+      await expectLater(query(unsigned), throwsA(isA<IndexerQueryException>()));
     });
 
     test('rejects a frame with an invalid signature', () async {
@@ -733,13 +752,19 @@ void _authenticityTests() {
       final flipped = int.parse(sig.substring(0, 2), radix: 16) ^ 0xff;
       badSignature['sig'] =
           '${flipped.toRadixString(16).padLeft(2, '0')}${sig.substring(2)}';
-      expect(await query(badSignature), isEmpty);
+      await expectLater(
+        query(badSignature),
+        throwsA(isA<IndexerQueryException>()),
+      );
     });
 
     test('rejects a frame signed by somebody else', () async {
       const otherKey =
           '2222222222222222222222222222222222222222222222222222222222222222';
-      expect(await query(signedRelayList(privateKey: otherKey)), isEmpty);
+      await expectLater(
+        query(signedRelayList(privateKey: otherKey)),
+        throwsA(isA<IndexerQueryException>()),
+      );
     });
 
     test('rejects a frame whose id does not match its contents', () async {
@@ -747,22 +772,25 @@ void _authenticityTests() {
         ..['tags'] = [
           ['r', 'wss://attacker-controlled.example'],
         ];
-      expect(await query(tampered), isEmpty);
+      await expectLater(query(tampered), throwsA(isA<IndexerQueryException>()));
     });
 
     test('rejects a frame of the wrong kind', () async {
       final wrongKind = signedRelayList(privateKey: victimKey, kind: 1);
-      expect(await query(wrongKind), isEmpty);
+      await expectLater(
+        query(wrongKind),
+        throwsA(isA<IndexerQueryException>()),
+      );
     });
 
     test('rejects a bare tags blob that is not an event at all', () async {
-      expect(
-        await query({
+      await expectLater(
+        query({
           'tags': [
             ['r', 'wss://attacker-controlled.example'],
           ],
         }),
-        isEmpty,
+        throwsA(isA<IndexerQueryException>()),
       );
     });
   });

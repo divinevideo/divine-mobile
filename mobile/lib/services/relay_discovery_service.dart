@@ -396,7 +396,7 @@ class RelayDiscoveryService {
 
     // Set up message handler before connecting
     relay.onMessage = (relay, json) async {
-      if (json.isEmpty) return;
+      if (json.isEmpty || completer.isCompleted) return;
 
       final messageType = json[0] as String;
 
@@ -407,11 +407,19 @@ class RelayDiscoveryService {
         return;
       }
 
-      if (messageType == 'EVENT' && json.length >= 3) {
-        final eventJson = json[2] as Map<String, dynamic>;
-        final event = _authenticRelayList(eventJson, indexerUrl, pubkeyHex);
-        if (event != null &&
-            (newestEvent == null || event.createdAt > newestEvent!.createdAt)) {
+      if (messageType == 'EVENT') {
+        final payload = json.length > 2 ? json[2] : null;
+        final event = payload is Map<String, dynamic>
+            ? _authenticRelayList(payload, indexerUrl, pubkeyHex)
+            : null;
+        // A rejected event may have spent the indexer's limit of one. Its
+        // EOSE cannot establish that the account has no list.
+        if (event == null) {
+          completer.completeError(
+            IndexerQueryException('$indexerUrl returned an invalid event'),
+          );
+        } else if (newestEvent == null ||
+            event.createdAt > newestEvent!.createdAt) {
           newestEvent = event;
         }
       } else if (messageType == 'EOSE') {
@@ -533,7 +541,7 @@ class RelayDiscoveryService {
   /// answer is the list we asked for — the id, the signature, the author and
   /// the kind all have to be checked here (#6585).
   ///
-  /// A frame that fails is logged and dropped, not reported: a broken or
+  /// A frame that fails is logged and fails this lookup. A broken or
   /// hostile indexer is not something the user can act on, and routing it to
   /// Crashlytics would bury real defects (see `error_handling.md`).
   Event? _authenticRelayList(
