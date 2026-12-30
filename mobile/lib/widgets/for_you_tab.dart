@@ -132,17 +132,19 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
       videos: videos,
       isLoadingMore: feedState.isLoadingMore,
       hasMoreContent: feedState.hasMoreContent,
-      filteredNotice:
-          feedState.error == null && feedState.hiddenReasons.isNotEmpty
-          ? FilteredFeedNotice(
+      filteredNotice: feedState.hiddenReasons.isEmpty
+          ? null
+          // A failed Retry keeps the reasons and adds the error.
+          : feedState.error != null
+          ? const _ForYouErrorState()
+          : FilteredFeedNotice(
               reasons: feedState.hiddenReasons,
               isLoading: feedState.isLoadingMore || feedState.isRefreshing,
               onRetry: feedState.hasMoreContent
                   ? ref.read(forYouFeedProvider.notifier).loadMore
                   : _refreshForYou,
               onSettingsClosed: _refreshForYou,
-            )
-          : null,
+            ),
     );
   }
 

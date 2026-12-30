@@ -284,6 +284,28 @@ void main() {
         expect(find.byType(VideoThumbnailWidget), findsOneWidget);
       });
 
+      testWidgets('a failed Retry says so and keeps the source toggle', (
+        tester,
+      ) async {
+        await pumpTab(tester);
+        when(
+          () => videosRepository.getPopularVideosPage(
+            limit: any(named: 'limit'),
+            variant: any(named: 'variant'),
+            skipCache: true,
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenThrow(Exception('offline'));
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.feedRetry));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.popularVideosErrorTitle), findsOneWidget);
+        expect(find.text(l10n.categoryGallerySortClassic), findsOneWidget);
+      });
+
       testWidgets('pulling down asks the server again', (tester) async {
         await pumpTab(tester);
 

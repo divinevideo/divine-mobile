@@ -45,6 +45,7 @@ class _FilteredForYouFeed extends ForYouFeed {
 
   final bool hasMore;
   final requests = <String>[];
+  bool fails = false;
 
   @override
   Future<VideoFeedState> build() async => VideoFeedState(
@@ -54,7 +55,12 @@ class _FilteredForYouFeed extends ForYouFeed {
   );
 
   @override
-  Future<void> loadMore() async => requests.add('next page');
+  Future<void> loadMore() async {
+    requests.add('next page');
+    if (fails) {
+      state = AsyncData(state.requireValue.copyWith(error: 'offline'));
+    }
+  }
 
   @override
   Future<void> refresh() async => requests.add('first page');
@@ -185,6 +191,17 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(feed.requests, ['first page']);
+      });
+
+      testWidgets('a failed Retry says so', (tester) async {
+        final feed = await pumpTab(tester, hasMore: true);
+        feed.fails = true;
+
+        await tester.tap(find.text(l10n.feedRetry));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.forYouErrorTitle), findsOneWidget);
+        expect(find.text(l10n.forYouEmptyTitle), findsNothing);
       });
 
       testWidgets('pulling down starts over', (tester) async {

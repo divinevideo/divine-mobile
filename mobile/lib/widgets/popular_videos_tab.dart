@@ -159,13 +159,16 @@ class _PopularVideosTabState extends ConsumerState<PopularVideosTab> {
         videos: page.videos,
         isLoadingMore: page.isLoadingMore,
         hasMoreContent: page.hasMoreContent,
-        filteredNotice: page.error == null && page.hiddenReasons.isNotEmpty
-            ? FilteredFeedNotice(
+        filteredNotice: page.hiddenReasons.isEmpty
+            ? null
+            // A failed Retry keeps the reasons and adds the error.
+            : page.error != null
+            ? const _PopularVideosErrorState()
+            : FilteredFeedNotice(
                 reasons: page.hiddenReasons,
                 isLoading: page.isLoadingMore || page.isRefreshing,
                 onRetry: _refreshPopularVideos,
-              )
-            : null,
+              ),
       );
     } else {
       // Only show loading if we truly have no data yet
