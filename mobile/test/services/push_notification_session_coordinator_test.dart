@@ -236,5 +236,240 @@ void main() {
         ),
       ).called(1);
     });
+
+    test(
+      'defers requestPermission for notDetermined until the prompt gate '
+      'completes',
+      () async {
+        final gate = Completer<void>();
+        var gateCalls = 0;
+        coordinator.dispose();
+        coordinator = PushNotificationSessionCoordinator(
+          authService: authService,
+          firebaseMessaging: messaging,
+          readReadiness: () => readiness,
+          readPushService: () => pushService,
+          readCleanupClientFactory: () =>
+              (_) => _MockNostrClient(),
+          waitForPermissionPrompt: ({required cancel}) {
+            gateCalls += 1;
+            return Future.any([gate.future, cancel]);
+          },
+        );
+
+        when(() => messaging.getNotificationSettings()).thenAnswer(
+          (_) async => _settings(AuthorizationStatus.notDetermined),
+        );
+        when(
+          () => messaging.requestPermission(
+            alert: any(named: 'alert'),
+            announcement: any(named: 'announcement'),
+            badge: any(named: 'badge'),
+            carPlay: any(named: 'carPlay'),
+            criticalAlert: any(named: 'criticalAlert'),
+            provisional: any(named: 'provisional'),
+            sound: any(named: 'sound'),
+            providesAppNotificationSettings: any(
+              named: 'providesAppNotificationSettings',
+            ),
+          ),
+        ).thenAnswer((_) async => _settings(AuthorizationStatus.authorized));
+
+        readiness = NostrSessionReadiness.nostrReady(
+          pubkey: 'a' * 64,
+          client: client,
+        );
+        coordinator.handleReadiness(readiness);
+        await pumpEventQueue(times: 2);
+
+        expect(gateCalls, 1);
+        verifyNever(
+          () => messaging.requestPermission(
+            alert: any(named: 'alert'),
+            announcement: any(named: 'announcement'),
+            badge: any(named: 'badge'),
+            carPlay: any(named: 'carPlay'),
+            criticalAlert: any(named: 'criticalAlert'),
+            provisional: any(named: 'provisional'),
+            sound: any(named: 'sound'),
+            providesAppNotificationSettings: any(
+              named: 'providesAppNotificationSettings',
+            ),
+          ),
+        );
+
+        gate.complete();
+        await pumpEventQueue(times: 3);
+
+        verify(
+          () => messaging.requestPermission(
+            alert: any(named: 'alert'),
+            announcement: any(named: 'announcement'),
+            badge: any(named: 'badge'),
+            carPlay: any(named: 'carPlay'),
+            criticalAlert: any(named: 'criticalAlert'),
+            provisional: any(named: 'provisional'),
+            sound: any(named: 'sound'),
+            providesAppNotificationSettings: any(
+              named: 'providesAppNotificationSettings',
+            ),
+          ),
+        ).called(1);
+        verify(
+          () => pushService.register(
+            'a' * 64,
+            isCurrent: any(named: 'isCurrent'),
+          ),
+        ).called(1);
+      },
+    );
+
+    test(
+      'skips the prompt gate when notification permission is already decided',
+      () async {
+        var gateCalls = 0;
+        coordinator.dispose();
+        coordinator = PushNotificationSessionCoordinator(
+          authService: authService,
+          firebaseMessaging: messaging,
+          readReadiness: () => readiness,
+          readPushService: () => pushService,
+          readCleanupClientFactory: () =>
+              (_) => _MockNostrClient(),
+          waitForPermissionPrompt: ({required cancel}) async {
+            gateCalls += 1;
+          },
+        );
+
+        readiness = NostrSessionReadiness.nostrReady(
+          pubkey: 'a' * 64,
+          client: client,
+        );
+        coordinator.handleReadiness(readiness);
+        await pumpEventQueue(times: 2);
+
+        expect(gateCalls, 0);
+        verify(
+          () => pushService.register(
+            'a' * 64,
+            isCurrent: any(named: 'isCurrent'),
+          ),
+        ).called(1);
+      },
+    );
+
+    test(
+      'cancels the deferred prompt without requesting permission when the '
+      'session signs out before playback',
+      () async {
+        final gate = Completer<void>();
+        var cancelled = false;
+        coordinator.dispose();
+        coordinator = PushNotificationSessionCoordinator(
+          authService: authService,
+          firebaseMessaging: messaging,
+          readReadiness: () => readiness,
+          readPushService: () => pushService,
+          readCleanupClientFactory: () =>
+              (_) => _MockNostrClient(),
+          waitForPermissionPrompt: ({required cancel}) {
+            unawaited(cancel.whenComplete(() => cancelled = true));
+            return Future.any([gate.future, cancel]);
+          },
+        );
+
+        when(() => messaging.getNotificationSettings()).thenAnswer(
+          (_) async => _settings(AuthorizationStatus.notDetermined),
+        );
+
+        readiness = NostrSessionReadiness.nostrReady(
+          pubkey: 'a' * 64,
+          client: client,
+        );
+        coordinator.handleReadiness(readiness);
+        await pumpEventQueue(times: 2);
+
+        readiness = const NostrSessionReadiness.signedOut();
+        coordinator.handleReadiness(readiness);
+        await pumpEventQueue(times: 2);
+
+        expect(cancelled, isTrue);
+        verifyNever(
+          () => messaging.requestPermission(
+            alert: any(named: 'alert'),
+            announcement: any(named: 'announcement'),
+            badge: any(named: 'badge'),
+            carPlay: any(named: 'carPlay'),
+            criticalAlert: any(named: 'criticalAlert'),
+            provisional: any(named: 'provisional'),
+            sound: any(named: 'sound'),
+            providesAppNotificationSettings: any(
+              named: 'providesAppNotificationSettings',
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'skips requestPermission if permission became authorized while waiting '
+      'on the prompt gate',
+      () async {
+        final gate = Completer<void>();
+        var settingsReads = 0;
+        coordinator.dispose();
+        coordinator = PushNotificationSessionCoordinator(
+          authService: authService,
+          firebaseMessaging: messaging,
+          readReadiness: () => readiness,
+          readPushService: () => pushService,
+          readCleanupClientFactory: () =>
+              (_) => _MockNostrClient(),
+          waitForPermissionPrompt: ({required cancel}) =>
+              Future.any([gate.future, cancel]),
+        );
+
+        when(() => messaging.getNotificationSettings()).thenAnswer((_) async {
+          settingsReads += 1;
+          return _settings(
+            settingsReads == 1
+                ? AuthorizationStatus.notDetermined
+                : AuthorizationStatus.authorized,
+          );
+        });
+
+        readiness = NostrSessionReadiness.nostrReady(
+          pubkey: 'a' * 64,
+          client: client,
+        );
+        coordinator.handleReadiness(readiness);
+        await pumpEventQueue(times: 2);
+
+        gate.complete();
+        await pumpEventQueue(times: 3);
+
+        expect(settingsReads, 2);
+        verifyNever(
+          () => messaging.requestPermission(
+            alert: any(named: 'alert'),
+            announcement: any(named: 'announcement'),
+            badge: any(named: 'badge'),
+            carPlay: any(named: 'carPlay'),
+            criticalAlert: any(named: 'criticalAlert'),
+            provisional: any(named: 'provisional'),
+            sound: any(named: 'sound'),
+            providesAppNotificationSettings: any(
+              named: 'providesAppNotificationSettings',
+            ),
+          ),
+        );
+        verify(
+          () => pushService.register(
+            'a' * 64,
+            isCurrent: any(named: 'isCurrent'),
+          ),
+        ).called(1);
+      },
+    );
   });
 }

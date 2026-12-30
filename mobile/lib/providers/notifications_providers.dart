@@ -9,6 +9,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/services/build_configuration.dart';
@@ -41,6 +42,7 @@ import 'package:openvine/services/notification_target_resolver.dart';
 import 'package:openvine/services/push_device_metadata.dart';
 import 'package:openvine/services/push_notification_service.dart';
 import 'package:openvine/services/push_notification_session_coordinator.dart';
+import 'package:openvine/services/push_permission_prompt_gate.dart';
 import 'package:openvine/utils/platform_support.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:rxdart/rxdart.dart';
@@ -79,6 +81,19 @@ final firebaseMessagingProvider = Provider<FirebaseMessaging>(
 
 final firebaseOnMessageProvider = Provider<Stream<RemoteMessage>>(
   (ref) => FirebaseMessaging.onMessage,
+);
+
+/// Defers the initial OS push-notification permission prompt until after first
+/// video playback so Day-0 startup is not interrupted by a blocking modal.
+final pushPermissionPromptWaiterProvider = Provider<PushPermissionPromptWaiter>(
+  (ref) {
+    final gate = FirstPlaybackPushPromptGate(
+      firstFrames: FeedFirstFrameMetrics.events,
+      sessions: FeedFirstFrameMetrics.sessions,
+    );
+    ref.onDispose(gate.dispose);
+    return gate.waitForPrompt;
+  },
 );
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
@@ -575,6 +590,7 @@ PushNotificationSessionCoordinator? pushNotificationSync(Ref ref) {
         dbClient: dbClient,
       );
     },
+    waitForPermissionPrompt: ref.read(pushPermissionPromptWaiterProvider),
   );
 
   final unregisterBeforeSessionTeardown = authService
