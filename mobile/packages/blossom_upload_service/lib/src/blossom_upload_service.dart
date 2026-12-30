@@ -1690,10 +1690,10 @@ class BlossomUploadService {
           }
         }
 
-        // 416: the server expects another offset. After a network switch it
-        // has often stored the chunk and only the reply was lost, so the
-        // resend asks for a range it already holds. Go on from its offset.
-        if (response.statusCode == 416) {
+        // 416 or 409: the server already holds this range or expects another
+        // one. After a network switch it has often stored the chunk and only
+        // the reply was lost. Go on from its offset.
+        if (response.statusCode == 416 || response.statusCode == 409) {
           final serverSession = await _queryResumableUploadSession(
             currentSession,
             cancelToken: cancelToken,
