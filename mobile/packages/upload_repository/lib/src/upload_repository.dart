@@ -759,16 +759,7 @@ class UploadRepository {
           onProgress,
         );
 
-        if (_userStoppedUploadIds.contains(upload.id)) {
-          Log.info(
-            'Upload ${upload.id} stopped by user; skipping success handling',
-            name: 'UploadManager',
-            category: LogCategory.video,
-          );
-          return;
-        }
-
-        // Success - record metrics and complete
+        if (_userStoppedUploadIds.contains(upload.id)) return;
         await _handleUploadSuccess(currentUpload, result);
       },
       isRetriable: _retryPolicy.isRetriableError,
@@ -1032,15 +1023,6 @@ class UploadRepository {
 
     if (result.success == true) {
       if (_isPurgedOwnerUpload(upload)) return;
-      if (_userStoppedUploadIds.contains(upload.id)) {
-        Log.info(
-          'Upload ${upload.id} stopped by user; ignoring late success result',
-          name: 'UploadManager',
-          category: LogCategory.video,
-        );
-        return;
-      }
-
       // Get the LATEST upload record from Hive (may have been updated with thumbnail URL)
       final latestUpload = getUpload(upload.id) ?? upload;
       if (_isPurgedOwnerUpload(latestUpload)) return;
