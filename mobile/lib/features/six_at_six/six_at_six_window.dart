@@ -20,6 +20,9 @@ class SixAtSixWindow extends StatefulWidget {
 }
 
 class _SixAtSixWindowState extends State<SixAtSixWindow> {
+  // Keeps each Timer within JS setTimeout's signed 32-bit millisecond ceiling.
+  static const _maxTimerDelay = Duration(days: 1);
+
   Timer? _timer;
   late final AppLifecycleListener _listener;
   bool _open = false;
@@ -46,7 +49,9 @@ class _SixAtSixWindowState extends State<SixAtSixWindow> {
     _open = edition.isOpen(now);
     final boundary = _open ? edition.end : edition.start;
     if (boundary != null && boundary.isAfter(now)) {
-      _timer = Timer(boundary.difference(now), _refresh);
+      final remaining = boundary.difference(now);
+      final delay = remaining > _maxTimerDelay ? _maxTimerDelay : remaining;
+      _timer = Timer(delay, _refresh);
     }
   }
 
