@@ -57,6 +57,8 @@ POLICY = ROOT / "release-notes/BRAND_VOICE.md"
 SHA = re.compile(r"[0-9a-f]{40}")
 LANGUAGE = re.compile(r"[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*")
 MAX_INPUT = 800_000
+FLAG_MODEL = "mobile/lib/features/feature_flags/models/feature_flag.dart"
+FLAG_DEFAULTS = "mobile/lib/features/feature_flags/services/build_configuration.dart"
 
 
 class ReleaseNotesError(ProviderError, ValueError):
@@ -572,18 +574,103 @@ def source_inventory(base, source, platform=None):
     return changes
 
 
+def parse_off_features(model, defaults):
+    """Features the app ships switched off, from its two flag source files.
+
+    A default this cannot read counts as off: leaving a feature out of the notes
+    is harmless, advertising one nobody can open is not. The exception is a
+    default that also turns on with a release setting (`||`), such as a
+    configured public community, whose state is not in the source.
+    """
+
+    def code(text):
+        return re.sub(r"(?m)^\s*//.*$", "", text)
+
+    string = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
+
+    def value(literals):
+        return "".join(
+            re.sub(r"\\(.)", r"\1", literal[1:-1])
+            for literal in re.findall(string, literals)
+        )
+
+    described = {
+        flag: (value(name), value(description))
+        for flag, name, description in re.findall(
+            rf"(?m)^  (\w+)\(\s*({string}(?:\s*{string})*)\s*,"
+            rf"\s*({string}(?:\s*{string})*)",
+            code(model),
+        )
+    }
+    cases = re.findall(
+        r"((?:case FeatureFlag\.\w+:\s*)+)return\b([^;]*);",
+        code(defaults).partition("bool getDefault(")[2].partition("\n  }\n")[0],
+    )
+    states = {
+        flag: "||" in result
+        or bool(re.search(r"defaultValue:\s*true\b|^\s*true\s*$", result))
+        for labels, result in cases
+        for flag in re.findall(r"FeatureFlag\.(\w+)", labels)
+    }
+    if not described or set(states) != set(described):
+        raise ReleaseNotesError(
+            "Cannot read the app's feature-flag defaults; no notes generated"
+        )
+    return [
+        {"flag": flag, "name": name, "description": description}
+        for flag, (name, description) in described.items()
+        if not states[flag]
+    ]
+
+
+def mark_off_features(changes, off_features, base, source):
+    """Name the switched-off features whose flag each change's code checks."""
+    off = {feature["flag"] for feature in off_features}
+    touched = {}
+    if changes and off:
+        log = _git(
+            "log", "--first-parent", "--diff-merges=first-parent", "--patch",
+            "--unified=0", "--no-color", "--no-ext-diff", "--format=%x00%H",
+            r"-GFeatureFlag\.", base + ".." + source, "--", "mobile/lib",
+            # Translations never check a flag, and diffing them takes minutes.
+            ":(exclude)mobile/lib/l10n", ":(exclude)*.g.dart",
+        )
+        for entry in log.split("\0")[1:]:
+            commit, _, patch = entry.partition("\n")
+            added = "\n".join(re.findall(r"(?m)^\+(?!\+\+ )(.*)$", patch))
+            touched[commit] = sorted(
+                off & set(re.findall(r"\bFeatureFlag\.(\w+)", added))
+            )
+    return [
+        change | {"off_features": touched[change["sha"]]}
+        if touched.get(change["sha"])
+        else change
+        for change in changes
+    ]
+
+
 def _generate(platform, source, baseline, locales, env):
     if not env.get("RELEASE_NOTES_LUNAROUTE_API_KEY"):
         raise ReleaseNotesError(
             "Configure protected RELEASE_NOTES_LUNAROUTE_API_KEY; no notes generated"
         )
-    changes = source_inventory(baseline["sha"], source, platform)
+    off_features = parse_off_features(
+        _git("show", f"{source}:{FLAG_MODEL}"),
+        _git("show", f"{source}:{FLAG_DEFAULTS}"),
+    )
+    changes = mark_off_features(
+        source_inventory(baseline["sha"], source, platform),
+        off_features,
+        baseline["sha"],
+        source,
+    )
     channels = ("testflight", "app_store") if platform in {"ios", "macos"} else ("google_play",)
     context = {
         "platform": platform,
         "baseline": baseline,
         "source_sha": source,
         "changes": changes,
+        "off_features": off_features,
         "locales": locales if platform in {"ios", "macos"} else list(PLAY_LOCALES),
     }
     instructions = (
@@ -593,6 +680,11 @@ Turn this complete release changelog into useful notes for ordinary people.
 Rewrite technical subjects as clear benefits. Group related changes; omit build,
 maintenance, reverted, disabled and platform-inapplicable work. Never print
 commit titles, hashes, issue numbers, code names or exact feature counts.
+The off_features list names every feature this build ships switched off. People
+cannot use them: never mention one, or any change that adds to or improves one,
+even when its title reads like a finished feature. A change with its own
+off_features field has code behind those switches. Leave it out unless its title
+clearly describes something that works without them.
 TestFlight: write for someone upgrading from the previous public App Store release.
 Use the supplied baseline version and cover meaningful changes across the whole
 range, including earlier betas of the same version. Open with what people can do

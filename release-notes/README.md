@@ -16,6 +16,10 @@ One LunaRoute request rewrites the complete app changelog into plain-language
 TestFlight instructions and store benefits in Divine's [brand voice](BRAND_VOICE.md).
 TestFlight notes welcome people upgrading from the App Store and group the
 useful changes across the full release range, with a few concrete things to try.
+The request also lists the features the release source ships switched off (from
+`BuildConfiguration.getDefault`) and marks the changes whose code checks one of
+those flags, so the notes leave them out. A default the script cannot read counts
+as off; one that a release setting can also turn on is not listed.
 Code checks the build identity, exact language set, nonblank text, store limits
 and accidental copies of English before anything is published. Google Play gets
 all 23 shipped locales with at most 500 Unicode characters each; Apple gets its
