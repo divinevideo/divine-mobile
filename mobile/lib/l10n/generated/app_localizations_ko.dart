@@ -3707,6 +3707,48 @@ class AppLocalizationsKo extends AppLocalizations {
   String get analyticsVideos => '영상';
 
   @override
+  String get analyticsCreatorHighlights => 'Your creator highlights';
+
+  @override
+  String analyticsWeekRange(String start, String end) {
+    return '$start – $end UTC';
+  }
+
+  @override
+  String get analyticsWeeklyLoops => 'Full loops';
+
+  @override
+  String get analyticsWeeklyReactors => 'People who liked';
+
+  @override
+  String get analyticsWeeklyReposters => 'People who reposted';
+
+  @override
+  String get analyticsWeeklyCommenters => 'People who commented';
+
+  @override
+  String get analyticsWeeklyScope =>
+      'Weekly activity can include posts you later removed.';
+
+  @override
+  String get analyticsFirstTen => '10 viewers on your earliest public video';
+
+  @override
+  String get analyticsHundredLoops => '100 loops last week';
+
+  @override
+  String analyticsRemixers(String count) {
+    return 'Creators who remixed your latest post · $count';
+  }
+
+  @override
+  String get analyticsWatchRemix => 'Watch latest remix';
+
+  @override
+  String get analyticsWeeklyTip =>
+      'Try matching your last frame to your first for a seamless loop.';
+
+  @override
   String get analyticsViews => '조회수';
 
   @override

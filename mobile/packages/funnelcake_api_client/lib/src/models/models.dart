@@ -1,6 +1,7 @@
 export 'audio_reuse_policy.dart';
 export 'badge_definitions_response.dart';
 export 'badge_discovery_response.dart';
+export 'creator_week.dart';
 export 'featured_tab_config.dart';
 export 'featured_tab_videos_response.dart';
 export 'list_item_details_response.dart';

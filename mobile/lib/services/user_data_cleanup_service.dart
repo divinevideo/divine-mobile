@@ -16,6 +16,7 @@ import 'package:notification_repository/notification_repository.dart';
 import 'package:openvine/constants/terms_acceptance_keys.dart';
 import 'package:openvine/features/appearance/repositories/appearance_repository.dart';
 import 'package:openvine/features/confirmation/confirmation_access_providers.dart';
+import 'package:openvine/features/creator_analytics/creator_week_repository.dart';
 import 'package:openvine/features/creator_highlights/creator_highlights_repository.dart';
 import 'package:openvine/features/hashtag_follows/data/shared_preferences_hashtag_subscription_store.dart';
 import 'package:openvine/models/known_account.dart';
@@ -389,6 +390,7 @@ class UserDataCleanupService {
     ForYouCreatorPreferences.storagePrefix,
     SeriesStartNudgeStore.storagePrefix,
     SharedPreferencesAnnouncementStore.storagePrefix,
+    CreatorWeekRepository.milestonePrefix,
     FunnelcakeCreatorHighlightsRepository.presentationPrefix,
     FunnelcakeCreatorHighlightsRepository.invitePrefix,
     CuratedListRecoveryJournal.storagePrefix,
@@ -608,6 +610,7 @@ class UserDataCleanupService {
       FunnelcakeCreatorHighlightsRepository.presentationKey(userPubkey),
     );
     await remove(FunnelcakeCreatorHighlightsRepository.inviteKey(userPubkey));
+    await remove(CreatorWeekRepository.milestoneKey(userPubkey));
     for (final key in BadgeRepository.localAccountKeys(userPubkey)) {
       await remove(key);
     }
@@ -964,6 +967,10 @@ class UserDataCleanupService {
       await remove(
         FunnelcakeCreatorHighlightsRepository.inviteKey(userPubkey),
         diagnosticKey: FunnelcakeCreatorHighlightsRepository.invitePrefix,
+      );
+      await remove(
+        CreatorWeekRepository.milestoneKey(userPubkey),
+        diagnosticKey: CreatorWeekRepository.milestonePrefix,
       );
       // The cache holds the account's email address. A plain switch keeps
       // it so a returning account stays locked until Keycast answers.

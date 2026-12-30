@@ -983,6 +983,16 @@ void main() {
         expect(remixes.map((video) => video.id), equals([_hex(401)]));
       });
 
+      test('withholds an incomplete read from creator counts', () async {
+        relayAnswers([remix(401, createdAt: 1000)], endedBy: QueryEnd.deadline);
+        final repo = repository();
+        expect(await repo.fetchRemixesOf(_rootAddress), hasLength(1));
+        expect(
+          await repo.fetchRemixesOf(_rootAddress, requireComplete: true),
+          isEmpty,
+        );
+      });
+
       test('is empty when nothing uses a clip of it', () async {
         relayAnswers(const []);
 

@@ -1740,6 +1740,7 @@ void main() {
               'dismissed_badge_awards_$deletedPubkey',
               'creator_highlight_presented_$deletedPubkey',
               'creator_highlight_invite_$deletedPubkey',
+              'creator_week_milestones_$deletedPubkey',
               ...DmSyncState.readStateStorageKeys(deletedPubkey),
               ContentBlocklistRepository.moderationJournalKey(deletedPubkey),
               NotificationRepository.readStateStorageKey(deletedPubkey),
