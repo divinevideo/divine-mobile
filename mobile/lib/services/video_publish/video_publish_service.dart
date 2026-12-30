@@ -44,8 +44,6 @@ import 'package:openvine/services/video_publish/published_room_notification.dart
 import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
-import 'package:openvine/utils/nostr_key_utils.dart';
-import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 export 'package:openvine/models/video_publish/publish_result.dart';
@@ -986,10 +984,9 @@ class VideoPublishService {
         selectedMentions: selectedMentions,
         currentUserPubkey: currentUserPubkey,
       );
-      return _excludeCollaboratorPubkeys(
-        result.resolvedPubkeys,
-        collaboratorPubkeys,
-      );
+      return canonicalCollaboratorPubkeys(
+        identifiers: result.resolvedPubkeys,
+      ).difference(collaboratorPubkeys).toList();
     } catch (error) {
       Log.warning(
         'Mention resolution failed during video publish; continuing without mention tags: $error',
@@ -1494,26 +1491,4 @@ class VideoPublishService {
     }
     return null;
   }
-}
-
-List<String> _excludeCollaboratorPubkeys(
-  Iterable<String> pubkeys,
-  Iterable<String> collaboratorPubkeys,
-) {
-  final collaborators = collaboratorPubkeys
-      .map(normalizeToHex)
-      .whereType<String>()
-      .where(NostrKeyUtils.isValidKey)
-      .toSet();
-  final seen = <String>{};
-  final result = <String>[];
-
-  for (final pubkey in pubkeys) {
-    final hex = normalizeToHex(pubkey);
-    if (hex == null || !NostrKeyUtils.isValidKey(hex)) continue;
-    if (collaborators.contains(hex) || !seen.add(hex)) continue;
-    result.add(hex);
-  }
-
-  return result;
 }
