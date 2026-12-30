@@ -2473,19 +2473,21 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     let manager = try XCTUnwrap(
       Mirror(reflecting: instance).descendant("audioOverlayManager") as? AudioOverlayManager
     )
-    let entries = try XCTUnwrap(
-      Mirror(reflecting: manager).descendant("overlays") as? [AudioOverlayEntry]
+    let tracks = try XCTUnwrap(
+      Mirror(reflecting: manager).descendant("tracks") as? [AudioOverlayTrack]
     )
-    let overlay = try XCTUnwrap(entries.first?.player)
+    let track = try XCTUnwrap(tracks.first)
+    // Its two players take turns, as it sounds on through the loop.
+    func overlayRate() -> Float { track.entries.map(\.player.rate).max() ?? 0 }
     let video = try playLooping()
     try pollUntil("the real audio overlay clock is playing") {
-      overlay.rate > 0 && overlay.currentTime().seconds > 0.02
+      track.entries.contains { $0.player.rate > 0 && $0.player.currentTime().seconds > 0.02 }
     }
 
     _ = try invoke("setLooping", ["looping": false])
-    XCTAssertEqual(overlay.rate, 0, "the overlay must pause with the rebuilding picture")
+    XCTAssertEqual(overlayRate(), 0, "the overlay must pause with the rebuilding picture")
     _ = try invoke("setPlaybackSpeed", ["speed": 2.0])
-    XCTAssertEqual(overlay.rate, 0, "a pending speed change must not restart the overlay")
+    XCTAssertEqual(overlayRate(), 0, "a pending speed change must not restart the overlay")
     let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
     let sought = expectation(description: "the winning seek answers after restoring transport")
     var videoRateWhenAnswered: Float = 0
@@ -2494,7 +2496,7 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
       methodName: "seekTo", arguments: ["positionMs": 400]
     ))) { _ in
       videoRateWhenAnswered = video.rate
-      overlayRateWhenAnswered = overlay.rate
+      overlayRateWhenAnswered = overlayRate()
       sought.fulfill()
     }
     wait(for: [sought], timeout: Self.mediaTimeout)
