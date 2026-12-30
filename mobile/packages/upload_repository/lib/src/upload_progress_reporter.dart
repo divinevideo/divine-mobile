@@ -298,6 +298,9 @@ class UploadProgressReporter {
         _ => null,
       };
 
+  /// The error message of an upload that the user stopped.
+  static const stoppedByUserMessage = 'Upload cancelled by user';
+
   /// Return a user-friendly error message for the given [category].
   static String userFriendlyErrorMessage(
     String category,
