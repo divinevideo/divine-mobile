@@ -529,6 +529,11 @@ def screen_macos_build(plan, snapshot, ledger):
                 parse_version(v["version"]) for v in snapshot["macos"].get("versions", [])
                 if v["state"] not in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}
             ]
+            # A queued Mac build can start after this tick submits to Apple.
+            submitted.extend(
+                parse_version(other["build"]["version"]) for other in plan[key]
+                if other["platform"] == "macos" and other["kind"] == "app-store"
+            )
             if not submitted:
                 continue
             try:
@@ -543,7 +548,7 @@ def screen_macos_build(plan, snapshot, ledger):
             if version <= max(submitted):
                 plan[key].remove(action)
                 plan["reasons"].append(
-                    f"macos: already submitted {max(submitted)}. "
+                    f"macos: {max(submitted)} is submitted or scheduled for submission. "
                     "Waiting for iOS to open the next shared version"
                 )
 
@@ -2959,7 +2964,6 @@ def main(env=os.environ):
     elif acknowledgement_note:
         plan["reasons"].append(acknowledgement_note)
     plan["errors"].extend(backfill_errors)
-    screen_macos_build(plan, snapshot, runtime.ledger)
     screen_android_build_preview(plan, runtime, dry)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")
@@ -2970,6 +2974,7 @@ def main(env=os.environ):
         confirmed=state.get("store_review_confirmations", {}),
         mode=store_review_mode,
     )
+    screen_macos_build(plan, snapshot, runtime.ledger)
     rejection_notes = []
     if not dry:
         if confirmations:

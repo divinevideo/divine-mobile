@@ -231,6 +231,19 @@ class MacosReleaseTrainTest(unittest.TestCase):
         screen_macos_build(plan, snapshot, ledger)
         self.assertEqual(plan["actions"], [mac])
 
+    @patch("release_train.runner.subprocess.check_output", return_value="version: 1.0.30+820")
+    def test_new_mac_submission_in_same_tick_defers_only_the_conflicting_build(self, _):
+        ledger = MemoryLedger({"allocations/claims/1.0.52/app-store.json": {}})
+        snapshot = {"macos": {"versions": []}}
+        mac = {"kind": "build", "platform": "macos", "sha": SHA_NEW}
+        for key in ("actions", "proposed"):
+            for version in ("1.0.52", "1.0.53"):
+                submission = {"kind": "app-store", "platform": "macos", "build": {"version": version}}
+                plan = {key: [mac, submission], "reasons": [], "errors": []}
+                screen_macos_build(plan, snapshot, ledger)
+                self.assertEqual(plan[key], [submission] if version == "1.0.53" else [mac, submission])
+                self.assertEqual(plan["errors"], [])
+
     def test_coordinator_plans_macos_build_beta_and_app_store_independently_of_ios(self):
         now = 2_000_000
         snapshot = {
