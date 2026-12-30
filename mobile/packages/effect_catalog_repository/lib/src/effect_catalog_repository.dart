@@ -41,6 +41,7 @@ class EffectCatalogRepository {
   final Future<Directory> Function() _tablesDirectory;
 
   final _pendingTables = <String, Future<String>>{};
+  Future<_SignedCatalog>? _pendingCatalog;
 
   /// The catalog checked last, so the same one is not checked again: every
   /// check verifies a signature.
@@ -54,11 +55,14 @@ class EffectCatalogRepository {
   /// Never uses the network.
   Future<EffectCatalog?> storedCatalog() async {
     if (!isEnabled) return null;
-    final entry = await CacheSync.readEntry<_SignedCatalog>(
+    final cached = (await CacheSync.readEntry<_SignedCatalog>(
       key: cacheKey,
       fromJson: _check,
-    );
-    return entry?.data.catalog;
+    ))?.data.catalog;
+    final durable = (await _readDurableCatalog())?.catalog;
+    if (cached == null) return durable;
+    if (durable == null) return cached;
+    return durable.revision >= cached.revision ? durable : cached;
   }
 
   /// The catalog on the device, if there is one, and then a new one, if that
@@ -79,14 +83,53 @@ class EffectCatalogRepository {
     ).map((result) => result.data.catalog);
   }
 
-  Future<_SignedCatalog> _fetchCatalog() async {
+  Future<_SignedCatalog> _fetchCatalog() {
+    final pending = _pendingCatalog;
+    if (pending != null) return pending;
+    final operation = _doFetchCatalog();
+    _pendingCatalog = operation;
+    return operation.whenComplete(() {
+      if (identical(_pendingCatalog, operation)) _pendingCatalog = null;
+    });
+  }
+
+  Future<_SignedCatalog> _doFetchCatalog() async {
     final fetched = _check(await _client.fetchCatalog());
     final stored = await storedCatalog();
     if (stored != null && fetched.catalog.revision < stored.revision) {
       throw const EffectCatalogRejectedException(.olderRevision);
     }
+    await _writeDurableCatalog(fetched.source);
     return fetched;
   }
+
+  Future<_SignedCatalog?> _readDurableCatalog() async {
+    final file = await _catalogFile();
+    if (!file.existsSync()) return null;
+    try {
+      return _check(await file.readAsString());
+    } on EffectCatalogRejectedException {
+      await file.delete();
+      return null;
+    }
+  }
+
+  Future<void> _writeDurableCatalog(String source) async {
+    try {
+      final file = await _catalogFile();
+      await file.parent.create(recursive: true);
+      // Renamed into place, so nothing ever reads a half written catalog.
+      final part = File('${file.path}.part');
+      await part.writeAsString(source, flush: true);
+      await part.rename(file.path);
+    } on FileSystemException {
+      // Best-effort: a full disk or unwritable folder must not discard a
+      // valid catalog the session just accepted.
+    }
+  }
+
+  Future<File> _catalogFile() async =>
+      File(p.join((await _tablesDirectory()).path, 'catalog.json'));
 
   _SignedCatalog _check(String source) {
     final checked = _checked;

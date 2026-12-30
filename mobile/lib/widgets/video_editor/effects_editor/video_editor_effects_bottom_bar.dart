@@ -370,6 +370,7 @@ class _EffectTilePreview extends StatelessWidget {
         ? const SizedBox.expand()
         : type.isRemoteLook
         ? _RemoteLookFiltered(
+            lookId: type.customId,
             tableHash: lookTable,
             child: _Thumbnail(path: path),
           )
@@ -2574,8 +2575,13 @@ class _ShaderFilteredState extends State<_ShaderFiltered> {
 /// Loads the table when it shows, so the picker only downloads the looks
 /// someone scrolls to.
 class _RemoteLookFiltered extends StatefulWidget {
-  const _RemoteLookFiltered({required this.tableHash, required this.child});
+  const _RemoteLookFiltered({
+    required this.lookId,
+    required this.tableHash,
+    required this.child,
+  });
 
+  final String? lookId;
   final String? tableHash;
   final Widget child;
 
@@ -2593,14 +2599,19 @@ class _RemoteLookFilteredState extends State<_RemoteLookFiltered> {
   @override
   void didUpdateWidget(_RemoteLookFiltered oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.tableHash != widget.tableHash) _keepTable();
+    if (oldWidget.tableHash != widget.tableHash ||
+        oldWidget.lookId != widget.lookId) {
+      _keepTable();
+    }
   }
 
   void _keepTable() {
     final tableHash = widget.tableHash;
     if (tableHash == null) return;
+    final cubit = context.read<EffectCatalogCubit>();
+    if (cubit.state.blockedLooks.contains(widget.lookId)) return;
     runDetached(
-      context.read<EffectCatalogCubit>().keepTable(tableHash),
+      cubit.keepTable(tableHash),
       'load the color table of a look tile',
       logName: 'VideoEditorEffectsBottomBar',
       category: LogCategory.video,
@@ -2610,7 +2621,10 @@ class _RemoteLookFilteredState extends State<_RemoteLookFiltered> {
   @override
   Widget build(BuildContext context) {
     final path = context.select(
-      (EffectCatalogCubit cubit) => cubit.state.tablePaths[widget.tableHash],
+      (EffectCatalogCubit cubit) =>
+          cubit.state.blockedLooks.contains(widget.lookId)
+          ? null
+          : cubit.state.tablePaths[widget.tableHash],
     );
     return path == null
         ? widget.child
@@ -2660,6 +2674,7 @@ class EffectStylePreview extends StatelessWidget {
       final type = EditorEffectType.custom(effect.id);
       if (type.isRemoteLook) {
         picture = _RemoteLookFiltered(
+          lookId: effect.id,
           tableHash: RemoteLook.ofEffect(effect)?.tableHash,
           child: picture,
         );

@@ -317,15 +317,17 @@ void main() {
         expect(scratch.existsSync(), isFalse);
       });
 
-      test('keeps the color tables drafts use, and does not count them as '
-          'cache', () async {
+      test('keeps the color tables and catalog drafts use, and does not count '
+          'them as cache', () async {
         final table = write('support/looks/${'a' * 64}.png', 'table');
+        final catalog = write('support/looks/catalog.json', 'catalog');
         final scratch = write('support/disposable-cache', 'scratch');
 
         expect(await CacheRecoveryService.cacheSizeBytes(), 'scratch'.length);
         expect(await CacheRecoveryService.clearAllCaches(), isTrue);
 
         expect(table.readAsStringSync(), 'table');
+        expect(catalog.readAsStringSync(), 'catalog');
         expect(scratch.existsSync(), isFalse);
       });
 

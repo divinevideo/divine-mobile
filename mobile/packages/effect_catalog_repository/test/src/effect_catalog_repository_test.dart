@@ -146,6 +146,122 @@ void main() {
         expect(await createRepository().storedCatalog(), isNull);
         expect(await cache.readEntry(EffectCatalogRepository.cacheKey), isNull);
       });
+
+      test('keeps the accepted catalog and revision floor when the cache is '
+          'cleared', () async {
+        publish(
+          signedCatalog(
+            revision: 3,
+            effects: [
+              effectJson(id: 'divine.remoteLook.withdrawn', state: 'blocked'),
+            ],
+          ),
+        );
+        await createRepository().watchCatalog().toList();
+
+        // Simulate "Clear cache" wiping cache_sync.db while keeping the looks
+        // folder intact.
+        cache = FakeCacheDao();
+        await CacheSync.init(dao: cache);
+
+        final repository = createRepository();
+        final stored = await repository.storedCatalog();
+        expect(stored?.revision, 3);
+        expect(stored?.blockedLooks, {'divine.remoteLook.withdrawn'});
+
+        publish(signedCatalog(revision: 2));
+        await expectLater(
+          repository.watchCatalog(),
+          emitsError(
+            isA<EffectCatalogRejectedException>().having(
+              (error) => error.reason,
+              'reason',
+              EffectCatalogRejection.olderRevision,
+            ),
+          ),
+        );
+      });
+
+      test('drops a durable catalog signed with a key the app no longer '
+          'trusts', () async {
+        publish(signedCatalog(revision: 3));
+        await createRepository().watchCatalog().toList();
+
+        cache = FakeCacheDao();
+        await CacheSync.init(dao: cache);
+
+        final untrustedRepo = createRepository(trustedKeys: {'3' * 64});
+        expect(await untrustedRepo.storedCatalog(), isNull);
+        expect(
+          File(p.join(tables.path, 'looks', 'catalog.json')).existsSync(),
+          isFalse,
+        );
+      });
+
+      test(
+        'prefers the higher revision between cache and durable file',
+        () async {
+          publish(
+            signedCatalog(
+              revision: 4,
+              effects: [
+                effectJson(id: 'divine.remoteLook.withdrawn', state: 'blocked'),
+              ],
+            ),
+          );
+          await createRepository().watchCatalog().toList();
+
+          // Stale cache entry (rev 3) beside newer durable catalog.json (rev 4).
+          await storeCatalog(signedCatalog(revision: 3));
+          final fromDurable = await createRepository().storedCatalog();
+          expect(fromDurable?.revision, 4);
+          expect(fromDurable?.blockedLooks, {'divine.remoteLook.withdrawn'});
+
+          // Newer cache entry (rev 5) beside older durable catalog.json (rev 4).
+          await storeCatalog(signedCatalog(revision: 5));
+          final fromCache = await createRepository().storedCatalog();
+          expect(fromCache?.revision, 5);
+        },
+      );
+
+      test(
+        'still emits an accepted catalog when writing catalog.json fails',
+        () async {
+          // Put a regular file where the looks folder would be created so writing
+          // catalog.json fails with a FileSystemException.
+          File(p.join(tables.path, 'looks')).writeAsStringSync('not a dir');
+          publish(
+            signedCatalog(
+              revision: 4,
+              effects: [
+                effectJson(id: 'divine.remoteLook.withdrawn', state: 'blocked'),
+              ],
+            ),
+          );
+
+          final repository = createRepository();
+          final catalogs = await repository.watchCatalog().toList();
+          expect(catalogs.map((c) => c.revision), [4]);
+          expect(catalogs.single.blockedLooks, {'divine.remoteLook.withdrawn'});
+        },
+      );
+
+      test('shares a catalog fetch that is already under way', () async {
+        final fetch = Completer<String>();
+        when(() => client.fetchCatalog()).thenAnswer((_) => fetch.future);
+        final repository = createRepository();
+
+        final results = Future.wait([
+          repository.watchCatalog().toList(),
+          repository.watchCatalog().toList(),
+        ]);
+        fetch.complete(signedCatalog(revision: 3));
+
+        final both = await results;
+        expect(both[0].map((c) => c.revision), [3]);
+        expect(both[1].map((c) => c.revision), [3]);
+        verify(() => client.fetchCatalog()).called(1);
+      });
     });
 
     group('keepTable', () {
