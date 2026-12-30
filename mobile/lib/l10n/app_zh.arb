@@ -7118,7 +7118,7 @@
   },
   "profileCouldNotOpenWebsite": "无法打开网站",
   "@profileCouldNotOpenWebsite": {
-    "description": "Snackbar message shown when url_launcher fails to open the profile website link."
+    "description": "Shown when a web link cannot be opened: as a snackbar for a profile website or verified account, and as a notice inside a sheet."
   },
   "videoMetadataEditCoverTitle": "编辑封面",
   "videoMetadataEditCoverCloseSemanticLabel": "放弃封面更改",

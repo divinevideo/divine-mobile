@@ -26,9 +26,11 @@ import 'package:openvine/widgets/profile_editor/username_status_indicator.dart';
 import 'package:profile_repository/profile_repository.dart'
     show PendingProfileSave;
 import 'package:riverpod/misc.dart' show Override;
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../helpers/finders.dart';
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/url_launcher_test_double.dart';
 
 class _MockProfileEditorBloc
     extends MockBloc<ProfileEditorEvent, ProfileEditorState>
@@ -451,6 +453,25 @@ void main() {
       await tester.pumpWidget(buildDialog('reservedname'));
 
       expect(find.widgetWithText(FilledButton, 'Send request'), findsOneWidget);
+    });
+
+    testWidgets('names the address when no app can open the email', (
+      tester,
+    ) async {
+      final originalPlatform = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = originalPlatform);
+      UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+        launchError: PlatformException(code: 'ACTIVITY_NOT_FOUND'),
+      );
+      await tester.pumpWidget(buildDialog('reservedname'));
+
+      await tester.enterText(find.byType(TextField), 'It is my stage name');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Send request'));
+      await tester.pumpAndSettle();
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.profileSetupCouldntOpenEmail), findsOneWidget);
     });
 
     testWidgets('has Check again button', (tester) async {

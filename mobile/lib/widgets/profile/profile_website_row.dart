@@ -7,13 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/divine_username_profile_lookup.dart';
 import 'package:openvine/utils/external_link_launcher.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:openvine/utils/launch_external_url.dart';
 
 /// Pluggable URL launcher for tests.
 typedef WebsiteUrlLauncher = Future<bool> Function(Uri uri);
-
-Future<bool> _defaultLauncher(Uri uri) =>
-    launchUrl(uri, mode: LaunchMode.externalApplication);
 
 /// A single-line tappable row showing the `website` field from a Kind-0 profile.
 ///
@@ -24,7 +21,7 @@ class ProfileWebsiteRow extends StatelessWidget {
   const ProfileWebsiteRow({
     required this.url,
     super.key,
-    this.launcher = _defaultLauncher,
+    this.launcher = launchExternalUrl,
     this.lookupNip05Pubkey,
   });
 

@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -692,6 +693,72 @@ void main() {
           expect(launcher.launched.single.url, 'https://divine.video/exit');
         },
       );
+
+      testWidgets('says so when no app can open an external link', (
+        tester,
+      ) async {
+        UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+          launchError: PlatformException(code: 'ACTIVITY_NOT_FOUND'),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => LinkifiedTextNavigation.handleUrlTap(
+                    'https://example.com',
+                    context: context,
+                  ),
+                  child: const Text('link'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('link'));
+        await tester.pump();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.relaySettingsFailedToOpenLink), findsOneWidget);
+      });
+
+      testWidgets('keeps the page when its sheet closes before a link fails', (
+        tester,
+      ) async {
+        UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+          launchResult: false,
+        );
+        late BuildContext sheetContext;
+        final router = await _pumpSheetHost(
+          tester,
+          sheet: (context) {
+            sheetContext = context;
+            return const Text('sheet');
+          },
+        );
+
+        Navigator.of(sheetContext).pop();
+        await tester.pump();
+        expect(sheetContext.mounted, isTrue);
+
+        await LinkifiedTextNavigation.handleUrlTap(
+          'https://example.com',
+          context: sheetContext,
+          dismissModalBeforeNavigation: true,
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text('open sheet'), findsOneWidget);
+        expect(find.text(l10n.relaySettingsFailedToOpenLink), findsOneWidget);
+        expect(
+          router.routerDelegate.currentConfiguration.matches,
+          hasLength(1),
+        );
+      });
 
       testWidgets(
         'dismisses modal before pushing a Divine link when requested',
