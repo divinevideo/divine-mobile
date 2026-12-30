@@ -1,4 +1,4 @@
-// ABOUTME: Explains an empty feed using only the reasons observed on this load.
+// ABOUTME: Explains why a feed is empty when all its videos were hidden.
 // ABOUTME: Opens the relevant settings without changing the viewer's choices.
 
 import 'package:divine_ui/divine_ui.dart';
@@ -8,7 +8,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:videos_repository/videos_repository.dart';
 
-/// Shown only after a successful read with known exclusions and no survivors.
+/// Explains why every video of an empty feed was hidden, with a link to each
+/// setting that can bring them back.
 class FilteredFeedNotice extends StatelessWidget {
   const FilteredFeedNotice({
     required this.reasons,

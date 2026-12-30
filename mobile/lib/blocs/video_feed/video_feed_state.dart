@@ -419,7 +419,7 @@ final class VideoFeedBlocState extends Equatable {
   /// Whether the first page left out videos the viewer has already seen.
   final bool seenVideosHidden;
 
-  /// Reasons the current load left no videos to display.
+  /// Why the videos of an empty feed are hidden. Empty while [videos] has any.
   final Set<FeedHiddenReason> hiddenReasons;
 
   /// Whether Following shows videos the viewer has already seen, as asked

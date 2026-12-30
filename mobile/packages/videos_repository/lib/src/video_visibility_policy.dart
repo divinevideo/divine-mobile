@@ -23,7 +23,8 @@ enum FeedHiddenReason {
   /// A block or mute the viewer can undo.
   blocked,
 
-  /// Media cannot be played.
+  /// Nothing the viewer can change: deleted, expired, unplayable, a reply only
+  /// its thread shows, or a block they cannot undo.
   unavailable,
 }
 

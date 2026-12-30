@@ -52,7 +52,7 @@ class VideoFeedState extends Equatable {
   /// Whether the current window includes videos from a recommendation page.
   final bool containsRecommendations;
 
-  /// Reasons the current load left no videos to display.
+  /// Why the videos of an empty feed are hidden. Empty while [videos] has any.
   final Set<FeedHiddenReason> hiddenReasons;
 
   /// Error message if any

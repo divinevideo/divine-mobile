@@ -117,7 +117,7 @@ final class FullscreenFeedState extends Equatable {
   /// Confirmed causes when every video in the latest batch was hidden.
   final Set<FeedHiddenReason> hiddenReasons;
 
-  /// Only a settings change can uncover a video in this static batch.
+  /// Whether a changed setting or a lifted block could bring a video back.
   bool get canRetryHiddenVideos =>
       hiddenReasons.any((reason) => reason != FeedHiddenReason.unavailable);
 
