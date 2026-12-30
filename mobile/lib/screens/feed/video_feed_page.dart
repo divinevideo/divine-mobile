@@ -42,7 +42,6 @@ import 'package:openvine/screens/feed/feed_tuning_snackbar.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_error_widget.dart';
-import 'package:openvine/services/creation_prompt_store.dart';
 import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
@@ -159,7 +158,8 @@ class VideoFeedPage extends ConsumerWidget {
               viewerPubkey.isNotEmpty)
             BlocProvider(
               create: (_) => CreationPromptCubit(
-                store: CreationPromptStore(sharedPreferences, viewerPubkey),
+                preferences: sharedPreferences,
+                owner: viewerPubkey,
                 progress: ref
                     .read(classicsWarmupWriterProvider(viewerPubkey))
                     .progress,

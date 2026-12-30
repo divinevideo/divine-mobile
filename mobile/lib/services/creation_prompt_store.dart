@@ -5,9 +5,6 @@ import 'package:clock/clock.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Staff builds only. Independent from challenge discovery and enrollment.
-const creationPromptEnabled = bool.fromEnvironment('DIVINE_CREATION_PROMPT');
-
 typedef DraftReminder = ({String id, DateTime at});
 
 class CreationPromptStore {

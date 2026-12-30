@@ -6,16 +6,22 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/services/creation_prompt_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
+
+/// Staff builds only. Independent from challenge discovery and enrollment.
+const creationPromptEnabled = bool.fromEnvironment('DIVINE_CREATION_PROMPT');
 
 enum CreationOffer { none, prompt, draft }
 
 class CreationPromptCubit extends Cubit<CreationOffer> {
   CreationPromptCubit({
-    required this.store,
+    required SharedPreferences preferences,
+    required String owner,
     required Stream<void> progress,
     required this.watchDraft,
-  }) : super(CreationOffer.none) {
+  }) : store = CreationPromptStore(preferences, owner),
+       super(CreationOffer.none) {
     _progress = progress.listen((_) => _checkPrompt());
     _checkPrompt();
     refreshReminder();

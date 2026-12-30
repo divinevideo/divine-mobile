@@ -10,8 +10,10 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
+import 'package:openvine/services/creation_prompt_store.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockDraftStorageService extends Mock implements DraftStorageService {}
 
@@ -85,6 +87,71 @@ void main() {
       final bloc = createBloc();
       expect(bloc.state, const DraftsLibraryInitial());
       await bloc.close();
+    });
+
+    group('updateReminder', () {
+      final owner = 'a' * 64;
+      late SharedPreferences prefs;
+      late DraftsLibraryBloc bloc;
+      late CreationPromptStore store;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        prefs = await SharedPreferences.getInstance();
+        store = CreationPromptStore(prefs, owner);
+        await store.schedule('existing');
+        when(() => mockDraftStorageService.ownerPubkey).thenReturn(owner);
+        bloc = createBloc();
+        addTearDown(bloc.close);
+      });
+
+      Future<bool> update({
+        required String? Function() currentViewer,
+        bool cancel = false,
+      }) => bloc.updateReminder(
+        preferences: prefs,
+        owner: owner,
+        id: 'selected',
+        cancel: cancel,
+        currentViewer: currentViewer,
+      );
+
+      test(
+        'legacy or stale draft leaves the earlier reminder intact',
+        () async {
+          when(() => mockDraftStorageService.watchEditableDraft('selected'))
+              .thenAnswer((_) => Stream.value(false));
+          final before = store.reminder;
+          expect(await update(currentViewer: () => owner), isFalse);
+          expect(store.reminder, before);
+        },
+      );
+
+      test('account switch while validating prevents replacement', () async {
+        var viewer = owner;
+        when(() => mockDraftStorageService.watchEditableDraft('selected'))
+            .thenAnswer((_) async* {
+              viewer = 'b' * 64;
+              yield true;
+            });
+        expect(await update(currentViewer: () => viewer), isFalse);
+        expect(store.reminder?.id, 'existing');
+      });
+
+      test(
+        'an owned editable draft can replace and cancel the reminder',
+        () async {
+          when(() => mockDraftStorageService.watchEditableDraft('selected'))
+              .thenAnswer((_) => Stream.value(true));
+          expect(await update(currentViewer: () => owner), isTrue);
+          expect(store.reminder?.id, 'selected');
+          expect(
+            await update(currentViewer: () => owner, cancel: true),
+            isTrue,
+          );
+          expect(store.reminder, isNull);
+        },
+      );
     });
 
     group('DraftsLibraryLoadRequested', () {

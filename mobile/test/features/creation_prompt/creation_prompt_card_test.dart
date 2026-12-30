@@ -16,7 +16,6 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/classics_warmup.dart';
-import 'package:openvine/services/creation_prompt_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/go_router.dart';
@@ -51,7 +50,8 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
     cubit = CreationPromptCubit(
-      store: CreationPromptStore(prefs, owner),
+      preferences: prefs,
+      owner: owner,
       progress: const Stream<void>.empty(),
       watchDraft: (_) => const Stream<bool>.empty(),
     );
@@ -91,45 +91,49 @@ void main() {
     ),
   );
 
-  testWidgets('absent experiment scope keeps the feed clear', (tester) async {
-    await tester.pumpWidget(subject(enabled: false));
-    expect(find.text('Try it'), findsNothing);
-    verifyZeroInteractions(consent);
+  group('renders', () {
+    testWidgets('absent experiment scope keeps the feed clear', (tester) async {
+      await tester.pumpWidget(subject(enabled: false));
+      expect(find.text('Try it'), findsNothing);
+      verifyZeroInteractions(consent);
+    });
   });
 
-  testWidgets('Skip persists without opening a route', (tester) async {
-    await tester.pumpWidget(subject());
-    await tester.tap(find.text('Skip'));
-    await tester.pump();
-    expect(cubit.store.dismissed, isTrue);
-    expect(find.text('Try it'), findsNothing);
-    verifyZeroInteractions(router);
-    verifyNever(() => camera.add(const CameraPermissionRequest()));
-  });
+  group('interactions', () {
+    testWidgets('Skip persists without opening a route', (tester) async {
+      await tester.pumpWidget(subject());
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+      expect(cubit.store.dismissed, isTrue);
+      expect(find.text('Try it'), findsNothing);
+      verifyZeroInteractions(router);
+      verifyNever(() => camera.add(const CameraPermissionRequest()));
+    });
 
-  testWidgets('denying the camera never opens a recorder or publishes', (
-    tester,
-  ) async {
-    await tester.pumpWidget(subject());
-    await tester.tap(find.text('Try it'));
-    await tester.pump();
-    verify(() => camera.add(const CameraPermissionRequest())).called(1);
-    permissions.add(const CameraPermissionLoaded(.canRequest));
-    await tester.pumpAndSettle();
-    verifyZeroInteractions(router);
-    expect(cubit.state, CreationOffer.none);
-  });
+    testWidgets('denying the camera never opens a recorder or publishes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(subject());
+      await tester.tap(find.text('Try it'));
+      await tester.pump();
+      verify(() => camera.add(const CameraPermissionRequest())).called(1);
+      permissions.add(const CameraPermissionLoaded(.canRequest));
+      await tester.pumpAndSettle();
+      verifyZeroInteractions(router);
+      expect(cubit.state, CreationOffer.none);
+    });
 
-  testWidgets('revoked reuse leaves the original recording option', (
-    tester,
-  ) async {
-    when(() => consent.consentForVideo(video))
-        .thenAnswer((_) async => RemixConsent.blocked);
-    await tester.pumpWidget(subject());
-    await tester.tap(find.text('Remix'));
-    await tester.pumpAndSettle();
-    expect(find.text('Remix'), findsNothing);
-    expect(find.text('Try it'), findsOneWidget);
-    verifyZeroInteractions(router);
+    testWidgets('revoked reuse leaves the original recording option', (
+      tester,
+    ) async {
+      when(() => consent.consentForVideo(video))
+          .thenAnswer((_) async => RemixConsent.blocked);
+      await tester.pumpWidget(subject());
+      await tester.tap(find.text('Remix'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remix'), findsNothing);
+      expect(find.text('Try it'), findsOneWidget);
+      verifyZeroInteractions(router);
+    });
   });
 }

@@ -13,6 +13,7 @@ import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
+import 'package:openvine/features/creation_prompt/creation_prompt_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -20,7 +21,6 @@ import 'package:openvine/providers/curated_list_editor_session_provider.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
-import 'package:openvine/services/creation_prompt_store.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/draft_copy_naming.dart';
 import 'package:openvine/widgets/library/add_drafts_to_series.dart';
@@ -229,10 +229,14 @@ class _DraftsList extends ConsumerWidget {
         creationPromptEnabled && standalone && draft.canResumeFromReminder
         ? ref.read(authServiceProvider).currentPublicKeyHex
         : null;
-    final reminders = viewer == null || viewer.isEmpty
-        ? null
-        : CreationPromptStore(ref.read(sharedPreferencesProvider), viewer);
-    final scheduled = reminders?.reminder?.id == draft.id;
+    final canRemind = viewer != null && viewer.isNotEmpty;
+    final scheduled =
+        canRemind &&
+        context.read<DraftsLibraryBloc>().hasReminder(
+          ref.read(sharedPreferencesProvider),
+          viewer,
+          draft.id,
+        );
     _DraftOption? chosen;
     await VineBottomSheetActionMenu.show(
       context: context,
@@ -262,7 +266,7 @@ class _DraftsList extends ConsumerWidget {
             label: context.l10n.libraryDraftActionEdit,
             onTap: () => chosen = .edit,
           ),
-        if (reminders != null)
+        if (canRemind)
           VineBottomSheetActionData(
             iconPath: DivineIconName.bellSimple.assetPath,
             label: scheduled
@@ -305,15 +309,21 @@ class _DraftsList extends ConsumerWidget {
       case .edit:
         await _openDraft(context, ref, draft);
       case .reminder:
-        if (reminders == null ||
+        if (!canRemind ||
             ref.read(authServiceProvider).currentPublicKeyHex != viewer) {
           return;
         }
         var saved = false;
         try {
-          saved = scheduled
-              ? await reminders.cancel(draft.id)
-              : await reminders.schedule(draft.id);
+          saved = await context.read<DraftsLibraryBloc>().updateReminder(
+            preferences: ref.read(sharedPreferencesProvider),
+            owner: viewer,
+            id: draft.id,
+            cancel: scheduled,
+            currentViewer: () => context.mounted
+                ? ref.read(authServiceProvider).currentPublicKeyHex
+                : null,
+          );
         } on Exception {
           // The confirmation below reports a failed local write.
           saved = false;

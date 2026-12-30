@@ -31,7 +31,8 @@ void main() {
 
   CreationPromptCubit start() {
     final cubit = CreationPromptCubit(
-      store: store,
+      preferences: preferences,
+      owner: owner,
       progress: warmup.progress,
       watchDraft: (id) {
         expect(id, 'draft-1');
@@ -42,62 +43,72 @@ void main() {
     return cubit;
   }
 
-  test('only three distinct qualified views trigger the offer once', () async {
-    await ClassicsWarmup.enroll(preferences, owner);
-    final cubit = start();
-    await warmup.recordView('a');
-    await warmup.recordView('a');
-    await warmup.recordView('b');
-    expect(cubit.state, CreationOffer.none);
-    final shown = cubit.stream.first;
-    await warmup.recordView('c');
-    expect(await shown, CreationOffer.prompt);
-    await cubit.dismiss();
-    expect(cubit.state, CreationOffer.none);
-    expect(start().state, CreationOffer.none);
-    expect(CreationPromptStore(preferences, other).dismissed, isFalse);
-  });
+  group('warmup progress', () {
+    test(
+      'only three distinct qualified views trigger the offer once',
+      () async {
+        await ClassicsWarmup.enroll(preferences, owner);
+        final cubit = start();
+        await warmup.recordView('a');
+        await warmup.recordView('a');
+        await warmup.recordView('b');
+        expect(cubit.state, CreationOffer.none);
+        final shown = cubit.stream.first;
+        await warmup.recordView('c');
+        expect(await shown, CreationOffer.prompt);
+        await cubit.dismiss();
+        expect(cubit.state, CreationOffer.none);
+        expect(start().state, CreationOffer.none);
+        expect(CreationPromptStore(preferences, other).dismissed, isFalse);
+      },
+    );
 
-  test('existing accounts outside the warmup do not see an offer', () async {
-    final cubit = start();
-    for (final id in ['a', 'b', 'c']) {
-      await warmup.recordView(id);
-    }
-    expect(cubit.state, CreationOffer.none);
-  });
-
-  test('a requested reminder is local, owner-bound and cancellable', () async {
-    final now = DateTime(2026, 12, 31, 23, 58);
-    await withClock(Clock.fixed(now), () async {
-      await store.schedule('draft-1');
-      expect(store.reminder?.at, DateTime(2027));
-      expect(CreationPromptStore(preferences, other).reminder, isNull);
+    test('existing accounts outside the warmup do not see an offer', () async {
       final cubit = start();
-      draft.add(true);
+      for (final id in ['a', 'b', 'c']) {
+        await warmup.recordView(id);
+      }
       expect(cubit.state, CreationOffer.none);
-      await store.cancel('draft-1');
-      cubit.refreshReminder();
-      expect(store.reminder, isNull);
-      expect(draft.hasListener, isFalse);
     });
   });
 
-  test(
-    'due reminders require a live editable draft and stop on removal',
-    () async {
-      await withClock(
-        Clock.fixed(DateTime(2026)),
-        () => store.schedule('draft-1'),
-      );
-      withClock(Clock.fixed(DateTime(2026, 1, 2)), () {
-        final cubit = start();
-        expect(cubit.state, CreationOffer.none);
-        draft.add(true);
-        expect(cubit.state, CreationOffer.draft);
-        draft.add(false);
-        expect(cubit.state, CreationOffer.none);
-        expect(store.reminder, isNull);
-      });
-    },
-  );
+  group('refreshReminder', () {
+    test(
+      'a requested reminder is local, owner-bound and cancellable',
+      () async {
+        final now = DateTime(2026, 12, 31, 23, 58);
+        await withClock(Clock.fixed(now), () async {
+          await store.schedule('draft-1');
+          expect(store.reminder?.at, DateTime(2027));
+          expect(CreationPromptStore(preferences, other).reminder, isNull);
+          final cubit = start();
+          draft.add(true);
+          expect(cubit.state, CreationOffer.none);
+          await store.cancel('draft-1');
+          cubit.refreshReminder();
+          expect(store.reminder, isNull);
+          expect(draft.hasListener, isFalse);
+        });
+      },
+    );
+
+    test(
+      'due reminders require a live editable draft and stop on removal',
+      () async {
+        await withClock(
+          Clock.fixed(DateTime(2026)),
+          () => store.schedule('draft-1'),
+        );
+        withClock(Clock.fixed(DateTime(2026, 1, 2)), () {
+          final cubit = start();
+          expect(cubit.state, CreationOffer.none);
+          draft.add(true);
+          expect(cubit.state, CreationOffer.draft);
+          draft.add(false);
+          expect(cubit.state, CreationOffer.none);
+          expect(store.reminder, isNull);
+        });
+      },
+    );
+  });
 }
