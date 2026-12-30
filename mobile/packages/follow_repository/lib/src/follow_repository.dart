@@ -3466,10 +3466,15 @@ class FollowRepository {
     final wasFollowingLocally = _followingPubkeys.contains(pubkey);
     final unfollowAlreadyInFlight =
         _pendingFollowEdits[pubkey]?.isFollow == false;
+    // The cache-free own-list refresh can confirm membership before the
+    // subscription delivers a contact list. Prefer that current snapshot.
+    final confirmedFollows =
+        confirmedFollowingSnapshot?.pubkeys.contains(pubkey) ??
+        _confirmedContactList?.pubkeys.contains(pubkey) ??
+        false;
     final relayStillFollows =
         !unfollowAlreadyInFlight &&
-        ((_confirmedContactList?.pubkeys.contains(pubkey) ?? false) ||
-            _withheldUnfollows.contains(pubkey));
+        (confirmedFollows || _withheldUnfollows.contains(pubkey));
     if (!wasFollowingLocally && !relayStillFollows) {
       Log.debug(
         'Not following user: ${pubkeyForLogs(pubkey)}',

@@ -971,6 +971,44 @@ void main() {
     }
 
     test(
+      'a confirmed own-list refresh allows retry even before the queue loads',
+      () async {
+        final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice],
+            createdAt: remote.createdAt,
+            eventId: remote.id,
+          ).encode(),
+        });
+        stubOwnFollowingRead(
+          () => QueryResult(
+            events: [remote],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+          ),
+        );
+        final repository = buildRepository(
+          hasPendingOfflineFollowActions: () => null,
+        );
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        await repository.watchMyFollowingCached().drain<void>();
+        expect(repository.followingPubkeys, [alice]);
+        expect(repository.confirmedFollowingSnapshot?.pubkeys, [alice, bob]);
+
+        final published = contactList(createdAt: 2000, follows: [alice]);
+        when(
+          () => mockNostrClient.sendContactList(any(), any()),
+        ).thenAnswer((_) async => published);
+        await repository.unfollow(bob);
+
+        expect(repository.confirmedFollowingSnapshot?.eventId, published.id);
+        expect(repository.confirmedFollowingSnapshot?.pubkeys, [alice]);
+      },
+    );
+
+    test(
       'a withheld unfollow persists across restart and auto-publishes once '
       'relays answer',
       () async {
