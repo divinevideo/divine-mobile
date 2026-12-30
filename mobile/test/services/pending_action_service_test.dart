@@ -55,6 +55,21 @@ class _CountingPendingActionsDao extends PendingActionsDao {
   }
 }
 
+class _FailingStartPendingActionsDao extends PendingActionsDao {
+  _FailingStartPendingActionsDao(super.attachedDatabase);
+
+  var _shouldThrow = true;
+
+  @override
+  Future<int> resetSyncingToPending(String userPubkey) {
+    if (_shouldThrow) {
+      _shouldThrow = false;
+      throw StateError('database unavailable');
+    }
+    return super.resetSyncingToPending(userPubkey);
+  }
+}
+
 class _TerminalActionException implements TerminalSocialActionException {
   const _TerminalActionException();
 }
@@ -143,9 +158,143 @@ void main() {
 
         newService.dispose();
       });
+
+      test('runs once for calls that overlap', () async {
+        final countingDao = _CountingPendingActionsDao(database);
+        final other = PendingActionService(
+          connectionStatusService: mockConnectionService,
+          pendingActionsDao: countingDao,
+          userPubkey: testUserPubkey,
+        );
+        addTearDown(other.dispose);
+
+        await Future.wait([other.initialize(), other.initialize()]);
+
+        expect(other.isInitialized, isTrue);
+        expect(countingDao.getPendingActionsCalls, equals(1));
+      });
+
+      test('runs again after it failed', () async {
+        final other = PendingActionService(
+          connectionStatusService: mockConnectionService,
+          pendingActionsDao: _FailingStartPendingActionsDao(database),
+          userPubkey: testUserPubkey,
+        );
+        addTearDown(other.dispose);
+
+        await expectLater(other.initialize(), throwsStateError);
+        await other.initialize();
+
+        expect(other.isInitialized, isTrue);
+      });
+
+      test('leaves nothing listening when it is disposed meanwhile', () async {
+        final edges = StreamController<bool>.broadcast();
+        addTearDown(edges.close);
+        when(
+          () => mockConnectionService.statusStream,
+        ).thenAnswer((_) => edges.stream);
+        final other = PendingActionService(
+          connectionStatusService: mockConnectionService,
+          pendingActionsDao: dao,
+          userPubkey: testUserPubkey,
+        );
+
+        final starting = other.initialize();
+        other.dispose();
+        await starting;
+
+        expect(edges.hasListener, isFalse);
+      });
+
+      test('is awaited by a queued action, so that one the closed app was '
+          'replaying counts as waiting', () async {
+        await dao.upsertAction(
+          PendingAction(
+            id: 'interrupted',
+            type: PendingActionType.repost,
+            targetId: 'video',
+            status: PendingActionStatus.syncing,
+            userPubkey: testUserPubkey,
+            createdAt: DateTime(2026, 12, 29),
+          ),
+        );
+        final other = PendingActionService(
+          connectionStatusService: mockConnectionService,
+          pendingActionsDao: dao,
+          userPubkey: testUserPubkey,
+        );
+        addTearDown(other.dispose);
+
+        await other.queueAction(
+          type: PendingActionType.repost,
+          targetId: 'video',
+        );
+
+        expect(
+          other.pendingActions.map((action) => action.id),
+          equals(['interrupted']),
+        );
+      });
+    });
+
+    group('dispose', () {
+      test('leaves the actions alone that another service is replaying when '
+          'one is queued later', () async {
+        await dao.upsertAction(
+          PendingAction(
+            id: 'replayed',
+            type: PendingActionType.like,
+            targetId: 'event123',
+            status: PendingActionStatus.syncing,
+            userPubkey: testUserPubkey,
+            createdAt: DateTime(2026, 12, 29),
+          ),
+        );
+        final disposed = PendingActionService(
+          connectionStatusService: mockConnectionService,
+          pendingActionsDao: dao,
+          userPubkey: testUserPubkey,
+        )..dispose();
+
+        await disposed.queueAction(
+          type: PendingActionType.like,
+          targetId: 'event456',
+        );
+
+        expect(
+          {
+            for (final action in await dao.getAllActions(testUserPubkey))
+              action.targetId: action.status,
+          },
+          equals({
+            'event123': PendingActionStatus.syncing,
+            'event456': PendingActionStatus.pending,
+          }),
+        );
+      });
     });
 
     group('queueAction', () {
+      var stored = 0;
+
+      // Each row counts as tapped a second after the one before.
+      Future<void> store(
+        String id,
+        PendingActionType type,
+        PendingActionStatus status, {
+        String targetId = 'video',
+      }) => dao.upsertAction(
+        PendingAction(
+          id: id,
+          type: type,
+          targetId: targetId,
+          status: status,
+          userPubkey: testUserPubkey,
+          createdAt: DateTime(2026, 12, 29, 0, 0, stored++),
+        ),
+      );
+
       test('queues a like action', () async {
         await service.queueAction(
           type: PendingActionType.like,
@@ -197,6 +346,40 @@ void main() {
         expect(service.pendingActions.length, equals(0));
       });
 
+      test('cancels a waiting like although an earlier one was '
+          'sent', () async {
+        await store('sent', .like, .completed);
+        await store('undone', .unlike, .completed);
+        await store('again', .like, .pending);
+
+        await service.queueAction(
+          type: PendingActionType.unlike,
+          targetId: 'video',
+        );
+
+        expect(service.pendingActions, isEmpty);
+      });
+
+      test('queues an unlike beside a like that is being sent', () async {
+        await store('sending', .like, .syncing);
+
+        await service.queueAction(
+          type: PendingActionType.unlike,
+          targetId: 'video',
+        );
+
+        expect(
+          {
+            for (final action in await dao.getAllActions(testUserPubkey))
+              action.type: action.status,
+          },
+          equals({
+            PendingActionType.like: PendingActionStatus.syncing,
+            PendingActionType.unlike: PendingActionStatus.pending,
+          }),
+        );
+      });
+
       test('cancels follow/unfollow on same target', () async {
         // Queue a follow
         await service.queueAction(
@@ -211,6 +394,103 @@ void main() {
           targetId: 'pubkey123',
         );
         expect(service.pendingActions.length, equals(0));
+      });
+
+      group('for reposts (#10810)', () {
+        Future<void> queue(PendingActionType type) =>
+            service.queueAction(type: type, targetId: 'video');
+
+        Future<List<PendingActionType>> waiting() async => [
+          for (final action in await dao.getPendingActions(testUserPubkey))
+            action.type,
+        ];
+
+        test('keeps a waiting take-back when the video is reposted '
+            'again', () async {
+          await queue(PendingActionType.unrepost);
+          await queue(PendingActionType.repost);
+
+          expect(
+            await waiting(),
+            equals([PendingActionType.unrepost, PendingActionType.repost]),
+          );
+        });
+
+        test('queues a waiting repost only once', () async {
+          await queue(PendingActionType.repost);
+          await queue(PendingActionType.repost);
+
+          expect(await waiting(), equals([PendingActionType.repost]));
+        });
+
+        test('replaces what waits with a take-back', () async {
+          await queue(PendingActionType.unrepost);
+          final earlier = service.pendingActions.single.id;
+          await queue(PendingActionType.repost);
+
+          await queue(PendingActionType.unrepost);
+
+          expect(await waiting(), equals([PendingActionType.unrepost]));
+          expect(service.pendingActions.single.id, isNot(earlier));
+        });
+
+        test('drops a repost that was taken back while the closed app was '
+            'replaying it', () async {
+          await store('given-up', .repost, .failed);
+          await store('taken-back', .repost, .syncing);
+          await store('take-back', .unrepost, .pending);
+          await store('again', .repost, .pending);
+          await store('other', .repost, .pending, targetId: 'other-video');
+          await store('last', .unrepost, .pending, targetId: 'third-video');
+          final other = PendingActionService(
+            connectionStatusService: mockConnectionService,
+            pendingActionsDao: dao,
+            userPubkey: testUserPubkey,
+          );
+          addTearDown(other.dispose);
+
+          await other.initialize();
+
+          expect(
+            [
+              for (final action in await dao.getAllActions(testUserPubkey))
+                action.id,
+            ],
+            equals(['given-up', 'take-back', 'again', 'other', 'last']),
+          );
+        });
+
+        test('drops every waiting repost on a take-back', () async {
+          await store('one', .repost, .pending);
+          await store('two', .repost, .pending);
+
+          await queue(PendingActionType.unrepost);
+
+          expect(await waiting(), equals([PendingActionType.unrepost]));
+        });
+
+        test('queues the take-back of a repost that is being '
+            'replayed', () async {
+          await store('replayed', .repost, .syncing);
+          await store('waiting', .repost, .pending);
+
+          await queue(PendingActionType.unrepost);
+
+          expect(await waiting(), equals([PendingActionType.unrepost]));
+          expect(
+            (await dao.getAction('replayed'))?.status,
+            equals(PendingActionStatus.syncing),
+          );
+        });
+
+        test('queues a repost although another one is being '
+            'replayed', () async {
+          await store('replayed', .repost, .syncing);
+
+          await queue(PendingActionType.repost);
+
+          expect(await waiting(), equals([PendingActionType.repost]));
+        });
       });
 
       test('allows multiple actions on different targets', () async {
@@ -553,6 +833,45 @@ void main() {
           );
         },
       );
+
+      test('skips an action that was cancelled while an earlier one was '
+          'syncing', () async {
+        when(() => mockConnectionService.isOnline).thenReturn(true);
+        for (final (second, type, targetId) in [
+          (1, PendingActionType.like, 'first'),
+          (2, PendingActionType.unlike, 'second'),
+        ]) {
+          await dao.upsertAction(
+            PendingAction(
+              id: targetId,
+              type: type,
+              targetId: targetId,
+              status: PendingActionStatus.pending,
+              userPubkey: testUserPubkey,
+              createdAt: DateTime(2026, 11, 13, 0, 0, second),
+            ),
+          );
+        }
+        final executed = <PendingActionType>[];
+        service
+          ..registerExecutor(PendingActionType.like, (action) async {
+            executed.add(action.type);
+            // The user likes the video again, which cancels the unlike.
+            await service.queueAction(
+              type: PendingActionType.like,
+              targetId: 'second',
+            );
+          })
+          ..registerExecutor(
+            PendingActionType.unlike,
+            (action) async => executed.add(action.type),
+          );
+
+        await service.syncPendingActions();
+
+        expect(executed, equals([PendingActionType.like]));
+        expect(service.pendingActions, isEmpty);
+      });
 
       test('releases the sync guard when the DAO throws', () async {
         // _syncAction catches executor failures, so they cannot escape the

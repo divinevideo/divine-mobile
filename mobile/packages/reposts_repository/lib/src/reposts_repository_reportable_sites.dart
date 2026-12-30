@@ -52,12 +52,41 @@ abstract class RepostsRepositoryReportableSites {
   /// `syncUserReposts`: persisting the freshly-synced relay records threw.
   static const String syncUserRepostsSaveBatch = 'syncUserReposts.saveBatch';
 
-  /// `initialize`: the startup read of persisted records threw, so the
-  /// session continues on an in-memory-only cache.
-  static const String initializeLoadRecords = 'initialize.loadRecords';
-
   /// `_processIncomingRepost`: persisting a repost that arrived on the live
   /// cross-device subscription threw.
   static const String processIncomingRepostSaveRecord =
       'processIncomingRepost.saveRecord';
+
+  /// `repostVideo` — persisting a repost found on the relays; the sync at the
+  /// next start replaces the stale row.
+  static const String repostVideoSaveAdopted = 'repostVideo.saveAdopted';
+
+  /// `executeRepostAction` — persisting a repost found on the relays; the
+  /// sync at the next start replaces the stale row.
+  static const String executeRepostActionSaveAdopted =
+      'executeRepostAction.saveAdopted';
+
+  /// `executeRepostAction` — persisting the published queued repost; the
+  /// sync at the next start replaces the stale placeholder row.
+  static const String executeRepostActionSaveConfirmed =
+      'executeRepostAction.saveConfirmed';
+
+  /// `executeUnrepostAction` — dropping the row of a deleted repost; the sync
+  /// at the next start drops it.
+  static const String executeUnrepostActionDeleteRecord =
+      'executeUnrepostAction.deleteRecord';
+
+  /// Deleting a repost taken back while it was published — dropping its row;
+  /// the sync at the next start drops it.
+  static const String retractTakenBackDeleteRecord =
+      'retractTakenBack.deleteRecord';
+
+  /// `syncUserReposts` — dropping the row of a repost taken back elsewhere;
+  /// the sync at the next start drops it.
+  static const String syncUserRepostsDeleteRecord =
+      'syncUserReposts.deleteRecord';
+
+  /// Reading which reposts the offline queue still has to delete; only the
+  /// ones this session knows of are left out then.
+  static const String takenBackReadQueue = 'takenBack.readQueue';
 }
