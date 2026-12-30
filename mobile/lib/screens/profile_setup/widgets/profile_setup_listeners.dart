@@ -112,6 +112,10 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
       a?.createdAt.microsecondsSinceEpoch ==
           b?.createdAt.microsecondsSinceEpoch;
 
+  /// Whether [state] carries the newest Kind 0, read from every relay.
+  static bool _isSettled(MyProfileState state) =>
+      state is MyProfileLoaded && state.isFresh;
+
   /// Fills the form from the first snapshot that carries a profile, then keeps
   /// untouched fields in step as fresher data lands.
   ///
@@ -236,7 +240,7 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     // proof enough while a silent relay keeps the read from settling. When it
     // carries no NIP-05, the one an older copy seeded was removed since, so
     // Save must not publish it back.
-    final settled = state is MyProfileLoaded && state.isFresh;
+    final settled = _isSettled(state);
     final newerThanSeed =
         nip05SeedCreatedAt != null &&
         profile.hasAuthoritativeTimestamp &&
@@ -245,12 +249,34 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
         extractedUsername == null &&
         externalNip05 == null &&
         usernameUntouched) {
-      _seededUsername = null;
-      _seededExternalNip05 = null;
-      _nip05SeedCreatedAt = null;
-      widget.nip05Controller.clear();
-      editorBloc.add(const InitialNip05Cleared());
+      _clearSeededNip05();
     }
+  }
+
+  /// Clears the NIP-05 an older copy seeded once the version already on screen
+  /// settles without one.
+  ///
+  /// Only that, because the form already shows this version, and every event
+  /// sent to the editor drops a save that waits for confirmation.
+  void _clearRemovedNip05(MyProfileState state) {
+    final hasSeededNip05 =
+        _seededUsername != null || _seededExternalNip05 != null;
+    if (state
+        case MyProfileLoaded(
+          extractedUsername: null,
+          externalNip05: null,
+        )
+        when hasSeededNip05 && _usernameFieldIsUntouched) {
+      _clearSeededNip05();
+    }
+  }
+
+  void _clearSeededNip05() {
+    _seededUsername = null;
+    _seededExternalNip05 = null;
+    _nip05SeedCreatedAt = null;
+    widget.nip05Controller.clear();
+    context.read<ProfileEditorBloc>().add(const InitialNip05Cleared());
   }
 
   bool get _usernameFieldIsUntouched {
@@ -307,6 +333,14 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
           listenWhen: (prev, curr) =>
               !_isSameVersion(_profileOf(prev), _profileOf(curr)),
           listener: (context, myProfileState) => _seedFrom(myProfileState),
+        ),
+        BlocListener<MyProfileBloc, MyProfileState>(
+          // The early answer turned out to be the newest.
+          listenWhen: (prev, curr) =>
+              _isSameVersion(_profileOf(prev), _profileOf(curr)) &&
+              _isSettled(curr) &&
+              !_isSettled(prev),
+          listener: (context, state) => _clearRemovedNip05(state),
         ),
         BlocListener<ProfileEditorBloc, ProfileEditorState>(
           listenWhen: (prev, curr) => prev.status != curr.status,

@@ -85,7 +85,7 @@ void main() {
       ).thenAnswer((_) async => profile);
       when(
         () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
-      ).thenAnswer((_) async => (profile: profile, conclusive: true));
+      ).thenAnswer((_) => Stream.value((profile: profile, conclusive: true)));
 
       return MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
@@ -237,7 +237,7 @@ void main() {
         ).thenAnswer((_) async => profile);
         when(
           () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
-        ).thenAnswer((_) async => (profile: profile, conclusive: true));
+        ).thenAnswer((_) => Stream.value((profile: profile, conclusive: true)));
         when(
           () => mockProfileRepository.enqueuePendingSave(
             any(),
@@ -325,59 +325,124 @@ void main() {
       },
     );
 
-    testWidgets(
-      'seeds and offers Save only once the profile read has settled',
-      (tester) async {
-        final pendingRead = Completer<FreshProfileRead>();
-        when(
-          () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
-        ).thenAnswer((_) async => createProfile());
+    group('while a relay is silent', () {
+      late StreamController<FreshProfileRead> reads;
+
+      setUp(() {
+        reads = StreamController<FreshProfileRead>();
+        addTearDown(reads.close);
+      });
+
+      Future<void> pumpLoading(WidgetTester tester) async {
+        final subject = buildSubject(profile: createProfile());
         when(
           () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
-        ).thenAnswer((_) => pendingRead.future);
-
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            theme: VineTheme.theme,
-            home: MultiBlocProvider(
-              providers: [
-                BlocProvider(
-                  create: (_) => ProfileEditorBloc(
-                    profileRepository: mockProfileRepository,
-                    blossomUploadService: mockBlossomUploadService,
-                    hasExistingProfile: true,
-                    currentUserPubkey: testPubkey,
-                  ),
-                ),
-                BlocProvider(
-                  create: (_) => MyProfileBloc(
-                    profileRepository: mockProfileRepository,
-                    pubkey: testPubkey,
-                  )..add(const MyProfileLoadRequested()),
-                ),
-              ],
-              child: const Nip05SettingsView(),
-            ),
-          ),
-        );
+        ).thenAnswer((_) => reads.stream);
+        await tester.pumpWidget(subject);
         await tester.pump();
+      }
 
-        // The cached copy has no NIP-05; offering Save from it would seed the
-        // field from a profile that may already have been replaced.
-        expect(find.text(l10n.nostrSettingsNip05SaveAction), findsNothing);
-
-        pendingRead.complete((
-          profile: createProfile(nip05: 'alice@example.com'),
-          conclusive: true,
+      Future<void> answer(
+        WidgetTester tester, {
+        required bool conclusive,
+        String? nip05,
+      }) async {
+        reads.add((
+          profile: createProfile(nip05: nip05),
+          conclusive: conclusive,
         ));
         await tester.pumpAndSettle();
+      }
+
+      ProfileEditorState editorState(WidgetTester tester) => tester
+          .element(find.byType(Nip05SettingsView))
+          .read<ProfileEditorBloc>()
+          .state;
+
+      testWidgets('opens the form on the early answer, not on the copy on this '
+          'device', (tester) async {
+        await pumpLoading(tester);
+
+        // The copy on this device has no NIP-05; offering Save from it would
+        // fill the field from a profile that may already have been replaced.
+        expect(find.text(l10n.nostrSettingsNip05SaveAction), findsNothing);
+
+        await answer(tester, conclusive: false, nip05: 'alice@example.com');
 
         expect(find.text(l10n.nostrSettingsNip05SaveAction), findsOneWidget);
         expect(find.text('alice@example.com'), findsOneWidget);
-      },
-    );
+      });
+
+      testWidgets('replaces an own address nobody edited with the username in '
+          'the final answer', (tester) async {
+        await pumpLoading(tester);
+        await answer(tester, conclusive: false, nip05: 'alice@example.com');
+        expect(editorState(tester).nip05Mode, Nip05Mode.external_);
+
+        await answer(tester, conclusive: true, nip05: '_@alice.divine.video');
+
+        expect(find.text('alice@example.com'), findsNothing);
+        expect(find.text('alice'), findsOneWidget);
+        expect(editorState(tester).nip05Mode, Nip05Mode.divine);
+        expect(editorState(tester).initialUsername, 'alice');
+        expect(editorState(tester).initialExternalNip05, isNull);
+      });
+
+      testWidgets('empties a username nobody edited when the final answer has '
+          'no NIP-05', (tester) async {
+        await pumpLoading(tester);
+        await answer(tester, conclusive: false, nip05: '_@alice.divine.video');
+        expect(find.text('alice'), findsOneWidget);
+
+        await answer(tester, conclusive: true);
+
+        expect(find.text('alice'), findsNothing);
+        expect(editorState(tester).initialUsername, isNull);
+      });
+
+      testWidgets('keeps the final address when both answers come at once', (
+        tester,
+      ) async {
+        await pumpLoading(tester);
+        reads.add((
+          profile: createProfile(nip05: 'old@example.com'),
+          conclusive: false,
+        ));
+        await answer(tester, conclusive: true, nip05: 'new@example.com');
+
+        expect(find.text('new@example.com'), findsOneWidget);
+        expect(editorState(tester).initialExternalNip05, 'new@example.com');
+      });
+
+      testWidgets('keeps what the user typed when the final answer differs', (
+        tester,
+      ) async {
+        await pumpLoading(tester);
+        await answer(tester, conclusive: false, nip05: 'alice@example.com');
+        await tester.enterText(
+          find.byType(TextFormField).last,
+          'bob@example.com',
+        );
+
+        await answer(tester, conclusive: true, nip05: 'carol@example.com');
+
+        expect(find.text('bob@example.com'), findsOneWidget);
+        expect(editorState(tester).externalNip05, 'bob@example.com');
+      });
+
+      testWidgets('keeps the switch to a Divine username when the final answer '
+          'differs', (tester) async {
+        await pumpLoading(tester);
+        await answer(tester, conclusive: false, nip05: 'alice@example.com');
+        await tester.tap(find.text(l10n.profileSetupUseOwnNip05));
+        await tester.pumpAndSettle();
+
+        await answer(tester, conclusive: true, nip05: 'carol@example.com');
+
+        expect(editorState(tester).nip05Mode, Nip05Mode.divine);
+        expect(find.text(l10n.profileSetupNip05AddressLabel), findsNothing);
+      });
+    });
 
     testWidgets(
       'sends a profile-less user to Profile Setup and reloads on return',
@@ -388,12 +453,12 @@ void main() {
         var fetchCount = 0;
         when(
           () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
-        ).thenAnswer((_) async {
+        ).thenAnswer((_) {
           fetchCount++;
-          return (
+          return Stream.value((
             profile: fetchCount == 1 ? null : createProfile(),
             conclusive: true,
-          );
+          ));
         });
         // REST answered that this account has not published a profile.
         when(
@@ -480,7 +545,7 @@ void main() {
         ).thenAnswer((_) async => null);
         when(
           () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
-        ).thenAnswer((_) async => (profile: null, conclusive: false));
+        ).thenAnswer((_) => Stream.value((profile: null, conclusive: false)));
         when(
           () => mockProfileRepository.isConfirmedMissing(testPubkey),
         ).thenReturn(false);

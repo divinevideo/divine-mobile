@@ -79,7 +79,7 @@ void main() {
       );
       when(
         () => profileRepository.readProfileForEditing(pubkey: pubkey),
-      ).thenAnswer((_) async => (profile: profile, conclusive: true));
+      ).thenAnswer((_) => Stream.value((profile: profile, conclusive: true)));
       when(
         () => profileRepository.checkUsernameAvailability(
           username: any(named: 'username'),

@@ -119,16 +119,24 @@ abstract interface class ProfileReader {
     List<Duration> rawKind0RetryDelays,
   });
 
-  /// The profile an own-profile editor seeds its form from.
+  /// The profile an own-profile editor seeds its form from: an early answer,
+  /// if one arrives first, and then the final one.
   ///
-  /// Prefers the strict raw Kind 0 read over the local event cache. If a
-  /// timestamped REST projection or cached raw profile is newer, use that
-  /// profile with `conclusive` false. A cached REST profile with an unproven
-  /// newer date also wins that way, but only while its fields differ from the
-  /// Kind 0's. When the strict read does not find a profile, fall back to the
-  /// display read so an editor can still open on a profile known to other
-  /// sources; a profile found that way also comes back with `conclusive` false.
-  Future<FreshProfileRead> readProfileForEditing({required String pubkey});
+  /// The final answer needs every relay on the user's list, and one silent
+  /// relay holds it up for about 10 seconds. The early one is what the API or
+  /// the first relay to answer has, always with `conclusive` false. It is
+  /// left out when nothing was found or the final answer came first.
+  ///
+  /// The final answer prefers the strict raw Kind 0 read over the local event
+  /// cache. If a timestamped REST projection or cached raw profile is newer,
+  /// use that profile with `conclusive` false. A cached REST profile with an
+  /// unproven newer date also wins that way, but only while its fields differ
+  /// from the Kind 0's. When the strict read does not find a profile, it is the
+  /// early one, or without one what the display read finds, so an editor can
+  /// still open on a profile known to other sources; a profile found that way
+  /// also comes back with `conclusive` false. The final answer never holds an
+  /// older profile than the early one.
+  Stream<FreshProfileRead> readProfileForEditing({required String pubkey});
 
   /// Reads the newest raw Kind 0 for [pubkey] straight from the relays: every
   /// connected relay, or [onlyRelayUrl] alone when it is given.
