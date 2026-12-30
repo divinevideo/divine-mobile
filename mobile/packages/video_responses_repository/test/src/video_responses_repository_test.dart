@@ -983,6 +983,68 @@ void main() {
         expect(remixes.map((video) => video.id), equals([_hex(401)]));
       });
 
+      test('withholds an incomplete read from creator counts', () async {
+        relayAnswers([remix(401, createdAt: 1000)], endedBy: QueryEnd.deadline);
+        final repo = repository();
+        expect(await repo.fetchRemixesOf(_rootAddress), hasLength(1));
+        expect(
+          await repo.fetchRemixesOf(_rootAddress, requireComplete: true),
+          isEmpty,
+        );
+      });
+
+      test('counts a complete, uncapped read', () async {
+        relayAnswers([remix(401, createdAt: 1000)]);
+        final videos = await repository().fetchRemixesOf(
+          _rootAddress,
+          requireComplete: true,
+        );
+        expect(videos.map((v) => v.id), [_hex(401)]);
+      });
+
+      test('keeps truncated results for discovery only', () async {
+        final event = remix(401, createdAt: 1000);
+        final repo = repository();
+        for (final result in [
+          QueryResult(
+            events: [event],
+            endedBy: QueryEnd.complete,
+            possiblyCapped: true,
+          ),
+          QueryResult(
+            events: [event],
+            endedBy: QueryEnd.complete,
+            unsentNetworkRelayCount: 1,
+          ),
+          QueryResult(
+            events: [event],
+            endedBy: QueryEnd.complete,
+            authRestrictedRelays: const [_relay],
+          ),
+          QueryResult(
+            events: [event],
+            endedBy: QueryEnd.complete,
+            moreRelays: const [_relay],
+          ),
+          QueryResult(
+            events: List.filled(
+              VideoResponsesRepository.maxRemixReferencesRead,
+              event,
+            ),
+            endedBy: QueryEnd.complete,
+          ),
+        ]) {
+          when(
+            () => nostrClient.readEvents(any()),
+          ).thenAnswer((_) async => result);
+          expect(await repo.fetchRemixesOf(_rootAddress), hasLength(1));
+          expect(
+            await repo.fetchRemixesOf(_rootAddress, requireComplete: true),
+            isEmpty,
+          );
+        }
+      });
+
       test('is empty when nothing uses a clip of it', () async {
         relayAnswers(const []);
 

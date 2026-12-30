@@ -3247,6 +3247,35 @@
     }
   },
   "analyticsVideos": "Videos",
+  "analyticsCreatorHighlights": "Your creator highlights",
+  "analyticsWeekRange": "{start} – {end} UTC",
+  "@analyticsWeekRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsWeeklyLoops": "Loops (including partial plays)",
+  "analyticsWeeklyReactors": "People who liked",
+  "analyticsWeeklyReposters": "People who reposted",
+  "analyticsWeeklyCommenters": "People who commented",
+  "analyticsWeeklyScope": "Weekly activity can include posts you later removed.",
+  "analyticsFirstTen": "10 viewers on your earliest public video",
+  "analyticsHundredLoops": "100 loops last week",
+  "analyticsRemixers": "Creators who remixed your latest post · {count}",
+  "@analyticsRemixers": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsWatchRemix": "Watch latest remix",
+  "analyticsWeeklyTip": "Try matching your last frame to your first for a seamless loop.",
   "analyticsViews": "Views",
   "analyticsUniqueViewers": "Unique viewers",
   "analyticsInteractions": "Interactions",

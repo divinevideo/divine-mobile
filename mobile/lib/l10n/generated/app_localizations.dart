@@ -6494,6 +6494,78 @@ abstract class AppLocalizations {
   /// **'Videos'**
   String get analyticsVideos;
 
+  /// No description provided for @analyticsCreatorHighlights.
+  ///
+  /// In en, this message translates to:
+  /// **'Your creator highlights'**
+  String get analyticsCreatorHighlights;
+
+  /// No description provided for @analyticsWeekRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end} UTC'**
+  String analyticsWeekRange(String start, String end);
+
+  /// No description provided for @analyticsWeeklyLoops.
+  ///
+  /// In en, this message translates to:
+  /// **'Loops (including partial plays)'**
+  String get analyticsWeeklyLoops;
+
+  /// No description provided for @analyticsWeeklyReactors.
+  ///
+  /// In en, this message translates to:
+  /// **'People who liked'**
+  String get analyticsWeeklyReactors;
+
+  /// No description provided for @analyticsWeeklyReposters.
+  ///
+  /// In en, this message translates to:
+  /// **'People who reposted'**
+  String get analyticsWeeklyReposters;
+
+  /// No description provided for @analyticsWeeklyCommenters.
+  ///
+  /// In en, this message translates to:
+  /// **'People who commented'**
+  String get analyticsWeeklyCommenters;
+
+  /// No description provided for @analyticsWeeklyScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly activity can include posts you later removed.'**
+  String get analyticsWeeklyScope;
+
+  /// No description provided for @analyticsFirstTen.
+  ///
+  /// In en, this message translates to:
+  /// **'10 viewers on your earliest public video'**
+  String get analyticsFirstTen;
+
+  /// No description provided for @analyticsHundredLoops.
+  ///
+  /// In en, this message translates to:
+  /// **'100 loops last week'**
+  String get analyticsHundredLoops;
+
+  /// No description provided for @analyticsRemixers.
+  ///
+  /// In en, this message translates to:
+  /// **'Creators who remixed your latest post · {count}'**
+  String analyticsRemixers(String count);
+
+  /// No description provided for @analyticsWatchRemix.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch latest remix'**
+  String get analyticsWatchRemix;
+
+  /// No description provided for @analyticsWeeklyTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Try matching your last frame to your first for a seamless loop.'**
+  String get analyticsWeeklyTip;
+
   /// No description provided for @analyticsViews.
   ///
   /// In en, this message translates to:

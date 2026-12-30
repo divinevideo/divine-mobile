@@ -669,6 +669,20 @@ void main() {
 // Keep this list small and reviewable so new translation gaps stay visible.
 const _knownUntranslatedDebt = <String>{
   'authHostedOptions',
+  // Staff-only creator highlights (#12796).
+  'analyticsCreatorHighlights',
+  'analyticsWeekRange',
+  'analyticsWeeklyLoops',
+  'analyticsWeeklyReactors',
+  'analyticsWeeklyReposters',
+  'analyticsWeeklyCommenters',
+  'analyticsWeeklyScope',
+  'analyticsFirstTen',
+  'analyticsHundredLoops',
+  'analyticsRemixers',
+  'analyticsWatchRemix',
+  'analyticsWeeklyTip',
+
   // Post-signup email marketing consent sheet for one-tap Google/Apple sign-ups.
   'authSocialMarketingConsentTitle',
   'authSocialMarketingConsentBody',
