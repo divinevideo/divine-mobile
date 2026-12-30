@@ -128,15 +128,18 @@ class _Explanation extends StatelessWidget {
         ),
         if (setting != null) ...[
           const SizedBox(height: 12),
-          Semantics(
-            hint: setting.title(l10n),
-            child: DivineButton(
-              label: l10n.feedReviewSettings,
-              expanded: true,
-              onPressed: () async {
-                await context.push<void>(setting.location);
-                if (context.mounted) onSettingsClosed?.call();
-              },
+          // DivineButton is its own node, so an unmerged hint names nothing.
+          MergeSemantics(
+            child: Semantics(
+              hint: setting.title(l10n),
+              child: DivineButton(
+                label: l10n.feedReviewSettings,
+                expanded: true,
+                onPressed: () async {
+                  await context.push<void>(setting.location);
+                  if (context.mounted) onSettingsClosed?.call();
+                },
+              ),
             ),
           ),
         ],
