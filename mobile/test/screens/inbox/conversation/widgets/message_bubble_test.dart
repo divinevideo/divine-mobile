@@ -25,6 +25,7 @@ import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card
 import 'package:openvine/screens/inbox/conversation/widgets/message_bubble.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
+import 'package:openvine/screens/search_results/view/search_results_page.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -160,6 +161,24 @@ TapGestureRecognizer _linkRecognizer(WidgetTester tester, String linkText) {
   final recognizer = _findRecognizer(richText.text, linkText);
   expect(recognizer, isNotNull);
   return recognizer!;
+}
+
+/// The first link in the text starting with [prefix], however it is rendered.
+TapGestureRecognizer _firstRecognizer(WidgetTester tester, String prefix) {
+  final richText = tester.widget<RichText>(
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is RichText && widget.text.toPlainText().startsWith(prefix),
+    ),
+  );
+  TapGestureRecognizer? first;
+  richText.text.visitChildren((span) {
+    if (span case TextSpan(:final TapGestureRecognizer recognizer)) {
+      first = recognizer;
+    }
+    return first == null;
+  });
+  return first!;
 }
 
 TapGestureRecognizer? _findRecognizer(InlineSpan span, String linkText) {
@@ -1656,6 +1675,59 @@ void main() {
           TargetPlatform.iOS,
         }),
       );
+
+      for (final MapEntry(key: kind, value: link) in {
+        'profile': syntheticOtherTestNpub,
+        'video': _testEventId,
+        'search': '@hm21',
+        'Divine profile URL':
+            'https://divine.video/profile/$syntheticOtherTestNpub',
+      }.entries) {
+        testWidgets(
+          'opens one page when a $kind link is tapped twice before the next '
+          'frame',
+          (tester) async {
+            final router = GoRouter(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (context, state) => Scaffold(
+                    body: MessageBubble(
+                      message: 'Look $link',
+                      timestamp: '2:30 PM',
+                      isSent: true,
+                    ),
+                  ),
+                ),
+                for (final path in [
+                  OtherProfileScreen.pathWithNpub,
+                  VideoDetailScreen.path,
+                  SearchResultsPage.path,
+                ])
+                  GoRoute(
+                    path: path,
+                    builder: (context, state) =>
+                        const Scaffold(body: Text('opened')),
+                  ),
+              ],
+            );
+            addTearDown(router.dispose);
+            await tester.pumpWidget(_routerTestApp(router));
+            await tester.pump();
+
+            final recognizer = _firstRecognizer(tester, 'Look ');
+            recognizer.onTap!();
+            recognizer.onTap!();
+            await tester.pumpAndSettle();
+
+            expect(find.text('opened', skipOffstage: false), findsOneWidget);
+          },
+          variant: const TargetPlatformVariant({
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+          }),
+        );
+      }
 
       testWidgets('URL span has $TapGestureRecognizer', (tester) async {
         await tester.pumpWidget(
