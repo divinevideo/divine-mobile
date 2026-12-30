@@ -374,6 +374,10 @@ class VideoEditorConstants {
   /// at the latest after this.
   static const coverTransitionTimeout = Duration(milliseconds: 1500);
 
+  /// Longest the picture of the video stays over the canvas for a preview
+  /// player rebuilt after the metadata screen to draw its first frame.
+  static const previewFirstFrameTimeout = Duration(milliseconds: 1500);
+
   /// Maximum time the export waits for the preview and detached-clip players
   /// to release their decoders. A release normally takes well under a second;
   /// a native call that never returns must not keep the export from starting.

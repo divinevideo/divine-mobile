@@ -12,6 +12,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight_host.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_flying_picture.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
 import 'package:openvine/widgets/video_editor/captions_editor/captions_editor_layout.dart';
@@ -42,6 +43,7 @@ import 'package:openvine/widgets/video_editor/timeline_editor/tracking/layer_tra
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_overlay_controls.dart';
+import 'package:openvine/widgets/video_editor/video_editor_edge_slide_builder.dart';
 
 /// Duration for the timeline ↔ bottom-actions switch animation.
 const _switchDuration = Duration(milliseconds: 240);
@@ -67,36 +69,40 @@ class VideoEditorScaffold extends StatelessWidget {
       value: VideoEditorConstants.uiOverlayStyleFor(context.vineColors),
       child: VideoEditorFinishListener(
         child: LoopRepairResultListener(
-          child: Stack(
-            fit: .expand,
-            children: [
-              // No bottom bar: the dock overlays the timeline, so showing or
-              // hiding it never resizes the canvas.
-              RecorderEditorArrivalBuilder(
-                builder: (context, arrival, body) {
-                  final color = context.vineColors.surfaceContainerHigh;
-                  return Scaffold(
-                    backgroundColor: color.withValues(alpha: color.a * arrival),
-                    resizeToAvoidBottomInset: false,
-                    body: body,
-                  );
-                },
-                child: LayerTrackingResultListener(
-                  child: ClipEditorResultListeners(
-                    child: AnimatedStickerDownloadListener(
-                      child: RemoteLookListener(
-                        // For the dock and the buttons at the top, which share
-                        // a blur.
-                        child: BackdropGroup(
-                          child: _ScaffoldBody(isLoading: isLoading),
+          child: EditorMetadataFlightHost(
+            child: Stack(
+              fit: .expand,
+              children: [
+                // No bottom bar: the dock overlays the timeline, so showing or
+                // hiding it never resizes the canvas.
+                RecorderEditorArrivalBuilder(
+                  builder: (context, arrival, body) {
+                    final color = context.vineColors.surfaceContainerHigh;
+                    return Scaffold(
+                      backgroundColor: color.withValues(
+                        alpha: color.a * arrival,
+                      ),
+                      resizeToAvoidBottomInset: false,
+                      body: body,
+                    );
+                  },
+                  child: LayerTrackingResultListener(
+                    child: ClipEditorResultListeners(
+                      child: AnimatedStickerDownloadListener(
+                        child: RemoteLookListener(
+                          // For the dock and the buttons at the top, which
+                          // share a blur.
+                          child: BackdropGroup(
+                            child: _ScaffoldBody(isLoading: isLoading),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const _OperationProgressOverlays(),
-            ],
+                const _OperationProgressOverlays(),
+              ],
+            ),
           ),
         ),
       ),
@@ -169,15 +175,24 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
         fit: .expand,
         clipBehavior: .none,
         children: [
-          if (widget.isLoading)
-            const BrandedLoadingScaffold()
-          else
-            const VideoEditorCanvas(),
+          EditorMetadataFlightRegion(
+            child: Stack(
+              fit: .expand,
+              clipBehavior: .none,
+              children: [
+                if (widget.isLoading)
+                  const BrandedLoadingScaffold()
+                else
+                  const VideoEditorCanvas(),
 
-          const VideoEditorCaptionPreviewOverlay(),
+                const VideoEditorCaptionPreviewOverlay(),
+              ],
+            ),
+          ),
 
           // Below the timeline and the dock, which come after the preview.
           const RecorderEditorFlyingPicture(),
+          const EditorMetadataFlyingPicture(),
 
           const _OverlayControls(),
         ],
@@ -190,9 +205,11 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
             Column(
               children: [
                 Expanded(child: _QuickPreviewFrame(child: preview)),
-                _TimelineSection(
-                  key: _timelineKey,
-                  playheadPosition: _playheadPosition,
+                EditorMetadataDepartureCurtain(
+                  child: _TimelineSection(
+                    key: _timelineKey,
+                    playheadPosition: _playheadPosition,
+                  ),
                 ),
                 const _MaskEditorPanelSpace(),
                 const _CaptionsPanelSpace(),
@@ -220,10 +237,12 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
                   ],
                 ),
               ),
-              _TimelineSection(
-                key: _timelineKey,
-                playheadPosition: _playheadPosition,
-                width: sideWidth,
+              EditorMetadataDepartureCurtain(
+                child: _TimelineSection(
+                  key: _timelineKey,
+                  playheadPosition: _playheadPosition,
+                  width: sideWidth,
+                ),
               ),
               _CaptionsPanelSpace(width: sideWidth),
             ],
@@ -297,11 +316,11 @@ class _Dock extends StatelessWidget {
 
     return IgnorePointer(
       ignoring: !isShown || isDragging,
-      // Slides rather than fades in with the editor: a dock that fades has
+      // Slides rather than fades with the editor: a dock that fades has
       // nothing to blur.
-      child: RecorderEditorArrivalBuilder(
-        builder: (context, arrival, dock) => Transform.translate(
-          offset: Offset(0, (1 - arrival) * slide),
+      child: VideoEditorEdgeSlideBuilder(
+        builder: (context, away, dock) => Transform.translate(
+          offset: Offset(0, away * slide),
           child: dock,
         ),
         child: Align(

@@ -4,6 +4,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:openvine/router/go_router_page_name.dart';
+import 'package:openvine/router/steady_simulation.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_flight_transition.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 
@@ -104,37 +105,4 @@ class _RecorderEditorRoute extends PageRoute<void> {
     opening: _page.opening,
     child: child,
   );
-}
-
-/// Runs from 0 to 1 in [duration], but moves on by at most [maxStep] per
-/// frame.
-///
-/// The editor's first frames take long to build. An animation following the
-/// clock would skip its start for them, which is the part that shows where
-/// the picture comes from. This one takes a little longer instead.
-@visibleForTesting
-class SteadySimulation extends Simulation {
-  SteadySimulation({required Duration duration})
-    : _duration = duration.inMicroseconds / Duration.microsecondsPerSecond;
-
-  /// Two frames at 60 Hz: one dropped frame passes unnoticed.
-  static const double maxStep = 2 / 60;
-
-  final double _duration;
-  double _lastTime = 0;
-  double _elapsed = 0;
-
-  @override
-  double x(double time) {
-    final step = time - _lastTime;
-    _lastTime = time;
-    if (step > 0) _elapsed += step < maxStep ? step : maxStep;
-    return _elapsed >= _duration ? 1 : _elapsed / _duration;
-  }
-
-  @override
-  double dx(double time) => isDone(time) ? 0 : 1 / _duration;
-
-  @override
-  bool isDone(double time) => _elapsed >= _duration;
 }

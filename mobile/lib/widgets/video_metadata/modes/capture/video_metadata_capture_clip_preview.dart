@@ -14,6 +14,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_cover_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_arrival.dart';
 import 'package:openvine/widgets/video_editor/video_editor_processing_overlay.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_preview_thumbnail.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_episode_strip.dart';
@@ -110,97 +111,107 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
         // Rounds the thumbnail from outside the Hero: a clip inside the Hero
         // child rides into the flight shuttle and fights the shape the
         // preview's flightShuttleBuilder is morphing towards.
-        child: ClipRRect(
-          borderRadius: .circular(VideoEditorConstants.clipPreviewCornerRadius),
-          // Hero animation to preview screen
-          child: Hero(
-            tag: VideoEditorConstants.heroMetaPreviewId,
-            // Use linear flight path instead of curved arc
-            createRectTween: (begin, end) => RectTween(begin: begin, end: end),
-            child: AspectRatio(
-              aspectRatio: aspectRatio,
-              child: Semantics(
-                button: true,
-                enabled: isReady,
-                label: context.l10n.videoMetadataOpenPreviewSemanticLabel,
-                child: GestureDetector(
-                  onTap: isReady
-                      ? () => _openCoverEditor(
-                          context,
-                          ref,
-                          state.finalRenderedClip!,
-                          part,
-                        )
-                      : null,
-                  child: Stack(
-                    children: [
-                      if (renderedPath != null && parts.length > 1)
-                        _LaterPartCoversPreloader(
-                          videoPath: renderedPath,
-                          parts: parts.first.index == 0
-                              ? parts.sublist(1)
-                              : parts,
+        child: EditorMetadataCoverTarget(
+          child: ClipRRect(
+            borderRadius: .circular(
+              VideoEditorConstants.clipPreviewCornerRadius,
+            ),
+            // Hero animation to preview screen
+            child: Hero(
+              tag: VideoEditorConstants.heroMetaPreviewId,
+              // Use linear flight path instead of curved arc
+              createRectTween: (begin, end) =>
+                  RectTween(begin: begin, end: end),
+              child: AspectRatio(
+                aspectRatio: aspectRatio,
+                child: Semantics(
+                  button: true,
+                  enabled: isReady,
+                  label: context.l10n.videoMetadataOpenPreviewSemanticLabel,
+                  child: GestureDetector(
+                    onTap: isReady
+                        ? () => _openCoverEditor(
+                            context,
+                            ref,
+                            state.finalRenderedClip!,
+                            part,
+                          )
+                        : null,
+                    child: Stack(
+                      children: [
+                        if (renderedPath != null && parts.length > 1)
+                          _LaterPartCoversPreloader(
+                            videoPath: renderedPath,
+                            parts: parts.first.index == 0
+                                ? parts.sublist(1)
+                                : parts,
+                          ),
+                        // Video thumbnail or placeholder
+                        ExcludeSemantics(
+                          child: AnimatedSwitcher(
+                            layoutBuilder: (currentChild, previousChildren) =>
+                                Stack(
+                                  fit: .expand,
+                                  alignment: .center,
+                                  children: [
+                                    ...previousChildren,
+                                    ?currentChild,
+                                  ],
+                                ),
+                            // The new cover fades in over the old one, which
+                            // stays opaque until it is gone: fading both would
+                            // show the dark background through them halfway.
+                            transitionBuilder: (child, animation) =>
+                                _FadeInOver(animation: animation, child: child),
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : coverFadeDuration,
+                            child: part != null && part.index > 0
+                                // A later part's cover is a frame of the
+                                // render, so there is none until it is done.
+                                ? isReady
+                                      ? _LaterPartCover(
+                                          key: ValueKey(part.index),
+                                          part: part,
+                                          clip: clip,
+                                        )
+                                      : const _PreviewPlaceholder()
+                                : clip.thumbnailPath != null
+                                ? // Video thumbnail image
+                                  VideoMetadataCapturePreviewThumbnail(
+                                    clip: clip,
+                                  )
+                                : const _PreviewPlaceholder(),
+                          ),
                         ),
-                      // Video thumbnail or placeholder
-                      ExcludeSemantics(
-                        child: AnimatedSwitcher(
-                          layoutBuilder: (currentChild, previousChildren) =>
-                              Stack(
-                                fit: .expand,
-                                alignment: .center,
-                                children: [...previousChildren, ?currentChild],
+                        // Processing overlay with edit-cover icon
+                        VideoEditorProcessingOverlay(
+                          clip: clip,
+                          isProcessing:
+                              state.finalRenderedClip == null ||
+                              state.isProcessing,
+                          hasFailed: state.renderFailed,
+                          onRetry: () => ref
+                              .read(videoEditorProvider.notifier)
+                              .startRenderVideo(),
+                          inactivePlaceholder: Center(
+                            child: DivineIconButton(
+                              icon: .pencilSimpleLine,
+                              type: .ghostOverMedia,
+                              size: .small,
+                              semanticLabel:
+                                  context.l10n.videoMetadataEditCoverTitle,
+                              onPressed: () => _openCoverEditor(
+                                context,
+                                ref,
+                                state.finalRenderedClip!,
+                                part,
                               ),
-                          // The new cover fades in over the old one, which
-                          // stays opaque until it is gone: fading both would
-                          // show the dark background through them halfway.
-                          transitionBuilder: (child, animation) =>
-                              _FadeInOver(animation: animation, child: child),
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : coverFadeDuration,
-                          child: part != null && part.index > 0
-                              // A later part's cover is a frame of the
-                              // render, so there is none until it is done.
-                              ? isReady
-                                    ? _LaterPartCover(
-                                        key: ValueKey(part.index),
-                                        part: part,
-                                        clip: clip,
-                                      )
-                                    : const _PreviewPlaceholder()
-                              : clip.thumbnailPath != null
-                              ? // Video thumbnail image
-                                VideoMetadataCapturePreviewThumbnail(clip: clip)
-                              : const _PreviewPlaceholder(),
-                        ),
-                      ),
-                      // Processing overlay with edit-cover icon
-                      VideoEditorProcessingOverlay(
-                        clip: clip,
-                        isProcessing:
-                            state.finalRenderedClip == null ||
-                            state.isProcessing,
-                        hasFailed: state.renderFailed,
-                        onRetry: () => ref
-                            .read(videoEditorProvider.notifier)
-                            .startRenderVideo(),
-                        inactivePlaceholder: Center(
-                          child: DivineIconButton(
-                            icon: .pencilSimpleLine,
-                            type: .ghostOverMedia,
-                            size: .small,
-                            semanticLabel:
-                                context.l10n.videoMetadataEditCoverTitle,
-                            onPressed: () => _openCoverEditor(
-                              context,
-                              ref,
-                              state.finalRenderedClip!,
-                              part,
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

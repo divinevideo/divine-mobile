@@ -37,6 +37,8 @@ Together is not offered to accounts that cannot use direct messages. A question-
 
 The editor also opens from the drafts tab and from the in-app clip library (with one or more clips selected). Editing an already-published video opens the post details screen and its cover editor, not the timeline; Add to list there puts the video into lists right away, apart from the other changes.
 
+On the way to post details the editor's video, with everything on it, shrinks to its place as the cover, and it grows back when they are closed ([`editor_metadata_flight`](../lib/widgets/editor_metadata_flight/)). The iOS back swipe moves the whole page instead, and with reduced motion the page opens as any other.
+
 The editor has two views, and opens in the one it was left in:
 
 - **The video,** at full width, with a dock at the foot for the library, text, effects, stickers and the timeline. A tap on the video plays and pauses it. A button at the top adds a song and then shows its name; picking another one there replaces that song, while voice-overs and the clips' own sound stay. Not for stop motion or a part for a Together room, which have another control in that place. A text, sticker or other layer dragged into the trash at the foot is deleted.

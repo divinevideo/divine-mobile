@@ -3,10 +3,8 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
-import 'package:openvine/widgets/video_tile_transition/laid_out_transform_path.dart';
 
 /// The flight of a clip's picture from the recorder's clip button into an
 /// editor, shared between the editor's route and the parts of that editor.
@@ -119,24 +117,11 @@ class _RecorderEditorLandingTargetState
   RecorderEditorFlight? _flight;
 
   RecorderEditorLanding? get _landing {
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !hasLaidOutTransformPath(box)) return null;
-    final VideoEditorCanvasGeometry(:targetSize, :bodySize, :renderSize) =
-        widget.geometry;
-    if (bodySize.isEmpty) return null;
-    // As the player and its loading picture round the frame.
-    final radius =
-        VideoEditorConstants.canvasRadius * targetSize.width / bodySize.width;
+    final frame = widget.geometry.frameIn(context.findRenderObject());
+    if (frame == null) return null;
     return RecorderEditorLanding(
-      frame: RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: box.localToGlobal(box.size.center(Offset.zero)),
-          width: targetSize.width,
-          height: targetSize.height,
-        ),
-        Radius.circular(radius),
-      ),
-      renderSize: renderSize,
+      frame: frame,
+      renderSize: widget.geometry.renderSize,
     );
   }
 
