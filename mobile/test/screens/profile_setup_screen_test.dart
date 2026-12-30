@@ -1936,6 +1936,25 @@ void main() {
           expect(editorBloc.state.hasUnsavedChanges, isTrue);
         });
 
+        testWidgets('the first profile keeps a name that was typed before it '
+            'arrived', (tester) async {
+          await pumpRealBloc(tester);
+          await tester.enterText(find.byType(TextField).first, 'My Own Name');
+          await tester.pumpAndSettle();
+
+          profileStates.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('My Own Name'), findsOneWidget);
+          expect(editorBloc.state.displayName, 'My Own Name');
+          expect(editorBloc.state.hasUnsavedChanges, isTrue);
+        });
+
         group('for an account that signed in without a profile', () {
           setUp(() {
             registerFallbackValue(
@@ -1999,6 +2018,184 @@ void main() {
               ),
             ).captured;
             expect((saved.single as PendingProfileSave).displayName, 'Al');
+          });
+
+          models.UserProfile nameOnlyProfile() => models.UserProfile(
+            pubkey: testPubkeyHex,
+            displayName: 'Al',
+            rawData: const {},
+            createdAt: DateTime(2024),
+            eventId: 'rest-$testPubkeyHex',
+          );
+
+          Future<void> openConfirmation(WidgetTester tester) async {
+            await pumpRealBloc(tester);
+            profileStates.add(
+              MyProfileLoaded(profile: nameOnlyProfile(), isFresh: false),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupSaveButton));
+            await settle(tester);
+            expect(
+              find.text(l10n.profileSetupCreateNewProfile),
+              findsOneWidget,
+            );
+          }
+
+          testWidgets('publishes the form as a newer profile left it while the '
+              'dialog was open', (tester) async {
+            await openConfirmation(tester);
+
+            profileStates.add(
+              MyProfileLoaded(
+                profile: models.UserProfile(
+                  pubkey: testPubkeyHex,
+                  displayName: 'Al',
+                  about: 'Written on another device',
+                  rawData: const {},
+                  createdAt: DateTime(2025),
+                  eventId: freshEventId,
+                ),
+                isFresh: true,
+              ),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupPublishButton));
+            await settle(tester);
+
+            final saved = verify(
+              () => mockProfileRepository.enqueuePendingSave(
+                captureAny(),
+                claimConfirmed: any(named: 'claimConfirmed'),
+              ),
+            ).captured;
+            expect(
+              saved.single,
+              isA<PendingProfileSave>()
+                  .having((save) => save.displayName, 'displayName', 'Al')
+                  .having(
+                    (save) => save.about,
+                    'about',
+                    'Written on another device',
+                  ),
+            );
+          });
+
+          testWidgets('publishes the typed name when the first profile arrives '
+              'while the dialog is open', (tester) async {
+            await pumpRealBloc(tester);
+            await tester.enterText(find.byType(TextField).first, 'Al');
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupSaveButton));
+            await settle(tester);
+            expect(
+              find.text(l10n.profileSetupCreateNewProfile),
+              findsOneWidget,
+            );
+
+            profileStates.add(
+              MyProfileLoaded(
+                profile: models.UserProfile(
+                  pubkey: testPubkeyHex,
+                  displayName: 'Name from the relay',
+                  about: 'Written on another device',
+                  rawData: const {},
+                  createdAt: DateTime(2025),
+                  eventId: freshEventId,
+                ),
+                isFresh: true,
+              ),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupPublishButton));
+            await settle(tester);
+
+            final saved = verify(
+              () => mockProfileRepository.enqueuePendingSave(
+                captureAny(),
+                claimConfirmed: any(named: 'claimConfirmed'),
+              ),
+            ).captured;
+            expect(
+              saved.single,
+              isA<PendingProfileSave>()
+                  .having((save) => save.displayName, 'displayName', 'Al')
+                  .having(
+                    (save) => save.about,
+                    'about',
+                    'Written on another device',
+                  ),
+            );
+          });
+
+          for (final (action, close) in [
+            (
+              'Cancel',
+              (WidgetTester tester) => tester.tap(
+                find.descendant(
+                  of: find.byType(AlertDialog),
+                  matching: find.text(l10n.profileCancelButton),
+                ),
+              ),
+            ),
+            (
+              'a tap outside the dialog',
+              (WidgetTester tester) => tester.tapAt(const Offset(10, 10)),
+            ),
+          ]) {
+            testWidgets('asks again on the next Save after $action', (
+              tester,
+            ) async {
+              await openConfirmation(tester);
+
+              await close(tester);
+              await settle(tester);
+              expect(
+                find.text(l10n.profileSetupCreateNewProfile),
+                findsNothing,
+              );
+              await tester.tap(find.text(l10n.profileSetupSaveButton));
+              await settle(tester);
+
+              expect(
+                find.text(l10n.profileSetupCreateNewProfile),
+                findsOneWidget,
+              );
+            });
+          }
+
+          testWidgets('asks again on the next Save when Publish finds the name '
+              'removed by a newer profile', (tester) async {
+            await openConfirmation(tester);
+
+            profileStates.add(
+              MyProfileLoaded(
+                profile: models.UserProfile(
+                  pubkey: testPubkeyHex,
+                  rawData: const {},
+                  createdAt: DateTime(2025),
+                  eventId: freshEventId,
+                ),
+                isFresh: true,
+              ),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupPublishButton));
+            await settle(tester);
+            expect(
+              find.text(l10n.profileSetupDisplayNameRequired),
+              findsOneWidget,
+            );
+
+            await tester.enterText(find.byType(TextField).first, 'Bo');
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupSaveButton));
+            await settle(tester);
+
+            expect(
+              find.text(l10n.profileSetupCreateNewProfile),
+              findsOneWidget,
+            );
           });
         });
       });
