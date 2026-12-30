@@ -136,6 +136,54 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// Three-shot camera idea in the optional Home creation prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Your morning in six seconds. Film the window, your mug, then the first sip.'**
+  String get creationPromptMorning;
+
+  /// Another three-shot camera idea on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'A six-second magic trick. Show a coin, cover it, then reveal an empty hand.'**
+  String get creationPromptMagic;
+
+  /// Open the regular camera without recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Try it'**
+  String get creationPromptTry;
+
+  /// Draft menu action to schedule a local in-app reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me in Home tomorrow'**
+  String get creationDraftTomorrow;
+
+  /// Draft menu action to withdraw the local reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel draft reminder'**
+  String get creationDraftCancel;
+
+  /// Confirmation after enabling the in-app reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Look for your draft in Home tomorrow.'**
+  String get creationDraftSaved;
+
+  /// The local draft reminder setting could not be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t update the reminder. Please try again.'**
+  String get creationDraftFailed;
+
+  /// In-app reminder for the saved draft the user picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish your draft?'**
+  String get creationDraftResume;
+
   /// Badge on a recent upload by a new creator in For You.
   ///
   /// In en, this message translates to:

@@ -668,6 +668,16 @@ void main() {
 // Keys intentionally allowed to fall back to English until a translation pass.
 // Keep this list small and reviewable so new translation gaps stay visible.
 const _knownUntranslatedDebt = <String>{
+  // Staff-only six-second prompts and device-local draft reminder.
+  'creationPromptMorning',
+  'creationPromptMagic',
+  'creationPromptTry',
+  'creationDraftTomorrow',
+  'creationDraftCancel',
+  'creationDraftSaved',
+  'creationDraftFailed',
+  'creationDraftResume',
+
   'authHostedOptions',
   // Post-signup email marketing consent sheet for one-tap Google/Apple sign-ups.
   'authSocialMarketingConsentTitle',

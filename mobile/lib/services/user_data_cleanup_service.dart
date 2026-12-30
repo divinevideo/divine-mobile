@@ -34,6 +34,7 @@ import 'package:openvine/services/auth/pending_account_cleanup.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/content_reporting_service.dart';
+import 'package:openvine/services/creation_prompt_store.dart';
 import 'package:openvine/services/creator_sync/prefs_sync_state_store.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart';
@@ -288,6 +289,7 @@ class UserDataCleanupService {
   /// no-op. A copied literal cannot detect that its owner moved: the moderation
   /// pair below drifted exactly that way and stopped being cleared (#6985).
   static const List<String> userSpecificKeys = [
+    CreationPromptStore.reminderKey,
     // List services
     CuratedListService.listsStorageKey,
     CuratedListService.defaultListDeletedStorageKey,
@@ -385,6 +387,7 @@ class UserDataCleanupService {
     ContentBlocklistRepository.moderationJournalPrefix,
     BadgeClaimantRules.storagePrefix,
     ClassicsWarmup.storagePrefix,
+    CreationPromptStore.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
     ForYouCreatorPreferences.storagePrefix,
     SeriesStartNudgeStore.storagePrefix,
@@ -578,6 +581,7 @@ class UserDataCleanupService {
       await remove(key);
     }
     await remove(ClassicsWarmup.storageKey(userPubkey));
+    await remove(CreationPromptStore.storageKey(userPubkey));
     await remove(
       SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
     );
@@ -919,6 +923,7 @@ class UserDataCleanupService {
     // so a refused removal cannot later publish false remote tombstones.
     if ((deleteUserData || forgetAccount) && userPubkey != null) {
       await remove(ClassicsWarmup.storageKey(userPubkey));
+      await remove(CreationPromptStore.storageKey(userPubkey));
     }
     if (deleteUserData && userPubkey != null && userPubkey.isNotEmpty) {
       for (final key in ContentBlocklistRepository.localAccountKeys(

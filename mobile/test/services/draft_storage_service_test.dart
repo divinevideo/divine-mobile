@@ -145,6 +145,51 @@ void main() {
       await database.close();
     });
 
+    test(
+      'Home reminders require a live, unpublished draft of this account',
+      () async {
+        final owned = DraftStorageService(
+          draftsDao: database.draftsDao,
+          clipsDao: database.clipsDao,
+          ownerPubkey: 'a' * 64,
+        );
+        Future<void> write(String? owner, String status) =>
+            database.draftsDao.upsertDraft(
+              id: 'reminder',
+              ownerPubkey: owner,
+              title: '',
+              description: '',
+              publishStatus: status,
+              createdAt: DateTime(2026),
+              lastModified: DateTime(2026),
+              renderedFilePath: null,
+              renderedThumbnailPath: null,
+              data: '{}',
+            );
+        final stream = StreamIterator(owned.watchEditableDraft('reminder'));
+        addTearDown(stream.cancel);
+        Future<void> expectEditable({required bool value}) async {
+          expect(await stream.moveNext(), isTrue);
+          expect(stream.current, value);
+        }
+
+        await write(null, 'draft');
+        await expectEditable(value: false);
+        await write('a' * 64, 'draft');
+        await expectEditable(value: true);
+        await write('a' * 64, 'published');
+        await expectEditable(value: false);
+        await write('a' * 64, 'draft');
+        await expectEditable(value: true);
+        await write('b' * 64, 'draft');
+        await expectEditable(value: false);
+        await write('a' * 64, 'draft');
+        await expectEditable(value: true);
+        await database.draftsDao.deleteDraft('reminder');
+        await expectEditable(value: false);
+      },
+    );
+
     group('saveDraft', () {
       test('should save a draft to storage', () async {
         final draft = DivineVideoDraft.create(

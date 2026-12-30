@@ -456,6 +456,17 @@ class DraftStorageService {
     ...keptAnimatedStickerPathsInHistory(history, documentsPath),
   };
 
+  /// Never offer a reminder for a legacy, deleted, scheduled or posted draft.
+  Stream<bool> watchEditableDraft(String id) => _draftsDao
+      .watchDraftById(id)
+      .map(
+        (row) =>
+            ownerPubkey != null &&
+            row?.ownerPubkey == ownerPubkey &&
+            row?.publishStatus == PublishStatus.draft.name,
+      )
+      .distinct();
+
   /// Get total count of drafts without loading their data.
   Future<int> getDraftCount() => _draftsDao.getCount(ownerPubkey: ownerPubkey);
 
