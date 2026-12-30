@@ -456,16 +456,25 @@ class DraftStorageService {
     ...keptAnimatedStickerPathsInHistory(history, documentsPath),
   };
 
-  /// Never offer a reminder for a legacy, deleted, scheduled or posted draft.
-  Stream<bool> watchEditableDraft(String id) => _draftsDao
-      .watchDraftById(id)
-      .map(
-        (row) =>
-            ownerPubkey != null &&
-            row?.ownerPubkey == ownerPubkey &&
-            row?.publishStatus == PublishStatus.draft.name,
-      )
-      .distinct();
+  /// Never offer a reminder for a legacy, deleted, scheduled, series-bound,
+  /// failed/publishing, empty or posted draft.
+  Stream<bool> watchEditableDraft(String id) {
+    final owner = ownerPubkey;
+    if (owner == null || owner.isEmpty) {
+      return Stream<bool>.value(false);
+    }
+    return _draftsDao.watchDraftById(id).asyncMap((row) async {
+      if (row == null ||
+          row.ownerPubkey != owner ||
+          row.publishStatus != PublishStatus.draft.name) {
+        return false;
+      }
+      final summaries = await getDraftSummaries();
+      return summaries.any(
+        (draft) => draft.id == id && draft.canResumeFromReminder,
+      );
+    }).distinct();
+  }
 
   /// Get total count of drafts without loading their data.
   Future<int> getDraftCount() => _draftsDao.getCount(ownerPubkey: ownerPubkey);

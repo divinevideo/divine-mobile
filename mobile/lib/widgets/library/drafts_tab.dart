@@ -225,18 +225,18 @@ class _DraftsList extends ConsumerWidget {
             ref.read(canPostIntoSeriesProvider)
         ? ref.read(curatedListEditorSessionProvider).currentOwnerPubkey
         : null;
-    final viewer =
-        creationPromptEnabled && standalone && draft.canResumeFromReminder
+    final viewer = creationPromptEnabled && standalone
         ? ref.read(authServiceProvider).currentPublicKeyHex
         : null;
-    final canRemind = viewer != null && viewer.isNotEmpty;
+    final hasViewer = viewer != null && viewer.isNotEmpty;
     final scheduled =
-        canRemind &&
+        hasViewer &&
         context.read<DraftsLibraryBloc>().hasReminder(
           ref.read(sharedPreferencesProvider),
           viewer,
           draft.id,
         );
+    final canRemind = hasViewer && (scheduled || draft.canResumeFromReminder);
     _DraftOption? chosen;
     await VineBottomSheetActionMenu.show(
       context: context,

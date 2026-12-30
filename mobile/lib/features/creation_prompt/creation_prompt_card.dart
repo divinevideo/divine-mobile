@@ -34,29 +34,38 @@ class CreationPromptCard extends ConsumerStatefulWidget {
 class _CreationPromptCardState extends ConsumerState<CreationPromptCard> {
   bool _checking = false;
   bool _blocked = false;
+  bool _resuming = false;
 
   Future<void> _resume(CreationPromptCubit cubit, String id) async {
-    final storage = ref.read(draftStorageServiceProvider);
-    final viewer = cubit.store.owner;
-    if (storage.ownerPubkey != viewer) return;
-    // Revalidate the Library's current summary and series lock on tap.
-    final drafts = await storage.getDraftSummaries();
-    if (!mounted ||
-        cubit.isClosed ||
-        ref.read(authServiceProvider).currentPublicKeyHex != viewer) {
-      return;
+    if (_resuming) return;
+    _resuming = true;
+    try {
+      final storage = ref.read(draftStorageServiceProvider);
+      final viewer = cubit.store.owner;
+      if (storage.ownerPubkey != viewer) return;
+      // Revalidate the Library's current summary and series lock on tap.
+      final drafts = await storage.getDraftSummaries();
+      if (!mounted ||
+          cubit.isClosed ||
+          ref.read(authServiceProvider).currentPublicKeyHex != viewer) {
+        return;
+      }
+      if (!drafts.any(
+        (draft) => draft.id == id && draft.canResumeFromReminder,
+      )) {
+        unawaited(cubit.dismiss());
+        ScaffoldMessenger.of(context).showSnackBar(
+          DivineSnackbarContainer.snackBar(
+            context.l10n.videoRecorderAutosaveRestoreFailure,
+          ),
+        );
+        return;
+      }
+      unawaited(cubit.dismiss());
+      await openLibraryDraft(context, ref, id);
+    } finally {
+      _resuming = false;
     }
-    if (!drafts.any(
-      (draft) => draft.id == id && draft.canResumeFromReminder,
-    )) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        DivineSnackbarContainer.snackBar(
-          context.l10n.videoRecorderAutosaveRestoreFailure,
-        ),
-      );
-      return;
-    }
-    await openLibraryDraft(context, ref, id);
   }
 
   Future<void> _remix(CreationPromptCubit cubit) async {
@@ -154,7 +163,7 @@ class _CreationPromptCardState extends ConsumerState<CreationPromptCard> {
                               if (cubit.state != offer) return;
                               final id = cubit.store.reminder?.id;
                               if (draft && id == null) return;
-                              unawaited(cubit.dismiss());
+                              if (!draft) unawaited(cubit.dismiss());
                               runDetached(
                                 draft
                                     ? _resume(cubit, id!)

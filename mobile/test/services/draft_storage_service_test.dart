@@ -146,26 +146,48 @@ void main() {
     });
 
     test(
-      'Home reminders require a live, unpublished draft of this account',
+      'Home reminders require a live, resumable draft of this account',
       () async {
         final owned = DraftStorageService(
           draftsDao: database.draftsDao,
           clipsDao: database.clipsDao,
           ownerPubkey: 'a' * 64,
         );
-        Future<void> write(String? owner, String status) =>
-            database.draftsDao.upsertDraft(
-              id: 'reminder',
-              ownerPubkey: owner,
-              title: '',
-              description: '',
-              publishStatus: status,
-              createdAt: DateTime(2026),
-              lastModified: DateTime(2026),
-              renderedFilePath: null,
-              renderedThumbnailPath: null,
-              data: '{}',
-            );
+        final clip = DivineVideoClip(
+          id: 'reminder_clip',
+          video: EditorVideo.file(p.join(documentsPath, 'video.mp4')),
+          duration: const Duration(seconds: 6),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: AspectRatio.square,
+          originalAspectRatio: 9 / 16,
+        );
+        Future<void> writeClip() => database.clipsDao.upsertClip(
+          id: clip.id,
+          draftId: 'reminder',
+          orderIndex: 0,
+          durationMs: clip.duration.inMilliseconds,
+          recordedAt: clip.recordedAt,
+          filePath: 'video.mp4',
+          thumbnailPath: null,
+          data: jsonEncode(clip.toJson()),
+        );
+        Future<void> write(
+          String? owner,
+          String status, {
+          Map<String, dynamic> data = const {},
+        }) => database.draftsDao.upsertDraft(
+          id: 'reminder',
+          ownerPubkey: owner,
+          title: '',
+          description: '',
+          publishStatus: status,
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+          data: jsonEncode(data),
+        );
+        await writeClip();
         final stream = StreamIterator(owned.watchEditableDraft('reminder'));
         addTearDown(stream.cancel);
         Future<void> expectEditable({required bool value}) async {
@@ -176,6 +198,42 @@ void main() {
         await write(null, 'draft');
         await expectEditable(value: false);
         await write('a' * 64, 'draft');
+        await expectEditable(value: true);
+        // Adding a scheduled post time makes the draft ineligible.
+        await write(
+          'a' * 64,
+          'draft',
+          data: {'scheduledAt': DateTime(2026, 6).toIso8601String()},
+        );
+        await expectEditable(value: false);
+        await write('a' * 64, 'draft');
+        await expectEditable(value: true);
+        // Adding the draft to a series makes it ineligible.
+        await write(
+          'a' * 64,
+          'draft',
+          data: {
+            'series': {'dTag': 'series-1', 'name': 'My Series'},
+          },
+        );
+        await expectEditable(value: false);
+        await write('a' * 64, 'draft');
+        await expectEditable(value: true);
+        // A failed publish copy referencing this draft makes it ineligible.
+        await database.draftsDao.upsertDraft(
+          id: 'reminder_publish_copy',
+          ownerPubkey: 'a' * 64,
+          title: '',
+          description: '',
+          publishStatus: 'failed',
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+          data: jsonEncode({'sourceDraftId': 'reminder'}),
+        );
+        await expectEditable(value: false);
+        await database.draftsDao.deleteDraft('reminder_publish_copy');
         await expectEditable(value: true);
         await write('a' * 64, 'published');
         await expectEditable(value: false);
