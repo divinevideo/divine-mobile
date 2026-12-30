@@ -124,13 +124,12 @@ class UploadRepository {
   // a disposed manager for up to 5 minutes.
   final Map<String, Timer> _processingPollTimers = {};
 
-  // Uploads the user cancelled while their transfer was still in
-  // flight. Cancelling an OS background transfer emits a `cancelled` terminal
-  // event that resolves the in-flight [_performUpload] future as a failure; a
-  // marker here lets that path recognise a user-initiated stop and skip
-  // [_handleUploadFailure], so a pause is not overwritten with `failed` and
-  // a cancel does not emit a spurious failure crash report. Cleared when the
-  // owning [_performUpload] run settles.
+  // Uploads the user cancelled while they were still running. Cancelling an OS
+  // background transfer emits a `cancelled` terminal event that resolves the
+  // in-flight [_performUpload] future as a failure; a marker here lets that path
+  // recognise a user-initiated stop and skip [_handleUploadFailure], so a pause
+  // is not overwritten with `failed` and a cancel does not emit a spurious
+  // failure crash report. Cleared when the owning [_performUpload] run settles.
   final Set<String> _userStoppedUploadIds = <String>{};
 
   // In-process single-flight guard. Every entry point that can drive an upload
@@ -610,12 +609,16 @@ class UploadRepository {
       );
       return existing;
     }
+    // Callers save the upload as pending or uploading before they start a run,
+    // so a failed one was stopped in between.
+    if (getUpload(upload.id)?.status == UploadStatus.failed) return;
 
     late final Future<void> uploadFuture;
     uploadFuture = _performUploadInternal(upload, onProgress: onProgress)
         .whenComplete(() {
           if (identical(_inFlightUploads[upload.id], uploadFuture)) {
             final _ = _inFlightUploads.remove(upload.id);
+            _userStoppedUploadIds.remove(upload.id);
           }
         });
     _inFlightUploads[upload.id] = uploadFuture;
@@ -724,8 +727,6 @@ class UploadRepository {
         category: LogCategory.video,
       );
       await _handleUploadFailure(upload, e, stackTrace);
-    } finally {
-      _userStoppedUploadIds.remove(upload.id);
     }
   }
 
@@ -1225,8 +1226,6 @@ class UploadRepository {
           }
           continue;
         }
-        // A user just paused/cancelled; leave the authoritative status alone.
-        if (_userStoppedUploadIds.contains(upload.id)) continue;
         if (_isPurgedOwnerUpload(upload)) continue;
 
         if (!File(upload.localVideoPath).existsSync()) {
@@ -1288,14 +1287,11 @@ class UploadRepository {
       category: LogCategory.video,
     );
 
-    // Only mark an in-flight transfer: tearing it down emits a terminal event
-    // that would otherwise reach [_handleUploadFailure] and report a spurious
-    // failure for this user-initiated cancel. A marker for an already-terminal
-    // upload would never be cleared (no [_performUpload] run owns it).
-    final isInFlight =
-        upload.status == UploadStatus.uploading ||
-        upload.status == UploadStatus.retrying;
-    if (isInFlight) {
+    // Only mark a running upload, whatever its saved status: tearing it down
+    // emits a terminal event that would otherwise reach [_handleUploadFailure]
+    // and report a spurious failure for this user-initiated cancel. Without a
+    // run to clear it, the marker would block every later retry.
+    if (_inFlightUploads.containsKey(uploadId)) {
       _userStoppedUploadIds.add(uploadId);
     }
 
