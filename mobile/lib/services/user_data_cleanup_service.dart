@@ -18,6 +18,7 @@ import 'package:openvine/features/appearance/repositories/appearance_repository.
 import 'package:openvine/features/confirmation/confirmation_access_providers.dart';
 import 'package:openvine/features/creator_highlights/creator_highlights_repository.dart';
 import 'package:openvine/features/hashtag_follows/data/shared_preferences_hashtag_subscription_store.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
@@ -591,6 +592,7 @@ class UserDataCleanupService {
     await remove(ForYouCreatorPreferences.storageKey(userPubkey));
     await remove(SeriesStartNudgeStore.storageKey(userPubkey));
     await remove(FollowingCacheRecord.storageKey(userPubkey));
+    await remove(FollowingVisits.key(userPubkey));
     await remove(BadgeClaimantRules.storageKey(userPubkey));
     await remove(followingPrefetchMarkerKey(userPubkey));
     await remove(MinorAccountReviewStatusStore.storageKey(userPubkey));

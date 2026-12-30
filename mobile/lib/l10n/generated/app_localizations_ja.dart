@@ -4493,6 +4493,38 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmComposerShowKeyboard => 'キーボードを表示';
 
   @override
+  String get dmWatchTogether => 'Watch or create together';
+
+  @override
+  String get dmShareSix => 'Share Six at Six';
+
+  @override
+  String get dmInviteWeekAction => 'Invite to create for seven days';
+
+  @override
+  String get dmInviteWeek =>
+      'Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.';
+
+  @override
+  String get dmAcceptWeek => 'I’m in! Let’s make clips together this week.';
+
+  @override
+  String get dmExitWeek => 'I’m leaving our clip week.';
+
+  @override
+  String get dmDeclineWeek => 'No thanks, I’ll skip this week.';
+
+  @override
+  String get dmCancelWeek => 'I’m cancelling my clip week invitation.';
+
+  @override
+  String get dmWeekClosed => 'No shared activities are available right now.';
+
+  @override
+  String get dmWeekStale =>
+      'Clear the current draft and choose an activity again.';
+
+  @override
   String get dmAttachRecordVideo => '動画を撮影';
 
   @override
@@ -5397,6 +5429,20 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get feedModeNew => '新着';
+
+  @override
+  String get feedFollowingCatchUp => 'Since your last visit';
+
+  @override
+  String get feedFollowingCaughtUp => 'You’re caught up here';
+
+  @override
+  String get feedFollowingReset => 'Reset last visit';
+
+  @override
+  String feedFollowingCatchUpVideo(String number) {
+    return 'Video $number';
+  }
 
   @override
   String get feedModeFollowing => 'フォロー中';
@@ -9405,6 +9451,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String notificationRepostedYourVideo(String actorName) {
     return '$actorNameさんがあなたの動画をリポストしました';
+  }
+
+  @override
+  String notificationReturnedWithVine(String actorName) {
+    return '$actorName is back with a new vine';
   }
 
   @override

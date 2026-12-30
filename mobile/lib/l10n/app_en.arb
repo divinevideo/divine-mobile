@@ -3809,6 +3809,16 @@
   "@dmComposerShowKeyboard": {
     "description": "Screen-reader label for the keyboard button that replaces the smiley in the DM composer's row of actions while the emoji panel is open. It brings the keyboard back."
   },
+  "dmWatchTogether": "Watch or create together",
+  "dmShareSix": "Share Six at Six",
+  "dmInviteWeekAction": "Invite to create for seven days",
+  "dmInviteWeek": "Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.",
+  "dmAcceptWeek": "I’m in! Let’s make clips together this week.",
+  "dmExitWeek": "I’m leaving our clip week.",
+  "dmDeclineWeek": "No thanks, I’ll skip this week.",
+  "dmCancelWeek": "I’m cancelling my clip week invitation.",
+  "dmWeekClosed": "No shared activities are available right now.",
+  "dmWeekStale": "Clear the current draft and choose an activity again.",
   "dmAttachRecordVideo": "Record a video",
   "@dmAttachRecordVideo": {
     "description": "Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send."
@@ -4576,6 +4586,18 @@
   "feedNoFollowedUsers": "No followed users.\nFollow someone to see their videos here.",
   "feedModeForYou": "For You",
   "feedModeNew": "New",
+  "feedFollowingCatchUp": "Since your last visit",
+  "feedFollowingCaughtUp": "You’re caught up here",
+  "feedFollowingReset": "Reset last visit",
+  "feedFollowingCatchUpVideo": "Video {number}",
+  "@feedFollowingCatchUpVideo": {
+    "description": "The position of a single video in the catch-up menu. The ordinal is already formatted for the locale.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "feedModeFollowing": "Following",
   "feedModeClassics": "Classics",
   "feedModeSemanticLabel": "Feed mode: {label}",
@@ -7781,6 +7803,14 @@
   },
   "notificationRepostedYourVideo": "{actorName} reposted your video",
   "@notificationRepostedYourVideo": {
+    "placeholders": {
+      "actorName": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationReturnedWithVine": "{actorName} is back with a new vine",
+  "@notificationReturnedWithVine": {
     "placeholders": {
       "actorName": {
         "type": "String"

@@ -13,6 +13,8 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit
 import 'package:openvine/config/adaptive_classics.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/social_return/following_catch_up.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart'
     show ViewTrafficSource;
@@ -292,6 +294,11 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   /// Tracks the active Home video without forcing route updates while swiping.
   late int _currentIndex;
 
+  // Own the cutoff above the transient feed loading and empty states.
+  late final _followingVisits = FollowingVisits(
+    ref.read(sharedPreferencesProvider),
+  );
+
   final _feedVideosKey = GlobalKey<FeedVideosState>();
   int? _pendingTuningAutoAdvanceIndex;
 
@@ -318,6 +325,17 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncFeedActive();
       if (!mounted) return;
+      if (socialPreview) {
+        final owner = ref.read(nostrSessionProvider).signedInPubkey;
+        if (owner != null) {
+          runDetached(
+            _followingVisits.clearOtherAccounts(owner),
+            'clear old Following visit',
+            logName: 'VideoFeedView',
+            category: LogCategory.ui,
+          );
+        }
+      }
       final initialVideos = context.read<VideoFeedBloc>().state.videos;
       if (initialVideos.isNotEmpty) {
         runDetached(
@@ -367,6 +385,13 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   }
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
+
+  bool _hiddenForCatchUp(String viewer, VideoEvent video) {
+    if (ref.read(nostrSessionProvider).signedInPubkey != viewer) return true;
+    final repository = ref.read(videosRepositoryProvider);
+    return repository.isBlockedOrSourceHidden(video) ||
+        repository.isVideoKnownDeleted(video);
+  }
 
   void _animateToPage(int index) {
     final feedVideosState = _feedVideosKey.currentState;
@@ -466,6 +491,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     // → fullscreen video → pop back to profile), which the active tab alone
     // cannot detect.
     ref.listen(activeBranchIndexProvider, (previous, current) {
+      if (socialPreview && current != 0) _followingVisits.leave();
       _syncFeedActive();
       if (previous != null &&
           previous != 0 &&
@@ -515,7 +541,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
         desktopLayout ||
         (isDesktopLayoutPlatform &&
             ref.watch(isFeatureEnabledProvider(FeatureFlag.desktopLayout)));
-    final viewer = desktopEnabled
+    final viewer = (desktopEnabled || socialPreview)
         ? ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey))
         : null;
     Widget onStage(
@@ -630,6 +656,13 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                   _pagePosition.value = state.currentIndex.toDouble();
                 },
               ),
+              if (socialPreview)
+                BlocListener<VideoFeedBloc, VideoFeedBlocState>(
+                  listenWhen: (previous, current) =>
+                      previous.source.type == VideoFeedSourceType.following &&
+                      current.source.type != VideoFeedSourceType.following,
+                  listener: (_, _) => _followingVisits.leave(),
+                ),
               // Mark UI ready when videos first become available.
               BlocListener<VideoFeedBloc, VideoFeedBlocState>(
                 listenWhen: (previous, current) =>
@@ -896,7 +929,24 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     child: Stack(
                       children: [
                         feedVideos(staged: false),
-                        const FeedModeSwitch(),
+                        FeedModeSwitch(
+                          catchUp:
+                              socialPreview &&
+                                  viewer != null &&
+                                  isHomeTab &&
+                                  (!isShellObscured ||
+                                      overlayVisibility.hasVisibleOverlay) &&
+                                  state.source.type ==
+                                      VideoFeedSourceType.following
+                              ? FollowingCatchUp(
+                                  owner: viewer,
+                                  visits: _followingVisits,
+                                  hidden: (video) =>
+                                      _hiddenForCatchUp(viewer, video),
+                                  open: _animateToPage,
+                                )
+                              : null,
+                        ),
                       ],
                     ),
                   ),
