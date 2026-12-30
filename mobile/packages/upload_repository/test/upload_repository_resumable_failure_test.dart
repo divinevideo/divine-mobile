@@ -96,7 +96,7 @@ void main() {
     late File videoFile;
     late List<BlossomResumableUploadSession?> sessionsPassed;
 
-    UploadRepository buildRepository() {
+    UploadRepository buildRepository({bool useBackgroundUpload = false}) {
       final repository = UploadRepository(
         blossomService: blossom,
         openPendingUploadsBox: _openUploadsBox,
@@ -114,6 +114,7 @@ void main() {
         platformName: 'test',
         isWeb: false,
         defaultThumbnailTimestamp: Duration.zero,
+        useBackgroundUpload: useBackgroundUpload,
         retryConfig: const UploadRetryConfig(
           maxRetries: 2,
           initialDelay: Duration.zero,
@@ -273,6 +274,69 @@ void main() {
           repository.pendingUploads.single.resumableSession?.uploadId,
           equals(_session.uploadId),
         );
+      },
+    );
+
+    test(
+      'attempts OS-first only on initial try and skips it on automatic '
+      'and manual retries',
+      () async {
+        final repository = buildRepository(useBackgroundUpload: true);
+        await repository.initialize();
+
+        final backgroundFirstFlags = <bool>[];
+        when(() => blossom.isBlossomEnabled()).thenAnswer((_) async => false);
+        when(
+          () => blossom.uploadImageBytes(
+            bytes: any(named: 'bytes'),
+            nostrPubkey: any(named: 'nostrPubkey'),
+            filename: any(named: 'filename'),
+            allowResumable: any(named: 'allowResumable'),
+          ),
+        ).thenAnswer(
+          (_) async => const BlossomUploadResult(
+            success: true,
+            url: _thumbnailUrl,
+            fallbackUrl: _thumbnailUrl,
+          ),
+        );
+        when(
+          () => blossom.uploadVideoWithResume(
+            videoFile: any(named: 'videoFile'),
+            nostrPubkey: any(named: 'nostrPubkey'),
+            taskId: any(named: 'taskId'),
+            title: any(named: 'title'),
+            description: any(named: 'description'),
+            hashtags: any(named: 'hashtags'),
+            proofManifestJson: any(named: 'proofManifestJson'),
+            useBackgroundFirst: any(named: 'useBackgroundFirst'),
+            resumableTimeout: any(named: 'resumableTimeout'),
+            resumableSession: any(named: 'resumableSession'),
+            onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),
+            onProgress: any(named: 'onProgress'),
+          ),
+        ).thenAnswer((invocation) async {
+          backgroundFirstFlags.add(
+            invocation.namedArguments[#useBackgroundFirst] as bool,
+          );
+          return _recoverableResumableFailure(503);
+        });
+
+        await expectLater(
+          repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+          throwsA(isA<Exception>()),
+        );
+
+        // Attempt 1 allows OS-first (for small files); automatic retries 2 and
+        // 3 go straight to resumable even without a saved resumable session.
+        expect(backgroundFirstFlags, equals([true, false, false]));
+
+        final id = repository.pendingUploads.single.id;
+        backgroundFirstFlags.clear();
+        await repository.retryUpload(id);
+
+        // Manual retry (retryCount > 0) also skips OS-first on every attempt.
+        expect(backgroundFirstFlags, equals([false, false, false]));
       },
     );
   });

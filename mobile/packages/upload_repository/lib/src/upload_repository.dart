@@ -849,12 +849,11 @@ class UploadRepository {
         onProgress?.call(progress);
       }
 
-      // Combined upload path: a fresh publish attempts the OS-owned whole-file
-      // PUT first (it survives app suspension and is fastest on a healthy
-      // connection); on failure, or when a resumable session already exists
-      // from a prior attempt, the request falls through to the chunked
-      // resumable protocol so retries resume from the server's last committed
-      // offset instead of byte 0.
+      // Combined upload path: fresh small videos (<= direct threshold) try the
+      // OS-owned whole-file PUT first; larger videos, retries (automatic or
+      // manual), and uploads with an existing resumable session go straight to
+      // the chunked resumable protocol so slow connections don't burn two
+      // minutes against Fastly's direct-upload timeout.
       //
       // The OS transfer applies its own generous safety timeout internally and
       // must NOT be cut by the in-process network timeout — doing so would
@@ -866,6 +865,9 @@ class UploadRepository {
       // Bytes are read before the transfer so the timing line can report
       // throughput even if the file is gone by the time the phase ends.
       final videoBytes = videoFile.existsSync() ? videoFile.lengthSync() : null;
+      final isRetry =
+          (upload.retryCount ?? 0) > 0 ||
+          upload.status == UploadStatus.retrying;
       final transferWatch = Stopwatch()..start();
 
       BlossomUploadResult result;
@@ -878,7 +880,7 @@ class UploadRepository {
           description: upload.description,
           hashtags: upload.hashtags,
           proofManifestJson: upload.proofManifestJson,
-          useBackgroundFirst: useBackgroundUpload,
+          useBackgroundFirst: useBackgroundUpload && !isRetry,
           resumableTimeout: _retryConfig.networkTimeout,
           resumableSession: upload.resumableSession,
           onResumableSessionUpdated: (session) {
