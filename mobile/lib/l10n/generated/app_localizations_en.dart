@@ -11579,6 +11579,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Cloud size';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Petal size';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -11705,6 +11708,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Ghosts';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Endless Zoom';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoetrope';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Doodle Notebook';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Heart Bokeh';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Confetti Cannon';
+
+  @override
   String get videoEditorEffectScratchOff => 'Scratch Off';
 
   @override
@@ -11721,6 +11739,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Clouds Close';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Petals Away';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Rose Petals';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -14098,6 +14122,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Water Wave';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Smoke';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edit transition';

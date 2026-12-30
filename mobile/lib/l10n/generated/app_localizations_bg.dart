@@ -11590,6 +11590,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Размер на облаците';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Размер на листенцата';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -11716,6 +11719,21 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Призраци';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Безкраен зум';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Зоотроп';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Тетрадка с драсканици';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Боке със сърца';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Оръдие за конфети';
+
+  @override
   String get videoEditorEffectScratchOff => 'Изтриване';
 
   @override
@@ -11732,6 +11750,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Облаците се затварят';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Листенцата отлитат';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Листенца от рози';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -14117,6 +14141,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Водна вълна';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Дим';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

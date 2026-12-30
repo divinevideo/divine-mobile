@@ -103,6 +103,29 @@ final Map<String, (String, _Uniforms)> _effects = {
     'burning_motion',
     (t, k) => [k, 2 * t, 0.2, 1.5, 0.05],
   ),
+  // At its fastest, a step a second, once straight and once turned as far as
+  // it goes.
+  'endless zoom': ('endless_zoom', (t, k) => [k, 0.6, t % 1, 0, 0.5, 0.5]),
+  'turned endless zoom': (
+    'endless_zoom',
+    (t, k) => [k, 0.6, t % 1, math.pi / 4, 0.5, 0.5],
+  ),
+  // Seven of its ten pictures pass in three seconds.
+  'zoetrope': (
+    'zoetrope',
+    (t, k) => [k, -2 * math.pi * 0.7 * t / _seconds, 0.44, 0.04, 0.07, 0.03],
+  ),
+  'doodle notebook': (
+    'doodle_notebook',
+    (t, k) => [k, (t * 8).floorToDouble(), 2, 0.09, 0.17, 0.62],
+  ),
+  'heart bokeh': ('heart_bokeh', (t, k) => [k, 3 * t, 2, 0.32]),
+  // Two shots as close as they come on the beat.
+  'confetti cannon': (
+    'confetti_cannon',
+    (t, k) =>
+        t < 2 ? [k, t, -1, 3, 0, 0, 2, 1.3] : [k, t - 2, t, 1, 3, 1, 2, 1.3],
+  ),
   'lenticular': (
     'lenticular',
     (t, k) => [k, -math.cos(2 * math.pi * 8 * t / 6.3), 2, 0.02, 3],
@@ -293,6 +316,7 @@ void main() {
       ('a scratch card', 17.0),
       ('a wall of balloons', 18.0),
       ('a bank of clouds', 19.0),
+      ('a bed of rose petals', 20.0),
     ]) {
       testWidgets(
         '$name that opens and closes a short video that loops does not '

@@ -23,7 +23,8 @@ abstract final class EffectSettingKeys {
   /// their centre. For the aurora, how far down its front curtain hangs, as a
   /// share of the height from the top. For the firelight, how far up its glow
   /// rises, as a share of the height. For the pixel stretch, how much of the
-  /// frame its streaks cover, as a share of the frame along them.
+  /// frame its streaks cover, as a share of the frame along them. For the
+  /// confetti cannon, how far it shoots, as a share of the default.
   static const reach = 'reach';
 
   /// How strongly and how far the black light's glow spreads around what
@@ -261,6 +262,11 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       sandDrawingVideoEffectId => _sandDrawingSettings,
       ghostsVideoEffectId => _ghostsSettings,
       sparklerVideoEffectId => _sparklerSettings,
+      endlessZoomVideoEffectId => _endlessZoomSettings,
+      zoetropeVideoEffectId => _zoetropeSettings,
+      doodleNotebookVideoEffectId => _doodleNotebookSettings,
+      heartBokehVideoEffectId => _heartBokehSettings,
+      confettiCannonVideoEffectId => _confettiCannonSettings,
       lenticularVideoEffectId => _lenticularSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
@@ -1661,6 +1667,100 @@ const _sparklerSettings = <EffectSetting>[
   _centerY,
   _lightSize,
   _lightSpeed,
+];
+
+/// How fast the endless zoom flies, into its print or out of it, how far each
+/// print is turned in the one around it, and where it lies.
+const _endlessZoomSettings = <EffectSetting>[
+  _lightSpeed,
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.zoomIn),
+      (value: -1, label: EffectSettingLabel.zoomOut),
+    ],
+    defaultValue: 1,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.angle,
+    label: EffectSettingLabel.angle,
+    group: EffectSettingGroup.look,
+    defaultValue: 0,
+    min: -45,
+    max: 45,
+    divisions: 18,
+    unit: EffectSliderUnit.degrees,
+  ),
+  _centerX,
+  _centerY,
+];
+
+/// The colour of the drum's lacquer, how fast it turns, at most half as fast
+/// again as by default, as its pictures could flash any faster, and which way
+/// the pictures run.
+const _zoetropeSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF700B13,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 1.5,
+  ),
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.right),
+      (value: -1, label: EffectSettingLabel.left),
+    ],
+    defaultValue: 1,
+  ),
+];
+
+/// The ink of the doodle notebook and how large the squares of its paper are.
+const _doodleNotebookSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF172B9E,
+  ),
+  _lightSize,
+];
+
+/// How large the hearts are, how dim a light may be and still open into them,
+/// and how fast they sway.
+const _heartBokehSettings = <EffectSetting>[
+  _lightSize,
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+  ),
+  _lightSpeed,
+];
+
+/// How large the confetti cannon's pieces are and how far it shoots them.
+const _confettiCannonSettings = <EffectSetting>[
+  _lightSize,
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 1.3,
+  ),
 ];
 
 /// The lenticular card's ribs and how fast it tilts, and how far back its

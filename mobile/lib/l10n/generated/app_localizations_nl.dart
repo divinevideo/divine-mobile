@@ -11544,6 +11544,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Grootte van de wolken';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Grootte van de blaadjes';
+
+  @override
   String get videoEditorEffectFadeIn => 'Infaden';
 
   @override
@@ -11670,6 +11673,21 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Spoken';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Eindeloze zoom';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoötroop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Krabbelschrift';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Hartjesbokeh';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Confettikanon';
+
+  @override
   String get videoEditorEffectScratchOff => 'Openkrassen';
 
   @override
@@ -11686,6 +11704,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Wolken dicht';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Blaadjes waaien weg';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Rozenblaadjes';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';
@@ -14064,6 +14088,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Watergolf';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Rook';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Overgang bewerken';

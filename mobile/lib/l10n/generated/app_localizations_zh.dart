@@ -10855,6 +10855,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => '云朵大小';
 
   @override
+  String get videoEditorEffectShapePetalSize => '花瓣大小';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10981,6 +10984,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectGhosts => '小幽灵';
 
   @override
+  String get videoEditorEffectEndlessZoom => '无限变焦';
+
+  @override
+  String get videoEditorEffectZoetrope => '走马灯';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => '涂鸦本';
+
+  @override
+  String get videoEditorEffectHeartBokeh => '爱心光斑';
+
+  @override
+  String get videoEditorEffectConfettiCannon => '彩纸炮';
+
+  @override
   String get videoEditorEffectScratchOff => '刮开';
 
   @override
@@ -10997,6 +11015,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => '云合';
+
+  @override
+  String get videoEditorEffectPetalsAway => '花瓣飞散';
+
+  @override
+  String get videoEditorEffectRosePetals => '玫瑰花瓣';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -13242,6 +13266,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => '水波';
+
+  @override
+  String get videoEditorTransitionSmoke => '烟雾';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '编辑转场';

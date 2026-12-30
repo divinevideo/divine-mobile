@@ -19335,6 +19335,12 @@ abstract class AppLocalizations {
   /// **'Cloud size'**
   String get videoEditorEffectShapeCloudSize;
 
+  /// Screen reader label of the slider while the rose petal intro or outro is picked: it sets how large the petals are.
+  ///
+  /// In en, this message translates to:
+  /// **'Petal size'**
+  String get videoEditorEffectShapePetalSize;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -19587,6 +19593,36 @@ abstract class AppLocalizations {
   /// **'Ghosts'**
   String get videoEditorEffectGhosts;
 
+  /// Name of a video effect in the video effects picker: the picture holds a small print of itself, which holds another, and the view flies into them for ever.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless Zoom'**
+  String get videoEditorEffectEndlessZoom;
+
+  /// Name of a video effect in the video effects picker: a zoetrope, the old optical toy. A drum with slits turns in front of the picture, with a strip of pictures of the video inside. In languages where the word is hardly known, a plain name for a spinning drum with moving pictures is fine.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoetrope'**
+  String get videoEditorEffectZoetrope;
+
+  /// Name of a video effect in the video effects picker: the picture scribbled with a ballpoint pen on the squared paper of a school notebook.
+  ///
+  /// In en, this message translates to:
+  /// **'Doodle Notebook'**
+  String get videoEditorEffectDoodleNotebook;
+
+  /// Name of a video effect in the video effects picker: lights in the picture turn into soft hearts, like the blurred lights in the background of a photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart Bokeh'**
+  String get videoEditorEffectHeartBokeh;
+
+  /// Name of a video effect in the video effects picker: cannons in the bottom corners fire confetti over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Confetti Cannon'**
+  String get videoEditorEffectConfettiCannon;
+
   /// Name of an intro effect in the video effects picker: the silver coat of a scratch card is scratched off with a coin and shows the picture.
   ///
   /// In en, this message translates to:
@@ -19622,6 +19658,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clouds Close'**
   String get videoEditorEffectCloudsClose;
+
+  /// Name of an intro effect in the video effects picker: rose petals lie on the picture, and the wind carries them off and shows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Petals Away'**
+  String get videoEditorEffectPetalsAway;
+
+  /// Name of an outro effect in the video effects picker: the wind lays rose petals on the picture until they cover it.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose Petals'**
+  String get videoEditorEffectRosePetals;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -23954,6 +24002,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Water Wave'**
   String get videoEditorTransitionWave;
+
+  /// Transition option: a bank of smoke rolls over the picture and clears to show the next clip.
+  ///
+  /// In en, this message translates to:
+  /// **'Smoke'**
+  String get videoEditorTransitionSmoke;
 
   /// Accessibility label for the button between two clips that opens the transition picker.
   ///
