@@ -16,6 +16,7 @@ from release_train.providers import (
     DeferredReview,
     Play,
     ProviderError,
+    ResponseUnavailable,
     request_json,
     verify_bundle,
 )
@@ -449,6 +450,69 @@ class PlayEditRetryTest(unittest.TestCase):
             self.assertEqual(sum(url.partition('?')[0].endswith(step) for url in self.calls), 1)
 
 
+class PlayDraftRecoveryTest(unittest.TestCase):
+    payload = b'signed bundle'
+    digest = hashlib.sha256(payload).hexdigest()
+    older = {"bundles": [{"versionCode": 9}]}
+
+    def setUp(self):
+        self.http = FakeHTTP()
+
+    def run_upload(self, *responses):
+        self.http.responses = [{"id": "first"}, *responses]
+        Play("token", request=self.http).upload(self.payload, 10, self.digest, notes=play_notes())
+
+    def test_expired_draft_restarts_once_with_same_signed_bytes(self):
+        expired = ProviderError("bad request", diagnostic={"code": 400, "message": "Edit has expired."})
+        self.run_upload(expired, {"id": "fresh"}, self.older, {"versionCode": 10})
+        calls = self.http.calls
+        self.assertEqual([c[0] for c in calls], ["POST", "POST", "POST", "GET", "POST", "PUT", "POST"])
+        self.assertEqual(calls[1][3], calls[4][3])
+        self.assertTrue(all("/edits/fresh" in c[1] for c in calls[3:]))
+        self.assertIn(":commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW", calls[-1][1])
+
+    def test_lost_response_recovers_exact_bundle_without_reupload(self):
+        self.run_upload(ResponseUnavailable("lost"), {
+            "bundles": [{"versionCode": 10, "sha256": self.digest}]
+        })
+        self.assertEqual([c[0] for c in self.http.calls], ["POST", "POST", "GET", "PUT", "POST"])
+        self.assertTrue(self.http.calls[2][1].endswith("/edits/first/bundles"))
+        self.assertTrue(self.http.calls[3][1].endswith("/edits/first/tracks/internal"))
+
+    def test_lost_upload_restarts_only_after_discard_and_fresh_inventory(self):
+        self.run_upload(ResponseUnavailable("lost"), self.older, {}, {"id": "fresh"},
+                        self.older, {"versionCode": 10})
+        self.assertEqual([c[0] for c in self.http.calls],
+                         ["POST", "POST", "GET", "DELETE", "POST", "GET", "POST", "PUT", "POST"])
+        self.assertTrue(self.http.calls[3][1].endswith("/edits/first"))
+        self.assertTrue(self.http.calls[5][1].endswith("/edits/fresh/bundles"))
+
+    def test_unverified_draft_or_changed_inventory_stops_before_retry(self):
+        lost = ResponseUnavailable("lost")
+        for responses in [
+            (lost, ProviderError("unreadable")),
+            (lost, {}),
+            (lost, {"bundles": [{"versionCode": "10"}]}),
+            (lost, {"bundles": [{"versionCode": 10, "sha256": "0" * 64}]}),
+            (lost, self.older, ProviderError("discard failed")),
+            (lost, self.older, {}, {"id": "fresh"}, {"bundles": [{"versionCode": 11}]}),
+            (lost, self.older, {}, {"id": "fresh"}, {"bundles": [{"versionCode": 10}]}),
+            (ProviderError("invalid", diagnostic={"code": 400, "message": "bad bundle"}),),
+        ]:
+            with self.subTest(responses=responses), self.assertRaises(ProviderError):
+                self.http = FakeHTTP()
+                self.run_upload(*responses)
+            self.assertEqual(sum("/bundles?" in c[1] for c in self.http.calls), 1)
+            self.assertFalse(any("/tracks/" in c[1] or ":commit" in c[1] for c in self.http.calls))
+
+    def test_second_expiry_does_not_loop(self):
+        expired = ProviderError("expired", diagnostic={"code": 400, "message": "Edit has expired."})
+        with self.assertRaises(ProviderError):
+            self.run_upload(expired, {"id": "fresh"}, self.older, expired)
+        self.assertEqual(sum("/bundles?" in c[1] for c in self.http.calls), 2)
+        self.assertFalse(any(":commit" in c[1] for c in self.http.calls))
+
+
 class PlayUploadTransportTest(unittest.TestCase):
     def test_slow_bundle_upload_can_finish_after_one_minute(self):
         calls = []
@@ -506,7 +570,8 @@ class PlayUploadTransportTest(unittest.TestCase):
                     ):
                         Play('token').upload(artifact, 123, digest, notes=play_notes())
                 self.assertNotIn('secret transport details', str(error.exception))
-                self.assertEqual(len(calls), 2)
+                self.assertEqual(len(calls), 3)
+                self.assertTrue(calls[-1].endswith('/edits/edit/bundles'))
 
 
 class AppleErrorDiagnosticTest(unittest.TestCase):

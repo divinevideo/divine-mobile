@@ -40,6 +40,9 @@ class ProviderError(RuntimeError):
         self.diagnostic = diagnostic
 
 
+class ResponseUnavailable(ProviderError):
+    """No usable response arrived. A write may have succeeded."""
+
 
 class BeforeStoreMutationError(ProviderError):
     """Preparation failed before any submission or publication write was attempted."""
@@ -205,7 +208,7 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             getattr(error, "reason", None), TimeoutError
         )
         detail = "Provider request timed out" if timed_out else "Provider response unavailable"
-        raise ProviderError(
+        raise ResponseUnavailable(
             detail + "; reconcile any mutation before retrying"
         ) from None
 
@@ -539,30 +542,75 @@ class Play:
             ) from None
         return self.commit(edit)
 
+    def _send_bundle(self, edit, raw):
+        url = (
+            "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/"
+            + PACKAGE
+            + f"/edits/{edit}/bundles?uploadType=media"
+        )
+        # Large AAB uploads need more time than small metadata requests.
+        # Google recommends at least two minutes for edits.bundles.upload.
+        return self.request(
+            "POST",
+            url,
+            self.headers | {"Content-Type": "application/octet-stream"},
+            raw,
+            timeout=300,
+        )
+
+    def _draft_bundle(self, edit, number, digest):
+        """Require an unambiguous inventory before resuming a lost upload."""
+        result = self.call("GET", f"/edits/{edit}/bundles")
+        bundles = result.get("bundles") if isinstance(result, dict) else None
+        if not isinstance(bundles, list) or any(
+            not isinstance(b, dict) or type(b.get("versionCode")) is not int for b in bundles
+        ):
+            raise ProviderError("Cannot verify Play draft inventory")
+        current = [b for b in bundles if b["versionCode"] >= int(number)]
+        if not current:
+            return None
+        if (len(current) == 1 and current[0]["versionCode"] == int(number)
+                and current[0].get("sha256") == digest):
+            return current[0]
+        raise ProviderError("Conflicting or newer bundle in Play draft")
+
+    def _stage_bundle(self, edit, raw, number, digest):
+        # No track changes or commit have been attempted. Limit recovery to
+        # this draft stage and at most one additional upload of verified bytes.
+        try:
+            return edit, self._send_bundle(edit, raw)
+        except ResponseUnavailable as lost:
+            try:
+                present = self._draft_bundle(edit, number, digest)
+            except ProviderError:
+                raise lost from None
+            if present is not None:
+                return edit, present
+            # Fence off a late upload before starting a replacement draft.
+            self.call("DELETE", f"/edits/{edit}")
+        except ProviderError as error:
+            detail = error.diagnostic or {}
+            if (detail.get("code") != 400
+                    or not re.match(r"^(?:this )?edit has expired\b", detail.get("message", ""), re.I)):
+                raise
+
+        fresh = self.edit()
+        if self._draft_bundle(fresh, number, digest) is not None:
+            raise ProviderError("Bundle already present outside the original Play draft")
+        return fresh, self._send_bundle(fresh, raw)
+
     def upload(self, path, number, digest, *, notes, allow_console_review=False):
         from release_train.release_notes import PLAY_LOCALES, validate_localizations
 
         notes = validate_localizations(notes, limit=500, required=PLAY_LOCALES)
         raw = verify_bundle(path, digest)
         edit = self.edit()
-        url = (
-            "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/"
-            + PACKAGE
-            + f"/edits/{edit}/bundles?uploadType=media"
-        )
         try:
-            # Large AAB uploads need more time than small metadata requests.
-            # Google recommends at least two minutes for edits.bundles.upload.
-            bundle = self.request(
-                "POST",
-                url,
-                self.headers | {"Content-Type": "application/octet-stream"},
-                raw,
-                timeout=300,
-            )
+            edit, bundle = self._stage_bundle(edit, raw, number, digest)
         except ProviderError as error:
-            raise ProviderError("Google Play bundle upload failed: " + str(error), diagnostic=error.diagnostic) from None
-        if str(bundle.get("versionCode")) != str(number):
+            raise ProviderError("Google Play bundle upload failed: " + str(error),
+                                diagnostic=error.diagnostic) from None
+        if not isinstance(bundle, dict) or str(bundle.get("versionCode")) != str(number):
             raise ProviderError(
                 "Uploaded AAB versionCode differs from authenticated release identity"
             )
