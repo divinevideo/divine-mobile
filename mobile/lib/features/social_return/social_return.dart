@@ -10,7 +10,7 @@ const bool socialPreview =
 
 /// A visit stores one time, never an inventory of videos or people.
 class FollowingVisits {
-  const FollowingVisits(this._prefs);
+  FollowingVisits(this._prefs);
 
   final SharedPreferences _prefs;
   static const _prefix = 'following_last_visit_';
@@ -25,14 +25,33 @@ class FollowingVisits {
     }
   }
 
-  Future<int?> start(String owner, int now) async {
+  String? _owner;
+  Future<int?>? _cutoff;
+
+  // Loading, failure and empty states unmount the picker. They must not
+  // advance the cutoff on the next successful snapshot of the same visit.
+  Future<int?> start(String owner, int now) {
+    if (owner != _owner) leave();
+    _owner = owner;
+    return _cutoff ??= _recordVisit(owner, now);
+  }
+
+  void leave() {
+    _owner = null;
+    _cutoff = null;
+  }
+
+  Future<int?> _recordVisit(String owner, int now) async {
     final previous = _prefs.getInt(key(owner));
     final saved = _prefs.setInt(key(owner), now);
     await clearOtherAccounts(owner);
     return await saved && previous != null && previous < now ? previous : null;
   }
 
-  Future<void> reset(String owner) => _prefs.remove(key(owner));
+  Future<void> reset(String owner) async {
+    if (_owner == owner) _cutoff = Future.value();
+    await _prefs.remove(key(owner));
+  }
 }
 
 /// Index into the same filtered snapshot the pager uses. No re-fetch or
@@ -113,18 +132,27 @@ ClipWeek clipWeek(
                 !message.isMarkedSensitive &&
                 message.retractionStatus == DmRetractionStatus.none &&
                 message.createdAt <= now &&
-                message.createdAt > now - 7 * 86400 &&
                 message.tags.any((tag) => tag.firstOrNull == weekTag),
           )
           .toList()
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        ..sort((a, b) {
+          final byTime = a.createdAt.compareTo(b.createdAt);
+          return byTime != 0 ? byTime : a.id.compareTo(b.id);
+        });
 
-  final invitation = relevant
-      .where(
-        (m) => m.tags.any((tag) => listEquals(tag, const [weekTag, 'invite'])),
-      )
-      .firstOrNull;
-  if (invitation == null) {
+  // Establish each week's first invitation before checking expiry. A second
+  // device may have sent another invitation before it learned of the first.
+  const week = 7 * Duration.secondsPerDay;
+  DmMessage? invitation;
+  for (final message in relevant) {
+    if (invitation != null && message.createdAt < invitation.createdAt + week) {
+      continue;
+    }
+    if (message.tags.any((tag) => listEquals(tag, const [weekTag, 'invite']))) {
+      invitation = message;
+    }
+  }
+  if (invitation == null || now >= invitation.createdAt + week) {
     return (status: WeekStatus.available, invitation: null);
   }
   var status = invitation.senderPubkey == owner

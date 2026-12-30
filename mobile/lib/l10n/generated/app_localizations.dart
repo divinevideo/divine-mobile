@@ -9560,11 +9560,11 @@ abstract class AppLocalizations {
   /// **'Reset last visit'**
   String get feedFollowingReset;
 
-  /// No description provided for @feedFollowingCatchUpVideo.
+  /// The position of a single video in the catch-up menu. The ordinal is already formatted for the locale.
   ///
   /// In en, this message translates to:
   /// **'Video {number}'**
-  String feedFollowingCatchUpVideo(int number);
+  String feedFollowingCatchUpVideo(String number);
 
   /// No description provided for @feedModeFollowing.
   ///

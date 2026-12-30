@@ -5749,7 +5749,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get feedFollowingReset => 'Reset last visit';
 
   @override
-  String feedFollowingCatchUpVideo(int number) {
+  String feedFollowingCatchUpVideo(String number) {
     return 'Video $number';
   }
 

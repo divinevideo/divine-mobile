@@ -4,6 +4,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart' show MaterialLocalizations;
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/features/social_return/social_return.dart';
@@ -98,6 +99,7 @@ class FollowingCatchUp extends StatelessWidget {
     }
 
     final videos = eligible();
+    final numbers = MaterialLocalizations.of(context);
     final selected = await context.showVideoPausingSelectionMenu(
       title: Text(
         videos.isEmpty ? l10n.feedFollowingCaughtUp : l10n.feedFollowingCatchUp,
@@ -105,7 +107,9 @@ class FollowingCatchUp extends StatelessWidget {
       options: [
         for (final (index, id) in videos.keys.indexed)
           VineBottomSheetSelectionOptionData(
-            label: l10n.feedFollowingCatchUpVideo(index + 1),
+            label: l10n.feedFollowingCatchUpVideo(
+              numbers.formatDecimal(index + 1),
+            ),
             value: id,
           ),
         VineBottomSheetSelectionOptionData(

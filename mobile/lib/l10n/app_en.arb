@@ -4591,9 +4591,10 @@
   "feedFollowingReset": "Reset last visit",
   "feedFollowingCatchUpVideo": "Video {number}",
   "@feedFollowingCatchUpVideo": {
+    "description": "The position of a single video in the catch-up menu. The ordinal is already formatted for the locale.",
     "placeholders": {
       "number": {
-        "type": "int"
+        "type": "String"
       }
     }
   },

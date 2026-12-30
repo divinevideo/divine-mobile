@@ -152,12 +152,12 @@ void main() {
       }
 
       await tapClock();
-      await tester.tap(find.text(l10n.feedFollowingCatchUpVideo(1)));
+      await tester.tap(find.text(l10n.feedFollowingCatchUpVideo('1')));
       await tester.pumpAndSettle();
       expect(opened, [0]);
       await tapClock();
       hidden = true;
-      await tester.tap(find.text(l10n.feedFollowingCatchUpVideo(1)));
+      await tester.tap(find.text(l10n.feedFollowingCatchUpVideo('1')));
       await tester.pumpAndSettle();
       expect(opened, [0]);
       await tapClock();

@@ -294,6 +294,11 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   /// Tracks the active Home video without forcing route updates while swiping.
   late int _currentIndex;
 
+  // Own the cutoff above the transient feed loading and empty states.
+  late final _followingVisits = FollowingVisits(
+    ref.read(sharedPreferencesProvider),
+  );
+
   final _feedVideosKey = GlobalKey<FeedVideosState>();
   int? _pendingTuningAutoAdvanceIndex;
 
@@ -324,8 +329,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
         final owner = ref.read(nostrSessionProvider).signedInPubkey;
         if (owner != null) {
           runDetached(
-            FollowingVisits(ref.read(sharedPreferencesProvider))
-                .clearOtherAccounts(owner),
+            _followingVisits.clearOtherAccounts(owner),
             'clear old Following visit',
             logName: 'VideoFeedView',
             category: LogCategory.ui,
@@ -487,6 +491,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     // → fullscreen video → pop back to profile), which the active tab alone
     // cannot detect.
     ref.listen(activeBranchIndexProvider, (previous, current) {
+      if (socialPreview && current != 0) _followingVisits.leave();
       _syncFeedActive();
       if (previous != null &&
           previous != 0 &&
@@ -651,6 +656,13 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                   _pagePosition.value = state.currentIndex.toDouble();
                 },
               ),
+              if (socialPreview)
+                BlocListener<VideoFeedBloc, VideoFeedBlocState>(
+                  listenWhen: (previous, current) =>
+                      previous.source.type == VideoFeedSourceType.following &&
+                      current.source.type != VideoFeedSourceType.following,
+                  listener: (_, _) => _followingVisits.leave(),
+                ),
               // Mark UI ready when videos first become available.
               BlocListener<VideoFeedBloc, VideoFeedBlocState>(
                 listenWhen: (previous, current) =>
@@ -928,9 +940,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                                       VideoFeedSourceType.following
                               ? FollowingCatchUp(
                                   owner: viewer,
-                                  visits: FollowingVisits(
-                                    ref.read(sharedPreferencesProvider),
-                                  ),
+                                  visits: _followingVisits,
                                   hidden: (video) =>
                                       _hiddenForCatchUp(viewer, video),
                                   open: _animateToPage,

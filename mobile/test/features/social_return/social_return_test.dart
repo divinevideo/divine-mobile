@@ -29,7 +29,11 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final visits = FollowingVisits(prefs);
       expect(await visits.start(owner, seconds - 100), isNull);
+      visits.leave();
       expect(await visits.start(owner, seconds), seconds - 100);
+      expect(await visits.start(owner, seconds + 1), seconds - 100);
+      visits.leave();
+      expect(await visits.start(owner, seconds + 2), seconds);
       expect(await visits.start(friend, seconds), isNull);
       expect(prefs.getInt(FollowingVisits.key(owner)), isNull);
       await visits.reset(friend);
@@ -76,15 +80,16 @@ void main() {
       },
     );
 
-    DmMessage message(String sender, int age, List<String> tag) => DmMessage(
-      id: age.toString(),
-      conversationId: 'thread',
-      senderPubkey: sender,
-      content: 'example',
-      createdAt: seconds - age,
-      giftWrapId: 'wrap',
-      tags: [tag],
-    );
+    DmMessage message(String sender, int age, List<String> tag, {String? id}) =>
+        DmMessage(
+          id: id ?? age.toString(),
+          conversationId: 'thread',
+          senderPubkey: sender,
+          content: 'example',
+          createdAt: seconds - age,
+          giftWrapId: 'wrap',
+          tags: [tag],
+        );
 
     test(
       'a mutual week needs the other person and expires without renewal',
@@ -138,6 +143,49 @@ void main() {
           WeekStatus.available,
         );
         expect(week([accept]).status, WeekStatus.available);
+      },
+    );
+
+    test('a delayed duplicate cannot reopen a declined invitation', () {
+      const day = Duration.secondsPerDay;
+      final invite = message(owner, 7 * day, const [weekTag, 'invite']);
+      final duplicate = message(owner, 6 * day, const [weekTag, 'invite']);
+      final decline = message(friend, 5 * day, [weekTag, 'leave', invite.id]);
+      final messages = [duplicate, decline, invite];
+      ClipWeek at(int time) =>
+          clipWeek(messages, owner: friend, peer: owner, now: time);
+
+      expect(at(seconds - 1), (
+        status: WeekStatus.closed,
+        invitation: invite.id,
+      ));
+      expect(at(seconds), (status: WeekStatus.available, invitation: null));
+      final fresh = message(owner, 0, const [weekTag, 'invite']);
+      messages.insert(0, fresh);
+      expect(at(seconds), (status: WeekStatus.invited, invitation: fresh.id));
+      expect(at(seconds + 7 * day).status, WeekStatus.available);
+    });
+
+    test(
+      'simultaneous invitations resolve by ID regardless of arrival order',
+      () {
+        final first = message(owner, 10, const [
+          weekTag,
+          'invite',
+        ], id: 'a' * 64);
+        final second = message(friend, 10, const [
+          weekTag,
+          'invite',
+        ], id: 'b' * 64);
+        for (final messages in [
+          [first, second],
+          [second, first],
+        ]) {
+          expect(clipWeek(messages, owner: owner, peer: friend, now: seconds), (
+            status: WeekStatus.waiting,
+            invitation: first.id,
+          ));
+        }
       },
     );
 
