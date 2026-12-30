@@ -43,6 +43,9 @@ class _VideosRepository extends Mock implements VideosRepository {
 
   @override
   bool isVideoKnownDeleted(VideoEvent video) => false;
+
+  @override
+  bool isBlocked(VideoEvent video) => false;
 }
 
 class _CuratedListRepository extends Mock implements CuratedListRepository {}
@@ -115,6 +118,7 @@ List<(ClassicRecommendationsRequest, String?)> _stubClassicRecommendations(
     () => videos.applyContentPreferences(
       any(),
       includeUnavailable: any(named: 'includeUnavailable'),
+      onHidden: any(named: 'onHidden'),
     ),
   ).thenAnswer(
     (call) => call.positionalArguments.single as List<VideoEvent>,
@@ -530,6 +534,7 @@ void main() {
           () => home.videos.applyContentPreferences(
             any(),
             includeUnavailable: true,
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
@@ -597,6 +602,7 @@ void main() {
         () => home.videos.applyContentPreferences(
           any(),
           includeUnavailable: any(named: 'includeUnavailable'),
+          onHidden: any(named: 'onHidden'),
         ),
       ).thenAnswer(
         (call) => (call.positionalArguments.single as List<VideoEvent>)
@@ -640,6 +646,7 @@ void main() {
           () => home.videos.applyContentPreferences(
             any(),
             includeUnavailable: true,
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
@@ -1006,6 +1013,7 @@ void main() {
           () => home.videos.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
@@ -1100,6 +1108,7 @@ void main() {
           () => home.videos.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
@@ -1185,6 +1194,7 @@ void main() {
           () => home.videos.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
