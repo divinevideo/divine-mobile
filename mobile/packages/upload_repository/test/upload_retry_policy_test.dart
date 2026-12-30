@@ -121,7 +121,7 @@ void main() {
         );
       });
 
-      test('416 → true: the next attempt asks for the stored offset', () {
+      test('416 → true: a saved session can recover the stored offset', () {
         expect(
           policy.isRetriableError(
             const BlossomUploadFailureException(

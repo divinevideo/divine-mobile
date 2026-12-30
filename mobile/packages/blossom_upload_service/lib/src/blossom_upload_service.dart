@@ -1065,7 +1065,7 @@ class BlossomUploadService {
   /// [_isTransientUploadError] classify a caught failure as transient:
   ///
   ///   * a recoverable chunk failure, or
-  ///   * `statusCode` is in the retriable set (500, 502, 503, 504, 429, 408), or
+  ///   * `statusCode` is 408, 429, 500, 502, 503 or 504, or
   ///   * `isTransientNetworkFailure` is `true` — set by [_uploadToServer]
   ///     when it caught a [DioException] of type connection / send /
   ///     receive timeout or connection error and converted it to a result
