@@ -1266,6 +1266,8 @@ class NostrClient {
   /// [requiredRelays] keeps relays from an earlier read in the retry even if
   /// their shared connections have since dropped. Every required relay and
   /// every currently connected relay must answer for the read to complete.
+  /// For the user's own replaceable events, this also requires the relays
+  /// configured after discovery, even if their pooled connections failed.
   /// If any required relay is disallowed, the read reports `timedOut` and
   /// opens no connections.
   ///
@@ -1286,10 +1288,14 @@ class NostrClient {
   }) => _readWithOwnRelays(
     filters,
     read: () async {
+      // Discovery can add a relay after the caller took its snapshot. A failed
+      // pooled dial is precisely why the fresh read must still ask it.
       final read = await _readOnFreshConnections(
         filters,
         timeout: timeout,
-        requiredRelays: requiredRelays,
+        requiredRelays: _readsOwnReplaceables(filters)
+            ? {...requiredRelays, ...configuredRelays}.toList()
+            : requiredRelays,
       );
       return (
         events: read.events,

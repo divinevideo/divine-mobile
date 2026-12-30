@@ -742,6 +742,32 @@ void main() {
             Filter(authors: [_pubkey], kinds: const [_contactList]),
           ]);
 
+      test('requires a relay discovered only on the fresh retry', () {
+        fakeAsync((async) {
+          final servers = _servers()..[_own] = _Server(reachable: false);
+          var first = true;
+          final client = _client(
+            async,
+            servers,
+            lookUp: () async {
+              if (!first) return const [_own];
+              first = false;
+              return null;
+            },
+          );
+          expect(_settle(async, _readContactList(client)).timedOut, isTrue);
+          final retry = client.queryEventsOnFreshConnections(
+            [
+              Filter(authors: [_pubkey], kinds: const [_contactList]),
+            ],
+            requiredRelays: client.configuredRelays,
+          );
+
+          expect(_settle(async, retry).timedOut, isTrue);
+          expect(client.configuredRelays, contains(_own));
+        });
+      });
+
       test('asks a relay on the list', () {
         fakeAsync((async) {
           final client = _client(async, _servers(), lookUp: ownList);
