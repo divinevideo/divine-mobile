@@ -275,7 +275,11 @@ void main() {
   void stubResumableControlPlane({required String uploadId}) {
     // Capability HEAD — advertises resumable sessions.
     when(
-      () => dio.head<dynamic>(any(), options: any(named: 'options')),
+      () => dio.head<dynamic>(
+        any(),
+        options: any(named: 'options'),
+        cancelToken: any(named: 'cancelToken'),
+      ),
     ).thenAnswer(
       (_) async => Response(
         requestOptions: RequestOptions(path: '/upload'),
@@ -355,13 +359,18 @@ void main() {
         // The resumable control plane was never reached: no HEAD /upload
         // capability probe, no POST /upload/init.
         verifyNever(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         );
         verifyNever(
           () => dio.post<dynamic>(
             any(),
             data: any(named: 'data'),
             options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         );
       },
@@ -387,6 +396,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -420,7 +430,11 @@ void main() {
         expect(transport.enqueuedTaskIds, equals(['task-2']));
         // ...and the resumable fallback was reached.
         verify(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).called(1);
         verify(
           () => dio.put<dynamic>(
@@ -428,6 +442,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).called(2);
       },
@@ -487,6 +502,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -549,7 +565,11 @@ void main() {
         );
 
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenThrow(
           DioException(
             requestOptions: RequestOptions(path: '/'),
@@ -562,6 +582,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenThrow(
           DioException(
@@ -685,6 +706,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -844,7 +866,11 @@ void main() {
 
         // Capability HEAD (called by uploadVideo).
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer((invocation) async {
           final url = invocation.positionalArguments.first as String;
           if (url == '$_testServer/upload') {
@@ -877,6 +903,7 @@ void main() {
             any(),
             data: any(named: 'data'),
             options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final url = invocation.positionalArguments.first as String;
@@ -900,6 +927,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -940,6 +968,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).called(1);
       },
@@ -964,6 +993,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -1002,6 +1032,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).called(2);
       },
@@ -1026,6 +1057,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -1088,6 +1120,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).thenAnswer((invocation) async {
           final options = invocation.namedArguments[#options] as Options;
@@ -1126,6 +1159,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         ).called(2);
       },
@@ -1194,7 +1228,11 @@ void main() {
       // Resumable leg never reached: the OS leg outlived resumableTimeout and
       // still won, proving resumableTimeout did not cut it.
       verifyNever(
-        () => dio.head<dynamic>(any(), options: any(named: 'options')),
+        () => dio.head<dynamic>(
+          any(),
+          options: any(named: 'options'),
+          cancelToken: any(named: 'cancelToken'),
+        ),
       );
     });
 
@@ -1284,13 +1322,18 @@ void main() {
         // ...but the chunked resumable path was never touched: no capability
         // HEAD, no init/complete POST, no chunk PUT.
         verifyNever(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         );
         verifyNever(
           () => dio.post<dynamic>(
             any(),
             data: any(named: 'data'),
             options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         );
         verifyNever(
@@ -1299,6 +1342,7 @@ void main() {
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
+            cancelToken: any(named: 'cancelToken'),
           ),
         );
       },
@@ -1323,7 +1367,11 @@ void main() {
         );
 
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1459,7 +1507,11 @@ void main() {
         expect(result.success, isTrue);
         expect(transport.enqueuedTaskIds, equals(['task-exact-1mib']));
         verifyNever(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         );
       },
     );
@@ -1479,7 +1531,11 @@ void main() {
         // Server advertises a 4-byte resumable threshold (smaller than our
         // 8-byte videoFile).
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1592,7 +1648,11 @@ void main() {
         );
 
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1642,7 +1702,11 @@ void main() {
         );
 
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1725,7 +1789,11 @@ void main() {
 
         // Server does not advertise resumable-sessions.
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1824,7 +1892,11 @@ void main() {
         );
 
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),
@@ -1930,7 +2002,11 @@ void main() {
           backgroundTransport: transport,
         );
         when(
-          () => dio.head<dynamic>(any(), options: any(named: 'options')),
+          () => dio.head<dynamic>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+          ),
         ).thenAnswer(
           (_) async => Response(
             requestOptions: RequestOptions(path: '/upload'),

@@ -696,6 +696,9 @@ class BlossomUploadService {
   /// result. Distinct from a returned failure, which carries its own reason.
   static const String _outcomeThrew = 'error:threw';
 
+  /// Cancel reason that tells a user's stop apart from the upload watchdog's.
+  static const String _userStopReason = 'Upload stopped by the user';
+
   /// Attribute value for an enqueue that never happened because the OS had
   /// already completed the transfer while the app was dead.
   static const String _outcomeReused = 'reused';
@@ -721,6 +724,10 @@ class BlossomUploadService {
 
   /// In-memory cache of capability discovery results keyed by server URL.
   final Map<String, _CachedCapability> _capabilityCache = {};
+
+  /// Tokens of the running [uploadVideoWithResume] calls keyed by task id, so
+  /// [cancelBackgroundUpload] can stop their in-process transfer.
+  final Map<String, CancelToken> _uploadTokens = {};
 
   /// Determine which Blossom server to use for upload
   ///
@@ -1032,11 +1039,6 @@ class BlossomUploadService {
   /// `error:<reason>`, so the attribute's cardinality is bounded by
   /// [BlossomUploadFailureReason]; an unclassified failure reports `unknown`,
   /// matching how callers are told to treat a null reason.
-  ///
-  /// [BlossomUploadFailureReason.cancelled] needs no special case: it is only
-  /// ever produced by [_backgroundTransferResult] from an OS terminal event,
-  /// which arrives after the enqueue trace has already been tagged and
-  /// stopped. No traced result can carry it.
   static String _traceOutcome(BlossomUploadResult? result) {
     if (result == null) return _outcomeThrew;
     if (result.success) return _outcomeSuccess;
@@ -2420,6 +2422,14 @@ class BlossomUploadService {
         }
       }
 
+      if (cancelToken?.cancelError?.error == _userStopReason) {
+        return tracedResult = const BlossomUploadResult(
+          success: false,
+          errorMessage: _userStopReason,
+          failureReason: BlossomUploadFailureReason.cancelled,
+        );
+      }
+
       // All servers failed
       Log.error(
         'All ${serverUrls.length} servers failed '
@@ -2650,13 +2660,15 @@ class BlossomUploadService {
     }
   }
 
-  /// Stops an in-flight OS background upload previously enqueued via
-  /// [uploadVideoInBackground] under [taskId].
+  /// Stops the upload running under [taskId], whether the OS owns the transfer
+  /// or [uploadVideoWithResume] is sending chunks in-process.
   ///
-  /// Without this the OS keeps streaming the file to completion even after the
-  /// user cancels, wasting bandwidth on a video that will never be published.
-  /// A no-op when no [backgroundTransport] is configured.
+  /// Without this the file keeps uploading to completion even after the user
+  /// cancels, wasting bandwidth on a video that will never be published. A
+  /// stopped [uploadVideoWithResume] returns
+  /// [BlossomUploadFailureReason.cancelled].
   Future<void> cancelBackgroundUpload(String taskId) async {
+    _uploadTokens[taskId]?.cancel(_userStopReason);
     await backgroundTransport?.cancel(taskId);
   }
 
@@ -2713,115 +2725,145 @@ class BlossomUploadService {
     void Function(BlossomResumableUploadSession)? onResumableSessionUpdated,
     void Function(double)? onProgress,
   }) async {
-    // A prior attempt already created a session with committed chunks on the
-    // server. Re-running the whole-file OS PUT would discard that progress,
-    // so go straight to chunked resume via HEAD -> remaining chunks.
-    final hasSession = resumableSession != null;
-
-    if (useBackgroundFirst &&
-        !hasSession &&
-        backgroundTransport != null &&
-        await _shouldAttemptDirectBackgroundUpload(
-          videoFile: videoFile,
-          directUploadThresholdBytes: directUploadThresholdBytes,
-        )) {
-      Log.info(
-        'OS-first upload attempt for task $taskId '
-        '(no resumable session yet)',
-        name: 'BlossomUploadService',
-        category: LogCategory.video,
-      );
-      try {
-        final backgroundResult = await uploadVideoInBackground(
+    final stopToken = _uploadTokens[taskId] = CancelToken();
+    try {
+      // A prior attempt already created a session with committed chunks on the
+      // server. Re-running the whole-file OS PUT would discard that progress,
+      // so go straight to chunked resume via HEAD -> remaining chunks.
+      if (useBackgroundFirst &&
+          resumableSession == null &&
+          backgroundTransport != null) {
+        final osResult = await _uploadOsFirst(
           videoFile: videoFile,
           taskId: taskId,
           proofManifestJson: proofManifestJson,
+          directUploadThresholdBytes: directUploadThresholdBytes,
           onProgress: onProgress,
         );
-        if (backgroundResult.success) {
-          return backgroundResult;
-        }
-        // A user pause/cancel tears down the OS transfer, which surfaces as a
-        // `cancelled` terminal event. That is a deliberate, terminal stop —
-        // falling through to runResumable() would re-upload the whole file
-        // from byte 0 and let a later success overwrite the paused/cancelled
-        // state (#6086). Only genuine transport failures fall through.
-        if (backgroundResult.failureReason ==
-            BlossomUploadFailureReason.cancelled) {
-          return backgroundResult;
-        }
-        Log.warning(
-          'OS-first upload failed '
-          '(${backgroundResult.failureReason}); '
-          'falling back to chunked resumable',
-          name: 'BlossomUploadService',
-          category: LogCategory.video,
-        );
-      } on Object catch (e) {
-        // uploadVideoInBackground normally returns failures rather than
-        // throwing, but guard against unexpected exceptions so the publish
-        // still gets a resumable retry rather than dying.
-        Log.warning(
-          'OS-first upload threw ($e); '
-          'falling back to chunked resumable',
-          name: 'BlossomUploadService',
-          category: LogCategory.video,
-        );
+        if (osResult != null) return osResult;
       }
 
-      // The OS attempt failed (or threw) without being cancelled, so we are
-      // about to run the in-process resumable leg. The native transfer may
-      // still be live — e.g. the OS leg gave up on its own safety timeout
-      // while the OS keeps streaming — so cancel it first; otherwise both
-      // legs would upload the same file concurrently.
-      await cancelBackgroundUpload(taskId);
+      // Resumable path (also the only path when the OS attempt is disabled or
+      // unavailable). uploadVideo handles capability discovery, server
+      // iteration, and the init/HEAD/chunk/complete flow, threading the session
+      // callback through so each committed chunk is persisted by the caller.
+      //
+      // Only this in-process leg is bounded by resumableTimeout — the OS leg
+      // above already completed (success or failure) under its own timeout.
+      Future<BlossomUploadResult> runResumable([
+        CancelToken? token,
+        void Function(double)? advance,
+        void Function()? restart,
+      ]) => uploadVideo(
+        videoFile: videoFile,
+        nostrPubkey: nostrPubkey,
+        title: title,
+        proofManifestJson: proofManifestJson,
+        description: description,
+        hashtags: hashtags,
+        resumableSession: resumableSession,
+        cancelToken: token,
+        onTransferStart: restart,
+        onResumableSessionUpdated: (session) {
+          if (token?.isCancelled ?? false) return;
+          onResumableSessionUpdated?.call(session);
+        },
+        onProgress: (progress) {
+          if (token?.isCancelled ?? false) return;
+          advance?.call(progress);
+          onProgress?.call(progress);
+        },
+      );
+
+      if (resumableTimeout == null) return await runResumable(stopToken);
+      // Return a network failure to the existing retry policy so the next
+      // attempt resumes from the last offset the server acknowledged.
+      return await watchUpload(
+        deadline: resumableTimeout,
+        cancelToken: stopToken,
+        transfer: runResumable,
+        stalled: () => const BlossomUploadResult(
+          success: false,
+          errorMessage: 'Video upload stopped making progress',
+          failureReason: BlossomUploadFailureReason.network,
+          isTransientNetworkFailure: true,
+        ),
+      );
+    } finally {
+      // A retry under the same id may already have registered its own token.
+      if (identical(_uploadTokens[taskId], stopToken)) {
+        _uploadTokens.remove(taskId);
+      }
+    }
+  }
+
+  /// Sends [videoFile] through the OS when it may go out as one whole-file
+  /// `PUT`. Returns `null` when the in-process transfer has to run instead.
+  Future<BlossomUploadResult?> _uploadOsFirst({
+    required File videoFile,
+    required String taskId,
+    required String? proofManifestJson,
+    required int? directUploadThresholdBytes,
+    required void Function(double)? onProgress,
+  }) async {
+    if (!await _shouldAttemptDirectBackgroundUpload(
+      videoFile: videoFile,
+      directUploadThresholdBytes: directUploadThresholdBytes,
+    )) {
+      return null;
     }
 
-    // Resumable path (also the only path when the OS attempt is disabled or
-    // unavailable). uploadVideo handles capability discovery, server
-    // iteration, and the init/HEAD/chunk/complete flow, threading the session
-    // callback through so each committed chunk is persisted by the caller.
-    //
-    // Only this in-process leg is bounded by resumableTimeout — the OS leg
-    // above already completed (success or failure) under its own timeout.
-    Future<BlossomUploadResult> runResumable([
-      CancelToken? token,
-      void Function(double)? advance,
-      void Function()? restart,
-    ]) => uploadVideo(
-      videoFile: videoFile,
-      nostrPubkey: nostrPubkey,
-      title: title,
-      proofManifestJson: proofManifestJson,
-      description: description,
-      hashtags: hashtags,
-      resumableSession: resumableSession,
-      cancelToken: token,
-      onTransferStart: restart,
-      onResumableSessionUpdated: (session) {
-        if (token?.isCancelled ?? false) return;
-        onResumableSessionUpdated?.call(session);
-      },
-      onProgress: (progress) {
-        if (token?.isCancelled ?? false) return;
-        advance?.call(progress);
-        onProgress?.call(progress);
-      },
+    Log.info(
+      'OS-first upload attempt for task $taskId '
+      '(no resumable session yet)',
+      name: 'BlossomUploadService',
+      category: LogCategory.video,
     );
+    try {
+      final backgroundResult = await uploadVideoInBackground(
+        videoFile: videoFile,
+        taskId: taskId,
+        proofManifestJson: proofManifestJson,
+        onProgress: onProgress,
+      );
+      if (backgroundResult.success) {
+        return backgroundResult;
+      }
+      // A user pause/cancel tears down the OS transfer, which surfaces as a
+      // `cancelled` terminal event. That is a deliberate, terminal stop —
+      // falling through to runResumable() would re-upload the whole file
+      // from byte 0 and let a later success overwrite the paused/cancelled
+      // state (#6086). Only genuine transport failures fall through.
+      if (backgroundResult.failureReason ==
+          BlossomUploadFailureReason.cancelled) {
+        return backgroundResult;
+      }
+      Log.warning(
+        'OS-first upload failed '
+        '(${backgroundResult.failureReason}); '
+        'falling back to chunked resumable',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+    } on Object catch (e) {
+      // uploadVideoInBackground normally returns failures rather than
+      // throwing, but guard against unexpected exceptions so the publish
+      // still gets a resumable retry rather than dying.
+      Log.warning(
+        'OS-first upload threw ($e); '
+        'falling back to chunked resumable',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+    }
 
-    if (resumableTimeout == null) return runResumable();
-    // Return a network failure to the existing retry policy so the next
-    // attempt resumes from the last offset the server acknowledged.
-    return watchUpload(
-      deadline: resumableTimeout,
-      transfer: runResumable,
-      stalled: () => const BlossomUploadResult(
-        success: false,
-        errorMessage: 'Video upload stopped making progress',
-        failureReason: BlossomUploadFailureReason.network,
-        isTransientNetworkFailure: true,
-      ),
-    );
+    // The OS attempt failed (or threw) without being cancelled, so we are
+    // about to run the in-process resumable leg. The native transfer may
+    // still be live — e.g. the OS leg gave up on its own safety timeout
+    // while the OS keeps streaming — so cancel it first; otherwise both
+    // legs would upload the same file concurrently.
+    await backgroundTransport?.cancel(taskId);
+    return null;
   }
 
   /// Maps a terminal [BlossomBackgroundTransferEvent] to a

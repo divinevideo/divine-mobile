@@ -42,6 +42,9 @@ void main() {
 
     // Create mocks
     mockBlossomService = _MockBlossomUploadService();
+    when(
+      () => mockBlossomService.cancelBackgroundUpload(any()),
+    ).thenAnswer((_) async {});
 
     // Create upload manager
     uploadManager = UploadManager(
@@ -109,6 +112,11 @@ void main() {
           cancelledUpload.errorMessage,
           equals('Upload cancelled by user'),
         );
+        // This manager runs without the OS-backed upload, and the in-process
+        // transfer has to stop as well.
+        verify(
+          () => mockBlossomService.cancelBackgroundUpload(upload.id),
+        ).called(1);
 
         // Clean up
         await testVideoFile.delete();

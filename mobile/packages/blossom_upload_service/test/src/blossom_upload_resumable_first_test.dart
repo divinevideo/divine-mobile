@@ -1,0 +1,325 @@
+// ABOUTME: Tests uploads that skip the OS-backed PUT and go straight to
+// ABOUTME: chunked resumable sessions, against a fake Blossom server.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:blossom_upload_service/blossom_upload_service.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const int _mebibyte = 1024 * 1024;
+const _divineServer = 'https://media.divine.video';
+const _pubkey =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+class _FakeAuthProvider implements BlossomAuthProvider {
+  @override
+  bool get isAuthenticated => true;
+
+  @override
+  Future<BlossomSignedEvent?> createAndSignEvent({
+    required int kind,
+    required String content,
+    required List<List<String>> tags,
+  }) async => BlossomSignedEvent(
+    json: {
+      'id': 'event-id',
+      'pubkey': _pubkey,
+      'created_at': 0,
+      'kind': kind,
+      'tags': tags,
+      'content': content,
+      'sig': 'signature',
+    },
+  );
+}
+
+/// A Blossom server that supports resumable sessions and records each request
+/// as `<host> <operation>`.
+class _FakeBlossomServer implements HttpClientAdapter {
+  final List<String> requests = [];
+
+  /// Runs before a chunk is answered, with the one-based chunk number.
+  Future<void> Function(int chunk)? onChunk;
+
+  int _chunks = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    await requestStream?.drain<void>();
+    final host = options.uri.host;
+    final path = options.uri.path;
+
+    if (options.method == 'HEAD') {
+      return ResponseBody.fromString(
+        '',
+        200,
+        headers: {
+          DivineUploadHeaders.extensions: [
+            DivineUploadExtensions.resumableSessions,
+          ],
+        },
+      );
+    }
+    if (path.endsWith('/upload/init')) {
+      requests.add('$host init');
+      return _json({
+        'uploadId': 'upload-1',
+        'uploadUrl': 'https://$host/sessions/upload-1',
+        'chunkSize': _mebibyte,
+        'nextOffset': 0,
+      });
+    }
+    if (path.startsWith('/sessions/')) {
+      final chunk = ++_chunks;
+      requests.add('$host chunk $chunk');
+      await onChunk?.call(chunk);
+      final range = options.headers['Content-Range'] as String;
+      final end = int.parse(range.split('-').last.split('/').first);
+      return ResponseBody.fromString(
+        '',
+        204,
+        headers: {
+          DivineUploadHeaders.uploadOffset: ['${end + 1}'],
+        },
+      );
+    }
+    requests.add('$host ${path.endsWith('/complete') ? 'complete' : 'PUT'}');
+    return _json({'url': 'https://$host/blob', 'sha256': 'hash'});
+  }
+
+  ResponseBody _json(Map<String, Object?> body) => ResponseBody.fromString(
+    jsonEncode(body),
+    200,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _FakeTransport implements BlossomBackgroundTransport {
+  final StreamController<BlossomBackgroundTransferEvent> _events =
+      StreamController.broadcast();
+
+  final List<String> enqueuedTaskIds = [];
+  final List<String> cancelledTaskIds = [];
+
+  /// The terminal status each enqueued transfer reports.
+  BlossomBackgroundTransferStatus outcome =
+      BlossomBackgroundTransferStatus.completed;
+
+  @override
+  Stream<BlossomBackgroundTransferEvent> get events => _events.stream;
+
+  @override
+  Future<void> enqueue({
+    required String taskId,
+    required String url,
+    required String method,
+    required Map<String, String> headers,
+    required String filePath,
+  }) async {
+    enqueuedTaskIds.add(taskId);
+    scheduleMicrotask(
+      () => _events.add(
+        BlossomBackgroundTransferEvent(taskId: taskId, status: outcome),
+      ),
+    );
+  }
+
+  @override
+  Future<void> cancel(String taskId) async => cancelledTaskIds.add(taskId);
+
+  @override
+  Future<BlossomBackgroundTransferEvent?> takeBufferedTerminalEvent(
+    String taskId,
+  ) async => null;
+}
+
+class _RecordingPerformanceMonitor implements BlossomPerformanceMonitor {
+  final Map<String, String> outcomes = {};
+
+  @override
+  BlossomPerformanceTrace startOperationTrace(String name) =>
+      _RecordingTrace((outcome) => outcomes[name] = outcome);
+}
+
+class _RecordingTrace implements BlossomPerformanceTrace {
+  _RecordingTrace(this._onOutcome);
+
+  final void Function(String outcome) _onOutcome;
+
+  @override
+  void putAttribute(String attribute, String value) {
+    if (attribute == 'outcome') _onOutcome(value);
+  }
+
+  @override
+  void setMetric(String metricName, int value) {}
+
+  @override
+  Future<void> stop() async {}
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('resumable-first uploads', () {
+    late Directory tempDir;
+    late _FakeBlossomServer server;
+    late _FakeTransport transport;
+    late _RecordingPerformanceMonitor monitor;
+    late BlossomUploadService service;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues(const {});
+      tempDir = await Directory.systemTemp.createTemp('resumable_first');
+      server = _FakeBlossomServer();
+      transport = _FakeTransport();
+      monitor = _RecordingPerformanceMonitor();
+      service = BlossomUploadService(
+        authProvider: _FakeAuthProvider(),
+        dio: Dio()..httpClientAdapter = server,
+        defaultServerUrl: _divineServer,
+        backgroundTransport: transport,
+        performanceMonitor: monitor,
+      );
+    });
+
+    tearDown(() => tempDir.delete(recursive: true));
+
+    File videoOf(int bytes) {
+      final file = File('${tempDir.path}/video.mp4');
+      file.openSync(mode: FileMode.write)
+        ..truncateSync(bytes)
+        ..closeSync();
+      return file;
+    }
+
+    Future<BlossomUploadResult> upload(
+      File video, {
+      Duration? resumableTimeout = const Duration(minutes: 10),
+    }) => service.uploadVideoWithResume(
+      videoFile: video,
+      nostrPubkey: _pubkey,
+      taskId: 'task-1',
+      title: 'Video',
+      description: null,
+      hashtags: null,
+      proofManifestJson: null,
+      resumableTimeout: resumableTimeout,
+    );
+
+    group('cancelBackgroundUpload', () {
+      Future<void> stopDuringFirstChunk(int chunk) async {
+        if (chunk == 1) await service.cancelBackgroundUpload('task-1');
+      }
+
+      for (final timeout in [const Duration(minutes: 10), null]) {
+        test('stops a chunked transfer without trying anything else '
+            '(resumableTimeout: $timeout)', () async {
+          SharedPreferences.setMockInitialValues(const {
+            'blossom_server_url': 'https://blossom.example',
+            'use_blossom_upload': true,
+          });
+          await service.uploadVideoWithResume(
+            videoFile: videoOf(1),
+            nostrPubkey: _pubkey,
+            taskId: 'warm-up',
+            title: 'Caches that the custom server supports resumable',
+            description: null,
+            hashtags: null,
+            proofManifestJson: null,
+            useBackgroundFirst: false,
+          );
+          server
+            ..requests.clear()
+            .._chunks = 0
+            ..onChunk = stopDuringFirstChunk;
+
+          final result = await upload(
+            videoOf(3 * _mebibyte),
+            resumableTimeout: timeout,
+          );
+
+          expect(result.success, isFalse);
+          expect(
+            result.failureReason,
+            equals(BlossomUploadFailureReason.cancelled),
+          );
+          expect(
+            server.requests,
+            equals(['blossom.example init', 'blossom.example chunk 1']),
+          );
+          expect(
+            monitor.outcomes[uploadTraceName],
+            equals('error:cancelled'),
+          );
+        });
+      }
+
+      test('stops the chunked transfer that follows a failed OS one', () async {
+        transport.outcome = BlossomBackgroundTransferStatus.failed;
+        server.onChunk = stopDuringFirstChunk;
+
+        final result = await upload(videoOf(_mebibyte));
+
+        expect(transport.enqueuedTaskIds, equals(['task-1']));
+        expect(
+          result.failureReason,
+          equals(BlossomUploadFailureReason.cancelled),
+        );
+        expect(server.requests.last, equals('media.divine.video chunk 1'));
+      });
+
+      test('stops an immediate retry even while the stopped attempt is still '
+          'unwinding', () async {
+        final video = videoOf(3 * _mebibyte);
+        final chunkStarted = [Completer<void>(), Completer<void>()];
+        final answers = Completer<void>();
+        server.onChunk = (chunk) {
+          chunkStarted[chunk - 1].complete();
+          return answers.future;
+        };
+
+        final stopped = upload(video);
+        await chunkStarted[0].future;
+        final stop = service.cancelBackgroundUpload('task-1');
+        final retried = upload(video);
+        await stop;
+        expect(
+          (await stopped).failureReason,
+          equals(BlossomUploadFailureReason.cancelled),
+        );
+
+        await chunkStarted[1].future;
+        await service.cancelBackgroundUpload('task-1');
+        expect(
+          (await retried).failureReason,
+          equals(BlossomUploadFailureReason.cancelled),
+        );
+        answers.complete();
+      });
+
+      test('leaves other uploads running', () async {
+        server.onChunk = (_) => service.cancelBackgroundUpload('task-2');
+
+        final result = await upload(videoOf(2 * _mebibyte));
+
+        expect(result.success, isTrue);
+        expect(server.requests.last, equals('media.divine.video complete'));
+      });
+    });
+  });
+}

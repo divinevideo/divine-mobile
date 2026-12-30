@@ -279,17 +279,15 @@ class UploadRepository {
       _processingPollTimers.remove(uploadId)?.cancel();
     }
 
-    if (useBackgroundUpload) {
-      for (final uploadId in uploadIds) {
-        try {
-          await _blossomService.cancelBackgroundUpload(uploadId);
-        } catch (e) {
-          Log.warning(
-            'Failed to cancel upload $uploadId during owner cleanup: $e',
-            name: 'UploadManager',
-            category: LogCategory.video,
-          );
-        }
+    for (final uploadId in uploadIds) {
+      try {
+        await _blossomService.cancelBackgroundUpload(uploadId);
+      } catch (e) {
+        Log.warning(
+          'Failed to cancel upload $uploadId during owner cleanup: $e',
+          name: 'UploadManager',
+          category: LogCategory.video,
+        );
       }
     }
     return uploads;
@@ -1311,12 +1309,9 @@ class UploadRepository {
       _userStoppedUploadIds.add(uploadId);
     }
 
-    // Stop the OS-owned background transfer if this upload used one; the
-    // in-process path is torn down by its request timeout. Without this the OS
-    // keeps uploading a video the user already cancelled.
-    if (useBackgroundUpload) {
-      await _blossomService.cancelBackgroundUpload(uploadId);
-    }
+    // Without this the transfer, OS-owned or in-process, keeps uploading a
+    // video the user already cancelled.
+    await _blossomService.cancelBackgroundUpload(uploadId);
 
     // Update status to failed so it can be retried later
     final cancelledUpload = upload.copyWith(
