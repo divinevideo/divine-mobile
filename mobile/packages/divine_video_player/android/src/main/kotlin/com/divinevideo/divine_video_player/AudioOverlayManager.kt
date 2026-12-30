@@ -66,8 +66,9 @@ internal class AudioOverlayManager(
 
     /**
      * How long a player standing ready takes to sound once it is started,
-     * learned from the last start and kept across tracks set again: the
-     * editor sets them anew on every confirmed change.
+     * learned from the last start on a cue. Kept across tracks set again, as
+     * the editor sets them anew on every confirmed change, until the sound
+     * moves to or from a wireless output.
      */
     var startLeadMs: Long = DEFAULT_START_LEAD_MS
         private set
@@ -79,11 +80,11 @@ internal class AudioOverlayManager(
      * How far into a sound to start it where the picture already is, so it is
      * heard on the picture.
      *
-     * Nothing through a speaker or a cable: nobody hears it come that late,
-     * and it would lose its beginning. Over Bluetooth a song under the whole
-     * video was heard 0.3 s behind, taken for drift, and stuttered from one
-     * correction to the next. An effect plays in full there; see
-     * [playsInFullFrom].
+     * Nothing up to [MAX_UNNOTICED_LEAD_MS], as through a speaker or a cable:
+     * nobody hears it come that late, and it would lose its beginning. Over
+     * Bluetooth a song under the whole video was heard 0.3 s behind, taken for
+     * drift, and stuttered from one correction to the next. An effect plays in
+     * full there; see [playsInFullFrom].
      */
     private val skippedLeadMs: Long
         get() = if (startLeadMs > MAX_UNNOTICED_LEAD_MS) startLeadMs else 0L
@@ -346,10 +347,9 @@ internal class AudioOverlayManager(
     }
 
     /**
-     * Syncs every overlay track to the current global video position.
-     *
-     * Starts, pauses, or drift-corrects each overlay based on whether
-     * the video position falls within that track's active range.
+     * Starts, stops or corrects each track by where the video is, and gets it
+     * ready for its next start. Over a paused video, makes the tracks ready to
+     * play on.
      */
     fun update(clock: AudioOverlayClock) {
         cancelRest()
@@ -762,8 +762,9 @@ internal class AudioOverlayManager(
         private const val STEADY_AFTER_MS = 300L
 
         /**
-         * How long after a start a player's position is not judged: it is
-         * estimated until its output reports; see [OverlayOutputClock].
+         * How long after a start or a correcting seek a player's position is
+         * not judged: it is estimated until its output reports; see
+         * [OverlayOutputClock].
          */
         private const val SETTLED_AFTER_MS = 1_000L
 
@@ -796,7 +797,7 @@ internal class AudioOverlayManager(
             AudioDeviceInfo.TYPE_BLE_SPEAKER,
         )
 
-        /** Longer than any audio output takes to start. */
+        /** Caps [startLeadMs]; waking Bluetooth headphones can take longer. */
         private const val MAX_START_LEAD_MS = 500L
 
         private const val NANOS_PER_MS = 1_000_000.0
@@ -891,10 +892,16 @@ internal class AudioOverlayEntry(
     /** When it was last started from where it stood ready. */
     var startedAtNanos: Long? = null
 
-    /** How far behind the picture it was started on purpose, in video time. */
+    /**
+     * How far behind the picture it may play uncorrected, in video time: how
+     * late it was started on purpose, then how late it was measured to be.
+     */
     var behindMs: Long = 0L
 
-    /** Until when it is left alone after starting on its cue. */
+    /**
+     * Until when it is left alone after starting on its cue, or after stopping
+     * where its track ends.
+     */
     var steadyFromMs: Long? = null
 
     /** Until when its position is not judged after a start or a seek. */
@@ -918,7 +925,8 @@ internal class AudioOverlayEntry(
 
     /**
      * How far past the picture a seek puts this track, in file milliseconds:
-     * what its last seek cost it before it sounded again.
+     * what its last seek cost it before it sounded again, or what
+     * [expectSeekLead] assumed.
      *
      * A seek stops the track until its audio output runs again, which left
      * it about 0.3 s behind on a Galaxy S26, more than the drift

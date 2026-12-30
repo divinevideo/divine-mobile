@@ -503,10 +503,9 @@ final class AudioOverlayManager {
         }
     }
 
-    /// Syncs every overlay track to the current global video position.
-    ///
-    /// Starts, pauses, or drift-corrects each overlay based on whether
-    /// the video position falls within that track's active range.
+    /// Starts, stops or corrects each track by where the video is, and gets it
+    /// ready for its next start. Over a paused video, makes the tracks ready to
+    /// play on.
     func update(_ clock: AudioOverlayClock) {
         guard !tracks.isEmpty else { return }
         // Runs every 0.2 seconds on the main queue for every player instance.
@@ -678,8 +677,8 @@ final class AudioOverlayManager {
     ) {
         setEnd(of: entry, lap: clock.lap)
         entry.cue = .scheduled(audioSec: audioSec, hostSec: hostSec)
-        // AVFoundation raises when a player that may wait is given a time.
         entry.steadyFromSec = nil
+        // AVFoundation raises when a player that may wait is given a time.
         entry.player.automaticallyWaitsToMinimizeStalling = false
         entry.player.setRate(
             Float(clock.speed * entry.speed),
@@ -802,11 +801,11 @@ final class AudioOverlayManager {
     /// to: the export applies the same mix volumes.
     ///
     /// The mix needs the file's audio track and duration, which load
-    /// asynchronously; a local file resolves them long before the 0.2 s
-    /// position sync first starts the overlay. The fade and boost are read
-    /// once they have, so the latest of overlapping calls wins. They are kept
-    /// after that, so a later call — a volume dragged live — swaps the mix in
-    /// at once and never holds a fading track silent while it reloads.
+    /// asynchronously; a local file usually resolves them before the overlay
+    /// starts. The fade and boost are read once they have, so the latest of
+    /// overlapping calls wins. They are kept after that, so a later call — a
+    /// volume dragged live — swaps the mix in at once and never holds a fading
+    /// track silent while it reloads.
     private func attachMix(to entry: AudioOverlayEntry) {
         guard let item = entry.player.currentItem else { return }
         guard !entry.fade.isNone || entry.boost > 1 || entry.volumeCurve != nil else {
