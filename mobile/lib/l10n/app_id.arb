@@ -3953,7 +3953,6 @@
     }
   },
   "videoEditorTimelineTrimClipHint": "Seret pegangan untuk mengatur durasi klip",
-  "videoEditorTimelineTrimClipSemanticLabel": "Pangkas klip",
   "videoEditorTimelineTrimEndSemanticLabel": "Pangkas akhir",
   "videoEditorTimelineTrimStartSemanticLabel": "Pangkas awal",
   "videoEditorUndoSemanticLabel": "Batalkan",

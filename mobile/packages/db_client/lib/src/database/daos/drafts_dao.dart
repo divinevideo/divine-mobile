@@ -224,7 +224,20 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   /// What only the payload holds comes from the index
   /// [createDraftLibraryIndexSql] creates, so listing the drafts reads no
   /// editor history either.
-  Future<List<DraftSummaryRow>> getDraftSummaries({String? ownerPubkey}) {
+  Future<List<DraftSummaryRow>> getDraftSummaries({String? ownerPubkey}) =>
+      _summaryRows(ownerPubkey: ownerPubkey).get();
+
+  /// Observe only an exactly owned draft and copies or parts that may
+  /// lock it. Changes to its clips must trigger a fresh viability check.
+  Stream<List<DraftSummaryRow>> watchReminderRows({
+    required String id,
+    required String ownerPubkey,
+  }) => _summaryRows(ownerPubkey: ownerPubkey, reminderId: id).watch();
+
+  Selectable<DraftSummaryRow> _summaryRows({
+    required String? ownerPubkey,
+    String? reminderId,
+  }) {
     // The plus hides the column from its own index. SQLite prefers that one
     // otherwise, and then opens every payload it leads to.
     const owner = CustomExpression<String>('+owner_pubkey');
@@ -254,29 +267,41 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         hasPostTime,
         seriesName,
       ])
-      ..where(const CustomExpression<bool>('json_valid(data)'))
+      ..where(
+        CustomExpression<bool>(
+          'json_valid(data)',
+          watchedTables: [if (reminderId != null) clips],
+        ),
+      )
       ..where(_ownedOrLegacy(owner, ownerPubkey))
       ..orderBy([OrderingTerm.desc(drafts.lastModified)]);
-    return query
-        .map(
-          (row) => DraftSummaryRow(
-            id: row.read(drafts.id)!,
-            title: row.read(drafts.title)!,
-            lastModified: row.read(drafts.lastModified)!,
-            publishStatus: row.read(drafts.publishStatus)!,
-            customThumbnailPath: row.read(drafts.customThumbnailPath),
-            renderedFilePath: row.read(drafts.renderedFilePath),
-            renderedThumbnailPath: row.read(drafts.renderedThumbnailPath),
-            finalRenderVersion: row.read(version)!,
-            canAddToSeries: row.read(canAdd)!,
-            maxOutputDurationMs: row.read(duration),
-            seriesPartsPublished: row.read(partsPublished)!,
-            sourceDraftId: row.read(sourceId),
-            hasPostTime: row.read(hasPostTime)!,
-            seriesName: row.read(seriesName),
-          ),
-        )
-        .get();
+    if (reminderId != null) {
+      // The Library accepts legacy lock rows. Its unowned drafts, however,
+      // cannot be a reminder target.
+      final target = drafts.id.equals(reminderId);
+      query.where(
+        (target & owner.isNotNull()) |
+            (target.not() & sourceId.equals(reminderId)),
+      );
+    }
+    return query.map(
+      (row) => DraftSummaryRow(
+        id: row.read(drafts.id)!,
+        title: row.read(drafts.title)!,
+        lastModified: row.read(drafts.lastModified)!,
+        publishStatus: row.read(drafts.publishStatus)!,
+        customThumbnailPath: row.read(drafts.customThumbnailPath),
+        renderedFilePath: row.read(drafts.renderedFilePath),
+        renderedThumbnailPath: row.read(drafts.renderedThumbnailPath),
+        finalRenderVersion: row.read(version)!,
+        canAddToSeries: row.read(canAdd)!,
+        maxOutputDurationMs: row.read(duration),
+        seriesPartsPublished: row.read(partsPublished)!,
+        sourceDraftId: row.read(sourceId),
+        hasPostTime: row.read(hasPostTime)!,
+        seriesName: row.read(seriesName),
+      ),
+    );
   }
 
   /// Cross-account inventory for diagnostics, without reading draft payloads.

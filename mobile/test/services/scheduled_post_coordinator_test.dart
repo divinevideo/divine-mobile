@@ -11,6 +11,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/held_post_event.dart';
 import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -78,6 +79,7 @@ void main() {
   late Object? broadcastError;
   late Future<void> Function()? duringBroadcast;
   late List<(Event, String?)> recorded;
+  late List<Event> savedSounds;
   late List<(Event, ScheduledPost?)> seriesAppends;
   late SeriesEpisodeOutcome seriesOutcome;
   late Set<String> retryingEpisodes;
@@ -108,6 +110,7 @@ void main() {
     broadcastError = null;
     duringBroadcast = null;
     recorded = [];
+    savedSounds = [];
     seriesAppends = [];
     seriesOutcome = SeriesEpisodeOutcome.settled;
     retryingEpisodes = {};
@@ -137,6 +140,7 @@ void main() {
       },
       recordPublish: (event, {uploadId}) async =>
           recorded.add((event, uploadId)),
+      saveSound: (sound) async => savedSounds.add(sound),
       sign:
           ({
             required int kind,
@@ -221,6 +225,7 @@ void main() {
     bool collab = false,
     String? series,
     String? proof,
+    String? soundId,
   }) {
     return Event(
       owner,
@@ -233,6 +238,8 @@ void main() {
           ['p', collaborator, 'wss://relay.divine.video', 'collaborator'],
         if (series != null) ['a', '30005:$owner:$series', '', 'series'],
         if (proof != null) ['proofmode', proof],
+        if (soundId != null)
+          ['e', soundId, 'wss://relay.divine.video', 'audio'],
       ],
       'A plant video',
       createdAt: (at ?? publishAt).millisecondsSinceEpoch ~/ 1000,
@@ -243,12 +250,14 @@ void main() {
     Event event, {
     ScheduledPostStatus? status,
     String draftId = 'draft-1',
+    List<HeldPostEvent> heldEvents = const [],
   }) async {
     final post = await repository.enqueue(
       event: event,
       draftId: draftId,
       uploadId: 'upload-1',
       expireAfterSecs: 86400,
+      heldEvents: heldEvents,
     );
     if (status != null) {
       await database.scheduledPostsDao.updateStatus(
@@ -3101,6 +3110,401 @@ void main() {
         await pumpEventQueue();
 
         expect(broadcasts, hasLength(2));
+      });
+    });
+
+    group('the sound and captions a post holds back', () {
+      late Event sound;
+      late Event captions;
+      late Event video;
+
+      setUp(() {
+        final createdAt = publishAt.millisecondsSinceEpoch ~/ 1000;
+        sound = Event(
+          owner,
+          1063,
+          const [
+            ['url', 'https://cdn.example.com/sound.wav'],
+          ],
+          '',
+          createdAt: createdAt,
+        );
+        captions = Event(
+          owner,
+          39307,
+          const [
+            ['d', 'subtitles:video-1'],
+          ],
+          'WEBVTT',
+          createdAt: createdAt,
+        );
+        video = buildEvent(soundId: sound.id);
+      });
+
+      Future<void> schedulePost({
+        ScheduledPostStatus? status,
+        HeldEventHandOff handOff = HeldEventHandOff.none,
+      }) => enqueue(
+        video,
+        status: status,
+        heldEvents: [
+          HeldPostEvent(sound, savesToMySounds: true, handOff: handOff),
+          HeldPostEvent(captions, handOff: handOff),
+        ],
+      );
+
+      Future<List<HeldPostEvent>> heldEvents() async =>
+          ScheduledPostsRepository.heldEventsOf(
+            (await repository.getById(video.id))!,
+          );
+
+      List<String> idsSentToSchedule() => [
+        for (final event in verify(
+          () => client.schedule(captureAny()),
+        ).captured)
+          (event as Event).id,
+      ];
+
+      void stubCancelled() => when(
+        () => client.cancel(any()),
+      ).thenAnswer((_) async => const ScheduleCancelled());
+
+      List<String> idsWithdrawn() =>
+          verify(() => client.cancel(captureAny())).captured.cast<String>();
+
+      void stubListed(ScheduledPostServerState state) =>
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([serverEntry(video, state)]),
+          );
+
+      /// Takes the video and refuses every other kind, as a relay does that
+      /// only holds videos.
+      void stubOnlyVideosAccepted() =>
+          when(() => client.schedule(any())).thenAnswer((invocation) async {
+            final event = invocation.positionalArguments.first as Event;
+            if (event.kind != 34236) {
+              return const ScheduleSubmitRejected(
+                statusCode: 400,
+                kind: ScheduleRejectionKind.invalidRequest,
+                message: 'kind not schedulable',
+                provesNotHeld: true,
+              );
+            }
+            return ScheduleSubmitAccepted(
+              eventId: event.id,
+              publishAt: event.createdAt,
+            );
+          });
+
+      test('go to the relay after the video, and nowhere else', () async {
+        stubAccepted();
+        await schedulePost();
+
+        await coordinator.sweep();
+
+        expect(idsSentToSchedule(), [video.id, sound.id, captions.id]);
+        expect(
+          (await heldEvents()).map((held) => held.handOff),
+          everyElement(HeldEventHandOff.held),
+        );
+        expect(broadcasts, isEmpty);
+        expect(savedSounds, isEmpty);
+      });
+
+      test('are offered once more when the first answer got lost', () async {
+        await schedulePost(status: ScheduledPostStatus.scheduled);
+        stubListed(ScheduledPostServerState.schedule);
+        when(() => client.schedule(any())).thenAnswer(
+          (_) async => const ScheduleSubmitTransientFailure('timeout'),
+        );
+        await coordinator.sweep();
+        expect(
+          (await heldEvents()).map((held) => held.handOff),
+          everyElement(HeldEventHandOff.unconfirmed),
+        );
+        clearInteractions(client);
+
+        stubAccepted();
+        now = now.add(const Duration(minutes: 1));
+        await coordinator.sweep();
+
+        expect(idsSentToSchedule(), [sound.id, captions.id]);
+      });
+
+      test('stay here when the relay only holds videos', () async {
+        stubOnlyVideosAccepted();
+        await schedulePost();
+        stubListed(ScheduledPostServerState.schedule);
+
+        await coordinator.sweep();
+        expect(idsSentToSchedule(), [video.id, sound.id, captions.id]);
+        expect(
+          (await repository.getById(video.id))!.status,
+          ScheduledPostStatus.scheduled,
+        );
+        expect(
+          (await heldEvents()).map((held) => held.handOff),
+          everyElement(HeldEventHandOff.none),
+        );
+
+        now = now.add(const Duration(hours: 1));
+        await coordinator.sweep();
+        verifyNever(() => client.schedule(any()));
+        expect(broadcasts, isEmpty);
+      });
+
+      test('go out from here once the relay published the video', () async {
+        await schedulePost(status: ScheduledPostStatus.scheduled);
+        stubListed(ScheduledPostServerState.published);
+        now = publishAt.add(const Duration(minutes: 1));
+
+        await coordinator.sweep(force: true);
+
+        expect(broadcasts.map((event) => event.id), [sound.id, captions.id]);
+        expect(savedSounds.single.id, sound.id);
+        expect(await repository.getById(video.id), isNull);
+      });
+
+      test('go out after a video this device publishes itself', () async {
+        await schedulePost(status: ScheduledPostStatus.scheduled);
+        now = publishAt.add(const Duration(minutes: 10));
+
+        await coordinator.sweep();
+
+        expect(broadcasts.map((event) => event.id), [
+          video.id,
+          sound.id,
+          captions.id,
+        ]);
+        expect(savedSounds.single.id, sound.id);
+      });
+
+      test('are retried without repeating the rest of the publish', () async {
+        await schedulePost(status: ScheduledPostStatus.scheduled);
+        stubListed(ScheduledPostServerState.published);
+        broadcastOutcome = EventPublishOutcome.transientFailure;
+        now = publishAt.add(const Duration(minutes: 1));
+        await coordinator.sweep(force: true);
+        expect(await heldEvents(), hasLength(2));
+        expect(savedSounds, isEmpty);
+
+        broadcasts.clear();
+        broadcastOutcome = EventPublishOutcome.published;
+        now = now.add(const Duration(minutes: 1));
+        await coordinator.sweep();
+
+        expect(broadcasts.map((event) => event.id), [sound.id, captions.id]);
+        expect(savedSounds.single.id, sound.id);
+        expect(recorded, hasLength(1));
+        expect(await repository.getById(video.id), isNull);
+      });
+
+      test('are given up on when every relay refuses them', () async {
+        await schedulePost(status: ScheduledPostStatus.scheduled);
+        stubListed(ScheduledPostServerState.published);
+        broadcastOutcome = EventPublishOutcome.rejected;
+        now = publishAt.add(const Duration(minutes: 1));
+
+        await coordinator.sweep(force: true);
+
+        expect(broadcasts, hasLength(2));
+        expect(savedSounds, isEmpty);
+        expect(await repository.getById(video.id), isNull);
+      });
+
+      test('are withdrawn before a video that is cancelled', () async {
+        stubCancelled();
+        await schedulePost(
+          status: ScheduledPostStatus.scheduled,
+          handOff: HeldEventHandOff.held,
+        );
+
+        final outcome = await coordinator.cancel(video.id);
+
+        expect(outcome, ScheduledPostActionOutcome.done);
+        expect(idsWithdrawn(), [sound.id, captions.id, video.id]);
+        expect(await repository.list(), isEmpty);
+        expect(broadcasts, isEmpty);
+        expect(savedSounds, isEmpty);
+      });
+
+      test('keep the post scheduled when the relay keeps them', () async {
+        stubCancelled();
+        when(() => client.cancel(sound.id)).thenAnswer(
+          (_) async => const ScheduleCancelTransientFailure('timeout'),
+        );
+        await schedulePost(
+          status: ScheduledPostStatus.scheduled,
+          handOff: HeldEventHandOff.held,
+        );
+
+        final outcome = await coordinator.cancel(video.id);
+
+        expect(outcome, isNot(ScheduledPostActionOutcome.done));
+        verifyNever(() => client.cancel(video.id));
+        expect(await heldEvents(), hasLength(2));
+      });
+
+      test('are withdrawn when another device cancelled the video', () async {
+        stubCancelled();
+        await schedulePost(
+          status: ScheduledPostStatus.scheduled,
+          handOff: HeldEventHandOff.held,
+        );
+        stubListed(ScheduledPostServerState.cancel);
+
+        await coordinator.sweep(force: true);
+
+        expect(idsWithdrawn(), [sound.id, captions.id]);
+        expect(await repository.getById(video.id), isNull);
+        expect(broadcasts, isEmpty);
+      });
+
+      test('move with the video, which names the new sound', () async {
+        stubAccepted();
+        stubCancelled();
+        await schedulePost(
+          status: ScheduledPostStatus.scheduled,
+          handOff: HeldEventHandOff.held,
+        );
+        final newTime = publishAt.add(const Duration(days: 1));
+
+        final outcome = await coordinator.reschedule(video.id, newTime);
+
+        expect(outcome, ScheduledPostActionOutcome.done);
+        expect(idsWithdrawn(), [sound.id, captions.id, video.id]);
+        final moved = (await repository.list()).single;
+        final [movedSound, movedCaptions] =
+            ScheduledPostsRepository.heldEventsOf(moved);
+        expect(movedSound.publishAtUtc, newTime);
+        expect(movedSound.savesToMySounds, isTrue);
+        expect(movedCaptions.publishAtUtc, newTime);
+        expect(
+          ScheduledPostsRepository.decodeEvent(moved).tags,
+          contains(
+            equals([
+              'e',
+              movedSound.event.id,
+              'wss://relay.divine.video',
+              'audio',
+            ]),
+          ),
+        );
+        expect(idsSentToSchedule(), [
+          moved.eventId,
+          movedSound.event.id,
+          movedCaptions.event.id,
+        ]);
+        expect(broadcasts, isEmpty);
+      });
+
+      test('go out dated now when the post is published now', () async {
+        stubCancelled();
+        await schedulePost(
+          status: ScheduledPostStatus.scheduled,
+          handOff: HeldEventHandOff.held,
+        );
+
+        final outcome = await coordinator.publishNow(video.id);
+
+        expect(outcome, ScheduledPostActionOutcome.done);
+        expect(idsWithdrawn(), [sound.id, captions.id, video.id]);
+        expect(broadcasts.map((event) => event.kind), [34236, 1063, 39307]);
+        expect(
+          broadcasts.map((event) => event.createdAt),
+          everyElement(now.millisecondsSinceEpoch ~/ 1000),
+        );
+        final [publishedVideo, publishedSound, _] = broadcasts;
+        expect(
+          publishedVideo.tags,
+          contains(
+            equals([
+              'e',
+              publishedSound.id,
+              'wss://relay.divine.video',
+              'audio',
+            ]),
+          ),
+        );
+        expect(savedSounds.single.id, publishedSound.id);
+        expect(await repository.list(), isEmpty);
+      });
+
+      test('keep the original sound id when a retry follows an '
+          'already-published sound and a failed video withdrawal', () async {
+        now = publishAt.add(const Duration(seconds: 30));
+        await schedulePost(
+          status: ScheduledPostStatus.scheduled,
+          handOff: HeldEventHandOff.held,
+        );
+        when(() => client.cancel(sound.id)).thenAnswer(
+          (_) async => const ScheduleCancelConflict('already_published'),
+        );
+        when(() => client.cancel(captions.id)).thenAnswer(
+          (_) async => const ScheduleCancelled(),
+        );
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            serverEntry(sound, ScheduledPostServerState.published),
+            serverEntry(video, ScheduledPostServerState.schedule),
+          ]),
+        );
+        var videoCancelAttempts = 0;
+        when(() => client.cancel(video.id)).thenAnswer((_) async {
+          videoCancelAttempts++;
+          return videoCancelAttempts == 1
+              ? const ScheduleCancelTransientFailure(
+                  'timeout',
+                  unavailable: true,
+                )
+              : const ScheduleCancelled();
+        });
+
+        final first = await coordinator.publishNow(video.id);
+
+        expect(first, ScheduledPostActionOutcome.unavailable);
+        final remaining = await heldEvents();
+        expect(
+          remaining.firstWhere((held) => held.event.id == sound.id).handOff,
+          HeldEventHandOff.held,
+        );
+
+        final second = await coordinator.publishNow(video.id);
+
+        expect(second, ScheduledPostActionOutcome.done);
+        final publishedVideo = broadcasts.firstWhere((e) => e.kind == 34236);
+        final publishedSound = broadcasts.firstWhere((e) => e.kind == 1063);
+        expect(publishedSound.id, sound.id);
+        expect(
+          publishedVideo.tags,
+          contains(
+            equals([
+              'e',
+              sound.id,
+              'wss://relay.divine.video',
+              'audio',
+            ]),
+          ),
+        );
+        expect(savedSounds.single.id, sound.id);
+        expect(await repository.list(), isEmpty);
+      });
+
+      test('leave the post untouched when one cannot be signed', () async {
+        signerFails = true;
+        await schedulePost(
+          status: ScheduledPostStatus.scheduled,
+          handOff: HeldEventHandOff.held,
+        );
+
+        final outcome = await coordinator.reschedule(
+          video.id,
+          publishAt.add(const Duration(days: 1)),
+        );
+
+        expect(outcome, isNot(ScheduledPostActionOutcome.done));
+        verifyNever(() => client.cancel(any()));
+        expect(await heldEvents(), hasLength(2));
       });
     });
   });

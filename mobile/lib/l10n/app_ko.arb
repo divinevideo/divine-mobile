@@ -3506,7 +3506,6 @@
     }
   },
   "videoEditorTimelineTrimClipHint": "핸들을 드래그하여 클립 길이 조정",
-  "videoEditorTimelineTrimClipSemanticLabel": "클립 트림",
   "videoEditorTimelineTrimEndSemanticLabel": "끝 트림",
   "videoEditorTimelineTrimStartSemanticLabel": "시작 트림",
   "videoEditorUndoSemanticLabel": "실행 취소",

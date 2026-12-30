@@ -181,6 +181,43 @@ void main() {
         expect(tags.where((tag) => tag.first == 'a'), isEmpty);
       });
 
+      test('signs a scheduled sound for its time and sends nothing', () async {
+        const scheduledCreatedAt = 1800000000;
+        when(
+          () => authService.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            createdAt: scheduledCreatedAt,
+          ),
+        ).thenAnswer(
+          (invocation) async => Event(
+            _self,
+            invocation.namedArguments[#kind] as int,
+            invocation.namedArguments[#tags] as List<List<String>>,
+            invocation.namedArguments[#content] as String,
+            createdAt: scheduledCreatedAt,
+          ),
+        );
+
+        final result = await publisher().publish(
+          audio: importedSound(),
+          attribution: _ownWork,
+          allowAudioReuse: true,
+          scheduledCreatedAt: scheduledCreatedAt,
+        );
+
+        expect(
+          result,
+          isA<LocalAudioPublished>().having(
+            (published) => published.event.createdAt,
+            'the time it is signed for',
+            scheduledCreatedAt,
+          ),
+        );
+        verifyNever(() => relayPublisher.publishViaWebSocket(any()));
+      });
+
       test('carries the source-video coordinate when given one', () async {
         final result = await publisher().publish(
           audio: importedSound(),

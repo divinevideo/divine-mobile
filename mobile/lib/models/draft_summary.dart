@@ -71,6 +71,11 @@ class DraftSummary extends Equatable {
       clipCount > 0 &&
       publishStatus == PublishStatus.draft;
 
+  /// A Home reminder must open an ordinary editable draft, without a
+  /// scheduled post, an active series upload or a special editor context.
+  bool get canResumeFromReminder =>
+      canAddToSeries && !hasUnresolvedSeriesPart && !hasPostTime;
+
   bool get isLocalOnly => publishStatus == PublishStatus.localOnly;
 
   bool get canPost =>

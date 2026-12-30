@@ -7290,7 +7290,6 @@
   "videoEditorSplitPlayheadOutsideClip": "ప్లేహెడ్ విభజించడానికి ఎంచుకున్న క్లిప్‌లో ఉండాలి.",
   "videoEditorTimelineTrimStartSemanticLabel": "ట్రిమ్ ప్రారంభం",
   "videoEditorTimelineTrimEndSemanticLabel": "ట్రిమ్ ముగింపు",
-  "videoEditorTimelineTrimClipSemanticLabel": "క్లిప్‌ను కత్తిరించండి",
   "videoEditorTimelineTrimClipHint": "క్లిప్ వ్యవధిని సర్దుబాటు చేయడానికి హ్యాండిల్‌లను లాగండి",
   "videoEditorTimelineDraggingClipSemanticLabel": "డ్రాగింగ్ క్లిప్ {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

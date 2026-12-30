@@ -188,4 +188,4 @@ final class ScheduledPostCoordinatorProvider
 }
 
 String _$scheduledPostCoordinatorHash() =>
-    r'a840a958df4537fa39d23fa8825b50f72faf71b8';
+    r'00b66a1789b84fd0d9b1f820bdcd6a82b278cc6e';

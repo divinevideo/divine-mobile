@@ -1,4 +1,20 @@
 {
+  "creationPromptMorning": "Your morning in six seconds. Film the window, your mug, then the first sip.",
+  "@creationPromptMorning": {"description": "Three-shot camera idea in the optional Home creation prompt."},
+  "creationPromptMagic": "A six-second magic trick. Show a coin, cover it, then reveal an empty hand.",
+  "@creationPromptMagic": {"description": "Another three-shot camera idea on Home."},
+  "creationPromptTry": "Try it",
+  "@creationPromptTry": {"description": "Open the regular camera without recording."},
+  "creationDraftTomorrow": "Remind me in Home tomorrow",
+  "@creationDraftTomorrow": {"description": "Draft menu action to schedule a local in-app reminder."},
+  "creationDraftCancel": "Cancel draft reminder",
+  "@creationDraftCancel": {"description": "Draft menu action to withdraw the local reminder."},
+  "creationDraftSaved": "Look for your draft in Home tomorrow.",
+  "@creationDraftSaved": {"description": "Confirmation after enabling the in-app reminder."},
+  "creationDraftFailed": "Couldn’t update the reminder. Please try again.",
+  "@creationDraftFailed": {"description": "The local draft reminder setting could not be saved."},
+  "creationDraftResume": "Finish your draft?",
+  "@creationDraftResume": {"description": "In-app reminder for the saved draft the user picked."},
   "homeNewCreator": "New creator",
   "@homeNewCreator": {"description": "Badge on a recent upload by a new creator in For You."},
   "crosspostingUnavailable": "Crossposting is unavailable right now.",
@@ -3247,6 +3263,35 @@
     }
   },
   "analyticsVideos": "Videos",
+  "analyticsCreatorHighlights": "Your creator highlights",
+  "analyticsWeekRange": "{start} – {end} UTC",
+  "@analyticsWeekRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsWeeklyLoops": "Loops (including partial plays)",
+  "analyticsWeeklyReactors": "People who liked",
+  "analyticsWeeklyReposters": "People who reposted",
+  "analyticsWeeklyCommenters": "People who commented",
+  "analyticsWeeklyScope": "Weekly activity can include posts you later removed.",
+  "analyticsFirstTen": "10 viewers on your earliest public video",
+  "analyticsHundredLoops": "100 loops last week",
+  "analyticsRemixers": "Creators who remixed your latest post · {count}",
+  "@analyticsRemixers": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsWatchRemix": "Watch latest remix",
+  "analyticsWeeklyTip": "Try matching your last frame to your first for a seamless loop.",
   "analyticsViews": "Views",
   "analyticsUniqueViewers": "Unique viewers",
   "analyticsInteractions": "Interactions",
@@ -3809,6 +3854,16 @@
   "@dmComposerShowKeyboard": {
     "description": "Screen-reader label for the keyboard button that replaces the smiley in the DM composer's row of actions while the emoji panel is open. It brings the keyboard back."
   },
+  "dmWatchTogether": "Watch or create together",
+  "dmShareSix": "Share Six at Six",
+  "dmInviteWeekAction": "Invite to create for seven days",
+  "dmInviteWeek": "Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.",
+  "dmAcceptWeek": "I’m in! Let’s make clips together this week.",
+  "dmExitWeek": "I’m leaving our clip week.",
+  "dmDeclineWeek": "No thanks, I’ll skip this week.",
+  "dmCancelWeek": "I’m cancelling my clip week invitation.",
+  "dmWeekClosed": "No shared activities are available right now.",
+  "dmWeekStale": "Clear the current draft and choose an activity again.",
   "dmAttachRecordVideo": "Record a video",
   "@dmAttachRecordVideo": {
     "description": "Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send."
@@ -4576,6 +4631,18 @@
   "feedNoFollowedUsers": "No followed users.\nFollow someone to see their videos here.",
   "feedModeForYou": "For You",
   "feedModeNew": "New",
+  "feedFollowingCatchUp": "Since your last visit",
+  "feedFollowingCaughtUp": "You’re caught up here",
+  "feedFollowingReset": "Reset last visit",
+  "feedFollowingCatchUpVideo": "Video {number}",
+  "@feedFollowingCatchUpVideo": {
+    "description": "The position of a single video in the catch-up menu. The ordinal is already formatted for the locale.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "feedModeFollowing": "Following",
   "feedModeClassics": "Classics",
   "feedModeSemanticLabel": "Feed mode: {label}",
@@ -7813,6 +7880,14 @@
   },
   "notificationRepostedYourVideo": "{actorName} reposted your video",
   "@notificationRepostedYourVideo": {
+    "placeholders": {
+      "actorName": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationReturnedWithVine": "{actorName} is back with a new vine",
+  "@notificationReturnedWithVine": {
     "placeholders": {
       "actorName": {
         "type": "String"
@@ -13233,7 +13308,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Playhead must be within the selected clip to split.",
   "videoEditorTimelineTrimStartSemanticLabel": "Trim start",
   "videoEditorTimelineTrimEndSemanticLabel": "Trim end",
-  "videoEditorTimelineTrimClipSemanticLabel": "Trim clip",
   "videoEditorTimelineTrimClipHint": "Drag handles to adjust clip duration",
   "videoEditorTimelineDraggingClipSemanticLabel": "Dragging clip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

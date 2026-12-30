@@ -1310,11 +1310,6 @@ LikesRepository likesRepository(Ref ref) {
 /// [likesRepositoryProvider] — see its doc for which signal gates what, and
 /// for why a key never arrives late on one client (#6838).
 ///
-/// One asymmetry worth knowing: `RepostsRepository.initialize()` loads local
-/// storage and subscribes, but calls no reconciliation sync. `syncUserReposts()`
-/// is a separate entry point this provider never invokes, so reposts are
-/// reconciled only where a caller asks for it.
-///
 /// `PersonalRepostsDao` below is attached only when an identity is known.
 ///
 /// Uses:
@@ -1352,6 +1347,7 @@ RepostsRepository repostsRepository(Ref ref) {
 
   final repository = RepostsRepository(
     nostrClient: nostrClient,
+    queuedDeletions: pendingActionService?.getUnsettledRepostDeletions,
     funnelcakeApiClient: ref.watch(funnelcakeApiClientProvider),
     localStorage: localStorage,
     blockFilter: createBlockedAuthorFilter(ref),
@@ -1374,14 +1370,16 @@ RepostsRepository repostsRepository(Ref ref) {
             required String addressableId,
             required String originalAuthorPubkey,
             String? eventId,
+            DateTime? takenBackAt,
           }) async {
             await pendingActionService.queueAction(
               type: isRepost
                   ? PendingActionType.repost
                   : PendingActionType.unrepost,
-              targetId: addressableId,
+              targetId: isRepost ? addressableId : eventId ?? addressableId,
               authorPubkey: originalAuthorPubkey,
               addressableId: addressableId,
+              requestedAt: takenBackAt,
             );
           }
         : null,
@@ -1392,19 +1390,23 @@ RepostsRepository repostsRepository(Ref ref) {
     pendingActionService.registerExecutor(
       PendingActionType.repost,
       (action) => repository.executeRepostAction(
-        addressableId: action.addressableId ?? action.targetId,
+        addressableId: action.queueTarget,
         originalAuthorPubkey: action.authorPubkey ?? '',
+        requestedAt: action.createdAt,
       ),
     );
     pendingActionService.registerExecutor(
       PendingActionType.unrepost,
       (action) => repository.executeUnrepostAction(
-        action.addressableId ?? action.targetId,
+        action.queueTarget,
+        takenBackAt: action.createdAt,
+        repostEventId: action.takenBackRepostId,
       ),
     );
   }
 
-  // Initialize: load from local storage + set up persistent subscription
+  // Initialize: load from local storage, set up the persistent subscription
+  // and reconcile with the relays.
   runProviderDetached(
     repository.initialize(),
     'initialize reposts',

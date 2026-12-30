@@ -10,6 +10,33 @@ class AppLocalizationsTe extends AppLocalizations {
   AppLocalizationsTe([String locale = 'te']) : super(locale);
 
   @override
+  String get creationPromptMorning =>
+      'Your morning in six seconds. Film the window, your mug, then the first sip.';
+
+  @override
+  String get creationPromptMagic =>
+      'A six-second magic trick. Show a coin, cover it, then reveal an empty hand.';
+
+  @override
+  String get creationPromptTry => 'Try it';
+
+  @override
+  String get creationDraftTomorrow => 'Remind me in Home tomorrow';
+
+  @override
+  String get creationDraftCancel => 'Cancel draft reminder';
+
+  @override
+  String get creationDraftSaved => 'Look for your draft in Home tomorrow.';
+
+  @override
+  String get creationDraftFailed =>
+      'Couldn’t update the reminder. Please try again.';
+
+  @override
+  String get creationDraftResume => 'Finish your draft?';
+
+  @override
   String get homeNewCreator => 'కొత్త సృష్టికర్త';
 
   @override
@@ -4049,6 +4076,48 @@ class AppLocalizationsTe extends AppLocalizations {
   String get analyticsVideos => 'వీడియోలు';
 
   @override
+  String get analyticsCreatorHighlights => 'Your creator highlights';
+
+  @override
+  String analyticsWeekRange(String start, String end) {
+    return '$start – $end UTC';
+  }
+
+  @override
+  String get analyticsWeeklyLoops => 'Loops (including partial plays)';
+
+  @override
+  String get analyticsWeeklyReactors => 'People who liked';
+
+  @override
+  String get analyticsWeeklyReposters => 'People who reposted';
+
+  @override
+  String get analyticsWeeklyCommenters => 'People who commented';
+
+  @override
+  String get analyticsWeeklyScope =>
+      'Weekly activity can include posts you later removed.';
+
+  @override
+  String get analyticsFirstTen => '10 viewers on your earliest public video';
+
+  @override
+  String get analyticsHundredLoops => '100 loops last week';
+
+  @override
+  String analyticsRemixers(String count) {
+    return 'Creators who remixed your latest post · $count';
+  }
+
+  @override
+  String get analyticsWatchRemix => 'Watch latest remix';
+
+  @override
+  String get analyticsWeeklyTip =>
+      'Try matching your last frame to your first for a seamless loop.';
+
+  @override
   String get analyticsViews => 'వీక్షణలు';
 
   @override
@@ -4911,6 +4980,38 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get dmComposerShowKeyboard => 'కీబోర్డ్ చూపించు';
+
+  @override
+  String get dmWatchTogether => 'Watch or create together';
+
+  @override
+  String get dmShareSix => 'Share Six at Six';
+
+  @override
+  String get dmInviteWeekAction => 'Invite to create for seven days';
+
+  @override
+  String get dmInviteWeek =>
+      'Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.';
+
+  @override
+  String get dmAcceptWeek => 'I’m in! Let’s make clips together this week.';
+
+  @override
+  String get dmExitWeek => 'I’m leaving our clip week.';
+
+  @override
+  String get dmDeclineWeek => 'No thanks, I’ll skip this week.';
+
+  @override
+  String get dmCancelWeek => 'I’m cancelling my clip week invitation.';
+
+  @override
+  String get dmWeekClosed => 'No shared activities are available right now.';
+
+  @override
+  String get dmWeekStale =>
+      'Clear the current draft and choose an activity again.';
 
   @override
   String get dmAttachRecordVideo => 'వీడియో రికార్డ్ చేయండి';
@@ -5890,6 +5991,20 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get feedModeNew => 'కొత్తది';
+
+  @override
+  String get feedFollowingCatchUp => 'Since your last visit';
+
+  @override
+  String get feedFollowingCaughtUp => 'You’re caught up here';
+
+  @override
+  String get feedFollowingReset => 'Reset last visit';
+
+  @override
+  String feedFollowingCatchUpVideo(String number) {
+    return 'Video $number';
+  }
 
   @override
   String get feedModeFollowing => 'అనుసరిస్తున్నారు';
@@ -10165,6 +10280,11 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String notificationRepostedYourVideo(String actorName) {
     return '$actorNameమీ వీడియోను మళ్లీ పోస్ట్ చేసారు';
+  }
+
+  @override
+  String notificationReturnedWithVine(String actorName) {
+    return '$actorName is back with a new vine';
   }
 
   @override
@@ -15097,10 +15217,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorTimelineTrimEndSemanticLabel => 'ట్రిమ్ ముగింపు';
-
-  @override
-  String get videoEditorTimelineTrimClipSemanticLabel =>
-      'క్లిప్‌ను కత్తిరించండి';
 
   @override
   String get videoEditorTimelineTrimClipHint =>

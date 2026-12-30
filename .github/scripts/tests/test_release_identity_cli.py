@@ -34,7 +34,7 @@ class CliTest(unittest.TestCase):
             "sb.json",
             json.dumps({"status": "success", "data": {"releases": []}}),
         )
-        self.tags = self.write("tags.txt", "refs/tags/1.2.3\n\nrefs/tags/v9\n")
+        self.tags = self.write("tags.txt", "refs/tags/1.2.99\n\nrefs/tags/v9\n")
         self.ios = self.write(
             "ios.json",
             json.dumps(
@@ -98,6 +98,11 @@ class CliTest(unittest.TestCase):
             {BOOTSTRAP_PATH: {"schema": 1}, PLAY_PROVENANCE: {}}
         )
 
+    def android_ledger(self):
+        store = self.bootstrapped()
+        store.files["allocations/claims/1.2.6/app-store.json"] = {}
+        return store
+
     def env(self):
         return dict(
             line.split("=", 1) for line in self.out.read_text().splitlines()
@@ -107,7 +112,7 @@ class CliTest(unittest.TestCase):
         store = self.bootstrapped()
         code, _ = self.run_main(self.allocate_argv(), store)
         self.assertEqual(0, code)
-        # The App Store's 1.2.5 is above the 1.2.3 tag, so it sets the train.
+        # Even a higher stable tag cannot advance the shared version.
         self.assertEqual(
             "SHOREBIRD_BUILD_NAME=1.2.6\n"
             "SHOREBIRD_BUILD_NUMBER=6\n"
@@ -122,16 +127,33 @@ class CliTest(unittest.TestCase):
         self.assertEqual("cm1", record["codemagic_build_id"])
         self.assertEqual(SHA, record["source_sha"])
 
-    def test_allocate_android_follows_the_play_production_version(self):
+    def test_app_store_submission_advances_once_before_approval(self):
         store = self.bootstrapped()
+        for state, expected in (
+            ("PREPARE_FOR_SUBMISSION", "1.2.6"),
+            ("READY_FOR_REVIEW", "1.2.6"),
+            ("WAITING_FOR_REVIEW", "1.2.7"),
+            ("IN_REVIEW", "1.2.7"),
+            ("READY_FOR_DISTRIBUTION", "1.2.7"),
+        ):
+            with self.subTest(state=state):
+                Path(self.ios).write_text(json.dumps([
+                    {"attributes": {"versionString": "1.2.5", "appVersionState": "READY_FOR_SALE"}},
+                    {"attributes": {"versionString": "1.2.6", "appVersionState": state}},
+                ]))
+                code, out = self.run_main(self.allocate_argv(), store)
+                self.assertEqual(0, code, out)
+                self.assertEqual(expected, self.env()["SHOREBIRD_BUILD_NAME"])
+
+    def test_android_follows_ios_even_after_play_promotion(self):
+        store = self.android_ledger()
         code, out = self.run_main(self.allocate_argv("android"), store)
         self.assertEqual(0, code, out)
-        # Play production code 300 is 1.2.7, above the tag and the pubspec.
-        self.assertEqual("1.2.8", self.env()["SHOREBIRD_BUILD_NAME"])
+        self.assertEqual("1.2.7", self.env()["SHOREBIRD_BUILD_NAME"])
         self.assertIn("allocations/claims/1.2.7/play-production.json", store.creates)
 
     def test_allocate_android_and_reuse(self):
-        store = self.bootstrapped()
+        store = self.android_ledger()
         argv = self.allocate_argv("android")
         self.assertEqual(0, self.run_main(argv, store)[0])
         self.assertEqual(0, self.run_main(argv, store)[0])
@@ -140,7 +162,7 @@ class CliTest(unittest.TestCase):
         )
 
     def test_android_retry_after_its_shorebird_release_takes_a_new_number(self):
-        store = self.bootstrapped()
+        store = self.android_ledger()
         argv = self.allocate_argv("android")
         self.assertEqual(0, self.run_main(argv, store)[0])
         first = self.env()
@@ -184,7 +206,7 @@ class CliTest(unittest.TestCase):
         )
 
     def test_build_floor_does_not_treat_a_retry_as_uploaded(self):
-        store = self.bootstrapped()
+        store = self.android_ledger()
         argv = self.allocate_argv("android") + ["--build-number-floor", "950"]
         self.assertEqual(0, self.run_main(argv, store)[0])
         self.assertEqual("950", self.env()["SHOREBIRD_BUILD_NUMBER"])

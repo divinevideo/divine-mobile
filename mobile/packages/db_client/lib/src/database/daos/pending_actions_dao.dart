@@ -51,15 +51,16 @@ class PendingAction {
     String? authorPubkey,
     String? addressableId,
     int? targetKind,
+    DateTime? createdAt,
   }) {
-    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final timestamp = createdAt ?? DateTime.now();
     return PendingAction(
-      id: '${timestamp}_${targetId.hashCode.abs()}',
+      id: '${timestamp.microsecondsSinceEpoch}_${targetId.hashCode.abs()}',
       type: type,
       targetId: targetId,
       status: PendingActionStatus.pending,
       userPubkey: userPubkey,
-      createdAt: DateTime.now(),
+      createdAt: timestamp,
       authorPubkey: authorPubkey,
       addressableId: addressableId,
       targetKind: targetKind,
@@ -78,6 +79,19 @@ class PendingAction {
   final int retryCount;
   final String? lastError;
   final DateTime? lastAttemptAt;
+
+  /// Repost actions conflict by video, even when a take-back also names the
+  /// exact Kind 16 event to delete.
+  String get queueTarget =>
+      type == PendingActionType.repost || type == PendingActionType.unrepost
+      ? addressableId ?? targetId
+      : targetId;
+
+  /// Older queue rows used the video's coordinate for both fields.
+  String? get takenBackRepostId =>
+      type == PendingActionType.unrepost && targetId != queueTarget
+      ? targetId
+      : null;
 
   /// Maximum number of retry attempts before marking as failed
   static const int maxRetries = 5;
@@ -112,7 +126,7 @@ class PendingAction {
 
   /// Check if this action cancels another action on the same target
   bool cancels(PendingAction other) {
-    if (targetId != other.targetId) return false;
+    if (queueTarget != other.queueTarget) return false;
     return type == other.oppositeType;
   }
 
@@ -221,7 +235,14 @@ class PendingActionsDao extends DatabaseAccessor<AppDatabase>
     return row != null ? _rowToModel(row) : null;
   }
 
-  /// Get all pending actions for a user (status = pending)
+  /// [PendingActions.createdAt] keeps whole seconds. The id starts with the
+  /// microseconds, so it settles the order within one.
+  static final List<OrderClauseGenerator<$PendingActionsTable>> _oldestFirst = [
+    (t) => OrderingTerm(expression: t.createdAt),
+    (t) => OrderingTerm(expression: t.id),
+  ];
+
+  /// Get all pending actions for a user (status = pending), oldest first
   Future<List<PendingAction>> getPendingActions(String userPubkey) async {
     final query = select(pendingActions)
       ..where(
@@ -229,16 +250,16 @@ class PendingActionsDao extends DatabaseAccessor<AppDatabase>
             t.userPubkey.equals(userPubkey) &
             t.status.equals(PendingActionStatus.pending.name),
       )
-      ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]);
+      ..orderBy(_oldestFirst);
     final rows = await query.get();
     return rows.map(_rowToModel).toList();
   }
 
-  /// Get all actions for a user (any status)
+  /// Get all actions for a user (any status), oldest first
   Future<List<PendingAction>> getAllActions(String userPubkey) async {
     final query = select(pendingActions)
       ..where((t) => t.userPubkey.equals(userPubkey))
-      ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]);
+      ..orderBy(_oldestFirst);
     final rows = await query.get();
     return rows.map(_rowToModel).toList();
   }
@@ -255,24 +276,6 @@ class PendingActionsDao extends DatabaseAccessor<AppDatabase>
       ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]);
     final rows = await query.get();
     return rows.map(_rowToModel).toList();
-  }
-
-  /// Find a conflicting action (opposite type on same target)
-  Future<PendingAction?> findConflictingAction(
-    String userPubkey,
-    String targetId,
-    PendingActionType oppositeType,
-  ) async {
-    final query = select(pendingActions)
-      ..where(
-        (t) =>
-            t.userPubkey.equals(userPubkey) &
-            t.targetId.equals(targetId) &
-            t.type.equals(oppositeType.name) &
-            t.status.equals(PendingActionStatus.pending.name),
-      );
-    final row = await query.getSingleOrNull();
-    return row != null ? _rowToModel(row) : null;
   }
 
   /// Check if there's a pending action for a target

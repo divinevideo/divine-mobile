@@ -49,9 +49,22 @@ double _rasterPhasePx(DivineVideoClip clip, double contentWidth) {
 /// parked on a trim handle can read up to this far from the handle's edge.
 const _playheadResolution = Duration(milliseconds: 1);
 
+/// The spoken name of [clip], shared so a clip keeps it while being trimmed.
+String _clipSemanticLabel(
+  BuildContext context,
+  DivineVideoClip clip, {
+  required int index,
+  required int total,
+}) => context.l10n.videoEditorTimelineClipSemanticLabel(
+  index + 1,
+  total,
+  clip.durationInSeconds.toStringAsFixed(1),
+);
+
 class _TrimmableClipTile extends StatefulWidget {
   const _TrimmableClipTile({
     required this.clip,
+    required this.index,
     required this.clipWidth,
     required this.pixelsPerSecond,
     required this.playheadPosition,
@@ -65,6 +78,9 @@ class _TrimmableClipTile extends StatefulWidget {
   });
 
   final DivineVideoClip clip;
+
+  /// Position of [clip] in [clips].
+  final int index;
   final double clipWidth;
   final double pixelsPerSecond;
   final ValueNotifier<Duration>? playheadPosition;
@@ -306,7 +322,14 @@ class _TrimmableClipTileState extends State<_TrimmableClipTile> {
         onDragStart: _onDragStart,
         onDragEnd: _onDragEnd,
         child: Semantics(
-          label: context.l10n.videoEditorTimelineTrimClipSemanticLabel,
+          button: widget.onTap != null,
+          selected: true,
+          label: _clipSemanticLabel(
+            context,
+            widget.clip,
+            index: widget.index,
+            total: widget.clips.length,
+          ),
           hint: context.l10n.videoEditorTimelineTrimClipHint,
           child: GestureDetector(
             onTap: widget.onTap,
@@ -409,11 +432,11 @@ class _AccessibleClipTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final durationSec = clip.duration.inMilliseconds / 1000.0;
     return GestureDetector(
       onTap: onTap != null ? () => onTap!(index) : null,
       behavior: HitTestBehavior.opaque,
       child: Semantics(
+        button: onTap != null,
         label: isMultiSelectMode
             ? (isSelected
                   ? context.l10n.videoEditorTimelineClipSelectedSemanticLabel(
@@ -424,11 +447,7 @@ class _AccessibleClipTile extends StatelessWidget {
                       index + 1,
                       total,
                     ))
-            : context.l10n.videoEditorTimelineClipSemanticLabel(
-                index + 1,
-                total,
-                durationSec.toStringAsFixed(1),
-              ),
+            : _clipSemanticLabel(context, clip, index: index, total: total),
         selected: isMultiSelectMode ? isSelected : null,
         hint: !isMultiSelectMode && total > 1
             ? context.l10n.videoEditorTimelineClipReorderHint

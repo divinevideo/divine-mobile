@@ -15,6 +15,7 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
+import 'package:openvine/models/held_post_event.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/services/audio_extraction_service.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
@@ -29,6 +30,7 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_publish/proofmode_publish_tagger.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/retry_event_reuse.dart';
+import 'package:openvine/services/video_publish/scheduled_event_restamper.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/services/video_publish/video_audio_publisher.dart';
 import 'package:openvine/services/video_publish/video_event_tags.dart';
@@ -260,7 +262,7 @@ class VideoEventPublisher {
     void Function()? onEventSigned,
     void Function()? onAudioReuseDegraded,
     DateTime? scheduledAt,
-    void Function(Event event)? onScheduledEventSigned,
+    ScheduledPostSigned? onScheduledEventSigned,
     void Function(Event event)? onPublishedEvent,
   }) async {
     // Create a temporary upload with updated metadata
@@ -328,9 +330,10 @@ class VideoEventPublisher {
   /// (#3538). Nothing about it is persisted here either — a future-dated
   /// event must never enter the publish-retry channel, which would broadcast
   /// it as "now". [expirationTimestamp] is then expected to be relative to
-  /// [scheduledAt] already. A [poll] or [calendarEvent] the video points to
-  /// is the exception: it is broadcast at once, ahead of the held video, so
-  /// an RSVP's title and start are public before the video is.
+  /// [scheduledAt] already. The sound the video shares is signed for that time
+  /// too and handed over with it (#12432). A [poll] or [calendarEvent] the
+  /// video points to is the exception: it is broadcast at once, ahead of the
+  /// held video, so an RSVP's title and start are public before the video is.
   ///
   /// Throws:
   ///
@@ -377,7 +380,7 @@ class VideoEventPublisher {
     void Function()? onEventSigned,
     void Function()? onAudioReuseDegraded,
     DateTime? scheduledAt,
-    void Function(Event event)? onScheduledEventSigned,
+    ScheduledPostSigned? onScheduledEventSigned,
     void Function(Event event)? onPublishedEvent,
   }) async {
     final isNormalVideo = videoKind == NIP71VideoKinds.addressableNormalVideo;
@@ -498,7 +501,7 @@ class VideoEventPublisher {
     required void Function()? onEventSigned,
     required void Function()? onAudioReuseDegraded,
     required DateTime? scheduledAt,
-    required void Function(Event event)? onScheduledEventSigned,
+    required ScheduledPostSigned? onScheduledEventSigned,
     required void Function(Event event)? onPublishedEvent,
   }) async {
     // Validate that at least one video URL is publishable. This prevents
@@ -633,6 +636,9 @@ class VideoEventPublisher {
           creditedSounds
               .where((sound) => sound.isExternalProviderSound)
               .firstOrNull;
+      final scheduledCreatedAt = scheduledAt == null
+          ? null
+          : scheduledAt.millisecondsSinceEpoch ~/ 1000;
       final audio = await _audioPublisher.resolveForPublish(
         upload: upload,
         videoDTag: dTag,
@@ -643,15 +649,10 @@ class VideoEventPublisher {
         audioShareAttribution: audioShareAttribution,
         selectedAudioEventId: selectedAudioEventId,
         selectedAudioRelay: selectedAudioRelay,
+        scheduledCreatedAt: scheduledCreatedAt,
       );
-      final bool audioReuseDegraded;
-      switch (audio) {
-        case VideoAudioBlocked():
-          return false;
-        case VideoAudioResolved(tags: final audioTags, :final reuseDegraded):
-          audioReuseDegraded = reuseDegraded;
-          tags.addAll(audioTags);
-      }
+      if (audio is! VideoAudioResolved) return false;
+      tags.addAll(audio.tags);
 
       var proofTags = ProofModeTagResult.none;
       final storedProof = upload.hasProofMode ? upload.nativeProof : null;
@@ -721,9 +722,6 @@ class VideoEventPublisher {
       }
 
       final signWatch = Stopwatch()..start();
-      final scheduledCreatedAt = scheduledAt == null
-          ? null
-          : scheduledAt.millisecondsSinceEpoch ~/ 1000;
       // Authorization and creator identity may change during media or proof
       // preparation. A recap stays bound to its rendered cut's owner.
       if (isNormalVideo) _requireActiveUploadOwner(upload);
@@ -780,30 +778,16 @@ class VideoEventPublisher {
       onEventSigned?.call();
 
       if (scheduledCreatedAt != null) {
-        // A remote signer that re-stamps `created_at` returns a
-        // self-consistent event the relay would either refuse as "not far
-        // enough in the future" or, worse, publish now.
-        if (event.createdAt != scheduledCreatedAt) {
-          Log.error(
-            'Signer changed created_at of scheduled event ${event.id} from '
-            '$scheduledCreatedAt to ${event.createdAt}; refusing to schedule',
-            name: _logName,
-            category: LogCategory.video,
-          );
-          throw ScheduledSignatureTimestampException(
-            requestedCreatedAt: scheduledCreatedAt,
-            signedCreatedAt: event.createdAt,
-          );
-        }
+        requireScheduledTimestamp(event, scheduledCreatedAt);
         // The sound markers cannot heal on a later retry the way they do
         // for an immediate publish: this event is final once handed off.
-        if (audioReuseDegraded) onAudioReuseDegraded?.call();
+        if (audio.reuseDegraded) onAudioReuseDegraded?.call();
         Log.info(
           'Signed scheduled video event ${event.id} for $scheduledCreatedAt',
           name: _logName,
           category: LogCategory.video,
         );
-        onScheduledEventSigned?.call(event);
+        onScheduledEventSigned?.call(event, audio.heldSound);
         return true;
       }
 
@@ -811,7 +795,7 @@ class VideoEventPublisher {
       // Caching it would make "Try Again" send it as it is, permanently
       // stranding the video without its sound. Skipping the write costs a
       // re-sign on retry and lets the tags heal.
-      if (upload.nostrEventId != event.id && !audioReuseDegraded) {
+      if (upload.nostrEventId != event.id && !audio.reuseDegraded) {
         await _persistRetryableSignedEvent(upload, event);
       }
 
@@ -835,7 +819,7 @@ class VideoEventPublisher {
         event: event,
         isRetry: reusedEvent != null,
       );
-      if (publishResult && audioReuseDegraded) {
+      if (publishResult && audio.reuseDegraded) {
         onAudioReuseDegraded?.call();
       }
       publishWatch.stop();
@@ -910,8 +894,8 @@ class VideoEventPublisher {
   /// (`created_at`, `published_at`, `expiration`). Any event at the post's
   /// address therefore counts as published here, unlike the
   /// upload ladder, where an older revision can lack what the new one
-  /// carries (#9306). A failed address read only means the broadcast goes
-  /// ahead.
+  /// carries (#9306). For a held sound or subtitle, only its exact id counts.
+  /// A failed presence check only means the broadcast goes ahead.
   Future<EventPublishOutcome> broadcastScheduledEvent(Event event) =>
       _relayPublisher.publishScheduled(event);
 
@@ -1382,6 +1366,10 @@ class VideoEventPublisher {
                 (trackLang.isEmpty || trackLang == lang.trim().toLowerCase())));
   }
 
+  /// Adds a [sound] that was held for a scheduled post to My Sounds.
+  Future<void> savePublishedSound(Event sound) =>
+      _audioPublisher.savePublishedSound(sound);
+
   /// Publishes a Kind 39307 subtitle event for [video] and returns its
   /// addressable ref `39307:<pubkey>:subtitles:<vineId>`, or `null` on
   /// failure (not authenticated, no addressable id, sign/publish failed).
@@ -1423,6 +1411,9 @@ class VideoEventPublisher {
   /// addressable `a` refs make the forward reference safe. [createdAt]
   /// defaults to the signer's current time.
   ///
+  /// With [onScheduledEventSigned] the event goes there instead of to the
+  /// relays: the video is scheduled for [createdAt], and so are its captions.
+  ///
   /// Throws [AccountRestrictedPublishException] when the configured Divine
   /// relay reports that the account is suspended or banned.
   Future<String?> publishSubtitleTrack({
@@ -1432,6 +1423,7 @@ class VideoEventPublisher {
     String lang = 'en',
     int? videoKind,
     int? createdAt,
+    void Function(Event event)? onScheduledEventSigned,
   }) async {
     final pubkey = _authService?.currentPublicKeyHex;
     if (pubkey == null || vineId.isEmpty) return null;
@@ -1463,10 +1455,11 @@ class VideoEventPublisher {
       return null;
     }
 
-    final ok =
-        await _relayPublisher.publishViaWebSocket(event) ==
-        EventPublishOutcome.published;
-    if (!ok) {
+    if (onScheduledEventSigned != null) {
+      if (createdAt != null) requireScheduledTimestamp(event, createdAt);
+      onScheduledEventSigned(event);
+    } else if (await _relayPublisher.publishViaWebSocket(event) !=
+        EventPublishOutcome.published) {
       Log.warning(
         'Failed to publish subtitle event',
         name: _logName,

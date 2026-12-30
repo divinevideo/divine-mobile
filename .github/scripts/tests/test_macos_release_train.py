@@ -40,7 +40,7 @@ from release_train.release_notes import (
     ensure_bundle,
     production_build as notes_production_build,
 )
-from release_train.runner import Runtime, UnmappedBuild, execute_plan, reconcile_operations
+from release_train.runner import Runtime, UnmappedBuild, execute_plan, reconcile_operations, screen_build_versions
 from release_train_fakes import release_notes_bundle
 
 SHA_OLD = "a" * 40
@@ -208,6 +208,41 @@ class MacosReleaseTrainTest(unittest.TestCase):
                 source_sha=SHA_NEW,
             )
             self.assertEqual(staging_record["default_env"], "STAGING")
+
+    @patch("release_train.runner.subprocess.check_output", return_value="version: 1.0.30+820")
+    def test_macos_build_waits_for_ios_when_mac_submitted_first(self, read_source):
+        ledger = MemoryLedger({"allocations/claims/1.0.52/app-store.json": {}})
+        snapshot = {"macos": {"versions": [
+            {"version": "1.0.53", "state": "WAITING_FOR_REVIEW"},
+            {"version": "1.0.54", "state": "PREPARE_FOR_SUBMISSION"},
+        ]}}
+        mac = {"kind": "build", "platform": "macos", "sha": SHA_NEW}
+        ios = {"kind": "build", "platform": "ios", "sha": SHA_NEW}
+        beta = {"kind": "public-beta", "platform": "macos"}
+        for key in ("actions", "proposed"):
+            plan = {key: [mac, ios, beta], "reasons": [], "errors": []}
+            screen_build_versions(plan, snapshot, ledger)
+            self.assertEqual(plan[key], [ios, beta])
+            self.assertIn("Waiting for iOS", plan["reasons"][0])
+            self.assertEqual(plan["errors"], [])
+        read_source.assert_called_with(["git", "show", f"{SHA_NEW}:mobile/pubspec.yaml"], text=True)
+        ledger.files["allocations/claims/1.0.53/app-store.json"] = {}
+        plan = {"actions": [mac], "reasons": [], "errors": []}
+        screen_build_versions(plan, snapshot, ledger)
+        self.assertEqual(plan["actions"], [mac])
+
+    @patch("release_train.runner.subprocess.check_output", return_value="version: 1.0.30+820")
+    def test_new_mac_submission_in_same_tick_defers_only_the_conflicting_build(self, _):
+        ledger = MemoryLedger({"allocations/claims/1.0.52/app-store.json": {}})
+        snapshot = {"macos": {"versions": []}}
+        mac = {"kind": "build", "platform": "macos", "sha": SHA_NEW}
+        for key in ("actions", "proposed"):
+            for version in ("1.0.52", "1.0.53"):
+                submission = {"kind": "app-store", "platform": "macos", "build": {"version": version}}
+                plan = {key: [mac, submission], "reasons": [], "errors": []}
+                screen_build_versions(plan, snapshot, ledger)
+                self.assertEqual(plan[key], [submission] if version == "1.0.53" else [mac, submission])
+                self.assertEqual(plan["errors"], [])
 
     def test_coordinator_plans_macos_build_beta_and_app_store_independently_of_ios(self):
         now = 2_000_000

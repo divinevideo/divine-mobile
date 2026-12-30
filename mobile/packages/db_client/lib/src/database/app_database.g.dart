@@ -22770,6 +22770,17 @@ class $ScheduledPostsTable extends ScheduledPosts
         type: DriftSqlType.dateTime,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _heldEventsJsonMeta = const VerificationMeta(
+    'heldEventsJson',
+  );
+  @override
+  late final GeneratedColumn<String> heldEventsJson = GeneratedColumn<String>(
+    'held_events_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -22795,6 +22806,7 @@ class $ScheduledPostsTable extends ScheduledPosts
     failureReason,
     attempts,
     lastAttemptAt,
+    heldEventsJson,
     createdAt,
   ];
   @override
@@ -22910,6 +22922,15 @@ class $ScheduledPostsTable extends ScheduledPosts
         ),
       );
     }
+    if (data.containsKey('held_events_json')) {
+      context.handle(
+        _heldEventsJsonMeta,
+        heldEventsJson.isAcceptableOrUnknown(
+          data['held_events_json']!,
+          _heldEventsJsonMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -22975,6 +22996,10 @@ class $ScheduledPostsTable extends ScheduledPosts
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_attempt_at'],
       ),
+      heldEventsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}held_events_json'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -23023,6 +23048,10 @@ class ScheduledPostRow extends DataClass
   /// Submission attempts made so far; drives the retry backoff.
   final int attempts;
   final DateTime? lastAttemptAt;
+
+  /// JSON list of the signed events that go public with the post: its sound
+  /// and its captions. Null when it has none left to publish.
+  final String? heldEventsJson;
   final DateTime createdAt;
   const ScheduledPostRow({
     required this.eventId,
@@ -23037,6 +23066,7 @@ class ScheduledPostRow extends DataClass
     this.failureReason,
     required this.attempts,
     this.lastAttemptAt,
+    this.heldEventsJson,
     required this.createdAt,
   });
   @override
@@ -23061,6 +23091,9 @@ class ScheduledPostRow extends DataClass
     map['attempts'] = Variable<int>(attempts);
     if (!nullToAbsent || lastAttemptAt != null) {
       map['last_attempt_at'] = Variable<DateTime>(lastAttemptAt);
+    }
+    if (!nullToAbsent || heldEventsJson != null) {
+      map['held_events_json'] = Variable<String>(heldEventsJson);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
@@ -23088,6 +23121,9 @@ class ScheduledPostRow extends DataClass
       lastAttemptAt: lastAttemptAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastAttemptAt),
+      heldEventsJson: heldEventsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(heldEventsJson),
       createdAt: Value(createdAt),
     );
   }
@@ -23110,6 +23146,7 @@ class ScheduledPostRow extends DataClass
       failureReason: serializer.fromJson<String?>(json['failureReason']),
       attempts: serializer.fromJson<int>(json['attempts']),
       lastAttemptAt: serializer.fromJson<DateTime?>(json['lastAttemptAt']),
+      heldEventsJson: serializer.fromJson<String?>(json['heldEventsJson']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -23129,6 +23166,7 @@ class ScheduledPostRow extends DataClass
       'failureReason': serializer.toJson<String?>(failureReason),
       'attempts': serializer.toJson<int>(attempts),
       'lastAttemptAt': serializer.toJson<DateTime?>(lastAttemptAt),
+      'heldEventsJson': serializer.toJson<String?>(heldEventsJson),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -23146,6 +23184,7 @@ class ScheduledPostRow extends DataClass
     Value<String?> failureReason = const Value.absent(),
     int? attempts,
     Value<DateTime?> lastAttemptAt = const Value.absent(),
+    Value<String?> heldEventsJson = const Value.absent(),
     DateTime? createdAt,
   }) => ScheduledPostRow(
     eventId: eventId ?? this.eventId,
@@ -23166,6 +23205,9 @@ class ScheduledPostRow extends DataClass
     lastAttemptAt: lastAttemptAt.present
         ? lastAttemptAt.value
         : this.lastAttemptAt,
+    heldEventsJson: heldEventsJson.present
+        ? heldEventsJson.value
+        : this.heldEventsJson,
     createdAt: createdAt ?? this.createdAt,
   );
   ScheduledPostRow copyWithCompanion(ScheduledPostsCompanion data) {
@@ -23192,6 +23234,9 @@ class ScheduledPostRow extends DataClass
       lastAttemptAt: data.lastAttemptAt.present
           ? data.lastAttemptAt.value
           : this.lastAttemptAt,
+      heldEventsJson: data.heldEventsJson.present
+          ? data.heldEventsJson.value
+          : this.heldEventsJson,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -23211,6 +23256,7 @@ class ScheduledPostRow extends DataClass
           ..write('failureReason: $failureReason, ')
           ..write('attempts: $attempts, ')
           ..write('lastAttemptAt: $lastAttemptAt, ')
+          ..write('heldEventsJson: $heldEventsJson, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -23230,6 +23276,7 @@ class ScheduledPostRow extends DataClass
     failureReason,
     attempts,
     lastAttemptAt,
+    heldEventsJson,
     createdAt,
   );
   @override
@@ -23248,6 +23295,7 @@ class ScheduledPostRow extends DataClass
           other.failureReason == this.failureReason &&
           other.attempts == this.attempts &&
           other.lastAttemptAt == this.lastAttemptAt &&
+          other.heldEventsJson == this.heldEventsJson &&
           other.createdAt == this.createdAt);
 }
 
@@ -23264,6 +23312,7 @@ class ScheduledPostsCompanion extends UpdateCompanion<ScheduledPostRow> {
   final Value<String?> failureReason;
   final Value<int> attempts;
   final Value<DateTime?> lastAttemptAt;
+  final Value<String?> heldEventsJson;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
   const ScheduledPostsCompanion({
@@ -23279,6 +23328,7 @@ class ScheduledPostsCompanion extends UpdateCompanion<ScheduledPostRow> {
     this.failureReason = const Value.absent(),
     this.attempts = const Value.absent(),
     this.lastAttemptAt = const Value.absent(),
+    this.heldEventsJson = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -23295,6 +23345,7 @@ class ScheduledPostsCompanion extends UpdateCompanion<ScheduledPostRow> {
     this.failureReason = const Value.absent(),
     this.attempts = const Value.absent(),
     this.lastAttemptAt = const Value.absent(),
+    this.heldEventsJson = const Value.absent(),
     required DateTime createdAt,
     this.rowid = const Value.absent(),
   }) : eventId = Value(eventId),
@@ -23318,6 +23369,7 @@ class ScheduledPostsCompanion extends UpdateCompanion<ScheduledPostRow> {
     Expression<String>? failureReason,
     Expression<int>? attempts,
     Expression<DateTime>? lastAttemptAt,
+    Expression<String>? heldEventsJson,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
   }) {
@@ -23334,6 +23386,7 @@ class ScheduledPostsCompanion extends UpdateCompanion<ScheduledPostRow> {
       if (failureReason != null) 'failure_reason': failureReason,
       if (attempts != null) 'attempts': attempts,
       if (lastAttemptAt != null) 'last_attempt_at': lastAttemptAt,
+      if (heldEventsJson != null) 'held_events_json': heldEventsJson,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -23352,6 +23405,7 @@ class ScheduledPostsCompanion extends UpdateCompanion<ScheduledPostRow> {
     Value<String?>? failureReason,
     Value<int>? attempts,
     Value<DateTime?>? lastAttemptAt,
+    Value<String?>? heldEventsJson,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
   }) {
@@ -23368,6 +23422,7 @@ class ScheduledPostsCompanion extends UpdateCompanion<ScheduledPostRow> {
       failureReason: failureReason ?? this.failureReason,
       attempts: attempts ?? this.attempts,
       lastAttemptAt: lastAttemptAt ?? this.lastAttemptAt,
+      heldEventsJson: heldEventsJson ?? this.heldEventsJson,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
@@ -23412,6 +23467,9 @@ class ScheduledPostsCompanion extends UpdateCompanion<ScheduledPostRow> {
     if (lastAttemptAt.present) {
       map['last_attempt_at'] = Variable<DateTime>(lastAttemptAt.value);
     }
+    if (heldEventsJson.present) {
+      map['held_events_json'] = Variable<String>(heldEventsJson.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -23436,6 +23494,7 @@ class ScheduledPostsCompanion extends UpdateCompanion<ScheduledPostRow> {
           ..write('failureReason: $failureReason, ')
           ..write('attempts: $attempts, ')
           ..write('lastAttemptAt: $lastAttemptAt, ')
+          ..write('heldEventsJson: $heldEventsJson, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -39616,6 +39675,7 @@ typedef $$ScheduledPostsTableCreateCompanionBuilder =
       Value<String?> failureReason,
       Value<int> attempts,
       Value<DateTime?> lastAttemptAt,
+      Value<String?> heldEventsJson,
       required DateTime createdAt,
       Value<int> rowid,
     });
@@ -39633,6 +39693,7 @@ typedef $$ScheduledPostsTableUpdateCompanionBuilder =
       Value<String?> failureReason,
       Value<int> attempts,
       Value<DateTime?> lastAttemptAt,
+      Value<String?> heldEventsJson,
       Value<DateTime> createdAt,
       Value<int> rowid,
     });
@@ -39703,6 +39764,11 @@ class $$ScheduledPostsTableFilterComposer
 
   ColumnFilters<DateTime> get lastAttemptAt => $composableBuilder(
     column: $table.lastAttemptAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get heldEventsJson => $composableBuilder(
+    column: $table.heldEventsJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -39781,6 +39847,11 @@ class $$ScheduledPostsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get heldEventsJson => $composableBuilder(
+    column: $table.heldEventsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -39842,6 +39913,11 @@ class $$ScheduledPostsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get heldEventsJson => $composableBuilder(
+    column: $table.heldEventsJson,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 }
@@ -39895,6 +39971,7 @@ class $$ScheduledPostsTableTableManager
                 Value<String?> failureReason = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<DateTime?> lastAttemptAt = const Value.absent(),
+                Value<String?> heldEventsJson = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ScheduledPostsCompanion(
@@ -39910,6 +39987,7 @@ class $$ScheduledPostsTableTableManager
                 failureReason: failureReason,
                 attempts: attempts,
                 lastAttemptAt: lastAttemptAt,
+                heldEventsJson: heldEventsJson,
                 createdAt: createdAt,
                 rowid: rowid,
               ),
@@ -39927,6 +40005,7 @@ class $$ScheduledPostsTableTableManager
                 Value<String?> failureReason = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
                 Value<DateTime?> lastAttemptAt = const Value.absent(),
+                Value<String?> heldEventsJson = const Value.absent(),
                 required DateTime createdAt,
                 Value<int> rowid = const Value.absent(),
               }) => ScheduledPostsCompanion.insert(
@@ -39942,6 +40021,7 @@ class $$ScheduledPostsTableTableManager
                 failureReason: failureReason,
                 attempts: attempts,
                 lastAttemptAt: lastAttemptAt,
+                heldEventsJson: heldEventsJson,
                 createdAt: createdAt,
                 rowid: rowid,
               ),

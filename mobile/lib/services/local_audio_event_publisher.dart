@@ -11,6 +11,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/sound_silence_trimmer.dart';
+import 'package:openvine/services/video_publish/scheduled_event_restamper.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -50,7 +51,7 @@ sealed class LocalAudioPublishResult {
 final class LocalAudioPublished extends LocalAudioPublishResult {
   const LocalAudioPublished(this.event);
 
-  /// The signed event as it went out.
+  /// The signed event as it went out, or as it will at its scheduled time.
   final Event event;
 
   /// The published sound, parsed back from [event].
@@ -107,8 +108,13 @@ class LocalAudioEventPublisher {
   /// `blurhash`. A cover that fails to upload fails the publish rather than
   /// shipping the sound without the cover the user chose.
   ///
+  /// With [scheduledCreatedAt] the event is signed for that time and not sent:
+  /// the caller holds it until then.
+  ///
   /// Throws:
   ///
+  /// * [ScheduledSignatureTimestampException] when the signer does not keep
+  ///   [scheduledCreatedAt].
   /// * [AccountRestrictedPublishException] when the authoritative relay
   ///   reports the account suspended or banned.
   Future<LocalAudioPublishResult> publish({
@@ -118,6 +124,7 @@ class LocalAudioEventPublisher {
     String? sourceVideoReference,
     String? sourceVideoRelay,
     Uint8List? coverImage,
+    int? scheduledCreatedAt,
   }) async {
     if (!attribution.isValid) {
       Log.error(
@@ -191,6 +198,7 @@ class LocalAudioEventPublisher {
         sourceVideoReference: sourceVideoReference,
         sourceVideoRelay: sourceVideoRelay,
         coverImage: coverImage,
+        scheduledCreatedAt: scheduledCreatedAt,
       );
     } finally {
       await _soundSilenceTrimmer.deleteTrimmedCopy(sound);
@@ -208,6 +216,7 @@ class LocalAudioEventPublisher {
     required String? sourceVideoReference,
     required String? sourceVideoRelay,
     required Uint8List? coverImage,
+    required int? scheduledCreatedAt,
   }) async {
     // The cover goes first: it is the smaller upload, so a failure there
     // costs no audio round trip.
@@ -289,6 +298,7 @@ class LocalAudioEventPublisher {
         licenseName: attribution.licenseName,
       ),
       tags: publishedAudio.toTags(),
+      createdAt: scheduledCreatedAt,
     );
     if (signedAudioEvent == null) {
       Log.error(
@@ -299,6 +309,11 @@ class LocalAudioEventPublisher {
       return const LocalAudioPublishFailed(
         LocalAudioPublishFailure.signingFailed,
       );
+    }
+
+    if (scheduledCreatedAt != null) {
+      requireScheduledTimestamp(signedAudioEvent, scheduledCreatedAt);
+      return LocalAudioPublished(signedAudioEvent);
     }
 
     final published = await _relayPublisher.publishViaWebSocket(

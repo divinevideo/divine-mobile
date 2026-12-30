@@ -15,6 +15,13 @@ typedef PrefetchUrlResolver = String? Function(VideoEvent video);
 /// moving to the next on failure. Return an empty list to skip the video.
 typedef PrefetchUrlsResolver = List<String> Function(VideoEvent video);
 
+/// Response-body bytes observed in one visible span of the feed.
+typedef PrefetchSummary = ({
+  int totalBytes,
+  int skippedBytes,
+  int unclaimedBytes,
+});
+
 /// Sequentially prefetches videos to disk via a [MediaCacheManager],
 /// nearest first, with at most one active HTTP download at a time.
 ///
@@ -30,12 +37,41 @@ class DiskPrefetcher {
   DiskPrefetcher({
     required MediaCacheManager cache,
     required void Function(String message) log,
+    this.onDownload,
     Duration stallTimeout = const Duration(seconds: 8),
     DateTime Function() now = DateTime.now,
   }) : _cache = cache,
        _log = log,
        _stallTimeout = stallTimeout,
        _now = now;
+
+  /// Successful, non-shared network downloads only.
+  final void Function(int bytes, Duration elapsed)? onDownload;
+  final _pendingBytes = <String, int>{};
+  int _totalBytes = 0;
+  int _skippedBytes = 0;
+
+  /// Charge bytes only to the first activation following a transfer.
+  void recordActivation(String videoId, {required bool skipped}) {
+    final bytes = _pendingBytes.remove(videoId) ?? 0;
+    if (skipped) _skippedBytes += bytes;
+  }
+
+  /// End the measurement window without treating unseen tail items as swipes.
+  PrefetchSummary takeSummary() {
+    final summary = (
+      totalBytes: _totalBytes,
+      skippedBytes: _skippedBytes,
+      unclaimedBytes: _pendingBytes.values.fold<int>(
+        0,
+        (sum, bytes) => sum + bytes,
+      ),
+    );
+    _pendingBytes.clear();
+    _totalBytes = 0;
+    _skippedBytes = 0;
+    return summary;
+  }
 
   final MediaCacheManager _cache;
   final void Function(String) _log;
@@ -242,6 +278,7 @@ class DiskPrefetcher {
         '($videoId) url=$url key=$downloadKey',
       );
 
+      final clock = Stopwatch()..start();
       final op = _cache.cacheFileCancellable(
         url,
         key: downloadKey,
@@ -263,7 +300,17 @@ class DiskPrefetcher {
         });
       }
 
+      var received = 0;
+      var transferTime = Duration.zero;
       final progressSubscription = op.progressBytes.listen((bytes) {
+        if (bytes > received && !op.isJoined) {
+          final delta = bytes - received;
+          _totalBytes += delta;
+          _pendingBytes[videoId] = (_pendingBytes[videoId] ?? 0) + delta;
+          received = bytes;
+          // Exclude the cache metadata write after the last network chunk.
+          transferTime = clock.elapsed;
+        }
         if (identical(_active, op)) {
           _activeDownloadedBytes = bytes;
         }
@@ -295,6 +342,7 @@ class DiskPrefetcher {
       }
 
       if (result?.file != null) {
+        if (received > 0) onDownload?.call(received, transferTime);
         _log('Prefetch completed index $index ($videoId)');
         return;
       }

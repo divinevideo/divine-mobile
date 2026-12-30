@@ -8,10 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
 import 'package:openvine/notifications/view/notifications_page.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/deep_link_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
@@ -107,6 +109,64 @@ void main() {
   tearDown(() => containerB.dispose());
 
   group('routeNotificationTap', () {
+    for (final type in ['newPost', 'comment']) {
+      const coordinate = '34236:$syntheticOtherTestPubkey:clip';
+      for (final source in [
+        NotificationOpenSource.osColdStart,
+        NotificationOpenSource.osBackground,
+      ]) {
+        test(
+          '$source routes $type to a single video with the right comments state',
+          () async {
+            addTearDown(containerA.dispose);
+            final next = containerA
+                .read(deepLinkServiceProvider)
+                .linkStream
+                .first;
+            if (source == NotificationOpenSource.osColdStart) {
+              await routeNotificationTap(
+                referencedAddress: coordinate,
+                referencedEventId: null,
+                eventId: null,
+                notificationType: type,
+                senderPubkey: syntheticOtherTestPubkey,
+                receiverPubkey: syntheticTestPubkey,
+                container: containerA,
+                tapTargetType: null,
+                tapTargetValue: null,
+                openSource: source,
+              );
+            } else {
+              await routeBackgroundPushTap({
+                NotificationPayloadKeys.wireType: type,
+                NotificationPayloadKeys.referencedAddress: coordinate,
+                NotificationPayloadKeys.receiverPubkey: syntheticTestPubkey,
+                NotificationPayloadKeys.senderPubkey: syntheticOtherTestPubkey,
+              }, liveContainer: () => containerA);
+            }
+            final link = await next.timeout(const Duration(seconds: 2));
+            expect(link.videoRef, coordinate);
+            expect(link.autoOpenComments, type == 'comment');
+          },
+        );
+      }
+      if (socialPreview) {
+        test(
+          '$type addressed to the previous account returns to the inbox',
+          () async {
+            addTearDown(containerA.dispose);
+            await routeBackgroundPushTap({
+              NotificationPayloadKeys.wireType: type,
+              NotificationPayloadKeys.referencedAddress: coordinate,
+              NotificationPayloadKeys.receiverPubkey: syntheticTestPubkey,
+            }, liveContainer: () => containerB);
+            verify(() => routerB.go(NotificationsPage.pathForIndex(0)))
+                .called(1);
+          },
+        );
+      }
+    }
+
     test('a 2026 recap campaign opens the private recap route', () async {
       addTearDown(containerA.dispose);
       await routeBackgroundPushTap(recapTap, liveContainer: () => containerA);

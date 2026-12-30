@@ -125,7 +125,7 @@ class DirectIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "pubspec.yaml").write_text("version: 1.0.1+9\n")
-            (root / "tags").write_text("refs/tags/1.0.88\n")
+            (root / "tags").write_text("refs/tags/1.0.99\n")
             ledger = MemoryLedgerStore({BOOTSTRAP_PATH: {}, "allocations/claims/1.0.90/app-store.json": {}})
             result = release_identity.main(["direct", "--pubspec", str(root / "pubspec.yaml"),
                 "--stable-tags", str(root / "tags"), "--source-sha", SHA,

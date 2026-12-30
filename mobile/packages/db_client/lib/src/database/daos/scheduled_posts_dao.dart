@@ -52,6 +52,7 @@ class ScheduledPost {
     this.failureReason,
     this.attempts = 0,
     this.lastAttemptAt,
+    this.heldEventsJson,
   });
 
   final String eventId;
@@ -68,6 +69,10 @@ class ScheduledPost {
   final String? failureReason;
   final int attempts;
   final DateTime? lastAttemptAt;
+
+  /// JSON list of the events that go public with the post, or null when none
+  /// are left to publish.
+  final String? heldEventsJson;
   final DateTime createdAt;
 
   /// The publish time as a UTC [DateTime].
@@ -102,6 +107,7 @@ class ScheduledPost {
           : (failureReason ?? this.failureReason),
       attempts: attempts ?? this.attempts,
       lastAttemptAt: lastAttemptAt ?? this.lastAttemptAt,
+      heldEventsJson: heldEventsJson,
       createdAt: createdAt,
     );
   }
@@ -115,11 +121,18 @@ class ScheduledPost {
           status == other.status &&
           failureReason == other.failureReason &&
           attempts == other.attempts &&
-          lastAttemptAt == other.lastAttemptAt;
+          lastAttemptAt == other.lastAttemptAt &&
+          heldEventsJson == other.heldEventsJson;
 
   @override
-  int get hashCode =>
-      Object.hash(eventId, status, failureReason, attempts, lastAttemptAt);
+  int get hashCode => Object.hash(
+    eventId,
+    status,
+    failureReason,
+    attempts,
+    lastAttemptAt,
+    heldEventsJson,
+  );
 }
 
 @DriftAccessor(tables: [ScheduledPosts])
@@ -146,6 +159,7 @@ class ScheduledPostsDao extends DatabaseAccessor<AppDatabase>
       failureReason: Value(post.failureReason),
       attempts: Value(post.attempts),
       lastAttemptAt: Value(post.lastAttemptAt),
+      heldEventsJson: Value(post.heldEventsJson),
       createdAt: post.createdAt,
     );
   }
@@ -164,6 +178,7 @@ class ScheduledPostsDao extends DatabaseAccessor<AppDatabase>
       failureReason: row.failureReason,
       attempts: row.attempts,
       lastAttemptAt: row.lastAttemptAt,
+      heldEventsJson: row.heldEventsJson,
       createdAt: row.createdAt,
     );
   }
@@ -269,6 +284,30 @@ class ScheduledPostsDao extends DatabaseAccessor<AppDatabase>
       final rows = await (update(
         scheduledPosts,
       )..where((t) => t.eventId.equals(eventId))).write(companion);
+      return rows > 0;
+    });
+  }
+
+  /// Replaces the held events of the row [eventId] with what [update] makes of
+  /// them, in one transaction, so two writers cannot drop each other's change.
+  /// Returns whether a row changed.
+  Future<bool> updateHeldEvents(
+    String eventId,
+    String? Function(String? heldEventsJson) update,
+  ) {
+    return transaction(() async {
+      final query = select(scheduledPosts)
+        ..where((t) => t.eventId.equals(eventId));
+      final row = await query.getSingleOrNull();
+      if (row == null) return false;
+      final updated = update(row.heldEventsJson);
+      if (updated == row.heldEventsJson) return false;
+      final rows =
+          await (this.update(
+            scheduledPosts,
+          )..where((t) => t.eventId.equals(eventId))).write(
+            ScheduledPostsCompanion(heldEventsJson: Value(updated)),
+          );
       return rows > 0;
     });
   }

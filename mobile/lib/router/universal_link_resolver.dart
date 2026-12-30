@@ -1,7 +1,9 @@
 // ABOUTME: Pure resolvers from universal-link and divine:// URIs to GoRouter paths
 // ABOUTME: Shared source of truth used by the router redirect and tests
 
+import 'package:clock/clock.dart';
 import 'package:openvine/features/challenges/challenge_test_build.dart';
+import 'package:openvine/features/six_at_six/six_at_six.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
@@ -25,6 +27,8 @@ import 'package:openvine/utils/nostr_key_utils.dart';
 String? divineUrlToPushRoute(Uri uri) {
   if (!isHttpOrHttpsUri(uri)) return null;
   if (!isDivineContentHost(uri.host)) return null;
+  final edition = SixAtSix.current.route(uri, clock.now());
+  if (edition != null) return edition;
 
   final deepLink = DeepLinkService.parseDeepLink(uri.toString());
   if (deepLink.type == DeepLinkType.profileUsername) return null;
@@ -214,6 +218,8 @@ String? customSchemeToRouterPath(Uri uri) {
 String? universalLinkToRouterPath(Uri uri) {
   if (!isHttpOrHttpsUri(uri)) return null;
   if (!isDivineContentHost(uri.host)) return null;
+  final edition = SixAtSix.current.route(uri, clock.now());
+  if (edition != null) return edition;
 
   final deepLink = DeepLinkService.parseDeepLink(uri.toString());
   final route = deepLinkRouterPath(deepLink);

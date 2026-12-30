@@ -6505,7 +6505,6 @@
   "videoEditorSplitPlayheadOutsideClip": "播放头必须在选中的片段内才能分割。",
   "videoEditorTimelineTrimStartSemanticLabel": "修剪开头",
   "videoEditorTimelineTrimEndSemanticLabel": "修剪结尾",
-  "videoEditorTimelineTrimClipSemanticLabel": "修剪片段",
   "videoEditorTimelineTrimClipHint": "拖动手柄调整片段时长",
   "videoEditorTimelineDraggingClipSemanticLabel": "正在拖动片段 {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

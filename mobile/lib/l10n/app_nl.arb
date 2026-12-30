@@ -4061,7 +4061,6 @@
   "videoEditorSplitPlayheadOutsideClip": "De afspeelkop moet binnen de geselecteerde clip staan om te splitsen.",
   "videoEditorTimelineTrimStartSemanticLabel": "Begin bijsnijden",
   "videoEditorTimelineTrimEndSemanticLabel": "Einde bijsnijden",
-  "videoEditorTimelineTrimClipSemanticLabel": "Clip bijsnijden",
   "videoEditorTimelineTrimClipHint": "Sleep de handgrepen om de clipduur aan te passen",
   "videoEditorTimelineDraggingClipSemanticLabel": "Clip {index} slepen",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

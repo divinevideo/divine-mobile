@@ -312,8 +312,12 @@ class VideoResponsesRepository {
   ///
   /// A read that fails or finds nothing gives an empty list, as does an
   /// [addressableId] that is not an address.
+  ///
+  /// [requireComplete] hides partial or capped reads for callers that need
+  /// counts rather than a discovery list.
   Future<List<VideoEvent>> fetchRemixesOf(
     String addressableId, {
+    bool requireComplete = false,
     int limit = 50,
     List<VideoEvent> Function(List<VideoEvent> remixes)? filter,
   }) async {
@@ -325,6 +329,15 @@ class VideoResponsesRepository {
         limit: maxRemixReferencesRead,
       ),
     ]);
+    if (requireComplete &&
+        (!read.isComplete ||
+            read.possiblyCapped ||
+            read.unsentNetworkRelayCount > 0 ||
+            read.authRestrictedRelays.isNotEmpty ||
+            read.moreRelays.isNotEmpty ||
+            read.events.length >= maxRemixReferencesRead)) {
+      return const [];
+    }
     final newestByAddress = <String, VideoEvent>{};
     for (final event in read.events) {
       final VideoEvent remix;

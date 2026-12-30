@@ -4714,7 +4714,6 @@
   "videoEditorSplitPlayheadOutsideClip": "የመጫወቻ ቦታ ለመከፋፈል በተመረጠው ቅንጥብ ውስጥ መሆን አለበት።",
   "videoEditorTimelineTrimStartSemanticLabel": "ጅምር ይከርክሙ",
   "videoEditorTimelineTrimEndSemanticLabel": "መጨረሻውን ይከርክሙ",
-  "videoEditorTimelineTrimClipSemanticLabel": "ቅንጥብ ይከርክሙ",
   "videoEditorTimelineTrimClipHint": "የቅንጥብ ቆይታ ለማስተካከል መያዣዎችን ይጎትቱ",
   "videoEditorTimelineDraggingClipSemanticLabel": "ቅንጥብ መጎተት {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

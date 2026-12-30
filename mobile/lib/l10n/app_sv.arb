@@ -4061,7 +4061,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Uppspelningshuvudet måste vara inom det valda klippet för att dela.",
   "videoEditorTimelineTrimStartSemanticLabel": "Trimma start",
   "videoEditorTimelineTrimEndSemanticLabel": "Trimma slut",
-  "videoEditorTimelineTrimClipSemanticLabel": "Trimma klipp",
   "videoEditorTimelineTrimClipHint": "Dra handtagen för att justera klippets längd",
   "videoEditorTimelineDraggingClipSemanticLabel": "Drar klipp {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

@@ -87,6 +87,7 @@ ScheduledPostCoordinator? scheduledPostCoordinator(Ref ref) {
     broadcast: (event, {isRetry = false}) =>
         publisher.broadcastScheduledEvent(event),
     recordPublish: publisher.recordScheduledPublish,
+    saveSound: publisher.savePublishedSound,
     sign: authService.createAndSignEvent,
     draftService: ref.watch(draftStorageServiceProvider),
     collaboratorInviteService: CollaboratorInviteService(

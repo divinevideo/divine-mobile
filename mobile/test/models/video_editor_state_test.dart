@@ -29,7 +29,7 @@ void main() {
       expect(state.inspiredByVideo, isNull);
       expect(state.inspiredByNpub, isNull);
       expect(state.selectedSound, isNull);
-      expect(state.seedSelectedSoundAsAudioTrack, isFalse);
+      expect(state.muteClipsForSelectedSound, isFalse);
       expect(state.contentWarnings, isEmpty);
       expect(state.proofManifestJson, isNull);
       expect(state.deleteButtonKey, isA<GlobalKey>());
@@ -131,22 +131,22 @@ void main() {
     test('copyWith with clearSelectedSound sets sound to null', () {
       final state = VideoEditorProviderState(
         selectedSound: _sound,
-        seedSelectedSoundAsAudioTrack: true,
+        muteClipsForSelectedSound: true,
       );
 
       final cleared = state.copyWith(clearSelectedSound: true);
 
       expect(cleared.selectedSound, isNull);
-      expect(cleared.seedSelectedSoundAsAudioTrack, isFalse);
+      expect(cleared.muteClipsForSelectedSound, isFalse);
     });
 
     test('copyWith can mark selected sound as recorder audio handoff', () {
       final state = VideoEditorProviderState(selectedSound: _sound);
 
-      final updated = state.copyWith(seedSelectedSoundAsAudioTrack: true);
+      final updated = state.copyWith(muteClipsForSelectedSound: true);
 
       expect(updated.selectedSound, _sound);
-      expect(updated.seedSelectedSoundAsAudioTrack, isTrue);
+      expect(updated.muteClipsForSelectedSound, isTrue);
     });
 
     test('thumbnailTimestamp defaults to null', () {

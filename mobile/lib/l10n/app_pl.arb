@@ -4061,7 +4061,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Aby podzielić, głowica odtwarzania musi znajdować się w wybranym klipie.",
   "videoEditorTimelineTrimStartSemanticLabel": "Przytnij początek",
   "videoEditorTimelineTrimEndSemanticLabel": "Przytnij koniec",
-  "videoEditorTimelineTrimClipSemanticLabel": "Przytnij klip",
   "videoEditorTimelineTrimClipHint": "Przeciągnij uchwyty, aby dostosować długość klipu",
   "videoEditorTimelineDraggingClipSemanticLabel": "Przeciąganie klipu {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

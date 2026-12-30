@@ -22,6 +22,7 @@ import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/creator_analytics/analytics_widgets.dart';
 import 'package:openvine/screens/creator_analytics/creator_sounds_card.dart';
+import 'package:openvine/screens/creator_analytics/creator_week_card.dart';
 import 'package:openvine/screens/creator_analytics/social_counts_info_sheet.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/string_utils.dart';
@@ -272,6 +273,16 @@ class _CreatorAnalyticsScreenState
                       24 + MediaQuery.viewPaddingOf(context).bottom,
                     ),
                     children: [
+                      if (const bool.fromEnvironment(
+                            'DIVINE_CREATOR_WEEK_TEST',
+                          ) &&
+                          !useFixture)
+                        CreatorWeekSection(
+                          owner: data.pubkey,
+                          catalog: data.videos,
+                          complete: !data.diagnostics.videoCatalogTruncated,
+                          loadedAt: data.fetchedAt,
+                        ),
                       _RangeSelector(
                         selected: _selectedWindow,
                         onSelected: (window) {

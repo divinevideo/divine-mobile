@@ -223,7 +223,7 @@ provenance. The existing `releases/` records stay immutable and untouched.
   collide.
 - `allocations/claims/<version>/<channel>.json` records a production channel's
   first use of a marketing version. The channel is `app-store`,
-  `play-production`, or `github-stable`. The coordinator writes claims when it
+  `mac-app-store`, `play-production`, or `github-stable`. The coordinator writes claims when it
   submits or promotes. Reconciliation writes claims for releases that people
   made by hand.
 
@@ -233,14 +233,14 @@ The version is the larger of two values:
 
 - the `pubspec.yaml` version at the source. Pubspec remains the floor, and
   people raise it by pull request only for major or minor bumps.
-- the next patch after the highest claimed version on any channel.
+- the next patch after the highest iOS App Store submission claim.
 
 Before deriving the version, the allocator reconciles. It reads its own store's
-production state: App Store versions in any submitted state for iOS, and Play
-production `versionCode`s for Android. It also reads GitHub stable tags
-(`<version>`). Every production identity it finds must match a claim, an
-allocation, or a provenance record. A Play track's release name is not an
-authoritative manifest `versionName`, so a production `versionCode` is mapped
+production state, including submitted App Store versions for iOS and macOS
+and Play production `versionCode`s for Android. Every production identity
+it finds must match a claim, an allocation, or a provenance record. A Play
+track's release name can differ from the manifest `versionName`. The allocator
+maps a production `versionCode`
 to its version through `allocations/builds/android/` or
 `releases/android/*+<versionCode>.json`. An unrecorded identity that maps
 cleanly is written as a claim. Specifically, every observed production identity
@@ -251,9 +251,13 @@ build closed, naming the identity. Reconciliation finishes before allocating a
 new version; observing a matching allocation alone never substitutes for the
 production claim.
 
-Versions only move forward. Once any channel claims a version, later builds use
-the next one, even if that submission is rejected. Builds between claims share
-the current train version and differ by build identifier. Each store promotes
+Once iOS submits a version for App Store review, later builds use the next
+patch even if Apple rejects the submission. Play, macOS and GitHub claims
+record distribution only. If macOS has already submitted the shared version,
+its next scheduled build waits for iOS to advance. Android builds wait only
+when Play is ahead. Play accepts new build codes under the same version.
+Builds between iOS submissions share the current train version and differ by
+build identifier. Each store promotes
 its own candidates, so one version can reach the App Store and Play from
 different builds of the same train. That already happens with manual releases.
 Build identifiers and provenance still pin each artifact to its exact source.

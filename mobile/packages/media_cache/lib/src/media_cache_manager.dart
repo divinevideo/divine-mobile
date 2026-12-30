@@ -1080,6 +1080,7 @@ class MediaCacheManager extends CacheManager {
           // coverage:ignore-end
         ),
         cacheKey: key,
+        isJoined: true,
       );
       _activeCancellableOperations.add(joinOp);
       unawaited(

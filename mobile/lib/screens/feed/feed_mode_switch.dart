@@ -22,11 +22,12 @@ import 'package:unified_logger/unified_logger.dart';
 /// on top of video content. It includes a gradient background
 /// that fades from semi-transparent black to transparent.
 class FeedModeSwitch extends StatelessWidget {
-  const FeedModeSwitch({this.isPreviewMode = false, super.key});
+  const FeedModeSwitch({this.isPreviewMode = false, this.catchUp, super.key});
 
   /// When true, displays a static "For You" label without requiring
   /// [VideoFeedBloc] or feature-flag providers in the widget tree.
   final bool isPreviewMode;
+  final Widget? catchUp;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +70,14 @@ class FeedModeSwitch extends StatelessWidget {
                         label: _labelForMode(FeedMode.forYou, context.l10n),
                       ),
                     )
-                  : const FeedModePicker(trailing: FeedSettingsMenu()),
+                  : FeedModePicker(
+                      trailing: catchUp == null
+                          ? const FeedSettingsMenu()
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [?catchUp, const FeedSettingsMenu()],
+                            ),
+                    ),
             ),
           ),
         ),

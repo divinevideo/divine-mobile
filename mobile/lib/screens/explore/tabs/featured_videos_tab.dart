@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/featured_tabs/featured_tab_surface_telemetry.dart';
 import 'package:openvine/blocs/featured_tabs/featured_tab_videos_cubit.dart';
 import 'package:openvine/blocs/featured_tabs/featured_tabs_cubit.dart';
+import 'package:openvine/features/six_at_six/six_at_six.dart';
+import 'package:openvine/features/six_at_six/six_at_six_window.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -27,12 +29,32 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// The tab is addressed by opaque id; this widget never learns which hashtag
 /// backs it, and renders the returned page order as-is.
-class FeaturedVideosTab extends ConsumerWidget {
+class FeaturedVideosTab extends StatelessWidget {
   /// Creates the featured tab content for [config].
-  const FeaturedVideosTab({required this.config, super.key});
+  const FeaturedVideosTab({
+    required this.config,
+    this.edition = SixAtSix.current,
+    super.key,
+  });
 
   /// The resolved configuration driving this tab.
   final FeaturedTabConfig config;
+
+  /// Staff builds may bind a single dedicated collection to a local date.
+  final SixAtSix edition;
+
+  @override
+  Widget build(BuildContext context) {
+    final limited = edition.tabId == config.id && edition.start != null;
+    final page = _FeaturedPage(config: config, limited: limited);
+    return limited ? SixAtSixWindow(edition: edition, child: page) : page;
+  }
+}
+
+class _FeaturedPage extends ConsumerWidget {
+  const _FeaturedPage({required this.config, required this.limited});
+  final FeaturedTabConfig config;
+  final bool limited;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,6 +71,7 @@ class FeaturedVideosTab extends ConsumerWidget {
         final cubit = FeaturedTabVideosCubit(
           repository: repository,
           tabId: config.id,
+          finiteEdition: limited,
           telemetry: FeaturedTabSurfaceTelemetry(
             configId: config.id,
             tracker: ref.read(surfacePerformanceTrackerProvider),

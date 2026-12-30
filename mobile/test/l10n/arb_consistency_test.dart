@@ -668,7 +668,31 @@ void main() {
 // Keys intentionally allowed to fall back to English until a translation pass.
 // Keep this list small and reviewable so new translation gaps stay visible.
 const _knownUntranslatedDebt = <String>{
+  // Staff-only six-second prompts and device-local draft reminder.
+  'creationPromptMorning',
+  'creationPromptMagic',
+  'creationPromptTry',
+  'creationDraftTomorrow',
+  'creationDraftCancel',
+  'creationDraftSaved',
+  'creationDraftFailed',
+  'creationDraftResume',
+
   'authHostedOptions',
+  // Staff-only creator highlights (#12796).
+  'analyticsCreatorHighlights',
+  'analyticsWeekRange',
+  'analyticsWeeklyLoops',
+  'analyticsWeeklyReactors',
+  'analyticsWeeklyReposters',
+  'analyticsWeeklyCommenters',
+  'analyticsWeeklyScope',
+  'analyticsFirstTen',
+  'analyticsHundredLoops',
+  'analyticsRemixers',
+  'analyticsWatchRemix',
+  'analyticsWeeklyTip',
+
   // Post-signup email marketing consent sheet for one-tap Google/Apple sign-ups.
   'authSocialMarketingConsentTitle',
   'authSocialMarketingConsentBody',
@@ -682,6 +706,22 @@ const _knownUntranslatedDebt = <String>{
   'crosspostPublic',
   'crosspostAudienceMismatch',
   'crosspostReviewAgain',
+  // Local staff preview for Following and shared clips.
+  'feedFollowingCatchUp',
+  'feedFollowingCaughtUp',
+  'feedFollowingReset',
+  'feedFollowingCatchUpVideo',
+  'dmWatchTogether',
+  'dmShareSix',
+  'dmInviteWeekAction',
+  'dmInviteWeek',
+  'dmAcceptWeek',
+  'dmExitWeek',
+  'dmDeclineWeek',
+  'dmCancelWeek',
+  'dmWeekClosed',
+  'dmWeekStale',
+  'notificationReturnedWithVine',
   'crosspostUnknownResult',
   'crosspostProviderBilling',
   'tiktokReview',

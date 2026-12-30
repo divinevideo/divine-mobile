@@ -167,7 +167,7 @@ Future<void> _openVideoEditorFromRecorder(
   final editorState = ref.read(videoEditorProvider);
   if (recorderMode.supportsSound &&
       editorState.selectedSound != null &&
-      editorState.seedSelectedSoundAsAudioTrack) {
+      editorState.muteClipsForSelectedSound) {
     ref.read(clipManagerProvider.notifier).muteAllClips();
   }
 

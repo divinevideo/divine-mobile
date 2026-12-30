@@ -3946,7 +3946,6 @@
     }
   },
   "videoEditorTimelineTrimClipHint": "ハンドルをドラッグしてクリップの長さを調整",
-  "videoEditorTimelineTrimClipSemanticLabel": "クリップをトリム",
   "videoEditorTimelineTrimEndSemanticLabel": "終端をトリム",
   "videoEditorTimelineTrimStartSemanticLabel": "始端をトリム",
   "videoEditorUndoSemanticLabel": "元に戻す",

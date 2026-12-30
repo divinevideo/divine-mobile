@@ -6505,7 +6505,6 @@
   "videoEditorSplitPlayheadOutsideClip": "تقسیم کے لیے پلے ہیڈ منتخب کلپ کے اندر ہونا چاہیے۔",
   "videoEditorTimelineTrimStartSemanticLabel": "آغاز ترم کریں",
   "videoEditorTimelineTrimEndSemanticLabel": "اختتام ترم کریں",
-  "videoEditorTimelineTrimClipSemanticLabel": "کلپ ترم کریں",
   "videoEditorTimelineTrimClipHint": "کلپ کا دورانیہ ایڈجسٹ کرنے کے لیے ہینڈلز کھینچیں",
   "videoEditorTimelineDraggingClipSemanticLabel": "کلپ {index} کھینچی جا رہی ہے",
   "@videoEditorTimelineDraggingClipSemanticLabel": {
