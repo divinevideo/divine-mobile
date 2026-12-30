@@ -25,8 +25,11 @@ report `unavailable` and the after-dispose detector stays idle. On Android,
   disposed instances still owning players, and cumulative texture frames.
   Counts cover all engines, not just the Dart isolate. They measure ownership,
   not every retained AVFoundation allocation. Platform-view frames are excluded.
-  It also carries `graphicsFootprintBytes` and `mediaFootprintBytes`, the parts
-  of the footprint the OS charges to GPU and media memory, and
+  While the viewer swipes, the feed can keep one emptied player for the next
+  video. It counts as a registered, live instance with its own AVQueuePlayer,
+  and is released when the feed is hidden or closed, so it is not a leak.
+  `mem_native` also carries `graphicsFootprintBytes` and `mediaFootprintBytes`,
+  the parts of the footprint the OS charges to GPU and media memory, and
   `memoryLimitRemainingBytes`, how much the process may still allocate before
   the OS kills it. Each is `-1` when the OS does not say, and missing from
   binaries that predate it.

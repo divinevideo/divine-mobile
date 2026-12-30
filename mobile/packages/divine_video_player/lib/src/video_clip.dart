@@ -155,6 +155,10 @@ class VideoClip {
   /// than a seam. Clamping only ever shortens: [end], when set, still wins if
   /// it is earlier.
   ///
+  /// Set on every clip of a timeline, it also makes Android, iOS and macOS
+  /// fade out a clip that ends loud when the next one starts silent. That cut
+  /// would otherwise be heard as a click.
+  ///
   /// Support is per-platform, and the web and Linux backends ignore it:
   ///
   /// * Apple reads both tracks before it builds the composition, for local
