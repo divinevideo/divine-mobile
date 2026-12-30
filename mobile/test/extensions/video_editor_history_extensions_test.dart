@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:models/models.dart' show AspectRatio;
+import 'package:models/models.dart' show AspectRatio, AudioEvent;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -12,6 +12,7 @@ import 'package:pro_video_editor/pro_video_editor.dart'
 
 const _key = ClipChromaKey(key: ChromaKey.greenScreen());
 const String _clipsKey = VideoEditorConstants.clipsStateHistoryKey;
+const String _audioKey = VideoEditorConstants.audioStateHistoryKey;
 
 DivineVideoClip _clip(String id) => DivineVideoClip(
   id: id,
@@ -53,6 +54,62 @@ void main() {
           managerWith(const {_clipsKey: <Object>[]}).compositionAspectRatio,
           isNull,
         );
+      });
+    });
+
+    group('addStartingAudioTrack', () {
+      final song = AudioEvent(
+        id: 'song',
+        pubkey: 'a' * 64,
+        createdAt: 0,
+        url: 'https://example.com/song.mp3',
+      );
+      final edited = song.copyWith(id: 'edited');
+
+      test('fills only the entries that store no sounds', () {
+        final manager =
+            StateManager(
+                onStateHistoryChange: null,
+                activeBackgroundImage: null,
+              )
+              ..stateHistory = [
+                EditorStateHistory(),
+                EditorStateHistory(
+                  meta: {
+                    _audioKey: [edited.toJson()],
+                  },
+                ),
+                // Its sounds were deleted.
+                EditorStateHistory(meta: const {_audioKey: <Object>[]}),
+              ]
+              ..addStartingAudioTrack(song);
+
+        final tracks = [
+          for (var i = 0; i < manager.stateHistory.length; i++)
+            (manager
+                  ..historyPointer = i
+                  ..updateActiveItems())
+                .audioTracks,
+        ];
+        expect(tracks, [
+          [song],
+          [edited],
+          isEmpty,
+        ]);
+      });
+
+      test('shows on the current entry without reporting a change', () {
+        var changes = 0;
+        final manager = StateManager(
+          onStateHistoryChange: () => changes++,
+          activeBackgroundImage: null,
+        )..stateHistory = [EditorStateHistory()];
+        changes = 0;
+
+        manager.addStartingAudioTrack(song);
+
+        expect(manager.audioTracks, [song]);
+        expect(changes, isZero);
       });
     });
 
