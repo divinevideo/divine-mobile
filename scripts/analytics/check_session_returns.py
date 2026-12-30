@@ -9,7 +9,8 @@ before, source = sql.split("-- BEGIN GA4 SOURCE")
 _, after = source.split("-- END GA4 SOURCE")
 before = before.replace("DATE_SUB(CURRENT_DATE('UTC'), INTERVAL 5 DAY)", "DATE '2026-12-01'")
 # Same instance text on two platforms, duplicate first_open, store upgrade,
-# a separate reinstall, non-store traffic and exact eligibility boundaries.
+# a separate reinstall, non-store traffic, a first-day session that is not a
+# return, and exact eligibility boundaries.
 fixture = """
 CREATE TEMP TABLE events AS
 SELECT uid, platform, version, day, event_name,
@@ -25,6 +26,7 @@ FROM UNNEST([
   ('a','IOS','v2','2026-11-08','session_start',0,FALSE),
   ('a','IOS','v2','2026-12-01','session_start',0,TRUE),
   ('a','ANDROID','v1','2026-11-01','first_open',0,TRUE),
+  ('a','ANDROID','v1','2026-11-01','session_start',0,TRUE),
   ('a','ANDROID','v1','2026-11-02','publish_succeeded',0,TRUE),
   ('b','IOS','v1','2026-11-01','first_open',0,TRUE),
   ('b','IOS','v1','2026-11-02','notification_receive',0,TRUE),
