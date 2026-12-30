@@ -1282,19 +1282,23 @@ class BlossomUploadService {
     return DateTime.tryParse(value);
   }
 
+  /// The first value of [name]. `Headers.value` throws when a proxy sends the
+  /// header twice.
+  static String? _header(Headers headers, String name) =>
+      headers[name]?.firstOrNull;
+
   int? _parseUploadOffset(Headers headers) {
-    final rawOffset = headers.value(DivineUploadHeaders.uploadOffset);
+    final rawOffset = _header(headers, DivineUploadHeaders.uploadOffset);
     return rawOffset == null ? null : int.tryParse(rawOffset);
   }
 
   DateTime? _parseUploadExpiresAt(Headers headers) => _parseDateTimeValue(
-    headers.value(DivineUploadHeaders.uploadExpiresAt) ??
-        headers.value('Upload-Expires'),
+    _header(headers, DivineUploadHeaders.uploadExpiresAt) ??
+        _header(headers, 'Upload-Expires'),
   );
 
   int? _parseIntHeader(Headers headers, String name, {required int minValue}) {
-    // Not `headers.value`: it throws when a proxy sends the header twice.
-    final raw = headers[name]?.firstOrNull;
+    final raw = _header(headers, name);
     if (raw == null) return null;
     final parsed = int.tryParse(raw.trim());
     if (parsed != null && parsed >= minValue) return parsed;
@@ -1375,9 +1379,8 @@ class BlossomUploadService {
           receiveTimeout: const Duration(seconds: 5),
         ),
       );
-      final extensionsHeader = response.headers.value(
-        DivineUploadHeaders.extensions,
-      );
+      final extensionsHeader = response.headers[DivineUploadHeaders.extensions]
+          ?.join(',');
       final supportsResumable =
           extensionsHeader
               ?.split(',')
@@ -1387,8 +1390,8 @@ class BlossomUploadService {
 
       final result = _DivineUploadCapability(
         supportsResumable: supportsResumable,
-        controlHost: response.headers.value(DivineUploadHeaders.controlHost),
-        dataHost: response.headers.value(DivineUploadHeaders.dataHost),
+        controlHost: _header(response.headers, DivineUploadHeaders.controlHost),
+        dataHost: _header(response.headers, DivineUploadHeaders.dataHost),
         resumableThresholdBytes: _parseIntHeader(
           response.headers,
           DivineUploadHeaders.resumableThreshold,
@@ -1725,9 +1728,7 @@ class BlossomUploadService {
         if (response.statusCode != 200 &&
             response.statusCode != 201 &&
             response.statusCode != 204) {
-          final xReason =
-              response.headers.value('X-Reason') ??
-              response.headers.value('x-reason'); // coverage:ignore-line
+          final xReason = _header(response.headers, 'X-Reason');
           final statusCode = response.statusCode;
           // A transient status leaves the session intact: the offset has not
           // moved and the same chunk can be resent. Falling back to the
@@ -1998,9 +1999,7 @@ class BlossomUploadService {
       );
     }
 
-    final xReason =
-        response.headers.value('X-Reason') ??
-        response.headers.value('x-reason');
+    final xReason = _header(response.headers, 'X-Reason');
 
     return BlossomUploadResult(
       success: false,

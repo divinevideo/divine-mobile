@@ -56,6 +56,9 @@ class _FakeBlossomServer implements HttpClientAdapter {
   /// The status `/upload/init` answers with.
   int initStatus = 200;
 
+  /// Sends every response header twice, as a misconfigured proxy does.
+  bool repeatsHeaders = false;
+
   /// Extra headers of the capability response.
   Map<String, List<String>> capabilityHeaders = const {};
 
@@ -66,6 +69,17 @@ class _FakeBlossomServer implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
+  ) async {
+    final response = await _answer(options, requestStream);
+    if (repeatsHeaders) {
+      response.headers.updateAll((_, values) => [...values, ...values]);
+    }
+    return response;
+  }
+
+  Future<ResponseBody> _answer(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
   ) async {
     await requestStream?.drain<void>();
     final host = options.uri.host;
@@ -313,15 +327,36 @@ void main() {
       }
 
       test('sent twice do not fail the upload', () async {
-        server.capabilityHeaders = {
-          DivineUploadHeaders.resumableThreshold: ['1048576', '1048576'],
-          DivineUploadHeaders.directUploadMaxBytes: ['1', '1'],
-        };
+        server
+          ..repeatsHeaders = true
+          ..capabilityHeaders = {
+            DivineUploadHeaders.extensions: [
+              'another-extension',
+              DivineUploadExtensions.resumableSessions,
+            ],
+            DivineUploadHeaders.resumableThreshold: ['1048576'],
+            DivineUploadHeaders.directUploadMaxBytes: ['1'],
+            DivineUploadHeaders.controlHost: ['media.divine.video'],
+            DivineUploadHeaders.dataHost: ['upload.divine.video'],
+          };
 
         final result = await upload(videoOf(2 * _mebibyte));
 
         expect(result.success, isTrue);
         expect(server.requests.last, equals('media.divine.video complete'));
+      });
+
+      test('use the first of two different values', () async {
+        server
+          ..initStatus = 400
+          ..capabilityHeaders = {
+            DivineUploadHeaders.directUploadMaxBytes: ['1', '99999999'],
+          };
+
+        final result = await upload(videoOf(2), useBackgroundFirst: false);
+
+        expect(result.success, isFalse);
+        expect(server.requests, equals(['media.divine.video init']));
       });
     });
 
