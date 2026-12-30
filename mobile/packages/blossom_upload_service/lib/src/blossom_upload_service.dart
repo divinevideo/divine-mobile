@@ -2645,6 +2645,8 @@ class BlossomUploadService {
             headers: stringHeaders,
             filePath: videoFile.path,
           );
+          // A stop during the handoff may have run before the OS had it.
+          if (cancelToken?.isCancelled ?? false) await transport.cancel(taskId);
         } on Object catch (e) {
           enqueueFailure = BlossomUploadResult(
             success: false,

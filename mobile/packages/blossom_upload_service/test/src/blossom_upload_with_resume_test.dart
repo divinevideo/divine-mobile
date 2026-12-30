@@ -633,9 +633,8 @@ void main() {
 
       expect(result.success, isFalse);
       // The hand-off itself succeeded; the cancel lands on the OS leg, which
-      // this trace deliberately does not span. A cancel therefore never
-      // reaches the `outcome` attribute at all — it cannot inflate the error
-      // rate, so it needs no value of its own.
+      // this trace deliberately does not span. Only a stop before the hand-off
+      // is reported, as `error:cancelled`.
       expect(monitor.named(enqueueTraceName)!.attributes['outcome'], 'success');
       // The cancel is terminal, so no fallback leg runs and no second trace
       // is opened.

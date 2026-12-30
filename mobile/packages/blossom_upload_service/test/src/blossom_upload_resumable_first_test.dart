@@ -147,6 +147,9 @@ class _FakeTransport implements BlossomBackgroundTransport {
   final List<String> enqueuedTaskIds = [];
   final List<String> cancelledTaskIds = [];
 
+  /// Runs before the OS has the transfer, so a cancel finds nothing yet.
+  Future<void> Function()? onEnqueue;
+
   /// The event an earlier attempt left behind. Reading it removes it.
   BlossomBackgroundTransferEvent? bufferedEvent;
 
@@ -167,8 +170,10 @@ class _FakeTransport implements BlossomBackgroundTransport {
     required Map<String, String> headers,
     required String filePath,
   }) async {
+    await onEnqueue?.call();
     enqueuedTaskIds.add(taskId);
-    scheduleMicrotask(
+    // Not a microtask: a cancel right after the handoff has to come first.
+    Timer.run(
       () => _events.add(
         BlossomBackgroundTransferEvent(taskId: taskId, status: outcome),
       ),
@@ -179,6 +184,9 @@ class _FakeTransport implements BlossomBackgroundTransport {
   Future<void> cancel(String taskId) async {
     if (throwOnCancel) throw MissingPluginException();
     cancelledTaskIds.add(taskId);
+    if (enqueuedTaskIds.contains(taskId)) {
+      outcome = BlossomBackgroundTransferStatus.cancelled;
+    }
   }
 
   @override
@@ -574,6 +582,19 @@ void main() {
           expect(monitor.outcomes[enqueueTraceName], equals('error:cancelled'));
         },
       );
+
+      test('stops a transfer that the OS is still taking over', () async {
+        transport.onEnqueue = () => service.cancelBackgroundUpload('task-1');
+
+        final result = await upload(videoOf(1));
+
+        expect(transport.enqueuedTaskIds, equals(['task-1']));
+        expect(
+          result.failureReason,
+          equals(BlossomUploadFailureReason.cancelled),
+        );
+        expect(server.requests, isEmpty);
+      });
 
       test('stops the chunked transfer that follows a failed OS one', () async {
         transport.outcome = BlossomBackgroundTransferStatus.failed;
