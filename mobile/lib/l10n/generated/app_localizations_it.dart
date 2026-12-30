@@ -5939,6 +5939,36 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Non ci sono più video da mostrare';
+
+  @override
+  String get feedHiddenCamera =>
+      'Il tuo filtro mostra solo i video per cui possiamo confermare la ripresa con una videocamera. Per questi non è stato possibile.';
+
+  @override
+  String get feedHiddenHost =>
+      'Vedi solo i video ospitati su Divine. Questi sono ospitati altrove.';
+
+  @override
+  String get feedHiddenShape =>
+      'Vedi solo i video quadrati. Questi hanno un altro formato.';
+
+  @override
+  String get feedHiddenLabels =>
+      'I filtri per i contenuti e la sicurezza hanno nascosto dei video in questo feed.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Le impostazioni di blocco o silenziamento hanno nascosto dei video in questo feed.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Questi video non sono più disponibili o non si possono riprodurre su questo dispositivo. Prova un altro feed.';
+
+  @override
+  String get feedReviewSettings => 'Controlla le impostazioni';
+
+  @override
   String get feedForYouEmpty =>
       'Il tuo feed Per te è vuoto.\nEsplora i video e segui i creator per personalizzarlo.';
 

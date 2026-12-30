@@ -5850,6 +5850,36 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Tiada lagi video untuk dipaparkan';
+
+  @override
+  String get feedHiddenCamera =>
+      'Anda hanya melihat video yang kami sahkan dirakam dengan kamera. Kami tak dapat mengesahkannya untuk video ini.';
+
+  @override
+  String get feedHiddenHost =>
+      'Anda hanya melihat video yang dihoskan oleh Divine. Video ini dihoskan di tempat lain.';
+
+  @override
+  String get feedHiddenShape =>
+      'Anda hanya melihat video berbentuk segi empat sama. Bentuk video ini berbeza.';
+
+  @override
+  String get feedHiddenLabels =>
+      'Penapis kandungan dan keselamatan menyembunyikan video di sini.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Tetapan sekatan atau senyap menyembunyikan video di sini.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Video ini sudah tiada atau tidak dapat dimainkan pada peranti ini. Cuba suapan lain.';
+
+  @override
+  String get feedReviewSettings => 'Semak tetapan';
+
+  @override
   String get feedForYouEmpty =>
       'Suapan Untuk Anda kosong.\nTerokai video dan ikut pencipta untuk membentuknya.';
 

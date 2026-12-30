@@ -4,7 +4,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/app_constants.dart';
-import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/feed_refresh_helpers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -93,7 +92,11 @@ class NewVideosFeed extends _$NewVideosFeed {
           state.value != null) {
         final existing = state.value!;
         if (existing.videos.isNotEmpty) {
-          return existing.copyWith(videos: _filterVideos(existing.videos));
+          final window = filterFeedWindow(_videosRepository, existing.videos);
+          return existing.copyWith(
+            videos: window.videos,
+            hiddenReasons: window.reasons,
+          );
         }
       }
       return VideoFeedState(
@@ -142,12 +145,14 @@ class NewVideosFeed extends _$NewVideosFeed {
         );
         return VideoFeedState(
           videos: const [],
+          hiddenReasons: page.hiddenReasons,
           hasMoreContent: page.hasMore ?? false,
           sourceApiBaseUrl: sourceApiBaseUrl,
         );
       }
 
-      final filteredVideos = _limitPerCreator(_filterVideos(videos));
+      final window = filterFeedWindow(_videosRepository, videos);
+      final filteredVideos = _limitPerCreator(window.videos);
       _scheduleEnrichment(filteredVideos);
 
       Log.info(
@@ -158,6 +163,7 @@ class NewVideosFeed extends _$NewVideosFeed {
 
       return VideoFeedState(
         videos: filteredVideos,
+        hiddenReasons: window.reasons,
         // The repository reports this: the cached first page can be shorter
         // than this feed's page size when the home feed warmed it with a
         // smaller one, and it still has more behind it.
@@ -210,6 +216,7 @@ class NewVideosFeed extends _$NewVideosFeed {
       category: LogCategory.video,
     );
 
+    final reasons = {...currentState.hiddenReasons};
     var activeVideos = currentState.videos;
     var pagesWithNothingNew = 0;
     // A cursor cycle can span several duplicate-only pages.
@@ -248,7 +255,13 @@ class NewVideosFeed extends _$NewVideosFeed {
                   _nextCursor != null &&
                   (requestedUntil == null || _nextCursor! < requestedUntil);
         final hasMore = page.hasMore ?? false;
-        final filteredPage = _filterVideos(page.videos);
+        final window = filterFeedWindow(
+          _videosRepository,
+          page.videos,
+          previous: page.hiddenReasons,
+        );
+        final filteredPage = window.videos;
+        reasons.addAll(window.reasons);
         final incomingById = {
           for (final video in filteredPage) video.id.toLowerCase(): video,
         };
@@ -283,7 +296,13 @@ class NewVideosFeed extends _$NewVideosFeed {
         if (filteredNew.isEmpty && hasMore && progressed) {
           if (++pagesWithNothingNew < maxSeenOnlyFeedPages) {
             state = AsyncData(
-              currentState.copyWith(videos: allVideos, isLoadingMore: true),
+              currentState.copyWith(
+                videos: allVideos,
+                hiddenReasons: allVideos.isEmpty
+                    ? Set.unmodifiable(reasons)
+                    : const {},
+                isLoadingMore: true,
+              ),
             );
             continue;
           }
@@ -298,6 +317,9 @@ class NewVideosFeed extends _$NewVideosFeed {
         state = AsyncData(
           currentState.copyWith(
             videos: allVideos,
+            hiddenReasons: allVideos.isEmpty
+                ? Set.unmodifiable(reasons)
+                : const {},
             hasMoreContent: hasMore && filteredNew.isNotEmpty,
             isLoadingMore: false,
             error: null,
@@ -356,11 +378,6 @@ class NewVideosFeed extends _$NewVideosFeed {
       fetchFresh: () => _loadFirstPage(isRefresh: true),
     );
   }
-
-  List<VideoEvent> _filterVideos(List<VideoEvent> videos) =>
-      _videosRepository.applyContentPreferences(
-        videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
-      );
 
   /// Latest keeps [newFeedVideosPerCreator] videos per creator. The server
   /// already caps New Diviners at three per creator.

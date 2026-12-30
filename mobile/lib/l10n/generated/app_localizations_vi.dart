@@ -5816,6 +5816,36 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Không còn video nào để hiển thị';
+
+  @override
+  String get feedHiddenCamera =>
+      'Bạn chỉ xem được video mà chúng tôi đã xác minh là quay bằng camera. Chúng tôi chưa thể xác minh điều đó với những video này.';
+
+  @override
+  String get feedHiddenHost =>
+      'Bạn chỉ xem được video do Divine lưu trữ. Những video này được lưu trữ ở nơi khác.';
+
+  @override
+  String get feedHiddenShape =>
+      'Bạn chỉ xem được video vuông. Những video này có hình dạng khác.';
+
+  @override
+  String get feedHiddenLabels =>
+      'Bộ lọc nội dung và an toàn đã ẩn video ở đây.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Cài đặt chặn hoặc tắt tiếng đã ẩn video ở đây.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Những video này không còn khả dụng hoặc không phát được trên thiết bị này. Hãy thử bảng tin khác.';
+
+  @override
+  String get feedReviewSettings => 'Xem lại cài đặt';
+
+  @override
   String get feedForYouEmpty =>
       'Bảng tin Dành cho bạn đang trống.\nKhám phá video và theo dõi nhà sáng tạo để định hình nó.';
 

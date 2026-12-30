@@ -5883,6 +5883,34 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'لم يتبقَّ أي فيديو لعرضه';
+
+  @override
+  String get feedHiddenCamera =>
+      'تسمح إعداداتك بعرض الفيديوهات التي تأكّدنا من تصويرها بكاميرا فقط. لم نتمكّن من تأكيد ذلك لهذه الفيديوهات.';
+
+  @override
+  String get feedHiddenHost =>
+      'تسمح إعداداتك بعرض الفيديوهات المستضافة على Divine فقط. هذه الفيديوهات مستضافة في مكان آخر.';
+
+  @override
+  String get feedHiddenShape =>
+      'تسمح إعداداتك بعرض الفيديوهات المربّعة فقط. هذه الفيديوهات لها شكل مختلف.';
+
+  @override
+  String get feedHiddenLabels => 'أخفت فلاتر المحتوى والأمان فيديوهات هنا.';
+
+  @override
+  String get feedHiddenBlocked => 'أخفت إعدادات الحظر أو الكتم فيديوهات هنا.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'لم تعد هذه الفيديوهات متاحة أو يتعذّر تشغيلها على هذا الجهاز. يمكن تجربة خلاصة أخرى.';
+
+  @override
+  String get feedReviewSettings => 'مراجعة الإعدادات';
+
+  @override
   String get feedForYouEmpty =>
       'خلاصة لك فارغة.\nاستكشف المقاطع واتبع صناع المحتوى لتخصيصها.';
 

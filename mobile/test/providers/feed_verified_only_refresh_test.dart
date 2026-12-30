@@ -32,6 +32,7 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:videos_repository/videos_repository.dart' show FeedHiddenReason;
 
 import '../helpers/test_pubkeys.dart';
 
@@ -140,6 +141,36 @@ void main() {
         };
 
     for (final MapEntry(key: name, value: (feed, loaded)) in feeds.entries) {
+      test(
+        'explains why every video disappeared from $name and recovers',
+        () async {
+          when(
+            () => videoEvents.isVideoEventKnownDeleted(
+              any(
+                that: isA<VideoEvent>().having((v) => v.id, 'id', _verifiedId),
+              ),
+            ),
+          ).thenReturn(true);
+          final subscription = container.listen(feed, (_, _) {});
+          addTearDown(subscription.close);
+          final setting = container.read(videoProvenanceFilterServiceProvider);
+          expect(
+            (await container.read(loaded)).videos.single.id,
+            _unverifiedId,
+          );
+          await setting.setShowVerifiedOnly(true);
+          await pumpEventQueue();
+          final hidden = await container.read(loaded);
+          expect(hidden.videos, isEmpty);
+          expect(hidden.hiddenReasons, contains(FeedHiddenReason.camera));
+          await setting.setShowVerifiedOnly(false);
+          await pumpEventQueue();
+          final restored = await container.read(loaded);
+          expect(restored.videos.single.id, _unverifiedId);
+          expect(restored.hiddenReasons, isEmpty);
+        },
+      );
+
       test('refreshes a loaded $name feed when it changes', () async {
         final subscription = container.listen(feed, (_, _) {});
         addTearDown(subscription.close);
@@ -275,6 +306,12 @@ FunnelcakeApiClient _restClient({required void Function() onFeedRead}) {
     _video(_unverifiedId),
   ];
   when(() => client.isAvailable).thenReturn(true);
+  when(
+    () => client.getWatchingVideos(
+      limit: any(named: 'limit'),
+      before: any(named: 'before'),
+    ),
+  ).thenAnswer((_) async => []);
   when(
     () => client.getV2PopularVideosPage(
       variant: any(named: 'variant'),

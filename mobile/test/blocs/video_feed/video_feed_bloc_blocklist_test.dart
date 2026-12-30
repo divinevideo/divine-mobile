@@ -20,11 +20,15 @@ import 'package:videos_repository/videos_repository.dart';
 import '../../helpers/feed_bloc_test_helper.dart';
 
 import '../../helpers/stub_blocklist_mute_subscription.dart';
+import '../../helpers/stub_video_visibility.dart';
+import '../../helpers/test_video_visibility_policy.dart';
 
 class _Videos extends Mock implements VideosRepository {
   @override
   bool isVideoKnownDeleted(VideoEvent video) => false;
 }
+
+class _JudgedVideos extends Mock implements VideosRepository {}
 
 class _Follows extends Mock implements FollowRepository {}
 
@@ -102,7 +106,7 @@ void main() {
 
   group(VideoFeedBloc, () {
     group('VideoFeedBlocklistChanged', () {
-      late _Videos videos;
+      late VideosRepository videos;
       late _Follows follows;
       late _CuratedLists curatedLists;
       late _Nostr nostr;
@@ -162,11 +166,11 @@ void main() {
         serveCachedHomeFeed: false,
       );
 
-      Future<void> receiveMute(String author) async {
+      Future<void> receiveMute(String author, {String by = _viewer}) async {
         await blocklist.syncMuteListsInBackground(nostr, _viewer);
         relayEvents.add(
           Event(
-              _viewer,
+              by,
               10000,
               [
                 ['p', author],
@@ -256,6 +260,97 @@ void main() {
           expectNoRestartOrSelectionWrite(bloc);
         },
       );
+
+      group('when it empties the feed', () {
+        late VideoFeedBlocState onlyDenied;
+
+        setUp(() {
+          onlyDenied = activeFeed.copyWith(
+            videos: [_video(_deniedAuthor, _deniedAuthor)],
+            currentIndex: 0,
+          );
+          videos = _JudgedVideos();
+          stubVideoVisibility(
+            videos,
+            visibilityPolicy: testVideoVisibilityPolicy(
+              blocklistRepository: blocklist,
+              viewerPubkey: () => _viewer,
+            ),
+          );
+        });
+
+        final changes = <String, VideoFeedEvent>{
+          'a blocklist change': const VideoFeedBlocklistChanged(),
+          'a change naming the account': const VideoFeedBlocklistChanged(
+            blockedPubkey: _deniedAuthor,
+          ),
+          'the removal bus': const VideoFeedVideoRemoved(_deniedAuthor),
+        };
+        for (final MapEntry(key: source, value: event) in changes.entries) {
+          feedBlocTest(
+            "names the viewer's own block, told by $source",
+            build: buildBloc,
+            seed: () => onlyDenied,
+            act: (bloc) async {
+              await blocklist.blockUser(_deniedAuthor, ourPubkey: _viewer);
+              bloc.add(event);
+            },
+            expect: () => [
+              onlyDenied.copyWith(
+                videos: [],
+                hiddenReasons: {FeedHiddenReason.blocked},
+              ),
+            ],
+          );
+
+          feedBlocTest(
+            'never tells the viewer that the author muted them, told by '
+            '$source',
+            build: buildBloc,
+            seed: () => onlyDenied,
+            act: (bloc) async {
+              await receiveMute(_viewer, by: _deniedAuthor);
+              expect(blocklist.shouldFilterFromFeeds(_deniedAuthor), isTrue);
+              bloc.add(event);
+            },
+            expect: () => [
+              onlyDenied.copyWith(
+                videos: [],
+                hiddenReasons: {FeedHiddenReason.unavailable},
+              ),
+            ],
+          );
+        }
+
+        feedBlocTest(
+          'names the mute the viewer published',
+          build: buildBloc,
+          seed: () => onlyDenied,
+          act: (bloc) async {
+            await receiveMute(_deniedAuthor);
+            bloc.add(const VideoFeedBlocklistChanged());
+          },
+          expect: () => [
+            onlyDenied.copyWith(
+              videos: [],
+              hiddenReasons: {FeedHiddenReason.blocked},
+            ),
+          ],
+        );
+
+        feedBlocTest(
+          'calls a deleted video unavailable',
+          build: buildBloc,
+          seed: () => onlyDenied,
+          act: (bloc) => bloc.add(const VideoFeedVideoRemoved(_deniedAuthor)),
+          expect: () => [
+            onlyDenied.copyWith(
+              videos: [],
+              hiddenReasons: {FeedHiddenReason.unavailable},
+            ),
+          ],
+        );
+      });
     });
   });
 }

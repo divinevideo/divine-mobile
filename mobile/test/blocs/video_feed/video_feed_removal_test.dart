@@ -23,6 +23,9 @@ class _MockVideosRepository extends Mock implements VideosRepository {
   Future<List<VideoEvent>> applyHomeFeedPreferences(
     List<VideoEvent> videos,
   ) async => applyContentPreferences(videos);
+
+  @override
+  bool isBlocked(VideoEvent video) => false;
 }
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
@@ -407,6 +410,7 @@ void main() {
           () => replacement.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
@@ -542,6 +546,7 @@ void main() {
             () => videos.applyContentPreferences(
               any(),
               includeUnavailable: any(named: 'includeUnavailable'),
+              onHidden: any(named: 'onHidden'),
             ),
           ).thenAnswer(
             (call) => call.positionalArguments.single as List<VideoEvent>,
@@ -602,6 +607,7 @@ void main() {
             () => videos.applyContentPreferences(
               any(),
               includeUnavailable: any(named: 'includeUnavailable'),
+              onHidden: any(named: 'onHidden'),
             ),
           ).thenAnswer(
             (call) => (call.positionalArguments.single as List<VideoEvent>)
@@ -847,6 +853,7 @@ void main() {
           () => videos.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,

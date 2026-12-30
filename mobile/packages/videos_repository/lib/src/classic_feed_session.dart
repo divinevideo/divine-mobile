@@ -13,6 +13,7 @@ import 'package:videos_repository/src/home_feed_result.dart';
 import 'package:videos_repository/src/recommendation_session_seed.dart';
 import 'package:videos_repository/src/tutorial_feed_mixer.dart';
 import 'package:videos_repository/src/video_merge_helpers.dart';
+import 'package:videos_repository/src/video_visibility_policy.dart';
 
 part 'classic_feed_highlights.dart';
 
@@ -45,6 +46,7 @@ class ClassicFeedSessionState extends Equatable {
   /// Creates a queue snapshot.
   const ClassicFeedSessionState({
     this.videos = const [],
+    this.hiddenReasons = const {},
     this.currentIndex = 0,
     this.hasMore = true,
     this.isLoading = false,
@@ -53,6 +55,9 @@ class ClassicFeedSessionState extends Equatable {
 
   /// Playback order, including reached history.
   final List<VideoEvent> videos;
+
+  /// Why candidates were excluded when the session has no videos to show.
+  final Set<FeedHiddenReason> hiddenReasons;
 
   /// Current position in [videos].
   final int currentIndex;
@@ -67,7 +72,14 @@ class ClassicFeedSessionState extends Equatable {
   final String? cursor;
 
   @override
-  List<Object?> get props => [videos, currentIndex, hasMore, isLoading, cursor];
+  List<Object?> get props => [
+    videos,
+    hiddenReasons,
+    currentIndex,
+    hasMore,
+    isLoading,
+    cursor,
+  ];
 }
 
 /// A single feed's domain session, independent of any widget or global grid.
@@ -560,6 +572,9 @@ class ClassicFeedSession {
           : filtered.indexWhere((video) => video.feedDedupKey == currentId);
       _emit(
         videos: filtered,
+        hiddenReasons: filtered.isEmpty
+            ? Set.unmodifiable(result.hiddenReasons)
+            : const {},
         currentIndex: max(0, newIndex),
         hasMore: result.hasMore ?? result.paginationCursor != null,
         cursor: result.paginationCursor,
@@ -624,12 +639,14 @@ class ClassicFeedSession {
 
   HomeFeedResult _result(List<VideoEvent> videos) => HomeFeedResult(
     videos: videos,
+    hiddenReasons: videos.isEmpty ? state.hiddenReasons : const {},
     paginationCursor: state.cursor,
     hasMore: state.hasMore,
   );
 
   void _emit({
     List<VideoEvent>? videos,
+    Set<FeedHiddenReason>? hiddenReasons,
     int? currentIndex,
     bool? hasMore,
     bool? isLoading,
@@ -640,6 +657,7 @@ class ClassicFeedSession {
     _updates.add(
       ClassicFeedSessionState(
         videos: List.unmodifiable(videos ?? state.videos),
+        hiddenReasons: hiddenReasons ?? state.hiddenReasons,
         currentIndex: currentIndex ?? state.currentIndex,
         hasMore: hasMore ?? state.hasMore,
         isLoading: isLoading ?? state.isLoading,

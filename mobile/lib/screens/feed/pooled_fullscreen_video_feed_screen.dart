@@ -54,6 +54,7 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/nav_rounded_shell.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_feed_item/feed_comments_panel.dart';
@@ -65,6 +66,8 @@ import 'package:openvine/widgets/video_feed_item/reaction_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/reel_dm_reply_bar.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show FeedHiddenReason, VideoVisibilityRule;
 
 /// Always centers — including contain-fit (non-portrait) videos.
 /// Returning [Alignment.topCenter] for non-portrait used to jam 1 × 1
@@ -397,12 +400,26 @@ class _FullscreenFeedBody extends ConsumerWidget {
     // A video the viewer chose to see past their own filter keeps only the
     // block check.
     final overriddenId = screen.filterOverriddenVideoId;
-    bool hideFilter(VideoEvent video) =>
-        (screen.replaceInPlaceOnAdvance &&
-            videosRepository.isVideoKnownDeleted(video)) ||
-        (video.id == overriddenId
-            ? videosRepository.isBlocked(video)
-            : videosRepository.isBlockedOrSourceHidden(video));
+    FeedHiddenReason? hideFilter(VideoEvent video) {
+      if (screen.replaceInPlaceOnAdvance &&
+          videosRepository.isVideoKnownDeleted(video)) {
+        return FeedHiddenReason.unavailable;
+      }
+      if (videosRepository.isBlocked(video)) {
+        return videosRepository.hiddenReasonFor(
+          video,
+          VideoVisibilityRule.blocked,
+        );
+      }
+      if (video.id == overriddenId ||
+          !videosRepository.isBlockedOrSourceHidden(video)) {
+        return null;
+      }
+      return videosRepository.hiddenReasonFor(
+        video,
+        VideoVisibilityRule.source,
+      );
+    }
 
     // The removal bus is wired internally (no longer a per-caller parameter):
     // deletion / block / mute emit a removed id here and the bloc drops it,
@@ -1253,10 +1270,8 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                 );
               }
 
-              // The feed drained after having had videos, so no further
-              // emit is coming. Rendering the loading placeholder here left
-              // the route stuck on a spinner with no video, no action
-              // buttons and no explanation — see #6949.
+              // The source drained or all its videos were hidden. Keep the
+              // route open so a live source or a setting change can refill it.
               if (state.status == FullscreenFeedStatus.empty) {
                 return Scaffold(
                   backgroundColor: context.vineColors.background,
@@ -1267,16 +1282,20 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                     backgroundMode: DiVineAppBarBackgroundMode.transparent,
                     forceMaterialTransparency: true,
                   ),
-                  body: Center(
-                    child: Semantics(
-                      identifier: SemanticIds.fullscreenFeedEmpty,
-                      child: Text(
-                        context.l10n.fullscreenFeedEmptyMessage,
-                        style: VineTheme.bodyMediumFont(
-                          color: context.vineColors.primaryText,
-                        ),
-                      ),
-                    ),
+                  body: Semantics(
+                    identifier: SemanticIds.fullscreenFeedEmpty,
+                    child: state.hiddenReasons.isNotEmpty
+                        ? FilteredFeedNotice(
+                            reasons: state.hiddenReasons,
+                            onRetry: state.canRetryHiddenVideos
+                                ? () => context.read<FullscreenFeedBloc>().add(
+                                    const FullscreenFeedFiltersChanged(),
+                                  )
+                                : null,
+                          )
+                        : _DrainedFeedNotice(
+                            onBack: () => _handleBack(context),
+                          ),
                   ),
                 );
               }
@@ -1677,6 +1696,38 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
       ),
     );
   }
+}
+
+/// The source itself is empty, e.g. after unliking the last liked video.
+class _DrainedFeedNotice extends StatelessWidget {
+  const _DrainedFeedNotice({required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            context.l10n.fullscreenFeedEmptyMessage,
+            textAlign: TextAlign.center,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.primaryText,
+            ),
+          ),
+          const SizedBox(height: 16),
+          DivineButton(
+            label: context.l10n.commonBack,
+            type: DivineButtonType.secondary,
+            onPressed: onBack,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Wraps the fullscreen video feed in a [NavRoundedShell] when the

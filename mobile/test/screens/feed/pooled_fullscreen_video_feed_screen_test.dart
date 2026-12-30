@@ -71,6 +71,7 @@ import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_feed_item/actions/actions.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
@@ -1411,16 +1412,18 @@ void main() {
 
       // The viewer's source choices hide both videos, as the shared feed
       // policy reports while the choice is on.
-      Future<List<VideoEvent>> playable(
+      Future<FullscreenFeedState> openedFeed(
         WidgetTester tester, {
         required bool chosen,
         bool blocked = false,
+        bool canUnblock = false,
       }) async {
         final repository = _MockDiscoveryVideosRepository();
         stubVideoVisibility(
           repository,
           visibilityPolicy: VideoVisibilityPolicy(
             isAuthorBlocked: (_) => blocked,
+            canUnblock: (_) => canUnblock,
             isSourceHidden: (_) => true,
           ),
         );
@@ -1446,26 +1449,42 @@ void main() {
           ),
         );
         await tester.pump();
-        final videos = tester
+        final state = tester
             .element(find.byType(FullscreenFeedContent))
             .read<FullscreenFeedBloc>()
-            .state
-            .videos;
+            .state;
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
-        return videos;
+        return state;
       }
 
       testWidgets('plays, while other hidden videos stay out', (tester) async {
-        expect(await playable(tester, chosen: true), [opened]);
+        expect((await openedFeed(tester, chosen: true)).videos, [opened]);
       });
 
       testWidgets('stays out without that choice', (tester) async {
-        expect(await playable(tester, chosen: false), isEmpty);
+        expect((await openedFeed(tester, chosen: false)).videos, isEmpty);
       });
 
       testWidgets('stays out when its author is blocked', (tester) async {
-        expect(await playable(tester, chosen: true, blocked: true), isEmpty);
+        final feed = await openedFeed(
+          tester,
+          chosen: true,
+          blocked: true,
+          canUnblock: true,
+        );
+
+        expect(feed.videos, isEmpty);
+        expect(feed.hiddenReasons, {FeedHiddenReason.blocked});
+      });
+
+      testWidgets('never says that its author blocked the viewer', (
+        tester,
+      ) async {
+        final feed = await openedFeed(tester, chosen: true, blocked: true);
+
+        expect(feed.videos, isEmpty);
+        expect(feed.hiddenReasons, {FeedHiddenReason.unavailable});
       });
     });
 
@@ -3405,6 +3424,38 @@ void main() {
         expect(find.byType(InfiniteVideoFeed), findsNothing);
       });
 
+      testWidgets('shows the confirmed filter for a hidden feed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.empty,
+              hiddenReasons: const {FeedHiddenReason.camera},
+            ),
+          ),
+        );
+
+        final notice = tester.widget<FilteredFeedNotice>(
+          find.byType(FilteredFeedNotice),
+        );
+        expect(notice.reasons, {FeedHiddenReason.camera});
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en')).feedHiddenCamera,
+          ),
+          findsOneWidget,
+        );
+        final retry = find.text(
+          lookupAppLocalizations(const Locale('en')).feedRetry,
+        );
+        await tester.ensureVisible(retry);
+        await tester.tap(retry);
+        verify(() => mockBloc.add(const FullscreenFeedFiltersChanged()))
+            .called(1);
+        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+      });
+
       // #6949. Unliking the only video in the Liked feed re-emits an empty
       // list, which used to land on the loading branch above and strand the
       // route on a spinner with no video, no action buttons and no way out
@@ -3413,11 +3464,13 @@ void main() {
         'renders the drained empty-state, not the spinner, when status is '
         'empty',
         (tester) async {
+          var wentBack = false;
           await tester.pumpWidget(
             buildSubject(
               state: FullscreenFeedState(
                 status: FullscreenFeedStatus.empty,
               ),
+              onBack: () => wentBack = true,
               contextTitle: 'Liked',
             ),
           );
@@ -3426,6 +3479,11 @@ void main() {
             const Locale('en'),
           ).fullscreenFeedEmptyMessage;
           expect(find.text(emptyText), findsOneWidget);
+          expect(find.byType(FilteredFeedNotice), findsNothing);
+          await tester.tap(
+            find.text(lookupAppLocalizations(const Locale('en')).commonBack),
+          );
+          expect(wentBack, isTrue);
           expect(find.byType(BrandedLoadingIndicator), findsNothing);
           expect(find.byType(FeedVideos), findsNothing);
           expect(find.byType(InfiniteVideoFeed), findsNothing);

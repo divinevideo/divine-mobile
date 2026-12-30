@@ -19,6 +19,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/scroll_to_hide_mixin.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -131,6 +132,19 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
       videos: videos,
       isLoadingMore: feedState.isLoadingMore,
       hasMoreContent: feedState.hasMoreContent,
+      filteredNotice: feedState.hiddenReasons.isEmpty
+          ? null
+          // A failed Retry keeps the reasons and adds the error.
+          : feedState.error != null
+          ? const _ForYouErrorState()
+          : FilteredFeedNotice(
+              reasons: feedState.hiddenReasons,
+              isLoading: feedState.isLoadingMore || feedState.isRefreshing,
+              onRetry: feedState.hasMoreContent
+                  ? ref.read(forYouFeedProvider.notifier).loadMore
+                  : _refreshForYou,
+              onSettingsClosed: _refreshForYou,
+            ),
     );
   }
 
@@ -157,11 +171,15 @@ class _ForYouContent extends ConsumerStatefulWidget {
     required this.videos,
     required this.isLoadingMore,
     required this.hasMoreContent,
+    this.filteredNotice,
   });
 
   final List<VideoEvent> videos;
   final bool isLoadingMore;
   final bool hasMoreContent;
+
+  /// Replaces the empty state when filters hid every video.
+  final Widget? filteredNotice;
 
   @override
   ConsumerState<_ForYouContent> createState() => _ForYouContentState();
@@ -251,7 +269,14 @@ class _ForYouContentState extends ConsumerState<_ForYouContent>
               },
               isLoadingMore: widget.isLoadingMore,
               hasMoreContent: widget.hasMoreContent,
-              emptyBuilder: () => const _ForYouEmptyState(),
+              // The header lies over the top of the grid.
+              emptyBuilder: () => switch (widget.filteredNotice) {
+                final notice? => Padding(
+                  padding: EdgeInsets.only(top: headerHeight),
+                  child: notice,
+                ),
+                null => const _ForYouEmptyState(),
+              },
             ),
           ),
         ),

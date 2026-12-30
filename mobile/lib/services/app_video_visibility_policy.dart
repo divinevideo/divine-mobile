@@ -49,6 +49,7 @@ VideoVisibilityPolicy createVideoVisibilityPolicy({
         (blocklistRepository.isBlocked(pubkey) ||
             blocklistRepository.isMutedByUs(pubkey)) &&
         !isViewer(pubkey),
+    canUnblock: blocklistRepository.canUnblock,
     isUnavailable: (videoId) =>
         brokenVideoTracker()?.isVideoBroken(videoId) ?? false,
     isSourceHidden: (video) =>
@@ -58,6 +59,14 @@ VideoVisibilityPolicy createVideoVisibilityPolicy({
           verifiedOnly: provenanceFilterService.showVerifiedOnly,
           viewerPubkey: viewerPubkey(),
         ),
+    hiddenSourceReason: (video) =>
+        VideoSourceVisibilityPolicy.isHiddenByHostingPreference(
+          video,
+          divineHostedOnly: divineHostFilterService.showDivineHostedOnly,
+          viewerPubkey: viewerPubkey(),
+        )
+        ? FeedHiddenReason.hosting
+        : FeedHiddenReason.camera,
     resolveLabels: (video) {
       final decision = decideLabels(video);
       return (

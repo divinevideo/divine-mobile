@@ -63,6 +63,9 @@ class _MockVideosRepository extends Mock implements VideosRepository {
 
   @override
   bool isVideoKnownDeleted(VideoEvent video) => false;
+
+  @override
+  bool isBlocked(VideoEvent video) => false;
 }
 
 /// A fixed Classics page for the warmup test independent of archive routing.
@@ -84,6 +87,9 @@ class _MockBadgeVideoPager extends Mock implements BadgeVideoPager {
   // A real pager reports false until it leaves out a video already seen.
   @override
   bool get seenVideosHidden => false;
+
+  @override
+  Set<FeedHiddenReason> get hiddenReasons => const {};
 }
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
@@ -324,6 +330,7 @@ void main() {
           () => mockVideosRepository.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
         final session = ClassicFeedSession(
@@ -366,6 +373,7 @@ void main() {
         () => mockVideosRepository.applyContentPreferences(
           any(),
           includeUnavailable: any(named: 'includeUnavailable'),
+          onHidden: any(named: 'onHidden'),
         ),
       ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
       final session = ClassicFeedSession(
@@ -1195,6 +1203,7 @@ void main() {
           () => mockVideosRepository.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
         classicsSession = ClassicFeedSession(
@@ -1784,6 +1793,38 @@ void main() {
               .having((s) => s.hasMore, 'hasMore', false),
         ],
       );
+
+      test('For You clears the reason after a successful retry', () async {
+        var hidden = true;
+        when(
+          () => mockVideosRepository.getRecommendedVideos(
+            userPubkey: any(named: 'userPubkey'),
+            revalidate: any(named: 'revalidate'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer(
+          (_) async => hidden
+              ? const HomeFeedResult(
+                  videos: [],
+                  hasMore: false,
+                  hiddenReasons: {FeedHiddenReason.camera},
+                )
+              : HomeFeedResult(
+                  videos: [createTestVideo('now-visible')],
+                  hasMore: false,
+                ),
+        );
+        final bloc = createBloc();
+        addTearDown(bloc.close);
+        bloc.add(const VideoFeedStarted());
+        await pumpEventQueue();
+        expect(bloc.state.hiddenReasons, {FeedHiddenReason.camera});
+        hidden = false;
+        bloc.add(const VideoFeedRefreshRequested());
+        await pumpEventQueue();
+        expect(bloc.state.videos.single.id, 'now-visible');
+        expect(bloc.state.hiddenReasons, isEmpty);
+      });
 
       test(
         'continues an empty opening For You page when it has a cursor',

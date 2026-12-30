@@ -5502,6 +5502,30 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => '没有可显示的视频了';
+
+  @override
+  String get feedHiddenCamera => '你设置了只显示经核实由相机拍摄的视频。我们无法确认这些视频是否由相机拍摄。';
+
+  @override
+  String get feedHiddenHost => '你设置了只显示由 Divine 托管的视频。这些视频由其他平台托管。';
+
+  @override
+  String get feedHiddenShape => '你设置了只显示正方形视频。这些视频的宽度和高度不同。';
+
+  @override
+  String get feedHiddenLabels => '内容和安全过滤器隐藏了这里的视频。';
+
+  @override
+  String get feedHiddenBlocked => '屏蔽或静音设置隐藏了这里的视频。';
+
+  @override
+  String get feedHiddenUnavailable => '这些视频已无法访问，或无法在此设备上播放。试试其他信息流。';
+
+  @override
+  String get feedReviewSettings => '查看设置';
+
+  @override
   String get feedForYouEmpty => '你的“为你推荐”还是空的。\n去逛逛视频、关注些创作者，它就会越来越懂你。';
 
   @override

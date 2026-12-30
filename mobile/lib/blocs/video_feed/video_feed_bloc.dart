@@ -427,11 +427,21 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       return;
     }
     final snapshot = classicSession.state;
+    final reasons = <FeedHiddenReason>{...snapshot.hiddenReasons};
     final videos = _removalRepository.applyContentPreferences(
       snapshot.videos,
       // The session keeps the playing prefix stable during live marks.
       includeUnavailable: true,
+      onHidden: reasons.add,
     );
+    if (videos.isEmpty && reasons.isEmpty) {
+      // The session filters its queue without saying why it dropped a video.
+      _removalRepository.applyContentPreferences(
+        state.videos,
+        includeUnavailable: true,
+        onHidden: reasons.add,
+      );
+    }
     final activeKey = state.videos.isEmpty
         ? null
         : state
@@ -443,6 +453,11 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     emit(
       state.copyWith(
         videos: videos,
+        hiddenReasons: videos.isEmpty
+            ? (reasons.isNotEmpty
+                  ? Set.unmodifiable(reasons)
+                  : state.hiddenReasons)
+            : const {},
         currentIndex: activeIndex < 0 ? 0 : activeIndex,
         hasMore: snapshot.hasMore,
         paginationCursor: snapshot.cursor,
@@ -1455,6 +1470,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
             // that showed nothing new ends the feed.
             result = HomeFeedResult(
               videos: result.videos,
+              hiddenReasons: result.hiddenReasons,
               paginationCursor: nextCursor,
               hasMore: hasMore && addedDisplayable,
               removedKeys: result.removedKeys,
@@ -1468,6 +1484,9 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
           emit(
             state.copyWith(
               videos: updatedExisting,
+              hiddenReasons: updatedExisting.isEmpty
+                  ? {...state.hiddenReasons, ...result.hiddenReasons}
+                  : const {},
               currentIndex: _reconcileCurrentIndex(
                 previousVideos: state.videos,
                 previousIndex: state.currentIndex,
@@ -1571,6 +1590,14 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       emit(
         state.copyWith(
           videos: updatedVideos,
+          hiddenReasons: updatedVideos.isEmpty
+              ? {
+                  ...state.hiddenReasons,
+                  ...result.hiddenReasons,
+                  if (result.videos.isNotEmpty && validNewVideos.isEmpty)
+                    FeedHiddenReason.unavailable,
+                }
+              : const {},
           currentIndex: _reconcileCurrentIndex(
             previousVideos: state.videos,
             previousIndex: state.currentIndex,
@@ -2170,8 +2197,9 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   /// which the bus does not announce when the service never cached them.
   void _onVideoRemoved(
     VideoFeedVideoRemoved event,
-    Emitter<VideoFeedBlocState> emit,
-  ) {
+    Emitter<VideoFeedBlocState> emit, {
+    Set<FeedHiddenReason> reasons = const {},
+  }) {
     if (_isClosing ||
         (event.removalGeneration != null &&
             event.removalGeneration != _removalGeneration)) {
@@ -2186,15 +2214,24 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         .take(state.currentIndex)
         .where(isRemoved)
         .length;
+    final removedVideos = state.videos.where(isRemoved).toList();
     final survivors = state.videos.where((video) => !isRemoved(video)).toList();
     final removedVisibleVideo = survivors.length != state.videos.length;
     final removedIds = {
       videoId,
-      ...state.videos.where(isRemoved).map((video) => video.id.toLowerCase()),
+      ...removedVideos.map((video) => video.id.toLowerCase()),
     };
+    final nextHiddenReasons = removedVisibleVideo && survivors.isEmpty
+        ? (reasons.isNotEmpty
+              ? reasons
+              : removedVideos.any(_removalRepository.isBlocked)
+              ? _blockReasons(removedVideos.where(_removalRepository.isBlocked))
+              : const {FeedHiddenReason.unavailable})
+        : state.hiddenReasons;
     emit(
       state.copyWith(
         videos: survivors,
+        hiddenReasons: nextHiddenReasons,
         currentIndex: survivors.isEmpty
             ? 0
             : (state.currentIndex - removedBeforeCursor).clamp(
@@ -2237,15 +2274,21 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
 
     final previous = state.videos[index];
     final merged = mergeRepublishedVideo(previous, republished);
+    final reasons = <FeedHiddenReason>{};
     final allowed = _removalRepository.applyContentPreferences(
       [merged],
+      onHidden: reasons.add,
       // Only a list can hold a thread-only reply.
       includeReplyOnly:
           state.source.type == VideoFeedSourceType.subscribedList ||
           state.videoListSources.containsKey(previous.id),
     );
     if (allowed.isEmpty) {
-      _onVideoRemoved(VideoFeedVideoRemoved(previous.id), emit);
+      _onVideoRemoved(
+        VideoFeedVideoRemoved(previous.id),
+        emit,
+        reasons: reasons,
+      );
       return;
     }
     final videos = [...state.videos];
@@ -2363,7 +2406,14 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     if (pubkey != null) {
       final filtered = state.videos.where((v) => v.pubkey != pubkey).toList();
       if (filtered.length != state.videos.length) {
-        emit(state.copyWith(videos: filtered));
+        emit(
+          state.copyWith(
+            videos: filtered,
+            hiddenReasons: filtered.isEmpty
+                ? _blockReasons(state.videos)
+                : const {},
+          ),
+        );
       }
       return;
     }
@@ -2377,9 +2427,22 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       (v) => v.pubkey,
     );
     if (filtered.length != state.videos.length) {
-      emit(state.copyWith(videos: filtered));
+      emit(
+        state.copyWith(
+          videos: filtered,
+          hiddenReasons: filtered.isEmpty
+              ? _blockReasons(state.videos)
+              : const {},
+        ),
+      );
     }
   }
+
+  /// Why a block hid [videos], as the policy may tell the viewer.
+  Set<FeedHiddenReason> _blockReasons(Iterable<VideoEvent> videos) => {
+    for (final video in videos)
+      _removalRepository.hiddenReasonFor(video, VideoVisibilityRule.blocked),
+  };
 
   /// Load videos for the specified mode.
   ///
@@ -2530,6 +2593,13 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         state.copyWith(
           status: VideoFeedStatus.success,
           videos: displayedVideos,
+          hiddenReasons: displayedVideos.isEmpty
+              ? {
+                  ...result.hiddenReasons,
+                  if (result.videos.isNotEmpty && validVideos.isEmpty)
+                    FeedHiddenReason.unavailable,
+                }
+              : const {},
           currentIndex:
               source.type == VideoFeedSourceType.classic &&
                   activeClassicSession != null

@@ -5733,6 +5733,35 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'የሚታይ ቪዲዮ አልቀረም';
+
+  @override
+  String get feedHiddenCamera =>
+      'ቅንብሮችዎ በካሜራ መቀረጻቸው የተረጋገጠ ቪዲዮዎችን ብቻ ያሳያሉ። እነዚህ ቪዲዮዎች በካሜራ መቀረጻቸውን ማረጋገጥ አልቻልንም።';
+
+  @override
+  String get feedHiddenHost =>
+      'ቅንብሮችዎ በDivine የተስተናገዱ ቪዲዮዎችን ብቻ ያሳያሉ። እነዚህ ቪዲዮዎች በሌላ ቦታ ይስተናገዳሉ።';
+
+  @override
+  String get feedHiddenShape =>
+      'ቅንብሮችዎ ካሬ ቪዲዮዎችን ብቻ ያሳያሉ። እነዚህ ቪዲዮዎች ሌላ ቅርጽ አላቸው።';
+
+  @override
+  String get feedHiddenLabels => 'የይዘት እና የደህንነት ማጣሪያዎች እዚህ ያሉትን ቪዲዮዎች ደብቀዋል።';
+
+  @override
+  String get feedHiddenBlocked =>
+      'የማገድ ወይም ዝም የማድረግ ቅንብሮች እዚህ ያሉትን ቪዲዮዎች ደብቀዋል።';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'እነዚህ ቪዲዮዎች ከእንግዲህ አይገኙም ወይም በዚህ መሣሪያ ላይ ሊጫወቱ አይችሉም። ሌላ ፊድ ይሞክሩ።';
+
+  @override
+  String get feedReviewSettings => 'ቅንብሮችን ይመልከቱ';
+
+  @override
   String get feedForYouEmpty =>
       'የእርስዎ ለአንተ ምግብ ባዶ ነው።\nቪዲዮዎችን ያስሱ እና ለመቅረጽ ፈጣሪዎችን ይከተሉ።';
 

@@ -3,7 +3,37 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart';
+import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/state/video_feed_state.dart';
+import 'package:videos_repository/videos_repository.dart';
+
+/// Drops the [videos] this device cannot play or the viewer may not see.
+///
+/// `reasons` is empty unless no video is left. It starts from [previous], the
+/// reasons the read itself reported.
+({List<VideoEvent> videos, Set<FeedHiddenReason> reasons}) filterFeedWindow(
+  VideosRepository repository,
+  List<VideoEvent> videos, {
+  Set<FeedHiddenReason> previous = const {},
+}) {
+  final supported = videos
+      .where((v) => v.isSupportedOnCurrentPlatform)
+      .toList();
+  final reasons = {
+    ...previous,
+    if (supported.length != videos.length) FeedHiddenReason.unavailable,
+  };
+  final shown = repository.applyContentPreferences(
+    supported,
+    onHidden: reasons.add,
+  );
+  return (
+    videos: shown,
+    reasons: shown.isEmpty
+        ? Set<FeedHiddenReason>.unmodifiable(reasons)
+        : const <FeedHiddenReason>{},
+  );
+}
 
 /// Implements the stale-while-revalidate pattern for feed refresh.
 ///

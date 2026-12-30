@@ -5541,6 +5541,33 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => '表示できる動画がありません';
+
+  @override
+  String get feedHiddenCamera =>
+      'カメラでの撮影が確認できた動画のみを表示する設定です。これらの動画はカメラで撮影されたか確認できませんでした。';
+
+  @override
+  String get feedHiddenHost =>
+      'Divine がホストする動画のみを表示する設定です。これらの動画は別の場所でホストされています。';
+
+  @override
+  String get feedHiddenShape => '正方形の動画のみを表示する設定です。これらの動画は形が異なります。';
+
+  @override
+  String get feedHiddenLabels => 'コンテンツと安全性のフィルターで非表示になった動画があります。';
+
+  @override
+  String get feedHiddenBlocked => 'ブロックまたはミュートで非表示になった動画があります。';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'これらの動画はすでに利用できないか、この端末では再生できません。別のフィードをお試しください。';
+
+  @override
+  String get feedReviewSettings => '設定を確認';
+
+  @override
   String get feedForYouEmpty =>
       'おすすめフィードはまだ空です。\n動画を見つけてクリエイターをフォローし、あなた向けに育てましょう。';
 

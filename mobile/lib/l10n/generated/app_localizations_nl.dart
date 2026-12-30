@@ -5890,6 +5890,36 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Geen video\'s meer om te tonen';
+
+  @override
+  String get feedHiddenCamera =>
+      'Je ziet alleen video\'s waarvan we konden bevestigen dat ze met een camera zijn opgenomen. Bij deze video\'s lukte dat niet.';
+
+  @override
+  String get feedHiddenHost =>
+      'Je ziet alleen video\'s die Divine host. Deze video\'s worden ergens anders gehost.';
+
+  @override
+  String get feedHiddenShape =>
+      'Je ziet alleen vierkante video\'s. Deze video\'s hebben een ander formaat.';
+
+  @override
+  String get feedHiddenLabels =>
+      'Content- en veiligheidsfilters hebben hier video\'s verborgen.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Door blokkeringen of dempingen zijn hier video\'s verborgen.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Deze video\'s zijn niet meer beschikbaar of kunnen niet op dit apparaat worden afgespeeld. Probeer een andere feed.';
+
+  @override
+  String get feedReviewSettings => 'Instellingen bekijken';
+
+  @override
   String get feedForYouEmpty =>
       'Je Voor jou-feed is leeg.\nVerken video\'s en volg makers om hem vorm te geven.';
 

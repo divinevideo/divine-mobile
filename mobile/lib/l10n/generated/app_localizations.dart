@@ -9728,6 +9728,54 @@ abstract class AppLocalizations {
   /// **'{name} avatar'**
   String userAvatarNamedLabel(String name);
 
+  /// Heading when a feed had videos but none can be shown. The reasons appear below.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos left to show'**
+  String get feedFilteredTitle;
+
+  /// Explains that the camera verification filter hid videos because we could not confirm how they were recorded.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re only showing camera-verified videos. We couldn’t verify that these came from a camera.'**
+  String get feedHiddenCamera;
+
+  /// Explains why the Divine hosting filter hid videos served by other hosts.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re only showing videos hosted by Divine. These are hosted elsewhere.'**
+  String get feedHiddenHost;
+
+  /// Explains why the square videos only setting hid videos in other formats.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re only showing square videos. These are a different shape.'**
+  String get feedHiddenShape;
+
+  /// Explains that content or safety filters hid videos. This may be one of several reasons.
+  ///
+  /// In en, this message translates to:
+  /// **'Content and safety filters hid videos here.'**
+  String get feedHiddenLabels;
+
+  /// Explains that blocking or muting hid videos. This may be one of several reasons.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks or mutes hid videos here.'**
+  String get feedHiddenBlocked;
+
+  /// Explains that some videos are unavailable or unplayable and suggests trying a different feed.
+  ///
+  /// In en, this message translates to:
+  /// **'These videos are no longer available or can’t be played on this device. Try another feed.'**
+  String get feedHiddenUnavailable;
+
+  /// Button that opens the settings for the filter that hid videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Review settings'**
+  String get feedReviewSettings;
+
   /// No description provided for @feedForYouEmpty.
   ///
   /// In en, this message translates to:

@@ -72,6 +72,7 @@ class FollowingVideoFeedSession {
       }
       return HomeFeedResult(
         videos: videos,
+        hiddenReasons: videos.isEmpty ? pager.hiddenReasons : const {},
         hasMore: pager.hasMore,
         paginationCursor: pager.hasMore ? 'badge-following' : null,
         seenVideosHidden: pager.seenVideosHidden,
@@ -125,6 +126,7 @@ class FollowingVideoFeedSession {
         _pager = pager;
         return HomeFeedResult(
           videos: videos,
+          hiddenReasons: videos.isEmpty ? pager.hiddenReasons : const {},
           hasMore: pager.hasMore,
           paginationCursor: pager.hasMore ? 'badge-following' : null,
           seenVideosHidden: pager.seenVideosHidden,
