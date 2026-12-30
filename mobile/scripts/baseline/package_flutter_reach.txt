@@ -43,6 +43,7 @@ divine_text_looks:plugin # pro_image_editor; ui: video editor text looks (#12140
 divine_ui:sdk # ui: the design-system package — exports widgets
 divine_video_player:sdk # native+ui: own flutter: plugin: block, exports player widgets
 dm_repository:plugin # shared_preferences
+effect_catalog_repository:via # cache_sync, nostr_sdk
 feed_repository:via # models
 feed_tuning_repository:via # models, nostr_client, nostr_sdk
 follow_repository:plugin # shared_preferences

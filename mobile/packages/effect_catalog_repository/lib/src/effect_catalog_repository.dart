@@ -1,0 +1,162 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:cache_sync/cache_sync.dart';
+import 'package:crypto/crypto.dart';
+import 'package:effect_catalog_repository/src/effect_catalog.dart';
+import 'package:effect_catalog_repository/src/effect_catalog_client.dart';
+import 'package:effect_catalog_repository/src/effect_catalog_exceptions.dart';
+import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
+
+/// The catalog as it was published, and what it says.
+typedef _SignedCatalog = ({String source, EffectCatalog catalog});
+
+/// The effect catalog and the color tables of its looks, kept on the device.
+///
+/// Both are the same for every account, so neither goes when the account
+/// changes.
+class EffectCatalogRepository {
+  /// Creates a repository that accepts catalogs signed with one of
+  /// [trustedKeys], public keys in hex, and keeps the tables in the folder
+  /// [tablesDirectory] resolves to.
+  EffectCatalogRepository({
+    required EffectCatalogClient client,
+    required Set<String> trustedKeys,
+    required Future<Directory> Function() tablesDirectory,
+  }) : _client = client,
+       _trustedKeys = trustedKeys,
+       _tablesDirectory = tablesDirectory;
+
+  /// The key the catalog is cached under.
+  @visibleForTesting
+  static const cacheKey = 'effect_catalog:v1';
+
+  /// How long a catalog counts as current, so the app asks for a new one at
+  /// most this often.
+  static const refreshInterval = Duration(hours: 6);
+
+  final EffectCatalogClient _client;
+  final Set<String> _trustedKeys;
+  final Future<Directory> Function() _tablesDirectory;
+
+  final _pendingTables = <String, Future<String>>{};
+
+  /// The catalog checked last, so the same one is not checked again: every
+  /// check verifies a signature.
+  _SignedCatalog? _checked;
+
+  /// Whether this build trusts any key. Where it does not, there is no
+  /// catalog and nothing is downloaded, not even a table a draft names.
+  bool get isEnabled => _trustedKeys.isNotEmpty;
+
+  /// The catalog on the device, however old, or `null` when there is none.
+  /// Never uses the network.
+  Future<EffectCatalog?> storedCatalog() async {
+    if (!isEnabled) return null;
+    final entry = await CacheSync.readEntry<_SignedCatalog>(
+      key: cacheKey,
+      fromJson: _check,
+    );
+    return entry?.data.catalog;
+  }
+
+  /// The catalog on the device, if there is one, and then a new one, if that
+  /// is older than [refreshInterval].
+  ///
+  /// The stream ends with an [EffectCatalogDownloadException] when a new one
+  /// cannot be downloaded and with an [EffectCatalogRejectedException] when it
+  /// is not accepted. The one on the device stays either way.
+  Stream<EffectCatalog> watchCatalog() {
+    if (!isEnabled) return const Stream.empty();
+    return CacheSync.watchOne<_SignedCatalog>(
+      key: cacheKey,
+      ttl: refreshInterval,
+      policy: CacheFetchPolicy.cacheFirst,
+      fetch: _fetchCatalog,
+      fromJson: _check,
+      toJson: (signed) => signed.source,
+    ).map((result) => result.data.catalog);
+  }
+
+  Future<_SignedCatalog> _fetchCatalog() async {
+    final fetched = _check(await _client.fetchCatalog());
+    final stored = await storedCatalog();
+    if (stored != null && fetched.catalog.revision < stored.revision) {
+      throw const EffectCatalogRejectedException(.olderRevision);
+    }
+    return fetched;
+  }
+
+  _SignedCatalog _check(String source) {
+    final checked = _checked;
+    if (checked != null && checked.source == source) return checked;
+    return _checked = (
+      source: source,
+      catalog: EffectCatalog.fromSignedEvent(source, trustedKeys: _trustedKeys),
+    );
+  }
+
+  /// The path of the color table with the hash [tableHash], or `null` when it
+  /// is not on the device.
+  Future<String?> storedTable(String tableHash) async {
+    if (!isEnabled || !isLookTableHash(tableHash)) return null;
+    final file = await _tableFile(tableHash);
+    return file.existsSync() ? file.path : null;
+  }
+
+  /// The path of the color table with the hash [tableHash], downloaded unless
+  /// it is already on the device. Calls for the same one share the download.
+  ///
+  /// Throws an [EffectCatalogDownloadException] when it cannot be downloaded,
+  /// a [LookTableRejectedException] when what comes back is another file or no
+  /// table, and a [FileSystemException] when it cannot be written.
+  Future<String> keepTable(String tableHash) {
+    final pending = _pendingTables[tableHash];
+    if (pending != null) return pending;
+    final operation = _keepTable(tableHash);
+    _pendingTables[tableHash] = operation;
+    return operation.whenComplete(() {
+      _pendingTables.removeWhere((hash, _) => hash == tableHash);
+    });
+  }
+
+  Future<String> _keepTable(String tableHash) async {
+    if (!isLookTableHash(tableHash)) {
+      throw LookTableRejectedException(tableHash);
+    }
+    final stored = await storedTable(tableHash);
+    if (stored != null) return stored;
+    if (!isEnabled) {
+      throw const EffectCatalogDownloadException('no trusted key');
+    }
+
+    final bytes = await _client.fetchTable(tableHash);
+    if (sha256.convert(bytes).toString() != tableHash || !_isTable(bytes)) {
+      throw LookTableRejectedException(tableHash);
+    }
+    final file = await _tableFile(tableHash);
+    await file.parent.create(recursive: true);
+    // Renamed into place, so nothing ever reads a half written table.
+    final part = File('${file.path}.part');
+    await part.writeAsBytes(bytes, flush: true);
+    return (await part.rename(file.path)).path;
+  }
+
+  Future<File> _tableFile(String tableHash) async =>
+      File(p.join((await _tablesDirectory()).path, '$tableHash.png'));
+}
+
+const _pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/// Whether [bytes] are a PNG in the size of a color table: 33 slices of 33×33
+/// pixels side by side. The renderers read nothing else.
+bool _isTable(Uint8List bytes) {
+  if (bytes.length < 24) return false;
+  for (final (index, byte) in _pngSignature.indexed) {
+    if (bytes[index] != byte) return false;
+  }
+  // The header chunk comes first: its length, its name, the width, the height.
+  final header = ByteData.sublistView(bytes);
+  return header.getUint32(16) == 1089 && header.getUint32(20) == 33;
+}

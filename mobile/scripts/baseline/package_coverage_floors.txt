@@ -40,6 +40,7 @@ divine_text_looks 100
 divine_ui 100
 divine_video_player 100
 dm_repository 93
+effect_catalog_repository 100
 feed_repository 64
 feed_tuning_repository 100
 flash_detector 100
