@@ -330,7 +330,11 @@ class VideoResponsesRepository {
       ),
     ]);
     if (requireComplete &&
-        (read.endedBy != QueryEnd.complete ||
+        (!read.isComplete ||
+            read.possiblyCapped ||
+            read.unsentNetworkRelayCount > 0 ||
+            read.authRestrictedRelays.isNotEmpty ||
+            read.moreRelays.isNotEmpty ||
             read.events.length >= maxRemixReferencesRead)) {
       return const [];
     }

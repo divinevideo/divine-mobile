@@ -3715,7 +3715,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get analyticsWeeklyLoops => 'Full loops';
+  String get analyticsWeeklyLoops => 'Loops (including partial plays)';
 
   @override
   String get analyticsWeeklyReactors => 'People who liked';

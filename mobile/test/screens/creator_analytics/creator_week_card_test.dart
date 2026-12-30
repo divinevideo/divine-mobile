@@ -59,7 +59,10 @@ void main() {
       );
       expect(find.text('Dec 21 – Dec 27 UTC'), findsOneWidget);
       expect(find.text('Unique viewers · 13'), findsOneWidget);
-      expect(find.text('Full loops · 121'), findsOneWidget);
+      expect(
+        find.text('Loops (including partial plays) · 121.8'),
+        findsOneWidget,
+      );
       expect(find.text('100 loops last week'), findsOneWidget);
       expect(find.textContaining('seamless loop'), findsOneWidget);
       expect(find.text('Watch latest remix'), findsNothing);

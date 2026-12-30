@@ -3259,7 +3259,7 @@
       }
     }
   },
-  "analyticsWeeklyLoops": "Full loops",
+  "analyticsWeeklyLoops": "Loops (including partial plays)",
   "analyticsWeeklyReactors": "People who liked",
   "analyticsWeeklyReposters": "People who reposted",
   "analyticsWeeklyCommenters": "People who commented",

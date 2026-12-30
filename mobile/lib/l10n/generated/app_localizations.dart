@@ -6509,7 +6509,7 @@ abstract class AppLocalizations {
   /// No description provided for @analyticsWeeklyLoops.
   ///
   /// In en, this message translates to:
-  /// **'Full loops'**
+  /// **'Loops (including partial plays)'**
   String get analyticsWeeklyLoops;
 
   /// No description provided for @analyticsWeeklyReactors.

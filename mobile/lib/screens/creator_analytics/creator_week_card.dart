@@ -130,7 +130,7 @@ class CreatorWeekCard extends StatelessWidget {
                   for (final (name, value) in [
                     (l10n.analyticsViews, week.views),
                     (l10n.analyticsUniqueViewers, week.viewers),
-                    (l10n.analyticsWeeklyLoops, week.loops.floor()),
+                    (l10n.analyticsWeeklyLoops, week.loops),
                     (l10n.analyticsWeeklyReactors, week.reactors),
                     (l10n.analyticsWeeklyCommenters, week.commenters),
                     (l10n.analyticsWeeklyReposters, week.reposters),
