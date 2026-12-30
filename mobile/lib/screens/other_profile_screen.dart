@@ -174,7 +174,6 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView>
 
   Future<void> _shareProfile(BuildContext shareButtonContext) async {
     final l10n = context.l10n;
-    final shareTextFn = l10n.profileShareText;
     final shareSubjectFn = l10n.profileShareSubject;
     final fallbackName = l10n.profileUserFallback;
     final sharePositionOrigin = shareAnchorForContext(shareButtonContext);
@@ -193,10 +192,9 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView>
         linkCubit: linkCubit,
       );
       if (!mounted) return;
-      final shareText = shareTextFn(displayName, profileUrl);
 
       await showShareSheetAtOrigin(
-        ShareParams(text: shareText, subject: shareSubjectFn(displayName)),
+        ShareParams(text: profileUrl, subject: shareSubjectFn(displayName)),
         sharePositionOrigin: sharePositionOrigin,
       );
     } catch (e) {

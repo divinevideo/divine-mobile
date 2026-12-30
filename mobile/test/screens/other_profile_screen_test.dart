@@ -414,10 +414,11 @@ void main() {
         expect(shareCalls, hasLength(1));
         expect(
           shareCalls.single['text'],
-          l10n.profileShareText(
-            'Alice',
-            expectedUrl ?? 'https://divine.video/profile/$npub',
-          ),
+          expectedUrl ?? 'https://divine.video/profile/$npub',
+        );
+        expect(
+          shareCalls.single['subject'],
+          l10n.profileShareSubject('Alice'),
         );
         await tester.pumpWidget(const SizedBox.shrink());
         // This externally owned container holds the short-link budget timer.

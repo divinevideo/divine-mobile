@@ -88,7 +88,7 @@ void main() {
       expect(url, startsWith('https://divine.video/'));
       expect(
         shareCalls.single['text'],
-        equals(l10n.listShareText('Skate', url)),
+        equals(url),
       );
       expect(
         shareCalls.single['subject'],

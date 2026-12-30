@@ -302,7 +302,6 @@
   "contentPreferencesDoneCount": "Tapos na ({count} napili)",
   "profileBlockedAccountNotAvailable": "Hindi available ang account na ito",
   "profileInvalidId": "Invalid ang profile ID",
-  "profileShareText": "Tingnan si {displayName} sa Divine!\n\n{url}",
   "profileShareSubject": "Si {displayName} sa Divine",
   "profileShareFailed": "Hindi na-share ang profile. Subukan ulit.",
   "profileShowLessForYou": "Magpakita ng mas kaunti mula sa account na ito sa Para Sa Iyo",
@@ -1585,17 +1584,6 @@
   "listMakePrivateWarning": "Ie-encrypt ang mga video kaya ikaw lang ang makakakita. Nakikita pa rin ang pangalan, description, tags, at cover, at puwedeng manatili ang mga kopyang naipamahagi na.",
   "listMakePublicTitle": "Gawing public ang list na ito?",
   "listMakePublicWarning": "Makikita ng kahit sino na may link ang list na ito at ang mga video nito.",
-  "listShareText": "Tingnan mo {name} sa Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} sa Divine",
   "@listShareSubject": {
     "placeholders": {

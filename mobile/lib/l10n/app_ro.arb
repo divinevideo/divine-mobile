@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "Acest cont nu e disponibil",
   "profileInvalidId": "ID de profil invalid",
-  "profileShareText": "Aruncă o privire la {displayName} pe Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} pe Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -2000,17 +1989,6 @@
   "listMakePrivateWarning": "Videoclipurile sunt criptate, așa că doar tu le poți vedea. Numele, descrierea, etichetele și coperta rămân vizibile, iar copiile deja distribuite pot rămâne.",
   "listMakePublicTitle": "Faci lista publică?",
   "listMakePublicWarning": "Oricine are linkul poate vedea lista și videoclipurile din ea.",
-  "listShareText": "Vezi {name} pe Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} pe Divine",
   "@listShareSubject": {
     "placeholders": {

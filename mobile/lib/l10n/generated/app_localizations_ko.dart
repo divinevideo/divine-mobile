@@ -650,11 +650,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileInvalidId => '잘못된 프로필 ID';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return 'Divine에서 $displayName님을 확인해보세요!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return 'Divine의 $displayName';
   }
@@ -6298,11 +6293,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get listMakePublicWarning => '링크가 있는 사람은 누구나 이 목록과 동영상을 볼 수 있어요.';
-
-  @override
-  String listShareText(String name, String url) {
-    return 'Divine에서 $name 확인해 보세요: $url';
-  }
 
   @override
   String listShareSubject(String name) {

@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "Det här kontot är inte tillgängligt",
   "profileInvalidId": "Ogiltigt profil-ID",
-  "profileShareText": "Kolla in {displayName} på Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} på Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -2000,17 +1989,6 @@
   "listMakePrivateWarning": "Videorna krypteras så att bara du kan se dem. Namn, beskrivning, taggar och omslag förblir synliga, och redan delade kopior kan finnas kvar.",
   "listMakePublicTitle": "Göra listan offentlig?",
   "listMakePublicWarning": "Alla med länken kan se listan och dess videor.",
-  "listShareText": "Kolla in {name} på Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} på Divine",
   "@listShareSubject": {
     "placeholders": {

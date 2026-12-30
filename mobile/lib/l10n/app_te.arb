@@ -476,17 +476,6 @@
   "contentFiltersAgeGateOpenSettings": "{settingsPage} తెరవండి",
   "profileBlockedAccountNotAvailable": "ఈ ఖాతా అందుబాటులో లేదు",
   "profileInvalidId": "చెల్లని ప్రొఫైల్ ID",
-  "profileShareText": "Divineలో {displayName}ని చూడండి!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "Divineలో {displayName}",
   "@profileShareSubject": {
     "placeholders": {
@@ -3198,17 +3187,6 @@
   "listMakePrivateWarning": "దీని వీడియోలు గుప్తీకరించబడతాయి కాబట్టి మీరు మాత్రమే వాటిని చూడగలరు. పేరు, వివరణ, ట్యాగ్‌లు మరియు కవర్ కనిపిస్తాయి మరియు ఇంతకు ముందు భాగస్వామ్యం చేసిన కాపీలు అలాగే ఉండవచ్చు.",
   "listMakePublicTitle": "ఈ జాబితాను పబ్లిక్‌గా చేయాలా?",
   "listMakePublicWarning": "లింక్‌ని కలిగి ఉన్న ఎవరైనా ఈ జాబితాను మరియు దాని వీడియోలను చూడగలరు.",
-  "listShareText": "Divineలో {name}ని చూడండి: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "Divineలో {name}",
   "@listShareSubject": {
     "placeholders": {

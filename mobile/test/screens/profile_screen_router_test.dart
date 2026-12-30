@@ -408,10 +408,11 @@ void main() {
           expect(shareCalls, hasLength(1));
           expect(
             shareCalls.single['text'],
-            l10n.profileShareText(
-              'Alice',
-              expectedUrl ?? 'https://divine.video/profile/$_npub',
-            ),
+            expectedUrl ?? 'https://divine.video/profile/$_npub',
+          );
+          expect(
+            shareCalls.single['subject'],
+            l10n.profileShareSubject('Alice'),
           );
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump(const Duration(seconds: 3));

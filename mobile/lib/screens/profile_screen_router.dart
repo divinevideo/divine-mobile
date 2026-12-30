@@ -190,13 +190,12 @@ class _ProfileScreenRouterState extends ConsumerState<ProfileScreenRouter>
     // Capture l10n callable functions before any awaits to avoid
     // use_build_context_synchronously warnings.
     final l10n = context.l10n;
-    final shareTextFn = l10n.profileShareText;
     final shareSubjectFn = l10n.profileShareSubject;
     final sharePositionOrigin = shareAnchorForContext(shareButtonContext);
     final linkCubit = shareButtonContext.read<ProfileLinkCubit>();
 
     try {
-      // Get profile info for better share text
+      // Get profile info for better share subject
       final profile = await ref
           .read(profileReadRepositoryProvider)
           ?.getCachedProfile(pubkey: userIdHex);
@@ -210,10 +209,9 @@ class _ProfileScreenRouterState extends ConsumerState<ProfileScreenRouter>
         linkCubit: linkCubit,
       );
       if (!mounted) return;
-      final shareText = shareTextFn(displayName, profileUrl);
 
       final result = await showShareSheetAtOrigin(
-        ShareParams(text: shareText, subject: shareSubjectFn(displayName)),
+        ShareParams(text: profileUrl, subject: shareSubjectFn(displayName)),
         sharePositionOrigin: sharePositionOrigin,
       );
 

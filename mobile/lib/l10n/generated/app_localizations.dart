@@ -1276,12 +1276,6 @@ abstract class AppLocalizations {
   /// **'Invalid profile ID'**
   String get profileInvalidId;
 
-  /// No description provided for @profileShareText.
-  ///
-  /// In en, this message translates to:
-  /// **'Check out {displayName} on Divine!\n\n{url}'**
-  String profileShareText(String displayName, String url);
-
   /// No description provided for @profileShareSubject.
   ///
   /// In en, this message translates to:
@@ -11047,12 +11041,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Anyone with the link can see this list and its videos.'**
   String get listMakePublicWarning;
-
-  /// No description provided for @listShareText.
-  ///
-  /// In en, this message translates to:
-  /// **'Check out {name} on Divine: {url}'**
-  String listShareText(String name, String url);
 
   /// No description provided for @listShareSubject.
   ///

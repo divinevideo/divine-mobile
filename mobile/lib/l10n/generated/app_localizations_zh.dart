@@ -676,11 +676,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileInvalidId => '无效的个人资料 ID';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return '快来 Divine 看看 $displayName！\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return 'Divine 上的 $displayName';
   }
@@ -6230,11 +6225,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get listMakePublicWarning => '任何拿到链接的人都能看到此列表及其视频。';
-
-  @override
-  String listShareText(String name, String url) {
-    return '来 Divine 看看 $name：$url';
-  }
 
   @override
   String listShareSubject(String name) {

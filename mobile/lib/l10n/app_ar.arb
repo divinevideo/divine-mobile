@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "هذا الحساب غير متاح",
   "profileInvalidId": "معرّف الملف الشخصي غير صالح",
-  "profileShareText": "شاهد {displayName} على Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} على Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -1990,17 +1979,6 @@
   "listMakePrivateWarning": "سيتم تشفير مقاطع الفيديو بحيث لا يراها سواك. يبقى الاسم والوصف والوسوم والغلاف ظاهرين، وقد تبقى النسخ التي شاركتها سابقًا.",
   "listMakePublicTitle": "هل تريد جعل هذه القائمة عامة؟",
   "listMakePublicWarning": "يمكن لأي شخص لديه الرابط رؤية هذه القائمة ومقاطعها.",
-  "listShareText": "شاهد {name} على Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} على Divine",
   "@listShareSubject": {
     "placeholders": {

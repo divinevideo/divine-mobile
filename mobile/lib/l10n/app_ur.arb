@@ -362,17 +362,6 @@
   "contentFiltersAgeGateOpenSettings": "{settingsPage} کھولیں",
   "profileBlockedAccountNotAvailable": "یہ اکاؤنٹ دستیاب نہیں ہے",
   "profileInvalidId": "غلط پروفائل ID",
-  "profileShareText": "Divine پر {displayName} کو دیکھیں!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "Divine پر {displayName}",
   "@profileShareSubject": {
     "placeholders": {
@@ -2776,17 +2765,6 @@
   "listMakePrivateWarning": "ویڈیوز خفیہ کر دی جائیں گی تاکہ انہیں صرف آپ دیکھ سکیں۔ نام، تفصیل، ٹیگز اور کور نظر آتے رہیں گے، اور پہلے شیئر کی گئی کاپیاں باقی رہ سکتی ہیں۔",
   "listMakePublicTitle": "اس فہرست کو عوامی بنائیں؟",
   "listMakePublicWarning": "جس کے پاس بھی لنک ہو، وہ یہ فہرست اور اس کی ویڈیوز دیکھ سکتا ہے۔",
-  "listShareText": "Divine پر {name} دیکھیں: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "Divine پر {name}",
   "@listShareSubject": {
     "placeholders": {

@@ -705,11 +705,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profileInvalidId => 'ID hồ sơ không hợp lệ';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return 'Xem $displayName trên Divine nè!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return '$displayName trên Divine';
   }
@@ -6593,11 +6588,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get listMakePublicWarning =>
       'Bất kỳ ai có liên kết đều xem được danh sách này và các video trong đó.';
-
-  @override
-  String listShareText(String name, String url) {
-    return 'Xem $name trên Divine: $url';
-  }
 
   @override
   String listShareSubject(String name) {

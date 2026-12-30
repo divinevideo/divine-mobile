@@ -729,11 +729,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get profileInvalidId => 'ልክ ያልሆነ የመገለጫ መታወቂያ';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return '$displayName በDivine ላይ ይመልከቱ!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return '$displayName በ Divine ላይ';
   }
@@ -6489,11 +6484,6 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get listMakePublicWarning =>
       'አገናኙ ያለው ማንኛውም ሰው ይህን ዝርዝርና ቪዲዮዎቹን ማየት ይችላል።';
-
-  @override
-  String listShareText(String name, String url) {
-    return '$nameን በDivine ላይ ይመልከቱ፦ $url';
-  }
 
   @override
   String listShareSubject(String name) {

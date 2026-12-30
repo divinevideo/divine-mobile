@@ -362,17 +362,6 @@
   "contentFiltersAgeGateOpenSettings": "Mở {settingsPage}",
   "profileBlockedAccountNotAvailable": "Tài khoản này không khả dụng",
   "profileInvalidId": "ID hồ sơ không hợp lệ",
-  "profileShareText": "Xem {displayName} trên Divine nè!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} trên Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -2776,17 +2765,6 @@
   "listMakePrivateWarning": "Video sẽ được mã hóa nên chỉ mình bạn xem được. Tên, mô tả, thẻ và ảnh bìa vẫn hiển thị, và những bản đã chia sẻ trước đó vẫn có thể còn.",
   "listMakePublicTitle": "Chuyển danh sách này thành công khai?",
   "listMakePublicWarning": "Bất kỳ ai có liên kết đều xem được danh sách này và các video trong đó.",
-  "listShareText": "Xem {name} trên Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} trên Divine",
   "@listShareSubject": {
     "placeholders": {

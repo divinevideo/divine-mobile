@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "Bu hesap kullanılamıyor",
   "profileInvalidId": "Geçersiz profil kimliği",
-  "profileShareText": "{displayName} adlı kişiye Divine'de göz at!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "Divine'de {displayName}",
   "@profileShareSubject": {
     "placeholders": {
@@ -1997,17 +1986,6 @@
   "listMakePrivateWarning": "Videolar şifrelenir, böylece onları yalnızca sen görürsün. Ad, açıklama, etiketler ve kapak görünür kalır; daha önce paylaşılan kopyalar kalabilir.",
   "listMakePublicTitle": "Bu liste herkese açık yapılsın mı?",
   "listMakePublicWarning": "Bağlantıya sahip herkes bu listeyi ve videolarını görebilir.",
-  "listShareText": "{name} listesine Divine'da göz at: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "Divine'da {name}",
   "@listShareSubject": {
     "placeholders": {

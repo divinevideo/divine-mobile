@@ -608,17 +608,6 @@
   },
   "profileBlockedAccountNotAvailable": "This account is not available",
   "profileInvalidId": "Invalid profile ID",
-  "profileShareText": "Check out {displayName} on Divine!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} on Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -5266,17 +5255,6 @@
   "listMakePrivateWarning": "Its videos get encrypted so only you can see them. The name, description, tags, and cover stay visible, and copies shared before now may persist.",
   "listMakePublicTitle": "Make this list public?",
   "listMakePublicWarning": "Anyone with the link can see this list and its videos.",
-  "listShareText": "Check out {name} on Divine: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} on Divine",
   "@listShareSubject": {
     "placeholders": {

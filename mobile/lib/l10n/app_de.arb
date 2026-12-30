@@ -361,17 +361,6 @@
   },
   "profileBlockedAccountNotAvailable": "Dieses Konto ist nicht verfügbar",
   "profileInvalidId": "Ungültige Profil-ID",
-  "profileShareText": "Schau dir {displayName} auf Divine an!\n\n{url}",
-  "@profileShareText": {
-    "placeholders": {
-      "displayName": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "profileShareSubject": "{displayName} auf Divine",
   "@profileShareSubject": {
     "placeholders": {
@@ -2000,17 +1989,6 @@
   "listMakePrivateWarning": "Die Videos werden verschlüsselt, sodass nur du sie sehen kannst. Name, Beschreibung, Tags und Cover bleiben sichtbar, und bereits geteilte Kopien können bestehen bleiben.",
   "listMakePublicTitle": "Diese Liste öffentlich machen?",
   "listMakePublicWarning": "Alle mit dem Link können diese Liste und ihre Videos sehen.",
-  "listShareText": "Schau dir {name} auf Divine an: {url}",
-  "@listShareText": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "url": {
-        "type": "String"
-      }
-    }
-  },
   "listShareSubject": "{name} auf Divine",
   "@listShareSubject": {
     "placeholders": {

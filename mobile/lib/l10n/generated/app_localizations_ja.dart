@@ -649,11 +649,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileInvalidId => '無効なプロフィール ID';
 
   @override
-  String profileShareText(String displayName, String url) {
-    return 'Divine の $displayName をチェックしてみて!\n\n$url';
-  }
-
-  @override
   String profileShareSubject(String displayName) {
     return 'Divine の $displayName';
   }
@@ -6281,11 +6276,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get listMakePublicWarning => 'リンクを知っている人なら誰でも、このリストと動画を見られるよ。';
-
-  @override
-  String listShareText(String name, String url) {
-    return 'Divineで$nameをチェックしてみて: $url';
-  }
 
   @override
   String listShareSubject(String name) {
