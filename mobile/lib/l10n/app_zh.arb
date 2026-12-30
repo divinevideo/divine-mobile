@@ -2494,6 +2494,14 @@
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
+  "feedFilteredTitle": "没有可显示的视频了",
+  "feedHiddenCamera": "你设置了只显示经核实由相机拍摄的视频。我们无法确认这些视频是否由相机拍摄。",
+  "feedHiddenHost": "你设置了只显示由 Divine 托管的视频。这些视频由其他平台托管。",
+  "feedHiddenShape": "你设置了只显示正方形视频。这些视频的宽度和高度不同。",
+  "feedHiddenLabels": "内容和安全过滤器隐藏了这里的视频。",
+  "feedHiddenBlocked": "屏蔽或静音设置隐藏了这里的视频。",
+  "feedHiddenUnavailable": "这些视频已无法访问，或无法在此设备上播放。试试其他信息流。",
+  "feedReviewSettings": "查看设置",
   "feedForYouEmpty": "你的“为你推荐”还是空的。\n去逛逛视频、关注些创作者，它就会越来越懂你。",
   "feedFollowingNothingNew": "你关注的人暂时没有新视频。\n去找找更多喜欢的创作者，关注他们吧。",
   "feedFollowingAllSeen": "你已经看完啦。\n你关注的人的视频你都看过了。",

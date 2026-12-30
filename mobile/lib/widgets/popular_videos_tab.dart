@@ -26,6 +26,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/scroll_to_hide_mixin.dart';
 import 'package:openvine/widgets/trending_hashtags_section.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -152,12 +153,21 @@ class _PopularVideosTabState extends ConsumerState<PopularVideosTab> {
       );
     } else if (rendered != null) {
       _trackSlowLoadIfNeeded();
-      content = _PopularVideosTrendingContent(
-        key: ValueKey(rendered.variant),
-        videos: rendered.state.videos,
-        isLoadingMore: rendered.state.isLoadingMore,
-        hasMoreContent: rendered.state.hasMoreContent,
-      );
+      final page = rendered.state;
+      content =
+          page.videos.isEmpty &&
+              page.error == null &&
+              page.hiddenReasons.isNotEmpty
+          ? FilteredFeedNotice(
+              reasons: page.hiddenReasons,
+              onRetry: _refreshPopularVideos,
+            )
+          : _PopularVideosTrendingContent(
+              key: ValueKey(rendered.variant),
+              videos: rendered.state.videos,
+              isLoadingMore: rendered.state.isLoadingMore,
+              hasMoreContent: rendered.state.hasMoreContent,
+            );
     } else {
       // Only show loading if we truly have no data yet
       _trackLoadingState();

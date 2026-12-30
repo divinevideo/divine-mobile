@@ -4615,6 +4615,38 @@
       }
     }
   },
+  "feedFilteredTitle": "No videos left to show",
+  "@feedFilteredTitle": {
+    "description": "Heading when a feed had videos but none can be shown. The reasons appear below."
+  },
+  "feedHiddenCamera": "You’re only showing camera-verified videos. We couldn’t verify that these came from a camera.",
+  "@feedHiddenCamera": {
+    "description": "Explains that the camera verification filter hid videos because we could not confirm how they were recorded."
+  },
+  "feedHiddenHost": "You’re only showing videos hosted by Divine. These are hosted elsewhere.",
+  "@feedHiddenHost": {
+    "description": "Explains why the Divine hosting filter hid videos served by other hosts."
+  },
+  "feedHiddenShape": "You’re only showing square videos. These are a different shape.",
+  "@feedHiddenShape": {
+    "description": "Explains why the square videos only setting hid videos in other formats."
+  },
+  "feedHiddenLabels": "Content and safety filters hid videos here.",
+  "@feedHiddenLabels": {
+    "description": "Explains that content or safety filters hid videos. This may be one of several reasons."
+  },
+  "feedHiddenBlocked": "Blocks or mutes hid videos here.",
+  "@feedHiddenBlocked": {
+    "description": "Explains that blocking or muting hid videos. This may be one of several reasons."
+  },
+  "feedHiddenUnavailable": "These videos are no longer available or can’t be played on this device. Try another feed.",
+  "@feedHiddenUnavailable": {
+    "description": "Explains that some videos are unavailable or unplayable and suggests trying a different feed."
+  },
+  "feedReviewSettings": "Review settings",
+  "@feedReviewSettings": {
+    "description": "Button that opens the settings for the filter that hid videos."
+  },
   "feedForYouEmpty": "Your For You feed is empty.\nExplore videos and follow creators to shape it.",
   "feedFollowingNothingNew": "Nothing new from people you follow.\nFind more creators you like and follow them.",
   "feedFollowingAllSeen": "You're all caught up.\nYou've seen every video from people you follow.",

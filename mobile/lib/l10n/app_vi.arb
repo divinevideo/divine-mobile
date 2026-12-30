@@ -2494,6 +2494,14 @@
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
+  "feedFilteredTitle": "Không còn video nào để hiển thị",
+  "feedHiddenCamera": "Bạn chỉ xem được video mà chúng tôi đã xác minh là quay bằng camera. Chúng tôi chưa thể xác minh điều đó với những video này.",
+  "feedHiddenHost": "Bạn chỉ xem được video do Divine lưu trữ. Những video này được lưu trữ ở nơi khác.",
+  "feedHiddenShape": "Bạn chỉ xem được video vuông. Những video này có hình dạng khác.",
+  "feedHiddenLabels": "Bộ lọc nội dung và an toàn đã ẩn video ở đây.",
+  "feedHiddenBlocked": "Cài đặt chặn hoặc tắt tiếng đã ẩn video ở đây.",
+  "feedHiddenUnavailable": "Những video này không còn khả dụng hoặc không phát được trên thiết bị này. Hãy thử bảng tin khác.",
+  "feedReviewSettings": "Xem lại cài đặt",
   "feedForYouEmpty": "Bảng tin Dành cho bạn đang trống.\nKhám phá video và theo dõi nhà sáng tạo để định hình nó.",
   "feedFollowingNothingNew": "Không có gì mới từ người bạn theo dõi.\nTìm thêm nhà sáng tạo bạn thích và theo dõi họ nhé.",
   "feedFollowingAllSeen": "Bạn đã xem hết rồi.\nBạn đã xem tất cả video từ những người bạn theo dõi.",

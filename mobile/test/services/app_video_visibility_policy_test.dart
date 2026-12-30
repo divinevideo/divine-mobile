@@ -146,6 +146,13 @@ void main() {
           isNull,
         );
 
+        expect(
+          policy.hiddenReasonFor(
+            _video(host: 'example.com'),
+            VideoVisibilityRule.source,
+          ),
+          FeedHiddenReason.hosting,
+        );
         await hosting.setShowDivineHostedOnly(false);
 
         expect(policy.decide(_video(host: 'example.com')).hiddenBy, isNull);
@@ -164,6 +171,10 @@ void main() {
         expect(
           policy.decide(_video()).hiddenBy,
           equals(VideoVisibilityRule.source),
+        );
+        expect(
+          policy.hiddenReasonFor(_video(), VideoVisibilityRule.source),
+          FeedHiddenReason.camera,
         );
       });
 

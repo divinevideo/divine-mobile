@@ -219,6 +219,7 @@ class _Harness {
         any(),
         includeFeedShape: any(named: 'includeFeedShape'),
         includeReplyOnly: any(named: 'includeReplyOnly'),
+        onHidden: any(named: 'onHidden'),
       ),
     ).thenAnswer(
       (i) =>
@@ -338,6 +339,61 @@ void main() {
           key: cacheKey,
           fromJson: ProfileVideoSnapshot.fromJson,
         );
+
+    test('explains the camera filter on own uploads until visible', () async {
+      SharedPreferences.setMockInitialValues({
+        VideoProvenanceFilterService.showVerifiedOnlyStorageKey: true,
+      });
+      final provenance = VideoProvenanceFilterService(
+        await SharedPreferences.getInstance(),
+      );
+      addTearDown(provenance.dispose);
+      h.policy = testVideoVisibilityPolicy(
+        provenanceFilterService: provenance,
+        viewerPubkey: () => _author,
+      );
+      final video = _video('own-upload');
+      final cubit = await buildReady(_result([video], hasMore: false));
+      addTearDown(cubit.close);
+
+      expect(cubit.state.status, ProfileFeedStatus.ready);
+      expect(cubit.state.videos, isEmpty);
+      expect(cubit.state.hiddenReasons, {FeedHiddenReason.camera});
+
+      await provenance.setShowVerifiedOnly(false);
+      cubit.add(const ProfileFeedFiltersChanged());
+      await pumpEventQueue();
+
+      expect(cubit.state.videos, [video]);
+      expect(cubit.state.hiddenReasons, isEmpty);
+    });
+
+    test('explains an upload hidden before the relay seed is merged', () async {
+      final video = _video('relay-only');
+      when(() => h.ves.authorVideos(_author)).thenReturn([video]);
+      h.policy = VideoVisibilityPolicy(
+        isSourceHidden: (_) => true,
+        hiddenSourceReason: (_) => FeedHiddenReason.hosting,
+      );
+      final cubit = await buildReady(_result([]));
+      addTearDown(cubit.close);
+      expect(cubit.state.videos, isEmpty);
+      expect(cubit.state.hiddenReasons, {FeedHiddenReason.hosting});
+
+      h.policy = const VideoVisibilityPolicy();
+      cubit.add(const ProfileFeedFiltersChanged());
+      await pumpEventQueue();
+      expect(cubit.state.videos, [video]);
+      expect(cubit.state.hiddenReasons, isEmpty);
+    });
+
+    test('a genuinely empty profile has no hidden reasons', () async {
+      final cubit = await buildReady(_result([], hasMore: false));
+      addTearDown(cubit.close);
+
+      expect(cubit.state.status, ProfileFeedStatus.ready);
+      expect(cubit.state.hiddenReasons, isEmpty);
+    });
 
     test('keeps own externally hosted video in the profile feed', () async {
       SharedPreferences.setMockInitialValues({});

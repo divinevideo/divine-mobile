@@ -5805,6 +5805,36 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Не останаха видеа за показване';
+
+  @override
+  String get feedHiddenCamera =>
+      'Настройките ти показват само видеа, за които сме потвърдили, че са заснети с камера. За тези видеа не успяхме да го потвърдим.';
+
+  @override
+  String get feedHiddenHost =>
+      'Виждаш само видеа, хостнати от Divine. Тези се хостват другаде.';
+
+  @override
+  String get feedHiddenShape =>
+      'Виждаш само квадратни видеа. Тези са с друга форма.';
+
+  @override
+  String get feedHiddenLabels =>
+      'Филтрите за съдържание и безопасност скриха видеа тук.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Настройките за блокиране или заглушаване скриха видеа тук.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Тези видеа вече не са налични или не могат да се възпроизведат на това устройство. Пробвай друг фийд.';
+
+  @override
+  String get feedReviewSettings => 'Прегледай настройките';
+
+  @override
   String get feedForYouEmpty =>
       'Твоят фийд „За теб“ е празен.\nРазгледай видеа и последвай творци, за да го оформиш.';
 

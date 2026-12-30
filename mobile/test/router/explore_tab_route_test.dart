@@ -377,7 +377,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(thumbnailFor(refreshedVideo), findsOneWidget);
-      verify(() => videosRepository.applyContentPreferences(any()));
+      verify(
+        () => videosRepository.applyContentPreferences(
+          any(),
+          onHidden: any(named: 'onHidden'),
+        ),
+      );
       verifyNoMoreInteractions(videosRepository);
     });
 

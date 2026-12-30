@@ -97,6 +97,7 @@ void main() {
         () => videos.applyContentPreferences(
           any(),
           includeReplyOnly: any(named: 'includeReplyOnly'),
+          onHidden: any(named: 'onHidden'),
           includeUnavailable: any(named: 'includeUnavailable'),
         ),
       ).thenAnswer(
@@ -196,6 +197,7 @@ void main() {
           () => videos.applyContentPreferences(
             [edited],
             includeReplyOnly: any(named: 'includeReplyOnly'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenReturn([]);
         replacements.add(edited);
@@ -308,6 +310,7 @@ void main() {
           () => videos.applyContentPreferences(
             any(),
             includeReplyOnly: any(named: 'includeReplyOnly'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer((call) {
           final candidate =
@@ -449,6 +452,7 @@ void main() {
           () => rebuilt.applyContentPreferences(
             any(),
             includeReplyOnly: any(named: 'includeReplyOnly'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,

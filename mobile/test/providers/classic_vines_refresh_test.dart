@@ -757,7 +757,10 @@ void main() {
       );
       final filteredIds = <List<String>>[];
       when(
-        () => mockVideosRepository.applyContentPreferences(any()),
+        () => mockVideosRepository.applyContentPreferences(
+          any(),
+          onHidden: any(named: 'onHidden'),
+        ),
       ).thenAnswer((
         invocation,
       ) {

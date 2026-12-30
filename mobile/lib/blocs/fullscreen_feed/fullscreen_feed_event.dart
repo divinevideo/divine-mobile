@@ -133,6 +133,14 @@ final class FullscreenFeedBlocklistChanged extends FullscreenFeedEvent {
   List<Object?> get props => [];
 }
 
+/// Recheck a fully hidden batch after the viewer returns from settings.
+final class FullscreenFeedFiltersChanged extends FullscreenFeedEvent {
+  const FullscreenFeedFiltersChanged();
+
+  @override
+  List<Object?> get props => [];
+}
+
 /// Dispatched when the user commits a feed-tuning swipe on [videoId]
 /// ("more"/"less like this").
 ///

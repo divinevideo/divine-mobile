@@ -29,6 +29,7 @@ import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart'
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/profile/profile_tab_empty_state.dart';
@@ -39,6 +40,7 @@ import 'package:openvine/widgets/profile/profile_videos_load_failed.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:riverpod/misc.dart' show Override;
+import 'package:videos_repository/videos_repository.dart' show FeedHiddenReason;
 
 import '../../helpers/semantics_nodes.dart';
 import '../../helpers/test_provider_overrides.dart';
@@ -253,6 +255,33 @@ void main() {
 
         expect(find.text(l10n.profileNoVideosTitle), findsOneWidget);
         expect(find.text(l10n.profileNoVideosOwnSubtitle), findsOneWidget);
+      });
+
+      testWidgets('explains why all own uploads are hidden', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _ownPubkey,
+            profileFeedCubit: _stubbedProfileFeedCubit(
+              state: const ProfileFeedState(
+                status: ProfileFeedStatus.ready,
+                hiddenReasons: {FeedHiddenReason.camera},
+              ),
+            ),
+          ),
+        );
+
+        final notice = tester.widget<FilteredFeedNotice>(
+          find.byType(FilteredFeedNotice),
+        );
+        expect(notice.reasons, {FeedHiddenReason.camera});
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en')).feedHiddenCamera,
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(ProfileTabEmptyState), findsNothing);
       });
 
       testWidgets('skeleton grid when isLoading is true and no videos', (

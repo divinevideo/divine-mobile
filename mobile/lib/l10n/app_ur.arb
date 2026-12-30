@@ -2494,6 +2494,14 @@
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
+  "feedFilteredTitle": "دکھانے کے لیے کوئی ویڈیو باقی نہیں رہی",
+  "feedHiddenCamera": "آپ کو صرف وہ ویڈیوز دکھائی جاتی ہیں جن کی کیمرے سے ریکارڈنگ کی ہم تصدیق کر چکے ہیں۔ ان ویڈیوز کے لیے ہم اس کی تصدیق نہیں کر سکے۔",
+  "feedHiddenHost": "آپ کو صرف Divine پر ہوسٹ کی گئی ویڈیوز دکھائی جاتی ہیں۔ یہ ویڈیوز کہیں اور ہوسٹ کی گئی ہیں۔",
+  "feedHiddenShape": "آپ کو صرف مربع ویڈیوز دکھائی جاتی ہیں۔ ان ویڈیوز کی شکل مختلف ہے۔",
+  "feedHiddenLabels": "مواد اور حفاظت کے فلٹرز نے یہاں ویڈیوز چھپا دی ہیں۔",
+  "feedHiddenBlocked": "بلاک یا میوٹ کی ترتیبات کی وجہ سے یہاں ویڈیوز چھپی ہوئی ہیں۔",
+  "feedHiddenUnavailable": "یہ ویڈیوز اب دستیاب نہیں ہیں یا اس ڈیوائس پر نہیں چل سکتیں۔ کوئی اور فیڈ آزمائیں۔",
+  "feedReviewSettings": "ترتیبات دیکھیں",
   "feedForYouEmpty": "آپ کا 'آپ کے لیے' فیڈ خالی ہے۔\nاسے سنوارنے کے لیے ویڈیوز دریافت کریں اور کریئیٹرز کو فالو کریں۔",
   "feedFollowingNothingNew": "آپ کے فالو کردہ لوگوں کی طرف سے کچھ نیا نہیں۔\nمزید پسندیدہ کریئیٹرز تلاش کریں اور انہیں فالو کریں۔",
   "feedFollowingAllSeen": "سب کچھ دیکھا جا چکا ہے۔\nآپ کے فالو کردہ لوگوں کی تمام ویڈیوز دیکھی جا چکی ہیں۔",

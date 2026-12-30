@@ -19,6 +19,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/scroll_to_hide_mixin.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -127,6 +128,14 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
       _feedTracker?.trackEmptyFeed('for_you');
     }
 
+    if (videos.isEmpty &&
+        feedState.error == null &&
+        feedState.hiddenReasons.isNotEmpty) {
+      return FilteredFeedNotice(
+        reasons: feedState.hiddenReasons,
+        onRetry: _refreshForYou,
+      );
+    }
     return _ForYouContent(
       videos: videos,
       isLoadingMore: feedState.isLoadingMore,

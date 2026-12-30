@@ -5440,6 +5440,33 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => '표시할 영상이 없어요';
+
+  @override
+  String get feedHiddenCamera =>
+      '카메라로 촬영한 것이 확인된 영상만 표시하도록 설정돼 있어요. 이 영상들은 카메라로 촬영했는지 확인할 수 없었어요.';
+
+  @override
+  String get feedHiddenHost =>
+      'Divine이 호스팅하는 영상만 표시하도록 설정돼 있어요. 이 영상들은 다른 곳에서 호스팅해요.';
+
+  @override
+  String get feedHiddenShape => '정사각형 영상만 표시하도록 설정돼 있어요. 이 영상들은 모양이 달라요.';
+
+  @override
+  String get feedHiddenLabels => '콘텐츠 및 안전 필터가 이 피드의 영상을 숨겼어요.';
+
+  @override
+  String get feedHiddenBlocked => '차단이나 뮤트 설정으로 숨겨진 영상이 있어요.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      '이 영상들은 더 이상 볼 수 없거나 이 기기에서 재생할 수 없어요. 다른 피드를 확인해 보세요.';
+
+  @override
+  String get feedReviewSettings => '설정 확인';
+
+  @override
   String get feedForYouEmpty =>
       '추천 피드가 비어 있어요.\n동영상을 탐색하고 크리에이터를 팔로우해 피드를 만들어보세요.';
 

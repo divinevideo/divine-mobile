@@ -12,6 +12,7 @@ import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:videos_repository/videos_repository.dart' show FeedHiddenReason;
 
 import '../helpers/test_pubkeys.dart';
 
@@ -383,7 +384,7 @@ void main() {
             videosStream: repository.watchView(source),
             hasMoreStream: repository.watchHasMore(source),
             initialIndex: 0,
-            hideFilter: (_) => true,
+            hideFilter: (_) => FeedHiddenReason.camera,
             onVideosFiltered: repository.recordFilterResult,
           );
           addTearDown(bloc.close);

@@ -5815,6 +5815,34 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'No videos left to show';
+
+  @override
+  String get feedHiddenCamera =>
+      'You’re only showing camera-verified videos. We couldn’t verify that these came from a camera.';
+
+  @override
+  String get feedHiddenHost =>
+      'You’re only showing videos hosted by Divine. These are hosted elsewhere.';
+
+  @override
+  String get feedHiddenShape =>
+      'You’re only showing square videos. These are a different shape.';
+
+  @override
+  String get feedHiddenLabels => 'Content and safety filters hid videos here.';
+
+  @override
+  String get feedHiddenBlocked => 'Blocks or mutes hid videos here.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'These videos are no longer available or can’t be played on this device. Try another feed.';
+
+  @override
+  String get feedReviewSettings => 'Review settings';
+
+  @override
   String get feedForYouEmpty =>
       'Your For You feed is empty.\nExplore videos and follow creators to shape it.';
 

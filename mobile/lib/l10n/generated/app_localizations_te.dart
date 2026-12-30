@@ -5919,6 +5919,36 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'చూపించడానికి వీడియోలేవీ మిగల్లేదు';
+
+  @override
+  String get feedHiddenCamera =>
+      'కెమెరాతో తీశారని నిర్ధారించిన వీడియోలు మాత్రమే కనిపించేలా మీ సెట్టింగ్‌లు ఉన్నాయి. ఈ వీడియోలను కెమెరాతో తీశారో లేదో మేము నిర్ధారించలేకపోయాం.';
+
+  @override
+  String get feedHiddenHost =>
+      'Divine హోస్ట్ చేసిన వీడియోలు మాత్రమే మీకు కనిపిస్తాయి. ఈ వీడియోలను వేరే చోట హోస్ట్ చేశారు.';
+
+  @override
+  String get feedHiddenShape =>
+      'స్క్వేర్ వీడియోలు మాత్రమే మీకు కనిపిస్తాయి. ఈ వీడియోల ఆకారం వేరుగా ఉంది.';
+
+  @override
+  String get feedHiddenLabels =>
+      'కంటెంట్, భద్రతా ఫిల్టర్‌లు ఇక్కడ వీడియోలను దాచాయి.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'బ్లాక్ లేదా మ్యూట్ సెట్టింగ్‌ల వల్ల ఇక్కడ వీడియోలు కనిపించడం లేదు.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'ఈ వీడియోలు ఇక అందుబాటులో లేవు లేదా ఈ పరికరంలో ప్లే కావు. మరో ఫీడ్‌ని ప్రయత్నించండి.';
+
+  @override
+  String get feedReviewSettings => 'సెట్టింగ్‌లను పరిశీలించండి';
+
+  @override
   String get feedForYouEmpty =>
       'మీ కోసం మీ ఫీడ్ ఖాళీగా ఉంది.\nవీడియోలను అన్వేషించండి మరియు దానిని ఆకృతి చేయడానికి సృష్టికర్తలను అనుసరించండి.';
 

@@ -58,6 +58,14 @@ VideoVisibilityPolicy createVideoVisibilityPolicy({
           verifiedOnly: provenanceFilterService.showVerifiedOnly,
           viewerPubkey: viewerPubkey(),
         ),
+    hiddenSourceReason: (video) =>
+        VideoSourceVisibilityPolicy.isHiddenByHostingPreference(
+          video,
+          divineHostedOnly: divineHostFilterService.showDivineHostedOnly,
+          viewerPubkey: viewerPubkey(),
+        )
+        ? FeedHiddenReason.hosting
+        : FeedHiddenReason.camera,
     resolveLabels: (video) {
       final decision = decideLabels(video);
       return (

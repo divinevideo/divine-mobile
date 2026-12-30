@@ -5746,6 +5746,36 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Inga videor kvar att visa';
+
+  @override
+  String get feedHiddenCamera =>
+      'Du ser bara videor som vi har kunnat bekräfta är inspelade med en kamera. För de här videorna gick det inte att bekräfta.';
+
+  @override
+  String get feedHiddenHost =>
+      'Du ser bara videor som Divine är värd för. De här videorna finns på andra servrar.';
+
+  @override
+  String get feedHiddenShape =>
+      'Du ser bara kvadratiska videor. De här har ett annat format.';
+
+  @override
+  String get feedHiddenLabels =>
+      'Innehålls- och säkerhetsfilter har dolt videor här.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Blockeringar eller tystningar har dolt videor här.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'De här videorna är inte längre tillgängliga eller går inte att spela upp på den här enheten. Prova ett annat flöde.';
+
+  @override
+  String get feedReviewSettings => 'Granska inställningar';
+
+  @override
   String get feedForYouEmpty =>
       'Ditt För dig-flöde är tomt.\nUtforska videor och följ kreatörer för att forma det.';
 

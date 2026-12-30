@@ -1785,6 +1785,38 @@ void main() {
         ],
       );
 
+      test('For You clears the reason after a successful retry', () async {
+        var hidden = true;
+        when(
+          () => mockVideosRepository.getRecommendedVideos(
+            userPubkey: any(named: 'userPubkey'),
+            revalidate: any(named: 'revalidate'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer(
+          (_) async => hidden
+              ? const HomeFeedResult(
+                  videos: [],
+                  hasMore: false,
+                  hiddenReasons: {FeedHiddenReason.camera},
+                )
+              : HomeFeedResult(
+                  videos: [createTestVideo('now-visible')],
+                  hasMore: false,
+                ),
+        );
+        final bloc = createBloc();
+        addTearDown(bloc.close);
+        bloc.add(const VideoFeedStarted());
+        await pumpEventQueue();
+        expect(bloc.state.hiddenReasons, {FeedHiddenReason.camera});
+        hidden = false;
+        bloc.add(const VideoFeedRefreshRequested());
+        await pumpEventQueue();
+        expect(bloc.state.videos.single.id, 'now-visible');
+        expect(bloc.state.hiddenReasons, isEmpty);
+      });
+
       test(
         'continues an empty opening For You page when it has a cursor',
         () async {

@@ -26,6 +26,7 @@ import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/video_identity.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/owner_video_actions_sheet.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
 import 'package:openvine/widgets/profile/pending_collaborator_invite_banner_cubit.dart';
@@ -370,6 +371,11 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
         scrollViewKey: _scrollViewKey,
         header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
       );
+    } else if (feedState.hiddenReasons.isNotEmpty && !_isSettled(feedState)) {
+      placeholder = ProfileVideosGridSkeleton(scrollViewKey: _scrollViewKey);
+    } else if (feedState.hiddenReasons.isNotEmpty) {
+      // Keep the series shelf and the owner's pin recovery controls.
+      placeholder = null;
     } else if (!isOwnProfile ||
         feedState.unavailablePinnedCoordinates.isEmpty) {
       placeholder = ProfileTabEmptyState(
@@ -495,6 +501,16 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
                 ),
               ),
               if (isLoadingMore) const ProfileTabLoadingMoreSliver(),
+              if (tileCount == 0 && feedState.hiddenReasons.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: FilteredFeedNotice(
+                    reasons: feedState.hiddenReasons,
+                    compact: true,
+                    onRetry: () => context.read<ProfileFeedCubit>().add(
+                      const ProfileFeedRefreshRequested(),
+                    ),
+                  ),
+                ),
             ],
           ),
     );

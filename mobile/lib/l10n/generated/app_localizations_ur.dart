@@ -5761,6 +5761,36 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'دکھانے کے لیے کوئی ویڈیو باقی نہیں رہی';
+
+  @override
+  String get feedHiddenCamera =>
+      'آپ کو صرف وہ ویڈیوز دکھائی جاتی ہیں جن کی کیمرے سے ریکارڈنگ کی ہم تصدیق کر چکے ہیں۔ ان ویڈیوز کے لیے ہم اس کی تصدیق نہیں کر سکے۔';
+
+  @override
+  String get feedHiddenHost =>
+      'آپ کو صرف Divine پر ہوسٹ کی گئی ویڈیوز دکھائی جاتی ہیں۔ یہ ویڈیوز کہیں اور ہوسٹ کی گئی ہیں۔';
+
+  @override
+  String get feedHiddenShape =>
+      'آپ کو صرف مربع ویڈیوز دکھائی جاتی ہیں۔ ان ویڈیوز کی شکل مختلف ہے۔';
+
+  @override
+  String get feedHiddenLabels =>
+      'مواد اور حفاظت کے فلٹرز نے یہاں ویڈیوز چھپا دی ہیں۔';
+
+  @override
+  String get feedHiddenBlocked =>
+      'بلاک یا میوٹ کی ترتیبات کی وجہ سے یہاں ویڈیوز چھپی ہوئی ہیں۔';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'یہ ویڈیوز اب دستیاب نہیں ہیں یا اس ڈیوائس پر نہیں چل سکتیں۔ کوئی اور فیڈ آزمائیں۔';
+
+  @override
+  String get feedReviewSettings => 'ترتیبات دیکھیں';
+
+  @override
   String get feedForYouEmpty =>
       'آپ کا \'آپ کے لیے\' فیڈ خالی ہے۔\nاسے سنوارنے کے لیے ویڈیوز دریافت کریں اور کریئیٹرز کو فالو کریں۔';
 

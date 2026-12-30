@@ -689,12 +689,23 @@ void main() {
         tester,
       ) async {
         stubHidden(offHostVideo());
+        tester.view.padding = const FakeViewPadding(bottom: 144);
+        addTearDown(tester.view.resetPadding);
 
         await tester.pumpWidget(buildSubject());
         await tester.pump();
 
         expect(find.text(l10n.videoDetailHiddenShowAnyway), findsOneWidget);
-        expect(find.text(l10n.videoDetailHiddenOpenSettings), findsOneWidget);
+        final settings = find.text(l10n.videoDetailHiddenOpenSettings);
+        expect(settings, findsOneWidget);
+        final view = tester.view;
+        expect(
+          tester.getBottomLeft(settings).dy,
+          lessThanOrEqualTo(
+            (view.physicalSize.height - view.padding.bottom) /
+                view.devicePixelRatio,
+          ),
+        );
       });
 
       testWidgets('"show it anyway" plays the video without a refetch', (

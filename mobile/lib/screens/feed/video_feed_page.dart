@@ -733,7 +733,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                       ? const Center(child: BrandedLoadingIndicator())
                       : FeedEmptyWidget(
                           state: state,
-                          onRetry: canContinueEmptyFeed
+                          onRetry: state.hiddenReasons.isNotEmpty
+                              ? () => _refreshFeed(context)
+                              : canContinueEmptyFeed
                               ? () => context.read<VideoFeedBloc>().add(
                                   const VideoFeedLoadMoreRequested(),
                                 )

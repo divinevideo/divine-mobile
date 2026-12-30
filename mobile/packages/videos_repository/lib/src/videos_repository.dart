@@ -109,6 +109,7 @@ class _FollowingFetchResult {
     this.pageCount = 0,
     this.nextBefore,
     this.seenVideosHidden = false,
+    this.hiddenReasons = const {},
   });
 
   final List<VideoEvent> videos;
@@ -116,6 +117,7 @@ class _FollowingFetchResult {
 
   /// Whether the walk left out videos the viewer has already seen.
   final bool seenVideosHidden;
+  final Set<FeedHiddenReason> hiddenReasons;
 
   /// Exclusive revision-time bound the next page starts before, or `null`
   /// when the source is exhausted.
@@ -556,6 +558,12 @@ class VideosRepository {
   /// [VideoVisibilityPolicy.isBlocked] answers.
   bool isBlocked(VideoEvent video) => _visibilityPolicy.isBlocked(video);
 
+  /// Explains a visibility decision without exposing a hidden video's data.
+  FeedHiddenReason hiddenReasonFor(
+    VideoEvent video,
+    VideoVisibilityRule rule,
+  ) => _visibilityPolicy.hiddenReasonFor(video, rule);
+
   /// Whether a block, a mute or the viewer's source settings hide [video], as
   /// [VideoVisibilityPolicy.isBlockedOrSourceHidden] answers.
   bool isBlockedOrSourceHidden(VideoEvent video) =>
@@ -750,6 +758,7 @@ class VideosRepository {
         paginationCursor: paginationCursor,
         hasMore: nextBefore != null,
         followingPageCount: following.pageCount,
+        hiddenReasons: visible.isEmpty ? following.hiddenReasons : const {},
         seenVideosHidden:
             following.seenVideosHidden ||
             visible.length < following.videos.length,
@@ -771,6 +780,7 @@ class VideosRepository {
       paginationCursor: paginationCursor,
       hasMore: nextBefore != null,
       followingPageCount: following.pageCount,
+      hiddenReasons: visible.isEmpty ? following.hiddenReasons : const {},
       seenVideosHidden:
           following.seenVideosHidden || visible.length < merged.videos.length,
     );
@@ -829,6 +839,7 @@ class VideosRepository {
     var pageCount = 0;
     var pagesWithoutVisible = 0;
     var seenVideosHidden = false;
+    final hiddenReasons = <FeedHiddenReason>{};
     int? nextBefore;
 
     // Intentionally walk until we have enough visible videos or the upstream
@@ -855,6 +866,7 @@ class VideosRepository {
       final videos = _transformVideoStats(
         response.videos,
         sortByCreatedAt: false,
+        hiddenReasons: hiddenReasons,
         onContentFiltered: (_) => contentFiltered = true,
       );
       final unseenVideos = hideSeen ? _withoutSeenVideos(videos) : videos;
@@ -901,6 +913,7 @@ class VideosRepository {
       pageCount: pageCount,
       nextBefore: nextBefore,
       seenVideosHidden: seenVideosHidden,
+      hiddenReasons: Set.unmodifiable(hiddenReasons),
     );
   }
 
@@ -920,6 +933,7 @@ class VideosRepository {
     var pageCount = 0;
     var pagesWithoutVisible = 0;
     var seenVideosHidden = false;
+    final hiddenReasons = <FeedHiddenReason>{};
     // Whether a video was hidden for want of a verdict the backend could not
     // be asked for.
     var unanswered = false;
@@ -974,6 +988,7 @@ class VideosRepository {
         visible,
         await _withVerdictsFiltered(
           unseenVideos,
+          hiddenReasons: hiddenReasons,
           onContentFiltered: (_) => contentFiltered = true,
           onUnanswered: (_) => contentFiltered = unanswered = true,
         ),
@@ -1012,6 +1027,7 @@ class VideosRepository {
       pageCount: pageCount,
       nextBefore: nextBefore,
       seenVideosHidden: seenVideosHidden,
+      hiddenReasons: Set.unmodifiable(hiddenReasons),
     );
   }
 
@@ -1084,7 +1100,8 @@ class VideosRepository {
 
   /// The viewer's settings' answer for [video], and whether they would show
   /// it once its proof were verified, for a video they hide by its source.
-  ({VideoEvent? visible, bool shownIfVerified}) _judgedBySettings(
+  ({VideoEvent? visible, VideoVisibilityRule? hiddenBy, bool shownIfVerified})
+  _judgedBySettings(
     VideoEvent video, {
     required bool includeFeedShape,
   }) {
@@ -1094,6 +1111,7 @@ class VideosRepository {
     );
     return (
       visible: visible,
+      hiddenBy: hiddenBy,
       shownIfVerified:
           hiddenBy == VideoVisibilityRule.source &&
           _shownIfVerified(video, includeFeedShape: includeFeedShape),
@@ -1115,6 +1133,7 @@ class VideosRepository {
   Future<List<VideoEvent>> _withVerdictsFiltered(
     List<VideoEvent> videos, {
     bool includeFeedShape = true,
+    Set<FeedHiddenReason>? hiddenReasons,
     bool replaceInteractionCounts = false,
     Duration? statsTimeout,
     void Function(VideoEvent video)? onContentFiltered,
@@ -1130,6 +1149,7 @@ class VideosRepository {
       if (judged.visible != null || judged.shownIfVerified) {
         candidates.add(video);
       } else {
+        hiddenReasons?.add(hiddenReasonFor(video, judged.hiddenBy!));
         onContentFiltered?.call(video);
       }
     }
@@ -1159,6 +1179,7 @@ class VideosRepository {
           judged.shownIfVerified) {
         onUnanswered?.call(video);
       } else {
+        hiddenReasons?.add(hiddenReasonFor(video, judged.hiddenBy!));
         onContentFiltered?.call(video);
       }
     }
@@ -1175,6 +1196,7 @@ class VideosRepository {
   Future<List<VideoEvent>> _withMissingVerdictsFiltered(
     List<VideoEvent> videos, {
     bool includeFeedShape = true,
+    Set<FeedHiddenReason>? hiddenReasons,
     Duration? statsTimeout,
     void Function(VideoEvent video)? onUnanswered,
   }) async {
@@ -1186,7 +1208,11 @@ class VideosRepository {
         includeFeedShape: includeFeedShape,
       );
       shownById[video.id] = judged.visible;
-      if (judged.shownIfVerified) waiting.add(video);
+      if (judged.shownIfVerified) {
+        waiting.add(video);
+      } else if (judged.hiddenBy case final rule?) {
+        hiddenReasons?.add(hiddenReasonFor(video, rule));
+      }
     }
     if (waiting.isNotEmpty) {
       final attached = _attachBulkStatsAnswering(
@@ -1207,10 +1233,14 @@ class VideosRepository {
           onUnanswered?.call(video);
           continue;
         }
-        shownById[video.id] = _shownBySettings(
+        final decision = _visibilityPolicy.decideBySettings(
           video,
           includeFeedShape: includeFeedShape,
         );
+        shownById[video.id] = decision.visible;
+        if (decision.hiddenBy case final rule?) {
+          hiddenReasons?.add(hiddenReasonFor(video, rule));
+        }
       }
     }
     return [
@@ -2140,6 +2170,7 @@ class VideosRepository {
         : null;
 
     // 1. Try Funnelcake API first
+    final hiddenReasons = <FeedHiddenReason>{};
     final collectedApiKeys = <String>{};
     if (!isRelayCursor &&
         _funnelcakeApiClient != null &&
@@ -2150,6 +2181,7 @@ class VideosRepository {
             priorApiCursorState?.revisions ??
             const <String, _RelayRevisionRecord>{};
         final page = await _fetchVisibleRecentVideosFromStatsApi(
+          hiddenReasons: hiddenReasons,
           limit: limit,
           until: until,
           cursor: parsedApiCursor?.serverCursor,
@@ -2692,6 +2724,7 @@ class VideosRepository {
         }
         return _recentVideosResult(
           resultVideos,
+          hiddenReasons: hiddenReasons,
           limit: limit,
           serverHasMore: page.serverHasMore,
           paginationCursor: nextApiCursor,
@@ -2732,6 +2765,7 @@ class VideosRepository {
       fallback: relayCursor?.window,
     );
     final page = await _fetchVisibleRecentVideosFromRelays(
+      hiddenReasons: hiddenReasons,
       limit: limit,
       until: relayUntil,
       excludedApiKeys: fallbackExclusions,
@@ -2901,6 +2935,7 @@ class VideosRepository {
     }
     return _recentVideosResult(
       resultVideos,
+      hiddenReasons: hiddenReasons,
       limit: limit,
       serverHasMore: hasNextPage,
       paginationCursor: nextPaginationCursor,
@@ -2937,7 +2972,9 @@ class VideosRepository {
       throw const FunnelcakeNotConfiguredException();
     }
 
+    final hiddenReasons = <FeedHiddenReason>{};
     final page = await _fetchVisibleRecentVideosFromStatsApi(
+      hiddenReasons: hiddenReasons,
       limit: limit,
       cursor: cursor,
       newCreatorsOnly: true,
@@ -2945,6 +2982,7 @@ class VideosRepository {
     final hydrated = await _hydrateVideosWithBulkStats(page.videos);
     return _recentVideosResult(
       hydrated,
+      hiddenReasons: hiddenReasons,
       limit: limit,
       // Hydration can hide rows of a page that was full.
       serverHasMore: page.serverHasMore ?? page.videos.length >= limit,
@@ -2962,6 +3000,7 @@ class VideosRepository {
   HomeFeedResult _recentVideosResult(
     List<VideoEvent> videos, {
     required int limit,
+    required Set<FeedHiddenReason> hiddenReasons,
     bool? serverHasMore,
     String? paginationCursor,
     bool cacheResult = false,
@@ -2977,6 +3016,9 @@ class VideosRepository {
   }) {
     final result = HomeFeedResult(
       videos: videos,
+      hiddenReasons: videos.isEmpty
+          ? Set.unmodifiable(hiddenReasons)
+          : const {},
       hasMore: serverHasMore ?? videos.length >= limit,
       paginationCursor: paginationCursor,
       removedKeys: refusedApiKeys,
@@ -3039,6 +3081,7 @@ class VideosRepository {
   >
   _fetchVisibleRecentVideosFromStatsApi({
     required int limit,
+    Set<FeedHiddenReason>? hiddenReasons,
     int? until,
     String? cursor,
     bool newCreatorsOnly = false,
@@ -3124,6 +3167,7 @@ class VideosRepository {
       final transformed = _transformVideoStats(
         page.videos,
         sortByCreatedAt: false,
+        hiddenReasons: hiddenReasons,
         onContentFiltered: (_) => contentFiltered = true,
         onParsed: (stats, video) {
           final lowerId = video.id.toLowerCase();
@@ -4257,6 +4301,7 @@ class VideosRepository {
   _fetchVisibleRecentVideosFromRelays({
     required int limit,
     required int clearGeneration,
+    Set<FeedHiddenReason>? hiddenReasons,
     int? until,
     Map<String, _RelayRevisionRecord>? seenRelayRevisions,
     Set<String> excludedApiKeys = const <String>{},
@@ -4469,6 +4514,7 @@ class VideosRepository {
         final permittedById = {
           for (final video in await _withMissingVerdictsFiltered(
             candidates.values.toList(),
+            hiddenReasons: hiddenReasons,
             statsTimeout: refreshTimer == null
                 ? _statsFetchTimeout
                 : _recentRelayRefreshTimeout - refreshTimer.elapsed,
@@ -4701,6 +4747,7 @@ class VideosRepository {
         skipCache: skipArchiveCache,
       );
     }
+    final hiddenReasons = <FeedHiddenReason>{};
     var pageRequest = request;
     final cursors = <String>{if (request.cursor != null) request.cursor!};
     final maxPages = _seenVideoLookup == null
@@ -4725,7 +4772,11 @@ class VideosRepository {
       await _seenVideoLookup?.ensurePage(response.videos.map((v) => v.id));
       checkCurrent(checkAllowed: true);
       final videos = _withoutSeenVideos(
-        _transformVideoStats(response.videos, sortByCreatedAt: false)
+        _transformVideoStats(
+              response.videos,
+              sortByCreatedAt: false,
+              hiddenReasons: hiddenReasons,
+            )
             .where(
               (video) =>
                   video.isOriginalVine &&
@@ -4742,6 +4793,9 @@ class VideosRepository {
         paginationCursor: hasMore ? cursor : null,
         hasMore: hasMore,
         recommendationPageCount: page + 1,
+        hiddenReasons: videos.isEmpty
+            ? Set.unmodifiable(hiddenReasons)
+            : const {},
       );
       if (videos.isNotEmpty || !hasMore || page == maxPages - 1) return result;
       pageRequest = request.withCursor(cursor);
@@ -4873,6 +4927,7 @@ class VideosRepository {
 
     var offset = _decodeClassicsOffsetCursor(cursor) ?? _classicsOffset(limit);
 
+    final hiddenReasons = <FeedHiddenReason>{};
     final collected = <VideoEvent>[];
     final seenVideoKeys = <String>{};
     var exhausted = false;
@@ -4900,7 +4955,11 @@ class VideosRepository {
 
         await _seenVideoLookup?.ensurePage(stats.map((v) => v.id));
         final pageVideos = _filterPopularVideosForVariant(
-          _transformVideoStats(stats, sortByCreatedAt: false),
+          _transformVideoStats(
+            stats,
+            sortByCreatedAt: false,
+            hiddenReasons: hiddenReasons,
+          ),
           PopularVideosVariant.classic,
         );
 
@@ -4941,6 +5000,7 @@ class VideosRepository {
       // filtered window). Return empty but paginatable.
       return HomeFeedResult(
         videos: const [],
+        hiddenReasons: Set.unmodifiable(hiddenReasons),
         paginationCursor: _encodeClassicsOffsetCursor(offset),
         hasMore: true,
       );
@@ -4957,6 +5017,9 @@ class VideosRepository {
     final hasMore = !exhausted && !failed;
     final result = HomeFeedResult(
       videos: hydratedCollected,
+      hiddenReasons: !failed && hydratedCollected.isEmpty
+          ? Set.unmodifiable(hiddenReasons)
+          : const {},
       paginationCursor: hasMore ? _encodeClassicsOffsetCursor(offset) : null,
       hasMore: hasMore,
     );
@@ -5010,6 +5073,7 @@ class VideosRepository {
       if (cached != null) {
         return PopularVideosPage(
           videos: cached.videos,
+          hiddenReasons: cached.hiddenReasons,
           hasMore: cached.hasMore ?? (cached.videos.length >= limit),
           nextCursor:
               cached.paginationCursor ??
@@ -5027,6 +5091,7 @@ class VideosRepository {
     final legacyBeforeCursor = _decodePopularLegacyBeforeCursor(cursor);
     var pageCursor = legacyBeforeCursor == null ? cursor : null;
     var before = legacyBeforeCursor ?? (cursor == null ? until : null);
+    final hiddenReasons = <FeedHiddenReason>{};
     final visible = <VideoEvent>[];
     final seenVideoKeys = <String>{};
     String? nextPageCursor;
@@ -5043,12 +5108,19 @@ class VideosRepository {
       );
       final stats = response.videos;
       if (stats.isEmpty) {
-        final page = PopularVideosPage(videos: visible, hasMore: false);
+        final page = PopularVideosPage(
+          videos: visible,
+          hiddenReasons: visible.isEmpty
+              ? Set.unmodifiable(hiddenReasons)
+              : const {},
+          hasMore: false,
+        );
         if (!skipCache && until == null && cursor == null) {
           _inMemoryFeedCache?.set(
             cacheKey,
             HomeFeedResult(
               videos: page.videos,
+              hiddenReasons: page.hiddenReasons,
               paginationCursor: page.nextCursor,
               hasMore: page.hasMore,
             ),
@@ -5059,7 +5131,11 @@ class VideosRepository {
 
       final pageVideos = _filterPopularVideosForVariant(
         await _hydrateVideosWithBulkStats(
-          _transformVideoStats(stats, sortByCreatedAt: false),
+          _transformVideoStats(
+            stats,
+            sortByCreatedAt: false,
+            hiddenReasons: hiddenReasons,
+          ),
           replaceInteractionCounts: true,
         ),
         variant,
@@ -5093,6 +5169,9 @@ class VideosRepository {
       if (sourceExhausted) {
         final page = PopularVideosPage(
           videos: visible.take(limit).toList(),
+          hiddenReasons: visible.isEmpty
+              ? Set.unmodifiable(hiddenReasons)
+              : const {},
           hasMore: false,
         );
         if (!skipCache && until == null && cursor == null) {
@@ -5100,6 +5179,7 @@ class VideosRepository {
             cacheKey,
             HomeFeedResult(
               videos: page.videos,
+              hiddenReasons: page.hiddenReasons,
               paginationCursor: page.nextCursor,
               hasMore: page.hasMore,
             ),
@@ -5252,6 +5332,7 @@ class VideosRepository {
     required int limit,
     required int? until,
     required bool skipCache,
+    Set<FeedHiddenReason>? hiddenReasons,
     int fetchMultiplier = 4,
   }) async {
     if (!skipCache && until == null) {
@@ -5295,7 +5376,11 @@ class VideosRepository {
 
         // Preserve API order.
         return page(
-          _transformVideoStats(videoStats, sortByCreatedAt: false),
+          _transformVideoStats(
+            videoStats,
+            sortByCreatedAt: false,
+            hiddenReasons: hiddenReasons,
+          ),
           // The event's created_at, which Funnelcake's `before` compares, not
           // the publish date: a classic Vine's is years older.
           videoStats.map(
@@ -6147,6 +6232,7 @@ class VideosRepository {
     bool includeReplyOnly = false,
     void Function(VideoStats stats, VideoEvent video)? onParsed,
     void Function(VideoStats stats, VideoEvent video)? onUnplayable,
+    Set<FeedHiddenReason>? hiddenReasons,
     void Function(VideoEvent video)? onContentFiltered,
     void Function(VideoStats stats, VideoEvent video)? onRejected,
   }) {
@@ -6164,6 +6250,13 @@ class VideosRepository {
       if (visible != null) {
         videos.add(visible);
         continue;
+      }
+      if (hiddenBy != VideoVisibilityRule.threadOnlyReply) {
+        hiddenReasons?.add(
+          hiddenBy == null
+              ? FeedHiddenReason.unavailable
+              : hiddenReasonFor(video, hiddenBy),
+        );
       }
       if (hiddenBy == VideoVisibilityRule.missingMedia) {
         // List reads can still repair missing media without treating a policy
@@ -6361,17 +6454,23 @@ class VideosRepository {
     bool includeFeedShape = true,
     bool includeReplyOnly = false,
     bool includeUnavailable = false,
+    void Function(FeedHiddenReason)? onHidden,
   }) {
     final now = _now();
-    VideoEvent? visibleCopy(VideoEvent video) => _visibilityPolicy
-        .decide(
-          video,
-          includeReplyOnly: includeReplyOnly,
-          includeUnavailable: includeUnavailable,
-          includeFeedShape: includeFeedShape,
-          now: now,
-        )
-        .visible;
+    VideoEvent? visibleCopy(VideoEvent video) {
+      final decision = _visibilityPolicy.decide(
+        video,
+        includeReplyOnly: includeReplyOnly,
+        includeUnavailable: includeUnavailable,
+        includeFeedShape: includeFeedShape,
+        now: now,
+      );
+      if (decision.hiddenBy case final rule?) {
+        onHidden?.call(hiddenReasonFor(video, rule));
+      }
+      return decision.visible;
+    }
+
     VideoEvent? judgedWithReplacement(VideoEvent video) {
       final visible = visibleCopy(video);
       final newer = _newerRevisionOf?.call(video);
@@ -6391,10 +6490,14 @@ class VideosRepository {
           : visible;
     }
 
-    final visible = [
-      for (final video in videos)
-        if (!isVideoKnownDeleted(video)) ?judgedWithReplacement(video),
-    ];
+    final visible = <VideoEvent>[];
+    for (final video in videos) {
+      if (isVideoKnownDeleted(video)) {
+        onHidden?.call(FeedHiddenReason.unavailable);
+      } else if (judgedWithReplacement(video) case final shown?) {
+        visible.add(shown);
+      }
+    }
     _onVisibleVideos?.call(visible);
     return visible;
   }
@@ -8755,6 +8858,7 @@ class VideosRepository {
     if (result.videos.isEmpty) {
       return _popularVideosInsteadOfRecommendations(
         reason: 'no recommendations survived filtering',
+        priorReasons: result.hiddenReasons,
         limit: limit,
         until: effectiveUntil,
         skipCache: skipCache || isFallbackContinuation,
@@ -8873,6 +8977,7 @@ class VideosRepository {
     required int? until,
     required bool skipCache,
     required bool revalidate,
+    Set<FeedHiddenReason> priorReasons = const {},
     bool recommendationsExhausted = false,
     String? seedVideoId,
   }) async {
@@ -8881,6 +8986,7 @@ class VideosRepository {
       name: 'VideosRepository',
       category: LogCategory.video,
     );
+    final hiddenReasons = {...priorReasons};
     final collected = <VideoEvent>[];
     final seenVideoKeys = <String>{};
     var pageUntil = until;
@@ -8890,6 +8996,7 @@ class VideosRepository {
     while (true) {
       pageCount++;
       final page = await _legacyPopularPage(
+        hiddenReasons: hiddenReasons,
         limit: limit,
         until: pageUntil,
         // This legacy, no-variant popular call has no heavier refresh
@@ -8941,6 +9048,9 @@ class VideosRepository {
 
     return HomeFeedResult(
       videos: collected,
+      hiddenReasons: collected.isEmpty
+          ? Set.unmodifiable(hiddenReasons)
+          : const {},
       paginationCursor: nextUntil == null
           ? null
           : _encodeRecommendedFallbackCursor(
@@ -8994,6 +9104,7 @@ class VideosRepository {
     // the forYou feed never shows the same video twice.
     final videos = <VideoEvent>[];
     final seenVideoKeys = <String>{};
+    final hiddenReasons = <FeedHiddenReason>{};
     var currentResponse = response;
     var nextCursor = currentResponse.nextCursor;
     var hasMore = currentResponse.hasMore;
@@ -9025,7 +9136,10 @@ class VideosRepository {
       final keptEarlierVideos = videos.length == previousCount;
       _appendUniqueVideos(
         videos,
-        _transformVideoStats(currentResponse.videos),
+        _transformVideoStats(
+          currentResponse.videos,
+          hiddenReasons: hiddenReasons,
+        ),
         seenVideoKeys: seenVideoKeys,
       );
 
@@ -9102,8 +9216,10 @@ class VideosRepository {
 
     // A batch read before a later one was filtered when it arrived. Someone
     // blocked or a video deleted while the walk waited is left out now.
+    final shown = _withoutSeenVideos(_withoutHiddenVideos(videos));
     return HomeFeedResult(
-      videos: _withoutSeenVideos(_withoutHiddenVideos(videos)),
+      videos: shown,
+      hiddenReasons: shown.isEmpty ? Set.unmodifiable(hiddenReasons) : const {},
       paginationCursor: nextCursor,
       hasMore: hasMore,
       recommendationPageCount: pageCount,

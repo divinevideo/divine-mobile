@@ -6,6 +6,27 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+/// Reasons a feed can safely explain without retaining any hidden posts.
+enum FeedHiddenReason {
+  /// No accepted camera proof.
+  camera,
+
+  /// Media served outside Divine.
+  hosting,
+
+  /// Content labels or safety rules.
+  content,
+
+  /// The viewer limits the feed to square videos.
+  shape,
+
+  /// A block or mute applies.
+  blocked,
+
+  /// Media cannot be played.
+  unavailable,
+}
+
 /// The rules of [VideoVisibilityPolicy], in the order it checks them.
 enum VideoVisibilityRule {
   /// The author, or an account that reposted the video, is blocked or muted.
@@ -82,6 +103,7 @@ class VideoVisibilityPolicy {
     BlockedVideoFilter? isReposterBlocked,
     bool Function(String videoId)? isUnavailable,
     VideoContentFilter? isSourceHidden,
+    FeedHiddenReason Function(VideoEvent)? hiddenSourceReason,
     VideoLabelResolver? resolveLabels,
     VideoContentFilter? isShapeHidden,
     bool Function(Event repost)? isRepostHiddenByLabels,
@@ -89,6 +111,7 @@ class VideoVisibilityPolicy {
        _isReposterBlocked = isReposterBlocked,
        _isUnavailable = isUnavailable,
        _isSourceHidden = isSourceHidden,
+       _hiddenSourceReason = hiddenSourceReason,
        _resolveLabels = resolveLabels,
        _isShapeHidden = isShapeHidden,
        _isRepostHiddenByLabels = isRepostHiddenByLabels;
@@ -105,9 +128,29 @@ class VideoVisibilityPolicy {
   final BlockedVideoFilter? _isReposterBlocked;
   final bool Function(String videoId)? _isUnavailable;
   final VideoContentFilter? _isSourceHidden;
+  final FeedHiddenReason Function(VideoEvent)? _hiddenSourceReason;
+
   final VideoLabelResolver? _resolveLabels;
   final VideoContentFilter? _isShapeHidden;
   final bool Function(Event repost)? _isRepostHiddenByLabels;
+
+  /// Explains a decision already made for [video]. The app owns the two
+  /// independent source preferences, so only it can name the matching one.
+  FeedHiddenReason hiddenReasonFor(
+    VideoEvent video,
+    VideoVisibilityRule rule,
+  ) => switch (rule) {
+    VideoVisibilityRule.source =>
+      _hiddenSourceReason?.call(video) ?? FeedHiddenReason.content,
+    VideoVisibilityRule.contentLabel => FeedHiddenReason.content,
+    VideoVisibilityRule.feedShape => FeedHiddenReason.shape,
+    VideoVisibilityRule.blocked => FeedHiddenReason.blocked,
+    VideoVisibilityRule.threadOnlyReply ||
+    VideoVisibilityRule.missingMedia ||
+    VideoVisibilityRule.insecureMedia ||
+    VideoVisibilityRule.expired ||
+    VideoVisibilityRule.unavailable => FeedHiddenReason.unavailable,
+  };
 
   /// Whether videos by [pubkey] are hidden, for a caller that can skip an
   /// event before parsing it.

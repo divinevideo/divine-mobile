@@ -5672,6 +5672,36 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Tidak ada lagi video untuk ditampilkan';
+
+  @override
+  String get feedHiddenCamera =>
+      'Kamu hanya melihat video yang sudah kami pastikan direkam dengan kamera. Untuk video ini, kami belum bisa memastikannya.';
+
+  @override
+  String get feedHiddenHost =>
+      'Kamu hanya melihat video yang di-host Divine. Video ini di-host di tempat lain.';
+
+  @override
+  String get feedHiddenShape =>
+      'Kamu hanya melihat video persegi. Video ini bentuknya berbeda.';
+
+  @override
+  String get feedHiddenLabels =>
+      'Filter konten dan keamanan menyembunyikan video di feed ini.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Pengaturan blokir atau bisukan menyembunyikan video di sini.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Video ini sudah tidak tersedia atau tidak bisa diputar di perangkat ini. Coba feed lain.';
+
+  @override
+  String get feedReviewSettings => 'Periksa pengaturan';
+
+  @override
   String get feedForYouEmpty =>
       'Feed Untuk Anda kamu kosong.\nJelajahi video dan ikuti kreator untuk membentuknya.';
 

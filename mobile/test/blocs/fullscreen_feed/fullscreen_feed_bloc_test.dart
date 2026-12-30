@@ -15,6 +15,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
+import 'package:videos_repository/videos_repository.dart' show FeedHiddenReason;
 
 class MockFileInfo extends Mock implements FileInfo {}
 
@@ -258,6 +259,7 @@ void main() {
           [
             '${video.id}|${video.stableId}|${video.videoUrl ?? ''}|${video.thumbnailUrl ?? ''}|${video.originalLoops ?? ''}|${video.liveLoops ?? ''}|${video.loopCountSnapshot?.count ?? ''}|${video.rawTags['views'] ?? ''}|${video.nostrLikeCount ?? ''}|${video.nostrCommentCount ?? ''}|${video.nostrRepostCount ?? ''}|${video.isVerifiedArchive}',
           ],
+          <FeedHiddenReason>{},
           2,
           true,
           false,
@@ -595,7 +597,8 @@ void main() {
         final kept = createTestVideo('kept');
         final reports = <(List<VideoEvent>, List<VideoEvent>)>[];
         final bloc = createBloc(
-          hideFilter: (video) => video == hidden,
+          hideFilter: (video) =>
+              video == hidden ? FeedHiddenReason.blocked : null,
           onVideosFiltered: (source, playable) =>
               reports.add((source, playable)),
         );
@@ -844,6 +847,54 @@ void main() {
         },
       );
 
+      test('explains a fully filtered first batch and rechecks it after '
+          'settings change without restoring removed videos', () async {
+        var onlyVerified = true;
+        final bloc = createBloc(
+          hideFilter: (video) => onlyVerified ? FeedHiddenReason.camera : null,
+        );
+        addTearDown(bloc.close);
+        bloc.add(const FullscreenFeedStarted());
+        await pumpEventQueue();
+        videosController.add([createTestVideo('a'), createTestVideo('b')]);
+        await pumpEventQueue();
+
+        expect(bloc.state.status, FullscreenFeedStatus.empty);
+        expect(bloc.state.hiddenReasons, {FeedHiddenReason.camera});
+        expect(bloc.state.videos, isEmpty);
+
+        bloc.add(const FullscreenFeedVideoRemoved('b'));
+        await pumpEventQueue();
+        onlyVerified = false;
+        bloc.add(const FullscreenFeedFiltersChanged());
+        await pumpEventQueue();
+
+        expect(bloc.state.status, FullscreenFeedStatus.ready);
+        expect(bloc.state.hiddenReasons, isEmpty);
+        expect(bloc.state.videos.single.id, 'a');
+      });
+
+      test(
+        'a later empty source clears the filter explanation and retry',
+        () async {
+          final bloc = createBloc(hideFilter: (_) => FeedHiddenReason.blocked);
+          addTearDown(bloc.close);
+          bloc.add(const FullscreenFeedStarted());
+          await pumpEventQueue();
+          videosController.add([createTestVideo('blocked')]);
+          await pumpEventQueue();
+          expect(bloc.state.hiddenReasons, {FeedHiddenReason.blocked});
+
+          videosController.add(const []);
+          await pumpEventQueue();
+          bloc.add(const FullscreenFeedFiltersChanged());
+          await pumpEventQueue();
+
+          expect(bloc.state.status, FullscreenFeedStatus.empty);
+          expect(bloc.state.hiddenReasons, isEmpty);
+        },
+      );
+
       // The unavailable/block filters run at the same boundary, so a source
       // that keeps pushing videos which all get filtered out drains the feed
       // just as effectively as one that pushes an empty list.
@@ -862,6 +913,7 @@ void main() {
         verify: (bloc) {
           expect(bloc.state.status, FullscreenFeedStatus.empty);
           expect(bloc.state.videos, isEmpty);
+          expect(bloc.state.hiddenReasons, {FeedHiddenReason.unavailable});
         },
       );
 
@@ -1108,9 +1160,12 @@ void main() {
       final authorB = 'b' * 64;
       final authorC = 'c' * 64;
 
+      VideoHideFilter blockAuthor(String pubkey) =>
+          (video) => video.pubkey == pubkey ? FeedHiddenReason.blocked : null;
+
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'filters blocked authors from incoming stream lists at the boundary',
-        build: () => createBloc(hideFilter: (video) => video.pubkey == authorB),
+        build: () => createBloc(hideFilter: blockAuthor(authorB)),
         act: (bloc) async {
           bloc.add(const FullscreenFeedStarted());
           await pumpEventQueue();
@@ -1135,8 +1190,10 @@ void main() {
         build: () => createBloc(
           hideFilter: (video) =>
               video.pubkey == authorB ||
-              video.reposterPubkey == authorB ||
-              (video.reposterPubkeys?.contains(authorB) ?? false),
+                  video.reposterPubkey == authorB ||
+                  (video.reposterPubkeys?.contains(authorB) ?? false)
+              ? FeedHiddenReason.blocked
+              : null,
         ),
         act: (bloc) async {
           bloc.add(const FullscreenFeedStarted());
@@ -1165,7 +1222,7 @@ void main() {
       // lists (finding N1), so a blocked author must not slip back in.
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'keeps blocked authors out across a source re-push',
-        build: () => createBloc(hideFilter: (video) => video.pubkey == authorB),
+        build: () => createBloc(hideFilter: blockAuthor(authorB)),
         act: (bloc) async {
           bloc.add(const FullscreenFeedStarted());
           await pumpEventQueue();
@@ -1201,7 +1258,7 @@ void main() {
 
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'preserves the playing video when an earlier author is blocked',
-        build: () => createBloc(hideFilter: (video) => video.pubkey == authorB),
+        build: () => createBloc(hideFilter: blockAuthor(authorB)),
         seed: () => FullscreenFeedState(
           status: FullscreenFeedStatus.ready,
           videos: [
@@ -1230,7 +1287,7 @@ void main() {
       // 'e', not 'd' — so this test fails loudly if the shift logic regresses.
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'shifts the cursor left by the count of blocked videos before it',
-        build: () => createBloc(hideFilter: (video) => video.pubkey == authorA),
+        build: () => createBloc(hideFilter: blockAuthor(authorA)),
         seed: () => FullscreenFeedState(
           status: FullscreenFeedStatus.ready,
           videos: [
@@ -1257,7 +1314,7 @@ void main() {
 
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'lands on the next survivor when the current video is blocked',
-        build: () => createBloc(hideFilter: (video) => video.pubkey == authorB),
+        build: () => createBloc(hideFilter: blockAuthor(authorB)),
         seed: () => FullscreenFeedState(
           status: FullscreenFeedStatus.ready,
           videos: [
@@ -1284,7 +1341,7 @@ void main() {
       // surface at index 0.
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'lands on the next survivor when the index-0 video is blocked',
-        build: () => createBloc(hideFilter: (video) => video.pubkey == authorA),
+        build: () => createBloc(hideFilter: blockAuthor(authorA)),
         seed: () => FullscreenFeedState(
           status: FullscreenFeedStatus.ready,
           videos: [
@@ -1307,7 +1364,7 @@ void main() {
 
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'transitions to emptyAfterRemoval when every author is blocked',
-        build: () => createBloc(hideFilter: (video) => video.pubkey == authorA),
+        build: () => createBloc(hideFilter: blockAuthor(authorA)),
         seed: () => FullscreenFeedState(
           status: FullscreenFeedStatus.ready,
           videos: [
@@ -1329,7 +1386,7 @@ void main() {
 
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'emits nothing when no author is blocked',
-        build: () => createBloc(hideFilter: (video) => video.pubkey == authorB),
+        build: () => createBloc(hideFilter: blockAuthor(authorB)),
         seed: () => FullscreenFeedState(
           status: FullscreenFeedStatus.ready,
           videos: [

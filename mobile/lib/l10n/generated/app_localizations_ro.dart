@@ -5905,6 +5905,36 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Nu mai sunt videoclipuri de afișat';
+
+  @override
+  String get feedHiddenCamera =>
+      'Vezi doar videoclipuri pentru care am confirmat că au fost filmate cu o cameră. Pentru acestea nu am putut confirma asta.';
+
+  @override
+  String get feedHiddenHost =>
+      'Vezi doar videoclipuri găzduite de Divine. Acestea sunt găzduite în altă parte.';
+
+  @override
+  String get feedHiddenShape =>
+      'Vezi doar videoclipuri pătrate. Acestea au alt format.';
+
+  @override
+  String get feedHiddenLabels =>
+      'Filtrele de conținut și siguranță au ascuns videoclipuri aici.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Setările de blocare sau de trecere pe silențios au ascuns videoclipuri aici.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Aceste videoclipuri nu mai sunt disponibile sau nu pot fi redate pe acest dispozitiv. Încearcă alt feed.';
+
+  @override
+  String get feedReviewSettings => 'Verifică setările';
+
+  @override
   String get feedForYouEmpty =>
       'Feedul tău Pentru tine este gol.\nExplorează videoclipuri și urmărește creatori pentru a-l modela.';
 

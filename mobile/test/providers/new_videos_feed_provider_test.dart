@@ -291,6 +291,7 @@ void main() {
               videos: [],
               hasMore: true,
               paginationCursor: 'p:next-visible',
+              hiddenReasons: {FeedHiddenReason.camera},
             ),
           );
           when(
@@ -306,6 +307,7 @@ void main() {
             newVideosFeedProvider(PublicationFeed.latest).future,
           );
           expect(first.videos, isEmpty);
+          expect(first.hiddenReasons, {FeedHiddenReason.camera});
           expect(first.hasMoreContent, isTrue);
 
           await container
@@ -360,7 +362,12 @@ void main() {
 
       test('re-filters existing videos when appReady is false', () async {
         var hideSecondVideo = false;
-        when(() => videosRepository.applyContentPreferences(any())).thenAnswer((
+        when(
+          () => videosRepository.applyContentPreferences(
+            any(),
+            onHidden: any(named: 'onHidden'),
+          ),
+        ).thenAnswer((
           invocation,
         ) {
           final videos = List<VideoEvent>.from(

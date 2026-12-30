@@ -71,6 +71,7 @@ import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_feed_item/actions/actions.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
@@ -3405,6 +3406,38 @@ void main() {
         expect(find.byType(InfiniteVideoFeed), findsNothing);
       });
 
+      testWidgets('shows the confirmed filter for a hidden feed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.empty,
+              hiddenReasons: const {FeedHiddenReason.camera},
+            ),
+          ),
+        );
+
+        final notice = tester.widget<FilteredFeedNotice>(
+          find.byType(FilteredFeedNotice),
+        );
+        expect(notice.reasons, {FeedHiddenReason.camera});
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en')).feedHiddenCamera,
+          ),
+          findsOneWidget,
+        );
+        final retry = find.text(
+          lookupAppLocalizations(const Locale('en')).feedRetry,
+        );
+        await tester.ensureVisible(retry);
+        await tester.tap(retry);
+        verify(() => mockBloc.add(const FullscreenFeedFiltersChanged()))
+            .called(1);
+        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+      });
+
       // #6949. Unliking the only video in the Liked feed re-emits an empty
       // list, which used to land on the loading branch above and strand the
       // route on a spinner with no video, no action buttons and no way out
@@ -3413,11 +3446,13 @@ void main() {
         'renders the drained empty-state, not the spinner, when status is '
         'empty',
         (tester) async {
+          var wentBack = false;
           await tester.pumpWidget(
             buildSubject(
               state: FullscreenFeedState(
                 status: FullscreenFeedStatus.empty,
               ),
+              onBack: () => wentBack = true,
               contextTitle: 'Liked',
             ),
           );
@@ -3426,6 +3461,11 @@ void main() {
             const Locale('en'),
           ).fullscreenFeedEmptyMessage;
           expect(find.text(emptyText), findsOneWidget);
+          expect(find.byType(FilteredFeedNotice), findsNothing);
+          await tester.tap(
+            find.text(lookupAppLocalizations(const Locale('en')).commonBack),
+          );
+          expect(wentBack, isTrue);
           expect(find.byType(BrandedLoadingIndicator), findsNothing);
           expect(find.byType(FeedVideos), findsNothing);
           expect(find.byType(InfiniteVideoFeed), findsNothing);

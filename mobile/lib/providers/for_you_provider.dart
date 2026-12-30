@@ -2,8 +2,6 @@
 // ABOUTME: Uses Funnelcake REST API for Gorse-based recommendations (staging only)
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:models/models.dart';
-import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_refresh_helpers.dart';
@@ -69,7 +67,14 @@ class ForYouFeed extends _$ForYouFeed {
             name: 'ForYouFeedProvider',
             category: LogCategory.video,
           );
-          return existing.copyWith(videos: _filterVideos(existing.videos));
+          final window = filterFeedWindow(
+            ref.read(videosRepositoryProvider),
+            existing.videos,
+          );
+          return existing.copyWith(
+            videos: window.videos,
+            hiddenReasons: window.reasons,
+          );
         }
       }
       Log.info(
@@ -229,9 +234,14 @@ class ForYouFeed extends _$ForYouFeed {
         return;
       }
 
+      final window = filterFeedWindow(
+        ref.read(videosRepositoryProvider),
+        result.videos,
+        previous: result.hiddenReasons,
+      );
       final newVideos = ForYouCreatorPreferences.applyToPage(
         dedupeByFeedKey(
-          _filterVideos(result.videos),
+          window.videos,
           alreadySeen: currentState.videos.map((video) => video.feedDedupKey),
         ),
         ref.read(sharedPreferencesProvider),
@@ -251,6 +261,9 @@ class ForYouFeed extends _$ForYouFeed {
       state = AsyncData(
         VideoFeedState(
           videos: mergedVideos,
+          hiddenReasons: mergedVideos.isEmpty
+              ? {...currentState.hiddenReasons, ...window.reasons}
+              : const {},
           hasMoreContent: result.hasMore == true && _nextCursor != null,
           lastUpdated: DateTime.now(),
         ),
@@ -301,9 +314,15 @@ class ForYouFeed extends _$ForYouFeed {
 
   VideoFeedState _stateFromResult(HomeFeedResult result, String viewer) {
     _nextCursor = result.paginationCursor;
+    final window = filterFeedWindow(
+      ref.read(videosRepositoryProvider),
+      result.videos,
+      previous: result.hiddenReasons,
+    );
     return VideoFeedState(
+      hiddenReasons: window.reasons,
       videos: ForYouCreatorPreferences.applyToPage(
-        dedupeByFeedKey(_filterVideos(result.videos)),
+        dedupeByFeedKey(window.videos),
         ref.read(sharedPreferencesProvider),
         viewer,
       ),
@@ -311,12 +330,6 @@ class ForYouFeed extends _$ForYouFeed {
       lastUpdated: DateTime.now(),
     );
   }
-
-  List<VideoEvent> _filterVideos(List<VideoEvent> videos) => ref
-      .read(videosRepositoryProvider)
-      .applyContentPreferences(
-        videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
-      );
 }
 
 /// Provider to check if For You tab should be visible

@@ -5908,6 +5908,35 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Nie ma już filmów do wyświetlenia';
+
+  @override
+  String get feedHiddenCamera =>
+      'Twój filtr pokazuje filmy tylko wtedy, gdy możemy potwierdzić, że nagrano je kamerą. W tym przypadku się to nie udało.';
+
+  @override
+  String get feedHiddenHost =>
+      'Widzisz tylko filmy hostowane na Divine. Te filmy są hostowane gdzie indziej.';
+
+  @override
+  String get feedHiddenShape =>
+      'Widzisz tylko kwadratowe filmy. Te mają inny format.';
+
+  @override
+  String get feedHiddenLabels =>
+      'Filtry treści i bezpieczeństwa ukryły tu filmy.';
+
+  @override
+  String get feedHiddenBlocked => 'Blokady lub wyciszenia ukryły tu filmy.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Te filmy nie są już dostępne lub nie można ich odtworzyć na tym urządzeniu. Wypróbuj inny kanał.';
+
+  @override
+  String get feedReviewSettings => 'Sprawdź ustawienia';
+
+  @override
   String get feedForYouEmpty =>
       'Twój kanał Dla Ciebie jest pusty.\nOdkrywaj filmy i obserwuj twórców, aby go ukształtować.';
 

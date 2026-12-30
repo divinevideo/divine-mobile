@@ -5690,6 +5690,36 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Gösterilecek video kalmadı';
+
+  @override
+  String get feedHiddenCamera =>
+      'Yalnızca kamerayla çekildiğini doğruladığımız videoları görüyorsun. Bu videolar için bunu doğrulayamadık.';
+
+  @override
+  String get feedHiddenHost =>
+      'Yalnızca Divine\'de barındırılan videoları görüyorsun. Bu videolar başka bir yerde barındırılıyor.';
+
+  @override
+  String get feedHiddenShape =>
+      'Yalnızca kare videoları görüyorsun. Bu videoların biçimi farklı.';
+
+  @override
+  String get feedHiddenLabels =>
+      'İçerik ve güvenlik filtreleri burada videoları gizledi.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Engelleme veya sessize alma ayarları burada videoları gizledi.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Bu videolar artık mevcut değil veya bu cihazda oynatılamıyor. Başka bir akış dene.';
+
+  @override
+  String get feedReviewSettings => 'Ayarları gözden geçir';
+
+  @override
   String get feedForYouEmpty =>
       'Sana Özel akışın boş.\nVideolar keşfet ve içerik üreticileri takip ederek akışını şekillendir.';
 

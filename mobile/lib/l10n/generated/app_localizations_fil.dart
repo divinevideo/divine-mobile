@@ -5783,6 +5783,36 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get feedFilteredTitle => 'Wala nang video na maipapakita';
+
+  @override
+  String get feedHiddenCamera =>
+      'Mga video lang na nakumpirmang kuha sa camera ang ipinapakita sa ’yo. Hindi namin makumpirma kung kuha sa camera ang mga ito.';
+
+  @override
+  String get feedHiddenHost =>
+      'Mga video lang na naka-host sa Divine ang ipinapakita sa ’yo. Sa iba naka-host ang mga ito.';
+
+  @override
+  String get feedHiddenShape =>
+      'Mga square na video lang ang ipinapakita sa ’yo. Iba ang hugis ng mga ito.';
+
+  @override
+  String get feedHiddenLabels =>
+      'May mga video rito na itinago ng mga filter sa content at kaligtasan.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'May mga video rito na itinago dahil sa pag-block o pag-mute.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Wala na ang mga video na ito o hindi sila ma-play sa device na ito. Subukan ang ibang feed.';
+
+  @override
+  String get feedReviewSettings => 'Tingnan ang settings';
+
+  @override
   String get feedForYouEmpty =>
       'Walang laman ang For You feed mo.\nMag-explore ng video at mag-follow ng creators para mahubog ito.';
 

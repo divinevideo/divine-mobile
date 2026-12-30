@@ -54,7 +54,7 @@ final class ClassicVinesFeedProvider
   ClassicVinesFeed create() => ClassicVinesFeed();
 }
 
-String _$classicVinesFeedHash() => r'705f5310f2c288d426310c762e859d2bd404a71b';
+String _$classicVinesFeedHash() => r'a28c625189fdf77178d03eace1d4bfe1bb7af847';
 
 /// ClassicVines grid provider, ranked by the repository's recommendation path.
 ///

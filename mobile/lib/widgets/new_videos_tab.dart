@@ -22,6 +22,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Tab widget displaying videos sorted by publication time.
@@ -165,6 +166,14 @@ class _NewVideosTabState extends ConsumerState<NewVideosTab> {
         itemCount: videos.length,
         hasMore: feedState.hasMoreContent,
       );
+      if (videos.isEmpty &&
+          feedState.error == null &&
+          feedState.hiddenReasons.isNotEmpty) {
+        return FilteredFeedNotice(
+          reasons: feedState.hiddenReasons,
+          onRetry: _refreshNewVideos,
+        );
+      }
       return _NewVideosContent(
         feed: widget.feed,
         videos: videos,

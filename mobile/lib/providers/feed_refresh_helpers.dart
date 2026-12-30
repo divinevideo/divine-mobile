@@ -3,7 +3,35 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart';
+import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/state/video_feed_state.dart';
+import 'package:videos_repository/videos_repository.dart';
+
+/// Recheck a cached window against the current device and viewer. Only
+/// carry reasons when there is no video to display.
+({List<VideoEvent> videos, Set<FeedHiddenReason> reasons}) filterFeedWindow(
+  VideosRepository repository,
+  List<VideoEvent> videos, {
+  Set<FeedHiddenReason> previous = const {},
+}) {
+  final supported = videos
+      .where((v) => v.isSupportedOnCurrentPlatform)
+      .toList();
+  final reasons = {
+    ...previous,
+    if (supported.length != videos.length) FeedHiddenReason.unavailable,
+  };
+  final shown = repository.applyContentPreferences(
+    supported,
+    onHidden: reasons.add,
+  );
+  return (
+    videos: shown,
+    reasons: shown.isEmpty
+        ? Set<FeedHiddenReason>.unmodifiable(reasons)
+        : const <FeedHiddenReason>{},
+  );
+}
 
 /// Implements the stale-while-revalidate pattern for feed refresh.
 ///
