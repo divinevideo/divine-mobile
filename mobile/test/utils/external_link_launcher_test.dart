@@ -556,7 +556,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('SheetSix'), findsOneWidget);
 
+        final sheet = tester.element(find.text('SheetSix'));
         await tester.tap(find.text('SheetSix'));
+        await tester.pump(const Duration(milliseconds: 20));
+        // A second callback during the exit must not pop the route below.
+        if (!sheet.mounted) fail('Expected the sheet to still be exiting');
+        expect(
+          await pushDivineInAppRoute(
+            sheet,
+            RoutePaths.exploreFeaturedCampaign('ft_a1b2c3d4'),
+          ),
+          isFalse,
+        );
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);

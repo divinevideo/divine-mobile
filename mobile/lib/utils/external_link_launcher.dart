@@ -171,8 +171,8 @@ Future<bool> pushDivineInAppRoute(
   if (router == null) return false;
 
   if (_isExploreShellRoute(appRoute)) {
-    if (ModalRoute.of(context) is PopupRoute) {
-      Navigator.of(context).pop();
+    if (ModalRoute.of(context) is PopupRoute && !context.popModalIfMounted()) {
+      return false;
     }
     router.go(appRoute);
     return true;
