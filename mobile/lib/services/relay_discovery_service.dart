@@ -400,6 +400,13 @@ class RelayDiscoveryService {
 
       final messageType = json[0] as String;
 
+      if ((messageType == 'EVENT' ||
+              messageType == 'EOSE' ||
+              messageType == 'CLOSED') &&
+          (json.length < 2 || json[1] != subscriptionId)) {
+        return;
+      }
+
       if (messageType == 'EVENT' && json.length >= 3) {
         final eventJson = json[2] as Map<String, dynamic>;
         final event = _authenticRelayList(eventJson, indexerUrl, pubkeyHex);
@@ -410,8 +417,17 @@ class RelayDiscoveryService {
       } else if (messageType == 'EOSE') {
         // All stored events received - parse and complete
         if (!completer.isCompleted) {
+          final hints = json.length > 2 ? json[2] : null;
           final event = newestEvent;
-          if (event == null) {
+          if (hints is List &&
+              (hints.contains('auth') || hints.contains('more'))) {
+            // NIP-67 permits the indexer to withhold the current list.
+            completer.completeError(
+              IndexerQueryException(
+                '$indexerUrl returned an incomplete answer',
+              ),
+            );
+          } else if (event == null) {
             completer.complete(<DiscoveredRelay>[]);
           } else {
             // Newest wins. Frames arrive in whatever order the indexer feels

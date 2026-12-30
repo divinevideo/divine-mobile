@@ -565,6 +565,35 @@ void _authenticityTests() {
       expect(relays, isEmpty);
     });
 
+    for (final hint in ['auth', 'more']) {
+      test('does not infer absence from an EOSE with $hint', () async {
+        await expectLater(
+          queryIndexerSending(
+            (id) => [
+              [
+                'EOSE',
+                id,
+                [hint],
+              ],
+            ],
+          ),
+          throwsA(isA<IndexerQueryException>()),
+        );
+      });
+    }
+
+    test('ignores an EOSE for another subscription', () async {
+      await expectLater(
+        queryIndexerSending(
+          (id) => [
+            ['EOSE', 'unrelated'],
+            ['CLOSED', id, 'rate-limited: slow down'],
+          ],
+        ),
+        throwsA(isA<IndexerQueryException>()),
+      );
+    });
+
     test('throws when the indexer refuses the request', () async {
       await expectLater(
         queryIndexerSending(
