@@ -842,6 +842,7 @@ class UploadRepository {
 
       // A stop while reading the server settings found no transfer to cancel.
       if (_userStoppedUploadIds.contains(upload.id)) {
+        await thumbnailFuture;
         return const BlossomUploadResult(
           success: false,
           failureReason: BlossomUploadFailureReason.cancelled,
@@ -1315,20 +1316,20 @@ class UploadRepository {
       _userStoppedUploadIds.add(uploadId);
     }
 
-    try {
-      await _blossomService.cancelBackgroundUpload(uploadId);
-    } finally {
-      // The service cancels the in-process token before calling the OS.
-      // Even if that call fails, keep the stop and release any waiting retry.
-      await _store.update(
+    // Publish the stop before the transfer can settle while the OS is still
+    // responding. A native error must not prevent the failed state being saved.
+    final stopping = Future.wait<void>([
+      _store.update(
         upload.copyWith(
           status: UploadStatus.failed,
           errorMessage: 'Upload cancelled by user',
         ),
-      );
-      _retryPolicy.wakeBackoff(uploadId);
-      _reporter.cancelAndRemoveSubscription(uploadId);
-    }
+      ),
+      Future<void>.sync(() => _blossomService.cancelBackgroundUpload(uploadId)),
+    ]);
+    _retryPolicy.wakeBackoff(uploadId);
+    _reporter.cancelAndRemoveSubscription(uploadId);
+    await stopping;
 
     Log.warning(
       'Upload cancelled and available for retry: $uploadId',

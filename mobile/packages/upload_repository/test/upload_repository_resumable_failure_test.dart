@@ -357,20 +357,40 @@ void main() {
       await repository.initialize();
       final attempts = recordAttempts();
       final lookup = Completer<bool>();
+      final thumbnail = Completer<BlossomUploadResult>();
+      when(
+        () => blossom.uploadImageBytes(
+          bytes: any(named: 'bytes'),
+          nostrPubkey: any(named: 'nostrPubkey'),
+          filename: any(named: 'filename'),
+          allowResumable: any(named: 'allowResumable'),
+        ),
+      ).thenAnswer((_) => thumbnail.future);
       when(() => blossom.isBlossomEnabled()).thenAnswer((_) => lookup.future);
+      final nativeCancel = Completer<void>();
       when(
         () => blossom.cancelBackgroundUpload(any()),
-      ).thenAnswer((_) async {});
+      ).thenAnswer((_) => nativeCancel.future);
 
+      var finished = false;
       final stopped = expectLater(
         repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
         throwsA(isA<Exception>()),
-      );
+      ).then((_) => finished = true);
       await pumpEventQueue();
       verify(() => blossom.isBlossomEnabled()).called(1);
-      await repository.cancelUpload(repository.pendingUploads.single.id);
+      final cancel = repository.cancelUpload(
+        repository.pendingUploads.single.id,
+      );
       lookup.complete(false);
+      await pumpEventQueue();
+      expect(finished, isFalse);
+      thumbnail.complete(
+        const BlossomUploadResult(success: true, url: _thumbnailUrl),
+      );
       await stopped;
+      nativeCancel.complete();
+      await cancel;
 
       expect(attempts, isEmpty);
     });
