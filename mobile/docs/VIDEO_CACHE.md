@@ -62,9 +62,9 @@ prefetcher:
   the middle of downloading the next video when that video's player opens, the
   player waits for the file: up to 350 ms if less than 384 KB had arrived when
   the wait began, otherwise up to 1 s, or up to 3 s when the viewer stays about
-  that long on each video. After a fast swipe it does not wait. If the file is
-  not there in time, or the viewer swipes onto the video first, the player
-  streams it and the download is cancelled.
+  that long on each video or has swiped at most once. After a fast swipe it does
+  not wait. If the file is not there in time, or the viewer swipes onto the
+  video first, the player streams it and the download is cancelled.
 - Swiping onto a video that is neither cached nor showing a frame cancels the
   running prefetch.
 - After two swipes less than 450 ms apart, no player opens an off-screen video
@@ -182,8 +182,9 @@ That is the place to read the field hit rate, over all outcomes or for `played`
 alone. An activation that ended before its player opened a source counts as
 `miss`.
 
-What the prefetcher downloaded and how much of it was in vain is a trace of its
-own, `feed_disk_prefetch`; see
+What the prefetcher downloaded, and how much of it the viewer swiped past before
+the first frame or had not reached yet, is a trace of its own,
+`feed_disk_prefetch`; see
 [User experience performance monitoring](UX_PERFORMANCE_MONITORING.md).
 
 On a device, a debug build also prints each sample to the console: unless
@@ -220,8 +221,10 @@ them. Over the 190 scroll activations the player cache did not grow at all,
 while before the fix the same device had accumulated 315 MB in it against
 17 MB in the media cache.
 
-So on Wi-Fi the prefetcher never falls behind a scroll, and the miss path is
-confined to feed entry. What the player cache still buys is exactly that
+So in this run on Wi-Fi the prefetcher never fell behind the scroll, and the
+miss path was confined to feed entry. The run predates the loading order above
+and had no swipes less than 450 ms apart, which now hold new prefetch runs back.
+What the player cache still buys is exactly the feed
 entry — the first video plays as a progressive stream and a second play of it
 comes from disk — and whatever the miss rate is on a slow cellular link, which
 this run did not measure. It also saves a second download on that path: the

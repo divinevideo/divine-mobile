@@ -159,9 +159,9 @@ await controller.prepareForReuse();
 await controller.setSource(VideoClip(uri: nextUrl));
 ```
 
-- State updates that still arrive from the old video are dropped, and a
-  pending `firstFrameRendered` completes with `false`. A `setSource` made
-  before the reset has finished waits for it.
+- State updates that still arrive from the old video are dropped, on Linux only
+  once the reset has finished, and a pending `firstFrameRendered` completes with
+  `false`. A `setSource` made before the reset has finished waits for it.
 - On Android, iOS and macOS volume, playback speed and looping stay as they
   were. Overlay tracks and frame effects are not removed, so remove them
   first.
@@ -236,9 +236,11 @@ length, is fetched range by range instead, and so is every clip from
 AVFoundation asks for bytes more than 128 KB past what has arrived, such as the
 index at the end of an MP4, the loader does not wait for the download to get
 there. It fetches them with a separate Range request, at most 32 KB at first
-and the rest if AVFoundation still wants it. A player with the `feed` profile
-downloads only what AVFoundation asks for until it starts to play, then the
-rest of the file. The loader sends the headers itself, so a
+and the rest if AVFoundation still wants it. If the server does not honour the
+range, or the request fails with a network or 5xx error, the loader waits for
+the download after all. A player with the `feed` profile downloads only what
+AVFoundation asks for until it starts to play, then the rest of the file. The
+loader sends the headers itself, so a
 viewer-authenticated clip is written there too. The file is deleted when the
 player moves to other clips, stops or is disposed; one left behind by an app
 that was killed is deleted when the plugin registers in the next run. And an
