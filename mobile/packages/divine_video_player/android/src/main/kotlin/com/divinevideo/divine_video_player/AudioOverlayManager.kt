@@ -1,9 +1,11 @@
 package com.divinevideo.divine_video_player
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
@@ -70,6 +72,21 @@ internal class AudioOverlayManager(
     var startLeadMs: Long = DEFAULT_START_LEAD_MS
         private set
 
+    /** Whether [startLeadMs] is a wireless output's. */
+    private var hasWirelessLead = false
+
+    /**
+     * How far into a sound to start it where the picture already is, so it is
+     * heard on the picture.
+     *
+     * Nothing through a speaker or a cable: nobody hears it come that late,
+     * and it would lose its beginning. Over Bluetooth a song under the whole
+     * video was heard 0.3 s behind, taken for drift, and stuttered from one
+     * correction to the next.
+     */
+    private val skippedLeadMs: Long
+        get() = if (startLeadMs > MAX_UNNOTICED_LEAD_MS) startLeadMs else 0L
+
     private var restRunnable: Runnable? = null
 
     private val audioManager =
@@ -98,6 +115,7 @@ internal class AudioOverlayManager(
         currentPlaybackSpeed: Float,
     ) {
         releaseAll()
+        expectStartLead()
 
         for (map in tracksRaw) {
             val uri = map["uri"] as? String ?: continue
@@ -152,12 +170,38 @@ internal class AudioOverlayManager(
     }
 
     /**
+     * Assumes the [startLeadMs] of the output the sound goes to now, unless
+     * the one there is was learned on such an output.
+     */
+    private fun expectStartLead() {
+        val isWireless = playsWirelessly()
+        if (isWireless == hasWirelessLead) return
+        hasWirelessLead = isWireless
+        startLeadMs = if (isWireless) WIRELESS_START_LEAD_MS else DEFAULT_START_LEAD_MS
+    }
+
+    private fun playsWirelessly(): Boolean {
+        val manager = audioManager ?: return false
+        val devices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            manager.getAudioDevicesForAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build(),
+            )
+        } else {
+            // Sound goes to a wireless device whenever there is one.
+            manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+        }
+        return devices.any { it.type in WIRELESS_DEVICE_TYPES }
+    }
+
+    /**
      * Fills the players standing ready again after the sound moved to another
      * device, as when headphones connect: Android drops what their paused
      * outputs held, and they would start without their beginning.
      */
     fun refillReady() {
+        expectStartLead()
         for (entry in overlays) {
+            entry.expectSeekLead(skippedLeadMs)
             // Measured on the output it had before.
             entry.startedFromMs = null
             if (entry.isActive) continue
@@ -197,6 +241,7 @@ internal class AudioOverlayManager(
             sound = sound,
             outputClock = outputClock,
         )
+        entry.expectSeekLead(skippedLeadMs)
         entry.readyAtMs = window.trackStartMs
         // media3 generates the session off the main thread, so it can
         // arrive after the first volume was applied.
@@ -313,7 +358,10 @@ internal class AudioOverlayManager(
             abs(entry.videoMsOf(expectedAudioMs - actualMs)) <= DRIFT_THRESHOLD_MS
         // Not in place where the video plays on from a pause, or looped by a
         // seek, which no start could be timed to.
-        val ready = if (inPlace) null else track.entries.find { isReady(it, expectedAudioMs) }
+        val ready = if (inPlace) null else {
+            val startAudioMs = startAudioMsAt(entry, clock)
+            track.entries.find { isReady(it, startAudioMs) }
+        }
         if (ready != null) {
             if (ready !== entry) {
                 halt(entry)
@@ -348,15 +396,26 @@ internal class AudioOverlayManager(
             name = "DivineVideoPlayer.Audio",
         )
         applyFadeGain(entry, expectedAudioMs)
-        entry.startedFromMs = null
+        // From here on its new output tells where it is heard, once it runs.
+        entry.outputClock?.heardFrames = null
+        entry.startedFromMs = targetMs
+        entry.settledFromMs = nowMs() + SETTLED_AFTER_MS
         entry.player.seekTo(targetMs)
     }
 
+    /** Where in its file [entry] has to be started now to be heard on the picture. */
+    private fun startAudioMsAt(entry: AudioOverlayEntry, clock: AudioOverlayClock): Long {
+        val heardAtMs = clock.positionMs + clock.videoMsIn(skippedLeadMs)
+        // One that is over by then is heard late rather than not at all.
+        val videoMs = if (entry.window.covers(heardAtMs)) heardAtMs else clock.positionMs
+        return entry.audioPositionAt(videoMs)
+    }
+
     /**
-     * Where in its file [entry] is heard now, by its output, or null for one
-     * seeked since it started. Its player's own position was measured up to
-     * 250 ms behind that on an emulator, seconds after the start, and the
-     * track was seeked off the picture for it.
+     * Where in its file [entry] is heard now, by its output, or null while
+     * that cannot tell. Its player's own position was measured up to 250 ms
+     * behind that on an emulator, seconds after the start, and the track was
+     * seeked off the picture for it.
      */
     private fun heardPositionMs(entry: AudioOverlayEntry, clock: AudioOverlayClock): Long? {
         val startedFromMs = entry.startedFromMs ?: return null
@@ -375,11 +434,18 @@ internal class AudioOverlayManager(
         // have to reach the cue, which is not another one.
         if (sounding.steadyFromMs != null) return
         val cue = sounding.window.nextCue(clock.positionMs, clock.lapMs) ?: return
+        val canBeTimed = !cue.inNextLap || clock.loopsGaplessly
+        // One that cannot is started once the picture is there.
+        val readyAtMs = if (canBeTimed) {
+            cue.audioMs
+        } else {
+            startAudioMsAt(sounding, clock.copy(positionMs = sounding.videoStartMs))
+        }
         val standby = track.standby
         val entry = when {
             // Stays the one for this cue, also once the other is free again:
             // the two would sound at once.
-            standby != null && standby.readyAtMs == cue.audioMs -> standby
+            standby != null && standby.readyAtMs == readyAtMs -> standby
             !sounding.isActive -> sounding
             // Its own player is free again in time for a later cue.
             !sounding.window.needsSecondPlayer(cue, clock.lapMs) -> return
@@ -387,10 +453,9 @@ internal class AudioOverlayManager(
             standby?.isActive == true -> return
             else -> standby ?: secondPlayer(sounding, clock).also { track.standby = it }
         }
-        makeReady(entry, cue.audioMs)
+        makeReady(entry, readyAtMs)
 
         val delayMs = clock.realMsUntil(cue.videoMs) - startLeadMs
-        val canBeTimed = !cue.inNextLap || clock.loopsGaplessly
         if (!canBeTimed || delayMs > LOOKAHEAD_MS ||
             entry.player.playbackState != Player.STATE_READY
         ) {
@@ -408,7 +473,7 @@ internal class AudioOverlayManager(
                 track.handOver()
             }
             startReady(entry)
-            entry.steadyFromMs = nowMs() + STEADY_AFTER_MS
+            entry.steadyFromMs = nowMs() + startLeadMs + STEADY_AFTER_MS
             // A short sound is over before the next sync looks at it.
             stopWhenOver(
                 entry,
@@ -504,7 +569,7 @@ internal class AudioOverlayManager(
             for (track in tracks) {
                 val entry = track.sounding
                 val audioMs = if (entry.window.covers(clock.positionMs)) {
-                    entry.audioPositionAt(clock.positionMs)
+                    startAudioMsAt(entry, clock)
                 } else {
                     entry.window.nextCue(clock.positionMs, clock.lapMs)?.audioMs
                 }
@@ -624,7 +689,7 @@ internal class AudioOverlayManager(
         /** How far from where it stands ready a track may start without a seek. */
         private const val READY_TOLERANCE_MS = 60L
 
-        /** How long after its cue a track is left alone before it is judged. */
+        /** How long after it is heard a track is left alone before it is judged. */
         private const val STEADY_AFTER_MS = 300L
 
         /**
@@ -638,6 +703,19 @@ internal class AudioOverlayManager(
 
         /** What a start costs until the first one has been measured. */
         private const val DEFAULT_START_LEAD_MS = 60L
+
+        /** The same over Bluetooth: 220–330 ms, measured on a Galaxy S26. */
+        private const val WIRELESS_START_LEAD_MS = 300L
+
+        /** What a sound may come late by before it is started further in. */
+        private const val MAX_UNNOTICED_LEAD_MS = 150L
+
+        private val WIRELESS_DEVICE_TYPES = setOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_HEARING_AID,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER,
+        )
 
         /** Longer than any audio output takes to start. */
         private const val MAX_START_LEAD_MS = 500L
@@ -728,7 +806,7 @@ internal class AudioOverlayEntry(
     /** Where in the file its idle player stands ready to start, if anywhere. */
     var readyAtMs: Long? = null
 
-    /** Where in its file it was last started, unless it was seeked since. */
+    /** Where in its file it was last started or seeked to, while that holds. */
     var startedFromMs: Long? = null
 
     /** When it was last started from where it stood ready. */
@@ -737,7 +815,7 @@ internal class AudioOverlayEntry(
     /** Until when it is left alone after starting on its cue. */
     var steadyFromMs: Long? = null
 
-    /** Until when its position is not judged after such a start. */
+    /** Until when its position is not judged after a start or a seek. */
     var settledFromMs: Long? = null
 
     /** Starts it on its cue, once that is near. */
@@ -789,6 +867,11 @@ internal class AudioOverlayEntry(
     fun startTargetFor(expectedMs: Long): Long {
         forgetSeek()
         return expectedMs + seekLeadMs
+    }
+
+    /** Assumes a seek costs at least [leadMs], what starting the output does. */
+    fun expectSeekLead(leadMs: Long) {
+        seekLeadMs = maxOf(seekLeadMs, Math.round(leadMs * speed))
     }
 
     /** Drops the last seek, which says nothing about a track started since. */

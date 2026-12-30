@@ -2,6 +2,7 @@ package com.divinevideo.divine_video_player
 
 import android.content.Context
 import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
 import androidx.media3.common.Player
@@ -39,7 +40,11 @@ class AudioOverlayManagerTest {
     }
 
     private val deviceCallbacks = mutableListOf<AudioDeviceCallback>()
+    private var deviceType = AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
     private val audioManager = mockk<AudioManager>(relaxed = true) {
+        every { getDevices(AudioManager.GET_DEVICES_OUTPUTS) } answers {
+            arrayOf(mockk { every { type } returns deviceType })
+        }
         every { registerAudioDeviceCallback(any(), any()) } answers {
             deviceCallbacks.add(firstArg())
             // The devices there already are.
@@ -196,6 +201,64 @@ class AudioOverlayManagerTest {
     }
 
     @Test
+    fun `plays a song under the whole video on the picture over Bluetooth`() {
+        deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        outputDelayMs = 310
+        setTrack(videoStartMs = 0)
+        rest(atMs = 0)
+        val seeksBefore = players[0].seeks
+
+        play(untilMs = 13_000)
+
+        assertEquals(
+            listOf(
+                Heard(atMs = 310, fromMs = 300),
+                // By what this output takes longer than assumed, until learned.
+                Heard(atMs = 6_010, fromMs = 0),
+                Heard(atMs = 12_000, fromMs = 0),
+            ),
+            heard(),
+        )
+        // Only the one that makes it ready for the lap after the next.
+        assertEquals(seeksBefore + 1, players[0].seeks)
+    }
+
+    @Test
+    fun `starts a sound on time in the first lap over Bluetooth`() {
+        outputDelayMs = 300
+        setTrack(videoStartMs = 1_130)
+        rest(atMs = 0)
+        deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        deviceCallbacks.single().onAudioDevicesAdded(emptyArray())
+
+        play(untilMs = 3_000)
+
+        assertEquals(listOf(Heard(atMs = 1_130, fromMs = 0)), heard())
+    }
+
+    /**
+     * The first start wakes the headphones, and a player seeked while playing
+     * reports a position behind what is heard of it.
+     */
+    @Test
+    fun `corrects a sound once that headphones waking up played late`() {
+        deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        outputDelayMs = 700
+        setTrack(videoStartMs = 0)
+        players[0].reportsBehindMs = 300
+        rest(atMs = 0)
+
+        play(untilMs = 900)
+        outputDelayMs = 310
+        play(fromMs = 900, untilMs = 5_000)
+
+        val (late, corrected) = heard()
+        assertEquals(2, heard().size)
+        assertEquals(Heard(atMs = 700, fromMs = 300), late)
+        assertEquals(10L, corrected.atMs - corrected.fromMs)
+    }
+
+    @Test
     fun `stops watching the devices once its tracks are gone`() {
         setTrack(videoStartMs = 1_130)
         setTrack(videoStartMs = 2_000)
@@ -269,7 +332,7 @@ class AudioOverlayManagerTest {
         nowMs = untilMs
     }
 
-    private inner class SimulatedPlayer(clock: OverlayOutputClock) {
+    private inner class SimulatedPlayer(private val clock: OverlayOutputClock) {
         var state = Player.STATE_READY
         var fileMs = 60_000L
 
@@ -311,18 +374,6 @@ class AudioOverlayManagerTest {
             }
         }
 
-        init {
-            clock.heardFrames = {
-                soundsFromMs?.takeIf { it <= nowMs }?.let {
-                    OverlayOutputClock.HeardFrames(
-                        frames = nowMs - it,
-                        atNanos = nowMs * NANOS_PER_MS,
-                        sampleRate = 1_000,
-                    )
-                }
-            }
-        }
-
         fun positionMs(): Long =
             restingAtMs + (soundsFromMs?.let { (nowMs - it).coerceAtLeast(0) } ?: 0)
 
@@ -334,6 +385,15 @@ class AudioOverlayManagerTest {
             soundsFromMs = nowMs + outputDelayMs
             val fromMs = if (isFilled) restingAtMs else restingAtMs + FILLED_MS
             starts.add(Heard(atMs = nowMs + outputDelayMs, fromMs = fromMs))
+            clock.heardFrames = {
+                soundsFromMs?.takeIf { it <= nowMs }?.let {
+                    OverlayOutputClock.HeardFrames(
+                        frames = nowMs - it,
+                        atNanos = nowMs * NANOS_PER_MS,
+                        sampleRate = 1_000,
+                    )
+                }
+            }
         }
     }
 
