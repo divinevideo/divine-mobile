@@ -8,6 +8,7 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/models/auth_service_callbacks.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -20,7 +21,7 @@ typedef UserRelaysDiscoveredCallback = void Function(
 );
 
 /// Callback invoked when AuthService wants to publish a bootstrap kind:10002
-/// relay list on behalf of the user (because indexer discovery returned empty).
+/// relay list on behalf of the user (because no indexer has one for them).
 ///
 /// The event is already signed. The implementer publishes it through the
 /// active [NostrClient] to [targetRelays], unless a complete read finds a
@@ -95,6 +96,14 @@ class RelayDiscoveryOrchestrator {
   /// Null in production, where [RelayBase] falls back to the platform socket.
   final WebSocketChannelFactory? _profileCheckChannelFactory;
 
+  /// The latest relay list lookup, dropped when it fails so that the next
+  /// [userRelayUrls] starts a new one.
+  ({String npub, Future<RelayDiscoveryResult> result})? _lookup;
+
+  /// The signed-in account if this sign-in created it. It had no list then, so
+  /// [userRelayUrls] answers for it without a lookup until the next sign-in.
+  String? newAccountPubkey;
+
   /// Discover user relays via NIP-65 using direct WebSocket to indexers.
   ///
   /// Always runs discovery (with 24h cache to avoid redundant indexer queries).
@@ -111,9 +120,13 @@ class RelayDiscoveryOrchestrator {
   /// relay. The fallback set is NOT reported via [onUserRelays] — the facade's
   /// getter continues to report only the user's own published relays so
   /// embedded Nostr apps querying via the bridge see accurate data. See #2931.
+  ///
+  /// A starter list is published only when the lookup showed that the user has
+  /// none: after a failed lookup it could replace a list nobody could see
+  /// (#3181).
   Future<void> discoverUserRelays(String npub, String? targetPubkey) async {
     try {
-      final result = await _relayDiscoveryService.discoverRelays(npub);
+      final result = await _startLookup(npub);
       if (!_isSessionCurrent(targetPubkey)) {
         Log.info(
           'Ignoring relay discovery result for stale session',
@@ -150,13 +163,13 @@ class RelayDiscoveryOrchestrator {
         _onUserRelays([]);
 
         Log.warning(
-          '⚠️ No relay list found for user on any indexer — '
+          '⚠️ ${result.errorMessage ?? 'The user has no relay list'} — '
           'connecting to safe DM-friendly fallback relay set',
           name: 'RelayDiscoveryOrchestrator',
           category: LogCategory.auth,
         );
         connectToFallbackRelays(targetPubkey ?? npub);
-        await publishBootstrapRelayList();
+        if (result.isEmpty) await publishBootstrapRelayList();
       }
     } catch (e) {
       if (!_isSessionCurrent(targetPubkey)) {
@@ -176,8 +189,51 @@ class RelayDiscoveryOrchestrator {
         category: LogCategory.auth,
       );
       connectToFallbackRelays(targetPubkey ?? npub);
-      await publishBootstrapRelayList();
     }
+  }
+
+  Future<RelayDiscoveryResult> _startLookup(String npub) {
+    late final Future<RelayDiscoveryResult> result;
+    result = _lookUp(npub).then((answer) {
+      if (answer.isFailure && identical(_lookup?.result, result)) {
+        _lookup = null;
+      }
+      return answer;
+    });
+    _lookup = (npub: npub, result: result);
+    return result;
+  }
+
+  Future<RelayDiscoveryResult> _lookUp(String npub) async {
+    try {
+      return await _relayDiscoveryService.discoverRelays(npub);
+    } catch (e) {
+      return RelayDiscoveryResult.failure('Discovery failed: $e');
+    }
+  }
+
+  /// The relays in the published list of the account [pubkey], or null when
+  /// the list could not be looked up or another account is signed in.
+  ///
+  /// Empty means that the account has no list. Waits for the lookup that
+  /// [discoverUserRelays] is running, and runs it again after a failure.
+  Future<List<String>?> userRelayUrls(String pubkey) async {
+    if (!_isSessionCurrent(pubkey)) return null;
+    if (newAccountPubkey == pubkey) return const [];
+    final npub = Nip19.encodePubKey(pubkey);
+    if (_lookup?.npub != npub) {
+      runDetached(
+        discoverUserRelays(npub, pubkey),
+        'look up the relay list',
+        logName: 'RelayDiscoveryOrchestrator',
+        category: LogCategory.auth,
+      );
+    }
+    final result = await _lookup?.result;
+    if (result == null || result.isFailure || !_isSessionCurrent(pubkey)) {
+      return null;
+    }
+    return [for (final relay in result.relays) relay.url];
   }
 
   /// Publish a bootstrap kind:10002 relay list for the signed-in user when

@@ -301,7 +301,10 @@ extension _AccountSessionSetup on AuthService {
           prefs.get(kLastUsedNpubKey) == keyContainer.npub;
 
       ensureCurrent();
-      if (newlyRegistered || identical(freshlyGenerated?.keys, keyContainer)) {
+      final isNewAccount =
+          newlyRegistered || identical(freshlyGenerated?.keys, keyContainer);
+      _discoveryOrchestrator.newAccountPubkey = isNewAccount ? pubkeyHex : null;
+      if (isNewAccount) {
         await coordinator.runGuardedStorage(
           activation,
           () => ClassicsWarmup.enroll(prefs, pubkeyHex),

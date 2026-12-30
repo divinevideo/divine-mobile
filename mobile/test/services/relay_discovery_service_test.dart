@@ -115,7 +115,7 @@ void main() {
         },
       );
 
-      test('returns failure when all indexers return empty', () async {
+      test('returns empty when every indexer has no relay list', () async {
         final service = _TestableRelayDiscoveryService(
           indexerRelays: ['wss://a', 'wss://b', 'wss://c'],
           queryHandler: (_) async => <DiscoveredRelay>[],
@@ -123,8 +123,9 @@ void main() {
 
         final result = await service.discoverRelays(_testNpub);
 
-        expect(result.success, isFalse);
-        expect(result.errorMessage, equals('No relay list found'));
+        expect(result.isEmpty, isTrue);
+        expect(result.isFailure, isFalse);
+        expect(result.hasRelays, isFalse);
       });
 
       test('returns failure when all indexers throw', () async {
@@ -135,9 +136,27 @@ void main() {
 
         final result = await service.discoverRelays(_testNpub);
 
-        expect(result.success, isFalse);
-        expect(result.errorMessage, equals('No relay list found'));
+        expect(result.isFailure, isTrue);
+        expect(result.isEmpty, isFalse);
+        expect(result.hasRelays, isFalse);
       });
+
+      test(
+        'returns empty when one indexer has no list and others throw',
+        () async {
+          final service = _TestableRelayDiscoveryService(
+            indexerRelays: ['wss://bad1', 'wss://answers', 'wss://bad2'],
+            queryHandler: (url) async => url == 'wss://answers'
+                ? <DiscoveredRelay>[]
+                : throw Exception('connection refused'),
+          );
+
+          final result = await service.discoverRelays(_testNpub);
+
+          expect(result.isEmpty, isTrue);
+          expect(result.isFailure, isFalse);
+        },
+      );
 
       test(
         'returns result when one indexer succeeds and others throw',
@@ -246,6 +265,80 @@ void main() {
 
   _authenticityTests();
   _cacheAdmissionTests();
+
+  group('discoverRelays with an expired saved list (#12788)', () {
+    const savedRelay = 'wss://saved.example';
+
+    void saveExpiredList() => SharedPreferences.setMockInitialValues({
+      RelayDiscoveryService.cacheStorageKey(_testNpub): jsonEncode({
+        'timestamp': DateTime.now()
+            .subtract(const Duration(days: 30))
+            .millisecondsSinceEpoch,
+        'relays': [
+          {'url': savedRelay, 'read': true, 'write': true},
+        ],
+      }),
+    });
+
+    test('uses it when no indexer answers', () async {
+      saveExpiredList();
+      final service = _TestableRelayDiscoveryService(
+        indexerRelays: ['wss://a', 'wss://b'],
+        queryHandler: (_) async => throw Exception('connection refused'),
+      );
+
+      final result = await service.discoverRelays(_testNpub);
+
+      expect(result.success, isTrue);
+      expect(result.relays.map((r) => r.url), [savedRelay]);
+    });
+
+    test('uses it when the indexers that answer have no list', () async {
+      saveExpiredList();
+      final service = _TestableRelayDiscoveryService(
+        indexerRelays: ['wss://a', 'wss://b'],
+        queryHandler: (url) async => url == 'wss://a'
+            ? <DiscoveredRelay>[]
+            : throw Exception('connection refused'),
+      );
+
+      final result = await service.discoverRelays(_testNpub);
+
+      expect(result.relays.map((r) => r.url), [savedRelay]);
+    });
+
+    test('prefers the list an indexer returns', () async {
+      saveExpiredList();
+      final service = _TestableRelayDiscoveryService(
+        indexerRelays: ['wss://a'],
+        queryHandler: (_) async => [
+          const DiscoveredRelay(url: 'wss://current.example'),
+        ],
+      );
+
+      final result = await service.discoverRelays(_testNpub);
+
+      expect(result.relays.map((r) => r.url), ['wss://current.example']);
+    });
+
+    test('asks the indexers again next time', () async {
+      saveExpiredList();
+      var isOnline = false;
+      final service = _TestableRelayDiscoveryService(
+        indexerRelays: ['wss://a'],
+        queryHandler: (_) async => isOnline
+            ? [const DiscoveredRelay(url: 'wss://current.example')]
+            : throw Exception('connection refused'),
+      );
+
+      final offline = await service.discoverRelays(_testNpub);
+      isOnline = true;
+      final online = await service.discoverRelays(_testNpub);
+
+      expect(offline.relays.map((r) => r.url), [savedRelay]);
+      expect(online.relays.map((r) => r.url), ['wss://current.example']);
+    });
+  });
 
   group('parseRelayListFromJson (#3362 insecure URL filtering)', () {
     late RelayDiscoveryService service;
@@ -447,6 +540,71 @@ void main() {
 /// indexers queried are third-party public relays — so "it answered our REQ"
 /// is not evidence the answer is the list we asked for.
 void _authenticityTests() {
+  group('queryIndexerDirect outcome (#3181)', () {
+    const requestedKey =
+        '1111111111111111111111111111111111111111111111111111111111111111';
+    final requestedPubkey = getPublicKey(requestedKey);
+
+    Future<List<DiscoveredRelay>> queryIndexerSending(
+      List<List<dynamic>> Function(String subscriptionId) frames,
+    ) async {
+      final indexer = await _HostileIndexer.startSending(frames);
+      addTearDown(indexer.stop);
+      return RelayDiscoveryService(
+        indexerRelays: [indexer.url],
+      ).queryIndexerDirect(indexer.url, requestedPubkey);
+    }
+
+    test('returns an empty list when the indexer has no relay list', () async {
+      final relays = await queryIndexerSending(
+        (id) => [
+          ['EOSE', id],
+        ],
+      );
+
+      expect(relays, isEmpty);
+    });
+
+    test('throws when the indexer refuses the request', () async {
+      await expectLater(
+        queryIndexerSending(
+          (id) => [
+            ['CLOSED', id, 'rate-limited: slow down'],
+          ],
+        ),
+        throwsA(isA<IndexerQueryException>()),
+      );
+    });
+
+    test('throws when the indexer does not answer in time', () async {
+      final indexer = await _HostileIndexer.startSending((_) => const []);
+      addTearDown(indexer.stop);
+      final service = RelayDiscoveryService(
+        indexerRelays: [indexer.url],
+        answerTimeout: const Duration(milliseconds: 50),
+      );
+
+      await expectLater(
+        service.queryIndexerDirect(indexer.url, requestedPubkey),
+        throwsA(isA<IndexerQueryException>()),
+      );
+      expect(indexer.subscriptionIds, hasLength(1));
+    });
+
+    test('throws when the connection fails', () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final url = 'ws://127.0.0.1:${server.port}';
+      await server.close();
+
+      await expectLater(
+        RelayDiscoveryService(
+          indexerRelays: [url],
+        ).queryIndexerDirect(url, requestedPubkey),
+        throwsA(isA<IndexerQueryException>()),
+      );
+    });
+  });
+
   group('queryIndexerDirect authenticity (#6585)', () {
     const victimKey =
         '1111111111111111111111111111111111111111111111111111111111111111';
@@ -583,17 +741,27 @@ void _authenticityTests() {
 
 /// An "indexer" that answers any REQ with whatever it was constructed with.
 class _HostileIndexer {
-  _HostileIndexer(this._server, this._reply);
+  _HostileIndexer(this._server, this._frames);
 
   final HttpServer _server;
-  final Map<String, dynamic> _reply;
+  final List<List<dynamic>> Function(String subscriptionId) _frames;
   final List<String> subscriptionIds = [];
 
   String get url => 'ws://127.0.0.1:${_server.port}';
 
-  static Future<_HostileIndexer> start(Map<String, dynamic> reply) async {
+  static Future<_HostileIndexer> start(Map<String, dynamic> reply) =>
+      startSending(
+        (subscriptionId) => [
+          ['EVENT', subscriptionId, reply],
+          ['EOSE', subscriptionId],
+        ],
+      );
+
+  static Future<_HostileIndexer> startSending(
+    List<List<dynamic>> Function(String subscriptionId) frames,
+  ) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final indexer = _HostileIndexer(server, reply);
+    final indexer = _HostileIndexer(server, frames);
     server.listen((req) async {
       final socket = await WebSocketTransformer.upgrade(req);
       socket.listen((raw) {
@@ -601,9 +769,7 @@ class _HostileIndexer {
         if (frame.isEmpty || frame[0] != 'REQ') return;
         final subId = frame[1] as String;
         indexer.subscriptionIds.add(subId);
-        socket
-          ..add(jsonEncode(<dynamic>['EVENT', subId, indexer._reply]))
-          ..add(jsonEncode(<dynamic>['EOSE', subId]));
+        indexer._frames(subId).map(jsonEncode).forEach(socket.add);
       });
     });
     return indexer;

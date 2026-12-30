@@ -510,6 +510,74 @@ void main() {
     );
   });
 
+  group('publishedRelayUrls', () {
+    setUp(stubKeyLifecycle);
+    setUp(stubLocalAndStoredKeys);
+    setUp(stubNetworkFreeDiscovery);
+    setUp(() => auth = createAuth());
+
+    test('is empty for an account created on this device, even when no '
+        'indexer answers', () async {
+      final generated = await SecureKeyContainer.generate();
+      stubGeneratedPrimary(generated);
+      expect((await auth.createNewIdentity()).success, isTrue);
+
+      expect(
+        await auth.publishedRelayUrls(generated.publicKeyHex),
+        isEmpty,
+      );
+    });
+
+    test('is looked up for an account created here once it signs in '
+        'again', () async {
+      stubGeneratedPrimary(SecureKeyContainer.fromNsec(nsec));
+      expect((await auth.createNewIdentity()).success, isTrue);
+      final owner = auth.currentPublicKeyHex!;
+      expect(await auth.publishedRelayUrls(owner), isEmpty);
+      await auth.signOut();
+      when(() => discovery.discoverRelays(container.npub)).thenAnswer(
+        (_) async => RelayDiscoveryResult.success(const [
+          DiscoveredRelay(url: 'wss://own.example'),
+        ], 'wss://indexer.example'),
+      );
+
+      await auth.importFromNsec(nsec);
+
+      expect(auth.currentPublicKeyHex, owner);
+      expect(await auth.publishedRelayUrls(owner), ['wss://own.example']);
+    });
+
+    test('is unknown for an imported account when no indexer answers, and '
+        'looked up again on the next call', () async {
+      await establishLive();
+      expect(await auth.publishedRelayUrls(container.publicKeyHex), isNull);
+
+      when(() => discovery.discoverRelays(container.npub)).thenAnswer(
+        (_) async => RelayDiscoveryResult.success(const [
+          DiscoveredRelay(url: 'wss://own.example'),
+        ], 'wss://indexer.example'),
+      );
+      expect(await auth.publishedRelayUrls(container.publicKeyHex), [
+        'wss://own.example',
+      ]);
+    });
+
+    test('is unknown for an account that is not signed in', () async {
+      when(() => discovery.discoverRelays(container.npub)).thenAnswer(
+        (_) async => RelayDiscoveryResult.success(const [
+          DiscoveredRelay(url: 'wss://own.example'),
+        ], 'wss://indexer.example'),
+      );
+      await establishLive();
+      expect(
+        await auth.publishedRelayUrls(container.publicKeyHex),
+        isNotEmpty,
+      );
+
+      expect(await auth.publishedRelayUrls(otherOwner), isNull);
+    });
+  });
+
   group('signInForAccount pending cleanup', () {
     setUp(stubKeyLifecycle);
     setUp(stubLocalAndStoredKeys);

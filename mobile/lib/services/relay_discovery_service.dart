@@ -130,6 +130,17 @@ class DiscoveredRelay {
   String toString() => 'DiscoveredRelay(url: $url, read: $read, write: $write)';
 }
 
+/// Thrown when an indexer could not be asked for a relay list, as opposed to
+/// answering that it has none.
+class IndexerQueryException implements Exception {
+  const IndexerQueryException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'IndexerQueryException: $message';
+}
+
 /// Result of relay discovery operation
 class RelayDiscoveryResult {
   const RelayDiscoveryResult({
@@ -158,13 +169,31 @@ class RelayDiscoveryResult {
     );
   }
 
+  /// At least one indexer answered, and none has a relay list for the user.
+  factory RelayDiscoveryResult.empty() {
+    return const RelayDiscoveryResult(success: false, relays: []);
+  }
+
   final bool success;
   final List<DiscoveredRelay> relays;
   final String? errorMessage;
   final String? foundOnIndexer;
 
   bool get hasRelays => relays.isNotEmpty;
+
+  /// Whether the lookup showed that the user has no relay list.
+  bool get isEmpty => !success && errorMessage == null;
+
+  /// Whether the lookup failed, so the user may well have a relay list.
+  bool get isFailure => !success && errorMessage != null;
 }
+
+/// The first relay list an indexer returned, with that indexer's URL, and
+/// whether any indexer answered at all.
+typedef _IndexerAnswers = ({
+  (List<DiscoveredRelay>, String)? found,
+  bool hasAnswer,
+});
 
 /// Service for discovering and caching user relay lists via NIP-65.
 ///
@@ -172,10 +201,14 @@ class RelayDiscoveryResult {
 /// This eliminates temp client overhead and avoids relay pool / storage
 /// side-effects that caused discovery to fail silently.
 class RelayDiscoveryService {
-  RelayDiscoveryService({List<String>? indexerRelays})
-    : _indexerRelays = indexerRelays ?? IndexerRelayConfig.defaultIndexers;
+  RelayDiscoveryService({
+    List<String>? indexerRelays,
+    @visibleForTesting Duration answerTimeout = const Duration(seconds: 10),
+  }) : _indexerRelays = indexerRelays ?? IndexerRelayConfig.defaultIndexers,
+       _answerTimeout = answerTimeout;
 
   final List<String> _indexerRelays;
+  final Duration _answerTimeout;
   static const String _cachePrefix = 'relay_discovery_';
   static const Duration _cacheExpiry = Duration(hours: 24);
 
@@ -191,6 +224,12 @@ class RelayDiscoveryService {
   /// 4. Parse relay list from event tags
   /// 5. Cache result for future use
   /// 6. Return list of relays with read/write flags
+  ///
+  /// When no indexer returns a list, the last one saved on this device is used
+  /// even if it has expired: old relays beat none for finding what the user
+  /// published. Without one, the result is [RelayDiscoveryResult.isEmpty] if
+  /// at least one indexer answered and [RelayDiscoveryResult.isFailure] if
+  /// none did.
   ///
   /// Does NOT require a NostrClient - uses direct WebSocket connections to
   /// indexer relays for a clean, self-contained query.
@@ -226,10 +265,10 @@ class RelayDiscoveryService {
       );
 
       // Query all indexers in parallel - return on first non-empty result
-      final result = await _queryFirstSuccess(pubkeyHex);
+      final (:found, :hasAnswer) = await _queryFirstSuccess(pubkeyHex);
 
-      if (result != null) {
-        final (relays, indexerUrl) = result;
+      if (found != null) {
+        final (relays, indexerUrl) = found;
         Log.info(
           '✅ Found ${relays.length} relays on indexer: $indexerUrl',
           name: 'RelayDiscoveryService',
@@ -240,13 +279,33 @@ class RelayDiscoveryService {
         return RelayDiscoveryResult.success(relays, indexerUrl);
       }
 
-      // No relay list found on any indexer
-      Log.warning(
-        '⚠️ No relay list found for ${pubkeyForLogs(npub)} on any indexer',
+      final saved = await _getCachedRelays(npub, allowExpired: true);
+      if (saved != null && saved.isNotEmpty) {
+        Log.warning(
+          '⚠️ No indexer returned a relay list for ${pubkeyForLogs(npub)}, '
+          'using the ${saved.length} relays saved earlier',
+          name: 'RelayDiscoveryService',
+          category: LogCategory.auth,
+        );
+        return RelayDiscoveryResult.success(saved, 'expired cache');
+      }
+
+      if (!hasAnswer) {
+        Log.warning(
+          '⚠️ No indexer answered for ${pubkeyForLogs(npub)}',
+          name: 'RelayDiscoveryService',
+          category: LogCategory.auth,
+        );
+        return RelayDiscoveryResult.failure('No indexer answered');
+      }
+
+      Log.info(
+        'No relay list for ${pubkeyForLogs(npub)} on the indexers that '
+        'answered',
         name: 'RelayDiscoveryService',
         category: LogCategory.auth,
       );
-      return RelayDiscoveryResult.failure('No relay list found');
+      return RelayDiscoveryResult.empty();
     } catch (e) {
       Log.error(
         '❌ Relay discovery failed: $e',
@@ -260,29 +319,36 @@ class RelayDiscoveryService {
   /// Query all indexers in parallel and return the first non-empty result.
   ///
   /// Uses a [Completer] to resolve as soon as any indexer returns relays,
-  /// rather than waiting for all indexers to finish. If all indexers return
-  /// empty or fail, returns null.
+  /// rather than waiting for all indexers to finish. If none returns relays,
+  /// `found` is null and `hasAnswer` says whether any of them answered.
   ///
   // Losing queries complete naturally (EOSE or 10s timeout). Each direct
   // query owns and disposes its RelayBase, so no connection survives that
   // bound.
-  Future<(List<DiscoveredRelay>, String)?> _queryFirstSuccess(
-    String pubkeyHex,
-  ) async {
-    final completer = Completer<(List<DiscoveredRelay>, String)?>();
+  Future<_IndexerAnswers> _queryFirstSuccess(String pubkeyHex) async {
+    final completer = Completer<_IndexerAnswers>();
     var pendingCount = _indexerRelays.length;
+    var hasAnswer = false;
+
+    void settleWithoutRelays() {
+      pendingCount--;
+      if (pendingCount == 0 && !completer.isCompleted) {
+        completer.complete((found: null, hasAnswer: hasAnswer));
+      }
+    }
 
     for (final indexerUrl in _indexerRelays) {
       unawaited(
         queryIndexerDirect(indexerUrl, pubkeyHex)
             .then((relays) {
+              hasAnswer = true;
               if (!completer.isCompleted && relays.isNotEmpty) {
-                completer.complete((relays, indexerUrl));
+                completer.complete((
+                  found: (relays, indexerUrl),
+                  hasAnswer: true,
+                ));
               } else {
-                pendingCount--;
-                if (pendingCount == 0 && !completer.isCompleted) {
-                  completer.complete(null);
-                }
+                settleWithoutRelays();
               }
             })
             .catchError((Object e) {
@@ -291,10 +357,7 @@ class RelayDiscoveryService {
                 name: 'RelayDiscoveryService',
                 category: LogCategory.auth,
               );
-              pendingCount--;
-              if (pendingCount == 0 && !completer.isCompleted) {
-                completer.complete(null);
-              }
+              settleWithoutRelays();
             }),
       );
     }
@@ -307,6 +370,10 @@ class RelayDiscoveryService {
   /// Opens a direct WebSocket connection to the indexer, sends a REQ for the
   /// user's kind 10002 event, waits for EVENT/EOSE, and disconnects.
   /// This is self-contained - no NostrClient or relay pool needed.
+  ///
+  /// Returns an empty list only when the indexer answered without a usable
+  /// relay list. Throws [IndexerQueryException] when it could not be reached,
+  /// did not answer in time, or refused the request.
   @visibleForTesting
   Future<List<DiscoveredRelay>> queryIndexerDirect(
     String indexerUrl,
@@ -321,6 +388,9 @@ class RelayDiscoveryService {
     final relayStatus = RelayStatus(indexerUrl);
     final relay = RelayBase(indexerUrl, relayStatus);
     final completer = Completer<List<DiscoveredRelay>>();
+    // A refusal can arrive while connect() is still being awaited, before
+    // anything listens for it.
+    completer.future.ignore();
     Event? newestEvent;
     final subscriptionId = StringUtil.rndSecureNameStr(16);
 
@@ -350,6 +420,15 @@ class RelayDiscoveryService {
             completer.complete(_parseRelayListFromEvent(event));
           }
         }
+      } else if (messageType == 'CLOSED') {
+        if (!completer.isCompleted) {
+          completer.completeError(
+            IndexerQueryException(
+              '$indexerUrl refused the request: '
+              '${json.length > 2 ? json[2] : "no reason given"}',
+            ),
+          );
+        }
       } else if (messageType == 'NOTICE') {
         Log.warning(
           '  NOTICE from $indexerUrl: ${json.length > 1 ? json[1] : ""}',
@@ -371,25 +450,15 @@ class RelayDiscoveryService {
       // Connect - this opens WebSocket and sends the pending REQ
       final connected = await relay.connect();
       if (!connected) {
-        Log.warning(
-          '  Failed to connect to $indexerUrl',
-          name: 'RelayDiscoveryService',
-          category: LogCategory.auth,
-        );
-        return [];
+        throw IndexerQueryException('could not connect to $indexerUrl');
       }
 
       // Wait for EOSE (or timeout)
       final result = await completer.future.timeout(
-        const Duration(seconds: 10),
-        onTimeout: () {
-          Log.warning(
-            '  Timeout querying indexer: $indexerUrl',
-            name: 'RelayDiscoveryService',
-            category: LogCategory.auth,
-          );
-          return <DiscoveredRelay>[];
-        },
+        _answerTimeout,
+        onTimeout: () => throw IndexerQueryException(
+          '$indexerUrl did not answer in time',
+        ),
       );
 
       // Send CLOSE before disconnecting. skipReconnect because the socket is
@@ -408,20 +477,20 @@ class RelayDiscoveryService {
       );
 
       return result;
-    } catch (e) {
-      Log.error(
-        '  Error querying indexer $indexerUrl: $e',
-        name: 'RelayDiscoveryService',
-        category: LogCategory.auth,
+    } on IndexerQueryException {
+      rethrow;
+    } catch (e, stackTrace) {
+      Error.throwWithStackTrace(
+        IndexerQueryException('$indexerUrl failed: $e'),
+        stackTrace,
       );
-      return [];
     } finally {
       try {
         await relay.disconnect();
       } catch (_) {
         // Intentional no-op: best-effort teardown of the throwaway indexer
-        // connection. The relay list has already been returned or logged
-        // above; a failing disconnect must not mask that result.
+        // connection. The query has already returned or thrown above; a
+        // failing disconnect must not mask that outcome.
       }
       // Its own guard: a throw from disconnect must not skip the dispose,
       // which is what releases the socket's stream subscriptions.
@@ -615,8 +684,11 @@ class RelayDiscoveryService {
     }
   }
 
-  /// Get cached relay list if not expired
-  Future<List<DiscoveredRelay>?> _getCachedRelays(String npub) async {
+  /// Get cached relay list if not expired, or of any age with [allowExpired]
+  Future<List<DiscoveredRelay>?> _getCachedRelays(
+    String npub, {
+    bool allowExpired = false,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cacheKey = cacheStorageKey(npub);
@@ -629,7 +701,7 @@ class RelayDiscoveryService {
 
       // Check if cache is expired
       final cacheAge = DateTime.now().millisecondsSinceEpoch - timestamp;
-      if (cacheAge > _cacheExpiry.inMilliseconds) {
+      if (!allowExpired && cacheAge > _cacheExpiry.inMilliseconds) {
         return null;
       }
 

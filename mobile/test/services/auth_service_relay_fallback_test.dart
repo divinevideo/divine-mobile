@@ -66,7 +66,7 @@ void main() {
         // ARRANGE: discovery returns success but with no relays — the
         // imported-account-without-NIP-65-list scenario from the bug report.
         final discovery = _ControllableRelayDiscoveryService(
-          outcome: () => RelayDiscoveryResult.failure('No relay list found'),
+          outcome: RelayDiscoveryResult.empty,
         );
         final authService = buildAuthService(discovery);
 
