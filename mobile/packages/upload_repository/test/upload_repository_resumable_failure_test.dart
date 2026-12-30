@@ -100,6 +100,7 @@ void main() {
     UploadRepository buildRepository({
       bool useBackgroundUpload = false,
       Duration retryDelay = Duration.zero,
+      Future<UploadConnectivity> Function()? connectivity,
     }) {
       final repository = UploadRepository(
         blossomService: blossom,
@@ -113,7 +114,8 @@ void main() {
             }) async => (bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF])),
         blurhashGenerator: (Uint8List bytes) async => null,
         transientRenderCleaner: _NoopTransientRenderCleaner(),
-        connectivityProvider: () async => UploadConnectivity.wifi,
+        connectivityProvider:
+            connectivity ?? () async => UploadConnectivity.wifi,
         debugStateProvider: () => const <String, Object?>{},
         platformName: 'test',
         isWeb: false,
@@ -471,6 +473,89 @@ void main() {
 
       expect(attempts, hasLength(3), reason: '1 try + 2 retries');
       expect(repository.getUpload(id)?.status, UploadStatus.failed);
+    });
+
+    test('an interrupted upload that was stopped can be retried', () async {
+      final repository = buildRepository();
+      await repository.initialize();
+      final attempts = recordAttempts();
+      when(
+        () => blossom.cancelBackgroundUpload(any()),
+      ).thenAnswer((_) async {});
+      // The row an earlier app run left behind. Nothing is running for it.
+      final interrupted = PendingUpload.create(
+        localVideoPath: videoFile.path,
+        nostrPubkey: _pubkey,
+      ).copyWith(status: UploadStatus.uploading);
+      await Hive.box<PendingUpload>(
+        'pending_uploads',
+      ).put(interrupted.id, interrupted);
+
+      await repository.cancelUpload(interrupted.id);
+      await repository.retryUpload(interrupted.id);
+
+      expect(attempts, hasLength(3), reason: '1 try + 2 retries');
+      expect(repository.getUpload(interrupted.id)?.status, UploadStatus.failed);
+    });
+
+    test(
+      'a stop while the upload is being saved prevents the transfer',
+      () async {
+        final repository = buildRepository();
+        await repository.initialize();
+        final attempts = recordAttempts();
+        when(
+          () => blossom.cancelBackgroundUpload(any()),
+        ).thenAnswer((_) async {});
+        final saved = Hive.box<PendingUpload>('pending_uploads').watch().first;
+
+        final stopped = expectLater(
+          repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+          throwsA(
+            isA<Exception>().having(
+              (error) => error.toString(),
+              'message',
+              contains('Upload cancelled by user'),
+            ),
+          ),
+        );
+        final id = (await saved).key as String;
+        expect(repository.isUploadInFlight(id), isFalse);
+        await repository.cancelUpload(id);
+        await stopped;
+
+        expect(attempts, isEmpty);
+      },
+    );
+
+    test('a stop while a run fails without its video does not block a later '
+        'retry', () async {
+      final connectivity = Completer<UploadConnectivity>();
+      final repository = buildRepository(
+        connectivity: () => connectivity.future,
+      );
+      await repository.initialize();
+      final attempts = recordAttempts();
+      when(
+        () => blossom.cancelBackgroundUpload(any()),
+      ).thenAnswer((_) async {});
+      videoFile.deleteSync();
+
+      final failed = expectLater(
+        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+        throwsA(isA<Exception>()),
+      );
+      await pumpEventQueue();
+      final id = repository.pendingUploads.single.id;
+      expect(repository.isUploadInFlight(id), isTrue);
+      await repository.cancelUpload(id);
+      connectivity.complete(UploadConnectivity.wifi);
+      await failed;
+
+      videoFile.writeAsBytesSync([0, 1, 2, 3]);
+      await repository.retryUpload(id);
+
+      expect(attempts, hasLength(3), reason: '1 try + 2 retries');
     });
 
     test('offers the OS transfer to no attempt when it is off', () async {
