@@ -55,19 +55,24 @@ prefetcher:
   the current video while it was still opening, it starts after that video's
   first frame or 3 s.
 - The prefetcher starts once the current video shows its first frame, and the
-  next one too if its player streams. It waits at most 3 s for each.
+  next one too if its player streams. It waits at most 3 s for each, for the
+  current video from when its source has opened. If the viewer swiped onto that
+  video while it was still opening, the wait for it can take 6 s.
 - The prefetcher skips a video that a live player already streams. If it is in
   the middle of downloading the next video when that video's player opens, the
-  player waits for the file: up to 350 ms while less than 384 KB have arrived,
-  otherwise up to 1 s, or up to 3 s when the viewer stays about that long on
-  each video. If the file is not there by then, or the viewer swipes onto the
-  video first, the player streams it and the download is cancelled.
+  player waits for the file: up to 350 ms if less than 384 KB had arrived when
+  the wait began, otherwise up to 1 s, or up to 3 s when the viewer stays about
+  that long on each video. After a fast swipe it does not wait. If the file is
+  not there in time, or the viewer swipes onto the video first, the player
+  streams it and the download is cancelled.
 - Swiping onto a video that is neither cached nor showing a frame cancels the
   running prefetch.
-- After two swipes less than 450 ms apart, nothing off screen starts to load
-  from the network until 220 ms have passed without another. If the last swipe
-  skipped a video that was still loading from the network, the prefetcher stays
-  off until the next slower swipe.
+- After two swipes less than 450 ms apart, no player opens an off-screen video
+  from the network and no new prefetch run starts until 220 ms have passed
+  without another. A run that is already ahead of the viewer goes on while the
+  videos swiped onto are cached or show a frame. If the last swipe skipped a
+  video that was still loading from the network, the prefetcher stays off until
+  the next slower swipe.
 
 The player cache therefore only adds value on the **miss** path, and on a
 scroll back to a video that was a miss the first time — the prefetcher only
@@ -91,8 +96,10 @@ the app started, and counts as 3 Mbps before there are any
 So a phone prefetches in 480p until its downloads average 4 Mbps. The media
 cache stores a video under its event id, not under its quality: a prefetched
 480p file is what the feed plays, also once the connection is faster. A format
-chosen in Developer Options replaces both columns, and with one of the B2 or
-Bunny flags below on, the measured speed plays no part.
+chosen in Developer Options replaces both columns, but the prefetcher cannot
+download HLS: with an HLS format it caches the event's own file or the original
+upload instead, and the feed then plays that file. With one of the B2 or Bunny
+flags below on, the measured speed plays no part.
 
 ## B2 and Bunny delivery
 
@@ -141,7 +148,7 @@ file is at most 16 MB the loader downloads it once into a temporary
 larger file, or one with no length, is fetched range by range instead, and so
 is a clip from `media-bunny.divine.video` or with a `Cache-Control: no-store`
 header. Bytes that AVFoundation wants from further ahead, more than 128 KB past
-what has arrived, come through separate small Range requests and are not kept.
+what has arrived, come through separate Range requests and are not kept.
 A feed player that has not started to play downloads only what AVFoundation
 asks for, and the rest of the file once it does. The loader sends the clip's
 request headers itself, so a viewer-authenticated clip is written there too. The

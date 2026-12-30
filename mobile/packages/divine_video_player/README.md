@@ -166,11 +166,13 @@ await controller.setSource(VideoClip(uri: nextUrl));
   were. Overlay tracks and frame effects are not removed, so remove them
   first.
 - Until `state.isFirstFrameRendered` is true again, cover the texture or leave
-  it out: Flutter can keep drawing the old video's last picture. A
-  `DivineVideoPlayer` that stays mounted does not show its `placeholder` a
-  second time.
+  it out: Flutter can keep drawing the old video's last picture. Do not rely
+  on the `placeholder` of a `DivineVideoPlayer` that stays mounted: it does not
+  always come back for the next video.
 - If the reset fails, dispose the controller and create a new one.
-- On Windows, Linux and web the native side does the same as for `stop()`.
+- On Windows, Linux and web the player itself is only stopped, as by `stop()`.
+  On Windows that also removes the overlay tracks, and on Linux the next load
+  still creates a new player.
 
 On Android, iOS and macOS the feed uses this while the viewer swipes. It keeps
 at most one emptied player for the next video.
