@@ -167,6 +167,7 @@ class RelayManager {
   bool _initialized = false;
 
   bool _relaysLoaded = false;
+  bool _pendingConfigurationSave = false;
 
   /// Whether [dispose] has run.
   bool _disposed = false;
@@ -313,10 +314,13 @@ class RelayManager {
         _log('Filtered $userRemovedCount user-removed relays from storage');
       }
       if (blockedCount > 0 || droppedCount > 0 || userRemovedCount > 0) {
-        // Persist the filtered list so removed entries don't reappear
-        // on the next launch.
+        _pendingConfigurationSave = true;
+      }
+      // Include additions before startup and any that finish during the save.
+      while (_pendingConfigurationSave) {
+        _pendingConfigurationSave = false;
         await storage.saveRelays(_configuredRelays);
-        _log('Saved filtered relay list to storage');
+        _log('Saved merged relay list to storage');
       }
       _log('Loaded ${_configuredRelays.length} relays from storage');
     }
@@ -1212,6 +1216,12 @@ class RelayManager {
   Future<void> _saveConfiguration() async {
     final storage = _config.storage;
     if (storage != null) {
+      // Discovery can add relays before initialize(). Writing that partial
+      // list now would erase the saved relays before we could read them.
+      if (!_relaysLoaded) {
+        _pendingConfigurationSave = true;
+        return;
+      }
       await storage.saveRelays(_configuredRelays);
       _log('Saved ${_configuredRelays.length} relays to storage');
     }

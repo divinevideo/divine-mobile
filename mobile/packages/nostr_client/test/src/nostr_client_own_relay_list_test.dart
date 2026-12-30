@@ -190,6 +190,24 @@ void main() {
       Future<CurrentVersionRead> read(NostrClient client) =>
           client.readCurrentVersion(kind: _muteList, pubkey: _pubkey);
 
+      test('keeps saved relays when discovery adds one before startup', () {
+        fakeAsync((async) {
+          final servers = _servers()..[_second] = _Server();
+          final client = _client(
+            async,
+            servers,
+            configured: const [_own],
+            lookUp: () async => const [_second],
+            initialized: false,
+          );
+          _settle(async, client.addRelays(const [_second]));
+          unawaited(client.initialize());
+          async.elapse(const Duration(seconds: 1));
+
+          expect(_content(_settle(async, read(client))), equals('newer'));
+        });
+      });
+
       test('finds the version only a relay on the list holds', () {
         fakeAsync((async) {
           final client = _client(async, _servers(), lookUp: ownList);
