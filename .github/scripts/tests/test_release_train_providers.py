@@ -555,18 +555,26 @@ class PlayDraftRecoveryTest(unittest.TestCase):
                 self.run_upload(*responses, {}, {})
                 self.assertIn(":commit?", self.http.calls[-1][1])
 
-    def test_failed_draft_check_is_named_beside_the_lost_upload(self):
-        denied = ProviderError("HTTP 401", diagnostic={"code": 401})
-        for check, reason, diagnostic in [
-            ({"bundles": [{"versionCode": 10, "sha256": "0" * 64}]}, "Conflicting or newer bundle", None),
-            (denied, "bundle inventory failed: HTTP 401", {"code": 401}),
+    def test_stopped_recovery_names_the_first_error_and_the_reason(self):
+        lost = ResponseUnavailable("lost")
+        denied = ProviderError("HTTP 403", diagnostic={"code": 403})
+        conflict = {"bundles": [{"versionCode": 10, "sha256": "0" * 64}]}
+        match = {"bundles": [{"versionCode": 10, "sha256": self.digest}]}
+        for first, replies, reason, stop in [
+            (lost, (conflict,), "Conflicting or newer bundle", None),
+            (lost, (denied,), "bundle inventory failed: HTTP 403", denied),
+            (lost, (self.older, denied), "edit failed: HTTP 403", denied),
+            (lost, (self.older, {}, denied), "edit failed: HTTP 403", denied),
+            (self.expired, (denied,), "edit failed: HTTP 403", denied),
+            (self.expired, ({"id": "fresh"}, match), "already present outside", None),
+            (self.expired, ({"id": "fresh"}, self.older, denied), "HTTP 403", denied),
         ]:
-            with self.subTest(reason=reason), self.assertRaisesRegex(
-                ProviderError, f"upload failed: lost. Draft check: .*{reason}"
+            with self.subTest(first=first, replies=replies), self.assertRaisesRegex(
+                ProviderError, f"upload failed: {first}. Recovery stopped: .*{reason}"
             ) as failure:
                 self.http = StrictHTTP()
-                self.run_upload(ResponseUnavailable("lost"), check)
-            self.assertEqual(failure.exception.diagnostic, diagnostic)
+                self.run_upload(first, *replies)
+            self.assertEqual(failure.exception.diagnostic, stop and stop.diagnostic)
 
     def test_edit_reply_without_an_id_is_a_provider_error(self):
         for reply in [{}, {"id": None}, [], None]:

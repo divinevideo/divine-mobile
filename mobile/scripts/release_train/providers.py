@@ -596,13 +596,26 @@ class Play:
         # this draft stage and at most one additional upload of verified bytes.
         try:
             return edit, self._send_bundle(edit, raw)
-        except ResponseUnavailable as lost:
-            try:
-                present = self._draft_bundle(edit, number, digest)
-            except ProviderError as check:
-                raise ProviderError(
-                    f"{lost}. Draft check: {check}", diagnostic=check.diagnostic
-                ) from None
+        except ProviderError as error:
+            detail = error.diagnostic or {}
+            lost = isinstance(error, ResponseUnavailable)
+            if not lost and (
+                detail.get("code") != 400
+                or not re.match(r"^(?:this )?edit has expired\b", detail.get("message", ""), re.I)
+            ):
+                raise
+            first = str(error)
+        try:
+            return self._recover_bundle(edit, raw, number, digest, lost=lost)
+        except ProviderError as stop:
+            raise ProviderError(
+                f"{first}. Recovery stopped: {stop}", diagnostic=stop.diagnostic
+            ) from None
+
+    def _recover_bundle(self, edit, raw, number, digest, *, lost):
+        """Find a lost upload in its draft, or send it once more in a new one."""
+        if lost:
+            present = self._draft_bundle(edit, number, digest)
             if present is not None:
                 logging.getLogger(__name__).warning(
                     "Google Play upload response was lost; the exact bundle was "
@@ -611,11 +624,6 @@ class Play:
                 return edit, present
             # Fence off a late upload before starting a replacement draft.
             self.call("DELETE", f"/edits/{edit}")
-        except ProviderError as error:
-            detail = error.diagnostic or {}
-            if (detail.get("code") != 400
-                    or not re.match(r"^(?:this )?edit has expired\b", detail.get("message", ""), re.I)):
-                raise
 
         fresh = self.edit()
         if self._draft_bundle(fresh, number, digest) is not None:
