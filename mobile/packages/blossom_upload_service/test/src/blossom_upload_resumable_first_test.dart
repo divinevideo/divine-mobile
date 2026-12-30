@@ -62,6 +62,9 @@ class _FakeBlossomServer implements HttpClientAdapter {
   /// The status a chunk is answered with.
   int chunkStatus = 204;
 
+  /// The status a direct PUT is answered with.
+  int putStatus = 200;
+
   /// Extra headers of the capability response.
   Map<String, List<String>> capabilityHeaders = const {};
 
@@ -120,11 +123,17 @@ class _FakeBlossomServer implements HttpClientAdapter {
         chunkStatus,
         headers: {
           DivineUploadHeaders.uploadOffset: ['${end + 1}'],
+          DivineUploadHeaders.uploadExpiresAt: ['9999-12-31T00:00:00Z'],
+          if (chunkStatus >= 400) 'X-Reason': ['rate limited'],
         },
       );
     }
-    requests.add('$host ${path.endsWith('/complete') ? 'complete' : 'PUT'}');
-    return _json({'url': 'https://$host/blob', 'sha256': 'hash'});
+    final completes = path.endsWith('/complete');
+    requests.add('$host ${completes ? 'complete' : 'PUT'}');
+    return _json({
+      'url': 'https://$host/blob',
+      'sha256': 'hash',
+    }, status: completes ? 200 : putStatus);
   }
 
   ResponseBody _json(Map<String, Object?> body, {int status = 200}) =>
@@ -133,6 +142,7 @@ class _FakeBlossomServer implements HttpClientAdapter {
         status,
         headers: {
           Headers.contentTypeHeader: [Headers.jsonContentType],
+          if (status >= 400) 'X-Reason': ['rejected'],
         },
       );
 
@@ -373,6 +383,31 @@ void main() {
 
         expect(result.success, isFalse);
         expect(server.requests, equals(['media.divine.video init']));
+      });
+    });
+
+    group('a reason sent twice', () {
+      setUp(() => server.repeatsHeaders = true);
+
+      test('keeps a rate-limited chunk from falling back to a direct '
+          'PUT', () async {
+        server.chunkStatus = 429;
+
+        final result = await upload(videoOf(1), useBackgroundFirst: false);
+
+        expect(result.success, isFalse);
+        expect(server.requests.last, equals('media.divine.video chunk 1'));
+      });
+
+      test('keeps the status of a rejected direct PUT', () async {
+        server
+          ..initStatus = 400
+          ..putStatus = 413;
+
+        final result = await upload(videoOf(1), useBackgroundFirst: false);
+
+        expect(server.requests.last, equals('media.divine.video PUT'));
+        expect(result.statusCode, equals(413));
       });
     });
 
