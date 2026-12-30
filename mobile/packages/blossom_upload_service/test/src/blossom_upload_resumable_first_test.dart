@@ -531,6 +531,27 @@ void main() {
     });
 
     group('an OS transfer left by an earlier attempt', () {
+      for (final useBackgroundFirst in [true, false]) {
+        test('reuses a stored blob after a buffered 409 '
+            '(useBackgroundFirst: $useBackgroundFirst)', () async {
+          transport.bufferedEvent = const BlossomBackgroundTransferEvent(
+            taskId: 'task-1',
+            status: BlossomBackgroundTransferStatus.failed,
+            httpStatusCode: 409,
+          );
+
+          final result = await upload(
+            videoOf(1),
+            useBackgroundFirst: useBackgroundFirst,
+          );
+
+          expect(result.success, isTrue);
+          expect(result.url, equals('$_divineServer/${result.videoId}'));
+          expect(transport.enqueuedTaskIds, isEmpty);
+          expect(server.requests, isEmpty);
+        });
+      }
+
       test('is reused by a retry when it finished', () async {
         transport.bufferedEvent = const BlossomBackgroundTransferEvent(
           taskId: 'task-1',

@@ -410,6 +410,12 @@ class BlossomBackgroundTransferEvent {
 
   /// Whether this event is terminal (no further events follow for [taskId]).
   bool get isTerminal => status != BlossomBackgroundTransferStatus.running;
+
+  /// A direct PUT can report a conflict when the server already has the blob.
+  bool get _stored =>
+      status == BlossomBackgroundTransferStatus.completed ||
+      (status == BlossomBackgroundTransferStatus.failed &&
+          httpStatusCode == 409);
 }
 
 /// Port for an OS-backed background uploader.
@@ -2547,8 +2553,7 @@ class BlossomUploadService {
       // is logged and a cancelled one is dropped; either way this retry
       // proceeds normally.
       final buffered = await transport.takeBufferedTerminalEvent(taskId);
-      if (buffered != null &&
-          buffered.status == BlossomBackgroundTransferStatus.completed) {
+      if (buffered != null) {
         final result = _backgroundTransferResult(
           buffered,
           fileHash: fileHash,
@@ -2562,14 +2567,6 @@ class BlossomUploadService {
           await stopTraceOnce(_outcomeReused);
           return result;
         }
-      }
-      if (buffered != null &&
-          buffered.status == BlossomBackgroundTransferStatus.failed) {
-        _logBackgroundFailure(
-          buffered,
-          fileHash: fileHash,
-          serverUrl: serverUrl,
-        );
       }
 
       final uploadUrl = '$serverUrl/upload';
@@ -2905,9 +2902,9 @@ class BlossomUploadService {
       final event = await backgroundTransport?.takeBufferedTerminalEvent(
         taskId,
       );
-      if (event?.status == BlossomBackgroundTransferStatus.completed) {
+      if (event != null && event._stored) {
         final result = _backgroundTransferResult(
-          event!,
+          event,
           fileHash: (await HashUtil.sha256File(videoFile)).hash,
           serverUrl: (await _getServerUrlsForUpload()).first,
         );
@@ -2992,7 +2989,7 @@ class BlossomUploadService {
         // mirror the in-process parse and treat it as success at the
         // content-addressed URL on the server the file was actually uploaded
         // to (not necessarily the default when a custom server is configured).
-        if (statusCode == 409) {
+        if (event._stored) {
           final existingUrl = _blobUrl(serverUrl, fileHash);
           return BlossomUploadResult(
             success: true,
