@@ -229,10 +229,11 @@ void main() {
       Duration? resumableTimeout = const Duration(minutes: 10),
       bool useBackgroundFirst = true,
       int? directUploadThresholdBytes,
+      String taskId = 'task-1',
     }) => service.uploadVideoWithResume(
       videoFile: video,
       nostrPubkey: _pubkey,
-      taskId: 'task-1',
+      taskId: taskId,
       title: 'Video',
       description: null,
       hashtags: null,
@@ -242,7 +243,61 @@ void main() {
       directUploadThresholdBytes: directUploadThresholdBytes,
     );
 
+    /// Uploads once in chunks, so that the first server's answer is cached.
+    Future<void> warmUp() async {
+      final result = await upload(
+        videoOf(1),
+        useBackgroundFirst: false,
+        taskId: 'warm-up',
+      );
+      expect(result.success, isTrue);
+      server
+        ..requests.clear()
+        .._chunks = 0;
+    }
+
     group('advertised limits', () {
+      test('of zero send the smallest video in chunks', () async {
+        server.capabilityHeaders = {
+          DivineUploadHeaders.resumableThreshold: ['0'],
+        };
+        await warmUp();
+
+        await upload(videoOf(1));
+
+        expect(transport.enqueuedTaskIds, isEmpty);
+        expect(server.requests.first, equals('media.divine.video init'));
+      });
+
+      for (final value in ['not-a-number', '-1']) {
+        test('ignore a threshold of $value', () async {
+          server.capabilityHeaders = {
+            DivineUploadHeaders.resumableThreshold: [value],
+          };
+          await warmUp();
+
+          await upload(videoOf(1));
+
+          expect(transport.enqueuedTaskIds, equals(['task-1']));
+          expect(server.requests, isEmpty);
+        });
+      }
+
+      for (final value in ['not-a-number', '0']) {
+        test('ignore a direct upload maximum of $value', () async {
+          server
+            ..initStatus = 400
+            ..capabilityHeaders = {
+              DivineUploadHeaders.directUploadMaxBytes: [value],
+            };
+
+          final result = await upload(videoOf(1), useBackgroundFirst: false);
+
+          expect(result.success, isTrue);
+          expect(server.requests.last, equals('media.divine.video PUT'));
+        });
+      }
+
       test('sent twice do not fail the upload', () async {
         server.capabilityHeaders = {
           DivineUploadHeaders.resumableThreshold: ['1048576', '1048576'],
@@ -393,20 +448,8 @@ void main() {
             'blossom_server_url': 'https://blossom.example',
             'use_blossom_upload': true,
           });
-          await service.uploadVideoWithResume(
-            videoFile: videoOf(1),
-            nostrPubkey: _pubkey,
-            taskId: 'warm-up',
-            title: 'Caches that the custom server supports resumable',
-            description: null,
-            hashtags: null,
-            proofManifestJson: null,
-            useBackgroundFirst: false,
-          );
-          server
-            ..requests.clear()
-            .._chunks = 0
-            ..onChunk = stopDuringFirstChunk;
+          await warmUp();
+          server.onChunk = stopDuringFirstChunk;
 
           final result = await upload(
             videoOf(3 * _mebibyte),
