@@ -2,8 +2,10 @@
 // ABOUTME: Displays grouped message bubbles and a bottom input bar.
 
 import 'dart:async';
+import 'dart:convert' show jsonDecode;
 import 'dart:io';
 
+import 'package:db_client/db_client.dart' show OutgoingWrapStatus;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart'
     show
@@ -1357,6 +1359,34 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
 
   SocialDraft? _socialDraft;
 
+  static bool _hasQueuedClipWeekInvite(ConversationState thread) {
+    final persistedIds = {for (final m in thread.messages) m.id};
+    for (final row in thread.pendingOutgoing) {
+      if (row.recipientWrapStatus != OutgoingWrapStatus.pending &&
+          row.recipientWrapStatus != OutgoingWrapStatus.failed) {
+        continue;
+      }
+      if (persistedIds.contains(row.rumorId)) continue;
+      try {
+        final decoded = jsonDecode(row.rumorEventJson);
+        if (decoded is! Map<String, dynamic>) continue;
+        final tags = decoded['tags'];
+        if (tags is! List) continue;
+        final hasInviteTag = tags.any(
+          (tag) =>
+              tag is List &&
+              tag.length == 2 &&
+              tag[0] == weekTag &&
+              tag[1] == 'invite',
+        );
+        if (hasInviteTag) return true;
+      } on FormatException {
+        continue;
+      }
+    }
+    return false;
+  }
+
   Map<String, SocialDraft> _socialChoices() {
     final owner = ref.read(nostrSessionProvider).signedInPubkey;
     if (owner == null ||
@@ -1376,12 +1406,15 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
       ready:
           thread.status == ConversationStatus.loaded &&
           thread.sendStatus != SendStatus.sending &&
-          thread.pendingOutgoing.isEmpty &&
+          !thread.pendingOutgoing.any(
+            (row) => row.recipientWrapStatus == OutgoingWrapStatus.pending,
+          ) &&
           composer.attachments.isEmpty &&
           !composer.isSending &&
           !context.read<DmRestoreStatusCubit>().state.mayBeIncomplete,
       messages: thread.messages,
       now: DateTime.now(),
+      allowInvite: !_hasQueuedClipWeekInvite(thread),
     );
   }
 

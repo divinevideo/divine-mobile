@@ -5878,6 +5878,174 @@ void main() {
         },
       );
 
+      testWidgets(
+        'leftover non-pending outgoing rows do not disable leaving an active week',
+        (tester) async {
+          final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+          final invite = DmMessage(
+            id: 'invite-1',
+            conversationId: _conversationId,
+            senderPubkey: otherPubkey,
+            content: l10n.dmInviteWeek,
+            createdAt: now - 120,
+            giftWrapId: 'wrap-invite',
+            tags: const [
+              [weekTag, 'invite'],
+            ],
+          );
+          final accept = DmMessage(
+            id: 'accept-1',
+            conversationId: _conversationId,
+            senderPubkey: currentPubkey,
+            content: l10n.dmAcceptWeek,
+            createdAt: now - 60,
+            giftWrapId: 'wrap-accept',
+            tags: [
+              [weekTag, 'accept', invite.id],
+            ],
+          );
+          final selfCopyFailed = OutgoingDm(
+            id: 'partial-1',
+            conversationId: _conversationId,
+            recipientPubkey: otherPubkey,
+            content: 'unrelated message',
+            createdAt: now - 30,
+            rumorEventJson: '{}',
+            recipientWrapStatus: OutgoingWrapStatus.sent,
+            selfWrapStatus: OutgoingWrapStatus.failed,
+            queuedAt: DateTime.now(),
+            ownerPubkey: currentPubkey,
+          );
+          final settledWithheld = OutgoingDm(
+            id: 'withheld-1',
+            conversationId: _conversationId,
+            recipientPubkey: otherPubkey,
+            content: 'earlier withheld message',
+            createdAt: now - 20,
+            rumorEventJson: '{}',
+            recipientWrapStatus: OutgoingWrapStatus.withheld,
+            selfWrapStatus: OutgoingWrapStatus.sent,
+            queuedAt: DateTime.now(),
+            ownerPubkey: currentPubkey,
+          );
+          when(
+            () => mockBlocklist.isHiddenFromDmsForAccount(
+              currentPubkey,
+              otherPubkey,
+            ),
+          ).thenReturn(false);
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [accept, invite],
+                pendingOutgoing: [selfCopyFailed, settledWithheld],
+              ),
+              extraOverrides: [
+                nostrSessionProvider.overrideWith(
+                  () => FixedNostrSession(
+                    const NostrSessionReadiness.identityKnown(
+                      pubkey: currentPubkey,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+          MessageInputBar bar() =>
+              tester.widget<MessageInputBar>(find.byType(MessageInputBar));
+          final control = bar().actions
+              .whereType<MessageInputButtonAction>()
+              .where(
+                (a) => a.semanticIdentifier == 'dm_composer_together_button',
+              )
+              .firstOrNull;
+          if (!socialPreview) {
+            expect(control, isNull);
+            return;
+          }
+          control!.onPressed!();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.dmExitWeek));
+          await tester.pumpAndSettle();
+          expect(bar().controller!.text, l10n.dmExitWeek);
+          bar().onSend(l10n.dmExitWeek);
+          await tester.pumpAndSettle();
+          final sent =
+              verify(
+                    () => mockBloc.add(
+                      captureAny(that: isA<ConversationMessageSent>()),
+                    ),
+                  ).captured.single
+                  as ConversationMessageSent;
+          expect(sent.additionalTags, [
+            [weekTag, 'leave', invite.id],
+          ]);
+          expect(sent.recipientPubkeys, [otherPubkey]);
+        },
+      );
+
+      testWidgets(
+        'a failed queued invitation withholds a second invite until resolved',
+        (tester) async {
+          final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+          final failedInvite = OutgoingDm(
+            id: 'failed-invite-1',
+            conversationId: _conversationId,
+            recipientPubkey: otherPubkey,
+            content: l10n.dmInviteWeek,
+            createdAt: now - 10,
+            rumorEventJson:
+                '{"id":"failed-invite-1","kind":14,"tags":[["$weekTag","invite"]]}',
+            recipientWrapStatus: OutgoingWrapStatus.failed,
+            selfWrapStatus: OutgoingWrapStatus.failed,
+            queuedAt: DateTime.now(),
+            ownerPubkey: currentPubkey,
+          );
+          when(
+            () => mockBlocklist.isHiddenFromDmsForAccount(
+              currentPubkey,
+              otherPubkey,
+            ),
+          ).thenReturn(false);
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                pendingOutgoing: [failedInvite],
+              ),
+              extraOverrides: [
+                nostrSessionProvider.overrideWith(
+                  () => FixedNostrSession(
+                    const NostrSessionReadiness.identityKnown(
+                      pubkey: currentPubkey,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+          MessageInputBar bar() =>
+              tester.widget<MessageInputBar>(find.byType(MessageInputBar));
+          final control = bar().actions
+              .whereType<MessageInputButtonAction>()
+              .where(
+                (a) => a.semanticIdentifier == 'dm_composer_together_button',
+              )
+              .firstOrNull;
+          if (!socialPreview) {
+            expect(control, isNull);
+            return;
+          }
+          control!.onPressed!();
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.dmInviteWeekAction), findsNothing);
+          expect(find.text(l10n.dmWeekClosed), findsOneWidget);
+        },
+      );
+
       testWidgets('renders $MessageInputBar', (tester) async {
         await tester.pumpWidget(buildSubject());
         await tester.pump();

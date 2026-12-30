@@ -21,6 +21,7 @@ Map<String, SocialDraft> socialDrafts({
   required bool ready,
   required List<DmMessage> messages,
   required DateTime now,
+  bool allowInvite = true,
   bool enabled = socialPreview,
   String date = const String.fromEnvironment('DIVINE_SIX_DATE'),
   String tabId = const String.fromEnvironment('DIVINE_SIX_TAB_ID'),
@@ -52,7 +53,7 @@ Map<String, SocialDraft> socialDrafts({
   );
   return {
     if (link != null) l10n.dmShareSix: draft(link),
-    if (week.status == WeekStatus.available)
+    if (allowInvite && week.status == WeekStatus.available)
       l10n.dmInviteWeekAction: draft(l10n.dmInviteWeek, 'invite'),
     if (week.status == WeekStatus.invited) ...{
       l10n.dmAcceptWeek: draft(l10n.dmAcceptWeek, 'accept'),
