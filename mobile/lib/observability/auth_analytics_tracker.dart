@@ -83,19 +83,23 @@ class AuthAnalyticsTracker {
   const AuthAnalyticsTracker({
     required AnalyticsEventSink analytics,
     required bool Function() collectionAllowed,
+    Future<void> Function()? syncAuthenticatedIdentity,
   }) : _analytics = analytics,
-       _collectionAllowed = collectionAllowed;
+       _collectionAllowed = collectionAllowed,
+       _syncAuthenticatedIdentity = syncAuthenticatedIdentity;
 
   /// No-op tracker for tests and callers without analytics configured.
   const AuthAnalyticsTracker.noop()
     : _analytics = null,
-      _collectionAllowed = null;
+      _collectionAllowed = null,
+      _syncAuthenticatedIdentity = null;
 
   static const startedEvent = 'auth_method_started';
   static const completedEvent = 'auth_method_completed';
 
   final AnalyticsEventSink? _analytics;
   final bool Function()? _collectionAllowed;
+  final Future<void> Function()? _syncAuthenticatedIdentity;
 
   /// Records that the user initiated an auth attempt with [method] in [flow].
   void recordStarted({
@@ -140,7 +144,11 @@ class AuthAnalyticsTracker {
     if (describesFailure && failureStage != null) {
       params['failure_stage'] = failureStage.wireValue;
     }
-    _send(completedEvent, params);
+    _send(
+      completedEvent,
+      params,
+      syncIdentity: outcome == AuthAnalyticsOutcome.success,
+    );
   }
 
   /// Records the returned outcome of a Nostr sign-in or key import.
@@ -161,19 +169,38 @@ class AuthAnalyticsTracker {
     );
   }
 
-  void _send(String name, Map<String, Object> parameters) {
+  void _send(
+    String name,
+    Map<String, Object> parameters, {
+    bool syncIdentity = false,
+  }) {
     final sink = _analytics;
     if (sink == null) return;
-    unawaited(_logSafe(sink, name, parameters));
+    unawaited(
+      _logSafe(sink, name, parameters, syncIdentity: syncIdentity),
+    );
   }
 
   Future<void> _logSafe(
     AnalyticsEventSink sink,
     String name,
-    Map<String, Object> parameters,
-  ) async {
+    Map<String, Object> parameters, {
+    required bool syncIdentity,
+  }) async {
     try {
       if (_collectionAllowed?.call() != true) return;
+      if (syncIdentity) {
+        try {
+          await _syncAuthenticatedIdentity?.call();
+        } on Object catch (error) {
+          Log.warning(
+            'Auth analytics identity sync failed (event=$name, '
+            'error=${error.runtimeType})',
+            name: 'AuthAnalyticsTracker',
+            category: LogCategory.auth,
+          );
+        }
+      }
       await sink.logEvent(name: name, parameters: parameters);
     } on Object catch (error) {
       // The type only: an error's text can carry details we must not log.

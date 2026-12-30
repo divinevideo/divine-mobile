@@ -271,13 +271,6 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
           category: LogCategory.system,
         );
 
-        // Reset performance tracker sessions to prevent stale start
-        // times from producing absurd load-time measurements (e.g.
-        // 27+ hours) when providers re-fire on resume.
-        ref.read(feedPerformanceTrackerProvider).resetAllSessions();
-        ref.read(screenAnalyticsServiceProvider).resetAllSessions();
-        ref.read(surfacePerformanceTrackerProvider).resetAllSessions();
-
         // Notify foreground state provider - enables visibility detection
         ref.read(appForegroundProvider.notifier).setForeground(true);
         ref.invalidate(accountEnforcementStatusProvider);
@@ -290,6 +283,13 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
         // background, so a real background redials every relay. Redialling
         // after a transient inactive would only drop replies in flight.
         if (_backgroundedSinceResume) {
+          // Only reset performance tracker sessions after a real backgrounding;
+          // transient inactive -> resumed (e.g. OS permission modal) must not
+          // wipe in-flight initial feed loads.
+          ref.read(feedPerformanceTrackerProvider).resetAllSessions();
+          ref.read(screenAnalyticsServiceProvider).resetAllSessions();
+          ref.read(surfacePerformanceTrackerProvider).resetAllSessions();
+
           runDetached(
             _reconnectRelays(),
             'reconnect relays after app resume',

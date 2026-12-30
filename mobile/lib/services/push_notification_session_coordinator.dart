@@ -11,6 +11,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/push_notification_service.dart';
+import 'package:openvine/services/push_permission_prompt_gate.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -45,6 +46,7 @@ final class _PushRegistrationOperation {
   Event? deferredCleanupDeregistrationEvent;
   _PushRegistrationPhase phase = _PushRegistrationPhase.beforePushService;
   bool cleanupScheduled = false;
+  final cancelCompleter = Completer<void>();
 
   void wakeRetry() {
     retryTimer?.cancel();
@@ -54,7 +56,12 @@ final class _PushRegistrationOperation {
     if (waiter != null && !waiter.isCompleted) waiter.complete();
   }
 
-  void cancel() => wakeRetry();
+  void cancel() {
+    if (!cancelCompleter.isCompleted) {
+      cancelCompleter.complete();
+    }
+    wakeRetry();
+  }
 }
 
 class PushNotificationSessionCoordinator {
@@ -64,17 +71,20 @@ class PushNotificationSessionCoordinator {
     required PushReadinessReader readReadiness,
     required PushServiceReader readPushService,
     required CleanupClientFactoryReader readCleanupClientFactory,
+    PushPermissionPromptWaiter? waitForPermissionPrompt,
   }) : _authService = authService,
        _firebaseMessaging = firebaseMessaging,
        _readReadiness = readReadiness,
        _readPushService = readPushService,
-       _readCleanupClientFactory = readCleanupClientFactory;
+       _readCleanupClientFactory = readCleanupClientFactory,
+       _waitForPermissionPrompt = waitForPermissionPrompt;
 
   final AuthService _authService;
   final FirebaseMessaging _firebaseMessaging;
   final PushReadinessReader _readReadiness;
   final PushServiceReader _readPushService;
   final CleanupClientFactoryReader _readCleanupClientFactory;
+  final PushPermissionPromptWaiter? _waitForPermissionPrompt;
 
   final _activeRegistrations = <_PushRegistrationOperation>{};
   static const _registrationRetryDelays = [
@@ -425,8 +435,20 @@ class PushNotificationSessionCoordinator {
     _PushRegistrationOperation operation,
   ) async {
     try {
-      final current = await _firebaseMessaging.getNotificationSettings();
+      var current = await _firebaseMessaging.getNotificationSettings();
       if (!_isRegistrationCurrent(operation)) return;
+
+      if (current.authorizationStatus == AuthorizationStatus.notDetermined &&
+          !ScreenshotMode.enabled &&
+          _permissionRequestFuture == null) {
+        final waitForPrompt = _waitForPermissionPrompt;
+        if (waitForPrompt != null) {
+          await waitForPrompt(cancel: operation.cancelCompleter.future);
+          if (!_isRegistrationCurrent(operation)) return;
+          current = await _firebaseMessaging.getNotificationSettings();
+          if (!_isRegistrationCurrent(operation)) return;
+        }
+      }
 
       final settings = await _resolvePermissionSettings(current);
 

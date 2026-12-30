@@ -11,6 +11,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -390,6 +391,9 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPreferences),
         firebaseMessagingProvider.overrideWithValue(messaging),
+        pushPermissionPromptWaiterProvider.overrideWithValue(
+          ({required cancel}) async {},
+        ),
         authServiceProvider.overrideWithValue(authService),
         pushNotificationServiceProvider.overrideWithValue(pushService),
         notificationPreferencesStoreProvider.overrideWithValue(preferenceStore),
@@ -3776,6 +3780,103 @@ void main() {
 
         expect(requestCount, 1);
         expect(events, ['register $pubkeyB']);
+      },
+    );
+
+    test(
+      'defers requestPermission until first video playback via '
+      'pushPermissionPromptWaiterProvider',
+      () async {
+        when(
+          () => messaging.getNotificationSettings(),
+        ).thenAnswer((_) async => _settings(AuthorizationStatus.notDetermined));
+        when(
+          () => messaging.requestPermission(
+            alert: any(named: 'alert'),
+            announcement: any(named: 'announcement'),
+            badge: any(named: 'badge'),
+            carPlay: any(named: 'carPlay'),
+            criticalAlert: any(named: 'criticalAlert'),
+            provisional: any(named: 'provisional'),
+            sound: any(named: 'sound'),
+            providesAppNotificationSettings: any(
+              named: 'providesAppNotificationSettings',
+            ),
+          ),
+        ).thenAnswer((_) async => _settings(AuthorizationStatus.authorized));
+
+        // Build container WITHOUT overriding pushPermissionPromptWaiterProvider
+        // so the real FirstPlaybackPushPromptGate runs.
+        final nostrSession = _TestNostrSession(
+          const NostrSessionReadiness.signedOut(),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+            firebaseMessagingProvider.overrideWithValue(messaging),
+            authServiceProvider.overrideWithValue(authService),
+            pushNotificationServiceProvider.overrideWithValue(pushService),
+            notificationPreferencesStoreProvider.overrideWithValue(
+              preferenceStore,
+            ),
+            accountPreferenceStoreProvider.overrideWithValue(readAccounts),
+            dmTicketRegistrationProvider.overrideWithValue(null),
+            nostrSessionProvider.overrideWith(() => nostrSession),
+            nostrClientFactoryProvider.overrideWithValue(
+              ({dbClient, environmentConfig, signer, statisticsService}) =>
+                  defaultCleanupClient,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(pushNotificationSyncProvider);
+        await emitReady(nostrSession, pubkeyA);
+
+        // At t=0 before any video plays, requestPermission must NOT be called.
+        verifyNever(
+          () => messaging.requestPermission(
+            alert: any(named: 'alert'),
+            announcement: any(named: 'announcement'),
+            badge: any(named: 'badge'),
+            carPlay: any(named: 'carPlay'),
+            criticalAlert: any(named: 'criticalAlert'),
+            provisional: any(named: 'provisional'),
+            sound: any(named: 'sound'),
+            providesAppNotificationSettings: any(
+              named: 'providesAppNotificationSettings',
+            ),
+          ),
+        );
+
+        // Simulate a video rendering its first frame and finishing playback.
+        final timer = FeedFirstFrameMetrics.start(
+          videoId: 'video-first-play',
+          index: 0,
+        )..complete(loadedFromCache: false);
+        timer.end(FeedPlaybackSessionEnd.swipe, loadedFromCache: false);
+        await pumpEventQueue(times: 4);
+
+        verify(
+          () => messaging.requestPermission(
+            alert: any(named: 'alert'),
+            announcement: any(named: 'announcement'),
+            badge: any(named: 'badge'),
+            carPlay: any(named: 'carPlay'),
+            criticalAlert: any(named: 'criticalAlert'),
+            provisional: any(named: 'provisional'),
+            sound: any(named: 'sound'),
+            providesAppNotificationSettings: any(
+              named: 'providesAppNotificationSettings',
+            ),
+          ),
+        ).called(1);
+        verify(
+          () => pushService.register(
+            pubkeyA,
+            isCurrent: any(named: 'isCurrent'),
+          ),
+        ).called(1);
       },
     );
   });

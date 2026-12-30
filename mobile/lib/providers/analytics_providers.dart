@@ -130,12 +130,24 @@ final creationAnalyticsTrackerProvider = Provider<CreationAnalyticsTracker>(
 
 /// Measures auth method starts and outcomes through the existing Firebase
 /// analytics sink and consent gate.
+///
+/// Awaits `AnalyticsIdentityCoordinator.setUserId` before successful
+/// `auth_method_completed` events so the event carries the authenticated
+/// `user_id` instead of racing the async `authStateStream` listener.
 final authAnalyticsTrackerProvider = Provider<AuthAnalyticsTracker>(
   (ref) => AuthAnalyticsTracker(
     analytics: ref.watch(analyticsEventSinkProvider),
     collectionAllowed: () => AnalyticsService.storedAnalyticsConsent(
       ref.read(sharedPreferencesProvider),
     ),
+    syncAuthenticatedIdentity: () async {
+      final pubkeyHex = ref.read(authServiceProvider).currentPublicKeyHex;
+      if (pubkeyHex != null) {
+        await ref
+            .read(analyticsIdentityCoordinatorProvider)
+            .setUserId(pubkeyHex);
+      }
+    },
   ),
 );
 
