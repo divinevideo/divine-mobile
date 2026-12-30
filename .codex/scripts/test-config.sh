@@ -1238,4 +1238,6 @@ fi
 
 "$REPO_ROOT/.codex/scripts/test-agent-device-tools.sh"
 
+"$REPO_ROOT/.codex/scripts/test-pr-screenshots-skill.sh"
+
 echo "Codex configuration checks passed."
