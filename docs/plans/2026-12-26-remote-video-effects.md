@@ -1,6 +1,6 @@
 # Loading video effects from the backend
 
-**Status:** Proposed, not scheduled. Nothing in this plan is built yet. The code references describe `main` on 2026-12-26.
+**Status:** Proposed, not scheduled ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)). Of the plan, only the part of step 1 that keeps unknown effects in drafts is built ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)); saved styles still drop them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts, which were updated on 2026-12-30.
 
 ## Goal
 
@@ -100,7 +100,7 @@ Keeping the tables works because they are small: today's 12 looks take 221 KB to
 
 A draft stores the look's ID, version and hash, but no file path. The path changes with app updates on iOS, the hash never does.
 
-**Needed in stage 1:** Today the app skips an unknown effect without saying so (`videoEffectEntriesFromMeta`). As soon as someone changes the effects in that draft, the list is written back without it, and it is gone for good. The app has to keep such entries from stage 1 on, so that it does not lose stage 2 effects later.
+**Needed in stage 1:** The app skips an unknown effect without saying so (`videoEffectEntriesFromMeta`), but since #12580 it keeps the entry when someone changes the other effects in that draft. Before, the list was written back without it, and it was gone for good. Saved styles still lose such entries (`EffectStyle.fromJson`), and applying a style replaces every effect of the video, the unknown ones included.
 
 | Case | Behavior |
 | --- | --- |
@@ -161,7 +161,7 @@ Files are never deleted, because drafts refer to them. A new look costs each per
 
 ### Order
 
-1. Keep unknown effects in drafts and saved styles instead of dropping them. This is useful on its own and can ship first.
+1. Keep unknown effects in drafts and saved styles instead of dropping them. Drafts do since #12580; saved styles are still open.
 2. Teach the app the prefix `divine.remoteLook.` and add one renderer per platform that draws any color table from a file.
 3. Add the catalog: download, checks, storage, and the tiles in the picker.
 4. Add the publish script, the staging folder and the staging key, and test one look end to end.
@@ -180,7 +180,7 @@ All paths are under `mobile/`.
 | Renderer on iOS and macOS | `ios/Runner/LookVideoEffect.swift`, shared by both | Registered in each `AppDelegate.swift`. Reads its table from the Flutter assets today |
 | Renderer on Android | `LookVideoEffect.kt` in `android/app/src/main/kotlin/co/openvine/app/videoeffects/` | Registered in `MainActivity.kt`. Reads its table from the Flutter assets today |
 | Picker tile | `lib/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart` | `shaders/look.frag` already draws any table, so stage 1 needs no preview images |
-| Reading drafts | `videoEffectEntriesFromMeta` in `lib/extensions/video_editor_history_extensions.dart` | Drops unknown effects. `EffectStyle.fromJson` does the same for saved styles |
+| Reading drafts | `videoEffectEntriesFromMeta` in `lib/extensions/video_editor_history_extensions.dart` | Skips unknown effects; `videoEffectEntriesToMeta` beside it puts them back unchanged when the list is written. `EffectStyle.fromJson` still drops them for saved styles |
 | Model for downloads | `lib/utils/animated_sticker.dart` | Shows the retry, stall and app-resume handling |
 
 Draw every loaded look through one native ID and pass the file path as a parameter at render time. A render that names an ID nobody registered fails, so registering each look on its own would tie rendering to the catalog.
