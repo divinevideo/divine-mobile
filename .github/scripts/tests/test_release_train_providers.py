@@ -564,6 +564,12 @@ class PlayDraftRecoveryTest(unittest.TestCase):
                 self.run_upload(ResponseUnavailable("lost"), check)
             self.assertEqual(failure.exception.diagnostic, diagnostic)
 
+    def test_edit_reply_without_an_id_is_a_provider_error(self):
+        for reply in [{}, {"id": None}, [], None]:
+            with self.subTest(reply=reply), self.assertRaisesRegex(ProviderError, "no edit ID"):
+                self.http = StrictHTTP()
+                self.run_upload(ResponseUnavailable("lost"), self.older, {}, reply)
+
     def test_unexpected_upload_reply_reaches_no_track(self):
         for reply in [{"versionCode": 11}, {}, []]:
             with self.subTest(reply=reply), self.assertRaisesRegex(ProviderError, "versionCode differs"):

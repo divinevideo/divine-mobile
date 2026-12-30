@@ -484,12 +484,19 @@ class Play:
         """
         for delay in PLAY_EDIT_RETRY_DELAYS:
             try:
-                return self.call("POST", "/edits", {})["id"]
+                return self._open_edit()
             except ProviderError as error:
                 if (error.diagnostic or {}).get("code", 0) < 500:
                     raise
             self.sleep(delay)
-        return self.call("POST", "/edits", {})["id"]
+        return self._open_edit()
+
+    def _open_edit(self):
+        reply = self.call("POST", "/edits", {})
+        edit = reply.get("id") if isinstance(reply, dict) else None
+        if not isinstance(edit, str) or not edit:
+            raise ProviderError("Google Play edit failed: no edit ID in the response")
+        return edit
 
     def commit(self, edit, *, changes_not_sent_for_review=False):
         query = "changesInReviewBehavior=ERROR_IF_IN_REVIEW"
