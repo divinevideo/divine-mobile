@@ -13,6 +13,7 @@ class FilteredFeedNotice extends StatelessWidget {
   const FilteredFeedNotice({
     required this.reasons,
     this.onRetry,
+    this.onSettingsClosed,
     this.compact = false,
     super.key,
   });
@@ -20,6 +21,7 @@ class FilteredFeedNotice extends StatelessWidget {
   final Set<FeedHiddenReason> reasons;
   final bool compact;
   final VoidCallback? onRetry;
+  final VoidCallback? onSettingsClosed;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +57,10 @@ class FilteredFeedNotice extends StatelessWidget {
               ),
               for (final reason in FeedHiddenReason.values)
                 if (reasons.contains(reason))
-                  _Explanation(reason: reason, onRetry: onRetry),
+                  _Explanation(
+                    reason: reason,
+                    onSettingsClosed: onSettingsClosed ?? onRetry,
+                  ),
               if (onRetry != null) ...[
                 const SizedBox(height: 12),
                 DivineButton(
@@ -74,10 +79,10 @@ class FilteredFeedNotice extends StatelessWidget {
 }
 
 class _Explanation extends StatelessWidget {
-  const _Explanation({required this.reason, required this.onRetry});
+  const _Explanation({required this.reason, required this.onSettingsClosed});
 
   final FeedHiddenReason reason;
-  final VoidCallback? onRetry;
+  final VoidCallback? onSettingsClosed;
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +130,7 @@ class _Explanation extends StatelessWidget {
               expanded: true,
               onPressed: () async {
                 await context.push<void>(setting.location);
-                if (context.mounted) onRetry?.call();
+                if (context.mounted) onSettingsClosed?.call();
               },
             ),
           ),

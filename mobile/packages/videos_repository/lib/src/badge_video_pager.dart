@@ -2,6 +2,7 @@
 
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
+import 'package:videos_repository/src/video_visibility_policy.dart';
 
 /// Fetches holder videos across any number of authors without dropping groups
 /// after Funnelcake's 200-author request limit.
@@ -18,6 +19,7 @@ class BadgeVideoPager {
     required FunnelcakeApiClient client,
     required List<String> authors,
     required List<VideoEvent> Function(List<VideoStats>) transform,
+    Set<FeedHiddenReason>? hiddenReasons,
     bool Function(VideoEvent)? isVisible,
     bool Function(VideoEvent)? isSeen,
     Future<void> Function()? beforePage,
@@ -26,6 +28,7 @@ class BadgeVideoPager {
     int? before,
   }) : _client = client,
        _transform = transform,
+       _hiddenReasons = hiddenReasons ?? const {},
        _isVisible = isVisible,
        _isSeen = isSeen,
        _beforePage = beforePage,
@@ -40,6 +43,7 @@ class BadgeVideoPager {
 
   final FunnelcakeApiClient _client;
   final List<VideoEvent> Function(List<VideoStats>) _transform;
+  final Set<FeedHiddenReason> _hiddenReasons;
 
   /// Re-checked when a buffered video is served. [_transform] filters at
   /// fetch time, and a chunk buffers up to 100 videos, so an author blocked
@@ -60,6 +64,9 @@ class BadgeVideoPager {
   /// An empty first page with this set means every video the pager read was
   /// seen or hidden, not that these authors posted nothing.
   bool get seenVideosHidden => _seenVideosHidden;
+
+  /// Rules that excluded candidates during pager reads.
+  Set<FeedHiddenReason> get hiddenReasons => Set.unmodifiable(_hiddenReasons);
 
   /// Whether a chunk still has buffered or unread videos.
   bool get hasMore =>

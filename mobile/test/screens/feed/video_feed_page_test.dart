@@ -979,6 +979,61 @@ void main() {
     });
 
     testWidgets(
+      'filtered For You page with continuation loads more on Retry and '
+      'refreshes after returning from settings',
+      (tester) async {
+        final returned = Completer<void>();
+        final router = _MockGoRouter();
+        when(
+          () => router.push<void>(any(), extra: any(named: 'extra')),
+        ).thenAnswer((_) => returned.future);
+        whenListen(
+          videoFeedBloc,
+          const Stream<VideoFeedBlocState>.empty(),
+          initialState: const VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            source: VideoFeedSource.forYou(),
+            paginationCursor: 'continuation',
+            hiddenReasons: {FeedHiddenReason.camera},
+          ),
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: InheritedGoRouter(
+              goRouter: router,
+              child: MultiBlocProvider(
+                providers: [
+                  BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+                  BlocProvider<VideoPlaybackStatusCubit>(
+                    create: (_) => VideoPlaybackStatusCubit(),
+                  ),
+                  BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+                ],
+                child: const VideoFeedView(),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.widgetWithText(DivineButton, 'Retry'));
+        verify(
+          () => videoFeedBloc.add(const VideoFeedLoadMoreRequested()),
+        ).called(1);
+        verifyNever(() => videoFeedBloc.add(const VideoFeedRefreshRequested()));
+
+        await tester.tap(find.widgetWithText(DivineButton, 'Review settings'));
+        await tester.pump();
+        returned.complete();
+        await tester.pumpAndSettle();
+
+        verify(
+          () => videoFeedBloc.add(const VideoFeedRefreshRequested()),
+        ).called(1);
+      },
+    );
+
+    testWidgets(
       'can retry an empty Latest page with a saved pagination cursor',
       (tester) async {
         whenListen(

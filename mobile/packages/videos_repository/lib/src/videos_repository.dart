@@ -667,14 +667,30 @@ class VideosRepository {
       throw const FunnelcakeNotConfiguredException();
     }
     final unique = authors.toSet().toList()..sort();
+    final hiddenReasons = <FeedHiddenReason>{};
     return BadgeVideoPager(
       client: client,
       authors: unique,
       prepareSeen: hideSeen ? _seenVideoLookup?.ensurePage : null,
       // Eight of the pager's 100-video reads, like Following's direct path.
       maxHiddenPerPage: hideSeen ? maxSeenOnlyFeedPages * 100 : null,
-      transform: (stats) => _transformVideoStats(stats, sortByCreatedAt: false),
-      isVisible: (video) => !_isBlockedOrDeleted(video),
+      transform: (stats) => _transformVideoStats(
+        stats,
+        sortByCreatedAt: false,
+        hiddenReasons: hiddenReasons,
+      ),
+      hiddenReasons: hiddenReasons,
+      isVisible: (video) {
+        if (isVideoKnownDeleted(video)) {
+          hiddenReasons.add(FeedHiddenReason.unavailable);
+          return false;
+        }
+        if (isBlocked(video)) {
+          hiddenReasons.add(FeedHiddenReason.blocked);
+          return false;
+        }
+        return true;
+      },
       isSeen: hideSeen ? _wasSeen : null,
     );
   }

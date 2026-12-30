@@ -63,6 +63,9 @@ class _MockVideosRepository extends Mock implements VideosRepository {
 
   @override
   bool isVideoKnownDeleted(VideoEvent video) => false;
+
+  @override
+  bool isBlocked(VideoEvent video) => false;
 }
 
 /// A fixed Classics page for the warmup test independent of archive routing.
@@ -84,6 +87,9 @@ class _MockBadgeVideoPager extends Mock implements BadgeVideoPager {
   // A real pager reports false until it leaves out a video already seen.
   @override
   bool get seenVideosHidden => false;
+
+  @override
+  Set<FeedHiddenReason> get hiddenReasons => const {};
 }
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
@@ -324,6 +330,7 @@ void main() {
           () => mockVideosRepository.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
         final session = ClassicFeedSession(
@@ -366,6 +373,7 @@ void main() {
         () => mockVideosRepository.applyContentPreferences(
           any(),
           includeUnavailable: any(named: 'includeUnavailable'),
+          onHidden: any(named: 'onHidden'),
         ),
       ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
       final session = ClassicFeedSession(
@@ -1195,6 +1203,7 @@ void main() {
           () => mockVideosRepository.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
         classicsSession = ClassicFeedSession(

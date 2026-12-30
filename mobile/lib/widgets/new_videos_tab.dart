@@ -171,7 +171,12 @@ class _NewVideosTabState extends ConsumerState<NewVideosTab> {
           feedState.hiddenReasons.isNotEmpty) {
         return FilteredFeedNotice(
           reasons: feedState.hiddenReasons,
-          onRetry: _refreshNewVideos,
+          onRetry: feedState.hasMoreContent
+              ? () => ref
+                    .read(newVideosFeedProvider(widget.feed).notifier)
+                    .loadMore()
+              : _refreshNewVideos,
+          onSettingsClosed: _refreshNewVideos,
         );
       }
       return _NewVideosContent(

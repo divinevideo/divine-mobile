@@ -39,6 +39,7 @@ void main() {
     when(pager.loadMore).thenAnswer((_) async => <VideoEvent>[]);
     when(() => pager.hasMore).thenReturn(true);
     when(() => pager.seenVideosHidden).thenReturn(false);
+    when(() => pager.hiddenReasons).thenReturn(const {});
   });
   FollowingVideoFeedSession session({
     Future<Iterable<String>> Function()? holders,
@@ -97,6 +98,7 @@ void main() {
         when(keepsSeen.loadMore).thenAnswer((_) async => []);
         when(() => keepsSeen.hasMore).thenReturn(false);
         when(() => keepsSeen.seenVideosHidden).thenReturn(false);
+        when(() => keepsSeen.hiddenReasons).thenReturn(const {});
         // Leaving hideSeen out matches the default, false.
         when(() => videos.createBadgeVideoPager(any())).thenReturn(keepsSeen);
         final feed = session(holders: () async => ['2' * 64]);
@@ -140,6 +142,7 @@ void main() {
         when(replacement.loadMore).thenAnswer((_) async => []);
         when(() => replacement.hasMore).thenReturn(false);
         when(() => replacement.seenVideosHidden).thenReturn(false);
+        when(() => replacement.hiddenReasons).thenReturn(const {});
         when(
           () => videos.createBadgeVideoPager(any(), hideSeen: true),
         ).thenReturn(replacement);
@@ -552,6 +555,24 @@ void main() {
         expect(feed.hasBadgeAuthors, isTrue);
         await load(feed);
         expect(feed.hasBadgeAuthors, isFalse);
+      },
+    );
+    test(
+      'badge pages carry hiddenReasons when empty and clear when videos exist',
+      () async {
+        final feed = session(holders: () async => ['2' * 64]);
+        when(
+          () => pager.hiddenReasons,
+        ).thenReturn(const {FeedHiddenReason.camera});
+        final first = await load(feed);
+        expect(first.hiddenReasons, {FeedHiddenReason.camera});
+
+        final next = await load(feed, cursor: 'badge-following');
+        expect(next.hiddenReasons, {FeedHiddenReason.camera});
+
+        when(pager.loadMore).thenAnswer((_) async => [_video]);
+        final withVideo = await load(feed, cursor: 'badge-following');
+        expect(withVideo.hiddenReasons, isEmpty);
       },
     );
   });

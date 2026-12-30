@@ -427,10 +427,12 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       return;
     }
     final snapshot = classicSession.state;
+    final reasons = <FeedHiddenReason>{...snapshot.hiddenReasons};
     final videos = _removalRepository.applyContentPreferences(
       snapshot.videos,
       // The session keeps the playing prefix stable during live marks.
       includeUnavailable: true,
+      onHidden: reasons.add,
     );
     final activeKey = state.videos.isEmpty
         ? null
@@ -443,6 +445,11 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     emit(
       state.copyWith(
         videos: videos,
+        hiddenReasons: videos.isEmpty
+            ? (reasons.isNotEmpty
+                  ? Set.unmodifiable(reasons)
+                  : state.hiddenReasons)
+            : const {},
         currentIndex: activeIndex < 0 ? 0 : activeIndex,
         hasMore: snapshot.hasMore,
         paginationCursor: snapshot.cursor,
@@ -2199,18 +2206,24 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         .take(state.currentIndex)
         .where(isRemoved)
         .length;
+    final removedVideos = state.videos.where(isRemoved).toList();
     final survivors = state.videos.where((video) => !isRemoved(video)).toList();
     final removedVisibleVideo = survivors.length != state.videos.length;
     final removedIds = {
       videoId,
-      ...state.videos.where(isRemoved).map((video) => video.id.toLowerCase()),
+      ...removedVideos.map((video) => video.id.toLowerCase()),
     };
+    final nextHiddenReasons = removedVisibleVideo && survivors.isEmpty
+        ? (reasons.isNotEmpty
+              ? reasons
+              : removedVideos.any(_removalRepository.isBlocked)
+              ? const {FeedHiddenReason.blocked}
+              : const {FeedHiddenReason.unavailable})
+        : state.hiddenReasons;
     emit(
       state.copyWith(
         videos: survivors,
-        hiddenReasons: removedVisibleVideo && survivors.isEmpty
-            ? (reasons.isEmpty ? const {FeedHiddenReason.unavailable} : reasons)
-            : state.hiddenReasons,
+        hiddenReasons: nextHiddenReasons,
         currentIndex: survivors.isEmpty
             ? 0
             : (state.currentIndex - removedBeforeCursor).clamp(

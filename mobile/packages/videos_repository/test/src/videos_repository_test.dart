@@ -364,6 +364,12 @@ void main() {
             videos.last.id,
           ]);
           expect(pager.hasMore, isFalse);
+          expect(pager.hiddenReasons, {
+            if (hideBy == 'block')
+              FeedHiddenReason.blocked
+            else
+              FeedHiddenReason.unavailable,
+          });
           verify(
             () => client.getVideosByAuthors(
               authors: any(named: 'authors'),
