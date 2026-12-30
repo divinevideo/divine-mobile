@@ -26,6 +26,7 @@ from start_ios_release import TEAM_ID as CM_TEAM_ID
 
 from release_train.allocator import derive_version, ios_claimed_versions, reconcile
 from release_train.campaign_drafts import publish_release_drafts
+from release_train.social_announcements import publish_social_announcements
 from release_train.coordinator import (
     ACTIVE,
     APPLE_PLATFORMS,
@@ -3016,12 +3017,16 @@ def main(env=os.environ):
         runtime.store.save(state)
         execute_plan(plan, state, snapshot, runtime.store, runtime)
     draft_messages = publish_release_drafts(snapshot, env, levels, dry_run=dry)
+    social_messages = publish_social_announcements(
+        snapshot, env, levels, ledger=runtime.ledger, dry_run=dry
+    )
     summary = [
         "Release train " + ("dry run" if dry else "tick"),
         *plan["reasons"],
         *rejection_notes,
         *plan["errors"],
         *draft_messages,
+        *social_messages,
     ]
     summary += [a["platform"] + ": " + a["kind"] for a in plan["actions"]]
     summary += [

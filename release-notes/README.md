@@ -43,6 +43,31 @@ API references: [Responses structured outputs](https://docs.lunaroute.com/api/re
 [Play localized release notes](https://developers.google.com/android-publisher/api-ref/rest/v3/edits.tracks),
 [Play's 500-character limit](https://support.google.com/googleplay/android-developer/answer/9859348).
 
+## Automated social release announcements
+
+Once a store confirms a release is publicly live (`READY_FOR_SALE` or
+`READY_FOR_DISTRIBUTION` for iOS/macOS when the corresponding release-train
+level is `app-store`, or a verified `PlayAvailability` match for Android at
+`production`), the hourly `Store release train` workflow can auto-post the
+release to Discord, Bluesky, X, and Nostr using the retained `en-US` store
+release notes (falling back to a short release notice and store link if notes
+are unavailable).
+
+Each destination is strictly opt-in via the protected `store-release` GitHub
+environment. Unconfigured destinations make no network or ledger calls, and
+announcement failures never block store operations. To avoid duplicate posts
+across hourly ticks, each successful post records a create-only receipt at
+`announcements/{platform}/{channel}/{version}/{destination}.json` in
+`divine-release-provenance` (the announcer fails closed without posting if the
+provenance ledger cannot be read).
+
+| Destination | `store-release` secrets | `store-release` variables (optional unless noted) |
+| --- | --- | --- |
+| Discord | `DISCORD_RELEASE_WEBHOOK_URL` | — |
+| Bluesky | `BLUESKY_APP_PASSWORD` | `BLUESKY_HANDLE` (required), `BLUESKY_PDS_URL` (defaults to `https://bsky.social`) |
+| X (Twitter) | `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_TOKEN_SECRET` | — |
+| Nostr | `NOSTR_RELEASE_NSEC` (`nsec1...` or 64-char hex) | `NOSTR_RELEASE_RELAYS` (comma-separated `wss://` URLs; defaults to `wss://relay.divine.video,wss://relay.damus.io,wss://nos.lol`) |
+
 ## Historical release record: 1.0.27
 
 As of October 31, 2026, **1.0.27 was the documented release**. Start with
