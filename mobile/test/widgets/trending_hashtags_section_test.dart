@@ -240,6 +240,7 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             routerConfig: router,
+            builder: guardPagePushes(router),
           ),
         );
         await tester.pumpAndSettle();

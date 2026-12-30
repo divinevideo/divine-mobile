@@ -35,6 +35,7 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
 
@@ -726,6 +727,99 @@ void main() {
         expect(result.videoDetailRoutes, isEmpty);
         expect(result.profileNpubs, hasLength(1));
         expect(result.profileNpubs.single, startsWith('npub'));
+      });
+
+      group('a row tapped again while its video is looked up', () {
+        const targetEventId = 'slow_parent_comment';
+        late List<Completer<Event?>> lookups;
+
+        Future<_RoutedViewResult> pumpAndTapTwice(WidgetTester tester) async {
+          final videoService = _MockVideoEventService();
+          final nostrClient = _MockNostrClient();
+          lookups = [];
+          when(() => videoService.getVideoById(any())).thenReturn(null);
+          when(() => nostrClient.fetchEventById(targetEventId)).thenAnswer((_) {
+            lookups.add(Completer<Event?>());
+            return lookups.last.future;
+          });
+          when(() => mockBloc.state).thenReturn(
+            NotificationFeedState(
+              status: NotificationFeedStatus.loaded,
+              notifications: [
+                ActorNotification(
+                  id: 'slow',
+                  type: NotificationKind.reply,
+                  actor: const ActorInfo(
+                    pubkey: syntheticTestPubkey,
+                    displayName: 'Bob',
+                  ),
+                  timestamp: DateTime(2026),
+                  targetEventId: targetEventId,
+                ),
+              ],
+            ),
+          );
+          final result = await _pumpRoutedViewFull(
+            tester,
+            mockBloc,
+            videoEventService: videoService,
+            nostrClient: nostrClient,
+            videosRepository: _MockVideosRepository(),
+          );
+
+          await tester.tap(find.byType(NotificationListItem).first);
+          await tester.pump(const Duration(seconds: 1));
+          await tester.tap(find.byType(NotificationListItem).first);
+          await tester.pump();
+          expect(lookups, hasLength(2));
+          return result;
+        }
+
+        Event videoEvent() => Event(
+          'd' * 64,
+          NIP71VideoKinds.addressableShortVideo,
+          const [
+            ['d', 'slow-video'],
+          ],
+          '',
+          createdAt: 1700000000,
+        )..id = targetEventId;
+
+        testWidgets('opens the actor profile once when no video is found', (
+          tester,
+        ) async {
+          final result = await pumpAndTapTwice(tester);
+
+          lookups.first.complete(null);
+          await tester.pumpAndSettle();
+          lookups.last.complete(null);
+          await tester.pumpAndSettle();
+
+          expect(result.profileNpubs, hasLength(1));
+        });
+
+        testWidgets('opens the video once', (tester) async {
+          final result = await pumpAndTapTwice(tester);
+
+          lookups.first.complete(videoEvent());
+          await tester.pumpAndSettle();
+          lookups.last.complete(videoEvent());
+          await tester.pumpAndSettle();
+
+          expect(result.videoDetailRoutes, hasLength(1));
+        });
+
+        testWidgets('opens one page when both lookups end in one frame', (
+          tester,
+        ) async {
+          final result = await pumpAndTapTwice(tester);
+
+          lookups.first.complete(null);
+          lookups.last.complete(null);
+          await tester.pumpAndSettle();
+
+          expect(result.profileNpubs, hasLength(1));
+        });
       });
 
       testWidgets('reply tap falls back to actor profile when the root '

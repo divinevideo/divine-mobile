@@ -13,6 +13,7 @@ import 'package:openvine/providers/hashtag_subscription_repository_provider.dart
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/hashtag_screen_router.dart';
 
+import '../../helpers/go_router.dart';
 import '../../helpers/hashtag_subscription_store.dart';
 
 void main() {
@@ -227,6 +228,7 @@ void main() {
             ],
             child: MaterialApp.router(
               routerConfig: router,
+              builder: guardPagePushes(router),
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
             ),

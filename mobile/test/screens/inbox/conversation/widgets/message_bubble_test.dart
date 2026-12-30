@@ -37,6 +37,7 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../../../../helpers/contrast.dart';
 import '../../../../helpers/decoded_images.dart';
+import '../../../../helpers/go_router.dart';
 import '../../../../helpers/stub_video_visibility.dart';
 import '../../../../helpers/test_provider_overrides.dart';
 import '../../../../helpers/test_pubkeys.dart';
@@ -147,8 +148,25 @@ Widget _routerTestApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
+      builder: guardPagePushes(router),
     ),
   );
+}
+
+/// Where to tap the link that follows [prefix] in a message.
+Offset _linkPosition(WidgetTester tester, {required String prefix}) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.textContaining(prefix, findRichText: true),
+  );
+  final glyph = paragraph
+      .getBoxesForSelection(
+        TextSelection(
+          baseOffset: prefix.length + 1,
+          extentOffset: prefix.length + 2,
+        ),
+      )
+      .first;
+  return paragraph.localToGlobal(glyph.toRect().center);
 }
 
 TapGestureRecognizer _linkRecognizer(WidgetTester tester, String linkText) {
@@ -161,24 +179,6 @@ TapGestureRecognizer _linkRecognizer(WidgetTester tester, String linkText) {
   final recognizer = _findRecognizer(richText.text, linkText);
   expect(recognizer, isNotNull);
   return recognizer!;
-}
-
-/// The first link in the text starting with [prefix], however it is rendered.
-TapGestureRecognizer _firstRecognizer(WidgetTester tester, String prefix) {
-  final richText = tester.widget<RichText>(
-    find.byWidgetPredicate(
-      (widget) =>
-          widget is RichText && widget.text.toPlainText().startsWith(prefix),
-    ),
-  );
-  TapGestureRecognizer? first;
-  richText.text.visitChildren((span) {
-    if (span case TextSpan(:final TapGestureRecognizer recognizer)) {
-      first = recognizer;
-    }
-    return first == null;
-  });
-  return first!;
 }
 
 TapGestureRecognizer? _findRecognizer(InlineSpan span, String linkText) {
@@ -1663,9 +1663,9 @@ void main() {
           await tester.pumpWidget(_routerTestApp(router));
           await tester.pump();
 
-          final recognizer = _linkRecognizer(tester, '#funny');
-          recognizer.onTap!();
-          recognizer.onTap!();
+          final link = _linkPosition(tester, prefix: 'Look ');
+          await tester.tapAt(link);
+          await tester.tapAt(link);
           await tester.pumpAndSettle();
 
           expect(find.text('feed:funny', skipOffstage: false), findsOneWidget);
@@ -1715,9 +1715,9 @@ void main() {
             await tester.pumpWidget(_routerTestApp(router));
             await tester.pump();
 
-            final recognizer = _firstRecognizer(tester, 'Look ');
-            recognizer.onTap!();
-            recognizer.onTap!();
+            final position = _linkPosition(tester, prefix: 'Look ');
+            await tester.tapAt(position);
+            await tester.tapAt(position);
             await tester.pumpAndSettle();
 
             expect(find.text('opened', skipOffstage: false), findsOneWidget);
