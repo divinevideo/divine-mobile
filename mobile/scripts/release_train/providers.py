@@ -599,6 +599,10 @@ class Play:
                     f"{lost}. Draft check: {check}", diagnostic=check.diagnostic
                 ) from None
             if present is not None:
+                logging.getLogger(__name__).warning(
+                    "Google Play upload response was lost; the exact bundle was "
+                    "found in its draft. Continuing."
+                )
                 return edit, present
             # Fence off a late upload before starting a replacement draft.
             self.call("DELETE", f"/edits/{edit}")
@@ -611,6 +615,10 @@ class Play:
         fresh = self.edit()
         if self._draft_bundle(fresh, number, digest) is not None:
             raise ProviderError("Bundle already present outside the original Play draft")
+        logging.getLogger(__name__).warning(
+            "Google Play upload was lost or its draft expired; sending the same "
+            "bundle once more in a new draft."
+        )
         return fresh, self._send_bundle(fresh, raw)
 
     def upload(self, path, number, digest, *, notes, allow_console_review=False):

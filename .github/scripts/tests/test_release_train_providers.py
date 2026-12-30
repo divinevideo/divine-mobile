@@ -476,7 +476,9 @@ class PlayDraftRecoveryTest(unittest.TestCase):
         Play("token", request=self.http).upload(self.payload, 10, self.digest, notes=play_notes())
 
     def test_expired_draft_restarts_once_with_same_signed_bytes(self):
-        self.run_upload(self.expired, {"id": "fresh"}, self.older, {"versionCode": 10}, {}, {})
+        with self.assertLogs("release_train.providers", "WARNING") as logs:
+            self.run_upload(self.expired, {"id": "fresh"}, self.older, {"versionCode": 10}, {}, {})
+        self.assertIn("once more in a new draft", logs.output[0])
         calls = self.http.calls
         self.assertEqual([c[0] for c in calls], ["POST", "POST", "POST", "GET", "POST", "PUT", "POST"])
         self.assertEqual(calls[1][3], calls[4][3])
@@ -484,9 +486,11 @@ class PlayDraftRecoveryTest(unittest.TestCase):
         self.assertIn(":commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW", calls[-1][1])
 
     def test_lost_response_recovers_exact_bundle_without_reupload(self):
-        self.run_upload(ResponseUnavailable("lost"), {
-            "bundles": [{"versionCode": 10, "sha256": self.digest}]
-        }, {}, {})
+        with self.assertLogs("release_train.providers", "WARNING") as logs:
+            self.run_upload(ResponseUnavailable("lost"), {
+                "bundles": [{"versionCode": 10, "sha256": self.digest}]
+            }, {}, {})
+        self.assertIn("found in its draft", logs.output[0])
         self.assertEqual([c[0] for c in self.http.calls], ["POST", "POST", "GET", "PUT", "POST"])
         self.assertTrue(self.http.calls[2][1].endswith("/edits/first/bundles"))
         self.assertTrue(self.http.calls[3][1].endswith("/edits/first/tracks/internal"))
