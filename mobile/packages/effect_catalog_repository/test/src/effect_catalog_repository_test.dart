@@ -211,13 +211,13 @@ void main() {
           );
           await createRepository().watchCatalog().toList();
 
-          // Stale cache entry (rev 3) beside newer durable catalog.json (rev 4).
+          // Stale cache entry (rev 3) beside a newer catalog.json (rev 4).
           await storeCatalog(signedCatalog(revision: 3));
           final fromDurable = await createRepository().storedCatalog();
           expect(fromDurable?.revision, 4);
           expect(fromDurable?.blockedLooks, {'divine.remoteLook.withdrawn'});
 
-          // Newer cache entry (rev 5) beside older durable catalog.json (rev 4).
+          // Newer cache entry (rev 5) beside an older catalog.json (rev 4).
           await storeCatalog(signedCatalog(revision: 5));
           final fromCache = await createRepository().storedCatalog();
           expect(fromCache?.revision, 5);
@@ -227,7 +227,7 @@ void main() {
       test(
         'still emits an accepted catalog when writing catalog.json fails',
         () async {
-          // Put a regular file where the looks folder would be created so writing
+          // A regular file where the looks folder would be created, so writing
           // catalog.json fails with a FileSystemException.
           File(p.join(tables.path, 'looks')).writeAsStringSync('not a dir');
           publish(

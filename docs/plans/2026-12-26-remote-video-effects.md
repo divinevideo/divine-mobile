@@ -92,7 +92,7 @@ Keeping the tables works because they are small: today's 12 looks take 221 KB to
 
 - **Display:** The picker shows the stored catalog at once and refreshes it in the background.
 - **Download:** The app loads into a temporary file, checks size and hash, and only then renames it.
-- **Clear cache:** The storage settings keep the color tables and do not count them as cache.
+- **Clear cache:** The storage settings keep the color tables and a copy of the last accepted catalog, and do not count them as cache. Without the copy, a blocked look would be drawn again and an older `revision` accepted.
 - **Sound:** A loaded look cannot follow the sound, because no flash check in the app has seen its colors.
 - **Offline without a catalog:** Only the built-in looks appear, with no error message.
 - **Color table fails to load:** The tile shows the unchanged picture, and a tap tries again.
