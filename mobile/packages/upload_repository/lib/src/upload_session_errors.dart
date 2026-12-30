@@ -96,8 +96,8 @@ class ThumbnailUploadException implements Exception {
     isTransientNetworkFailure: result.isTransientNetworkFailure,
   );
 
-  /// HTTP statuses worth another thumbnail upload; the same set
-  /// `UploadRetryPolicy.isRetriableError` retries for the video.
+  /// HTTP statuses worth another thumbnail upload. Only the video retry can
+  /// recover from a 416 by querying a saved session for the stored offset.
   static const _transientStatusCodes = {408, 429, 500, 502, 503, 504};
 
   final ThumbnailUploadFailureStage stage;

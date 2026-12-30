@@ -79,8 +79,8 @@ class _FallbackAdapter implements HttpClientAdapter {
 /// (`init`, `chunk` or `complete`) pending until it is cancelled.
 /// [abortRange] drops the first PUT of that chunk the way a network switch
 /// does on Android, before the server stores it; [lostReplyRange] drops it
-/// after. Like the server, a chunk that does not start at the stored offset
-/// gets 416. Completion answers [completeStatus].
+/// after. A chunk that does not start at the stored offset gets
+/// [wrongOffsetStatus]. Completion answers [completeStatus].
 class _UploadOriginAdapter implements HttpClientAdapter {
   _UploadOriginAdapter({
     required this.hash,
@@ -91,6 +91,7 @@ class _UploadOriginAdapter implements HttpClientAdapter {
     this.hold,
     this.abortRange,
     this.lostReplyRange,
+    this.wrongOffsetStatus = 416,
   });
 
   static const chunkSize = 16;
@@ -103,6 +104,7 @@ class _UploadOriginAdapter implements HttpClientAdapter {
   final String? hold;
   final String? abortRange;
   final String? lostReplyRange;
+  final int wrongOffsetStatus;
   var _aborted = false;
   var _replyLost = false;
   var _storedOffset = 0;
@@ -177,7 +179,9 @@ class _UploadOriginAdapter implements HttpClientAdapter {
       }
       final bounds = RegExp(r'bytes (\d+)-(\d+)/').firstMatch(range)!;
       if (int.parse(bounds[1]!) != _storedOffset) {
-        return _json({'error': 'Expected next offset $_storedOffset'}, 416);
+        return _json({
+          'error': 'Expected next offset $_storedOffset',
+        }, wrongOffsetStatus);
       }
       _storedOffset = int.parse(bounds[2]!) + 1;
       if (range == lostReplyRange && !_replyLost) {
@@ -731,6 +735,27 @@ void main() {
             expect(attempts, 1);
           },
         );
+
+        test('completes when the server answers a chunk with a conflict '
+            'because it has the whole file', () async {
+          final adapter = _UploadOriginAdapter(
+            hash: hash,
+            lostReplyRange: 'bytes 32-39/40',
+            wrongOffsetStatus: 409,
+          );
+
+          final result = await serviceFor(adapter).uploadEncryptedFile(
+            ciphertextFile: _ciphertextFile(bytes),
+          );
+
+          expect(result.success, isTrue);
+          expect(adapter.requests.sublist(3), [
+            'chunk upload.divine.video bytes 32-39/40',
+            'chunk upload.divine.video bytes 32-39/40',
+            'status upload.divine.video',
+            'complete media.divine.video',
+          ]);
+        });
 
         test('fails when completion reports missing bytes', () async {
           final adapter = _UploadOriginAdapter(hash: hash, completeStatus: 409);
