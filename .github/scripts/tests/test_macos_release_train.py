@@ -40,7 +40,7 @@ from release_train.release_notes import (
     ensure_bundle,
     production_build as notes_production_build,
 )
-from release_train.runner import Runtime, UnmappedBuild, execute_plan, reconcile_operations, screen_macos_build
+from release_train.runner import Runtime, UnmappedBuild, execute_plan, reconcile_operations, screen_build_versions
 from release_train_fakes import release_notes_bundle
 
 SHA_OLD = "a" * 40
@@ -221,14 +221,14 @@ class MacosReleaseTrainTest(unittest.TestCase):
         beta = {"kind": "public-beta", "platform": "macos"}
         for key in ("actions", "proposed"):
             plan = {key: [mac, ios, beta], "reasons": [], "errors": []}
-            screen_macos_build(plan, snapshot, ledger)
+            screen_build_versions(plan, snapshot, ledger)
             self.assertEqual(plan[key], [ios, beta])
             self.assertIn("Waiting for iOS", plan["reasons"][0])
             self.assertEqual(plan["errors"], [])
         read_source.assert_called_with(["git", "show", f"{SHA_NEW}:mobile/pubspec.yaml"], text=True)
         ledger.files["allocations/claims/1.0.53/app-store.json"] = {}
         plan = {"actions": [mac], "reasons": [], "errors": []}
-        screen_macos_build(plan, snapshot, ledger)
+        screen_build_versions(plan, snapshot, ledger)
         self.assertEqual(plan["actions"], [mac])
 
     @patch("release_train.runner.subprocess.check_output", return_value="version: 1.0.30+820")
@@ -240,7 +240,7 @@ class MacosReleaseTrainTest(unittest.TestCase):
             for version in ("1.0.52", "1.0.53"):
                 submission = {"kind": "app-store", "platform": "macos", "build": {"version": version}}
                 plan = {key: [mac, submission], "reasons": [], "errors": []}
-                screen_macos_build(plan, snapshot, ledger)
+                screen_build_versions(plan, snapshot, ledger)
                 self.assertEqual(plan[key], [submission] if version == "1.0.53" else [mac, submission])
                 self.assertEqual(plan["errors"], [])
 

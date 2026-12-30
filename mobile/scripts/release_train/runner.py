@@ -519,36 +519,53 @@ def record_invalid_android_upload(ledger, state, number, errors):
     finish_android_rejection(state, number)
 
 
-def screen_macos_build(plan, snapshot, ledger):
-    """Avoid dispatching a Mac build the allocator would refuse until iOS advances."""
+def _store_versions(platform, data, actions):
+    if platform == "macos":
+        kind = "app-store"
+        for item in data.get("versions", []):
+            if item["state"] not in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}:
+                yield parse_version(item["version"])
+    else:
+        kind = "play-production"
+        for build in data.get("production", []):
+            yield parse_version(build["version"])
+        for release in data.get("releases", []):
+            if release["track"] == "production" and release["state"] in {
+                "IN_REVIEW", "APPROVED_NOT_PUBLISHED"
+            }:
+                for build in release["builds"]:
+                    yield parse_version(build["version"])
+
+    # A queued build can start after this tick submits to the store.
+    for action in actions:
+        if action["platform"] == platform and action["kind"] == kind:
+            yield parse_version(action["build"]["version"])
+
+
+def screen_build_versions(plan, snapshot, ledger):
+    """Defer builds that the allocator would refuse until iOS advances."""
     for key in ("actions", "proposed"):
         for action in list(plan.get(key, [])):
-            if action["kind"] != "build" or action["platform"] != "macos":
-                continue
-            submitted = [
-                parse_version(v["version"]) for v in snapshot["macos"].get("versions", [])
-                if v["state"] not in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}
-            ]
-            # A queued Mac build can start after this tick submits to Apple.
-            submitted.extend(
-                parse_version(other["build"]["version"]) for other in plan[key]
-                if other["platform"] == "macos" and other["kind"] == "app-store"
-            )
-            if not submitted:
+            platform = action["platform"]
+            if action["kind"] != "build" or platform not in {"macos", "android"}:
                 continue
             try:
+                highest = max(_store_versions(platform, snapshot[platform], plan[key]), default=None)
+                if highest is None:
+                    continue
                 source = subprocess.check_output(
                     ["git", "show", f"{action['sha']}:mobile/pubspec.yaml"], text=True
                 )
                 version = derive_version(pubspec_version(source), ios_claimed_versions(ledger.paths()))
-            except (OSError, subprocess.CalledProcessError, ValueError, LedgerError):
+            except (OSError, subprocess.CalledProcessError, KeyError, ValueError, LedgerError):
                 plan[key].remove(action)
-                plan["errors"].append("macos: could not verify the shared marketing version")
+                plan["errors"].append(f"{platform}: could not verify the shared marketing version")
                 continue
-            if version <= max(submitted):
+            # Play accepts a new versionCode under an existing versionName.
+            if version < highest or (platform == "macos" and version == highest):
                 plan[key].remove(action)
                 plan["reasons"].append(
-                    f"macos: {max(submitted)} is submitted or scheduled for submission. "
+                    f"{platform}: {highest} is submitted or scheduled for submission. "
                     "Waiting for iOS to open the next shared version"
                 )
 
@@ -2974,7 +2991,7 @@ def main(env=os.environ):
         confirmed=state.get("store_review_confirmations", {}),
         mode=store_review_mode,
     )
-    screen_macos_build(plan, snapshot, runtime.ledger)
+    screen_build_versions(plan, snapshot, runtime.ledger)
     rejection_notes = []
     if not dry:
         if confirmations:
