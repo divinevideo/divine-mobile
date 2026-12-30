@@ -80,11 +80,13 @@ void main() {
     FollowRepository buildRepository({
       MyFollowersDao? followersDao,
       bool Function()? isOnline,
+      QueueOfflineFollowCallback? queueOfflineAction,
       bool? Function()? hasPendingOfflineFollowActions,
     }) => FollowRepository(
       nostrClient: mockNostrClient,
       myFollowersDao: followersDao,
       isOnline: isOnline,
+      queueOfflineAction: queueOfflineAction,
       hasPendingOfflineFollowActions: hasPendingOfflineFollowActions,
       isCacheInitialized: () => true,
       getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
@@ -1194,6 +1196,194 @@ void main() {
             targetRelays: any(named: 'targetRelays'),
           ),
         ).called(1);
+      },
+    );
+
+    test(
+      'a withheld executeFollowAction records pending_added and preserves '
+      'the follow over a newer cross-device kind 3',
+      () async {
+        final initial = contactList(createdAt: 1000, follows: [alice]);
+        // Simulate restart after an offline follow: LocalStorage already
+        // contains bob at the old provenance.
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice, bob],
+            createdAt: initial.createdAt,
+            eventId: initial.id,
+          ).encode(),
+        });
+
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: true, noRelays: false),
+        );
+
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        await repository.initialize();
+
+        await repository.executeFollowAction(bob);
+
+        final prefs = await SharedPreferences.getInstance();
+        final saved = FollowingCacheRecord.decode(
+          prefs.getString(FollowingCacheRecord.storageKey(owner))!,
+        );
+        expect(saved.broadcastPending, isTrue);
+        expect(saved.pendingAdded, [bob]);
+
+        // A newer cross-device event without bob must still keep bob pending.
+        liveContactLists.add(
+          contactList(createdAt: 2000, follows: [alice, carol]),
+        );
+        await pumpEventQueue();
+        expect(repository.followingPubkeys, [alice, carol, bob]);
+      },
+    );
+
+    test(
+      'a repeated offline unfollow does not queue a duplicate action when '
+      'the relay still holds the account',
+      () async {
+        final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice, bob],
+            createdAt: remote.createdAt,
+            eventId: remote.id,
+          ).encode(),
+        });
+
+        var queuedCalls = 0;
+        final repository = buildRepository(
+          isOnline: () => false,
+          queueOfflineAction: ({required isFollow, required pubkey}) async {
+            queuedCalls++;
+            return true;
+          },
+        );
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        liveContactLists.add(remote);
+        await pumpEventQueue();
+
+        await repository.unfollow(bob);
+        await repository.unfollow(bob);
+
+        expect(queuedCalls, 1);
+      },
+    );
+
+    test(
+      'a failed direct retry of a withheld unfollow keeps the unfollow '
+      'pending confirmation until a later retry succeeds',
+      () async {
+        final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice, bob],
+            createdAt: remote.createdAt,
+            eventId: remote.id,
+          ).encode(),
+        });
+
+        var timedOut = true;
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: timedOut ? <Event>[] : <Event>[remote],
+            timedOut: timedOut,
+            noRelays: false,
+          ),
+        );
+        when(
+          () => mockNostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((_) async => null);
+
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        final confirmedUnfollows = <String>[];
+        final sub = repository.confirmedUnfollowStream.listen(
+          confirmedUnfollows.add,
+        );
+        addTearDown(sub.cancel);
+
+        await repository.initialize();
+        await repository.unfollow(bob);
+        expect(confirmedUnfollows, isEmpty);
+
+        // Retry directly, but publish fails: bob stays withheld.
+        timedOut = false;
+        await expectLater(repository.unfollow(bob), throwsException);
+        expect(confirmedUnfollows, isEmpty);
+
+        // Next retry succeeds and emits the confirmed unfollow.
+        final publishedEvent = contactList(createdAt: 2000, follows: [alice]);
+        when(
+          () => mockNostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((_) async => publishedEvent);
+
+        expect(await repository.retryPendingContactListBroadcast(), isTrue);
+        expect(confirmedUnfollows, [bob]);
+      },
+    );
+
+    test(
+      'own Following refresh self-heals an orphaned legacy cache when the '
+      'offline queue confirms no pending follow actions',
+      () async {
+        final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice],
+            createdAt: remote.createdAt,
+            eventId: remote.id,
+          ).encode(),
+        });
+        stubOwnFollowingRead(
+          () => QueryResult(
+            events: [remote],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+          ),
+        );
+
+        final repository = buildRepository(
+          hasPendingOfflineFollowActions: () => false,
+        );
+        addTearDown(repository.dispose);
+        await repository.initialize();
+
+        final results = await repository.watchMyFollowingCached().toList();
+        expect(results.last.isLive, isTrue);
+        expect(results.last.data.pubkeys, [alice, bob]);
+        expect(repository.followingPubkeys, [alice, bob]);
+
+        final prefs = await SharedPreferences.getInstance();
+        final saved = FollowingCacheRecord.decode(
+          prefs.getString(FollowingCacheRecord.storageKey(owner))!,
+        );
+        expect(saved.pubkeys, [alice, bob]);
       },
     );
   });
