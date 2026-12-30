@@ -87,14 +87,12 @@ class UploadRepository {
     String? detail,
   }) {}
 
-  /// Attempts the OS background uploader
-  /// ([BlossomUploadService.uploadVideoInBackground]) *first* for fresh small
-  /// publishes (within the resumable threshold) — it survives app suspension
-  /// and is fastest on a healthy connection — then falls back to the
-  /// in-process chunked resumable path if that OS attempt fails (a user cancel
-  /// is treated as terminal and does NOT fall back). Larger videos and retries
-  /// skip the OS-first direct `PUT` and start on chunked resumable directly.
-  /// Set to `false` to skip the OS attempt regardless of size. Requires the
+  /// Lets the OS background uploader
+  /// ([BlossomUploadService.uploadVideoInBackground]) go *first* where
+  /// [BlossomUploadService.uploadVideoWithResume] allows it: it survives app
+  /// suspension and is fastest on a healthy connection. A failed OS attempt
+  /// falls back to the in-process chunked path; a user cancel is terminal and
+  /// does NOT. Set to `false` to send every video in-process. Requires the
   /// blossom service to have been built with a background transport.
   final bool useBackgroundUpload;
 
@@ -848,20 +846,10 @@ class UploadRepository {
         onProgress?.call(progress);
       }
 
-      // Combined upload path: the OS-owned whole-file PUT goes first for small
-      // fresh videos, and for any video when the server is not known to support
-      // resumable sessions. Larger videos, retries (automatic or manual), and
-      // uploads with a session go straight to the chunked resumable protocol,
-      // so slow connections don't burn two minutes against Fastly's
-      // direct-upload timeout.
+      // The service picks between the OS-owned whole-file PUT and chunks. Only
+      // the chunks are bounded by networkTimeout (resumableTimeout): cutting
+      // the OS transfer would defeat the suspension survival that is its point.
       //
-      // The OS transfer applies its own generous safety timeout internally and
-      // must NOT be cut by the in-process network timeout — doing so would
-      // defeat the suspension survival that is the whole point of the OS path.
-      // Only the in-process chunked-resumable leg is bounded by networkTimeout
-      // (passed as resumableTimeout), so a stalled socket does not hang
-      // forever. `useBackgroundUpload` is the kill-switch for the OS-first
-      // attempt: flip it to false to go straight to chunked resumable.
       // Bytes are read before the transfer so the timing line can report
       // throughput even if the file is gone by the time the phase ends.
       final videoBytes = videoFile.existsSync() ? videoFile.lengthSync() : null;
@@ -881,7 +869,9 @@ class UploadRepository {
           hashtags: upload.hashtags,
           proofManifestJson: upload.proofManifestJson,
           useBackgroundFirst: useBackgroundUpload,
-          // Zero keeps the OS transfer for servers without resumable sessions.
+          // Any size retries in chunks, so slow connections don't burn two
+          // minutes against Fastly's direct-upload timeout again. Servers
+          // without resumable sessions keep the OS transfer.
           directUploadThresholdBytes: isRetry ? 0 : null,
           resumableTimeout: _retryConfig.networkTimeout,
           resumableSession: upload.resumableSession,

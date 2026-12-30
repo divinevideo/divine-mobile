@@ -1,6 +1,6 @@
 Status: Draft Divine Extension
 
-Mobile client status: Implemented behind capability discovery and legacy fallback in `mobile/packages/blossom_upload_service/lib/src/blossom_upload_service.dart` and `mobile/lib/services/upload_manager.dart`. A fresh publish attempts the OS-backed whole-file `PUT` first (`uploadVideoInBackground`); on failure, or when a persisted resumable session already exists, `uploadVideoWithResume` falls through to the chunked resumable protocol so retries resume from the server's last committed `Upload-Offset` instead of byte 0.
+Mobile client status: Implemented behind capability discovery and legacy fallback in `mobile/packages/blossom_upload_service/lib/src/blossom_upload_service.dart` and `mobile/packages/upload_repository/lib/src/upload_repository.dart`. A fresh publish of a video up to the resumable threshold (1 MiB unless the server advertises another) attempts the OS-backed whole-file `PUT` first (`uploadVideoInBackground`). Larger videos, retries, and uploads with a persisted session go straight to the chunked resumable protocol, so retries resume from the server's last committed `Upload-Offset` instead of byte 0. A custom server keeps the whole-file `PUT` until it is known to support resumable sessions.
 
 # Divine Resumable Upload Sessions for Blossom
 
@@ -39,10 +39,14 @@ Example response headers:
 X-Divine-Upload-Extensions: resumable-sessions
 X-Divine-Upload-Control-Host: https://media.divine.video
 X-Divine-Upload-Data-Host: https://upload.divine.video
+X-Divine-Upload-Resumable-Threshold: 1048576
+X-Divine-Direct-Upload-Max-Bytes: 16777216
 ```
 
+The last two are optional byte counts. `X-Divine-Upload-Resumable-Threshold` (0 or more, default 1 MiB) is the largest video a client may send as a whole-file `PUT` before trying a session. `X-Divine-Direct-Upload-Max-Bytes` (1 or more, default 16 MiB) is the largest body a client may send as a direct `PUT` after a session fails. Clients ignore values outside those ranges.
+
 Clients must treat absence of these headers as "legacy single-shot upload only".
-The current mobile implementation probes `HEAD /upload` before each video upload attempt and only enters the resumable flow when `resumable-sessions` is present.
+The current mobile implementation probes `HEAD /upload` before an in-process upload, caches the answer for five minutes, and only enters the resumable flow when `resumable-sessions` is present.
 
 ## Control Plane
 

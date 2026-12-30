@@ -653,8 +653,8 @@ class BlossomUploadService {
 
   /// Default threshold (1 MiB) above which fresh video uploads skip the
   /// whole-file OS direct `PUT /upload` and start on chunked resumable
-  /// sessions. Overridden when the server advertises
-  /// [DivineUploadHeaders.resumableThreshold].
+  /// sessions. Overridden while a [DivineUploadHeaders.resumableThreshold] from
+  /// the server is cached.
   static const int defaultResumableThresholdBytes = 1024 * 1024;
 
   /// Default maximum body size (16 MiB) accepted by Divine's direct
@@ -2688,20 +2688,17 @@ class BlossomUploadService {
     await backgroundTransport?.cancel(taskId);
   }
 
-  /// Uploads [videoFile], using chunked Divine resumable sessions for larger
-  /// videos and retries while keeping the OS-backed whole-file transfer for
-  /// small fresh uploads.
+  /// Uploads [videoFile] in chunked Divine resumable sessions, keeping the
+  /// OS-backed whole-file transfer for small videos and for servers without
+  /// resumable sessions.
   ///
   /// Sequencing:
-  /// - When [resumableSession] is `null`, [useBackgroundFirst] is `true`, and
-  ///   [videoFile] is at or below the direct-upload threshold (advertised by
-  ///   [DivineUploadHeaders.resumableThreshold], defaulting to
-  ///   [defaultResumableThresholdBytes] = 1 MiB), the OS-backed
-  ///   [uploadVideoInBackground] whole-file `PUT` is attempted first. If it
-  ///   succeeds, we are done.
-  /// - For larger videos (above the threshold), when [useBackgroundFirst] is
-  ///   `false` (e.g., on retries), when [resumableSession] is already present,
-  ///   or when the small-file OS attempt fails, the request runs [uploadVideo],
+  /// - The OS-backed [uploadVideoInBackground] whole-file `PUT` goes first when
+  ///   [useBackgroundFirst] is `true`, [resumableSession] is `null`, and
+  ///   [videoFile] is at or below the direct-upload threshold. A custom server
+  ///   gets it at any size until it is known to support resumable sessions. If
+  ///   it succeeds, we are done.
+  /// - Otherwise, or when the OS attempt fails, the request runs [uploadVideo],
   ///   which executes the chunked resumable protocol:
   ///   `POST /upload/init` → `HEAD {uploadUrl}` to recover the server's last
   ///   committed `Upload-Offset` → upload only the remaining chunks →
@@ -2710,15 +2707,13 @@ class BlossomUploadService {
   ///   next retry therefore resumes from the last committed byte instead of
   ///   byte 0.
   ///
-  /// [useBackgroundFirst] controls the small-file OS-first attempt. Flip it to
-  /// `false` to skip the whole-file PUT regardless of size and go straight to
-  /// chunked resumable.
+  /// [useBackgroundFirst] set to `false` never hands the file to the OS.
   ///
-  /// [directUploadThresholdBytes] optionally overrides the byte threshold
-  /// below which a fresh upload may take the OS-first direct `PUT` path. When
-  /// omitted, the cached server-advertised
-  /// [DivineUploadHeaders.resumableThreshold] is used, falling back to
-  /// [defaultResumableThresholdBytes].
+  /// [directUploadThresholdBytes] overrides the direct-upload threshold: zero
+  /// sends every video in chunks wherever the server supports them. When
+  /// omitted, the threshold is the one the server advertised through
+  /// [DivineUploadHeaders.resumableThreshold] while that answer is cached, and
+  /// [defaultResumableThresholdBytes] otherwise.
   ///
   /// [resumableTimeout] bounds only the in-process chunked-resumable leg (and
   /// only when this method reaches it). It is deliberately NOT applied to the
@@ -3240,10 +3235,8 @@ class BlossomUploadService {
           category: LogCategory.video,
         );
 
-        // The capability probe only feeds supportsResumable, so a caller that
-        // already opted out of resumable cannot be routed by the answer — the
-        // HEAD would be a provably inert round-trip (and always a cold one on
-        // the publish path: the OS-first video upload never warms this cache).
+        // The capability probe only routes resumable uploads, so a caller that
+        // already opted out of resumable gets nothing from the answer.
         // Skipped because it is inert, not because it was measured as the
         // cost; on-device timing showed the thumbnail PUT dominates with or
         // without it.
@@ -3727,8 +3720,8 @@ class BlossomUploadService {
   /// ciphertext in chunks: Divine's upload origin rejects a direct PUT body
   /// over 16 MiB with 413, and DM attachments go up to 100 MiB. A failed
   /// resumable upload to a Divine host falls back to one direct PUT, unless
-  /// a chunk failed on the network or with 408/429 after its retries; that
-  /// failure is returned as is.
+  /// the ciphertext is over that limit, or a chunk failed on the network or
+  /// with 408/429 after its retries; that failure is returned as is.
   ///
   /// [onUploadAttempt] fires before each transfer to a server, including the
   /// direct PUT a failed resumable upload falls back to, since each transfer

@@ -11,9 +11,10 @@
 ///
 /// Not comparable to the publish timeline's `transfer_ms`, which stopwatches
 /// the whole `uploadVideoWithResume` call — OS attempt plus any fallback — on
-/// every publish. This trace only opens once the in-process leg actually runs,
-/// which in the shipping config means the OS attempt did not succeed first
-/// try. Its population is that biased-slow subset, not all publishes.
+/// every publish. This trace only opens once the in-process leg actually runs:
+/// for videos above the direct-upload threshold, for retries, and after a
+/// failed OS attempt. Small videos that the OS sent on the first try are
+/// missing from it.
 const String uploadTraceName = 'video_upload';
 
 /// Trace name for the setup-and-enqueue leg of

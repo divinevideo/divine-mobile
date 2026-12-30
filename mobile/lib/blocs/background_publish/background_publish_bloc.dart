@@ -81,10 +81,10 @@ class BackgroundPublishBloc
   /// to show the warnings its result carries.
   final void Function(PublishResult result)? _onRetrySettled;
 
-  /// Keeps the process foregrounded for the whole publish so the in-process
-  /// steps after the OS-backed upload (signing, relay broadcast) survive app
-  /// suspension, and so do the durable writes that record how the publish
-  /// ended. Null disables the behaviour (e.g. in tests).
+  /// Keeps the process foregrounded for the whole publish so its in-process
+  /// steps (chunked upload, signing, relay broadcast) survive app suspension,
+  /// and so do the durable writes that record how the publish ended. Null
+  /// disables the behaviour (e.g. in tests).
   final PublishForegroundSession? _foregroundSession;
 
   /// The post Live Activity, or null off iOS. Every call is best-effort: a

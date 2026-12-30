@@ -1,5 +1,5 @@
-// ABOUTME: Tests for uploadVideoWithResume, the OS-first-then-resumable
-// ABOUTME: combined upload path that prevents re-sending the whole file.
+// ABOUTME: Tests for uploadVideoWithResume, which picks between the OS
+// ABOUTME: transfer and resumable chunks so retries don't resend the file.
 
 import 'dart:async';
 import 'dart:io';
