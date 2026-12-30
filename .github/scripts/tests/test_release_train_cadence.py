@@ -396,7 +396,7 @@ class ReleaseCadenceTest(unittest.TestCase):
                         elapsed >= 2 * DAY,
                     )
 
-    def test_recovered_play_upload_starts_soak_at_first_internal_observation(self):
+    def test_play_soak_starts_at_first_internal_observation(self):
         s = snapshot()
         s["changes"]["android"] = False
         state = observe(s, {"last_build_started": {"android": NOW - DAY}})

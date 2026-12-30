@@ -450,21 +450,32 @@ class PlayEditRetryTest(unittest.TestCase):
             self.assertEqual(sum(url.partition('?')[0].endswith(step) for url in self.calls), 1)
 
 
+class StrictHTTP(FakeHTTP):
+    """Reject unplanned requests, which FakeHTTP answers with an edit."""
+
+    def __call__(self, method, url, headers=None, body=None, **kwargs):
+        if not self.responses:
+            raise AssertionError(f"unexpected {method} {url}")
+        return super().__call__(method, url, headers, body, **kwargs)
+
+
 class PlayDraftRecoveryTest(unittest.TestCase):
     payload = b'signed bundle'
     digest = hashlib.sha256(payload).hexdigest()
     older = {"bundles": [{"versionCode": 9}]}
+    # Google's own wording.
+    expired = ProviderError("bad request", diagnostic={
+        "code": 400, "message": "This edit has expired, please create a new Edit."})
 
     def setUp(self):
-        self.http = FakeHTTP()
+        self.http = StrictHTTP()
 
     def run_upload(self, *responses):
         self.http.responses = [{"id": "first"}, *responses]
         Play("token", request=self.http).upload(self.payload, 10, self.digest, notes=play_notes())
 
     def test_expired_draft_restarts_once_with_same_signed_bytes(self):
-        expired = ProviderError("bad request", diagnostic={"code": 400, "message": "Edit has expired."})
-        self.run_upload(expired, {"id": "fresh"}, self.older, {"versionCode": 10})
+        self.run_upload(self.expired, {"id": "fresh"}, self.older, {"versionCode": 10}, {}, {})
         calls = self.http.calls
         self.assertEqual([c[0] for c in calls], ["POST", "POST", "POST", "GET", "POST", "PUT", "POST"])
         self.assertEqual(calls[1][3], calls[4][3])
@@ -474,14 +485,14 @@ class PlayDraftRecoveryTest(unittest.TestCase):
     def test_lost_response_recovers_exact_bundle_without_reupload(self):
         self.run_upload(ResponseUnavailable("lost"), {
             "bundles": [{"versionCode": 10, "sha256": self.digest}]
-        })
+        }, {}, {})
         self.assertEqual([c[0] for c in self.http.calls], ["POST", "POST", "GET", "PUT", "POST"])
         self.assertTrue(self.http.calls[2][1].endswith("/edits/first/bundles"))
         self.assertTrue(self.http.calls[3][1].endswith("/edits/first/tracks/internal"))
 
     def test_lost_upload_restarts_only_after_discard_and_fresh_inventory(self):
         self.run_upload(ResponseUnavailable("lost"), self.older, {}, {"id": "fresh"},
-                        self.older, {"versionCode": 10})
+                        self.older, {"versionCode": 10}, {}, {})
         self.assertEqual([c[0] for c in self.http.calls],
                          ["POST", "POST", "GET", "DELETE", "POST", "GET", "POST", "PUT", "POST"])
         self.assertTrue(self.http.calls[3][1].endswith("/edits/first"))
@@ -489,28 +500,43 @@ class PlayDraftRecoveryTest(unittest.TestCase):
 
     def test_unverified_draft_or_changed_inventory_stops_before_retry(self):
         lost = ResponseUnavailable("lost")
+        match = {"versionCode": 10, "sha256": self.digest}
         for responses in [
             (lost, ProviderError("unreadable")),
             (lost, {}),
             (lost, {"bundles": [{"versionCode": "10"}]}),
             (lost, {"bundles": [{"versionCode": 10, "sha256": "0" * 64}]}),
+            (lost, {"bundles": [{"versionCode": 10}]}),
+            (lost, {"bundles": [match, {"versionCode": 11}]}),
             (lost, self.older, ProviderError("discard failed")),
             (lost, self.older, {}, {"id": "fresh"}, {"bundles": [{"versionCode": 11}]}),
             (lost, self.older, {}, {"id": "fresh"}, {"bundles": [{"versionCode": 10}]}),
+            (lost, self.older, {}, {"id": "fresh"}, {"bundles": [match]}),
             (ProviderError("invalid", diagnostic={"code": 400, "message": "bad bundle"}),),
+            (ProviderError("denied", diagnostic={"code": 403, "message": "Edit has expired."}),),
         ]:
             with self.subTest(responses=responses), self.assertRaises(ProviderError):
-                self.http = FakeHTTP()
+                self.http = StrictHTTP()
                 self.run_upload(*responses)
             self.assertEqual(sum("/bundles?" in c[1] for c in self.http.calls), 1)
             self.assertFalse(any("/tracks/" in c[1] or ":commit" in c[1] for c in self.http.calls))
 
-    def test_second_expiry_does_not_loop(self):
-        expired = ProviderError("expired", diagnostic={"code": 400, "message": "Edit has expired."})
-        with self.assertRaises(ProviderError):
-            self.run_upload(expired, {"id": "fresh"}, self.older, expired)
-        self.assertEqual(sum("/bundles?" in c[1] for c in self.http.calls), 2)
-        self.assertFalse(any(":commit" in c[1] for c in self.http.calls))
+    def test_failed_replacement_upload_is_never_recovered(self):
+        lost = ResponseUnavailable("lost")
+        for first in [(self.expired,), (lost, self.older, {})]:
+            for second in [self.expired, lost]:
+                with self.subTest(first=first, second=second):
+                    self.http = StrictHTTP()
+                    with self.assertRaises(ProviderError):
+                        self.run_upload(*first, {"id": "fresh"}, self.older, second)
+                    self.assertEqual(sum("/bundles?" in c[1] for c in self.http.calls), 2)
+                    self.assertFalse(any(":commit" in c[1] for c in self.http.calls))
+
+    def test_unexpected_upload_reply_reaches_no_track(self):
+        for reply in [{"versionCode": 11}, {}, []]:
+            with self.subTest(reply=reply), self.assertRaisesRegex(ProviderError, "versionCode differs"):
+                self.http = StrictHTTP()
+                self.run_upload(reply)
 
 
 class PlayUploadTransportTest(unittest.TestCase):
