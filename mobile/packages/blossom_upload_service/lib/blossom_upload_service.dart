@@ -1,3 +1,4 @@
+export 'src/blob_visibility.dart';
 export 'src/blossom_auth_provider.dart';
 export 'src/blossom_auth_service.dart';
 export 'src/blossom_performance_monitor.dart';

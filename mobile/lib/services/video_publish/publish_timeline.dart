@@ -51,6 +51,10 @@ abstract class PublishPhases {
   /// whose invites go out from the coordinator when the post does.
   static const String schedule = 'schedule';
 
+  /// Closing the files and keeping the signed event for its creator alone.
+  /// The last phase of a private post.
+  static const String private = 'private';
+
   /// Detail marker for a leg that short-circuited on work a previous attempt
   /// already finished — a thumbnail already on the CDN, or an event the
   /// signer already signed.
@@ -96,6 +100,7 @@ const Map<String, String> _metricByPhase = {
   PublishPhases.nostrPublish: 'nostr_publish_ms',
   PublishPhases.invites: 'invites_ms',
   PublishPhases.schedule: 'schedule_ms',
+  PublishPhases.private: 'private_ms',
 };
 
 /// Wall-clock metric for the whole publish.

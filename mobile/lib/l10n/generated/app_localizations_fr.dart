@@ -15574,6 +15574,93 @@ class AppLocalizationsFr extends AppLocalizations {
       'Enregistré dans les brouillons sur cet appareil uniquement. Choisis « Tout le monde » pour publier.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'La vidéo est mise en ligne, mais tu es la seule personne à la voir sur Divine. Tu pourras la rendre publique plus tard.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Ta vidéo est en ligne, et tu es la seule personne à la voir. Sur ton profil, un cadenas la signale.';
+
+  @override
+  String get privateVideoHideTitle => 'Rendre cette vidéo privée ?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Elle disparaît des feeds, de la recherche et de ton profil public sur Divine. Les J\'aime, commentaires et loops sont conservés et reviennent si tu la rends à nouveau publique. Les copies en dehors de Divine, ou celles que des gens ont enregistrées, peuvent rester en ligne.';
+
+  @override
+  String get privateVideoHideConfirm => 'Rendre privée';
+
+  @override
+  String get privateVideoHidden =>
+      'Sur Divine, tu es maintenant la seule personne à voir cette vidéo. Sur ton profil, un cadenas la signale.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'La vidéo est masquée sur Divine, mais son fichier s\'ouvre encore avec le lien direct.';
+
+  @override
+  String get privateVideoFileOpenTitle =>
+      'Le fichier de la vidéo est encore accessible';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'La publication est masquée, mais le fichier peut encore être lu avec le lien direct.';
+
+  @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Cette vidéo n\'est peut-être pas entièrement masquée';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'D\'autres personnes peuvent peut-être encore la voir ou ouvrir son fichier avec le lien direct. Si réessayer ne suffit pas, attends quelques minutes.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Impossible de changer qui peut voir cette vidéo. Réessaie.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Tu as atteint la limite de vidéos privées. Rends-en d\'abord une publique.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Divine n\'a pas cette vidéo, elle ne peut donc pas être masquée. Si tu viens de la publier, réessaie dans quelques minutes.';
+
+  @override
+  String get privateVideoShowTitle => 'Rendre cette vidéo publique ?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Tout le monde peut la revoir, avec ses J\'aime, commentaires et loops. Il peut falloir jusqu\'à 10 minutes pour qu\'elle apparaisse partout.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Elle sera publiée maintenant, et tout le monde pourra la voir.';
+
+  @override
+  String get privateVideoShowConfirm => 'Rendre publique';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Ta vidéo est à nouveau publique. Il peut falloir jusqu\'à 10 minutes pour qu\'elle apparaisse partout.';
+
+  @override
+  String get privateVideoNotice =>
+      'Sur Divine, tu es la seule personne à voir cette vidéo.';
+
+  @override
+  String get privateVideoNotFound =>
+      'Cette vidéo ne fait pas partie de tes vidéos privées.';
+
+  @override
+  String get profilePrivateLabel => 'Privée';
+
+  @override
+  String get profilePrivateLoadFailed =>
+      'Impossible de charger tes vidéos privées';
+
+  @override
   String get videoMetadataTitleLabel => 'Titre';
 
   @override

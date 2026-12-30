@@ -29,13 +29,16 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/models/lists_gallery_kind.dart';
 import 'package:openvine/observability/screen_frame_trace.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/private_videos_providers.dart';
 import 'package:openvine/providers/profile_lists_kind_provider.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/ambient_motion_stepper.dart';
 import 'package:openvine/widgets/collapsing_toggle.dart';
@@ -43,6 +46,7 @@ import 'package:openvine/widgets/divine_list_thumbnail.dart';
 import 'package:openvine/widgets/profile/profile_grid.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
+import 'package:openvine/widgets/profile/profile_private_video_tile.dart';
 import 'package:openvine/widgets/profile/profile_saved_grid.dart';
 import 'package:openvine/widgets/profile/profile_tab_kind.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid.dart';
@@ -128,6 +132,16 @@ class _MockMyProfileBloc extends MockBloc<MyProfileEvent, MyProfileState>
 
 class _MockPeopleListsBloc extends MockBloc<PeopleListsEvent, PeopleListsState>
     implements PeopleListsBloc {}
+
+class _MockPrivateVideosRepository extends Mock
+    implements PrivateVideosRepository {}
+
+class _Capability extends CurrentAuthRpcCapability {
+  @override
+  AuthRpcCapability build() => AuthRpcCapability.unavailable;
+
+  void set(AuthRpcCapability value) => state = value;
+}
 
 class _MockCuratedListRepository extends Mock
     implements CuratedListRepository {}
@@ -511,6 +525,61 @@ void main() {
         );
       },
     );
+
+    testWidgets('shows the hidden videos of the own profile among the others', (
+      tester,
+    ) async {
+      final signer = _Capability();
+      final repository = _MockPrivateVideosRepository();
+      when(
+        () => repository.changes,
+      ).thenAnswer((_) => const Stream<void>.empty());
+      when(
+        () => repository.fetchAll(
+          allowUserInteraction: any(named: 'allowUserInteraction'),
+        ),
+      ).thenAnswer(
+        (_) async => [
+          PrivateVideo(
+            video: VideoEvent(
+              id: 'hidden',
+              pubkey: 'a' * 64,
+              createdAt: 1798000000,
+              content: '',
+              timestamp: DateTime(2026, 12, 29),
+              addressableDTag: 'hidden',
+            ),
+            hiddenAt: DateTime(2026, 12, 29),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: true,
+          additionalOverrides: [
+            privateVideosRepositoryProvider.overrideWithValue(repository),
+            currentAuthRpcCapabilityProvider.overrideWith(() => signer),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProfilePrivateVideoTile), findsOneWidget);
+      // Opening a profile must not make a signer app ask for approval.
+      verify(
+        () => repository.fetchAll(allowUserInteraction: false),
+      ).called(1);
+      verifyNever(repository.fetchAll);
+
+      // The first read may have failed because the signer was not there yet.
+      signer.set(AuthRpcCapability.rpcReady);
+      await tester.pumpAndSettle();
+      verify(
+        () => repository.fetchAll(allowUserInteraction: false),
+      ).called(1);
+      verifyNever(repository.fetchAll);
+    });
 
     // ProfileTabBar's own test builds its ProfileTab records by hand, so it
     // cannot see _tabPresentationFor -- the only place a tab kind is mapped to

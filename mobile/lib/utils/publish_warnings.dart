@@ -28,6 +28,7 @@ void showPublishWarnings(
       :final inviteWarnings,
       :final audioReuseDegraded,
     ) => (inviteWarnings, audioReuseDegraded),
+    PublishedPrivately() => (const <CollaboratorInviteWarning>[], false),
     PublishScheduled(:final audioReuseDegraded) => (
       const <CollaboratorInviteWarning>[],
       audioReuseDegraded,

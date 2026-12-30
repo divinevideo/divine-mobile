@@ -15013,6 +15013,87 @@ class AppLocalizationsAm extends AppLocalizations {
       'በዚህ መሣሪያ ላይ ብቻ በረቂቆች ውስጥ ይቀመጣል። ለመለጠፍ ሁሉም የሚለውን ይምረጡ።';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'ቪዲዮውን ይጭናል፣ ግን Divine ላይ ሊያዩት የሚችሉት እርስዎ ብቻ ነዎት። በኋላ ይፋዊ ማድረግ ይችላሉ።';
+
+  @override
+  String get privateVideoUploaded =>
+      'ቪዲዮዎ ተጭኗል፣ እና እርስዎ ብቻ ነዎት ሊያዩት የሚችሉት። በመገለጫዎ ላይ ቁልፍ አለው።';
+
+  @override
+  String get privateVideoHideTitle => 'ይህ ቪዲዮ የግል ይሁን?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'በDivine ላይ ከምግቦች፣ ከፍለጋ እና ከይፋዊ መገለጫዎ ይጠፋል። መውደዶች፣ አስተያየቶች እና ሉፖች ይቆያሉ፤ እንደገና ይፋዊ ሲያደርጉት ይመለሳሉ። ከDivine ውጭ ያሉ ወይም ሌሎች ሰዎች ያስቀመጧቸው ቅጂዎች በመስመር ላይ ሊቆዩ ይችላሉ።';
+
+  @override
+  String get privateVideoHideConfirm => 'የግል ያድርጉ';
+
+  @override
+  String get privateVideoHidden =>
+      'አሁን ይህን ቪዲዮ በDivine ላይ ማየት የሚችሉት እርስዎ ብቻ ነዎት። በመገለጫዎ ላይ የቁልፍ ምልክት አለው።';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'ቪዲዮው አሁን በDivine ላይ ተደብቋል፣ ግን ፋይሉ በቀጥታ ሊንኩ አሁንም ይከፈታል።';
+
+  @override
+  String get privateVideoFileOpenTitle => 'የቪዲዮ ፋይሉ አሁንም ክፍት ነው';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'ልጥፉ ተደብቋል፣ ግን ፋይሉ በቀጥታ ሊንኩ አሁንም ሊጫወት ይችላል።';
+
+  @override
+  String get privateVideoNotFullyHiddenTitle => 'ይህ ቪዲዮ ሙሉ በሙሉ ላይደበቅ ይችላል';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'ሌሎች አሁንም ሊያዩት ወይም ፋይሉን በቀጥታ ሊንኩ ሊከፍቱት ይችላሉ። እንደገና መሞከር ካልረዳ፣ ጥቂት ደቂቃዎች ይጠብቁ።';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'ይህን ቪዲዮ ማን ማየት እንደሚችል መቀየር አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String get privateVideoLimitReached =>
+      'የግል ቪዲዮዎች ገደብ ላይ ደርሰዋል። መጀመሪያ አንዱን ይፋዊ ያድርጉ።';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'ይህ ቪዲዮ በDivine ላይ ስለሌለ ሊደበቅ አይችልም። አሁን የለጠፉት ከሆነ፣ ከጥቂት ደቂቃዎች በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get privateVideoShowTitle => 'ይህ ቪዲዮ ይፋዊ ይሁን?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'ሁሉም ሰው ከመውደዶች፣ ከአስተያየቶች እና ከሉፖች ጋር እንደገና ሊያየው ይችላል። በሁሉም ቦታ እስኪታይ እስከ 10 ደቂቃ ሊወስድ ይችላል።';
+
+  @override
+  String get privateVideoPostMessage => 'አሁን ይለጠፋል፣ እና ሁሉም ሰው ሊያየው ይችላል።';
+
+  @override
+  String get privateVideoShowConfirm => 'ይፋዊ ያድርጉ';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'ቪዲዮዎ እንደገና ይፋዊ ሆኗል። በሁሉም ቦታ እስኪታይ እስከ 10 ደቂቃ ሊወስድ ይችላል።';
+
+  @override
+  String get privateVideoNotice => 'ይህን ቪዲዮ በDivine ላይ ማየት የሚችሉት እርስዎ ብቻ ነዎት።';
+
+  @override
+  String get privateVideoNotFound => 'ይህ ከግል ቪዲዮዎችዎ አንዱ አይደለም።';
+
+  @override
+  String get profilePrivateLabel => 'የግል';
+
+  @override
+  String get profilePrivateLoadFailed => 'የግል ቪዲዮዎችዎን መጫን አልተቻለም';
+
+  @override
   String get videoMetadataTitleLabel => 'ርዕስ';
 
   @override

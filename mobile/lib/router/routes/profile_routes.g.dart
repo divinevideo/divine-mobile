@@ -14,6 +14,7 @@ List<RouteBase> get $appRoutes => [
   $followingRouteData,
   $profileVideoSearchRouteData,
   $otherProfileRouteData,
+  $privateVideoRouteData,
 ];
 
 RouteBase get $verifyRouteData => GoRouteData.$route(
@@ -287,6 +288,43 @@ mixin $OtherProfileRouteData on GoRouteData {
   @override
   String get location =>
       GoRouteData.$location('/profile-view/${Uri.encodeComponent(_self.npub)}');
+
+  @override
+  void go(BuildContext context) => context.go(location, extra: _self.$extra);
+
+  @override
+  Future<T?> push<T>(BuildContext context) =>
+      context.push<T>(location, extra: _self.$extra);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location, extra: _self.$extra);
+
+  @override
+  void replace(BuildContext context) =>
+      context.replace(location, extra: _self.$extra);
+}
+
+RouteBase get $privateVideoRouteData => GoRouteData.$route(
+  path: '/private-video/:dTag',
+  name: 'private-video',
+  hasOverriddenOnExit: false,
+  factory: $PrivateVideoRouteData._fromState,
+);
+
+mixin $PrivateVideoRouteData on GoRouteData {
+  static PrivateVideoRouteData _fromState(GoRouterState state) =>
+      PrivateVideoRouteData(
+        dTag: state.pathParameters['dTag']!,
+        $extra: state.extra as Object?,
+      );
+
+  PrivateVideoRouteData get _self => this as PrivateVideoRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/private-video/${Uri.encodeComponent(_self.dTag)}',
+  );
 
   @override
   void go(BuildContext context) => context.go(location, extra: _self.$extra);

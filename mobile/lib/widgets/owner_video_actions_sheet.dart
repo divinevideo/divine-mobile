@@ -133,7 +133,24 @@ Future<void> confirmAndDeleteOwnerVideo({
 }) async {
   final confirmed = await showOwnerVideoDeleteConfirmationDialog(context);
   if (!confirmed || !context.mounted) return;
+  await deleteOwnerVideo(
+    context: context,
+    video: video,
+    cubit: cubit,
+    onDeleted: onDeleted,
+    onFailed: onFailed,
+  );
+}
 
+/// Deletes the owner's posted [video], once they confirmed that, and says how
+/// it went.
+Future<void> deleteOwnerVideo({
+  required BuildContext context,
+  required VideoEvent video,
+  required OwnerVideoActionsCubit cubit,
+  Future<void> Function()? onDeleted,
+  Future<void> Function()? onFailed,
+}) async {
   final start = await cubit.deleteVideo(video);
   if (start == OwnerVideoDeleteStart.busy) return;
   if (!context.mounted) return;

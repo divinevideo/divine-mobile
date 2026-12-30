@@ -1,4 +1,4 @@
-// ABOUTME: Profile routes (verify, profile setup edit/setup, followers, following, other profile)
+// ABOUTME: Profile routes (verify, profile setup edit/setup, followers, following, other profile, private video)
 // ABOUTME: Typed with go_router_builder; conventions in .claude/rules/routing.md.
 
 import 'package:flutter/widgets.dart';
@@ -8,6 +8,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/router/go_router_page_name.dart';
 import 'package:openvine/router/profile_card_expansion_page.dart';
 import 'package:openvine/router/route_error_screen.dart';
@@ -18,6 +19,7 @@ import 'package:openvine/router/widgets/followers_screen_router.dart';
 import 'package:openvine/router/widgets/following_screen_router.dart';
 import 'package:openvine/router/widgets/other_profile_screen_router.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
+import 'package:openvine/screens/private_video_page.dart';
 import 'package:openvine/screens/profile_setup/profile_setup.dart';
 import 'package:openvine/screens/profile_video_search/profile_video_search_page.dart';
 import 'package:openvine/screens/verify/verify_confirmation_screen.dart';
@@ -289,6 +291,33 @@ class OtherProfileRouteData extends GoRouteData with $OtherProfileRouteData {
       restorationId: state.pageKey.value,
       expansion: expansion,
       child: Builder(builder: (context) => build(context, state)),
+    );
+  }
+}
+
+/// One of the viewer's own hidden videos.
+@TypedGoRoute<PrivateVideoRouteData>(
+  path: PrivateVideoPage.path,
+  name: PrivateVideoPage.routeName,
+)
+class PrivateVideoRouteData extends GoRouteData with $PrivateVideoRouteData {
+  const PrivateVideoRouteData({required this.dTag, this.$extra});
+
+  /// The video's `d` value, which names it across edits.
+  final String dTag;
+
+  /// The [PrivateVideo] the list already holds, read through [extraAs];
+  /// absent after a deep link, when the page looks [dTag] up.
+  final Object? $extra;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    if (dTag.isEmpty) {
+      return RouteErrorScreen(message: context.l10n.routeInvalidVideoId);
+    }
+    return PrivateVideoPage(
+      dTag: dTag,
+      prefetched: extraAs<PrivateVideo>($extra),
     );
   }
 }

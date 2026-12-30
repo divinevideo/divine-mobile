@@ -39,6 +39,7 @@ import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/post_live_activity_providers.dart';
+import 'package:openvine/providers/private_videos_providers.dart';
 import 'package:openvine/providers/profile_visits_repository_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/publish_warnings_provider.dart';
@@ -327,6 +328,7 @@ VideoPublishService createBackgroundPublishService(
       l10n: currentAppL10n(ref.read(sharedPreferencesProvider)),
     ),
     scheduledPostsRepository: ref.read(scheduledPostsRepositoryProvider),
+    privateVideosRepository: ref.read(privateVideosRepositoryProvider),
     onCollabVideoPublished: (roomId, address) =>
         ref.read(collabRoomServiceProvider).markPosted(roomId, address),
     appendToSeries: ref.read(appendSeriesEpisodeProvider),

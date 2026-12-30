@@ -169,6 +169,7 @@ final _locations = <String, List<String>>{
   ],
   'profileForIndex': [RoutePaths.profileForIndex(_npub, 4)],
   'profileForNpub': [RoutePaths.profileForNpub(_npub)],
+  'privateVideoFor': [RoutePaths.privateVideoFor('a clip/1')],
   'profileVideoSearchFor': [RoutePaths.profileVideoSearchFor(_pubkeyHex)],
   'profileUnavailablePinsForNpub': [
     RoutePaths.profileUnavailablePinsForNpub(_npub),
@@ -224,6 +225,7 @@ const _notLocations = {
   // The literal subject segment of followingNew, which is checked itself.
   'followingNewSubject',
   // Route patterns with placeholders; their builders are checked instead.
+  'privateVideo',
   'profileUnavailablePins',
   'profileVideoSearch',
   'profileUsername',

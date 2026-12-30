@@ -543,7 +543,6 @@ class VideoEditorProviderState {
   bool get isValidToPost => _readyToPost && !metadataLimitReached;
 
   bool get _readyToPost =>
-      !localOnly &&
       !isProcessing &&
       finalRenderedClip != null &&
       hasValidPublicAudioAttribution;

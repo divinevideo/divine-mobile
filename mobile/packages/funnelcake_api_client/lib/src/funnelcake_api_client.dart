@@ -4802,6 +4802,147 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// The address of the account's hidden videos, for signing the request.
+  ///
+  /// Without [limit] and [cursor] it is also the address the switch is sent
+  /// to.
+  Uri privateVideosUri({required String pubkey, int? limit, String? cursor}) {
+    final uri = Uri.parse('$_baseUrl/api/users/$pubkey/private-videos');
+    if (limit == null && cursor == null) return uri;
+    return uri.replace(
+      queryParameters: {'limit': ?limit?.toString(), 'cursor': ?cursor},
+    );
+  }
+
+  /// The body that hides the video [dTag] from others, or shows it again.
+  ///
+  /// The caller signs exactly this string, so both use the one encoding.
+  static String buildPrivateVideoBody({
+    required String dTag,
+    required bool isPrivate,
+  }) => jsonEncode({'d_tag': dTag, 'private': isPrivate});
+
+  /// Fetches a page of the videos the signed-in account hides from others.
+  ///
+  /// [requestUri] comes from [privateVideosUri], and [authHeaders] carry the
+  /// NIP-98 token signed for it.
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeApiException] if the request fails with a non-success status.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors.
+  Future<PrivateVideosResponse> getPrivateVideos({
+    required Uri requestUri,
+    required Map<String, String> authHeaders,
+  }) => _sendPrivateVideosRequest(
+    requestUri,
+    (headers) => _httpClient.get(requestUri, headers: headers),
+    authHeaders: authHeaders,
+    action: 'fetch private videos',
+    parse: PrivateVideosResponse.fromJson,
+  );
+
+  /// Hides one of the account's posted videos from others, or shows it again.
+  ///
+  /// [body] comes from [buildPrivateVideoBody]. Returns how long caches may
+  /// still answer the old way. Repeating a request is safe.
+  ///
+  /// Throws the same exceptions as [getPrivateVideos].
+  Future<Duration> setPrivateVideo({
+    required Uri requestUri,
+    required String body,
+    required Map<String, String> authHeaders,
+  }) => _sendPrivateVideosRequest(
+    requestUri,
+    (headers) => _httpClient.put(
+      requestUri,
+      headers: {...headers, 'Content-Type': 'application/json'},
+      body: body,
+    ),
+    authHeaders: authHeaders,
+    action: 'change video visibility',
+    parse: (json) => Duration(
+      seconds: (json['effective_within_seconds'] as num?)?.toInt() ?? 0,
+    ),
+  );
+
+  /// The address a video that was never posted is kept at, for signing the
+  /// request. With [dTag] it names the kept video to forget.
+  Uri privatePostsUri({required String pubkey, String? dTag}) => Uri.parse(
+    '$_baseUrl/api/users/$pubkey/private-posts'
+    '${dTag == null ? '' : '/${Uri.encodeComponent(dTag)}'}',
+  );
+
+  /// Keeps a signed video post for its author alone, without publishing it.
+  ///
+  /// [body] is the signed event as JSON, and [authHeaders] are signed for
+  /// exactly that string. Repeating a request replaces the kept post.
+  ///
+  /// Throws the same exceptions as [getPrivateVideos].
+  Future<void> keepPrivatePost({
+    required Uri requestUri,
+    required String body,
+    required Map<String, String> authHeaders,
+  }) => _sendPrivateVideosRequest(
+    requestUri,
+    (headers) => _httpClient.put(
+      requestUri,
+      headers: {...headers, 'Content-Type': 'application/json'},
+      body: body,
+    ),
+    authHeaders: authHeaders,
+    action: 'keep a private post',
+    parse: (_) {},
+  );
+
+  /// Forgets a kept post. Repeating a request is safe.
+  ///
+  /// Throws the same exceptions as [getPrivateVideos].
+  Future<void> forgetPrivatePost({
+    required Uri requestUri,
+    required Map<String, String> authHeaders,
+  }) => _sendPrivateVideosRequest(
+    requestUri,
+    (headers) => _httpClient.delete(requestUri, headers: headers),
+    authHeaders: authHeaders,
+    action: 'forget a private post',
+    parse: (_) {},
+  );
+
+  Future<T> _sendPrivateVideosRequest<T>(
+    Uri uri,
+    Future<http.Response> Function(Map<String, String> headers) send, {
+    required Map<String, String> authHeaders,
+    required String action,
+    required T Function(Map<String, dynamic> json) parse,
+  }) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    try {
+      final response = await send({
+        'Accept': 'application/json',
+        ...buildDivineClientHeaders(appVersion: _appVersion),
+        ...authHeaders,
+      }).timeout(_timeout);
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to $action',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+          responseBody: response.body,
+          diagnosticHeaders: _diagnosticHeaders(response),
+        );
+      }
+      return parse(jsonDecode(response.body) as Map<String, dynamic>);
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to $action: $e', cause: e);
+    }
+  }
+
   /// Fetches notifications for a user from the relay REST API.
   ///
   /// Uses NIP-98 authentication. The [cursor] parameter enables pagination

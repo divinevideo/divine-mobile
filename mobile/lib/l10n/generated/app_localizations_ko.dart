@@ -14680,6 +14680,85 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 기기의 임시 보관함에만 저장돼요. 게시하려면 ‘모두’를 선택하세요.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      '영상을 업로드하지만 Divine에서 나만 볼 수 있어요. 나중에 공개할 수 있어요.';
+
+  @override
+  String get privateVideoUploaded => '영상이 업로드되었고 나만 볼 수 있어요. 프로필에 자물쇠가 표시돼요.';
+
+  @override
+  String get privateVideoHideTitle => '이 영상을 비공개로 바꿀까요?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Divine의 피드, 검색, 공개 프로필에서 사라져요. 좋아요, 댓글, 루프는 그대로 남아 있고 다시 공개하면 돌아와요. Divine 밖에 있거나 다른 사람이 저장한 사본은 온라인에 남을 수 있어요.';
+
+  @override
+  String get privateVideoHideConfirm => '비공개로 바꾸기';
+
+  @override
+  String get privateVideoHidden =>
+      '이제 Divine에서 나만 이 영상을 볼 수 있어요. 프로필에서는 자물쇠가 표시돼요.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      '영상은 Divine에서 숨겨졌지만, 직접 링크가 있으면 파일은 아직 열려요.';
+
+  @override
+  String get privateVideoFileOpenTitle => '영상 파일이 아직 열려 있어요';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      '게시물은 숨겨졌지만, 직접 링크가 있으면 파일은 아직 재생돼요.';
+
+  @override
+  String get privateVideoNotFullyHiddenTitle => '이 영상이 완전히 숨겨지지 않았을 수 있어요';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      '다른 사람이 아직 영상을 보거나 직접 링크로 파일을 열 수 있을지도 몰라요. 다시 시도해도 안 되면 몇 분 기다려 주세요.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      '이 영상을 볼 수 있는 사람을 바꾸지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get privateVideoLimitReached => '비공개 영상 한도에 도달했어요. 먼저 하나를 공개해 주세요.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Divine에 없는 영상이라 숨길 수 없어요. 방금 올렸다면 몇 분 뒤에 다시 시도해 주세요.';
+
+  @override
+  String get privateVideoShowTitle => '이 영상을 공개할까요?';
+
+  @override
+  String get privateVideoShowMessage =>
+      '좋아요, 댓글, 루프와 함께 모두가 다시 볼 수 있어요. 모든 곳에 표시되기까지 최대 10분이 걸릴 수 있어요.';
+
+  @override
+  String get privateVideoPostMessage => '지금 게시되며 모두가 볼 수 있어요.';
+
+  @override
+  String get privateVideoShowConfirm => '공개로 바꾸기';
+
+  @override
+  String get privateVideoPublicAgain =>
+      '영상이 다시 공개됐어요. 모든 곳에 표시되기까지 최대 10분이 걸릴 수 있어요.';
+
+  @override
+  String get privateVideoNotice => 'Divine에서 나만 볼 수 있는 영상이에요.';
+
+  @override
+  String get privateVideoNotFound => '비공개 영상이 아니에요.';
+
+  @override
+  String get profilePrivateLabel => '비공개';
+
+  @override
+  String get profilePrivateLoadFailed => '비공개 영상을 불러오지 못했어요';
+
+  @override
   String get videoMetadataTitleLabel => '제목';
 
   @override

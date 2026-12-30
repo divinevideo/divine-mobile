@@ -15342,6 +15342,92 @@ class AppLocalizationsMs extends AppLocalizations {
       'Disimpan dalam Draf pada peranti ini sahaja. Pilih Semua orang untuk menyiarkan.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Memuat naik video, tetapi hanya anda boleh melihatnya di Divine. Anda boleh menjadikannya awam kemudian.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Video anda telah dimuat naik, dan hanya anda boleh melihatnya. Di profil anda ada ikon kunci padanya.';
+
+  @override
+  String get privateVideoHideTitle => 'Jadikan video ini peribadi?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Video ini hilang daripada suapan, carian dan profil awam anda di Divine. Sukaan, komen dan loop kekal disimpan dan kembali jika anda menjadikannya awam semula. Salinan di luar Divine, atau yang disimpan orang lain, boleh kekal dalam talian.';
+
+  @override
+  String get privateVideoHideConfirm => 'Jadikan peribadi';
+
+  @override
+  String get privateVideoHidden =>
+      'Kini hanya anda boleh melihat video ini di Divine. Pada profil anda, video ini ada ikon kunci.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'Video kini tersembunyi di Divine, tetapi failnya masih boleh dibuka melalui pautan terus.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'Fail video masih terbuka';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'Siaran tersembunyi, tetapi failnya masih boleh dimainkan melalui pautan terus.';
+
+  @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Video ini mungkin belum tersembunyi sepenuhnya';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Orang lain mungkin masih boleh melihatnya, atau membuka failnya melalui pautan terus. Jika mencuba lagi tidak membantu, tunggu beberapa minit.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Tidak dapat menukar siapa yang boleh melihat video ini. Cuba lagi.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Anda sudah mencapai had video peribadi. Jadikan satu awam dahulu.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Divine tidak mempunyai video ini, jadi ia tidak boleh disembunyikan. Jika anda baru menyiarkannya, cuba lagi dalam beberapa minit.';
+
+  @override
+  String get privateVideoShowTitle => 'Jadikan video ini awam?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Semua orang boleh melihatnya semula, bersama sukaan, komen dan loop. Ia boleh mengambil masa sehingga 10 minit untuk muncul di merata tempat.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Ia akan disiarkan sekarang, dan semua orang boleh melihatnya.';
+
+  @override
+  String get privateVideoShowConfirm => 'Jadikan awam';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Video anda awam semula. Ia boleh mengambil masa sehingga 10 minit untuk muncul di merata tempat.';
+
+  @override
+  String get privateVideoNotice =>
+      'Hanya anda boleh melihat video ini di Divine.';
+
+  @override
+  String get privateVideoNotFound =>
+      'Ini bukan salah satu video peribadi anda.';
+
+  @override
+  String get profilePrivateLabel => 'Peribadi';
+
+  @override
+  String get profilePrivateLoadFailed =>
+      'Tidak dapat memuatkan video peribadi anda';
+
+  @override
   String get videoMetadataTitleLabel => 'Tajuk';
 
   @override

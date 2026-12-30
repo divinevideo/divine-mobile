@@ -15507,6 +15507,90 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wird nur auf diesem Gerät in den Entwürfen gespeichert. Wähle zum Posten „Alle“.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'Lädt das Video hoch, aber nur du siehst es auf Divine. Du kannst es später öffentlich machen.';
+
+  @override
+  String get privateVideoUploaded =>
+      'Dein Video ist hochgeladen, und nur du siehst es. In deinem Profil hat es ein Schloss.';
+
+  @override
+  String get privateVideoHideTitle => 'Dieses Video privat machen?';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Es verschwindet auf Divine aus Feeds, Suche und deinem öffentlichen Profil. Likes, Kommentare und Loops bleiben erhalten und sind wieder da, wenn du es wieder öffentlich machst. Kopien außerhalb von Divine oder gespeicherte Kopien können online bleiben.';
+
+  @override
+  String get privateVideoHideConfirm => 'Privat machen';
+
+  @override
+  String get privateVideoHidden =>
+      'Auf Divine siehst jetzt nur noch du dieses Video. In deinem Profil erkennst du es am Schloss.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'Das Video ist auf Divine jetzt versteckt, aber mit dem direkten Link lässt sich die Datei weiterhin öffnen.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'Die Videodatei ist noch offen';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'Der Post ist versteckt, aber mit dem direkten Link lässt sich die Datei weiterhin abspielen.';
+
+  @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'Das Video ist vielleicht nicht ganz versteckt';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'Andere können es vielleicht noch sehen oder die Datei mit dem direkten Link öffnen. Wenn ein neuer Versuch nicht hilft, warte ein paar Minuten.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'Es ließ sich nicht ändern, wer dieses Video sieht. Versuch es noch mal.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'Du hast das Limit für private Videos erreicht. Mach zuerst eines öffentlich.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'Divine hat dieses Video nicht, deshalb lässt es sich nicht verstecken. Falls du es gerade erst gepostet hast, versuch es in ein paar Minuten noch mal.';
+
+  @override
+  String get privateVideoShowTitle => 'Dieses Video öffentlich machen?';
+
+  @override
+  String get privateVideoShowMessage =>
+      'Alle sehen es wieder, mit Likes, Kommentaren und Loops. Es kann bis zu 10 Minuten dauern, bis es überall auftaucht.';
+
+  @override
+  String get privateVideoPostMessage =>
+      'Es wird jetzt gepostet, und alle können es sehen.';
+
+  @override
+  String get privateVideoShowConfirm => 'Öffentlich machen';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'Dein Video ist wieder öffentlich. Es kann bis zu 10 Minuten dauern, bis es überall auftaucht.';
+
+  @override
+  String get privateVideoNotice => 'Auf Divine siehst nur du dieses Video.';
+
+  @override
+  String get privateVideoNotFound => 'Das ist keines deiner privaten Videos.';
+
+  @override
+  String get profilePrivateLabel => 'Privat';
+
+  @override
+  String get profilePrivateLoadFailed =>
+      'Deine privaten Videos ließen sich nicht laden';
+
+  @override
   String get videoMetadataTitleLabel => 'Titel';
 
   @override

@@ -23,6 +23,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/repositories/creator_delete_enforcement_repository.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart';
@@ -42,6 +43,7 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart' show FeedHiddenReason;
 
+import '../../helpers/go_router.dart';
 import '../../helpers/semantics_nodes.dart';
 import '../../helpers/test_provider_overrides.dart';
 
@@ -190,6 +192,7 @@ void main() {
     Widget buildSubject({
       required String userIdHex,
       List<model.VideoEvent> videos = const [],
+      List<PrivateVideo> hiddenVideos = const [],
       bool isLoading = false,
       List<PendingCollaboratorInviteGroup> pendingInviteGroups = const [],
       Stream<List<PendingCollaboratorInviteGroup>>? pendingInviteGroupsStream,
@@ -222,6 +225,7 @@ void main() {
                 value: profileFeedCubit,
                 child: ProfileVideosGrid(
                   videos: videos,
+                  hiddenVideos: hiddenVideos,
                   userIdHex: userIdHex,
                   isLoading: isLoading,
                 ),
@@ -1387,6 +1391,140 @@ void main() {
 
         expect(shelfIn(find.byType(CustomScrollView)), findsOneWidget);
       });
+    });
+
+    group('hidden videos', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final lock = find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.lockSimple,
+      );
+
+      PrivateVideo hiddenVideo() {
+        final posted = DateTime.now().subtract(const Duration(days: 1));
+        return PrivateVideo(
+          video: model.VideoEvent(
+            id: 'hidden',
+            pubkey: _ownPubkey,
+            createdAt: posted.millisecondsSinceEpoch ~/ 1000,
+            content: '',
+            timestamp: posted,
+            vineId: 'hidden',
+            addressableDTag: 'hidden',
+          ),
+          hiddenAt: DateTime.now(),
+        );
+      }
+
+      setUp(
+        () => when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey),
+      );
+
+      testWidgets('carry a lock and say that they are private', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _ownPubkey,
+            videos: _createTestVideos(pubkey: _ownPubkey, count: 1),
+            hiddenVideos: [hiddenVideo()],
+          ),
+        );
+
+        expect(lock, findsOneWidget);
+        expect(
+          find.ancestor(of: lock, matching: _thumbnail(2)),
+          findsOneWidget,
+        );
+        expect(
+          tester.getSemantics(_thumbnail(2)).value,
+          equals(l10n.profilePrivateLabel),
+        );
+        expect(tester.getSemantics(_thumbnail(1)).value, isEmpty);
+      });
+
+      testWidgets('replace the empty state of a profile without others', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(userIdHex: _ownPubkey, hiddenVideos: [hiddenVideo()]),
+        );
+
+        expect(lock, findsOneWidget);
+        expect(find.byType(ProfileTabEmptyState), findsNothing);
+      });
+
+      testWidgets('leave a feed that failed looking failed', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _ownPubkey,
+            hiddenVideos: [hiddenVideo()],
+            profileFeedCubit: _stubbedProfileFeedCubit(
+              state: const ProfileFeedState(status: ProfileFeedStatus.failure),
+            ),
+          ),
+        );
+
+        expect(find.byType(ProfileVideosLoadFailed), findsOneWidget);
+      });
+
+      testWidgets('are not reported as pins that are gone', (tester) async {
+        final hidden = hiddenVideo();
+        final coordinate = hidden.video.divineAddress!;
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _ownPubkey,
+            videos: _createTestVideos(pubkey: _ownPubkey, count: 1),
+            hiddenVideos: [hidden],
+            profileFeedCubit: _stubbedProfileFeedCubit(
+              state: ProfileFeedState(
+                status: ProfileFeedStatus.ready,
+                pinnedCoordinates: [coordinate],
+                unavailablePinnedCoordinates: [coordinate],
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text(l10n.profilePinReviewUnavailable), findsNothing);
+        expect(
+          tester.getSemantics(_thumbnail(1)).value,
+          equals(
+            '${l10n.profileVideoPinnedValue}, ${l10n.profilePrivateLabel}',
+          ),
+        );
+      });
+
+      for (final (gesture, act) in [
+        ('tap', (WidgetTester tester) => tester.tap(_thumbnail(1))),
+        (
+          'long press',
+          (WidgetTester tester) => tester.longPress(_thumbnail(1)),
+        ),
+      ]) {
+        testWidgets('open on their own page on $gesture', (tester) async {
+          final hidden = hiddenVideo();
+          final goRouter = MockGoRouter();
+          when(
+            () => goRouter.push<void>(any(), extra: any(named: 'extra')),
+          ).thenAnswer((_) async {});
+          await tester.pumpWidget(
+            MockGoRouterProvider(
+              goRouter: goRouter,
+              child: buildSubject(
+                userIdHex: _ownPubkey,
+                hiddenVideos: [hidden],
+              ),
+            ),
+          );
+          await act(tester);
+
+          verify(
+            () => goRouter.push<void>(
+              RoutePaths.privateVideoFor('hidden'),
+              extra: hidden,
+            ),
+          ).called(1);
+        });
+      }
     });
 
     group('pinned videos', () {

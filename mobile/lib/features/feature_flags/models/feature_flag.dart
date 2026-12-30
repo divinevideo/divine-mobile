@@ -226,6 +226,13 @@ enum FeatureFlag {
         'rail, the loop on a stage and a panel beside it for its details and '
         'comments. Off until every screen has its desktop layout.',
     audience: FeatureFlagAudience.internal,
+  ),
+  privateVideos(
+    'Private Videos',
+    'Choose Only me for a video you already posted, and find it with a lock '
+        'on your profile. Off until the relay, the API and the media server '
+        'can hide a posted video.',
+    audience: FeatureFlagAudience.internal,
   );
 
   const FeatureFlag(

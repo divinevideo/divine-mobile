@@ -14664,6 +14664,85 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoAudienceLocalHelp => 'この端末の下書きにのみ保存されます。投稿するには「全員」を選んでください。';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      '動画はアップロードされますが、Divineで見られるのはあなただけです。あとで公開できます。';
+
+  @override
+  String get privateVideoUploaded =>
+      '動画をアップロードしました。見られるのはあなただけです。プロフィールでは鍵マークが付きます。';
+
+  @override
+  String get privateVideoHideTitle => 'この動画を非公開にしますか？';
+
+  @override
+  String get privateVideoHideMessage =>
+      'Divineのフィード、検索、公開プロフィールに表示されなくなります。いいね、コメント、ループ数は残り、もう一度公開すると元に戻ります。Divineの外にあるコピーや、ほかの人が保存したコピーは残ることがあります。';
+
+  @override
+  String get privateVideoHideConfirm => '非公開にする';
+
+  @override
+  String get privateVideoHidden =>
+      'この動画はDivineで自分だけが見られるようになりました。プロフィールでは鍵マークが付きます。';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      '動画はDivineで非表示になりましたが、直接リンクを知っている人はまだファイルを開けます。';
+
+  @override
+  String get privateVideoFileOpenTitle => '動画ファイルはまだ開けます';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      '投稿は非表示になりましたが、直接リンクを知っている人はまだファイルを再生できます。';
+
+  @override
+  String get privateVideoNotFullyHiddenTitle => 'この動画は完全に非表示になっていない可能性があります';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'ほかの人がまだ見られるか、直接リンクでファイルを開ける可能性があります。再試行してもうまくいかない場合は、数分お待ちください。';
+
+  @override
+  String get privateVideoChangeFailed => '動画の公開範囲を変更できませんでした。もう一度お試しください。';
+
+  @override
+  String get privateVideoLimitReached => '非公開にできる動画の上限に達しました。先にどれかを公開してください。';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'この動画はDivineにないため、非公開にできません。投稿したばかりの場合は、数分後にもう一度お試しください。';
+
+  @override
+  String get privateVideoShowTitle => 'この動画を公開しますか？';
+
+  @override
+  String get privateVideoShowMessage =>
+      'いいね、コメント、ループ数とともに、もう一度全員が見られるようになります。すべての場所に表示されるまで最大10分かかることがあります。';
+
+  @override
+  String get privateVideoPostMessage => '今すぐ投稿され、だれでも見られるようになります。';
+
+  @override
+  String get privateVideoShowConfirm => '公開する';
+
+  @override
+  String get privateVideoPublicAgain =>
+      '動画をもう一度公開しました。すべての場所に表示されるまで最大10分かかることがあります。';
+
+  @override
+  String get privateVideoNotice => 'この動画はDivineで自分だけが見られます。';
+
+  @override
+  String get privateVideoNotFound => 'これは非公開の動画ではありません。';
+
+  @override
+  String get profilePrivateLabel => '非公開';
+
+  @override
+  String get profilePrivateLoadFailed => '非公開の動画を読み込めませんでした';
+
+  @override
   String get videoMetadataTitleLabel => 'タイトル';
 
   @override

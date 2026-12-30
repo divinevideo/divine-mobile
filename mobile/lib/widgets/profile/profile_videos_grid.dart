@@ -2,6 +2,7 @@
 // ABOUTME: Shows 3-column grid with thumbnails, handles empty state and navigation
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
@@ -21,6 +22,7 @@ import 'package:openvine/mixins/grid_prefetch_mixin.dart';
 import 'package:openvine/mixins/scroll_pagination_mixin.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
+import 'package:openvine/repositories/private_videos_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
@@ -31,11 +33,13 @@ import 'package:openvine/widgets/owner_video_actions_sheet.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
 import 'package:openvine/widgets/profile/pending_collaborator_invite_banner_cubit.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
+import 'package:openvine/widgets/profile/profile_private_video_tile.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/profile/profile_tab_empty_state.dart';
 import 'package:openvine/widgets/profile/profile_tab_loading_more_sliver.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail_placeholder.dart';
+import 'package:openvine/widgets/profile/profile_tile_badges.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid_skeleton.dart';
 import 'package:openvine/widgets/profile/profile_videos_load_failed.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
@@ -103,12 +107,16 @@ class ProfileVideosGrid extends ConsumerWidget {
   const ProfileVideosGrid({
     required this.videos,
     required this.userIdHex,
+    this.hiddenVideos = const [],
     this.isLoading = false,
     super.key,
   });
 
   final List<VideoEvent> videos;
   final String userIdHex;
+
+  /// The videos only their owner sees, shown among [videos] with a lock.
+  final List<PrivateVideo> hiddenVideos;
 
   /// Whether videos are currently being loaded.
   final bool isLoading;
@@ -123,10 +131,20 @@ class ProfileVideosGrid extends ConsumerWidget {
             (bloc) => ActiveUploadsView.fromState(bloc.state),
           )
         : const ActiveUploadsView([]);
+    final (pinnedCoordinates, hasMoreVideos) = context
+        .select<ProfileFeedCubit, (List<String>, bool)>(
+          (cubit) => (
+            cubit.state.pinnedCoordinates,
+            cubit.state.hasMoreContent,
+          ),
+        );
     return BlocProvider(
       create: (_) => ProfileVideosGridCubit(),
       child: _ProfileVideosGridView(
         videos: videos,
+        hiddenVideos: hiddenVideos,
+        pinnedCoordinates: pinnedCoordinates,
+        hasMoreVideos: hasMoreVideos,
         userIdHex: userIdHex,
         isLoading: isLoading,
         viewer: viewer,
@@ -139,6 +157,9 @@ class ProfileVideosGrid extends ConsumerWidget {
 class _ProfileVideosGridView extends ConsumerStatefulWidget {
   const _ProfileVideosGridView({
     required this.videos,
+    required this.hiddenVideos,
+    required this.pinnedCoordinates,
+    required this.hasMoreVideos,
     required this.userIdHex,
     required this.isLoading,
     required this.viewer,
@@ -146,6 +167,9 @@ class _ProfileVideosGridView extends ConsumerStatefulWidget {
   });
 
   final List<VideoEvent> videos;
+  final List<PrivateVideo> hiddenVideos;
+  final List<String> pinnedCoordinates;
+  final bool hasMoreVideos;
   final String userIdHex;
   final bool isLoading;
   final String? viewer;
@@ -190,7 +214,7 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
   @override
   void initState() {
     super.initState();
-    _updatePublishedVideos();
+    _updateShownVideos();
     _ownerVideoActionsCubit = OwnerVideoActionsCubit(
       contentDeletionService: () =>
           ref.read(contentDeletionServiceProvider.future),
@@ -238,8 +262,12 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
   void didUpdateWidget(_ProfileVideosGridView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.videos != widget.videos ||
-        oldWidget.activeUploads != widget.activeUploads) {
-      _updatePublishedVideos();
+        oldWidget.activeUploads != widget.activeUploads ||
+        oldWidget.hiddenVideos != widget.hiddenVideos ||
+        (widget.hiddenVideos.isNotEmpty &&
+            (oldWidget.pinnedCoordinates != widget.pinnedCoordinates ||
+                oldWidget.hasMoreVideos != widget.hasMoreVideos))) {
+      _updateShownVideos();
     }
     // Prefetch when video list changes
     if (oldWidget.videos != widget.videos) {
@@ -247,10 +275,13 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
     }
   }
 
-  void _updatePublishedVideos() {
+  void _updateShownVideos() {
     context.read<ProfileVideosGridCubit>().update(
       widget.videos,
       widget.activeUploads.uploads.map((upload) => upload.title),
+      hidden: [for (final entry in widget.hiddenVideos) entry.video],
+      pinnedCoordinates: widget.pinnedCoordinates,
+      hasMoreVideos: widget.hasMoreVideos,
     );
   }
 
@@ -314,7 +345,6 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
 
   void _onVideoTapped(
     VideoEvent tappedVideo, {
-    required int fallbackIndex,
     required List<VideoEvent> displayedVideos,
     VideoTileOrigin? origin,
   }) {
@@ -323,7 +353,9 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
         ? currentFeedVideos
         : displayedVideos;
     final index = indexOfMatchingVideo(videos, tappedVideo);
-    final resolvedIndex = index >= 0 ? index : fallbackIndex;
+    final resolvedIndex = index >= 0
+        ? index
+        : math.max(0, displayedVideos.indexOf(tappedVideo));
 
     // Pre-warm adjacent videos before navigation
     prefetchAroundIndex(resolvedIndex, videos);
@@ -355,13 +387,24 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
     final currentUserPubkey = widget.viewer;
     final isOwnProfile = currentUserPubkey == widget.userIdHex;
     final activeUploads = widget.activeUploads.uploads;
-    final filteredVideos = context.watch<ProfileVideosGridCubit>().state;
+    final shownVideos = context.watch<ProfileVideosGridCubit>().state;
+    final hiddenById = {
+      for (final entry in widget.hiddenVideos) entry.video.id: entry,
+    };
     final uploadingCount = activeUploads.length;
-    final tileCount = uploadingCount + filteredVideos.length;
+    final tileCount = uploadingCount + shownVideos.length;
     final feedState = context.watch<ProfileFeedCubit>().state;
+    final hiddenCoordinates = {
+      for (final entry in widget.hiddenVideos) entry.video.divineAddress,
+    };
+    // A pin of a hidden video is not lost: its tile is right here.
+    final hasUnavailablePins = feedState.unavailablePinnedCoordinates.any(
+      (coordinate) => !hiddenCoordinates.contains(coordinate),
+    );
 
     final Widget? placeholder;
-    if (tileCount > 0) {
+    if (uploadingCount > 0 ||
+        shownVideos.any((video) => !hiddenById.containsKey(video.id))) {
       placeholder = null;
     } else if (widget.isLoading) {
       placeholder = ProfileVideosGridSkeleton(scrollViewKey: _scrollViewKey);
@@ -371,9 +414,12 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
         scrollViewKey: _scrollViewKey,
         header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
       );
-    } else if (feedState.hiddenReasons.isNotEmpty && !_isSettled(feedState)) {
+    } else if (tileCount == 0 &&
+        feedState.hiddenReasons.isNotEmpty &&
+        !_isSettled(feedState)) {
       placeholder = ProfileVideosGridSkeleton(scrollViewKey: _scrollViewKey);
-    } else if (feedState.hiddenReasons.isNotEmpty &&
+    } else if (tileCount == 0 &&
+        feedState.hiddenReasons.isNotEmpty &&
         feedState.hasLoadMoreError) {
       // The page that failed may hold videos the filters keep.
       placeholder = ProfileVideosLoadFailed(
@@ -382,11 +428,10 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
         header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
         onRetry: _triggerLoadMore,
       );
-    } else if (feedState.hiddenReasons.isNotEmpty) {
+    } else if (tileCount == 0 && feedState.hiddenReasons.isNotEmpty) {
       // Keep the series shelf and the owner's pin recovery controls.
       placeholder = null;
-    } else if (!isOwnProfile ||
-        feedState.unavailablePinnedCoordinates.isEmpty) {
+    } else if (tileCount == 0 && (!isOwnProfile || !hasUnavailablePins)) {
       placeholder = ProfileTabEmptyState(
         scrollViewKey: _scrollViewKey,
         header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
@@ -443,8 +488,7 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
                     ),
                   ),
                 ),
-              if (isOwnProfile &&
-                  feedState.unavailablePinnedCoordinates.isNotEmpty)
+              if (isOwnProfile && hasUnavailablePins)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -480,7 +524,7 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
                           activeUploads[index].aspectRatio,
                         )
                       : profileTileAspectRatioForVideo(
-                          filteredVideos[index - uploadingCount],
+                          shownVideos[index - uploadingCount],
                         ),
                   itemBuilder: (context, index) {
                     if (index < uploadingCount) {
@@ -490,8 +534,15 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
                         thumbnailPath: upload.thumbnailPath,
                       );
                     }
-                    final publishedIndex = index - uploadingCount;
-                    final video = filteredVideos[publishedIndex];
+                    final video = shownVideos[index - uploadingCount];
+                    final hidden = hiddenById[video.id];
+                    if (hidden != null) {
+                      return ProfilePrivateVideoTile(
+                        entry: hidden,
+                        index: index,
+                        isPinned: feedState.isPinned(video),
+                      );
+                    }
                     return _VideoGridTile(
                       videoEvent: video,
                       userIdHex: widget.userIdHex,
@@ -501,8 +552,10 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
                       onOwnerLongPress: () => _showOwnVideoActions(video),
                       onTap: (origin) => _onVideoTapped(
                         video,
-                        fallbackIndex: publishedIndex,
-                        displayedVideos: filteredVideos,
+                        displayedVideos: [
+                          for (final shown in shownVideos)
+                            if (!hiddenById.containsKey(shown.id)) shown,
+                        ],
                         origin: origin,
                       ),
                     );
@@ -624,37 +677,9 @@ class _VideoGridTile extends StatelessWidget {
               video: videoEvent,
               fadeInDuration: const Duration(milliseconds: 120),
             ),
-            if (isPinned) const _PinnedBadge(),
+            if (isPinned)
+              const ProfileTileBadges(icons: [DivineIconName.pushPin]),
           ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// The pin glyph on a pinned tile, per the Figma profile design: 18dp, white,
-/// 8dp in from the thumbnail's top-end corner, no backing shape.
-///
-/// Decorative — the tile's semantic value already says the video is pinned.
-/// Static white rather than a `vineColors` token because the ground is the
-/// thumbnail, not an app surface, and the badge ignores the system text scale
-/// so it cannot outgrow the fixed-size cell it overlays.
-class _PinnedBadge extends StatelessWidget {
-  const _PinnedBadge();
-
-  static const double _inset = 8;
-  static const double _size = 18;
-
-  @override
-  Widget build(BuildContext context) => PositionedDirectional(
-    top: _inset,
-    end: _inset,
-    child: ExcludeSemantics(
-      child: MediaQuery.withNoTextScaling(
-        child: const DivineIcon(
-          icon: DivineIconName.pushPin,
-          size: _size,
-          color: VineTheme.whiteText,
         ),
       ),
     ),

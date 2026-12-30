@@ -58,6 +58,8 @@ extension PublishErrorKindL10n on AppLocalizations {
         return publishErrorAudioReuseNotPermitted;
       case PublishErrorKind.localOnly:
         return videoAudienceLocalHelp;
+      case PublishErrorKind.privateLimitReached:
+        return privateVideoLimitReached;
       case PublishErrorKind.interrupted:
         return publishErrorInterrupted;
       case PublishErrorKind.scheduleRejected:

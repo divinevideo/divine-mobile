@@ -14,6 +14,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_cover_screen.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_metadata/modes/edit/video_metadata_edit_audience.dart';
 import 'package:openvine/widgets/video_metadata/modes/edit/video_metadata_edit_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
@@ -84,6 +85,7 @@ class _VideoMetadataEditStackContent extends ConsumerStatefulWidget {
 class _VideoMetadataEditStackContentState
     extends ConsumerState<_VideoMetadataEditStackContent> {
   String? _pendingThumbnailPath;
+  bool _isHiding = false;
 
   @override
   void initState() {
@@ -144,50 +146,68 @@ class _VideoMetadataEditStackContentState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.vineColors.surfaceContainerHigh,
-      appBar: DiVineAppBar(
+    return PopScope(
+      canPop: !_isHiding,
+      child: Scaffold(
         backgroundColor: context.vineColors.surfaceContainerHigh,
-        leadingIcon: SvgIconSource(DivineIconName.caretLeft.assetPath),
-        leadingActionSemanticLabel: context.l10n.commonBack,
-        onLeadingPressed: context.pop,
-        title: context.l10n.shareMenuEditVideo,
-      ),
-      body: VideoMetadataLayout(
-        // Thumbnail preview, matching capture stack style.
-        preview: Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 16),
-          child: _EditClipPreview(
-            video: widget.video,
-            onEditCover: _openCoverEditor,
-            pendingThumbnailPath: _pendingThumbnailPath,
-          ),
+        appBar: DiVineAppBar(
+          backgroundColor: context.vineColors.surfaceContainerHigh,
+          leadingIcon: SvgIconSource(DivineIconName.caretLeft.assetPath),
+          leadingActionSemanticLabel: context.l10n.commonBack,
+          onLeadingPressed: () {
+            if (!_isHiding) context.pop();
+          },
+          title: context.l10n.shareMenuEditVideo,
         ),
-        sidePreview: (maxSize) => _EditClipPreview(
-          video: widget.video,
-          onEditCover: _openCoverEditor,
-          pendingThumbnailPath: _pendingThumbnailPath,
-          maxSize: maxSize,
-        ),
-        details: const [
-          // Editing is post-publish; expiration cannot be changed
-          // and there is no post time left to pick.
-          VideoMetadataFormFields(
-            enableAudience: false,
-            enableExpiration: false,
-            enableSchedule: false,
-            enableSeries: false,
+        body: AbsorbPointer(
+          absorbing: _isHiding,
+          child: VideoMetadataLayout(
+            // Thumbnail preview, matching capture stack style.
+            preview: Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 16),
+              child: _EditClipPreview(
+                video: widget.video,
+                onEditCover: _openCoverEditor,
+                pendingThumbnailPath: _pendingThumbnailPath,
+              ),
+            ),
+            sidePreview: (maxSize) => _EditClipPreview(
+              video: widget.video,
+              onEditCover: _openCoverEditor,
+              pendingThumbnailPath: _pendingThumbnailPath,
+              maxSize: maxSize,
+            ),
+            details: [
+              VideoMetadataEditAudience(
+                video: widget.video,
+                onHidingChanged: (hiding) {
+                  if (mounted && _isHiding != hiding) {
+                    setState(() => _isHiding = hiding);
+                  }
+                },
+              ),
+              // Editing is post-publish; expiration cannot be changed
+              // and there is no post time left to pick. The audience of a posted
+              // video has its own switch above: the form's one keeps a draft on
+              // this device.
+              const VideoMetadataFormFields(
+                enableAudience: false,
+                enableExpiration: false,
+                enableSchedule: false,
+                enableSeries: false,
+              ),
+            ],
+            bottomBar: VideoMetadataEditBottomBar(
+              video: widget.video,
+              // Read above Scaffold, which consumes the keyboard inset. A third
+              // pinned row can leave no room for the form on compact phones.
+              showListAction: MediaQuery.viewInsetsOf(context).bottom == 0,
+              editorBaseline: widget.editorBaseline,
+              initialCollaboratorPubkeys: widget.initialCollaboratorPubkeys,
+              pendingThumbnailPath: _pendingThumbnailPath,
+              onVideoUpdated: widget.onVideoUpdated,
+            ),
           ),
-        ],
-        bottomBar: VideoMetadataEditBottomBar(
-          video: widget.video,
-          // Read above Scaffold, which consumes the keyboard inset. A third
-          // pinned row can leave no room for the form on compact phones.
-          showListAction: MediaQuery.viewInsetsOf(context).bottom == 0,
-          editorBaseline: widget.editorBaseline,
-          initialCollaboratorPubkeys: widget.initialCollaboratorPubkeys,
-          pendingThumbnailPath: _pendingThumbnailPath,
-          onVideoUpdated: widget.onVideoUpdated,
         ),
       ),
     );

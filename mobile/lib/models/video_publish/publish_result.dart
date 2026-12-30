@@ -33,7 +33,7 @@ sealed class PublishResult extends Equatable {
         audioReuseDegraded:
             earlier.audioReuseDegraded || failed.audioReuseDegraded,
       ),
-      PublishScheduled() => this,
+      PublishedPrivately() || PublishScheduled() => this,
     };
   }
 
@@ -96,6 +96,18 @@ class PublishSuccess extends PublishResult {
     collabRoomNotificationPending,
     seriesEpisodeNotAdded,
   ];
+}
+
+/// The video is up for its creator alone, and nothing was posted.
+class PublishedPrivately extends PublishResult {
+  const PublishedPrivately({this.fileLinkStillWorks = false});
+
+  /// Whether anyone with the direct link can open the file, because another
+  /// account uploaded the same one.
+  final bool fileLinkStillWorks;
+
+  @override
+  List<Object?> get props => [fileLinkStillWorks];
 }
 
 /// The media is up and the signed event waits for its publish time (#3538).

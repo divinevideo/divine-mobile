@@ -32,6 +32,7 @@ import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/retry_event_reuse.dart';
 import 'package:openvine/services/video_publish/scheduled_event_restamper.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
+import 'package:openvine/services/video_publish/sticker_event_publisher.dart';
 import 'package:openvine/services/video_publish/video_audio_publisher.dart';
 import 'package:openvine/services/video_publish/video_event_tags.dart';
 import 'package:openvine/services/video_publish/video_imeta_builder.dart';
@@ -43,7 +44,7 @@ import 'package:openvine/utils/sound_reuse_source.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll;
 import 'package:profile_repository/profile_repository.dart';
 import 'package:rsvp_repository/rsvp_repository.dart'
-    show CalendarEvent, RsvpException, RsvpRepository, RsvpRestrictedException;
+    show CalendarEvent, RsvpRepository, RsvpRestrictedException;
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart' show VideosRepository;
 
@@ -95,7 +96,6 @@ class VideoEventPublisher {
        _profileStatsDao = profileStatsDao,
        _publishedEventLocalEcho = publishedEventLocalEcho,
        _videosRepositoryGetter = videosRepositoryGetter,
-       _rsvpRepositoryGetter = rsvpRepositoryGetter,
        _relayPublisher = SignedEventRelayPublisher(
          nostrClient: nostrService,
          eventApiClient: eventApiClient,
@@ -108,6 +108,10 @@ class VideoEventPublisher {
                  iosDeviceAttestationService ?? IosDeviceAttestationService(),
              currentPubkeyHex: () => authService?.currentPublicKeyHex,
            ) {
+    _stickerPublisher = StickerEventPublisher(
+      relayPublisher: _relayPublisher,
+      rsvpRepositoryGetter: rsvpRepositoryGetter,
+    );
     _audioPublisher = VideoAudioPublisher(
       nostrClient: nostrService,
       relayPublisher: _relayPublisher,
@@ -137,13 +141,10 @@ class VideoEventPublisher {
   /// The videos repository a republish reads its newest revision from.
   final VideosRepository Function()? _videosRepositoryGetter;
 
-  /// The repository an RSVP sticker's calendar event is published through;
-  /// without, a video drops its RSVP sticker.
-  final RsvpRepository Function()? _rsvpRepositoryGetter;
-
   /// Written into a new video's `version` tag; see [addAppVersionTag].
   final String appVersion;
   final SignedEventRelayPublisher _relayPublisher;
+  late final StickerEventPublisher _stickerPublisher;
   late final VideoAudioPublisher _audioPublisher;
   final ProofModePublishTagger _proofModeTagger;
 
@@ -263,6 +264,7 @@ class VideoEventPublisher {
     void Function()? onAudioReuseDegraded,
     DateTime? scheduledAt,
     ScheduledPostSigned? onScheduledEventSigned,
+    void Function(Event event)? onPrivateEventSigned,
     void Function(Event event)? onPublishedEvent,
   }) async {
     // Create a temporary upload with updated metadata
@@ -305,6 +307,7 @@ class VideoEventPublisher {
       onAudioReuseDegraded: onAudioReuseDegraded,
       scheduledAt: scheduledAt,
       onScheduledEventSigned: onScheduledEventSigned,
+      onPrivateEventSigned: onPrivateEventSigned,
       onPublishedEvent: onPublishedEvent,
     );
   }
@@ -334,6 +337,11 @@ class VideoEventPublisher {
   /// too and handed over with it (#12432). A [poll] or [calendarEvent] the
   /// video points to is the exception: it is broadcast at once, ahead of the
   /// held video, so an RSVP's title and start are public before the video is.
+  ///
+  /// With [onPrivateEventSigned] the event is handed to it and nothing at all
+  /// is broadcast or kept for a retry: the video is for its creator alone. A
+  /// catalog sound then goes uncredited by its own event, which would be
+  /// public and name the video.
   ///
   /// Throws:
   ///
@@ -381,6 +389,7 @@ class VideoEventPublisher {
     void Function()? onAudioReuseDegraded,
     DateTime? scheduledAt,
     ScheduledPostSigned? onScheduledEventSigned,
+    void Function(Event event)? onPrivateEventSigned,
     void Function(Event event)? onPublishedEvent,
   }) async {
     final isNormalVideo = videoKind == NIP71VideoKinds.addressableNormalVideo;
@@ -451,6 +460,7 @@ class VideoEventPublisher {
       onAudioReuseDegraded: onAudioReuseDegraded,
       scheduledAt: scheduledAt,
       onScheduledEventSigned: onScheduledEventSigned,
+      onPrivateEventSigned: onPrivateEventSigned,
       onPublishedEvent: (event) => publishedEvent = event,
     ).then((success) => (success: success, event: publishedEvent));
     _inFlightDirectPublishes[coordinate] = publish;
@@ -502,6 +512,7 @@ class VideoEventPublisher {
     required void Function()? onAudioReuseDegraded,
     required DateTime? scheduledAt,
     required ScheduledPostSigned? onScheduledEventSigned,
+    required void Function(Event event)? onPrivateEventSigned,
     required void Function(Event event)? onPublishedEvent,
   }) async {
     // Validate that at least one video URL is publishable. This prevents
@@ -538,7 +549,8 @@ class VideoEventPublisher {
       // A scheduled post never reuses a cached event: its id is bound to the
       // chosen time, and the cached one would be a different post.
       final cachedId = upload.nostrEventId;
-      final cached = scheduledAt == null && cachedId != null
+      final isPrivate = onPrivateEventSigned != null;
+      final cached = scheduledAt == null && !isPrivate && cachedId != null
           ? _personalEventCache?.getEventById(cachedId)
           : null;
       final replacedEvent = signedVideoOf(upload, cached, kind: videoKind);
@@ -615,7 +627,7 @@ class VideoEventPublisher {
         signedVideo: replacedEvent,
         attribution: audioShareAttribution,
       );
-      final reusedEvent = scheduledAt == null
+      final reusedEvent = scheduledAt == null && !isPrivate
           ? await reusableRetryEvent(
               upload: upload,
               cached: cached,
@@ -636,16 +648,18 @@ class VideoEventPublisher {
           creditedSounds
               .where((sound) => sound.isExternalProviderSound)
               .firstOrNull;
+      final publishesSoundEvent =
+          audioForCredit?.isExternalProviderSound ?? false;
       final scheduledCreatedAt = scheduledAt == null
           ? null
           : scheduledAt.millisecondsSinceEpoch ~/ 1000;
       final audio = await _audioPublisher.resolveForPublish(
         upload: upload,
         videoDTag: dTag,
-        allowAudioReuse: offersAudioReuse,
+        allowAudioReuse: offersAudioReuse && !isPrivate,
         videoIsSigned: reusedEvent != null,
         keepSoundOf: soundCreditChanged ? null : replacedEvent,
-        selectedAudio: audioForCredit,
+        selectedAudio: isPrivate && publishesSoundEvent ? null : audioForCredit,
         audioShareAttribution: audioShareAttribution,
         selectedAudioEventId: selectedAudioEventId,
         selectedAudioRelay: selectedAudioRelay,
@@ -708,7 +722,7 @@ class VideoEventPublisher {
       if (reusedEvent == null) {
         addVideoStickerTags(
           tags,
-          await _publishPollOf(
+          await _stickerPublisher.publishPollOf(
             stickerRegions,
             poll,
             upload: upload,
@@ -717,7 +731,10 @@ class VideoEventPublisher {
         );
         addVideoStickerTags(
           tags,
-          await _publishCalendarEventOf(stickerRegions, calendarEvent),
+          await _stickerPublisher.publishCalendarEventOf(
+            stickerRegions,
+            calendarEvent,
+          ),
         );
       }
 
@@ -776,6 +793,11 @@ class VideoEventPublisher {
       // caller gets a step here rather than waiting out the whole phase. Kept
       // below the null check so a failed signing cannot advance the bar.
       onEventSigned?.call();
+
+      if (onPrivateEventSigned != null) {
+        onPrivateEventSigned(event);
+        return true;
+      }
 
       if (scheduledCreatedAt != null) {
         requireScheduledTimestamp(event, scheduledCreatedAt);
@@ -971,123 +993,6 @@ class VideoEventPublisher {
       name: _logName,
       category: LogCategory.video,
     );
-  }
-
-  /// The poll, quiz or slider sticker among [regions], pointing at [poll]
-  /// once that is published for [upload], signed through [authService]; none
-  /// when there is no such sticker.
-  ///
-  /// The poll goes out before the video that points to it, so a viewer never
-  /// finds the video without its poll. A poll sticker whose poll is missing,
-  /// or of another kind, is left out: there would be nothing to vote on. A
-  /// video carries one; any further poll sticker is left out too.
-  ///
-  /// A scheduled post's poll goes out now, ahead of the post.
-  ///
-  /// Throws a [PollPublishException] if the poll could not be signed or no
-  /// relay took it, and lets an [AccountRestrictedPublishException] through.
-  Future<List<VideoStickerRegion>> _publishPollOf(
-    List<VideoStickerRegion> regions,
-    Poll? poll, {
-    required PendingUpload upload,
-    required AuthService authService,
-  }) async {
-    final pollRegion = regions
-        .where((region) => region.kind.isPoll)
-        .firstOrNull;
-    if (pollRegion == null) return const [];
-    if (poll == null || videoStickerKindOf(poll.kind) != pollRegion.kind) {
-      Log.warning(
-        'Dropping a ${pollRegion.kind.name} sticker with no poll to publish',
-        name: _logName,
-        category: LogCategory.video,
-      );
-      return const [];
-    }
-    final pollId = await _publishPoll(
-      poll,
-      upload: upload,
-      authService: authService,
-    );
-    return [pollRegion.withTarget(pollId)];
-  }
-
-  /// The RSVP sticker among [regions], pointing at [calendarEvent] once that
-  /// is published; none when there is no such sticker.
-  ///
-  /// The calendar event goes out before the video that points to it, so a
-  /// viewer never finds the video without its event. Published again with
-  /// the same id, as when the video is edited, it replaces the one before and
-  /// keeps the RSVPs on it. An RSVP sticker without its calendar event is
-  /// left out: there would be nothing to answer. A video carries one; any
-  /// further RSVP sticker is left out too.
-  ///
-  /// Throws an [RsvpException] if the calendar event could not be published,
-  /// an [RsvpRestrictedException] when the account may not plan one.
-  Future<List<VideoStickerRegion>> _publishCalendarEventOf(
-    List<VideoStickerRegion> regions,
-    CalendarEvent? calendarEvent,
-  ) async {
-    final rsvpRegion = regions
-        .where((region) => region.kind == VideoStickerKind.rsvp)
-        .firstOrNull;
-    if (rsvpRegion == null) return const [];
-    final repository = _rsvpRepositoryGetter?.call();
-    if (calendarEvent == null || repository == null) {
-      Log.warning(
-        'Dropping an RSVP sticker with no calendar event to publish',
-        name: _logName,
-        category: LogCategory.video,
-      );
-      return const [];
-    }
-    final address = await repository.publishCalendarEvent(calendarEvent);
-    Log.info(
-      'Published calendar event $address',
-      name: _logName,
-      category: LogCategory.video,
-    );
-    return [rsvpRegion.withTarget(address)];
-  }
-
-  /// Signs [poll] through [authService] and publishes it, its votes expected
-  /// on the trusted relay; the id of its event.
-  ///
-  /// The poll is stamped with when [upload] began, so an attempt that has to
-  /// sign it again, because the post was edited or the video signed with it was
-  /// not kept, signs the same event, and the relays keep one poll. An upload
-  /// that starts over, or a change to client attribution, signs another.
-  ///
-  /// Throws a [PollPublishException] if it could not be signed or no relay
-  /// took it, and lets an [AccountRestrictedPublishException] through.
-  Future<String> _publishPoll(
-    Poll poll, {
-    required PendingUpload upload,
-    required AuthService authService,
-  }) async {
-    final event = await authService.createAndSignEvent(
-      kind: Poll.eventKind,
-      content: poll.question,
-      tags: poll.toTags(relayUrl: _relayPublisher.trustedRelayUrl),
-      createdAt:
-          upload.createdAt.millisecondsSinceEpoch ~/
-          Duration.millisecondsPerSecond,
-    );
-    if (event == null) {
-      throw const PollPublishException('Could not sign the poll of a video');
-    }
-    final outcome = await _relayPublisher.publishViaWebSocket(event);
-    if (outcome != EventPublishOutcome.published) {
-      throw PollPublishException(
-        'No relay took poll ${event.id}; not publishing its video',
-      );
-    }
-    Log.info(
-      'Published poll ${event.id}',
-      name: _logName,
-      category: LogCategory.video,
-    );
-    return event.id;
   }
 
   void _requireActiveUploadOwner(PendingUpload upload) {

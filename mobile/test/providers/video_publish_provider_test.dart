@@ -40,6 +40,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
+import 'package:openvine/providers/private_videos_providers.dart';
 import 'package:openvine/providers/publish_warnings_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
@@ -495,7 +496,10 @@ void main() {
       (tester) async {
         final storage = _MockDraftStorageService();
         final container = ProviderContainer(
-          overrides: [draftStorageServiceProvider.overrideWithValue(storage)],
+          overrides: [
+            draftStorageServiceProvider.overrideWithValue(storage),
+            privateVideosRepositoryProvider.overrideWithValue(null),
+          ],
         );
         addTearDown(container.dispose);
         await tester.pumpWidget(const SizedBox());

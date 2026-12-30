@@ -11,6 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/only_me_uploads_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/services/gallery_save_service.dart';
@@ -331,6 +332,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            onlyMeUploadsProvider.overrideWithValue(false),
             videoEditorProvider.overrideWith(() => mockNotifier),
             gallerySaveServiceProvider.overrideWith(
               (ref) => mockGallerySaveService,
@@ -346,6 +348,45 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(saveAsDraftCalled, isTrue);
+      verifyNever(() => mockGallerySaveService.saveVideoToGallery(any()));
+    });
+
+    testWidgets('Only me posts without a gallery copy where it uploads', (
+      tester,
+    ) async {
+      var postVideoCalled = false;
+      final mockNotifier = _MockVideoEditorNotifier(
+        VideoEditorProviderState(
+          title: 'Test',
+          localOnly: true,
+          finalRenderedClip: DivineVideoClip(
+            id: 'test',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 5),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: models.AspectRatio.square,
+            originalAspectRatio: 9 / 16,
+          ),
+        ),
+        onPostVideo: () => postVideoCalled = true,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            onlyMeUploadsProvider.overrideWithValue(true),
+            videoEditorProvider.overrideWith(() => mockNotifier),
+            gallerySaveServiceProvider.overrideWith(
+              (ref) => mockGallerySaveService,
+            ),
+          ],
+          child: _createTestApp(const VideoMetadataCaptureBottomBar()),
+        ),
+      );
+      await tester.tap(find.bySemanticsIdentifier('post_button'));
+      await tester.pumpAndSettle();
+
+      expect(postVideoCalled, isTrue);
       verifyNever(() => mockGallerySaveService.saveVideoToGallery(any()));
     });
 

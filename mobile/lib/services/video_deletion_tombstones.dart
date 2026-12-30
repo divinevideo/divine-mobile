@@ -44,6 +44,25 @@ class VideoDeletionTombstones {
     return deletedUpTo != null && createdAt <= deletedUpTo;
   }
 
+  /// Drops the tombstone of [coordinateKey], for a video its owner had hidden
+  /// and made public again.
+  void forgetCoordinate(String coordinateKey) =>
+      _coordinates.remove(coordinateKey);
+
+  /// The stable id a raw event will parse into, mirroring
+  /// [VideoEvent.stableId]: the `d` tag, else the `vine_id` tag some clients
+  /// send instead. Returns null when neither is present, where the event id
+  /// is the identity and a check by id already covers it.
+  static String? rawStableId(Event event) {
+    String? vineId;
+    for (final tag in event.tags) {
+      if (tag.length < 2 || tag[1].isEmpty) continue;
+      if (tag[0] == 'd') return tag[1];
+      if (tag[0] == 'vine_id') vineId ??= tag[1];
+    }
+    return vineId;
+  }
+
   /// Records [eventIds] named by [deletion] so each video is hidden when it
   /// shows up. Skipped when the deletion's `k` tags name no video kind.
   /// Returns whether anything new was recorded.

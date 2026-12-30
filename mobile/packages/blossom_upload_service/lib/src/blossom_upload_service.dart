@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:blossom_upload_service/src/blob_visibility.dart';
 import 'package:blossom_upload_service/src/blossom_auth_provider.dart';
 import 'package:blossom_upload_service/src/blossom_performance_monitor.dart';
 import 'package:blossom_upload_service/src/blossom_resumable_upload_session.dart';
@@ -650,6 +651,15 @@ class BlossomUploadService {
 
   /// How long a cached capability discovery result stays valid.
   static const Duration _capabilityCacheTtl = Duration(minutes: 5);
+
+  static const int _visibilityAttempts = 3;
+
+  /// The pause the server asks for while it clears cached copies.
+  static const Duration _visibilityRetryDelay = Duration(seconds: 5);
+
+  /// Upper bound on each visibility request so a stalled connection cannot
+  /// lock the UI indefinitely.
+  static const Duration _visibilityTimeout = Duration(seconds: 30);
 
   /// Default threshold (1 MiB) above which fresh video uploads skip the
   /// whole-file OS direct `PUT /upload` and start on chunked resumable
@@ -3823,6 +3833,187 @@ class BlossomUploadService {
         category: LogCategory.video,
       );
       return null;
+    }
+  }
+
+  /// Sets who may fetch the file [sha256] from Divine's media server.
+  ///
+  /// Only the account that uploaded the file can change this, and the server
+  /// never lifts a moderation decision for it. Always targets
+  /// [_defaultServerUrl]: other Blossom servers have no such switch.
+  /// Repeating a request is safe. The server answers 503 while cached copies
+  /// are still being cleared, so the request is repeated, at most
+  /// [_visibilityAttempts] times in all.
+  Future<BlobVisibilityResult> setBlobVisibility({
+    required String sha256,
+    required BlobVisibility visibility,
+    Duration authTtl = _defaultAuthTtl,
+  }) async {
+    if (!authProvider.isAuthenticated) return BlobVisibilityResult.failed;
+    try {
+      final expiration =
+          DateTime.now().add(authTtl).millisecondsSinceEpoch ~/ 1000;
+      final signedEvent = await authProvider.createAndSignEvent(
+        kind: 24242,
+        content: 'Change who can see a file',
+        tags: [
+          ['t', 'visibility'],
+          ['x', sha256],
+          ['expiration', expiration.toString()],
+        ],
+      );
+      if (signedEvent == null) return BlobVisibilityResult.failed;
+
+      Future<Response<dynamic>> send() => dio
+          .put<dynamic>(
+            '$_defaultServerUrl/$sha256/visibility',
+            data: jsonEncode({'visibility': visibility.name}),
+            options: Options(
+              headers: {
+                'Authorization': _buildAuthHeader(signedEvent),
+                'Content-Type': 'application/json',
+              },
+              sendTimeout: _visibilityTimeout,
+              receiveTimeout: _visibilityTimeout,
+              validateStatus: (_) => true,
+            ),
+          )
+          .timeout(_visibilityTimeout);
+      var saw503 = false;
+      try {
+        var response = await send();
+        for (
+          var attempt = 1;
+          response.statusCode == 503 && attempt < _visibilityAttempts;
+          attempt++
+        ) {
+          saw503 = true;
+          await _sleep(_visibilityRetryDelay);
+          response = await send();
+        }
+        final statusCode = response.statusCode;
+        final result = switch (statusCode) {
+          200 => BlobVisibilityResult.changed,
+          // 403: another account, which can be the person's own second one,
+          // uploaded the same file first and owns it on the server.
+          403 || 409 => BlobVisibilityResult.shared,
+          404 => BlobVisibilityResult.notFound,
+          503 => BlobVisibilityResult.pendingPurge,
+          final int code when code >= 500 => BlobVisibilityResult.pendingPurge,
+          _ =>
+            saw503
+                ? BlobVisibilityResult.pendingPurge
+                : BlobVisibilityResult.failed,
+        };
+        if (result != BlobVisibilityResult.changed) {
+          Log.warning(
+            'Visibility change for $sha256 returned $statusCode',
+            name: 'BlossomUploadService',
+            category: LogCategory.video,
+          );
+        }
+        return result;
+      } on Object catch (e) {
+        Log.warning(
+          'Visibility change for $sha256 failed: $e',
+          name: 'BlossomUploadService',
+          category: LogCategory.video,
+        );
+        // Only errors known to happen before the server receives the request
+        // count as `failed` (when no earlier attempt saw 503). Any other error
+        // — including DioExceptionType.unknown when the connection drops or
+        // resets after sending the body — may have already been applied.
+        final failedBeforeSending =
+            !saw503 &&
+            e is DioException &&
+            (e.type == DioExceptionType.connectionError ||
+                e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.badCertificate ||
+                e.type == DioExceptionType.cancel);
+        return failedBeforeSending
+            ? BlobVisibilityResult.failed
+            : BlobVisibilityResult.pendingPurge;
+      }
+    } on Object catch (e) {
+      Log.warning(
+        'Visibility change for $sha256 failed: $e',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+      return BlobVisibilityResult.failed;
+    }
+  }
+
+  /// Deletes the account's file [sha256] from Divine's media server, and
+  /// returns whether the server no longer has it.
+  Future<bool> deleteBlob({
+    required String sha256,
+    Duration authTtl = _defaultAuthTtl,
+  }) async {
+    if (!authProvider.isAuthenticated) return false;
+    try {
+      final expiration =
+          DateTime.now().add(authTtl).millisecondsSinceEpoch ~/ 1000;
+      final signedEvent = await authProvider.createAndSignEvent(
+        kind: 24242,
+        content: 'Delete a file',
+        tags: [
+          ['t', 'delete'],
+          ['x', sha256],
+          ['expiration', expiration.toString()],
+        ],
+      );
+      if (signedEvent == null) return false;
+      final response = await dio.delete<dynamic>(
+        '$_defaultServerUrl/$sha256',
+        options: Options(
+          headers: {'Authorization': _buildAuthHeader(signedEvent)},
+          sendTimeout: _visibilityTimeout,
+          receiveTimeout: _visibilityTimeout,
+          validateStatus: (_) => true,
+        ),
+      );
+      final isGone = response.statusCode == 200 || response.statusCode == 404;
+      if (!isGone) {
+        Log.warning(
+          'Deleting $sha256 returned ${response.statusCode}',
+          name: 'BlossomUploadService',
+          category: LogCategory.video,
+        );
+      }
+      return isGone;
+    } on Object catch (e) {
+      Log.warning(
+        'Deleting $sha256 failed: $e',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+      return false;
+    }
+  }
+
+  /// Whether anyone can fetch the file [sha256] from Divine's media server.
+  ///
+  /// Asks without a signature, so a file that only its owner may fetch reads
+  /// as closed. So does one the server did not answer for.
+  Future<bool> isBlobPublic(String sha256) async {
+    try {
+      final response = await dio.head<dynamic>(
+        '$_defaultServerUrl/$sha256',
+        options: Options(
+          sendTimeout: _visibilityTimeout,
+          receiveTimeout: _visibilityTimeout,
+          validateStatus: (_) => true,
+        ),
+      );
+      return response.statusCode == 200;
+    } on DioException catch (e) {
+      Log.warning(
+        'Could not check who can fetch $sha256: $e',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+      return false;
     }
   }
 

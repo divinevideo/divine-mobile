@@ -6030,6 +6030,54 @@ class VideosRepository {
         : const LatestVideoRevisionUnknown();
   }
 
+  /// The revision of the video [addressableId] (`kind:pubkey:d-tag`) that the
+  /// relay at [relayUrl] serves. No other relay is asked, and it need not be
+  /// one the user has configured.
+  ///
+  /// Divine's relay serves a new post minutes before the REST API knows it, so
+  /// this tells whether a post went out whose confirmation got lost.
+  /// [LatestVideoRevisionAbsent] means the relay answered that it has none;
+  /// [LatestVideoRevisionUnknown] means it did not finish an answer.
+  ///
+  /// Throws [ArgumentError] when [addressableId] is not a Kind 34235 or
+  /// 34236 address.
+  Future<LatestVideoRevision> fetchVideoRevisionFromRelay(
+    String addressableId, {
+    required String relayUrl,
+  }) async {
+    final address = AId.fromString(addressableId);
+    if (address == null ||
+        !NIP71VideoKinds.isAddressableVideoKind(address.kind)) {
+      throw ArgumentError.value(
+        addressableId,
+        'addressableId',
+        'is not a video address',
+      );
+    }
+    final read = await _nostrClient.readEvents(
+      [
+        Filter(
+          kinds: [address.kind],
+          authors: [address.pubkey],
+          d: [address.dTag],
+        ),
+      ],
+      tempRelays: [relayUrl],
+      relayTypes: const [RelayType.temp],
+      useCache: false,
+      requireAllRelaysSettled: true,
+    );
+    final revisions =
+        read.events
+            .where((event) => _isSignedRevisionAt(event, address))
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    if (revisions.isNotEmpty) return LatestVideoRevisionFound(revisions.first);
+    return read.isComplete && read.answeredNetworkRelayCount > 0
+        ? const LatestVideoRevisionAbsent()
+        : const LatestVideoRevisionUnknown();
+  }
+
   /// What Funnelcake answers at [address]: its signed `revision` there, or
   /// `saysMissing` when it answered that it holds none (a 404). Neither when
   /// it is not configured, fails, does not answer within

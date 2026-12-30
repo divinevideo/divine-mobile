@@ -3,6 +3,8 @@
 
 import 'package:db_client/db_client.dart' show indicatesFullStorage;
 import 'package:openvine/exceptions/video_exceptions.dart';
+import 'package:openvine/repositories/private_videos_repository.dart'
+    show PrivateVideoException, PrivateVideoFailure;
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart'
     show DraftOverlayRestoreException;
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
@@ -44,6 +46,11 @@ PublishErrorKind? classifyPublishErrorObject(Object? e) {
     // transport failure, and not something a plain retry fixes. The user
     // picks another time or posts now (#3538).
     return PublishErrorKind.scheduleRejected;
+  }
+  if (e is PrivateVideoException) {
+    return e.failure == PrivateVideoFailure.limitReached
+        ? PublishErrorKind.privateLimitReached
+        : PublishErrorKind.nostrPublishFailed;
   }
   if (e != null && (isDiskFullFileSystemError(e) || indicatesFullStorage(e))) {
     return PublishErrorKind.lowStorage;

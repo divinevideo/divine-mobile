@@ -101,6 +101,9 @@ abstract final class RoutePaths {
   static const otherProfile = '/profile-view';
   static const pooledFullscreenVideoFeed = '/pooled-video-feed';
   static const privacySettings = '/settings/privacy';
+
+  /// One of the viewer's own hidden videos, by its `d` value.
+  static const privateVideo = '/private-video/:dTag';
   static const profile = '/profile';
   static const profileUnavailablePins = '/profile/:npub/unavailable-pins';
 
@@ -299,6 +302,9 @@ abstract final class RoutePaths {
 
   static String questionAnswerFor(String pubkey) =>
       '$questionAnswerBase/${Uri.encodeComponent(pubkey)}';
+
+  static String privateVideoFor(String dTag) =>
+      '/private-video/${Uri.encodeComponent(dTag)}';
 
   static String profileVideoSearchFor(String pubkey) =>
       '/profile-search/${Uri.encodeComponent(pubkey)}';

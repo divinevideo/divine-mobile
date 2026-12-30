@@ -82,6 +82,7 @@ class BackgroundPublishState extends Equatable {
   const BackgroundPublishState({
     this.uploads = const [],
     this.recentlyPublished = const [],
+    this.recentlyKeptPrivate,
   });
 
   final List<BackgroundUpload> uploads;
@@ -92,6 +93,11 @@ class BackgroundPublishState extends Equatable {
   /// success from [BackgroundPublishVanished], which also removes an upload
   /// without a success result.
   final List<PublishedVideo> recentlyPublished;
+
+  /// The result of a video uploaded for its creator alone in the most recent
+  /// state transition. Kept apart from [recentlyPublished], whose readers
+  /// link to the video and share it.
+  final PublishedPrivately? recentlyKeptPrivate;
 
   /// Draft IDs from [recentlyPublished], for callers that only need to know
   /// *that* a draft published rather than which video it became.
@@ -105,13 +111,15 @@ class BackgroundPublishState extends Equatable {
   BackgroundPublishState copyWith({
     List<BackgroundUpload>? uploads,
     List<PublishedVideo>? recentlyPublished,
+    PublishedPrivately? recentlyKeptPrivate,
   }) {
     return BackgroundPublishState(
       uploads: uploads ?? this.uploads,
       recentlyPublished: recentlyPublished ?? const [],
+      recentlyKeptPrivate: recentlyKeptPrivate,
     );
   }
 
   @override
-  List<Object?> get props => [uploads, recentlyPublished];
+  List<Object?> get props => [uploads, recentlyPublished, recentlyKeptPrivate];
 }

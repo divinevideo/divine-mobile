@@ -693,4 +693,91 @@ void main() {
       }
     });
   });
+
+  group('fetchVideoRevisionFromRelay', () {
+    const relayUrl = 'wss://relay.example.com';
+    late _MockNostrClient nostr;
+    late String privateKey;
+    late String address;
+
+    setUpAll(() => registerFallbackValue(<Filter>[]));
+
+    setUp(() {
+      nostr = _MockNostrClient();
+      privateKey = generatePrivateKey();
+      address = '34236:${getPublicKey(privateKey)}:$_dTag';
+    });
+
+    Event revision({int createdAt = 1000, String dTag = _dTag}) => Event(
+      getPublicKey(privateKey),
+      34236,
+      [
+        ['d', dTag],
+      ],
+      '',
+      createdAt: createdAt,
+    )..sign(privateKey);
+
+    // Any other way of asking stays unstubbed, so it fails the test.
+    void answer(
+      List<Event> events, {
+      QueryEnd endedBy = QueryEnd.complete,
+      int answered = 1,
+    }) =>
+        when(
+          () => nostr.readEvents(
+            any(),
+            tempRelays: [relayUrl],
+            relayTypes: const [RelayType.temp],
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => QueryResult(
+            events: events,
+            endedBy: endedBy,
+            answeredNetworkRelayCount: answered,
+          ),
+        );
+
+    Future<LatestVideoRevision> fetch([String? at]) => VideosRepository(
+      nostrClient: nostr,
+    ).fetchVideoRevisionFromRelay(at ?? address, relayUrl: relayUrl);
+
+    test('throws $ArgumentError for an address that is not a video', () async {
+      await expectLater(fetch('30023:${'a' * 64}:clip'), throwsArgumentError);
+      await expectLater(fetch('not-an-address'), throwsArgumentError);
+      verifyZeroInteractions(nostr);
+    });
+
+    test('returns the newest revision at the address', () async {
+      final newest = revision(createdAt: 2000);
+      answer([
+        revision(),
+        newest,
+        revision(createdAt: 3000, dTag: 'other'),
+        revision(createdAt: 4000)..sig = '0' * 128,
+      ]);
+
+      expect(
+        await fetch(),
+        isA<LatestVideoRevisionFound>().having(
+          (found) => found.event.id,
+          'id',
+          newest.id,
+        ),
+      );
+    });
+
+    test('is absent only once the relay has answered', () async {
+      answer([]);
+      expect(await fetch(), isA<LatestVideoRevisionAbsent>());
+
+      answer([], answered: 0);
+      expect(await fetch(), isA<LatestVideoRevisionUnknown>());
+
+      answer([], endedBy: QueryEnd.deadline);
+      expect(await fetch(), isA<LatestVideoRevisionUnknown>());
+    });
+  });
 }

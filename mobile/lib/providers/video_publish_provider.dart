@@ -34,6 +34,7 @@ import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/post_publish_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
+import 'package:openvine/providers/private_videos_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/publish_warnings_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
@@ -175,6 +176,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       ),
       languagePreferenceService: ref.read(languagePreferenceServiceProvider),
       scheduledPostsRepository: ref.read(scheduledPostsRepositoryProvider),
+      privateVideosRepository: ref.read(privateVideosRepositoryProvider),
       onCollabVideoPublished: isCollabRoomPost
           ? ref.read(collabRoomServiceProvider).markPosted
           : null,
@@ -466,8 +468,14 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     BuildContext context,
     DivineVideoDraft requestedDraft,
   ) async {
-    if (requestedDraft.isLocalOnly) return;
     var draft = requestedDraft;
+    if (requestedDraft.isLocalOnly) {
+      if (ref.read(privateVideosRepositoryProvider) == null ||
+          !requestedDraft.canPostPrivately) {
+        return;
+      }
+      draft = requestedDraft.asPrivatePost();
+    }
     // A parked series is itself the source now, even when its original
     // session used the reusable autosave slot.
     final sourceDraftId = draft.postsAsSeries && draft.publishStatus == .draft
@@ -982,6 +990,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         final currentNpub = authService.currentNpub;
         if (currentNpub != null && context.mounted) {
           context.go(ProfileScreenRouter.pathForNpub(currentNpub));
+          didNavigate = true;
+        }
+        if (didNavigate && !publishDraft.postsPrivately) {
           final variant = postPublishExperiment.variantForUser(
             authService.currentPublicKeyHex,
           );
@@ -993,7 +1004,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
               isExperimentExposure: true,
             ),
           );
-          didNavigate = true;
         }
       }
 
@@ -1026,6 +1036,14 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           await creationTracker.publishSucceeded(publishAttempt);
           Log.info(
             '🎉 Video published successfully',
+            name: 'VideoPublishNotifier',
+            category: .video,
+          );
+
+        case PublishedPrivately():
+          await creationTracker.publishSucceeded(publishAttempt);
+          Log.info(
+            '🔒 Video uploaded for its creator alone',
             name: 'VideoPublishNotifier',
             category: .video,
           );

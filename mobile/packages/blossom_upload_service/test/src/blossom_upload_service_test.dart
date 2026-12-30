@@ -2423,6 +2423,428 @@ void main() {
       });
     });
 
+    group('isBlobPublic', () {
+      final hash = 'ab' * 32;
+      late _MockDio mockDio;
+
+      Future<bool> ask() => BlossomUploadService(
+        authProvider: mockAuthProvider,
+        dio: mockDio,
+      ).isBlobPublic(hash);
+
+      setUp(() => mockDio = _MockDio());
+
+      for (final (statusCode, isPublic) in [
+        (200, true),
+        (401, false),
+        (404, false),
+        (503, false),
+      ]) {
+        test('reads $statusCode as $isPublic without signing', () async {
+          when(
+            () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
+          ).thenAnswer(
+            (_) async => Response<dynamic>(
+              requestOptions: RequestOptions(path: '/$hash'),
+              statusCode: statusCode,
+            ),
+          );
+
+          expect(await ask(), equals(isPublic));
+          final sent = verify(
+            () => mockDio.head<dynamic>(
+              captureAny(),
+              options: captureAny(named: 'options'),
+            ),
+          ).captured;
+          expect(sent[0], endsWith('/$hash'));
+          final options = sent[1] as Options;
+          expect(options.headers, isNull);
+          expect(options.validateStatus!(404), isTrue);
+        });
+      }
+
+      test('reads a file as closed when the server does not answer', () async {
+        when(
+          () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
+        ).thenThrow(
+          DioException(requestOptions: RequestOptions(path: '/$hash')),
+        );
+
+        expect(await ask(), isFalse);
+      });
+    });
+
+    group('deleteBlob', () {
+      final hash = 'ab' * 32;
+      late _MockDio mockDio;
+
+      Future<bool> delete() => BlossomUploadService(
+        authProvider: mockAuthProvider,
+        dio: mockDio,
+      ).deleteBlob(sha256: hash);
+
+      void signWith(BlossomSignedEvent? event) {
+        when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
+        when(
+          () => mockAuthProvider.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer((_) async => event);
+      }
+
+      setUp(() {
+        mockDio = _MockDio();
+        signWith(_signedEvent(_testPublicKey, 24242, const [], ''));
+      });
+
+      for (final (statusCode, isGone) in [
+        (200, true),
+        (404, true),
+        (403, false),
+        (500, false),
+      ]) {
+        test('reads $statusCode as ${isGone ? 'gone' : 'kept'}', () async {
+          when(
+            () =>
+                mockDio.delete<dynamic>(any(), options: any(named: 'options')),
+          ).thenAnswer(
+            (_) async => Response<dynamic>(
+              requestOptions: RequestOptions(path: '/$hash'),
+              statusCode: statusCode,
+            ),
+          );
+
+          expect(await delete(), equals(isGone));
+          final tags =
+              verify(
+                    () => mockAuthProvider.createAndSignEvent(
+                      kind: 24242,
+                      content: any(named: 'content'),
+                      tags: captureAny(named: 'tags'),
+                    ),
+                  ).captured.single
+                  as List<List<String>>;
+          expect(tags, contains(equals(['t', 'delete'])));
+          expect(tags, contains(equals(['x', hash])));
+          final options =
+              verify(
+                    () => mockDio.delete<dynamic>(
+                      '${BlossomUploadService.defaultBlossomServer}/$hash',
+                      options: captureAny(named: 'options'),
+                    ),
+                  ).captured.single
+                  as Options;
+          expect(options.headers!['Authorization'], startsWith('Nostr '));
+          expect(options.validateStatus!(500), isTrue);
+        });
+      }
+
+      test('keeps the file when signed out or not signed', () async {
+        when(() => mockAuthProvider.isAuthenticated).thenReturn(false);
+        expect(await delete(), isFalse);
+        signWith(null);
+        expect(await delete(), isFalse);
+        verifyZeroInteractions(mockDio);
+      });
+
+      test('keeps the file when the server does not answer', () async {
+        when(
+          () => mockDio.delete<dynamic>(any(), options: any(named: 'options')),
+        ).thenThrow(
+          DioException(requestOptions: RequestOptions(path: '/$hash')),
+        );
+        expect(await delete(), isFalse);
+      });
+    });
+
+    group('setBlobVisibility', () {
+      final hash = 'ab' * 32;
+      late _MockDio mockDio;
+
+      BlossomUploadService buildService() =>
+          BlossomUploadService(authProvider: mockAuthProvider, dio: mockDio);
+
+      void answerWith(int statusCode) =>
+          when(
+            () => mockDio.put<dynamic>(
+              any(),
+              data: any(named: 'data'),
+              options: any(named: 'options'),
+            ),
+          ).thenAnswer(
+            (_) async => Response<dynamic>(
+              requestOptions: RequestOptions(path: '/visibility'),
+              statusCode: statusCode,
+            ),
+          );
+
+      void signWith(BlossomSignedEvent? event) {
+        when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
+        when(
+          () => mockAuthProvider.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer((_) async => event);
+      }
+
+      setUp(() {
+        mockDio = _MockDio();
+        signWith(_signedEvent(_testPublicKey, 24242, const [], ''));
+      });
+
+      test('signs for this file and puts the visibility', () async {
+        answerWith(200);
+
+        final result = await buildService().setBlobVisibility(
+          sha256: hash,
+          visibility: BlobVisibility.owner,
+        );
+
+        expect(result, equals(BlobVisibilityResult.changed));
+        final tags =
+            verify(
+                  () => mockAuthProvider.createAndSignEvent(
+                    kind: 24242,
+                    content: any(named: 'content'),
+                    tags: captureAny(named: 'tags'),
+                  ),
+                ).captured.single
+                as List<List<String>>;
+        expect(tags, contains(equals(['t', 'visibility'])));
+        expect(tags, contains(equals(['x', hash])));
+        expect(tags.map((tag) => tag.first), contains('expiration'));
+        final sent = verify(
+          () => mockDio.put<dynamic>(
+            captureAny(),
+            data: captureAny(named: 'data'),
+            options: captureAny(named: 'options'),
+          ),
+        ).captured;
+        expect(sent[0], endsWith('/$hash/visibility'));
+        expect(sent[1], equals('{"visibility":"owner"}'));
+        final options = sent[2] as Options;
+        expect(options.headers!['Authorization'], startsWith('Nostr '));
+        expect(options.sendTimeout, isNotNull);
+        expect(options.receiveTimeout, isNotNull);
+        expect(options.validateStatus!(404), isTrue);
+      });
+
+      for (final (statusCode, expected) in [
+        (404, BlobVisibilityResult.notFound),
+        (409, BlobVisibilityResult.shared),
+        (403, BlobVisibilityResult.shared),
+        (400, BlobVisibilityResult.failed),
+        (500, BlobVisibilityResult.pendingPurge),
+      ]) {
+        test('reads $statusCode as ${expected.name}', () async {
+          answerWith(statusCode);
+          expect(
+            await buildService().setBlobVisibility(
+              sha256: hash,
+              visibility: BlobVisibility.public,
+            ),
+            equals(expected),
+          );
+        });
+      }
+
+      for (final (answers, expected, requests) in [
+        ([503, 200], BlobVisibilityResult.changed, 2),
+        ([503, 503, 503, 200], BlobVisibilityResult.pendingPurge, 3),
+      ]) {
+        test(
+          'asks $requests times while the server answers $answers',
+          () async {
+            final remaining = [...answers];
+            final pauses = <Duration>[];
+            when(
+              () => mockDio.put<dynamic>(
+                any(),
+                data: any(named: 'data'),
+                options: any(named: 'options'),
+              ),
+            ).thenAnswer(
+              (_) async => Response<dynamic>(
+                requestOptions: RequestOptions(path: '/visibility'),
+                statusCode: remaining.removeAt(0),
+              ),
+            );
+
+            expect(
+              await BlossomUploadService(
+                authProvider: mockAuthProvider,
+                dio: mockDio,
+                sleep: (delay) async => pauses.add(delay),
+              ).setBlobVisibility(
+                sha256: hash,
+                visibility: BlobVisibility.owner,
+              ),
+              equals(expected),
+            );
+            expect(
+              pauses,
+              equals(List.filled(requests - 1, const Duration(seconds: 5))),
+            );
+            expect(remaining, hasLength(answers.length - requests));
+          },
+        );
+      }
+
+      test('fails without a request when signing throws', () async {
+        when(
+          () => mockAuthProvider.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenThrow(Exception('signer unavailable'));
+
+        expect(
+          await buildService().setBlobVisibility(
+            sha256: hash,
+            visibility: BlobVisibility.owner,
+          ),
+          equals(BlobVisibilityResult.failed),
+        );
+        verifyNever(
+          () => mockDio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ),
+        );
+      });
+
+      test('fails when the connection does not get through', () async {
+        when(
+          () => mockDio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ),
+        ).thenThrow(
+          DioException(
+            requestOptions: RequestOptions(path: '/visibility'),
+            type: DioExceptionType.connectionError,
+          ),
+        );
+        expect(
+          await buildService().setBlobVisibility(
+            sha256: hash,
+            visibility: BlobVisibility.owner,
+          ),
+          equals(BlobVisibilityResult.failed),
+        );
+      });
+
+      test(
+        'returns pendingPurge when the connection drops mid-response '
+        '(DioExceptionType.unknown)',
+        () async {
+          when(
+            () => mockDio.put<dynamic>(
+              any(),
+              data: any(named: 'data'),
+              options: any(named: 'options'),
+            ),
+          ).thenThrow(
+            DioException(requestOptions: RequestOptions(path: '/visibility')),
+          );
+          expect(
+            await buildService().setBlobVisibility(
+              sha256: hash,
+              visibility: BlobVisibility.public,
+            ),
+            equals(BlobVisibilityResult.pendingPurge),
+          );
+        },
+      );
+
+      test('returns pendingPurge when a retry after 503 throws', () async {
+        var calls = 0;
+        when(
+          () => mockDio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ),
+        ).thenAnswer((_) async {
+          calls++;
+          if (calls == 1) {
+            return Response<dynamic>(
+              requestOptions: RequestOptions(path: '/visibility'),
+              statusCode: 503,
+            );
+          }
+          throw DioException(
+            requestOptions: RequestOptions(path: '/visibility'),
+          );
+        });
+        expect(
+          await BlossomUploadService(
+            authProvider: mockAuthProvider,
+            dio: mockDio,
+            sleep: (_) async {},
+          ).setBlobVisibility(
+            sha256: hash,
+            visibility: BlobVisibility.public,
+          ),
+          equals(BlobVisibilityResult.pendingPurge),
+        );
+      });
+
+      test('returns pendingPurge on receiveTimeout', () async {
+        when(
+          () => mockDio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+          ),
+        ).thenThrow(
+          DioException(
+            requestOptions: RequestOptions(path: '/visibility'),
+            type: DioExceptionType.receiveTimeout,
+          ),
+        );
+        expect(
+          await buildService().setBlobVisibility(
+            sha256: hash,
+            visibility: BlobVisibility.public,
+          ),
+          equals(BlobVisibilityResult.pendingPurge),
+        );
+      });
+
+      test('asks nothing of the server while signed out', () async {
+        when(() => mockAuthProvider.isAuthenticated).thenReturn(false);
+        expect(
+          await buildService().setBlobVisibility(
+            sha256: hash,
+            visibility: BlobVisibility.owner,
+          ),
+          equals(BlobVisibilityResult.failed),
+        );
+        verifyZeroInteractions(mockDio);
+      });
+
+      test('asks nothing of the server without a signature', () async {
+        signWith(null);
+        expect(
+          await buildService().setBlobVisibility(
+            sha256: hash,
+            visibility: BlobVisibility.owner,
+          ),
+          equals(BlobVisibilityResult.failed),
+        );
+        verifyZeroInteractions(mockDio);
+      });
+    });
+
     group('transcribeAudio', () {
       test(
         'posts audio with t=media auth and returns the VTT on 200',

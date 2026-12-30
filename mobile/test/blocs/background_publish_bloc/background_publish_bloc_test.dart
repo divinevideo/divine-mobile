@@ -386,6 +386,39 @@ void main() {
         );
       });
 
+      group('when the video is up for its creator alone', () {
+        final privateDraft = _MockVineDraft();
+        const kept = PublishedPrivately(fileLinkStillWorks: true);
+
+        setUp(() {
+          when(() => privateDraft.id).thenReturn('publish_private');
+          when(() => privateDraft.sourceDraftId).thenReturn('draft_source');
+        });
+
+        blocTest<BackgroundPublishBloc, BackgroundPublishState>(
+          'reports it apart from posted videos and deletes both drafts',
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          act: (bloc) => bloc.add(
+            BackgroundPublishRequested(
+              draft: privateDraft,
+              publishmentProcess: Future.value(kept),
+            ),
+          ),
+          skip: 1,
+          expect: () => [
+            const BackgroundPublishState(recentlyKeptPrivate: kept),
+          ],
+          verify: (_) {
+            for (final id in ['publish_private', 'draft_source']) {
+              verify(() => mockDraftStorageService.deleteDraft(id)).called(1);
+            }
+          },
+        );
+      });
+
       group('when the post is scheduled', () {
         final scheduledDraft = _MockVineDraft();
         const scheduledDraftId = 'publish_scheduled';

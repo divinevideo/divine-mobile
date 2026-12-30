@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/only_me_uploads_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/gallery_save_utils.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_bottom_bar.dart';
@@ -25,7 +26,8 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
     if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
     final editor = ref.read(videoEditorProvider);
-    if (editor.isPosting || editor.isSavingDraft || editor.localOnly) return;
+    if (editor.isPosting || editor.isSavingDraft) return;
+    if (editor.localOnly && !ref.read(onlyMeUploadsProvider)) return;
     final isCurrent = notifier.currentDraftGuard();
     notifier.setPosting(value: true);
     try {
@@ -33,8 +35,10 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
       // it failed does not copy the video twice.
       await notifier.createRequestedSeries();
       if (!context.mounted || !isCurrent()) return;
-      await saveToGallery(context, ref);
-      if (!context.mounted || !isCurrent()) return;
+      if (!editor.localOnly) {
+        await saveToGallery(context, ref);
+        if (!context.mounted || !isCurrent()) return;
+      }
 
       await notifier.postVideo(context);
     } on VideoSeriesPartTooShortException {
@@ -62,7 +66,8 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(videoEditorProvider.select((s) => s.localOnly))) {
+    if (ref.watch(videoEditorProvider.select((s) => s.localOnly)) &&
+        !ref.watch(onlyMeUploadsProvider)) {
       return const VideoMetadataCaptureBottomBar();
     }
     final textScaler = MediaQuery.textScalerOf(
@@ -96,11 +101,16 @@ class _PostButton extends ConsumerWidget {
       videoEditorProvider.select((s) => s.isPosting),
     );
     final l10n = context.l10n;
+    final isPrivate = ref.watch(
+      videoEditorProvider.select((s) => s.localOnly),
+    );
     final String hint;
     if (isPosting) {
       hint = l10n.videoMetadataPostingVideoHint;
     } else if (!isValidToPost) {
       hint = l10n.videoMetadataFormNotReadyHint;
+    } else if (isPrivate) {
+      hint = l10n.videoAudiencePrivateHelp;
     } else {
       hint = l10n.videoMetadataPublishVideoHint;
     }

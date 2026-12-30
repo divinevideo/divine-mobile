@@ -15382,6 +15382,88 @@ class AppLocalizationsAr extends AppLocalizations {
       'يُحفظ في المسودات على هذا الجهاز فقط. اختر «الجميع» للنشر.';
 
   @override
+  String get videoAudiencePrivateHelp =>
+      'يرفع الفيديو، لكنك وحدك من يراه على Divine. يمكنك جعله عامًا لاحقًا.';
+
+  @override
+  String get privateVideoUploaded =>
+      'تم رفع الفيديو، وأنت وحدك من يراه. يظهر عليه قفل في ملفك الشخصي.';
+
+  @override
+  String get privateVideoHideTitle => 'هل تريد جعل هذا الفيديو خاصًا؟';
+
+  @override
+  String get privateVideoHideMessage =>
+      'سيختفي من الخلاصات والبحث وملفك العام على Divine. تبقى الإعجابات والتعليقات والتكرارات محفوظة وتعود عند جعله عامًا من جديد. وقد تبقى على الإنترنت نسخ خارج Divine أو نسخ حفظها آخرون.';
+
+  @override
+  String get privateVideoHideConfirm => 'جعله خاصًا';
+
+  @override
+  String get privateVideoHidden =>
+      'لم يعد هذا الفيديو ظاهرًا على Divine لغيرك. ستجده في ملفك مع علامة قفل.';
+
+  @override
+  String get privateVideoHiddenLinkWorks =>
+      'الفيديو مخفي الآن على Divine، لكن فتح ملفه ما زال ممكنًا بالرابط المباشر.';
+
+  @override
+  String get privateVideoFileOpenTitle => 'ملف الفيديو ما زال متاحًا';
+
+  @override
+  String get privateVideoFileOpenMessage =>
+      'المنشور مخفي، لكن تشغيل الملف ما زال ممكنًا بالرابط المباشر.';
+
+  @override
+  String get privateVideoNotFullyHiddenTitle =>
+      'قد لا يكون هذا الفيديو مخفيًا بالكامل';
+
+  @override
+  String get privateVideoNotFullyHiddenMessage =>
+      'قد يظل بإمكان الآخرين مشاهدته أو فتح ملفه بالرابط المباشر. إذا لم تنجح إعادة المحاولة، فانتظر بضع دقائق.';
+
+  @override
+  String get privateVideoChangeFailed =>
+      'تعذّر تغيير من يمكنه رؤية هذا الفيديو. تُرجى إعادة المحاولة.';
+
+  @override
+  String get privateVideoLimitReached =>
+      'تم بلوغ الحد الأقصى للفيديوهات الخاصة. يلزم أولًا جعل أحدها عامًا.';
+
+  @override
+  String get privateVideoNotOnDivine =>
+      'هذا الفيديو غير موجود على Divine، لذا لا يمكن إخفاؤه. إذا نشرته للتو، فحاول مرة أخرى بعد بضع دقائق.';
+
+  @override
+  String get privateVideoShowTitle => 'هل تريد جعل هذا الفيديو عامًا؟';
+
+  @override
+  String get privateVideoShowMessage =>
+      'سيتمكن الجميع من رؤيته مجددًا مع الإعجابات والتعليقات والتكرارات. قد يستغرق ظهوره في كل مكان حتى 10 دقائق.';
+
+  @override
+  String get privateVideoPostMessage => 'سيُنشر الآن، ويمكن للجميع مشاهدته.';
+
+  @override
+  String get privateVideoShowConfirm => 'جعله عامًا';
+
+  @override
+  String get privateVideoPublicAgain =>
+      'عاد الفيديو عامًا. قد يستغرق ظهوره في كل مكان حتى 10 دقائق.';
+
+  @override
+  String get privateVideoNotice => 'هذا الفيديو ظاهر لك وحدك على Divine.';
+
+  @override
+  String get privateVideoNotFound => 'هذا الفيديو ليس من فيديوهاتك الخاصة.';
+
+  @override
+  String get profilePrivateLabel => 'خاص';
+
+  @override
+  String get profilePrivateLoadFailed => 'تعذّر تحميل فيديوهاتك الخاصة';
+
+  @override
   String get videoMetadataTitleLabel => 'العنوان';
 
   @override

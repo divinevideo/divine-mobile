@@ -321,6 +321,11 @@ abstract class SemanticIds {
   static const String editVideoSubtitlesButton = 'edit_subtitles_button';
   static const String editVideoDeleteButton = 'delete_button';
   static const String editVideoUpdateButton = 'update_button';
+  static const String editVideoAudience = 'edit_video_audience';
+
+  /// The buttons under a private video.
+  static const String privateVideoMakePublicButton = 'make_public_button';
+  static const String privateVideoDeleteButton = 'delete_private_button';
 
   /// New message sheet, group mode. The row switches the people picker to
   /// multi-select, each chip is one picked recipient and removes them when
