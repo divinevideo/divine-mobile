@@ -203,7 +203,7 @@ class AudioOverlayManagerTest {
     @Test
     fun `plays a song under the whole video on the picture over Bluetooth`() {
         deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
-        outputDelayMs = 310
+        outputDelayMs = 260
         setTrack(videoStartMs = 0)
         rest(atMs = 0)
         val seeksBefore = players[0].seeks
@@ -212,7 +212,7 @@ class AudioOverlayManagerTest {
 
         assertEquals(
             listOf(
-                Heard(atMs = 310, fromMs = 300),
+                Heard(atMs = 260, fromMs = 250),
                 // By what this output takes longer than assumed, until learned.
                 Heard(atMs = 6_010, fromMs = 0),
                 Heard(atMs = 12_000, fromMs = 0),
@@ -225,11 +225,72 @@ class AudioOverlayManagerTest {
 
     @Test
     fun `starts a sound on time in the first lap over Bluetooth`() {
-        outputDelayMs = 300
+        outputDelayMs = 250
         setTrack(videoStartMs = 1_130)
         rest(atMs = 0)
         deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
         deviceCallbacks.single().onAudioDevicesAdded(emptyArray())
+
+        play(untilMs = 3_000)
+
+        assertEquals(listOf(Heard(atMs = 1_130, fromMs = 0)), heard())
+    }
+
+    /** The editor rests on a sound's start once it was moved there. */
+    @Test
+    fun `plays an effect in full from its start over Bluetooth, late but uncorrected`() {
+        deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        outputDelayMs = 330
+        inFlightMs = 250
+        setTrack(videoStartMs = 1_000, videoEndMs = 2_500)
+        rest(atMs = 1_000)
+
+        play(fromMs = 1_000, untilMs = 3_000)
+
+        assertEquals(listOf(Heard(atMs = 330, fromMs = 0)), heard())
+        // To its last sample too.
+        assertEquals(330 + 1_500L, players[0].stoppedAtMs.last())
+    }
+
+    /** A start wakes the output, which a stop does not wait for. */
+    @Test
+    fun `plays a late effect to the end of its file over Bluetooth`() {
+        deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        outputDelayMs = 440
+        inFlightMs = 215
+        setTrack(videoStartMs = 1_000)
+        players[0].fileMs = 1_100
+        rest(atMs = 1_000)
+
+        play(fromMs = 1_000, untilMs = 4_000)
+
+        assertEquals(listOf(Heard(atMs = 440, fromMs = 0)), heard())
+        assertTrue(players[0].stoppedAtMs.last() >= 440 + 1_100)
+    }
+
+    @Test
+    fun `plays a song from its start once Bluetooth is gone from the paused video`() {
+        deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        setTrack(videoStartMs = 1_000)
+        rest(atMs = 1_000)
+        deviceType = AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        deviceCallbacks.single().onAudioDevicesRemoved(emptyArray())
+        elapse(600)
+        timeZero()
+
+        play(fromMs = 1_000, untilMs = 3_000)
+
+        assertEquals(listOf(Heard(atMs = 60, fromMs = 0)), heard())
+    }
+
+    /** Seen on a Galaxy S26: the sounds were then heard 0.19 s early. */
+    @Test
+    fun `starts a sound on time when Android names the old device at first`() {
+        deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        setTrack(videoStartMs = 1_130)
+        rest(atMs = 0)
+        deviceCallbacks.single().onAudioDevicesRemoved(emptyArray())
+        deviceType = AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
 
         play(untilMs = 3_000)
 
@@ -249,12 +310,12 @@ class AudioOverlayManagerTest {
         rest(atMs = 0)
 
         play(untilMs = 900)
-        outputDelayMs = 310
+        outputDelayMs = 260
         play(fromMs = 900, untilMs = 5_000)
 
         val (late, corrected) = heard()
         assertEquals(2, heard().size)
-        assertEquals(Heard(atMs = 700, fromMs = 300), late)
+        assertEquals(Heard(atMs = 700, fromMs = 250), late)
         assertEquals(10L, corrected.atMs - corrected.fromMs)
     }
 
@@ -270,6 +331,9 @@ class AudioOverlayManagerTest {
     }
 
     private data class Heard(val atMs: Long, val fromMs: Long)
+
+    /** What still sounds of a stopped output, if not as much as a start takes. */
+    private var inFlightMs: Long? = null
 
     private fun heard(): List<Heard> = players.flatMap { it.heard }.sortedBy { it.atMs }
 
@@ -369,7 +433,7 @@ class AudioOverlayManagerTest {
                     restingAtMs = positionMs()
                     if (sinceMs > nowMs) starts.removeAt(starts.lastIndex)
                     soundsFromMs = null
-                    stoppedAtMs.add(nowMs + outputDelayMs)
+                    stoppedAtMs.add(nowMs + (inFlightMs ?: outputDelayMs))
                 }
             }
         }
