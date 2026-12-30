@@ -552,6 +552,38 @@ void main() {
       }
     });
 
+    group('a default server that is not a Divine one', () {
+      setUp(
+        () => service = BlossomUploadService(
+          authProvider: auth,
+          dio: Dio()..httpClientAdapter = server,
+          defaultServerUrl: 'https://blossom.example',
+          sleep: (_) async {},
+        ),
+      );
+
+      test('keeps the status of a rejected session', () async {
+        server.initStatus = 400;
+
+        final result = await upload(videoOf(1), useBackgroundFirst: false);
+
+        expect(result.success, isFalse);
+        expect(result.statusCode, equals(400));
+        expect(server.requests, equals(['blossom.example init']));
+      });
+
+      test('leaves the retry policy no status to give up on when a chunk '
+          'keeps failing', () async {
+        server.chunkStatus = 520;
+
+        final result = await upload(videoOf(1), useBackgroundFirst: false);
+
+        expect(result.success, isFalse);
+        expect(result.statusCode, isNull);
+        expect(server.requests.last, startsWith('blossom.example chunk'));
+      });
+    });
+
     test('a chunk the server keeps failing leaves the retry policy no status '
         'to give up on', () async {
       server

@@ -1193,6 +1193,19 @@ class BlossomUploadService {
     );
   }
 
+  /// The status that tells the retry policy a rejection from a failure worth
+  /// another attempt. A recoverable failure has none: it is retried whatever
+  /// its status.
+  static int? _rejectionStatusCode(Object error) => switch (error) {
+    DioException(:final response) => response?.statusCode,
+    BlossomResumableUploadException(
+      isRecoverableResumableFailure: false,
+      :final statusCode,
+    ) =>
+      statusCode,
+    _ => null,
+  };
+
   /// Run the resumable upload first, then fall back to legacy PUT at most once
   /// for Divine-owned hosts when resumable upload either throws or returns a
   /// failure result. A cancelled upload or a file exceeding the direct-upload
@@ -1223,17 +1236,7 @@ class BlossomUploadService {
         isRecoverableResumableFailure:
             error is BlossomResumableUploadException &&
             error.isRecoverableResumableFailure,
-        // Tells the retry policy a rejection from a failure worth another
-        // attempt. A recoverable failure is retried whatever its status.
-        statusCode: switch (error) {
-          DioException(:final response) => response?.statusCode,
-          BlossomResumableUploadException(
-            isRecoverableResumableFailure: false,
-            :final statusCode,
-          ) =>
-            statusCode,
-          _ => null,
-        },
+        statusCode: _rejectionStatusCode(error),
         errorMessage: error.toString(),
         failureReason: _classifyUploadException(error),
       );
@@ -2433,10 +2436,9 @@ class BlossomUploadService {
             category: LogCategory.video,
           );
         } on Object catch (e) {
-          final statusCode = e is DioException ? e.response?.statusCode : null;
           lastError = BlossomUploadResult(
             success: false,
-            statusCode: statusCode,
+            statusCode: _rejectionStatusCode(e),
             errorMessage: 'Upload to $serverUrl failed: $e',
             failureReason: _classifyUploadException(e),
           );
@@ -3349,10 +3351,9 @@ class BlossomUploadService {
         );
         // coverage:ignore-start
       } on Object catch (e) {
-        final statusCode = e is DioException ? e.response?.statusCode : null;
         lastError = BlossomUploadResult(
           success: false,
-          statusCode: statusCode,
+          statusCode: _rejectionStatusCode(e),
           errorMessage: 'Upload to $serverUrl failed: $e',
           failureReason: _classifyUploadException(e),
         );
@@ -3842,7 +3843,7 @@ class BlossomUploadService {
           if (cancelToken?.isCancelled ?? false) rethrow;
           result = BlossomUploadResult(
             success: false,
-            statusCode: e is DioException ? e.response?.statusCode : null,
+            statusCode: _rejectionStatusCode(e),
             errorMessage: 'Upload to $serverUrl failed: $e',
             failureReason: _classifyUploadException(e),
           );
