@@ -373,6 +373,15 @@ class _ProfileVideosGridState extends ConsumerState<_ProfileVideosGridView>
       );
     } else if (feedState.hiddenReasons.isNotEmpty && !_isSettled(feedState)) {
       placeholder = ProfileVideosGridSkeleton(scrollViewKey: _scrollViewKey);
+    } else if (feedState.hiddenReasons.isNotEmpty &&
+        feedState.hasLoadMoreError) {
+      // The page that failed may hold videos the filters keep.
+      placeholder = ProfileVideosLoadFailed(
+        isOwnProfile: isOwnProfile,
+        scrollViewKey: _scrollViewKey,
+        header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
+        onRetry: _triggerLoadMore,
+      );
     } else if (feedState.hiddenReasons.isNotEmpty) {
       // Keep the series shelf and the owner's pin recovery controls.
       placeholder = null;

@@ -284,6 +284,36 @@ void main() {
         expect(find.byType(ProfileTabEmptyState), findsNothing);
       });
 
+      testWidgets('offers the next page again when it failed behind hidden '
+          'videos', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final cubit = _stubbedProfileFeedCubit(
+          state: const ProfileFeedState(
+            status: ProfileFeedStatus.ready,
+            hiddenReasons: {FeedHiddenReason.camera},
+            hasMoreContent: true,
+            hasLoadMoreError: true,
+          ),
+        );
+        await tester.pumpWidget(
+          buildSubject(userIdHex: _otherPubkey, profileFeedCubit: cubit),
+        );
+
+        expect(find.byType(FilteredFeedNotice), findsNothing);
+        expect(
+          find.text(l10n.profileVideosLoadFailedOtherTitle),
+          findsOneWidget,
+        );
+
+        // Opening the tab asks for a page by itself.
+        clearInteractions(cubit);
+        await tester.tap(find.text(l10n.profileVideosLoadFailedRetry));
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
       testWidgets('skeleton grid when isLoading is true and no videos', (
         tester,
       ) async {
