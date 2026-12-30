@@ -15189,10 +15189,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'ట్రిమ్ ముగింపు';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel =>
-      'క్లిప్‌ను కత్తిరించండి';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'క్లిప్ వ్యవధిని సర్దుబాటు చేయడానికి హ్యాండిల్‌లను లాగండి';
 

@@ -14067,9 +14067,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => '修剪结尾';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => '修剪片段';
-
-  @override
   String get videoEditorTimelineTrimClipHint => '拖动手柄调整片段时长';
 
   @override

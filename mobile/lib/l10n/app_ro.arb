@@ -4053,7 +4053,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Capul de redare trebuie să fie în clipul selectat pentru a împărți.",
   "videoEditorTimelineTrimStartSemanticLabel": "Taie începutul",
   "videoEditorTimelineTrimEndSemanticLabel": "Taie finalul",
-  "videoEditorTimelineTrimClipSemanticLabel": "Taie clipul",
   "videoEditorTimelineTrimClipHint": "Trage mânerele pentru a ajusta durata clipului",
   "videoEditorTimelineDraggingClipSemanticLabel": "Se trage clipul {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

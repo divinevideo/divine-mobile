@@ -6497,7 +6497,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Đầu phát phải nằm trong clip đã chọn để tách.",
   "videoEditorTimelineTrimStartSemanticLabel": "Cắt đầu",
   "videoEditorTimelineTrimEndSemanticLabel": "Cắt cuối",
-  "videoEditorTimelineTrimClipSemanticLabel": "Cắt clip",
   "videoEditorTimelineTrimClipHint": "Kéo các tay cầm để điều chỉnh thời lượng clip",
   "videoEditorTimelineDraggingClipSemanticLabel": "Đang kéo clip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

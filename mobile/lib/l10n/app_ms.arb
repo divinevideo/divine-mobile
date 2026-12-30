@@ -6497,7 +6497,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Kepala main mestilah berada dalam klip yang dipilih untuk memisahkan.",
   "videoEditorTimelineTrimStartSemanticLabel": "Pangkas permulaan",
   "videoEditorTimelineTrimEndSemanticLabel": "Pangkas penghujung",
-  "videoEditorTimelineTrimClipSemanticLabel": "Pangkas klip",
   "videoEditorTimelineTrimClipHint": "Seret pemegang untuk melaras tempoh klip",
   "videoEditorTimelineDraggingClipSemanticLabel": "Menyeret klip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

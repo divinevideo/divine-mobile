@@ -13276,7 +13276,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Playhead must be within the selected clip to split.",
   "videoEditorTimelineTrimStartSemanticLabel": "Trim start",
   "videoEditorTimelineTrimEndSemanticLabel": "Trim end",
-  "videoEditorTimelineTrimClipSemanticLabel": "Trim clip",
   "videoEditorTimelineTrimClipHint": "Drag handles to adjust clip duration",
   "videoEditorTimelineDraggingClipSemanticLabel": "Dragging clip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

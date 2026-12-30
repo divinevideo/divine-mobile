@@ -4061,7 +4061,6 @@
   "videoEditorSplitPlayheadOutsideClip": "El cabezal de reproducción debe estar dentro del clip seleccionado para dividir.",
   "videoEditorTimelineTrimStartSemanticLabel": "Recortar inicio",
   "videoEditorTimelineTrimEndSemanticLabel": "Recortar fin",
-  "videoEditorTimelineTrimClipSemanticLabel": "Recortar clip",
   "videoEditorTimelineTrimClipHint": "Arrastra los controles para ajustar la duración del clip",
   "videoEditorTimelineDraggingClipSemanticLabel": "Arrastrando clip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

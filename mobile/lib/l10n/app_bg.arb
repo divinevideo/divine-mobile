@@ -4294,7 +4294,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Главата за възпроизвеждане трябва да е в рамките на избрания клип, за да се раздели.",
   "videoEditorTimelineTrimStartSemanticLabel": "Подстригване начало",
   "videoEditorTimelineTrimEndSemanticLabel": "Подстригване на края",
-  "videoEditorTimelineTrimClipSemanticLabel": "Подстригване на клипса",
   "videoEditorTimelineTrimClipHint": "Плъзни дръжките, за да настроиш дължината на клипа",
   "videoEditorTimelineDraggingClipSemanticLabel": "Плъзгане на клип {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

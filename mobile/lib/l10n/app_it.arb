@@ -4053,7 +4053,6 @@
   "videoEditorSplitPlayheadOutsideClip": "La testina di riproduzione deve essere all'interno del clip selezionato per dividerlo.",
   "videoEditorTimelineTrimStartSemanticLabel": "Rifila inizio",
   "videoEditorTimelineTrimEndSemanticLabel": "Rifila fine",
-  "videoEditorTimelineTrimClipSemanticLabel": "Rifila clip",
   "videoEditorTimelineTrimClipHint": "Trascina le maniglie per regolare la durata del clip",
   "videoEditorTimelineDraggingClipSemanticLabel": "Trascinamento clip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

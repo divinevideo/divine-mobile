@@ -4053,7 +4053,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Der Abspielkopf muss innerhalb des ausgewählten Clips liegen, um zu teilen.",
   "videoEditorTimelineTrimStartSemanticLabel": "Anfang trimmen",
   "videoEditorTimelineTrimEndSemanticLabel": "Ende trimmen",
-  "videoEditorTimelineTrimClipSemanticLabel": "Clip trimmen",
   "videoEditorTimelineTrimClipHint": "Ziehe die Griffe, um die Clip-Dauer anzupassen",
   "videoEditorTimelineDraggingClipSemanticLabel": "Clip {index} wird gezogen",
   "@videoEditorTimelineDraggingClipSemanticLabel": {

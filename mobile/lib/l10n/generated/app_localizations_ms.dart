@@ -14880,9 +14880,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'Pangkas penghujung';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'Pangkas klip';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'Seret pemegang untuk melaras tempoh klip';
 

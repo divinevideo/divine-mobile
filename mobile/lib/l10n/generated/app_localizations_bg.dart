@@ -14990,10 +14990,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'Подстригване на края';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel =>
-      'Подстригване на клипса';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'Плъзни дръжките, за да настроиш дължината на клипа';
 
