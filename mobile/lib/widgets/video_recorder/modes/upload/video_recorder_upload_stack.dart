@@ -1,8 +1,8 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/utils/launch_external_url.dart';
 import 'package:openvine/widgets/video_recorder/modes/upload/upload_explainer_constants.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Static explainer panel shown when the user selects the Upload mode tab.
 ///
@@ -14,10 +14,14 @@ class VideoRecorderUploadStack extends StatelessWidget {
   /// Creates the Upload-mode explainer stack.
   const VideoRecorderUploadStack({super.key});
 
-  Future<void> _openLearnMore() async {
-    await launchUrl(
-      Uri.parse(proofmodeLearnMoreUrl),
-      mode: LaunchMode.externalApplication,
+  Future<void> _openLearnMore(BuildContext context) async {
+    final opened = await launchExternalUrl(Uri.parse(proofmodeLearnMoreUrl));
+    if (opened || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      DivineSnackbarContainer.snackBar(
+        context.l10n.relaySettingsFailedToOpenLink,
+        error: true,
+      ),
     );
   }
 
@@ -57,7 +61,7 @@ class VideoRecorderUploadStack extends StatelessWidget {
                   color: context.vineColors.secondaryText,
                 ),
               ),
-              _LearnMoreLink(onPressed: _openLearnMore),
+              _LearnMoreLink(onPressed: () => _openLearnMore(context)),
             ],
           ),
         ),

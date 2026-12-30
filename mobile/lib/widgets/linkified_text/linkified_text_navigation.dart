@@ -1,5 +1,7 @@
+import 'package:divine_ui/divine_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/router/navigation/hashtag_feed_navigation.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
@@ -8,9 +10,9 @@ import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/divine_username_profile_lookup.dart';
 import 'package:openvine/utils/external_link_launcher.dart';
+import 'package:openvine/utils/launch_external_url.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:unified_logger/unified_logger.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Shared navigation and URL handling for linkified text renderers.
 final class LinkifiedTextNavigation {
@@ -181,13 +183,14 @@ final class LinkifiedTextNavigation {
     }
 
     beforeNavigate?.call();
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
-  static Future<void> launchRawUrl(String rawUrl) async {
-    final uri = uriForRawUrl(rawUrl);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final opened = await launchExternalUrl(uri);
+    if (opened || context == null || !context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      DivineSnackbarContainer.snackBar(
+        context.l10n.relaySettingsFailedToOpenLink,
+        error: true,
+      ),
+    );
   }
 
   static Uri? uriForRawUrl(String rawUrl) {

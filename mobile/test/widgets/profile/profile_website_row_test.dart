@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -10,9 +11,11 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/widgets/profile/profile_website_row.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
+import '../../helpers/url_launcher_test_double.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
   localizationsDelegates: appLocalizationsDelegates,
@@ -97,6 +100,25 @@ void main() {
       );
       await tester.tap(find.byType(InkWell));
       await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
+    });
+
+    testWidgets('shows snackbar when Android finds no app for the link', (
+      tester,
+    ) async {
+      final originalPlatform = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = originalPlatform);
+      UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+        launchError: PlatformException(code: 'ACTIVITY_NOT_FOUND'),
+      );
+
+      await tester.pumpWidget(
+        _wrap(const ProfileWebsiteRow(url: 'https://example.com')),
+      );
+      await tester.tap(find.byType(InkWell));
+      await tester.pump();
+
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(find.text(l10n.profileCouldNotOpenWebsite), findsOneWidget);
     });
