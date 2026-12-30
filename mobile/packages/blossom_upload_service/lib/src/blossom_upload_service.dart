@@ -541,11 +541,15 @@ class _DivineUploadCapability {
     required this.supportsResumable,
     this.controlHost,
     this.dataHost,
+    this.resumableThresholdBytes,
+    this.directUploadMaxBytes,
   });
 
   final bool supportsResumable;
   final String? controlHost;
   final String? dataHost;
+  final int? resumableThresholdBytes;
+  final int? directUploadMaxBytes;
 }
 
 class _CachedCapability {
@@ -646,6 +650,17 @@ class BlossomUploadService {
 
   /// How long a cached capability discovery result stays valid.
   static const Duration _capabilityCacheTtl = Duration(minutes: 5);
+
+  /// Default threshold (1 MiB) above which fresh video uploads skip the
+  /// whole-file OS direct `PUT /upload` and start on chunked resumable
+  /// sessions. Overridden when the server advertises
+  /// [DivineUploadHeaders.resumableThreshold].
+  static const int defaultResumableThresholdBytes = 1024 * 1024;
+
+  /// Default maximum body size (16 MiB) accepted by Divine's direct
+  /// `PUT /upload` path. Overridden when the server advertises
+  /// [DivineUploadHeaders.directUploadMaxBytes].
+  static const int defaultDirectUploadMaxBytes = 16 * 1024 * 1024;
 
   /// How long a signed Blossom auth event stays valid. The in-process upload
   /// paths send the request within seconds of signing, so a short window is
@@ -1165,12 +1180,15 @@ class BlossomUploadService {
 
   /// Run the resumable upload first, then fall back to legacy PUT at most once
   /// for Divine-owned hosts when resumable upload either throws or returns a
-  /// failure result. A cancelled upload never falls back.
+  /// failure result. A cancelled upload or a file exceeding the direct-upload
+  /// size limit never falls back.
   Future<BlossomUploadResult> _uploadWithSingleLegacyFallback({
     required String serverUrl,
     required Future<BlossomUploadResult> Function() uploadResumable,
     required Future<BlossomUploadResult> Function(String fallbackReason)
     uploadLegacyFallback,
+    int? fileSize,
+    int? directUploadMaxBytes,
   }) async {
     final isDivineOwnedHost = _isDivineOwnedUploadHost(serverUrl);
     Object? resumableError;
@@ -1198,6 +1216,19 @@ class BlossomUploadService {
 
     if (resumableError is BlossomResumableUploadException &&
         resumableError.isRecoverableResumableFailure) {
+      return result;
+    }
+
+    final effectiveDirectMax =
+        directUploadMaxBytes ?? defaultDirectUploadMaxBytes;
+    if (fileSize != null && fileSize > effectiveDirectMax) {
+      Log.warning(
+        'Skipping legacy direct PUT fallback for $serverUrl: '
+        '$fileSize bytes exceeds direct upload limit '
+        '($effectiveDirectMax bytes)',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
       return result;
     }
 
@@ -1248,6 +1279,62 @@ class BlossomUploadService {
         headers.value('Upload-Expires'),
   );
 
+  int? _parseIntHeader(Headers headers, String name, {required int minValue}) {
+    final raw = headers.value(name)?.trim();
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    final parsed = int.tryParse(raw);
+    return (parsed != null && parsed >= minValue) ? parsed : null;
+  }
+
+  _DivineUploadCapability? _cachedCapabilityFor(String serverUrl) {
+    final cached = _capabilityCache[serverUrl];
+    if (cached != null && _clock().isBefore(cached.expiresAt)) {
+      return cached.capability;
+    }
+    return null;
+  }
+
+  Future<bool> _shouldAttemptDirectBackgroundUpload({
+    required File videoFile,
+    int? directUploadThresholdBytes,
+  }) async {
+    final serverUrls = await _getServerUrlsForUpload();
+    final primaryServer = serverUrls.first;
+    final cached = _cachedCapabilityFor(primaryServer);
+    if (cached != null) {
+      if (!cached.supportsResumable) {
+        return true;
+      }
+    } else if (!_isDivineOwnedUploadHost(primaryServer)) {
+      return true;
+    }
+
+    final threshold =
+        directUploadThresholdBytes ??
+        cached?.resumableThresholdBytes ??
+        defaultResumableThresholdBytes;
+
+    int fileSize;
+    try {
+      fileSize = await videoFile.length();
+    } on FileSystemException {
+      return true;
+    }
+
+    if (fileSize > threshold) {
+      Log.info(
+        'Skipping OS-first direct PUT ($fileSize bytes > $threshold byte '
+        'threshold); starting on chunked resumable upload',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+      return false;
+    }
+    return true;
+  }
+
   Future<_DivineUploadCapability> _fetchDivineUploadCapability(
     String serverUrl,
   ) async {
@@ -1284,6 +1371,16 @@ class BlossomUploadService {
         supportsResumable: supportsResumable,
         controlHost: response.headers.value(DivineUploadHeaders.controlHost),
         dataHost: response.headers.value(DivineUploadHeaders.dataHost),
+        resumableThresholdBytes: _parseIntHeader(
+          response.headers,
+          DivineUploadHeaders.resumableThreshold,
+          minValue: 0,
+        ),
+        directUploadMaxBytes: _parseIntHeader(
+          response.headers,
+          DivineUploadHeaders.directUploadMaxBytes,
+          minValue: 1,
+        ),
       );
 
       _capabilityCache[serverUrl] = _CachedCapability(
@@ -2209,6 +2306,8 @@ class BlossomUploadService {
           if (useResumable) {
             result = await _uploadWithSingleLegacyFallback(
               serverUrl: serverUrl,
+              fileSize: fileSize,
+              directUploadMaxBytes: capability.directUploadMaxBytes,
               uploadResumable: () => _uploadToServerResumable(
                 serverUrl: serverUrl,
                 source: videoSource,
@@ -2561,18 +2660,21 @@ class BlossomUploadService {
     await backgroundTransport?.cancel(taskId);
   }
 
-  /// Uploads [videoFile], combining the OS-backed whole-file transfer with
-  /// Divine resumable sessions so an interrupted publish never re-sends the
-  /// whole file.
+  /// Uploads [videoFile], using chunked Divine resumable sessions for larger
+  /// videos and retries while keeping the OS-backed whole-file transfer for
+  /// small fresh uploads.
   ///
   /// Sequencing:
-  /// - When [resumableSession] is `null` (a fresh publish), the OS-backed
-  ///   [uploadVideoInBackground] whole-file `PUT` is attempted first. It
-  ///   survives app suspension and is the fastest path on a healthy
-  ///   connection. If it succeeds, we are done.
-  /// - When that first attempt fails, *or* when [resumableSession] is already
-  ///   present (a prior attempt created a session), the request falls through
-  ///   to [uploadVideo], which runs the chunked resumable protocol:
+  /// - When [resumableSession] is `null`, [useBackgroundFirst] is `true`, and
+  ///   [videoFile] is at or below the direct-upload threshold (advertised by
+  ///   [DivineUploadHeaders.resumableThreshold], defaulting to
+  ///   [defaultResumableThresholdBytes] = 1 MiB), the OS-backed
+  ///   [uploadVideoInBackground] whole-file `PUT` is attempted first. If it
+  ///   succeeds, we are done.
+  /// - For larger videos (above the threshold), when [useBackgroundFirst] is
+  ///   `false` (e.g., on retries), when [resumableSession] is already present,
+  ///   or when the small-file OS attempt fails, the request runs [uploadVideo],
+  ///   which executes the chunked resumable protocol:
   ///   `POST /upload/init` → `HEAD {uploadUrl}` to recover the server's last
   ///   committed `Upload-Offset` → upload only the remaining chunks →
   ///   `POST /upload/{id}/complete`. Each committed chunk is reported via
@@ -2580,11 +2682,15 @@ class BlossomUploadService {
   ///   next retry therefore resumes from the last committed byte instead of
   ///   byte 0.
   ///
-  /// [useBackgroundFirst] controls the OS-first attempt. Flip it to `false` to
-  /// skip the whole-file PUT and go straight to chunked resumable (the kill-
-  /// switch equivalent of the pre-combined `useBackgroundUpload` flag). When
-  /// `false`, or when no [backgroundTransport] is configured, this behaves
-  /// like [uploadVideo].
+  /// [useBackgroundFirst] controls the small-file OS-first attempt. Flip it to
+  /// `false` to skip the whole-file PUT regardless of size and go straight to
+  /// chunked resumable.
+  ///
+  /// [directUploadThresholdBytes] optionally overrides the byte threshold
+  /// below which a fresh upload may take the OS-first direct `PUT` path. When
+  /// omitted, the cached server-advertised
+  /// [DivineUploadHeaders.resumableThreshold] is used, falling back to
+  /// [defaultResumableThresholdBytes].
   ///
   /// [resumableTimeout] bounds only the in-process chunked-resumable leg (and
   /// only when this method reaches it). It is deliberately NOT applied to the
@@ -2592,10 +2698,6 @@ class BlossomUploadService {
   /// long app suspensions under its own generous internal timeout; cutting it
   /// with an aggressive in-process timeout would defeat the suspension
   /// survival that is the whole point of the OS path.
-  ///
-  /// The OS uploader is whole-file-only on both platforms, so byte-level
-  /// resume always happens through the in-process chunk path. The OS path is
-  /// only ever used for the first whole-file attempt of a fresh publish.
   Future<BlossomUploadResult> uploadVideoWithResume({
     required File videoFile,
     required String nostrPubkey,
@@ -2605,6 +2707,7 @@ class BlossomUploadService {
     required String? description,
     required List<String>? hashtags,
     bool useBackgroundFirst = true,
+    int? directUploadThresholdBytes,
     Duration? resumableTimeout,
     BlossomResumableUploadSession? resumableSession,
     void Function(BlossomResumableUploadSession)? onResumableSessionUpdated,
@@ -2615,7 +2718,13 @@ class BlossomUploadService {
     // so go straight to chunked resume via HEAD -> remaining chunks.
     final hasSession = resumableSession != null;
 
-    if (useBackgroundFirst && !hasSession && backgroundTransport != null) {
+    if (useBackgroundFirst &&
+        !hasSession &&
+        backgroundTransport != null &&
+        await _shouldAttemptDirectBackgroundUpload(
+          videoFile: videoFile,
+          directUploadThresholdBytes: directUploadThresholdBytes,
+        )) {
       Log.info(
         'OS-first upload attempt for task $taskId '
         '(no resumable session yet)',
@@ -3059,6 +3168,8 @@ class BlossomUploadService {
             if (capability != null && capability.supportsResumable) {
               return _uploadWithSingleLegacyFallback(
                 serverUrl: serverUrl,
+                fileSize: fileSize,
+                directUploadMaxBytes: capability.directUploadMaxBytes,
                 uploadResumable: () => _uploadToServerResumable(
                   serverUrl: serverUrl,
                   source: source,
@@ -3574,6 +3685,8 @@ class BlossomUploadService {
           if (capability.supportsResumable) {
             result = await _uploadWithSingleLegacyFallback(
               serverUrl: serverUrl,
+              fileSize: fileSize,
+              directUploadMaxBytes: capability.directUploadMaxBytes,
               uploadResumable: () => _uploadToServerResumable(
                 serverUrl: serverUrl,
                 source: source,
