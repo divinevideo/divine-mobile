@@ -88,10 +88,14 @@ void main() {
       for (final entry in cases.entries) {
         final indexer = await FakeRelay.start(reply: entry.value);
         addTearDown(indexer.stop);
-        final relays = await RelayDiscoveryService(
-          indexerRelays: [indexer.url],
-        ).queryIndexerDirect(indexer.url, authorPubkey);
-        expect(relays, isEmpty, reason: entry.key);
+        // Refused is not the same as "this account has no list".
+        await expectLater(
+          RelayDiscoveryService(
+            indexerRelays: [indexer.url],
+          ).queryIndexerDirect(indexer.url, authorPubkey),
+          throwsA(isA<IndexerQueryException>()),
+          reason: entry.key,
+        );
       }
     });
 
