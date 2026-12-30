@@ -42,9 +42,12 @@ class AudioReuseConsentResolver {
       // so the reverse lookup returned nothing for every one of them (#6769).
       final candidates = knownSource?.addressableId == sourceAddress
           ? [knownSource!]
-          : await _videosRepository.getVideosByAddressableIds([
-              sourceAddress,
-            ]);
+          : await _videosRepository.getVideosByAddressableIds(
+              [sourceAddress],
+              // The feed's shape setting decides what the feed plays, not
+              // which sounds may be used. Every other rule still applies.
+              includeFeedShape: false,
+            );
       final matching = candidates
           .where((video) => video.addressableId == sourceAddress)
           .toList();
