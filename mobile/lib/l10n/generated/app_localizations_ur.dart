@@ -4714,6 +4714,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get authPasswordTooShort => 'پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے';
 
   @override
+  String get authPasswordTooWeak =>
+      'اس پاس ورڈ کا اندازہ لگانا بہت آسان ہے۔ کم از کم 8 حروف استعمال کریں اور عام پاس ورڈز سے بچیں۔';
+
+  @override
   String get authPasswordResetSuccess =>
       'پاس ورڈ ری سیٹ کامیاب۔ براہ کرم لاگ ان کریں۔';
 

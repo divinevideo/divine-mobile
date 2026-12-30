@@ -1521,6 +1521,7 @@
   "authNewPasswordLabel": "Nieuw wachtwoord",
   "authConfirmNewPasswordLabel": "Nieuw wachtwoord bevestigen",
   "authPasswordTooShort": "Wachtwoord moet minstens 8 tekens zijn",
+  "authPasswordTooWeak": "Dat wachtwoord is te makkelijk te raden. Gebruik minstens 8 tekens en vermijd veelgebruikte wachtwoorden.",
   "authPasswordResetSuccess": "Wachtwoord gereset. Log in.",
   "authPasswordResetFailed": "Wachtwoord resetten mislukt",
   "authUnexpectedError": "Er is een onverwachte fout opgetreden. Probeer het opnieuw.",

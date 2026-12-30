@@ -4836,6 +4836,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Parola trebuie să aibă cel puțin 8 caractere';
 
   @override
+  String get authPasswordTooWeak =>
+      'Parola asta e prea ușor de ghicit. Folosește cel puțin 8 caractere și evită parolele des folosite.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Parola a fost resetată cu succes. Autentifică-te.';
 

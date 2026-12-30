@@ -2019,6 +2019,7 @@
   "authNewPasswordLabel": "نیا پاس ورڈ",
   "authConfirmNewPasswordLabel": "نئے پاس ورڈ کی تصدیق کریں",
   "authPasswordTooShort": "پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے",
+  "authPasswordTooWeak": "اس پاس ورڈ کا اندازہ لگانا بہت آسان ہے۔ کم از کم 8 حروف استعمال کریں اور عام پاس ورڈز سے بچیں۔",
   "authPasswordResetSuccess": "پاس ورڈ ری سیٹ کامیاب۔ براہ کرم لاگ ان کریں۔",
   "authPasswordResetFailed": "پاس ورڈ ری سیٹ ناکام",
   "authUnexpectedError": "ایک غیر متوقع خرابی پیش آئی۔ براہ کرم دوبارہ کوشش کریں۔",

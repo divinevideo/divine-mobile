@@ -4764,6 +4764,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'La contraseña tiene que tener al menos 8 caracteres';
 
   @override
+  String get authPasswordTooWeak =>
+      'Esa contraseña es demasiado fácil de adivinar. Usá al menos 8 caracteres y evitá las más comunes.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Contraseña restablecida. Iniciá sesión.';
 

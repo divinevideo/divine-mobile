@@ -1085,6 +1085,7 @@
   "authResetPasswordSubtitle": "새 비밀번호를 입력해주세요. 최소 8자 이상이어야 해요.",
   "authNewPasswordLabel": "새 비밀번호",
   "authPasswordTooShort": "비밀번호는 최소 8자 이상이어야 해요",
+  "authPasswordTooWeak": "추측하기 너무 쉬운 비밀번호예요. 8자 이상으로 만들고 흔한 비밀번호는 피해주세요.",
   "authPasswordResetSuccess": "비밀번호를 재설정했어요. 다시 로그인해주세요.",
   "authPasswordResetFailed": "비밀번호 재설정에 실패했어요",
   "authUnexpectedError": "예상치 못한 오류가 발생했어요. 다시 시도해주세요.",

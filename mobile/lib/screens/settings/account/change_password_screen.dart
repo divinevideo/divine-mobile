@@ -267,7 +267,7 @@ String changePasswordFailureMessage(
   return switch (reason) {
     ChangePasswordFailureReason.wrongCurrentPassword =>
       l10n.changePasswordWrongCurrent,
-    ChangePasswordFailureReason.weakPassword => l10n.authPasswordTooShort,
+    ChangePasswordFailureReason.weakPassword => l10n.authPasswordTooWeak,
     ChangePasswordFailureReason.needsSignIn =>
       l10n.accountCredentialsNeedsSignIn,
     ChangePasswordFailureReason.rateLimited =>

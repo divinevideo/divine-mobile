@@ -4730,6 +4730,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get authPasswordTooShort => 'Wachtwoord moet minstens 8 tekens zijn';
 
   @override
+  String get authPasswordTooWeak =>
+      'Dat wachtwoord is te makkelijk te raden. Gebruik minstens 8 tekens en vermijd veelgebruikte wachtwoorden.';
+
+  @override
   String get authPasswordResetSuccess => 'Wachtwoord gereset. Log in.';
 
   @override

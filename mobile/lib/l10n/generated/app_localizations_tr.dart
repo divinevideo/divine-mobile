@@ -4649,6 +4649,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authPasswordTooShort => 'Parola en az 8 karakter olmalı';
 
   @override
+  String get authPasswordTooWeak =>
+      'Bu parolayı tahmin etmek çok kolay. En az 8 karakter kullan ve yaygın parolalardan kaçın.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Parola sıfırlama başarılı. Lütfen giriş yap.';
 

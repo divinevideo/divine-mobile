@@ -1511,6 +1511,7 @@
   "authResetPasswordSubtitle": "新しいパスワードを入れてね。8文字以上にしてね。",
   "authNewPasswordLabel": "新しいパスワード",
   "authPasswordTooShort": "パスワードは8文字以上にしてね",
+  "authPasswordTooWeak": "このパスワードは簡単に推測されてしまいます。8文字以上にして、よくあるパスワードは避けてください。",
   "authPasswordResetSuccess": "パスワードをリセットしたよ。ログインしてね。",
   "authPasswordResetFailed": "パスワードのリセットがうまくいかなかった",
   "authUnexpectedError": "予期しないエラーが起きた。もう一回試してみて。",

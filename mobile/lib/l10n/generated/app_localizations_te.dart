@@ -4850,6 +4850,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'పాస్‌వర్డ్ తప్పనిసరిగా కనీసం 8 అక్షరాలు ఉండాలి';
 
   @override
+  String get authPasswordTooWeak =>
+      'ఆ పాస్‌వర్డ్‌ను ఊహించడం చాలా సులభం. కనీసం 8 అక్షరాలు ఉపయోగించండి, అందరూ వాడే సాధారణ పాస్‌వర్డ్‌లను వాడకండి.';
+
+  @override
   String get authPasswordResetSuccess =>
       'పాస్‌వర్డ్ రీసెట్ విజయవంతమైంది. దయచేసి లాగిన్ అవ్వండి.';
 

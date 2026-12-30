@@ -4704,6 +4704,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get authPasswordTooShort => 'Lösenordet måste vara minst 8 tecken';
 
   @override
+  String get authPasswordTooWeak =>
+      'Det lösenordet är för lätt att gissa. Använd minst 8 tecken och undvik vanliga lösenord.';
+
+  @override
   String get authPasswordResetSuccess => 'Lösenordet återställdes. Logga in.';
 
   @override

@@ -1521,6 +1521,7 @@
   "authNewPasswordLabel": "Nouveau mot de passe",
   "authConfirmNewPasswordLabel": "Confirmer le nouveau mot de passe",
   "authPasswordTooShort": "Le mot de passe doit faire au moins 8 caractères",
+  "authPasswordTooWeak": "Ce mot de passe est trop facile à deviner. Utilise au moins 8 caractères et évite les mots de passe courants.",
   "authPasswordResetSuccess": "Mot de passe réinitialisé avec succès. Connecte-toi.",
   "authPasswordResetFailed": "Échec de la réinitialisation du mot de passe",
   "authUnexpectedError": "Une erreur inattendue est survenue. Réessaie.",

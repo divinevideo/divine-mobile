@@ -1521,6 +1521,7 @@
   "authNewPasswordLabel": "Parolă nouă",
   "authConfirmNewPasswordLabel": "Confirmă noua parolă",
   "authPasswordTooShort": "Parola trebuie să aibă cel puțin 8 caractere",
+  "authPasswordTooWeak": "Parola asta e prea ușor de ghicit. Folosește cel puțin 8 caractere și evită parolele des folosite.",
   "authPasswordResetSuccess": "Parola a fost resetată cu succes. Autentifică-te.",
   "authPasswordResetFailed": "Resetarea parolei a eșuat",
   "authUnexpectedError": "A apărut o eroare neașteptată. Încearcă din nou.",

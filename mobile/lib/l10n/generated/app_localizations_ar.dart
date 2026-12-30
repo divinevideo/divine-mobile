@@ -4731,6 +4731,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authPasswordTooShort => 'يجب ألّا تقل كلمة المرور عن 8 أحرف';
 
   @override
+  String get authPasswordTooWeak =>
+      'من السهل جدًا تخمين كلمة المرور هذه. يجب ألّا تقل عن 8 أحرف وألّا تكون شائعة.';
+
+  @override
   String get authPasswordResetSuccess =>
       'تمت إعادة تعيين كلمة المرور بنجاح. يرجى تسجيل الدخول.';
 

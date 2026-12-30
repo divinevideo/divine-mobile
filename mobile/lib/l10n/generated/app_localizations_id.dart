@@ -4633,6 +4633,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get authPasswordTooShort => 'Kata sandi harus minimal 8 karakter';
 
   @override
+  String get authPasswordTooWeak =>
+      'Kata sandi itu terlalu mudah ditebak. Gunakan minimal 8 karakter dan hindari kata sandi yang umum.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Reset kata sandi berhasil. Silakan login.';
 

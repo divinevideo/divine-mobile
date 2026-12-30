@@ -1511,6 +1511,7 @@
   "authResetPasswordSubtitle": "يرجى إدخال كلمة المرور الجديدة. يجب ألّا تقل عن 8 أحرف.",
   "authNewPasswordLabel": "كلمة المرور الجديدة",
   "authPasswordTooShort": "يجب ألّا تقل كلمة المرور عن 8 أحرف",
+  "authPasswordTooWeak": "من السهل جدًا تخمين كلمة المرور هذه. يجب ألّا تقل عن 8 أحرف وألّا تكون شائعة.",
   "authPasswordResetSuccess": "تمت إعادة تعيين كلمة المرور بنجاح. يرجى تسجيل الدخول.",
   "authPasswordResetFailed": "فشل إعادة تعيين كلمة المرور",
   "authUnexpectedError": "حدث خطأ غير متوقّع. حاول مرّة أخرى.",

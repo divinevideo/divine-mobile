@@ -4755,6 +4755,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get authPasswordTooShort => 'A senha deve ter pelo menos 8 caracteres';
 
   @override
+  String get authPasswordTooWeak =>
+      'Essa senha é fácil demais de adivinhar. Use pelo menos 8 caracteres e evite senhas comuns.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Senha redefinida com sucesso. Faça login.';
 

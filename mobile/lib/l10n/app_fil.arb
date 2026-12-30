@@ -1160,6 +1160,7 @@
   "authNewPasswordLabel": "Bagong Password",
   "authConfirmNewPasswordLabel": "Kumpirmahin ang bagong password",
   "authPasswordTooShort": "Dapat ay hindi bababa sa 8 character ang password",
+  "authPasswordTooWeak": "Masyadong madaling hulaan ang password na iyan. Gumamit ng hindi bababa sa 8 character at iwasan ang mga karaniwang password.",
   "authPasswordResetSuccess": "Matagumpay na na-reset ang password. Pakilog in.",
   "authPasswordResetFailed": "Hindi na-reset ang password",
   "authUnexpectedError": "May hindi inaasahang error na nangyari. Pakisubukang ulit.",

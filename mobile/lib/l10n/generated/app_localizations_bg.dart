@@ -4763,6 +4763,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get authPasswordTooShort => 'Паролата трябва да е поне 8 знака';
 
   @override
+  String get authPasswordTooWeak =>
+      'Тази парола се отгатва твърде лесно. Използвай поне 8 знака и избягвай често срещани пароли.';
+
+  @override
   String get authPasswordResetSuccess => 'Паролата е сменена. Влез отново.';
 
   @override

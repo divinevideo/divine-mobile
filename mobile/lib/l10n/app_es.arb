@@ -1525,6 +1525,7 @@
   "authNewPasswordLabel": "Nueva contraseña",
   "authConfirmNewPasswordLabel": "Confirmar nueva contraseña",
   "authPasswordTooShort": "La contraseña tiene que tener al menos 8 caracteres",
+  "authPasswordTooWeak": "Esa contraseña es demasiado fácil de adivinar. Usá al menos 8 caracteres y evitá las más comunes.",
   "authPasswordResetSuccess": "Contraseña restablecida. Iniciá sesión.",
   "authPasswordResetFailed": "Falló el restablecimiento de la contraseña",
   "authUnexpectedError": "Ocurrió un error inesperado. Probá de nuevo.",

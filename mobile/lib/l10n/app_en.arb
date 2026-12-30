@@ -3586,15 +3586,15 @@
   },
   "authSignInErrorInvalidEmail": "That doesn't look like a valid email address.",
   "@authSignInErrorInvalidEmail": {
-    "description": "Shown when the submitted email is malformed on sign-in."
+    "description": "Shown when the submitted email is malformed, on sign-in or Create account."
   },
   "authSignInErrorNetwork": "Can't reach the server. Check your connection and try again.",
   "@authSignInErrorNetwork": {
-    "description": "Shown when a network/transport problem prevents a sign-in verdict."
+    "description": "Shown when a network/transport problem prevents a verdict, on sign-in or Create account."
   },
   "authSignInErrorGeneric": "Something went wrong. Please try again.",
   "@authSignInErrorGeneric": {
-    "description": "Fallback shown for any other sign-in failure."
+    "description": "Fallback shown for any other failure, on sign-in or Create account."
   },
   "authContinueWithApple": "Continue with Apple",
   "@authContinueWithApple": {
@@ -3774,6 +3774,10 @@
   "authNewPasswordLabel": "New Password",
   "authConfirmNewPasswordLabel": "Confirm new password",
   "authPasswordTooShort": "Password must be at least 8 characters",
+  "authPasswordTooWeak": "That password is too easy to guess. Use at least 8 characters and avoid common passwords.",
+  "@authPasswordTooWeak": {
+    "description": "Shown on Create account and Change password when the server refuses a new password as weak. The server gives one code for both causes, too short and on its list of common passwords, so the copy has to cover both."
+  },
   "authPasswordResetSuccess": "Password reset successful. Please log in.",
   "authPasswordResetFailed": "Password reset failed",
   "authUnexpectedError": "An unexpected error occurred. Please try again.",

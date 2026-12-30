@@ -7268,19 +7268,19 @@ abstract class AppLocalizations {
   /// **'Verify your email before signing in — check your inbox for the link.'**
   String get authSignInErrorEmailNotVerified;
 
-  /// Shown when the submitted email is malformed on sign-in.
+  /// Shown when the submitted email is malformed, on sign-in or Create account.
   ///
   /// In en, this message translates to:
   /// **'That doesn\'t look like a valid email address.'**
   String get authSignInErrorInvalidEmail;
 
-  /// Shown when a network/transport problem prevents a sign-in verdict.
+  /// Shown when a network/transport problem prevents a verdict, on sign-in or Create account.
   ///
   /// In en, this message translates to:
   /// **'Can\'t reach the server. Check your connection and try again.'**
   String get authSignInErrorNetwork;
 
-  /// Fallback shown for any other sign-in failure.
+  /// Fallback shown for any other failure, on sign-in or Create account.
   ///
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
@@ -7795,6 +7795,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Password must be at least 8 characters'**
   String get authPasswordTooShort;
+
+  /// Shown on Create account and Change password when the server refuses a new password as weak. The server gives one code for both causes, too short and on its list of common passwords, so the copy has to cover both.
+  ///
+  /// In en, this message translates to:
+  /// **'That password is too easy to guess. Use at least 8 characters and avoid common passwords.'**
+  String get authPasswordTooWeak;
 
   /// No description provided for @authPasswordResetSuccess.
   ///

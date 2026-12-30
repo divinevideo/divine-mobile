@@ -1521,6 +1521,7 @@
   "authNewPasswordLabel": "Nova senha",
   "authConfirmNewPasswordLabel": "Confirmar nova senha",
   "authPasswordTooShort": "A senha deve ter pelo menos 8 caracteres",
+  "authPasswordTooWeak": "Essa senha é fácil demais de adivinhar. Use pelo menos 8 caracteres e evite senhas comuns.",
   "authPasswordResetSuccess": "Senha redefinida com sucesso. Faça login.",
   "authPasswordResetFailed": "Falha ao redefinir a senha",
   "authUnexpectedError": "Ocorreu um erro inesperado. Tente novamente.",

@@ -1892,6 +1892,7 @@
   "authResetPasswordSubtitle": "እባክዎ አዲሱን የይለፍ ቃልዎን ያስገቡ። ርዝመቱ ቢያንስ 8 ቁምፊዎች መሆን አለበት።",
   "authNewPasswordLabel": "አዲስ የይለፍ ቃል",
   "authPasswordTooShort": "የይለፍ ቃል ቢያንስ 8 ቁምፊዎች መሆን አለበት።",
+  "authPasswordTooWeak": "ያ የይለፍ ቃል ለመገመት በጣም ቀላል ነው። ቢያንስ 8 ቁምፊዎች ይጠቀሙ፤ የተለመዱ የይለፍ ቃላትን አይጠቀሙ።",
   "authPasswordResetSuccess": "የይለፍ ቃል ዳግም ማስጀመር ተሳክቷል። እባክዎ ይግቡ።",
   "authPasswordResetFailed": "የይለፍ ቃል ዳግም ማስጀመር አልተሳካም።",
   "authUnexpectedError": "ያልተጠበቀ ስህተት ተከስቷል። እባክዎ እንደገና ይሞክሩ።",

@@ -4441,6 +4441,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authPasswordTooShort => 'パスワードは8文字以上にしてね';
 
   @override
+  String get authPasswordTooWeak =>
+      'このパスワードは簡単に推測されてしまいます。8文字以上にして、よくあるパスワードは避けてください。';
+
+  @override
   String get authPasswordResetSuccess => 'パスワードをリセットしたよ。ログインしてね。';
 
   @override
