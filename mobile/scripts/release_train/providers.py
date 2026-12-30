@@ -1,6 +1,7 @@
 """Small explicit store clients. Never retry a mutation after an ambiguous response.
 
-Opening a Google Play edit is the one exception: see Play.edit.
+Google Play drafts are the only exception, because nothing in an uncommitted
+edit is released: see Play.edit and Play._stage_bundle.
 """
 
 from __future__ import annotations
@@ -479,8 +480,8 @@ class Play:
     def edit(self):
         """Open an edit, waiting out short Google outages (HTTP 5xx).
 
-        Retrying is safe here alone: an open edit is a private draft, and a new
-        one invalidates any edit a lost response left behind.
+        Retrying is safe: an open edit is a private draft, and a new one
+        invalidates any edit a failed request left behind.
         """
         for delay in PLAY_EDIT_RETRY_DELAYS:
             try:
@@ -569,7 +570,11 @@ class Play:
         )
 
     def _draft_bundle(self, edit, number, digest):
-        """Require an unambiguous inventory before resuming a lost upload."""
+        """Return this exact bundle if Play lists it, or None if it is absent.
+
+        Raises ProviderError when the inventory is unreadable, the digest
+        differs or a newer phone bundle exists.
+        """
         result = self.call("GET", f"/edits/{edit}/bundles")
         bundles = result.get("bundles") if isinstance(result, dict) else None
         if not isinstance(bundles, list) or any(

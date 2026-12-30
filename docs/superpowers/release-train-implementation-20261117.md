@@ -297,6 +297,12 @@ ledger before starting another build.
   before upload; the coordinator observes actual track membership and does not
   upload an already-present candidate again. If acceptance is unknown, leave it
   held until resolved. A failed receipt is not permission to upload or rebuild.
+  The publisher recovers one interrupted bundle upload itself, before any track
+  update or commit. It continues when the Play draft holds the exact version
+  code and digest. If the bundle is absent and the draft is discarded, or Google
+  reports the draft expired, it sends the same bytes once more in a new draft.
+  A conflicting or unreadable inventory, a failed discard or a second failed
+  upload still stops and holds the queue.
 
 For a retained original record, `shorebird_provenance.rb policy-required`
 authenticates its HMAC without needing raw dart-defines. Run it in the trusted
