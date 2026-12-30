@@ -544,7 +544,16 @@ class FollowRepository {
           ];
     _followingProvenance = (createdAt: createdAt, id: eventId);
     _emitFollowingList();
-    if (!force) removedPubkeys.forEach(_emitConfirmedUnfollow);
+    if (!force) {
+      // A restored base includes pending removals. Let the publisher
+      // confirm each one once, even when a newer read already omits it.
+      for (final pubkey in removedPubkeys) {
+        if (!_withheldUnfollows.contains(pubkey) &&
+            _pendingFollowEdits[pubkey]?.isFollow != false) {
+          _emitConfirmedUnfollow(pubkey);
+        }
+      }
+    }
 
     Log.info(
       'Adopted contact list from $source: ${pubkeys.length} following '
@@ -4641,7 +4650,12 @@ class FollowRepository {
     // relay now, unless the account was followed again since.
     for (final pubkey in _withheldUnfollows.toList()) {
       _withheldUnfollows.remove(pubkey);
-      if (!base.contains(pubkey)) _emitConfirmedUnfollow(pubkey);
+      // An offline replay can also be present in the restored diff.
+      // Its executor owns the confirmation, including supersession checks.
+      if (!base.contains(pubkey) &&
+          _pendingFollowEdits[pubkey]?.isFollow != false) {
+        _emitConfirmedUnfollow(pubkey);
+      }
     }
     _notifySettled();
     _confirmContactList(event);

@@ -879,6 +879,98 @@ void main() {
     }
 
     test(
+      'a newer cache already missing a withheld unfollow does not confirm '
+      'it twice when the retry publishes',
+      () async {
+        final old = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice],
+            createdAt: old.createdAt,
+            eventId: old.id,
+            broadcastPending: true,
+            pendingRemoved: [bob],
+          ).encode(),
+        });
+        final newer = contactList(createdAt: 2000, follows: [alice, carol]);
+        getCachedEventsByKind = (_) => [newer];
+        final repository = buildRepository(isOnline: () => false);
+        addTearDown(repository.dispose);
+        final confirmations = <String>[];
+        final sub = repository.confirmedUnfollowStream.listen(
+          confirmations.add,
+        );
+        addTearDown(sub.cancel);
+        await repository.initialize();
+        expect(confirmations, isEmpty);
+
+        when(
+          () => mockNostrClient.sendContactList(any(), any()),
+        ).thenAnswer(
+          (_) async => contactList(createdAt: 3000, follows: [alice, carol]),
+        );
+        expect(await repository.retryPendingContactListBroadcast(), isTrue);
+        expect(confirmations, [bob]);
+      },
+    );
+
+    for (final offlineReplay in [false, true]) {
+      test(
+        '${offlineReplay ? 'queued' : 'direct'} retry confirms a restored '
+        'unfollow once when a newer read also omits the target',
+        () async {
+          final old = contactList(createdAt: 1000, follows: [alice, bob]);
+          SharedPreferences.setMockInitialValues({
+            FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+              pubkeys: [alice],
+              createdAt: old.createdAt,
+              eventId: old.id,
+              broadcastPending: true,
+              pendingRemoved: [bob],
+            ).encode(),
+          });
+          final newer = contactList(createdAt: 2000, follows: [alice, carol]);
+          when(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: true,
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer(
+            (_) async => (events: [newer], timedOut: false, noRelays: false),
+          );
+          final published = contactList(
+            createdAt: 3000,
+            follows: [alice, carol],
+          );
+          when(
+            () => mockNostrClient.sendContactList(any(), any()),
+          ).thenAnswer((_) async => published);
+          var online = false;
+          final repository = buildRepository(isOnline: () => online);
+          addTearDown(repository.dispose);
+          await repository.initialize();
+          final confirmations = <String>[];
+          final sub = repository.confirmedUnfollowStream.listen(
+            confirmations.add,
+          );
+          addTearDown(sub.cancel);
+
+          online = true;
+          if (offlineReplay) {
+            await repository.executeUnfollowAction(bob);
+          } else {
+            await repository.unfollow(bob);
+          }
+
+          expect(confirmations, [bob]);
+          expect(repository.followingPubkeys, [alice, carol]);
+          expect(repository.hasPendingContactListChange, isFalse);
+        },
+      );
+    }
+
+    test(
       'a withheld unfollow persists across restart and auto-publishes once '
       'relays answer',
       () async {
