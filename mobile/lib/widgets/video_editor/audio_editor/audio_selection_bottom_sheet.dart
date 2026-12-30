@@ -45,7 +45,6 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/dismiss_keyboard.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/audio/sound_list_tile.dart';
-import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/private_key_search_warning.dart';
 import 'package:openvine/widgets/search_clear_button.dart';
 import 'package:openvine/widgets/unfocus_on_sheet_dismiss.dart';
@@ -1404,8 +1403,7 @@ class _AudioSelectionBottomSheetState
     // says nothing matched rather than that there are no sounds at all.
     final isNarrowed = _searchQuery.isNotEmpty || _kind != null;
     final emptyState = isNarrowed ? searchEmptyState : const _EmptyState();
-    const loadingState = Center(child: BrandedLoadingIndicator());
-    const searchLoadingState = _SearchLoadingState();
+    const loadingState = _LoadingRows();
     // Ranked search has its own data and covers, so browse readiness only
     // controls the unsearched and as-typed views.
     Widget searchOrBrowse({
@@ -1414,7 +1412,7 @@ class _AudioSelectionBottomSheetState
       required Widget Function(PagedSounds?, _FoundSounds?) content,
       required VoidCallback retryBrowse,
     }) => switch (searchViewIn(tab)) {
-      _SearchView.pending => searchLoadingState,
+      _SearchView.pending => loadingState,
       _SearchView.found => content(browse.value, foundAnswer),
       _SearchView.none || _SearchView.typed => browse.when(
         data: (list) => content(list, null),
@@ -1923,7 +1921,7 @@ class _SongsTabState extends State<_SongsTab> {
             state.query != widget.query ||
             state.status == SongCatalogStatus.initial ||
             state.status == SongCatalogStatus.loading;
-        if (isLoading) return const Center(child: BrandedLoadingIndicator());
+        if (isLoading) return const _LoadingRows();
         if (state.status == SongCatalogStatus.failure) {
           return _ErrorState(
             onRetry: () => runDetached(
@@ -2554,10 +2552,10 @@ class _LoadsAheadState extends State<_LoadsAhead> {
   }
 }
 
-/// Rows standing in for the sounds a search has not found yet, shaped like
-/// the rows that will take their place.
-class _SearchLoadingState extends StatelessWidget {
-  const _SearchLoadingState();
+/// Rows standing in for sounds that are still loading, shaped like the rows
+/// that will take their place.
+class _LoadingRows extends StatelessWidget {
+  const _LoadingRows();
 
   /// About a screen of rows.
   static const _rowCount = 8;
