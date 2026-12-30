@@ -1024,6 +1024,8 @@ void main() {
             'https://example.com/video.mp4',
             key: 'shared_progress_key',
           );
+          expect(first.isJoined, isFalse);
+          expect(second.isJoined, isTrue);
           final firstProgress = <int>[];
           final secondProgress = <int>[];
           final firstSubscription = first.progressBytes.listen(
