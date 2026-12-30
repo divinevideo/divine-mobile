@@ -146,7 +146,7 @@ bool isSignedInProfileNpub(BuildContext context, String npub) {
   return routeIdentifiesUser(npub, currentHex);
 }
 
-bool _isExploreShellRoute(String appRoute) {
+bool _isExplorePath(String appRoute) {
   final parsed = Uri.tryParse(appRoute);
   if (parsed == null) return false;
   return parsed.path == RoutePaths.explore ||
@@ -170,7 +170,7 @@ Future<bool> pushDivineInAppRoute(
   final router = GoRouter.maybeOf(context);
   if (router == null) return false;
 
-  if (_isExploreShellRoute(appRoute)) {
+  if (_isExplorePath(appRoute)) {
     if (ModalRoute.of(context) is PopupRoute && !context.popModalIfMounted()) {
       return false;
     }
