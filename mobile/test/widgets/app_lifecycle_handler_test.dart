@@ -14,6 +14,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/notifications/services/notification_refresh_coordinator.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -1043,6 +1044,92 @@ void main() {
         );
         await tester.pump(const Duration(seconds: 31));
         debugDefaultTargetPlatformOverride = null;
+      },
+    );
+  });
+
+  group('performance tracker resets on resume', () {
+    tearDown(() {
+      BackgroundActivityManager().onAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      );
+    });
+
+    testWidgets(
+      'preserves in-flight feed, screen, and surface tracker sessions across '
+      'a transient inactive -> resumed transition (e.g. OS permission modal)',
+      (tester) async {
+        final container = await _pumpHandler(tester);
+        await tester.pump();
+
+        final feedTracker = container.read(feedPerformanceTrackerProvider);
+        final screenTracker = container.read(screenAnalyticsServiceProvider);
+        final surfaceTracker = container.read(
+          surfacePerformanceTrackerProvider,
+        );
+
+        final handle = feedTracker.startFeedLoad('classic');
+        screenTracker.startScreenLoad('home_feed');
+        surfaceTracker.startSurfaceLoad('home_feed');
+
+        expect(feedTracker.activeSessionCount, 1);
+        expect(screenTracker.activeSessionCount, 1);
+        expect(surfaceTracker.activeSessionCount, 1);
+
+        // Dismissing a system dialog transitions inactive -> resumed without
+        // ever entering paused or hidden.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+
+        expect(feedTracker.activeSessionCount, 1);
+        expect(screenTracker.activeSessionCount, 1);
+        expect(surfaceTracker.activeSessionCount, 1);
+
+        // Clean up the active handles before tearing down.
+        feedTracker.markFirstVisibleContent(handle, 5, servedFromCache: false);
+        feedTracker.abandonFeedLoad(handle);
+        screenTracker.resetAllSessions();
+        surfaceTracker.resetAllSessions();
+        await tester.pump(const Duration(seconds: 31));
+      },
+    );
+
+    testWidgets(
+      'resets in-flight feed, screen, and surface tracker sessions after a '
+      'real backgrounding (paused -> resumed)',
+      (tester) async {
+        final container = await _pumpHandler(tester);
+        await tester.pump();
+
+        final feedTracker = container.read(feedPerformanceTrackerProvider);
+        final screenTracker = container.read(screenAnalyticsServiceProvider);
+        final surfaceTracker = container.read(
+          surfacePerformanceTrackerProvider,
+        );
+
+        feedTracker.startFeedLoad('classic');
+        screenTracker.startScreenLoad('home_feed');
+        surfaceTracker.startSurfaceLoad('home_feed');
+
+        expect(feedTracker.activeSessionCount, 1);
+        expect(screenTracker.activeSessionCount, 1);
+        expect(surfaceTracker.activeSessionCount, 1);
+
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+
+        expect(feedTracker.activeSessionCount, 0);
+        expect(screenTracker.activeSessionCount, 0);
+        expect(surfaceTracker.activeSessionCount, 0);
+        await tester.pump(const Duration(seconds: 31));
       },
     );
   });
