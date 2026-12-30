@@ -1315,22 +1315,20 @@ class UploadRepository {
       _userStoppedUploadIds.add(uploadId);
     }
 
-    // Without this the transfer, OS-owned or in-process, keeps uploading a
-    // video the user already cancelled.
-    await _blossomService.cancelBackgroundUpload(uploadId);
-
-    // Update status to failed so it can be retried later
-    final cancelledUpload = upload.copyWith(
-      status: UploadStatus.failed,
-      errorMessage: 'Upload cancelled by user',
-    );
-
-    await _store.update(cancelledUpload);
-    // A retry waiting between attempts has no live transfer to cancel.
-    _retryPolicy.wakeBackoff(uploadId);
-
-    // Cancel progress subscription
-    _reporter.cancelAndRemoveSubscription(uploadId);
+    try {
+      await _blossomService.cancelBackgroundUpload(uploadId);
+    } finally {
+      // The service cancels the in-process token before calling the OS.
+      // Even if that call fails, keep the stop and release any waiting retry.
+      await _store.update(
+        upload.copyWith(
+          status: UploadStatus.failed,
+          errorMessage: 'Upload cancelled by user',
+        ),
+      );
+      _retryPolicy.wakeBackoff(uploadId);
+      _reporter.cancelAndRemoveSubscription(uploadId);
+    }
 
     Log.warning(
       'Upload cancelled and available for retry: $uploadId',

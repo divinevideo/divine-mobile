@@ -375,33 +375,42 @@ void main() {
       expect(attempts, isEmpty);
     });
 
-    test('cancelling during backoff stops the next video attempt', () async {
-      final repository = buildRepository(
-        retryDelay: const Duration(milliseconds: 250),
-      );
-      await repository.initialize();
-      final attempts = recordAttempts();
-      when(
-        () => blossom.cancelBackgroundUpload(any()),
-      ).thenAnswer((_) async {});
+    for (final nativeFailure in [false, true]) {
+      test('cancelling during backoff stops the next video attempt '
+          '(native failure: $nativeFailure)', () async {
+        final repository = buildRepository(
+          retryDelay: const Duration(milliseconds: 250),
+        );
+        await repository.initialize();
+        final attempts = recordAttempts();
+        when(() => blossom.cancelBackgroundUpload(any())).thenAnswer((_) async {
+          if (nativeFailure) throw StateError('native transport unavailable');
+        });
 
-      final stopped = expectLater(
-        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
-        throwsA(isA<Exception>()),
-      );
-      await pumpEventQueue();
-      final id = repository.pendingUploads.single.id;
-      expect(repository.isUploadWaitingForRetryBackoff(id), isTrue);
+        final stopped = expectLater(
+          repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+          throwsA(isA<Exception>()),
+        );
+        await pumpEventQueue();
+        final id = repository.pendingUploads.single.id;
+        expect(repository.isUploadWaitingForRetryBackoff(id), isTrue);
 
-      await repository.cancelUpload(id);
-      await stopped;
+        final cancel = repository.cancelUpload(id);
+        if (nativeFailure) {
+          await expectLater(cancel, throwsStateError);
+        } else {
+          await cancel;
+        }
+        await stopped;
 
-      expect(attempts, hasLength(1));
-      expect(
-        repository.getUpload(id)?.errorMessage,
-        'Upload cancelled by user',
-      );
-    });
+        expect(attempts, hasLength(1));
+        expect(repository.getUpload(id)?.status, UploadStatus.failed);
+        expect(
+          repository.getUpload(id)?.errorMessage,
+          'Upload cancelled by user',
+        );
+      });
+    }
 
     test('offers the OS transfer to no attempt when it is off', () async {
       final repository = buildRepository();
