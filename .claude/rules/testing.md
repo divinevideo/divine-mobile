@@ -1003,21 +1003,35 @@ into every later file in that package's bundle and produce an order-dependent
 flake without a runtime check identifying the test responsible.
 
 Eight packages do have a `flutter_test_config.dart`, for another problem
-(#11370, #12436): `blossom_upload_service`, `content_blocklist_repository`,
-`dm_repository`, `follow_repository`, `likes_repository`, `nostr_client`,
-`profile_repository` and `videos_repository`. They catch and log most errors, so
-a test whose mock has no answer for a call stays green on the error path. After
-each test, the config runs `expectNoSwallowedFakeErrors` from
-`mobile/packages/broken_fake_guard`, which reads the captured log and fails the
-test if it finds such an error. Fix the fake: stub the missing call, use a
-broadcast stream controller, or complete a completer only once. If the error
-comes from a real timer that fires after its test has ended, a later test fails.
-A test that feeds in broken data on purpose fails too when the code logs only
-the error's type (`_TypeError`); end it with
+(#11370, #12436, #12762): `blossom_upload_service`,
+`content_blocklist_repository`, `dm_repository`, `follow_repository`,
+`likes_repository`, `nostr_client`, `profile_repository` and
+`videos_repository`. They catch most errors, so a test whose mock has no answer
+for a call stays green on the error path. The config calls
+`guardAgainstBrokenFakes` from `mobile/packages/broken_fake_guard`, which fails
+such a test in two ways.
+
+It fails a test in which a mock had no answer for a call, even when the code
+dropped the error without a log line. The failure names the mock, the arguments
+and the line that called it. This counts every call, because mocktail can't tell
+where null is a valid answer: stub a `void` method or a nullable getter with
+`thenReturn(null)`. Never call `resetMocktailState()` or
+`Mock.throwOnMissingStub()` in these packages: both switch this off for the rest
+of the test.
+
+It also reads the captured log and fails the test if it finds an error from a
+broken fake. Stub the missing call, use a broadcast stream controller, or
+complete a completer only once. A test that feeds in broken data on purpose
+fails too when the code logs only the error's type (`_TypeError`); end it with
 `await LogCaptureService().clearAllLogs()`. Never clear the log in a teardown:
-the check runs after it and would find nothing. An error that the code catches
-without logging stays invisible to this check, and so does one logged by type
-alone, except `_TypeError` and `UnimplementedError`.
+the check runs after it and would find nothing. An error of a stream, a
+completer or a `Fake` that the code catches without logging stays invisible, and
+so does one logged by type alone, except `_TypeError` and `UnimplementedError`.
+The `NoSuchMethodError` of a fake that isn't a `Mock` or a `Fake` stays invisible
+even when the code logs it.
+
+If the call or the error comes from a real timer that fires after its test has
+ended, a later test usually fails instead.
 
 An answer that every test in a file needs goes in the constructor of that file's
 own mock class, with `any(named: ...)` for each argument the code passes: a stub

@@ -15,8 +15,8 @@ enum FullscreenFeedStatus {
   /// The screen reacts by popping the route — there is nothing to show.
   emptyAfterRemoval,
 
-  /// The source re-emitted an empty list after having supplied videos, so
-  /// the feed has nothing left to play and nothing further is expected.
+  /// There is nothing to play. The source drained or closed, or the
+  /// latest nonempty batch was entirely hidden.
   ///
   /// Distinct from an empty *first* emit, which is a legitimate loading
   /// state that later resolves (see the `preserves initial index through
@@ -64,6 +64,7 @@ final class FullscreenFeedState extends Equatable {
   FullscreenFeedState({
     FullscreenFeedStatus status = FullscreenFeedStatus.initial,
     List<VideoEvent> videos = const [],
+    Set<FeedHiddenReason> hiddenReasons = const {},
     int currentIndex = 0,
     bool isLoadingMore = false,
     bool canLoadMore = false,
@@ -75,6 +76,7 @@ final class FullscreenFeedState extends Equatable {
   }) : this._(
          status: status,
          videos: videos,
+         hiddenReasons: hiddenReasons,
          currentIndex: currentIndex,
          isLoadingMore: isLoadingMore,
          canLoadMore: canLoadMore,
@@ -91,6 +93,7 @@ final class FullscreenFeedState extends Equatable {
   FullscreenFeedState._({
     required this.status,
     required this.videos,
+    required this.hiddenReasons,
     required this.currentIndex,
     required this.isLoadingMore,
     required this.canLoadMore,
@@ -110,6 +113,13 @@ final class FullscreenFeedState extends Equatable {
 
   /// The list of videos from the source.
   final List<VideoEvent> videos;
+
+  /// Confirmed causes when every video in the latest batch was hidden.
+  final Set<FeedHiddenReason> hiddenReasons;
+
+  /// Whether a changed setting or a lifted block could bring a video back.
+  bool get canRetryHiddenVideos =>
+      hiddenReasons.any((reason) => reason != FeedHiddenReason.unavailable);
 
   /// The currently displayed video index.
   final int currentIndex;
@@ -196,6 +206,7 @@ final class FullscreenFeedState extends Equatable {
   FullscreenFeedState copyWith({
     FullscreenFeedStatus? status,
     List<VideoEvent>? videos,
+    Set<FeedHiddenReason>? hiddenReasons,
     int? currentIndex,
     bool? isLoadingMore,
     bool? canLoadMore,
@@ -210,6 +221,7 @@ final class FullscreenFeedState extends Equatable {
     return FullscreenFeedState._(
       status: status ?? this.status,
       videos: nextVideos,
+      hiddenReasons: hiddenReasons ?? this.hiddenReasons,
       currentIndex: currentIndex ?? this.currentIndex,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       canLoadMore: canLoadMore ?? this.canLoadMore,
@@ -233,6 +245,7 @@ final class FullscreenFeedState extends Equatable {
   List<Object?> get props => [
     status,
     videoUpdateSignature,
+    hiddenReasons,
     currentIndex,
     isLoadingMore,
     canLoadMore,

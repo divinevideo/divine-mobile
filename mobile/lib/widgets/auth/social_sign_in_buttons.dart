@@ -27,6 +27,11 @@ List<SocialProvider> socialProviderOrderFor(TargetPlatform platform) =>
     ? const [SocialProvider.apple, SocialProvider.google]
     : const [SocialProvider.google, SocialProvider.apple];
 
+/// Lines a button label may take before it is cut. The screens these buttons
+/// sit on scroll, so this only has to be enough for the longest label at the
+/// largest text size on a small phone.
+const int _maxLabelLines = 5;
+
 /// Provides the [SocialSignInCubit] that [SocialSignInButtons] read, and
 /// opens [SocialMailboxCodeScreen] when Keycast asks for an emailed code.
 class SocialSignInScope extends ConsumerWidget {
@@ -169,6 +174,7 @@ class SocialSignInButtons extends ConsumerWidget {
               if (showHosted)
                 DivineButton(
                   expanded: true,
+                  maxLines: _maxLabelLines,
                   type: .outline,
                   label: hasTikTok
                       ? context.l10n.authHostedOptions
@@ -223,6 +229,7 @@ class _ProviderButton extends StatelessWidget {
       label: label,
       type: type,
       expanded: true,
+      maxLines: _maxLabelLines,
       leadingIcon: icon,
       tintLeadingIcon: provider != SocialProvider.google,
       isLoading: isLoading,

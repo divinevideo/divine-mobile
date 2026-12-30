@@ -81,12 +81,12 @@ class _FakeVideoEditorNotifier extends VideoEditorNotifier {
 
   /// The sound the recorder picked before the test navigates.
   AudioEvent? initialSound;
-  bool seedSelectedSoundAsAudioTrack = true;
+  bool muteClipsForSelectedSound = true;
 
   @override
   VideoEditorProviderState build() => VideoEditorProviderState(
     selectedSound: initialSound,
-    seedSelectedSoundAsAudioTrack: seedSelectedSoundAsAudioTrack,
+    muteClipsForSelectedSound: muteClipsForSelectedSound,
   );
 
   @override
@@ -396,7 +396,7 @@ void main() {
             createdAt: 0,
             url: 'https://example.com/audio.mp3',
           )
-          ..seedSelectedSoundAsAudioTrack = false;
+          ..muteClipsForSelectedSound = false;
 
         await tester.pumpWidget(buildHarness());
         await tester.pumpAndSettle();

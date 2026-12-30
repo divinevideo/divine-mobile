@@ -10,6 +10,33 @@ class AppLocalizationsNl extends AppLocalizations {
   AppLocalizationsNl([String locale = 'nl']) : super(locale);
 
   @override
+  String get creationPromptMorning =>
+      'Your morning in six seconds. Film the window, your mug, then the first sip.';
+
+  @override
+  String get creationPromptMagic =>
+      'A six-second magic trick. Show a coin, cover it, then reveal an empty hand.';
+
+  @override
+  String get creationPromptTry => 'Try it';
+
+  @override
+  String get creationDraftTomorrow => 'Remind me in Home tomorrow';
+
+  @override
+  String get creationDraftCancel => 'Cancel draft reminder';
+
+  @override
+  String get creationDraftSaved => 'Look for your draft in Home tomorrow.';
+
+  @override
+  String get creationDraftFailed =>
+      'Couldn’t update the reminder. Please try again.';
+
+  @override
+  String get creationDraftResume => 'Finish your draft?';
+
+  @override
   String get homeNewCreator => 'Nieuwe maker';
 
   @override
@@ -3955,6 +3982,48 @@ class AppLocalizationsNl extends AppLocalizations {
   String get analyticsVideos => 'Video\'s';
 
   @override
+  String get analyticsCreatorHighlights => 'Your creator highlights';
+
+  @override
+  String analyticsWeekRange(String start, String end) {
+    return '$start – $end UTC';
+  }
+
+  @override
+  String get analyticsWeeklyLoops => 'Loops (including partial plays)';
+
+  @override
+  String get analyticsWeeklyReactors => 'People who liked';
+
+  @override
+  String get analyticsWeeklyReposters => 'People who reposted';
+
+  @override
+  String get analyticsWeeklyCommenters => 'People who commented';
+
+  @override
+  String get analyticsWeeklyScope =>
+      'Weekly activity can include posts you later removed.';
+
+  @override
+  String get analyticsFirstTen => '10 viewers on your earliest public video';
+
+  @override
+  String get analyticsHundredLoops => '100 loops last week';
+
+  @override
+  String analyticsRemixers(String count) {
+    return 'Creators who remixed your latest post · $count';
+  }
+
+  @override
+  String get analyticsWatchRemix => 'Watch latest remix';
+
+  @override
+  String get analyticsWeeklyTip =>
+      'Try matching your last frame to your first for a seamless loop.';
+
+  @override
   String get analyticsViews => 'Weergaven';
 
   @override
@@ -4790,6 +4859,38 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get dmComposerShowKeyboard => 'Toetsenbord tonen';
+
+  @override
+  String get dmWatchTogether => 'Watch or create together';
+
+  @override
+  String get dmShareSix => 'Share Six at Six';
+
+  @override
+  String get dmInviteWeekAction => 'Invite to create for seven days';
+
+  @override
+  String get dmInviteWeek =>
+      'Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.';
+
+  @override
+  String get dmAcceptWeek => 'I’m in! Let’s make clips together this week.';
+
+  @override
+  String get dmExitWeek => 'I’m leaving our clip week.';
+
+  @override
+  String get dmDeclineWeek => 'No thanks, I’ll skip this week.';
+
+  @override
+  String get dmCancelWeek => 'I’m cancelling my clip week invitation.';
+
+  @override
+  String get dmWeekClosed => 'No shared activities are available right now.';
+
+  @override
+  String get dmWeekStale =>
+      'Clear the current draft and choose an activity again.';
 
   @override
   String get dmAttachRecordVideo => 'Video opnemen';
@@ -5748,6 +5849,20 @@ class AppLocalizationsNl extends AppLocalizations {
   String get feedModeNew => 'Nieuw';
 
   @override
+  String get feedFollowingCatchUp => 'Since your last visit';
+
+  @override
+  String get feedFollowingCaughtUp => 'You’re caught up here';
+
+  @override
+  String get feedFollowingReset => 'Reset last visit';
+
+  @override
+  String feedFollowingCatchUpVideo(String number) {
+    return 'Video $number';
+  }
+
+  @override
   String get feedModeFollowing => 'Volgend';
 
   @override
@@ -5765,6 +5880,44 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoAuthorAvatarSemanticLabel => 'Avatar van maker';
+
+  @override
+  String get userAvatarLabel => 'Profielavatar';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return 'Avatar van $name';
+  }
+
+  @override
+  String get feedFilteredTitle => 'Geen video\'s meer om te tonen';
+
+  @override
+  String get feedHiddenCamera =>
+      'Je ziet alleen video\'s waarvan we konden bevestigen dat ze met een camera zijn opgenomen. Bij deze video\'s lukte dat niet.';
+
+  @override
+  String get feedHiddenHost =>
+      'Je ziet alleen video\'s die Divine host. Deze video\'s worden ergens anders gehost.';
+
+  @override
+  String get feedHiddenShape =>
+      'Je ziet alleen vierkante video\'s. Deze video\'s hebben een ander formaat.';
+
+  @override
+  String get feedHiddenLabels =>
+      'Content- en veiligheidsfilters hebben hier video\'s verborgen.';
+
+  @override
+  String get feedHiddenBlocked =>
+      'Door blokkeringen of dempingen zijn hier video\'s verborgen.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      'Deze video\'s zijn niet meer beschikbaar of kunnen niet op dit apparaat worden afgespeeld. Probeer een andere feed.';
+
+  @override
+  String get feedReviewSettings => 'Instellingen bekijken';
 
   @override
   String get feedForYouEmpty =>
@@ -9922,6 +10075,11 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String notificationReturnedWithVine(String actorName) {
+    return '$actorName is back with a new vine';
+  }
+
+  @override
   String notificationPostedNewVine(String actorName) {
     return '$actorName heeft een nieuwe vine gepost';
   }
@@ -10005,6 +10163,11 @@ class AppLocalizationsNl extends AppLocalizations {
       one: '$count reactie',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count nieuw';
   }
 
   @override
@@ -14800,9 +14963,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => 'Einde bijsnijden';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => 'Clip bijsnijden';
-
-  @override
   String get videoEditorTimelineTrimClipHint =>
       'Sleep de handgrepen om de clipduur aan te passen';
 
@@ -19345,6 +19505,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get accountDeletionProcessingSignOutFailed =>
       'Je account wordt verwijderd, maar we konden je niet volledig uitloggen. Probeer het opnieuw.';
+
+  @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Je Divine-account is verwijderd, maar je bent nog ingelogd op dit apparaat. Probeer het opnieuw.';
 
   @override
   String get videoEditorLoopRepairSmoothed => 'Loop verbeterd';

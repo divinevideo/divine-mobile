@@ -41,6 +41,48 @@ void main() {
     await bandwidthTracker.setQualityOverride(null);
   });
 
+  group('feed MP4 quality', () {
+    const raw =
+        'https://media.divine.video/'
+        'cfb5cf3415ec4ad3f45eff478570d898ff9a660ecea63d0c058892b22468a90d';
+    final video = _createVideoWithUrl(raw);
+    tearDown(() async {
+      bandwidthTracker.clearSamples();
+      await bandwidthTracker.setQualityOverride(null);
+      await videoFormatPreference.setFormat(null);
+    });
+
+    test('starts at 720p and speculates at 480p on phones', () {
+      expect(video.feedVideoUrl(), '$raw/720p.mp4');
+      expect(video.feedVideoUrl(prefetch: true), '$raw/480p.mp4');
+      expect(
+        video.feedVideoUrl(prefetch: true, largeDisplay: true),
+        '$raw/720p.mp4',
+      );
+    });
+
+    test('slow transfers lower playback, fast transfers restore prefetch', () {
+      bandwidthTracker.recordSample(videoSizeBytes: 131072, loadTimeMs: 1000);
+      expect(video.feedVideoUrl(), '$raw/480p.mp4');
+      expect(video.feedVideoUrl(largeDisplay: true), '$raw/480p.mp4');
+      bandwidthTracker.recordSample(videoSizeBytes: 1048576, loadTimeMs: 1000);
+      expect(video.feedVideoUrl(prefetch: true), '$raw/720p.mp4');
+    });
+
+    test('honors explicit settings and leaves external media alone', () async {
+      await bandwidthTracker.setQualityOverride(VideoQuality.medium);
+      expect(video.feedVideoUrl(prefetch: true), '$raw/720p.mp4');
+      await bandwidthTracker.setQualityOverride(VideoQuality.low);
+      await videoFormatPreference.setFormat(VideoPlaybackFormat.mp4_720p);
+      expect(video.feedVideoUrl(prefetch: true), '$raw/720p.mp4');
+      const external = 'https://example.com/clip.mp4';
+      expect(
+        _createVideoWithUrl(external).feedVideoUrl(prefetch: true),
+        external,
+      );
+    });
+  });
+
   group('isFromDivineServer', () {
     test('returns true for cdn.divine.video', () {
       final video = _createVideoWithUrl(

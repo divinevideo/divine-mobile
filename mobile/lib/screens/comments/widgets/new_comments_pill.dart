@@ -3,6 +3,7 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/l10n/l10n.dart';
 
 /// A green capsule pill that shows "# new" for unread real-time comments.
 ///
@@ -19,18 +20,22 @@ class NewCommentsPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: VineTheme.vineGreen,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          '$count new',
-          style: VineTheme.labelMediumFont(
-            color: context.vineColors.primaryText,
+    return Semantics(
+      container: true,
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: VineTheme.vineGreen,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            context.l10n.commentsNewCount(count),
+            style: VineTheme.labelMediumFont(
+              color: context.vineColors.primaryText,
+            ),
           ),
         ),
       ),

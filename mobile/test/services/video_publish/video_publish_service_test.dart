@@ -21,6 +21,7 @@ import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/held_post_event.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
@@ -4662,6 +4663,7 @@ void main() {
       Event stubScheduledSigning({
         bool handsOver = true,
         bool degradesAudio = false,
+        HeldPostEvent? heldSound,
       }) {
         final signed = Event(
           'a' * 64,
@@ -4713,8 +4715,8 @@ void main() {
           }
           final onSigned =
               invocation.namedArguments[#onScheduledEventSigned]
-                  as void Function(Event)?;
-          if (handsOver) onSigned?.call(signed);
+                  as ScheduledPostSigned?;
+          if (handsOver) onSigned?.call(signed, heldSound);
           return true;
         });
         return signed;
@@ -4848,6 +4850,138 @@ void main() {
           );
         },
       );
+
+      group('with a sound and captions', () {
+        final sound = HeldPostEvent(
+          Event('a' * 64, 1063, const [], '', createdAt: publishAtSecs),
+          savesToMySounds: true,
+        );
+        final captions = Event(
+          'a' * 64,
+          39307,
+          const [
+            ['d', 'subtitles:test_video_id'],
+          ],
+          'WEBVTT',
+          createdAt: publishAtSecs,
+        );
+
+        List<HeldPostEvent> enqueuedHeldEvents() =>
+            verify(
+                  () => repository.enqueue(
+                    event: any(named: 'event'),
+                    draftId: any(named: 'draftId'),
+                    uploadId: any(named: 'uploadId'),
+                    expireAfterSecs: any(named: 'expireAfterSecs'),
+                    heldEvents: captureAny(named: 'heldEvents'),
+                  ),
+                ).captured.single
+                as List<HeldPostEvent>;
+
+        Future<PublishResult> schedule() {
+          final signed = stubScheduledSigning(heldSound: sound);
+          when(() => repository.submit(signed.id)).thenAnswer(
+            (_) async => const ScheduledPostSubmitResult.submitted(),
+          );
+          return scheduledService().publishVideo(
+            draft:
+                _createTestDraft(
+                  editorEditingParameters: {
+                    'meta': {
+                      'captions': const CaptionTrack(
+                        presetId: 'classic',
+                        languageTag: 'de-CH',
+                        cues: [
+                          CaptionCue(
+                            id: 'cue-0',
+                            text: 'Hallo.',
+                            start: Duration.zero,
+                            end: Duration(seconds: 1),
+                          ),
+                        ],
+                      ).toJson(),
+                    },
+                  },
+                ).copyWith(
+                  scheduledAt: publishAt,
+                  skipUpdateLastModified: true,
+                ),
+          );
+        }
+
+        setUp(() {
+          when(
+            () => mockBlossomService.uploadSubtitleVtt(
+              bytes: any(named: 'bytes'),
+            ),
+          ).thenAnswer(
+            (_) async => const BlossomUploadResult(
+              success: true,
+              url: 'https://media.divine.video/vtt123',
+            ),
+          );
+          when(
+            () => repository.enqueue(
+              event: any(named: 'event'),
+              draftId: any(named: 'draftId'),
+              uploadId: any(named: 'uploadId'),
+              expireAfterSecs: any(named: 'expireAfterSecs'),
+              heldEvents: any(named: 'heldEvents'),
+            ),
+          ).thenAnswer((invocation) async {
+            final event = invocation.namedArguments[#event] as Event;
+            return ScheduledPost(
+              eventId: event.id,
+              ownerPubkey: 'a' * 64,
+              draftId: invocation.namedArguments[#draftId] as String,
+              kind: event.kind,
+              signedEventJson: '{}',
+              publishAt: event.createdAt,
+              createdAt: DateTime.now(),
+            );
+          });
+        });
+
+        test('stores both with the post, signed for its time', () async {
+          when(
+            () => mockVideoEventPublisher.publishSubtitleTrack(
+              vineId: any(named: 'vineId'),
+              vttContent: any(named: 'vttContent'),
+              blossomUrl: any(named: 'blossomUrl'),
+              lang: any(named: 'lang'),
+              createdAt: publishAtSecs,
+              onScheduledEventSigned: any(named: 'onScheduledEventSigned'),
+            ),
+          ).thenAnswer((invocation) async {
+            (invocation.namedArguments[#onScheduledEventSigned]
+                as void Function(Event))(captions);
+            return '39307:pk:subtitles:test_video_id';
+          });
+
+          expect(await schedule(), isA<PublishScheduled>());
+          expect(enqueuedHeldEvents(), [sound, HeldPostEvent(captions)]);
+        });
+
+        test('leaves out captions the video does not name', () async {
+          when(
+            () => mockVideoEventPublisher.publishSubtitleTrack(
+              vineId: any(named: 'vineId'),
+              vttContent: any(named: 'vttContent'),
+              blossomUrl: any(named: 'blossomUrl'),
+              lang: any(named: 'lang'),
+              createdAt: any(named: 'createdAt'),
+              onScheduledEventSigned: any(named: 'onScheduledEventSigned'),
+            ),
+          ).thenAnswer((invocation) async {
+            (invocation.namedArguments[#onScheduledEventSigned]
+                as void Function(Event))(captions);
+            throw TimeoutException('signer');
+          });
+
+          expect(await schedule(), isA<PublishScheduled>());
+          expect(enqueuedHeldEvents(), [sound]);
+        });
+      });
 
       test('reports a sound the scheduled event had to drop', () async {
         final signed = stubScheduledSigning(degradesAudio: true);

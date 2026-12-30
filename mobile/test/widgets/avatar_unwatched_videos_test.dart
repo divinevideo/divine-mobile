@@ -4,18 +4,25 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/mentions/mention_suggestion.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/follow_relationship_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/repositories/avatar_svg_repository.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
+import 'package:openvine/screens/search_results/widgets/search_user_tile.dart';
 import 'package:openvine/widgets/avatar_unwatched_videos.dart';
+import 'package:openvine/widgets/mentions/mention_overlay.dart';
 import 'package:openvine/widgets/user_avatar.dart';
+import 'package:openvine/widgets/user_profile_tile.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
 class _Repository extends Mock implements NewProfileVideosRepository {}
@@ -158,6 +165,67 @@ void main() {
         expect(tester.getSize(find.byType(AvatarVideoRing)), Size.square(size));
         await tester.pump(const Duration(seconds: 5));
         expect(tester.binding.transientCallbackCount, 0);
+      });
+    }
+  });
+  group('rows that name the person', () {
+    final profile = UserProfile(
+      pubkey: author,
+      displayName: 'Lauren Test',
+      rawData: const {},
+      createdAt: DateTime(2026),
+      eventId: 'e' * 64,
+    );
+    final rows = <String, Widget>{
+      'search result': SearchUserTile(profile: profile, onTap: () {}),
+      'people list': UserProfileTile(pubkey: author, onTap: () {}),
+      'mention suggestion': MentionOverlay(
+        suggestions: [
+          MentionSuggestion(pubkey: author, displayName: 'Lauren Test'),
+        ],
+        onSelect: (_, _) {},
+      ),
+    };
+
+    for (final MapEntry(key: name, value: row) in rows.entries) {
+      testWidgets('$name announces unwatched videos', (tester) async {
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              contentBlocklistRepositoryProvider.overrideWithValue(blocks),
+              profileVanishedProvider(author).overrideWith((_) => false),
+              userProfileReactiveProvider(
+                author,
+              ).overrideWith((_) => Stream.value(profile)),
+              followRelationshipProvider(
+                author,
+              ).overrideWith((_) => Stream.value(FollowRelationship.none)),
+            ],
+            home: RepositoryProvider<NewProfileVideosRepository>.value(
+              value: repository,
+              child: MediaQuery(
+                data: const MediaQueryData(disableAnimations: true),
+                child: Scaffold(body: row),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final rowName = find.text('Lauren Test');
+        expect(tester.getSemantics(rowName), isSemantics(value: ''));
+
+        updates.add([video]);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getSemantics(rowName),
+          isSemantics(
+            value: lookupAppLocalizations(
+              const Locale('en'),
+            ).profileCardUnwatched,
+            isButton: true,
+          ),
+        );
       });
     }
   });

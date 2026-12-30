@@ -207,14 +207,17 @@ times out, check Actions and Codemagic for a matching build before trying again.
 See [store operations](../../docs/superpowers/release-train-implementation-20261117.md)
 for token lifetime and partial-result recovery limits.
 
-Before starting a store build, confirm `mobile/pubspec.yaml` has the intended
-marketing version. Keep the current marketing version while its train is in
-TestFlight or awaiting approval, using a higher build number for each build.
-Changing the marketing version is a release decision, not an implementation
-detail, so ask a maintainer before changing it. Once App Store Connect approves
-the current version and closes that train, move to a newer marketing version:
-the iOS preflight reads the latest approved App Store version and refuses a
-candidate that is equal or lower before Shorebird builds or records a release.
+All platforms use the same marketing version. The allocator advances it once
+when iOS goes to App Store review, including while it is waiting for approval.
+For example, submitting 1.0.52 opens 1.0.53 for subsequent builds. Keep using
+1.0.53 with increasing build numbers until iOS submits 1.0.53. TestFlight,
+macOS, Play, and GitHub releases do not advance the version. Stable GitHub
+tags remain immutable, so publish at most one stable release per version.
+
+The version in `mobile/pubspec.yaml` sets a minimum for deliberate major or
+minor changes. The ledger retains iOS submission claims after withdrawal or
+rejection. If a store already closed a version, wait for the next shared
+version and check the ledger against App Store Connect.
 
 iOS publishing uploads the Shorebird IPA and requests automatic external TestFlight
 distribution (`submit_to_testflight: true`, `submit_to_app_store: false`).
@@ -734,8 +737,8 @@ bump the store build number before rerunning; do not bypass the preflight.
 
 **App Store Connect rejects builds for an approved marketing version.** Once
 Apple approves a version such as `1.0.20`, its pre-release train is closed and
-a higher build number does not reopen it. Bump the version in
-`mobile/pubspec.yaml`; the iOS preflight checks this before invoking Shorebird.
+a higher build number does not reopen it. Check the iOS submission claim in
+the release identity ledger before retrying the build.
 
 **`shorebird init` needs a JDK.** It calls `android/gradlew` directly for
 flavor detection, so a machine set up only for iOS work will not have the JDK

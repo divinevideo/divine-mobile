@@ -32,6 +32,7 @@ void stubVideoVisibility(
       includeFeedShape: any(named: 'includeFeedShape'),
       includeReplyOnly: any(named: 'includeReplyOnly'),
       includeUnavailable: any(named: 'includeUnavailable'),
+      onHidden: any(named: 'onHidden'),
     ),
   ).thenAnswer(
     (call) => judge.applyContentPreferences(
@@ -41,6 +42,15 @@ void stubVideoVisibility(
       includeFeedShape: call.namedArguments[#includeFeedShape] as bool,
       includeReplyOnly: call.namedArguments[#includeReplyOnly] as bool,
       includeUnavailable: call.namedArguments[#includeUnavailable] as bool,
+      onHidden:
+          call.namedArguments[#onHidden] as void Function(FeedHiddenReason)?,
+    ),
+  );
+  registerFallbackValue(VideoVisibilityRule.source);
+  when(() => repository.hiddenReasonFor(any(), any())).thenAnswer(
+    (call) => judge.hiddenReasonFor(
+      call.positionalArguments.first as VideoEvent,
+      call.positionalArguments.last as VideoVisibilityRule,
     ),
   );
   when(() => repository.isBlocked(any())).thenAnswer(

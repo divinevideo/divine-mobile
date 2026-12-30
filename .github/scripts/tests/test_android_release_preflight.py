@@ -39,7 +39,8 @@ class AndroidReleasePreflightTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         (root / 'pubspec.yaml').write_text('name: openvine\nversion: 1.0.28+820\n')
-        ledger = MemoryLedgerStore({BOOTSTRAP_PATH: {}, 'releases/android/1.0.31+500.json': {}})
+        ledger = MemoryLedgerStore({BOOTSTRAP_PATH: {}, 'allocations/claims/1.0.30/app-store.json': {},
+                                    'releases/android/1.0.31+500.json': {}})
         calls = []
         def run(command, **kwargs):
             calls.append(command)
@@ -47,7 +48,7 @@ class AndroidReleasePreflightTest(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 1 if failure == 'latest' else 0, latest, 'private provider details')
             responses = {
                 'shorebird': json.dumps({'status': 'success', 'data': {'releases': []}}),
-                'git': (SHA + '\trefs/tags/1.0.30\n' if 'ls-remote' in command else SHA + '\n'),
+                'git': SHA + '\n',
                 'google-play': json.dumps({'track': 'production', 'releases': [{'status': 'completed', 'versionCodes': ['500']}]}),
             }
             code = 1 if failure == command[0] else 0
@@ -77,15 +78,16 @@ class AndroidReleasePreflightTest(unittest.TestCase):
                 self.run_preflight(latest=latest)
 
     def test_provider_evidence_failure_never_reaches_allocator(self):
-        for provider in ('shorebird', 'git', 'google-play'):
+        for provider in ('shorebird', 'google-play'):
             with self.subTest(provider=provider), self.assertRaisesRegex(ValueError, 'lookup failed'):
                 self.run_preflight(failure=provider)
 
     def test_next_play_number_wins_and_marketing_version_uses_shared_claims(self):
         result, output, ledger, calls = self.run_preflight(latest='1000\n')
         self.assertEqual(result, 0)
+        self.assertFalse(any("ls-remote" in command for command in calls))
         self.assertIn('SHOREBIRD_BUILD_NUMBER=1001\n', output)
-        self.assertIn('SHOREBIRD_RELEASE_VERSION=1.0.32+1001\n', output)
+        self.assertIn('SHOREBIRD_RELEASE_VERSION=1.0.31+1001\n', output)
         self.assertIn('RELEASE_SOURCE_SHA=' + SHA + '\n', output)
         self.assertIn('allocations/claims/1.0.31/play-production.json', ledger.creates)
         self.assertIn(['google-play', 'tracks', 'get', '--package-name', 'co.openvine.app', '--track', 'production', '--json'], calls)

@@ -18,6 +18,7 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/list_picker_row.dart';
 import 'package:openvine/widgets/user_picker_sheet.dart';
+import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_controls.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_sheet.dart';
 import 'package:riverpod/misc.dart' show Override;
@@ -193,6 +194,29 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets('an empty hashtag as a sample, in the preview and in every '
+          'style', (tester) async {
+        await pumpSheet(
+          tester,
+          initial: const SocialStickerData(kind: SocialStickerKind.hashtag),
+        );
+
+        final sample = find.text(
+          '#${l10n.videoEditorSocialStickerHashtagSample}',
+        );
+        expect(
+          find.descendant(
+            of: find.byType(StickerChoiceTile),
+            matching: sample,
+          ),
+          findsNWidgets(find.byType(StickerChoiceTile).evaluate().length),
+        );
+        expect(
+          sample.evaluate().length,
+          find.byType(StickerChoiceTile).evaluate().length + 1,
+        );
+      });
     });
 
     group('interactions', () {
@@ -264,6 +288,42 @@ void main() {
         );
         expect(results, isEmpty);
       });
+      testWidgets('places nothing of the sample in its preview', (
+        tester,
+      ) async {
+        final results = await pumpSheet(
+          tester,
+          initial: SocialStickerData.poll(SocialStickerKind.poll),
+        );
+        final add = find.text(l10n.videoEditorInfoStickerAdd);
+        final sampleAnswer = find.text(
+          l10n.videoEditorSocialStickerPollSampleNo,
+        );
+        expect(sampleAnswer, findsOneWidget);
+
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(results, isEmpty);
+
+        // One answer short: the preview fills it, the sticker does not have it.
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'Pizza or pasta?');
+        await tester.enterText(fields.at(1), 'Pizza');
+        await tester.pumpAndSettle();
+        expect(sampleAnswer, findsOneWidget);
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(results, isEmpty);
+
+        await tester.enterText(fields.at(2), 'Pasta');
+        await tester.pumpAndSettle();
+        expect(sampleAnswer, findsNothing);
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+        expect(results.single?.pollQuestion, equals('Pizza or pasta?'));
+        expect(results.single?.pollOptions, equals(['Pizza', 'Pasta']));
+      });
+
       testWidgets('takes someone off a crew before placing it', (
         tester,
       ) async {

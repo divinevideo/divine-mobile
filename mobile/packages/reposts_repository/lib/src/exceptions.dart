@@ -1,6 +1,8 @@
 // ABOUTME: Exception classes for the reposts repository.
 // ABOUTME: Provides typed exceptions for repost/unrepost operations.
 
+import 'package:nostr_client/nostr_client.dart';
+
 /// Base exception for all reposts repository errors.
 class RepostsRepositoryException implements Exception {
   /// Creates a new reposts repository exception.
@@ -41,6 +43,22 @@ class UnrepostFailedException extends RepostsRepositoryException {
 
   @override
   String toString() => 'UnrepostFailedException: $message';
+}
+
+/// Exception thrown when a queued repost cannot go ahead yet, because the
+/// relays did not say whether the video is already reposted.
+class RepostUnansweredException extends RepostFailedException
+    implements UnansweredSocialActionException {
+  /// Creates a new repost unanswered exception.
+  const RepostUnansweredException(super.message);
+}
+
+/// Exception thrown when a queued unrepost cannot finish yet, because the
+/// relays did not say whether a repost is still live.
+class UnrepostUnansweredException extends UnrepostFailedException
+    implements UnansweredSocialActionException {
+  /// Creates a new unrepost unanswered exception.
+  const UnrepostUnansweredException(super.message);
 }
 
 /// Exception thrown when the user is not authenticated.

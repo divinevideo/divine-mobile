@@ -24,7 +24,7 @@ from pathlib import Path
 from start_ios_release import APP_ID as CM_APP_ID
 from start_ios_release import TEAM_ID as CM_TEAM_ID
 
-from release_train.allocator import reconcile
+from release_train.allocator import derive_version, ios_claimed_versions, reconcile
 from release_train.campaign_drafts import publish_release_drafts
 from release_train.coordinator import (
     ACTIVE,
@@ -78,7 +78,7 @@ from release_train.store_review import (
     STORE_REVIEW_MODES,
     screen as screen_store_review,
 )
-from release_train.versions import parse_version
+from release_train.versions import parse_version, pubspec_version
 
 STATE_PATH = "coordinator/state-v1.json"
 # Recent scheduled candidates read per tick; older evidence is superseded.
@@ -517,6 +517,63 @@ def record_invalid_android_upload(ledger, state, number, errors):
         errors.append(f"android: could not record rejected bundle {number}")
         return
     finish_android_rejection(state, number)
+
+
+def _submitted_apple_versions(data):
+    return [
+        parse_version(item["version"]) for item in data.get("versions", [])
+        if item["state"] not in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}
+    ]
+
+
+def _store_versions(platform, data, actions):
+    if platform == "macos":
+        kind = "app-store"
+        yield from _submitted_apple_versions(data)
+    else:
+        kind = "play-production"
+        for build in data.get("production", []):
+            yield parse_version(build["version"])
+        for release in data.get("releases", []):
+            if release["track"] == "production" and release["state"] in {
+                "IN_REVIEW", "APPROVED_NOT_PUBLISHED"
+            }:
+                for build in release["builds"]:
+                    yield parse_version(build["version"])
+
+    # A queued build can start after this tick submits to the store.
+    for action in actions:
+        if action["platform"] == platform and action["kind"] == kind:
+            yield parse_version(action["build"]["version"])
+
+
+def screen_build_versions(plan, snapshot, ledger, *, projected_ios=()):
+    """Defer builds that the allocator would refuse until iOS advances."""
+    for key in ("actions", "proposed"):
+        for action in list(plan.get(key, [])):
+            platform = action["platform"]
+            if action["kind"] != "build" or platform not in {"macos", "android"}:
+                continue
+            try:
+                highest = max(_store_versions(platform, snapshot[platform], plan[key]), default=None)
+                if highest is None:
+                    continue
+                source = subprocess.check_output(
+                    ["git", "show", f"{action['sha']}:mobile/pubspec.yaml"], text=True
+                )
+                claims = ios_claimed_versions(ledger.paths())
+                version = derive_version(pubspec_version(source), [*claims, *projected_ios])
+            except (OSError, subprocess.CalledProcessError, KeyError, ValueError, LedgerError):
+                plan[key].remove(action)
+                plan["errors"].append(f"{platform}: could not verify the shared marketing version")
+                continue
+            # Play accepts a new versionCode under an existing versionName.
+            if version < highest or (platform == "macos" and version == highest):
+                plan[key].remove(action)
+                plan["reasons"].append(
+                    f"{platform}: {highest} is submitted or scheduled for submission. "
+                    "Waiting for iOS to open the next shared version"
+                )
 
 
 def screen_android_build_preview(plan, runtime, dry):
@@ -2852,23 +2909,22 @@ def main(env=os.environ):
             # and report the failure without aborting independent releases.
             confirmation_error = str(error)
     # Repair claims after an accepted store mutation, including manual releases.
-    if not dry:
+    projected_ios = ()
+    if dry:
+        # A live run would record manual iOS submissions before planning builds.
+        ios = snapshot.get("ios", {})
+        if levels["ios"] not in {"off", "dry-run"} and not ios.get("error"):
+            projected_ios = _submitted_apple_versions(ios)
+    else:
         for platform in ["ios", "macos", "android"]:
             data = snapshot.get(platform, {})
             if levels[platform] in {"off", "dry-run"} or data.get("error"):
                 continue
             if platform in APPLE_PLATFORMS:
-                from release_train.versions import parse_version
-
-                versions = [
-                    parse_version(v["version"])
-                    for v in data.get("versions", [])
-                    if v["state"] not in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"}
-                ]
                 reconcile(
                     platform,
                     ledger=runtime.ledger,
-                    store_versions=versions,
+                    store_versions=_submitted_apple_versions(data),
                     now=datetime.now(UTC),
                 )
             else:
@@ -2940,6 +2996,7 @@ def main(env=os.environ):
         confirmed=state.get("store_review_confirmations", {}),
         mode=store_review_mode,
     )
+    screen_build_versions(plan, snapshot, runtime.ledger, projected_ios=projected_ios)
     rejection_notes = []
     if not dry:
         if confirmations:

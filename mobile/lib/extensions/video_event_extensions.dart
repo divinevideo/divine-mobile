@@ -182,13 +182,27 @@ extension VideoEventAppExtensions on VideoEvent {
     }
   }
 
+  /// Choose once per new feed load. A completed disk preload is reused by
+  /// event ID, even if the next bandwidth sample would change the choice.
+  String? feedVideoUrl({bool prefetch = false, bool largeDisplay = false}) {
+    final quality = bandwidthTracker.recommendedQuality;
+    final economical =
+        quality == VideoQuality.low ||
+        (prefetch &&
+            !largeDisplay &&
+            quality == VideoQuality.medium &&
+            bandwidthTracker.qualityOverride == null);
+    return getOptimalVideoUrlForPlatform(prefer480p: economical);
+  }
+
   /// Get the optimal video URL for initial playback.
   ///
   /// **Strategy** (first match wins):
   /// - A developer format override (Developer Options) forces that server
   ///   format on any Divine video for A/B testing, ahead of every heuristic
   ///   below.
-  /// - All Divine videos default to progressive MP4 720p (faststart,
+  /// - The adaptive feed can request 480p with [prefer480p].
+  /// - Other Divine videos default to progressive MP4 720p (faststart,
   ///   moov at front) for fastest startup with short videos (1 request, no
   ///   manifest overhead) — it is 3-8x smaller than the raw blob. This covers
   ///   raw-only uploads too: their `imeta` lists only the raw blob because it
@@ -197,7 +211,7 @@ extension VideoEventAppExtensions on VideoEvent {
   ///   falls back through HLS to the bare blob while renditions catch up.
   ///
   /// Non-Divine videos always use original (no transcoded variants exist).
-  String? getOptimalVideoUrlForPlatform() {
+  String? getOptimalVideoUrlForPlatform({bool prefer480p = false}) {
     // Non-Divine videos: always use original (no transcoded variants)
     if (!isFromDivineServer) return videoUrl;
 
@@ -224,6 +238,8 @@ extension VideoEventAppExtensions on VideoEvent {
           } ??
           videoUrl;
     }
+
+    if (prefer480p) return '$_divineMediaBase/$hash/480p.mp4';
 
     // Production default: progressive MP4 720p (faststart). Fastest startup
     // (1 request, moov at front), correct colors on all platforms, and 3-8x

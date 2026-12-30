@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
 import 'package:openvine/state/copy_with_sentinel.dart';
 import 'package:openvine/state/equal_unmodifiable_collections.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 /// State model for video lists
 class VideoFeedState extends Equatable {
@@ -14,6 +15,7 @@ class VideoFeedState extends Equatable {
     this.isLoadingMore = false,
     this.isRefreshing = false,
     this.isInitialLoad = false,
+    this.hiddenReasons = const {},
     this.containsRecommendations = false,
     this.error,
     this.lastUpdated,
@@ -49,6 +51,9 @@ class VideoFeedState extends Equatable {
 
   /// Whether the current window includes videos from a recommendation page.
   final bool containsRecommendations;
+
+  /// Why the videos of an empty feed are hidden. Empty while [videos] has any.
+  final Set<FeedHiddenReason> hiddenReasons;
 
   /// Error message if any
   final String? error;
@@ -98,6 +103,7 @@ class VideoFeedState extends Equatable {
     bool? isLoadingMore,
     bool? isRefreshing,
     bool? isInitialLoad,
+    Set<FeedHiddenReason>? hiddenReasons,
     bool? containsRecommendations,
     Object? error = unsetCopyWithArgument,
     Object? lastUpdated = unsetCopyWithArgument,
@@ -107,6 +113,8 @@ class VideoFeedState extends Equatable {
     bool? isFetchingTotalCount,
   }) {
     return VideoFeedState(
+      hiddenReasons:
+          hiddenReasons ?? (videos == null ? this.hiddenReasons : const {}),
       videos: videos ?? _videos,
       hasMoreContent: hasMoreContent ?? this.hasMoreContent,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
@@ -137,6 +145,7 @@ class VideoFeedState extends Equatable {
     isLoadingMore,
     isRefreshing,
     isInitialLoad,
+    hiddenReasons,
     containsRecommendations,
     error,
     lastUpdated,

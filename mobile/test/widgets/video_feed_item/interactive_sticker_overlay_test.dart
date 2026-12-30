@@ -27,6 +27,7 @@ import 'package:openvine/providers/sticker_responses_filter_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/video_replies/video_replies_screen.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:openvine/widgets/video_feed_item/interactive_sticker_overlay.dart';
 import 'package:video_responses_repository/video_responses_repository.dart';
@@ -262,6 +263,25 @@ void main() {
         expect(
           find.text(l10n(tester).videoStickerRepliesCount(2)),
           findsOneWidget,
+        );
+      });
+
+      testWidgets('whoever replied without a picture as on their profile', (
+        tester,
+      ) async {
+        await pump(tester, replies);
+        await tester.pump();
+
+        expect(
+          tester
+              .widgetList<UserAvatarPlaceholder>(
+                find.byType(UserAvatarPlaceholder),
+              )
+              .map((figure) => figure.tone),
+          unorderedEquals([
+            userAvatarToneForSeed(_reply(1).pubkey),
+            userAvatarToneForSeed(_reply(2).pubkey),
+          ]),
         );
       });
 

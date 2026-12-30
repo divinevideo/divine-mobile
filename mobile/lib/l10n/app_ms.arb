@@ -2489,9 +2489,19 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Avatar pengarang",
+  "userAvatarLabel": "Avatar pengguna",
+  "userAvatarNamedLabel": "Avatar {name}",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
+  "feedFilteredTitle": "Tiada lagi video untuk dipaparkan",
+  "feedHiddenCamera": "Anda hanya melihat video yang kami sahkan dirakam dengan kamera. Kami tak dapat mengesahkannya untuk video ini.",
+  "feedHiddenHost": "Anda hanya melihat video yang dihoskan oleh Divine. Video ini dihoskan di tempat lain.",
+  "feedHiddenShape": "Anda hanya melihat video berbentuk segi empat sama. Bentuk video ini berbeza.",
+  "feedHiddenLabels": "Penapis kandungan dan keselamatan menyembunyikan video di sini.",
+  "feedHiddenBlocked": "Tetapan sekatan atau senyap menyembunyikan video di sini.",
+  "feedHiddenUnavailable": "Video ini sudah tiada atau tidak dapat dimainkan pada peranti ini. Cuba suapan lain.",
+  "feedReviewSettings": "Semak tetapan",
   "feedForYouEmpty": "Suapan Untuk Anda kosong.\nTerokai video dan ikut pencipta untuk membentuknya.",
   "feedFollowingNothingNew": "Tiada yang baharu daripada orang yang anda ikuti.\nCari lebih ramai pencipta yang anda suka dan ikuti mereka.",
   "feedFollowingAllSeen": "Anda sudah melihat semuanya.\nAnda telah menonton semua video daripada orang yang anda ikuti.",
@@ -4720,6 +4730,7 @@
     "description": "Snackbar shown when deleting one of the user's own comments fails."
   },
   "commentsHeaderCount": "{count, plural, =1{{count} Komen} other{{count} Komen}}",
+  "commentsNewCount": "{count} baharu",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
     "placeholders": {
@@ -6494,7 +6505,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Kepala main mestilah berada dalam klip yang dipilih untuk memisahkan.",
   "videoEditorTimelineTrimStartSemanticLabel": "Pangkas permulaan",
   "videoEditorTimelineTrimEndSemanticLabel": "Pangkas penghujung",
-  "videoEditorTimelineTrimClipSemanticLabel": "Pangkas klip",
   "videoEditorTimelineTrimClipHint": "Seret pemegang untuk melaras tempoh klip",
   "videoEditorTimelineDraggingClipSemanticLabel": "Menyeret klip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {
@@ -8371,6 +8381,7 @@
   "listRecoveryReadOnly": "Sesetengah perubahan yang disimpan pada senarai video perlu dipulihkan. Anda boleh melihat senarai video, tetapi penyuntingan dijeda.",
   "listAddToLists": "Tambah ke senarai",
   "accountDeletionProcessingSignOutFailed": "Pemadaman akaun anda sedang diproses, tetapi kami tidak dapat menyelesaikan log keluar. Cuba lagi.",
+  "accountDeletionCompletedStillSignedIn": "Akaun Divine anda telah dipadamkan, tetapi anda masih dilog masuk pada peranti ini. Cuba lagi.",
   "videoEditorLoopRepairSmoothed": "Gelung dilancarkan",
   "videoEditorLoopRepairProgress": "Menjajarkan gelung anda…",
   "videoEditorLoopRepairTrimmed": "Gelung dilancarkan. {seconds} s dibuang.",

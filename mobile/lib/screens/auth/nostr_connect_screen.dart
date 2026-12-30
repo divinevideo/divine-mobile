@@ -857,26 +857,31 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            icon,
-            Text(
-              label,
-              style: TextStyle(
-                color: context.vineColors.accentPositive,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: onTap != null,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              icon,
+              Text(
+                label,
+                style: TextStyle(
+                  color: context.vineColors.accentPositive,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: .center,
               ),
-              textAlign: .center,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -15,6 +15,7 @@ import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/held_post_event.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
@@ -548,6 +549,22 @@ class VideoPublishService {
         ],
       );
 
+      if (draft.scheduledAt != null && scheduledPostsRepository == null) {
+        // No outbox to hold the signed event: the session cannot schedule
+        // yet. Posting now would publish something the creator timed for
+        // later, so refuse and leave the choice to them.
+        Log.warning(
+          'Draft ${draft.id} has a publish time but no scheduled-post outbox; '
+          'refusing to post it now',
+          category: .video,
+        );
+        return const PublishError(PublishErrorKind.scheduleRejected);
+      }
+
+      // Decided once: the captions, the sound and the video must agree on when
+      // they become public.
+      final scheduledAt = _effectiveScheduledAt(draft);
+      Event? heldCaptions;
       final captionTrack = draftCaptionTrack(draft);
       final textTrackRefs = captionTrack != null
           ? await timeline.measure(
@@ -556,6 +573,8 @@ class VideoPublishService {
                 captionTrack,
                 pendingUpload,
                 isPrivate: draft.postsPrivately,
+                scheduledAt: scheduledAt,
+                onHeld: (event) => heldCaptions = event,
               ),
             )
           : const <String>[];
@@ -571,22 +590,10 @@ class VideoPublishService {
 
       _seriesParts.report(draftId: draft.id, progress: _progressAfterMetadata);
 
-      if (draft.scheduledAt != null && scheduledPostsRepository == null) {
-        // No outbox to hold the signed event: the session cannot schedule
-        // yet. Posting now would publish something the creator timed for
-        // later, so refuse and leave the choice to them.
-        Log.warning(
-          'Draft ${draft.id} has a publish time but no scheduled-post outbox; '
-          'refusing to post it now',
-          category: .video,
-        );
-        return const PublishError(PublishErrorKind.scheduleRejected);
-      }
-
       var audioReuseDegraded = false;
-      final scheduledAt = _effectiveScheduledAt(draft);
       final expireTime = draft.expireTime;
       Event? scheduledEvent;
+      HeldPostEvent? heldSound;
       Event? publishedEvent;
       Event? privateEvent;
       final playedSound = draft.playedSelectedSound;
@@ -643,7 +650,10 @@ class VideoPublishService {
           scheduledAt: scheduledAt,
           onScheduledEventSigned: scheduledAt == null
               ? null
-              : (event) => scheduledEvent = event,
+              : (event, sound) {
+                  scheduledEvent = event;
+                  heldSound = sound;
+                },
           onPrivateEventSigned: draft.postsPrivately
               ? (event) => privateEvent = event
               : null,
@@ -685,6 +695,10 @@ class VideoPublishService {
             draft: draft,
             upload: pendingUpload,
             event: signedForLater,
+            heldEvents: [
+              ?heldSound,
+              if (heldCaptions case final captions?) HeldPostEvent(captions),
+            ],
             publishAt: scheduledAt,
             audioReuseDegraded: audioReuseDegraded,
           ),
@@ -782,11 +796,13 @@ class VideoPublishService {
     );
   }
 
-  /// Stores the signed [event] and hands it to the relay's hold queue.
+  /// Stores the signed [event] with the [heldEvents] it points to and hands
+  /// them to the relay's hold queue.
   Future<PublishResult> _scheduleSignedEvent({
     required DivineVideoDraft draft,
     required PendingUpload upload,
     required Event event,
+    required List<HeldPostEvent> heldEvents,
     required DateTime publishAt,
     required bool audioReuseDegraded,
   }) async {
@@ -796,6 +812,7 @@ class VideoPublishService {
       draftId: draft.id,
       uploadId: upload.id,
       expireAfterSecs: draft.expireTime?.inSeconds,
+      heldEvents: heldEvents,
     );
     final submit = await repository.submit(event.id);
     switch (submit.outcome) {
@@ -835,6 +852,9 @@ class VideoPublishService {
   /// With [isPrivate] no event is published: it would show the words of the
   /// video to everyone.
   ///
+  /// For a post scheduled at [scheduledAt] the event is signed for that time
+  /// and handed to [onHeld] instead of being published.
+  ///
   /// Captions are best-effort: any failure logs a warning and returns the
   /// refs collected so far (possibly empty) so the video publish proceeds
   /// without captions rather than failing.
@@ -842,6 +862,8 @@ class VideoPublishService {
     CaptionTrack track,
     PendingUpload upload, {
     required bool isPrivate,
+    required DateTime? scheduledAt,
+    required void Function(Event event) onHeld,
   }) async {
     try {
       final vineId = upload.videoId;
@@ -869,14 +891,22 @@ class VideoPublishService {
       if (isPrivate) return [blossomUrl];
 
       try {
+        Event? signedForLater;
         final coordsRef = await videoEventPublisher
             .publishSubtitleTrack(
               vineId: vineId,
               vttContent: vtt,
               blossomUrl: blossomUrl,
               lang: _languageCode(track.languageTag),
+              createdAt: scheduledAt == null
+                  ? null
+                  : scheduledAt.millisecondsSinceEpoch ~/ 1000,
+              onScheduledEventSigned: scheduledAt == null
+                  ? null
+                  : (event) => signedForLater = event,
             )
             .timeout(_subtitlePublishTimeout);
+        if (signedForLater case final event?) onHeld(event);
         return [blossomUrl, ?coordsRef];
       } on TimeoutException catch (e) {
         Log.warning(

@@ -6,6 +6,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/notification_constants.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/notifications/widgets/notification_actor_spans.dart';
@@ -27,11 +28,15 @@ class VideoNotificationRow extends StatelessWidget {
     required this.onTap,
     required this.onProfileTap,
     required this.onThumbnailTap,
+    this.verifiedReturn,
     super.key,
   });
 
   /// The video-anchored notification to render.
   final VideoNotification notification;
+
+  /// Absent until a source can verify the entire interval and opt-in.
+  final VerifiedReturn? verifiedReturn;
 
   /// Called when the row body is tapped.
   final VoidCallback onTap;
@@ -80,6 +85,13 @@ class VideoNotificationRow extends StatelessWidget {
                   Expanded(
                     child: _NotificationContent(
                       notification: notification,
+                      returned:
+                          socialPreview &&
+                          (verifiedReturn?.matches(
+                                notification,
+                                DateTime.now(),
+                              ) ??
+                              false),
                       onProfileTap: onProfileTap,
                       showStackedThumbnail: shouldStackThumbnail,
                       onThumbnailTap: onThumbnailTap,
@@ -108,12 +120,14 @@ class _NotificationContent extends StatelessWidget {
     required this.notification,
     required this.onProfileTap,
     required this.showStackedThumbnail,
+    required this.returned,
     required this.onThumbnailTap,
   });
 
   final VideoNotification notification;
   final VoidCallback onProfileTap;
   final bool showStackedThumbnail;
+  final bool returned;
   final VoidCallback onThumbnailTap;
 
   bool get _hasComment =>
@@ -150,6 +164,7 @@ class _NotificationContent extends StatelessWidget {
         const SizedBox(height: 8),
         _MessageText(
           notification: notification,
+          returned: returned,
           timestamp: _hasComment ? null : relativeTime,
         ),
         if (_hasComment) ...[
@@ -176,7 +191,12 @@ class _NotificationContent extends StatelessWidget {
 }
 
 class _MessageText extends StatelessWidget {
-  const _MessageText({required this.notification, this.timestamp});
+  const _MessageText({
+    required this.notification,
+    required this.returned,
+    this.timestamp,
+  });
+  final bool returned;
 
   final VideoNotification notification;
 
@@ -232,7 +252,9 @@ class _MessageText extends StatelessWidget {
     if (othersCount == 0) {
       spans.addAll(
         localizedActorSentenceSpans(
-          fullText: _messageFor(l10n, type, actors.first.displayName),
+          fullText: returned
+              ? l10n.notificationReturnedWithVine(actors.first.displayName)
+              : _messageFor(l10n, type, actors.first.displayName),
           actorName: actors.first.displayName,
           colors: context.vineColors,
         ),

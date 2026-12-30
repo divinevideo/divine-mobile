@@ -136,6 +136,54 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// Three-shot camera idea in the optional Home creation prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Your morning in six seconds. Film the window, your mug, then the first sip.'**
+  String get creationPromptMorning;
+
+  /// Another three-shot camera idea on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'A six-second magic trick. Show a coin, cover it, then reveal an empty hand.'**
+  String get creationPromptMagic;
+
+  /// Open the regular camera without recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Try it'**
+  String get creationPromptTry;
+
+  /// Draft menu action to schedule a local in-app reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me in Home tomorrow'**
+  String get creationDraftTomorrow;
+
+  /// Draft menu action to withdraw the local reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel draft reminder'**
+  String get creationDraftCancel;
+
+  /// Confirmation after enabling the in-app reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Look for your draft in Home tomorrow.'**
+  String get creationDraftSaved;
+
+  /// The local draft reminder setting could not be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t update the reminder. Please try again.'**
+  String get creationDraftFailed;
+
+  /// In-app reminder for the saved draft the user picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish your draft?'**
+  String get creationDraftResume;
+
   /// Badge on a recent upload by a new creator in For You.
   ///
   /// In en, this message translates to:
@@ -6494,6 +6542,78 @@ abstract class AppLocalizations {
   /// **'Videos'**
   String get analyticsVideos;
 
+  /// No description provided for @analyticsCreatorHighlights.
+  ///
+  /// In en, this message translates to:
+  /// **'Your creator highlights'**
+  String get analyticsCreatorHighlights;
+
+  /// No description provided for @analyticsWeekRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{start} – {end} UTC'**
+  String analyticsWeekRange(String start, String end);
+
+  /// No description provided for @analyticsWeeklyLoops.
+  ///
+  /// In en, this message translates to:
+  /// **'Loops (including partial plays)'**
+  String get analyticsWeeklyLoops;
+
+  /// No description provided for @analyticsWeeklyReactors.
+  ///
+  /// In en, this message translates to:
+  /// **'People who liked'**
+  String get analyticsWeeklyReactors;
+
+  /// No description provided for @analyticsWeeklyReposters.
+  ///
+  /// In en, this message translates to:
+  /// **'People who reposted'**
+  String get analyticsWeeklyReposters;
+
+  /// No description provided for @analyticsWeeklyCommenters.
+  ///
+  /// In en, this message translates to:
+  /// **'People who commented'**
+  String get analyticsWeeklyCommenters;
+
+  /// No description provided for @analyticsWeeklyScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly activity can include posts you later removed.'**
+  String get analyticsWeeklyScope;
+
+  /// No description provided for @analyticsFirstTen.
+  ///
+  /// In en, this message translates to:
+  /// **'10 viewers on your earliest public video'**
+  String get analyticsFirstTen;
+
+  /// No description provided for @analyticsHundredLoops.
+  ///
+  /// In en, this message translates to:
+  /// **'100 loops last week'**
+  String get analyticsHundredLoops;
+
+  /// No description provided for @analyticsRemixers.
+  ///
+  /// In en, this message translates to:
+  /// **'Creators who remixed your latest post · {count}'**
+  String analyticsRemixers(String count);
+
+  /// No description provided for @analyticsWatchRemix.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch latest remix'**
+  String get analyticsWatchRemix;
+
+  /// No description provided for @analyticsWeeklyTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Try matching your last frame to your first for a seamless loop.'**
+  String get analyticsWeeklyTip;
+
   /// No description provided for @analyticsViews.
   ///
   /// In en, this message translates to:
@@ -7915,6 +8035,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show keyboard'**
   String get dmComposerShowKeyboard;
+
+  /// No description provided for @dmWatchTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch or create together'**
+  String get dmWatchTogether;
+
+  /// No description provided for @dmShareSix.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Six at Six'**
+  String get dmShareSix;
+
+  /// No description provided for @dmInviteWeekAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite to create for seven days'**
+  String get dmInviteWeekAction;
+
+  /// No description provided for @dmInviteWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.'**
+  String get dmInviteWeek;
+
+  /// No description provided for @dmAcceptWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m in! Let’s make clips together this week.'**
+  String get dmAcceptWeek;
+
+  /// No description provided for @dmExitWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m leaving our clip week.'**
+  String get dmExitWeek;
+
+  /// No description provided for @dmDeclineWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks, I’ll skip this week.'**
+  String get dmDeclineWeek;
+
+  /// No description provided for @dmCancelWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m cancelling my clip week invitation.'**
+  String get dmCancelWeek;
+
+  /// No description provided for @dmWeekClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'No shared activities are available right now.'**
+  String get dmWeekClosed;
+
+  /// No description provided for @dmWeekStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the current draft and choose an activity again.'**
+  String get dmWeekStale;
 
   /// Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send.
   ///
@@ -9482,6 +9662,30 @@ abstract class AppLocalizations {
   /// **'New'**
   String get feedModeNew;
 
+  /// No description provided for @feedFollowingCatchUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Since your last visit'**
+  String get feedFollowingCatchUp;
+
+  /// No description provided for @feedFollowingCaughtUp.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re caught up here'**
+  String get feedFollowingCaughtUp;
+
+  /// No description provided for @feedFollowingReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset last visit'**
+  String get feedFollowingReset;
+
+  /// The position of a single video in the catch-up menu. The ordinal is already formatted for the locale.
+  ///
+  /// In en, this message translates to:
+  /// **'Video {number}'**
+  String feedFollowingCatchUpVideo(String number);
+
   /// No description provided for @feedModeFollowing.
   ///
   /// In en, this message translates to:
@@ -9511,6 +9715,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Author avatar'**
   String get videoAuthorAvatarSemanticLabel;
+
+  /// Semantic label for a profile picture when the person's name is not known. Screen reader only.
+  ///
+  /// In en, this message translates to:
+  /// **'User avatar'**
+  String get userAvatarLabel;
+
+  /// Semantic label for the profile picture of the person called {name}. Screen reader only.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} avatar'**
+  String userAvatarNamedLabel(String name);
+
+  /// Heading when a feed had videos but none can be shown. The reasons appear below.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos left to show'**
+  String get feedFilteredTitle;
+
+  /// Explains that the camera verification filter hid videos because we could not confirm how they were recorded.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re only showing camera-verified videos. We couldn’t verify that these came from a camera.'**
+  String get feedHiddenCamera;
+
+  /// Explains why the Divine hosting filter hid videos served by other hosts.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re only showing videos hosted by Divine. These are hosted elsewhere.'**
+  String get feedHiddenHost;
+
+  /// Explains why the square videos only setting hid videos in other formats.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re only showing square videos. These are a different shape.'**
+  String get feedHiddenShape;
+
+  /// Explains that content or safety filters hid videos. This may be one of several reasons.
+  ///
+  /// In en, this message translates to:
+  /// **'Content and safety filters hid videos here.'**
+  String get feedHiddenLabels;
+
+  /// Explains that blocking or muting hid videos. This may be one of several reasons.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks or mutes hid videos here.'**
+  String get feedHiddenBlocked;
+
+  /// Explains that some videos are unavailable or unplayable and suggests trying a different feed.
+  ///
+  /// In en, this message translates to:
+  /// **'These videos are no longer available or can’t be played on this device. Try another feed.'**
+  String get feedHiddenUnavailable;
+
+  /// Button that opens the settings for the filter that hid videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Review settings'**
+  String get feedReviewSettings;
 
   /// No description provided for @feedForYouEmpty.
   ///
@@ -16478,6 +16742,12 @@ abstract class AppLocalizations {
   /// **'{actorName} reposted your video'**
   String notificationRepostedYourVideo(String actorName);
 
+  /// No description provided for @notificationReturnedWithVine.
+  ///
+  /// In en, this message translates to:
+  /// **'{actorName} is back with a new vine'**
+  String notificationReturnedWithVine(String actorName);
+
   /// Shown when a creator the user subscribed to (belled) publishes a new video. Unlike the other notification verbs this is not a reaction to the user's own content.
   ///
   /// In en, this message translates to:
@@ -16583,6 +16853,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{{count} Comment} other{{count} Comments}}'**
   String commentsHeaderCount(int count);
+
+  /// Pill above an open comments list. {count} is how many comments arrived since the list was opened; agree with the word for comment. Tapping it shows them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} new} other{{count} new}}'**
+  String commentsNewCount(int count);
 
   /// Short status shown on the placeholder tile while a recorded video reply is uploading and publishing.
   ///
@@ -25269,12 +25545,6 @@ abstract class AppLocalizations {
   /// **'Trim end'**
   String get videoEditorTimelineTrimEndSemanticLabel;
 
-  /// No description provided for @videoEditorTimelineTrimClipSemanticLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Trim clip'**
-  String get videoEditorTimelineTrimClipSemanticLabel;
-
   /// No description provided for @videoEditorTimelineTrimClipHint.
   ///
   /// In en, this message translates to:
@@ -28174,13 +28444,13 @@ abstract class AppLocalizations {
   /// **'The video can\'t be played right now, but you can still fix the captions.'**
   String get subtitleEditorPreviewUnavailable;
 
-  /// Screen-reader label for the subtitle editor's video preview while it is paused; tapping it starts playback.
+  /// Screen-reader label for a paused video that starts playing when tapped: the subtitle editor's preview, a video in a comment or message, and the preview shown before a video is crossposted.
   ///
   /// In en, this message translates to:
   /// **'Play the video'**
   String get subtitleEditorPlayPreview;
 
-  /// Screen-reader label for the subtitle editor's video preview while it is playing; tapping it pauses playback.
+  /// Screen-reader label for a playing video that pauses when tapped: the subtitle editor's preview, a video in a comment or message, and the preview shown before a video is crossposted.
   ///
   /// In en, this message translates to:
   /// **'Pause the video'**
@@ -32295,6 +32565,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your account deletion is processing, but we couldn’t finish signing you out. Try again.'**
   String get accountDeletionProcessingSignOutFailed;
+
+  /// Shown when the server finished deleting the account but the app could not sign it out on this device, so the deleted account is still signed in. Offered with Retry, which signs out and removes the local data, and Contact Support.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Divine account was deleted, but you\'re still signed in on this device. Try again.'**
+  String get accountDeletionCompletedStillSignedIn;
 
   /// Success after a verified loop correction. Snackbar also offers normal history Undo.
   ///

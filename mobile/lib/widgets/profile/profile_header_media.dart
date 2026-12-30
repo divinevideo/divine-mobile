@@ -332,20 +332,23 @@ class _ProfileAvatarWithColor extends StatelessWidget {
       );
       final hasAvatar = imageUrl != null && imageUrl!.isNotEmpty;
       final plainAvatar = hasAvatar
-          ? GestureDetector(
-              onTap: () => _showAvatarLightbox(
-                context,
-                imageUrl: imageUrl,
-                userIdHex: userIdHex,
-              ),
-              child: Hero(
-                tag: _avatarHeroTag(userIdHex),
-                flightShuttleBuilder: (_, _, _, _, _) =>
-                    _AvatarHeroFlightShuttle(
-                      imageUrl: imageUrl,
-                      userIdHex: userIdHex,
-                    ),
-                child: avatarWidget,
+          ? Semantics(
+              button: true,
+              child: GestureDetector(
+                onTap: () => _showAvatarLightbox(
+                  context,
+                  imageUrl: imageUrl,
+                  userIdHex: userIdHex,
+                ),
+                child: Hero(
+                  tag: _avatarHeroTag(userIdHex),
+                  flightShuttleBuilder: (_, _, _, _, _) =>
+                      _AvatarHeroFlightShuttle(
+                        imageUrl: imageUrl,
+                        userIdHex: userIdHex,
+                      ),
+                  child: avatarWidget,
+                ),
               ),
             )
           : avatarWidget;

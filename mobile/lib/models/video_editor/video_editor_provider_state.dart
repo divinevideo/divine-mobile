@@ -75,7 +75,7 @@ class VideoEditorProviderState {
     this.ideasTranscript,
     this.captionMentions = const [],
     this.selectedSound,
-    this.seedSelectedSoundAsAudioTrack = false,
+    this.muteClipsForSelectedSound = false,
     this.contentWarnings = const {},
     this.proofManifestJson,
     this.thumbnailTimestamp,
@@ -351,13 +351,12 @@ class VideoEditorProviderState {
       ? tags
       : stickerCredits.hashtagsWith(tags);
 
-  /// Whether [selectedSound] was recorded against in the recorder and should
-  /// be seeded into the editor timeline as a concrete audio track.
+  /// Whether the recorder mutes the clips when it opens the editor, because
+  /// this camera session records them against [selectedSound].
   ///
-  /// Generic editor/draft sound state is not enough to infer this. Lip-sync
-  /// uses this handoff flag so restoring a draft or selecting audio elsewhere
-  /// cannot accidentally create a duplicate editor track.
-  final bool seedSelectedSoundAsAudioTrack;
+  /// [selectedSound] alone does not say so: a restored draft can have one too,
+  /// and its clips keep the volumes they were saved with.
+  final bool muteClipsForSelectedSound;
 
   /// NIP-32 content warning labels the creator picked for self-labeling.
   ///
@@ -666,7 +665,7 @@ class VideoEditorProviderState {
     bool clearInspiredByNpub = false,
     AudioEvent? selectedSound,
     bool clearSelectedSound = false,
-    bool? seedSelectedSoundAsAudioTrack,
+    bool? muteClipsForSelectedSound,
     Set<ContentLabel>? contentWarnings,
     ClipFlashCheck? publishedFlashCheck,
     Duration? thumbnailTimestamp,
@@ -773,9 +772,9 @@ class VideoEditorProviderState {
       selectedSound: clearSelectedSound
           ? null
           : (selectedSound ?? this.selectedSound),
-      seedSelectedSoundAsAudioTrack:
+      muteClipsForSelectedSound:
           !clearSelectedSound &&
-          (seedSelectedSoundAsAudioTrack ?? this.seedSelectedSoundAsAudioTrack),
+          (muteClipsForSelectedSound ?? this.muteClipsForSelectedSound),
       contentWarnings: contentWarnings ?? this.contentWarnings,
       proofManifestJson: clearProofManifestJson || clearFinalRenderedClip
           ? null

@@ -2489,9 +2489,19 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "作者头像",
+  "userAvatarLabel": "用户头像",
+  "userAvatarNamedLabel": "{name} 的头像",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
+  "feedFilteredTitle": "没有可显示的视频了",
+  "feedHiddenCamera": "你设置了只显示经核实由相机拍摄的视频。我们无法确认这些视频是否由相机拍摄。",
+  "feedHiddenHost": "你设置了只显示由 Divine 托管的视频。这些视频由其他平台托管。",
+  "feedHiddenShape": "你设置了只显示正方形视频。这些视频的宽度和高度不同。",
+  "feedHiddenLabels": "内容和安全过滤器隐藏了这里的视频。",
+  "feedHiddenBlocked": "屏蔽或静音设置隐藏了这里的视频。",
+  "feedHiddenUnavailable": "这些视频已无法访问，或无法在此设备上播放。试试其他信息流。",
+  "feedReviewSettings": "查看设置",
   "feedForYouEmpty": "你的“为你推荐”还是空的。\n去逛逛视频、关注些创作者，它就会越来越懂你。",
   "feedFollowingNothingNew": "你关注的人暂时没有新视频。\n去找找更多喜欢的创作者，关注他们吧。",
   "feedFollowingAllSeen": "你已经看完啦。\n你关注的人的视频你都看过了。",
@@ -4720,6 +4730,7 @@
     "description": "Snackbar shown when deleting one of the user's own comments fails."
   },
   "commentsHeaderCount": "{count, plural, =1{{count} 条评论} other{{count} 条评论}}",
+  "commentsNewCount": "{count} 条新评论",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
     "placeholders": {
@@ -6494,7 +6505,6 @@
   "videoEditorSplitPlayheadOutsideClip": "播放头必须在选中的片段内才能分割。",
   "videoEditorTimelineTrimStartSemanticLabel": "修剪开头",
   "videoEditorTimelineTrimEndSemanticLabel": "修剪结尾",
-  "videoEditorTimelineTrimClipSemanticLabel": "修剪片段",
   "videoEditorTimelineTrimClipHint": "拖动手柄调整片段时长",
   "videoEditorTimelineDraggingClipSemanticLabel": "正在拖动片段 {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {
@@ -8371,6 +8381,7 @@
   "listRecoveryReadOnly": "视频列表中保存的部分更改需要恢复。你可以查看视频列表，但编辑已暂停。",
   "listAddToLists": "加入列表",
   "accountDeletionProcessingSignOutFailed": "你的账号删除请求正在处理中，但我们未能完成退出登录。请重试。",
+  "accountDeletionCompletedStillSignedIn": "你的 Divine 账号已删除，但你在此设备上仍处于登录状态。请重试。",
   "videoEditorLoopRepairSmoothed": "循环已优化",
   "videoEditorLoopRepairProgress": "正在对齐循环…",
   "videoEditorLoopRepairTrimmed": "循环已优化。已移除 {seconds} 秒。",

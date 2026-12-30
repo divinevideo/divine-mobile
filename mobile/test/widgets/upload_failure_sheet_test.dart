@@ -303,6 +303,41 @@ void main() {
         );
       });
 
+      testWidgets('announces a thumbnail that opens the post as a button', (
+        tester,
+      ) async {
+        when(() => mockClip.thumbnailPath).thenReturn('missing-thumbnail.jpg');
+        await openFailureSheet(
+          tester,
+          kind: PublishErrorKind.generic,
+          goRouter: buildGoRouter(),
+        );
+
+        expect(
+          find.semantics.byLabel(l10n.videoMetadataOpenPreviewSemanticLabel),
+          isSemantics(isButton: true, hasTapAction: true),
+        );
+      });
+
+      testWidgets('offers no preview when the clip has no thumbnail', (
+        tester,
+      ) async {
+        await openFailureSheet(
+          tester,
+          kind: PublishErrorKind.generic,
+          goRouter: buildGoRouter(),
+        );
+
+        expect(
+          find.semantics.byLabel(l10n.videoMetadataOpenPreviewSemanticLabel),
+          findsNothing,
+        );
+        expect(
+          tester.getSemantics(find.byType(DivineSticker)),
+          isSemantics(isButton: false, hasTapAction: false),
+        );
+      });
+
       testWidgets('fallback image when clip has no thumbnail', (tester) async {
         when(() => mockClip.thumbnailPath).thenReturn(null);
 

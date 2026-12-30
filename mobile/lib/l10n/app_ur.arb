@@ -2489,9 +2489,19 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "تخلیق کار کا اواتار",
+  "userAvatarLabel": "پروفائل اواتار",
+  "userAvatarNamedLabel": "{name} کا اواتار",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
+  "feedFilteredTitle": "دکھانے کے لیے کوئی ویڈیو باقی نہیں رہی",
+  "feedHiddenCamera": "آپ کو صرف وہ ویڈیوز دکھائی جاتی ہیں جن کی کیمرے سے ریکارڈنگ کی ہم تصدیق کر چکے ہیں۔ ان ویڈیوز کے لیے ہم اس کی تصدیق نہیں کر سکے۔",
+  "feedHiddenHost": "آپ کو صرف Divine پر ہوسٹ کی گئی ویڈیوز دکھائی جاتی ہیں۔ یہ ویڈیوز کہیں اور ہوسٹ کی گئی ہیں۔",
+  "feedHiddenShape": "آپ کو صرف مربع ویڈیوز دکھائی جاتی ہیں۔ ان ویڈیوز کی شکل مختلف ہے۔",
+  "feedHiddenLabels": "مواد اور حفاظت کے فلٹرز نے یہاں ویڈیوز چھپا دی ہیں۔",
+  "feedHiddenBlocked": "بلاک یا میوٹ کی ترتیبات کی وجہ سے یہاں ویڈیوز چھپی ہوئی ہیں۔",
+  "feedHiddenUnavailable": "یہ ویڈیوز اب دستیاب نہیں ہیں یا اس ڈیوائس پر نہیں چل سکتیں۔ کوئی اور فیڈ آزمائیں۔",
+  "feedReviewSettings": "ترتیبات دیکھیں",
   "feedForYouEmpty": "آپ کا 'آپ کے لیے' فیڈ خالی ہے۔\nاسے سنوارنے کے لیے ویڈیوز دریافت کریں اور کریئیٹرز کو فالو کریں۔",
   "feedFollowingNothingNew": "آپ کے فالو کردہ لوگوں کی طرف سے کچھ نیا نہیں۔\nمزید پسندیدہ کریئیٹرز تلاش کریں اور انہیں فالو کریں۔",
   "feedFollowingAllSeen": "سب کچھ دیکھا جا چکا ہے۔\nآپ کے فالو کردہ لوگوں کی تمام ویڈیوز دیکھی جا چکی ہیں۔",
@@ -4720,6 +4730,7 @@
     "description": "Snackbar shown when deleting one of the user's own comments fails."
   },
   "commentsHeaderCount": "{count, plural, =1{{count} تبصرہ} other{{count} تبصرے}}",
+  "commentsNewCount": "{count, plural, =1{{count} نیا} other{{count} نئے}}",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
     "placeholders": {
@@ -6494,7 +6505,6 @@
   "videoEditorSplitPlayheadOutsideClip": "تقسیم کے لیے پلے ہیڈ منتخب کلپ کے اندر ہونا چاہیے۔",
   "videoEditorTimelineTrimStartSemanticLabel": "آغاز ترم کریں",
   "videoEditorTimelineTrimEndSemanticLabel": "اختتام ترم کریں",
-  "videoEditorTimelineTrimClipSemanticLabel": "کلپ ترم کریں",
   "videoEditorTimelineTrimClipHint": "کلپ کا دورانیہ ایڈجسٹ کرنے کے لیے ہینڈلز کھینچیں",
   "videoEditorTimelineDraggingClipSemanticLabel": "کلپ {index} کھینچی جا رہی ہے",
   "@videoEditorTimelineDraggingClipSemanticLabel": {
@@ -8371,6 +8381,7 @@
   "listRecoveryReadOnly": "ویڈیو فہرستوں میں محفوظ کی گئی کچھ تبدیلیوں کو بحال کرنے کی ضرورت ہے۔ آپ ویڈیو فہرستیں دیکھ سکتے ہیں، لیکن ترمیم عارضی طور پر روک دی گئی ہے۔",
   "listAddToLists": "فہرستوں میں شامل کریں",
   "accountDeletionProcessingSignOutFailed": "آپ کا اکاؤنٹ حذف کرنے کی کارروائی جاری ہے، لیکن ہم آپ کو سائن آؤٹ نہیں کر سکے۔ دوبارہ کوشش کریں۔",
+  "accountDeletionCompletedStillSignedIn": "آپ کا Divine اکاؤنٹ حذف کر دیا گیا ہے، لیکن آپ اس ڈیوائس پر اب بھی سائن ان ہیں۔ دوبارہ کوشش کریں۔",
   "videoEditorLoopRepairSmoothed": "لوپ ہموار ہو گیا",
   "videoEditorLoopRepairProgress": "آپ کا لوپ سیدھا کیا جا رہا ہے…",
   "videoEditorLoopRepairTrimmed": "لوپ ہموار ہو گیا۔ {seconds} سیکنڈ ہٹا دیے گئے۔",

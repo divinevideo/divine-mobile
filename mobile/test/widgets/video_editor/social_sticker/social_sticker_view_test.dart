@@ -8,10 +8,13 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/utils/sound_credit_paint.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_pill_palette.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+
+import '../../../helpers/test_pubkeys.dart';
 
 const _mention = SocialStickerData(
   kind: SocialStickerKind.mention,
@@ -81,6 +84,33 @@ void main() {
         );
         expect(comment.text.style?.fontWeight, equals(FontWeight.w400));
       });
+
+      testWidgets('whoever wrote the comment replied to, without a picture, '
+          'as on their profile', (tester) async {
+        final author = testPubkeyFromSeed(1);
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Center(
+              child: SocialStickerView(
+                data: SocialStickerData(
+                  kind: SocialStickerKind.reply,
+                  pubkey: author,
+                  name: 'divine',
+                  replyText: 'comment',
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          tester
+              .widget<UserAvatarPlaceholder>(find.byType(UserAvatarPlaceholder))
+              .tone,
+          equals(userAvatarToneForSeed(author)),
+        );
+      });
     });
 
     group('crew', () {
@@ -136,6 +166,33 @@ void main() {
           expect(
             tester.getTopLeft(others).dy,
             greaterThan(tester.getBottomLeft(names).dy - 1),
+          );
+        });
+
+        testWidgets('whoever has no picture as the figure on their profile', (
+          tester,
+        ) async {
+          final people = [
+            for (var i = 1; i <= 2; i++)
+              SocialStickerPerson(
+                pubkey: testPubkeyFromSeed(i),
+                name: 'Person $i',
+              ),
+          ];
+          await pumpCrew(
+            tester,
+            SocialStickerData(kind: SocialStickerKind.crew, people: people),
+          );
+
+          expect(
+            tester
+                .widgetList<UserAvatarPlaceholder>(
+                  find.byType(UserAvatarPlaceholder),
+                )
+                .map((figure) => figure.tone),
+            unorderedEquals(
+              people.map((person) => userAvatarToneForSeed(person.pubkey)),
+            ),
           );
         });
 

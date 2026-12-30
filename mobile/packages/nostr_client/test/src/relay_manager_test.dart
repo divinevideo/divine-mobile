@@ -13,6 +13,10 @@ import 'package:test/test.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockRelayPool extends Mock implements RelayPool {
+  _MockRelayPool() {
+    when(() => transferQueuedPublishesTo(any())).thenReturn(null);
+  }
+
   Stream<String> statusChanges = const Stream.empty();
   final suspendedUrls = <String>{};
 
@@ -129,11 +133,6 @@ void main() {
     when(() => mockStorage.saveRemovedRelays(any())).thenAnswer((_) async {});
 
     manager = RelayManager(config: config, relayPool: mockRelayPool);
-  });
-
-  tearDown(() {
-    reset(mockRelayPool);
-    reset(mockStorage);
   });
 
   group('relay status synchronization', () {

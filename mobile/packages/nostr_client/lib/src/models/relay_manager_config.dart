@@ -67,6 +67,7 @@ class RelayManagerConfig {
     this.storage,
     this.webSocketChannelFactory,
     this.allowedRelayHost,
+    this.canRedial,
   });
 
   /// The environment default relay URL.
@@ -87,12 +88,20 @@ class RelayManagerConfig {
   /// If null, uses the default WebSocket implementation
   final WebSocketChannelFactory? webSocketChannelFactory;
 
+  /// Asked before a relay that stayed down is redialled on its own, so that an
+  /// app in the background or a device without a network does not dial.
+  ///
+  /// Null means always. It does not hold back a connection somebody asked for,
+  /// and it must not throw.
+  final Future<bool> Function()? canRedial;
+
   /// Creates a copy with updated fields
   RelayManagerConfig copyWith({
     String? defaultRelayUrl,
     RelayStorage? storage,
     WebSocketChannelFactory? webSocketChannelFactory,
     String? allowedRelayHost,
+    Future<bool> Function()? canRedial,
   }) {
     return RelayManagerConfig(
       defaultRelayUrl: defaultRelayUrl ?? this.defaultRelayUrl,
@@ -100,6 +109,7 @@ class RelayManagerConfig {
       webSocketChannelFactory:
           webSocketChannelFactory ?? this.webSocketChannelFactory,
       allowedRelayHost: allowedRelayHost ?? this.allowedRelayHost,
+      canRedial: canRedial ?? this.canRedial,
     );
   }
 }

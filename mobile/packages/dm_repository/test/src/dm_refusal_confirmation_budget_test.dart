@@ -22,6 +22,7 @@ import 'support/live_dm_reads.dart';
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     stubQuietLiveDeletions(this);
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
   }
 }
 
@@ -617,8 +618,7 @@ void main() {
           'sig': '',
         });
         // This account already stored the event, so ingesting the replay is a
-        // quiet duplicate skip instead of a persist that fails on unstubbed
-        // DAO calls and is swallowed.
+        // quiet duplicate skip.
         when(
           () => directMessagesDao.hasGiftWrap(
             outgoing.id,

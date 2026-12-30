@@ -103,6 +103,22 @@ void main() {
       expect(find.text(l10n.inboxRequestsMarkAllRead), findsNothing);
     });
 
+    testWidgets('announces both tiles as buttons', (tester) async {
+      await tester.pumpWidget(buildSubject(onResult: (_) {}));
+
+      await showSheet(tester);
+
+      for (final label in [
+        l10n.inboxRequestsMarkAllRead,
+        l10n.inboxRequestsRemoveAll,
+      ]) {
+        expect(
+          tester.getSemantics(find.text(label)),
+          isSemantics(label: label, isButton: true, hasTapAction: true),
+        );
+      }
+    });
+
     testWidgets('returns markAllRead when first tile tapped', (tester) async {
       RequestBulkAction? capturedResult;
       await tester.pumpWidget(

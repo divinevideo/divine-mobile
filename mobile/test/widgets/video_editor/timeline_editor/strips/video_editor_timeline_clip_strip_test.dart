@@ -60,6 +60,7 @@ void main() {
       String? trimmingClipId,
       ClipTrimCallback? onTrimChanged,
       ValueChanged<bool>? onTrimDragChanged,
+      ValueChanged<int>? onClipTapped,
       ValueNotifier<Duration>? playheadPosition,
       bool scrollable = true,
       List<NavigatorObserver> navigatorObservers = const <NavigatorObserver>[],
@@ -82,6 +83,7 @@ void main() {
         trimmingClipId: trimmingClipId,
         onTrimChanged: onTrimChanged,
         onTrimDragChanged: onTrimDragChanged,
+        onClipTapped: onClipTapped,
         playheadPosition: playheadPosition,
         thumbnailManager: thumbnailManager,
         waveformManager: waveformManager,
@@ -800,6 +802,71 @@ void main() {
           find.bySemanticsLabel(RegExp('Clip 1 of 2')),
         );
         expect(semantics.hint, contains('Long press to reorder'));
+      });
+
+      for (final trimmingClipId in [null, 'a']) {
+        final tile = trimmingClipId == null ? 'clip' : 'clip being trimmed';
+
+        testWidgets('announces a $tile as a button only while it can be '
+            'tapped', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final clips = [
+            _createTestClip(id: 'a', seconds: 3),
+            _createTestClip(id: 'b'),
+          ];
+          final clip = find.bySemanticsLabel(
+            l10n.videoEditorTimelineClipSemanticLabel(1, 2, '3.0'),
+          );
+
+          await tester.pumpWidget(
+            buildWidget(
+              clips: clips,
+              trimmingClipId: trimmingClipId,
+              onClipTapped: (_) {},
+            ),
+          );
+          expect(
+            tester.getSemantics(clip),
+            isSemantics(isButton: true, hasTapAction: true),
+          );
+
+          await tester.pumpWidget(
+            buildWidget(clips: clips, trimmingClipId: trimmingClipId),
+          );
+          expect(
+            tester.getSemantics(clip),
+            isSemantics(isButton: false, hasTapAction: false),
+          );
+        });
+      }
+
+      testWidgets('announces the clip being trimmed as selected and keeps the '
+          'hint about its handles', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        await tester.pumpWidget(
+          buildWidget(
+            clips: [
+              _createTestClip(id: 'a', seconds: 3),
+              _createTestClip(id: 'b'),
+              _createTestClip(id: 'c', seconds: 4),
+            ],
+            trimmingClipId: 'b',
+            onClipTapped: (_) {},
+          ),
+        );
+
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(
+              l10n.videoEditorTimelineClipSemanticLabel(2, 3, '2.0'),
+            ),
+          ),
+          isSemantics(
+            isSelected: true,
+            hint: l10n.videoEditorTimelineTrimClipHint,
+          ),
+        );
       });
 
       // A screen reader's long press replays start and end at once, and the

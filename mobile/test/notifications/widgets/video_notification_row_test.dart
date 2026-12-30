@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/notification_constants.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/notifications/widgets/notification_avatar_stack.dart';
 import 'package:openvine/notifications/widgets/notification_comment_quote.dart';
@@ -67,6 +68,7 @@ VideoNotification _video({
 Future<void> _pump(
   WidgetTester tester, {
   required VideoNotification notification,
+  VerifiedReturn? verifiedReturn,
   VoidCallback? onTap,
   VoidCallback? onProfileTap,
   VoidCallback? onThumbnailTap,
@@ -91,6 +93,7 @@ Future<void> _pump(
           width: 320,
           child: VideoNotificationRow(
             notification: notification,
+            verifiedReturn: verifiedReturn,
             onTap: onTap ?? () {},
             onProfileTap: onProfileTap ?? () {},
             onThumbnailTap: onThumbnailTap ?? () {},
@@ -115,6 +118,45 @@ Future<void> _pump(
 
 void main() {
   group(VideoNotificationRow, () {
+    testWidgets('keeps exactly one bell row and requires verified history', (
+      tester,
+    ) async {
+      final row = _video(type: NotificationKind.newPost);
+      VerifiedReturn evidence(int days, {bool optedIn = true}) =>
+          VerifiedReturn(
+            creator: _alice.pubkey,
+            videoId: row.videoEventId,
+            bellEnabled: optedIn,
+            currentPost: row.timestamp,
+            previousPost: row.timestamp.subtract(Duration(days: days)),
+          );
+      for (final proof in [
+        null,
+        evidence(29),
+        evidence(31, optedIn: false),
+        evidence(30),
+      ]) {
+        await _pump(tester, notification: row, verifiedReturn: proof);
+        expect(find.byType(VideoNotificationRow), findsOneWidget);
+        final returned =
+            socialPreview && (proof?.matches(row, DateTime.now()) ?? false);
+        expect(
+          find.textContaining(
+            returned ? 'is back with a new vine' : 'posted a new vine',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(evidence(29).matches(row, DateTime.now()), isFalse);
+      expect(evidence(30).matches(row, DateTime.now()), isTrue);
+      expect(
+        evidence(31, optedIn: false).matches(row, DateTime.now()),
+        isFalse,
+      );
+      expect(evidence(31).matches(_video(), DateTime.now()), isFalse);
+    });
+
     group('renders', () {
       testWidgets('leading $NotificationTypeIcon for every kind', (
         tester,

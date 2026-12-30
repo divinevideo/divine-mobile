@@ -22,11 +22,14 @@ import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
+import 'package:openvine/features/creation_prompt/creation_prompt_card.dart';
+import 'package:openvine/features/creation_prompt/creation_prompt_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart'
     show ViewTrafficSource;
+import 'package:openvine/observability/performance_operation.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -35,6 +38,7 @@ import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/playback_telemetry_provider.dart';
+import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/router/app_router.dart';
 import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_coordinator.dart';
@@ -42,6 +46,7 @@ import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_error_listener.dart';
 import 'package:openvine/screens/feed/feed_immersive_cubit.dart';
 import 'package:openvine/screens/feed/pooled_age_restricted_retry.dart';
+import 'package:openvine/services/bandwidth_tracker_service.dart';
 import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/services/haptic_service.dart';
 import 'package:openvine/services/openvine_media_cache.dart';
@@ -724,13 +729,22 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     final serverBunnyEnabled = ref.watch(
       isFeatureEnabledProvider(FeatureFlag.bunnyPlayback),
     );
-    final nativeBunny =
+    final nativeMobile =
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
-    final bunnySelector = serverBunnyEnabled && nativeBunny && !preferB2Original
+    final bunnySelector =
+        serverBunnyEnabled && nativeMobile && !preferB2Original
         ? ref.watch(bunnyPlaybackSelectorProvider).select
         : null;
+    // Keep the transport experiments on their existing rendition ladder.
+    final adaptive =
+        nativeMobile &&
+        !preferB2Original &&
+        !preferBunny &&
+        bunnySelector == null;
+    final largeDisplay = MediaQuery.sizeOf(context).shortestSide >= 600;
+    final monitor = ref.read(performanceMonitoringServiceProvider);
     final playbackEligible = ref.watch(playbackEligibleProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     // A grid tile's picture flying over the page uncovers the video when it
@@ -847,10 +861,38 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           // .claude/rules/state_management.md → "Bridging Riverpod-provided
           // dependencies into BlocProvider" → exception #1.
           cache: ref.read(mediaCacheProvider),
-          urlResolver: (video) => video.getOptimalVideoUrlForPlatform(),
+          urlResolver: (video) => adaptive
+              ? video.feedVideoUrl(largeDisplay: largeDisplay)
+              : video.getOptimalVideoUrlForPlatform(),
+          prefetchUrlResolver: adaptive
+              ? (video) => video.feedVideoUrl(
+                  prefetch: true,
+                  largeDisplay: largeDisplay,
+                )
+              : null,
+          onPrefetchDownload: adaptive
+              ? (bytes, elapsed) {
+                  // Small responses are dominated by connection setup.
+                  if (bytes >= 64 * 1024) {
+                    bandwidthTracker.recordSample(
+                      videoSizeBytes: bytes,
+                      loadTimeMs: elapsed.inMilliseconds,
+                    );
+                  }
+                }
+              : null,
+          onPrefetchSummary: (summary) {
+            PerformanceOperation(monitor, 'feed_disk_prefetch').finish(
+              metrics: {
+                'total_bytes': summary.totalBytes,
+                'swiped_before_frame_bytes': summary.skippedBytes,
+                'unclaimed_bytes': summary.unclaimedBytes,
+              },
+            );
+          },
           preferB2Original: preferB2Original,
           bunnyPlaybackSelector: bunnySelector,
-          bunnyPlaybackPaths: preferBunny && nativeBunny
+          bunnyPlaybackPaths: preferBunny && nativeMobile
               ? _bunnyPlaybackPaths
               : const {},
           initialIndex: widget.currentIndex,
@@ -2176,6 +2218,19 @@ class __OverlayState extends ConsumerState<_Overlay> {
                                     ),
                               ),
                             ),
+                            if (creationPromptEnabled &&
+                                widget.isActive &&
+                                widget.isFeedActive &&
+                                safetySurface == null &&
+                                stageStyle == null)
+                              Positioned.fill(
+                                child: FeedImmersiveChrome(
+                                  child: CreationPromptCard(
+                                    key: ValueKey(video.id),
+                                    video: video,
+                                  ),
+                                ),
+                              ),
                             Positioned.fill(
                               child: DoubleTapHeartOverlay(
                                 trigger: _heartTrigger,

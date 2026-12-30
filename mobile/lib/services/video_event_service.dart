@@ -1222,9 +1222,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     // No relay reachable. `isOnline` reports relay reachability (#8331), so
     // both reads describe the same pool and recover the same way: through the
     // relay-ready retry, never the online poll. After a long outage every
-    // socket has spent its self-heal budget and stays down until something
-    // dials it (#8992); the relay-ready retry dials, and `isOnline` cannot
-    // flip back until that dial lands, so polling it would wait forever.
+    // socket has spent its self-heal budget and may not be redialled for
+    // minutes (#11977); the relay-ready retry dials now, and `isOnline`
+    // cannot flip back until a dial lands, so polling it would only wait.
     if (!_connectionService.isOnline ||
         _nostrService.connectedRelayCount == 0) {
       finishSetup('relay_unavailable');
@@ -2976,11 +2976,11 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     });
 
     // Kick the pool on every ask, not only when the listener above is first
-    // armed. The listener only fires on a status change, and nothing else
-    // causes one for a pool whose sockets have stopped dialling (#8992): a
-    // sweep that ran out during an outage leaves them down, and the next
-    // subscribe — a pull-to-refresh once the relay is back — is the only
-    // thing that can start another. Concurrent calls share one sweep.
+    // armed. The listener only fires on a status change, and a pool that a
+    // long outage left down may not redial itself for minutes (#11977): the
+    // next subscribe — a pull-to-refresh once the relay is back — has to
+    // start a sweep of its own to be served now. Concurrent calls share one
+    // sweep.
     unawaited(_nostrService.retryDisconnectedRelays());
   }
 

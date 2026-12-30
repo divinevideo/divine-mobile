@@ -144,9 +144,89 @@ void main() {
       repository = VideosRepository(
         nostrClient: nostr,
         funnelcakeApiClient: api,
-        visibilityPolicy: testVisibilityPolicy(
-          hidesSource: (video) => !video.hasAcceptedProof,
+        visibilityPolicy: VideoVisibilityPolicy(
+          isSourceHidden: (video) => !video.hasAcceptedProof,
+          hiddenSourceReason: (_) => FeedHiddenReason.camera,
         ),
+      );
+    });
+
+    test('For You keeps the reason when Popular has no fallback', () async {
+      when(
+        () => api.getRecommendations(
+          pubkey: _pubkey,
+          seed: any(named: 'seed'),
+          seedVideoId: any(named: 'seedVideoId'),
+          limit: any(named: 'limit'),
+          sessionTopics: any(named: 'sessionTopics'),
+          preferredLanguages: any(named: 'preferredLanguages'),
+          viewerCountry: any(named: 'viewerCountry'),
+        ),
+      ).thenAnswer(
+        (_) async => RecommendationsResponse(
+          videos: [_restRow(_rejectedId)],
+          source: 'personalized',
+        ),
+      );
+      when(
+        () => api.getWatchingVideos(
+          limit: any(named: 'limit'),
+          before: any(named: 'before'),
+        ),
+      ).thenAnswer((_) async => []);
+      final result = await repository.getRecommendedVideos(userPubkey: _pubkey);
+      expect(result.videos, isEmpty);
+      expect(result.hiddenReasons, {FeedHiddenReason.camera});
+    });
+
+    test('a non-proof rule hides the relay page before hydration', () async {
+      final repo = VideosRepository(
+        nostrClient: nostr,
+        visibilityPolicy: VideoVisibilityPolicy(isShapeHidden: (_) => true),
+      );
+      final result = await repo.getHomeFeedVideos(authors: [_pubkey]);
+      expect(result.videos, isEmpty);
+      expect(result.hiddenReasons, {FeedHiddenReason.shape});
+    });
+
+    test('a deleted video is unavailable before viewer preferences apply', () {
+      final repo = VideosRepository(
+        nostrClient: nostr,
+        deletedFilter: (_) => true,
+        visibilityPolicy: VideoVisibilityPolicy(isShapeHidden: (_) => true),
+      );
+      final reasons = <FeedHiddenReason>{};
+      expect(
+        repo.applyContentPreferences([
+          _restRow(_acceptedId).toVideoEvent(),
+        ], onHidden: reasons.add),
+        isEmpty,
+      );
+      expect(reasons, {FeedHiddenReason.unavailable});
+    });
+
+    test('reports only observed causes for a previously loaded window', () {
+      final repo = VideosRepository(
+        nostrClient: nostr,
+        visibilityPolicy: VideoVisibilityPolicy(
+          isUnavailable: (id) => id == _acceptedId,
+          isSourceHidden: (_) => true,
+          hiddenSourceReason: (_) => FeedHiddenReason.hosting,
+        ),
+      );
+      final reasons = <FeedHiddenReason>{};
+      final videos = repo.applyContentPreferences([
+        _restRow(_acceptedId).toVideoEvent(),
+        _restRow(_rejectedId).toVideoEvent(),
+      ], onHidden: reasons.add);
+      expect(videos, isEmpty);
+      expect(reasons, {FeedHiddenReason.hosting, FeedHiddenReason.unavailable});
+      expect(
+        repo.hiddenReasonFor(
+          _restRow(_acceptedId).toVideoEvent(),
+          VideoVisibilityRule.expired,
+        ),
+        FeedHiddenReason.unavailable,
       );
     });
 
@@ -154,6 +234,52 @@ void main() {
       final result = await repository.getHomeFeedVideos(authors: [_pubkey]);
 
       expect(result.videos.map((video) => video.id), equals([_acceptedId]));
+    });
+
+    group('the Following relay fallback blames no filter', () {
+      test('when the relays ran out of time', () async {
+        var timedOut = false;
+        when(() => nostr.queryEventsDetailed(any())).thenAnswer(
+          (_) async => (
+            events: [_relayVideo(_rejectedId, createdAt: 1704067300)],
+            timedOut: timedOut,
+            noRelays: false,
+          ),
+        );
+        Future<HomeFeedResult> read() =>
+            repository.getHomeFeedVideos(authors: [_pubkey]);
+        expect((await read()).hiddenReasons, {FeedHiddenReason.camera});
+
+        timedOut = true;
+        final result = await read();
+
+        expect(result.videos, isEmpty);
+        expect(result.hiddenReasons, isEmpty);
+        expect(result.hasMore, isTrue);
+      });
+
+      test('when the backend could not be asked about a video', () async {
+        final repo = VideosRepository(
+          nostrClient: nostr,
+          funnelcakeApiClient: api,
+          visibilityPolicy: VideoVisibilityPolicy(
+            isSourceHidden: (video) => !video.hasAcceptedProof,
+            isShapeHidden: (video) => video.id == _rejectedId,
+          ),
+        );
+        Future<HomeFeedResult> read() =>
+            repo.getHomeFeedVideos(authors: [_pubkey]);
+        expect((await read()).videos.single.id, _acceptedId);
+
+        when(() => api.isDisposed).thenReturn(false);
+        when(
+          () => api.getBulkVideoStats(any()),
+        ).thenThrow(Exception('bulk stats unavailable'));
+        final result = await read();
+
+        expect(result.videos, isEmpty);
+        expect(result.hiddenReasons, isEmpty);
+      });
     });
 
     test('hides a rejected video read by event ID', () async {
@@ -754,6 +880,32 @@ void main() {
       expect((await playable)?.proofSummary, equals(_verified));
     });
 
+    test(
+      'keeps the reason for an empty Latest page local to that read',
+      () async {
+        var first = true;
+        when(
+          () => api.getRecentVideosPage(
+            limit: any(named: 'limit'),
+            before: any(named: 'before'),
+          ),
+        ).thenAnswer((_) async {
+          final rows = first ? [_restRow(_rejectedId)] : <VideoStats>[];
+          first = false;
+          return RecentVideosResponse(
+            videos: rows,
+            serverItemCount: rows.length,
+            hasMore: false,
+          );
+        });
+
+        final hidden = await repository.getNewVideos();
+        expect(hidden.videos, isEmpty);
+        expect(hidden.hiddenReasons, {FeedHiddenReason.camera});
+        expect((await repository.getNewVideos()).hiddenReasons, isEmpty);
+      },
+    );
+
     test('ends Following after pages the filter hid entirely', () async {
       var requests = 0;
       when(
@@ -777,6 +929,7 @@ void main() {
       );
 
       expect(requests, equals(maxSeenOnlyFeedPages));
+      expect(result.hiddenReasons, {FeedHiddenReason.camera});
       expect(result.videos, isEmpty);
       expect(result.hasMore, isFalse);
     });
@@ -984,6 +1137,7 @@ void main() {
         final result = await repository.getNewVideos(limit: 2);
 
         expect(requests, equals(maxSeenOnlyFeedPages));
+        expect(result.hiddenReasons, {FeedHiddenReason.camera});
         expect(result.videos, isEmpty);
         expect(result.hasMore, isTrue);
         expect(result.paginationCursor, isNotNull);
@@ -1053,6 +1207,7 @@ void main() {
         );
 
         expect(requests, equals(maxSeenOnlyFeedPages));
+        expect(page.hiddenReasons, {FeedHiddenReason.camera});
         expect(page.videos, isEmpty);
         expect(page.hasMore, isFalse);
       });
@@ -1129,6 +1284,7 @@ void main() {
       final result = await repository.getNewCreatorVideos(limit: 2);
 
       expect(requests, equals(maxSeenOnlyFeedPages));
+      expect(result.hiddenReasons, {FeedHiddenReason.camera});
       expect(result.videos, isEmpty);
       expect(result.hasMore, isFalse);
     });

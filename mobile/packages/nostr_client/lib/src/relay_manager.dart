@@ -10,6 +10,7 @@ import 'package:nostr_client/src/models/relay_add_source.dart';
 import 'package:nostr_client/src/models/relay_connection_status.dart';
 import 'package:nostr_client/src/models/relay_manager_config.dart';
 import 'package:nostr_client/src/models/relay_remove_source.dart';
+import 'package:nostr_client/src/relay_redialer.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:nostr_sdk/relay/client_connected.dart';
 
@@ -72,6 +73,7 @@ enum ForceReconnectOutcome {
 /// - Persistence of relay configuration
 /// - Reactive status streams for UI binding
 /// - Default relay handling
+/// - Redials, at growing intervals, for a relay that stays down
 ///
 /// This class wraps [RelayPool] from nostr_sdk and adds app-level
 /// functionality like persistence and reactive status updates.
@@ -148,6 +150,12 @@ class RelayManager {
   /// The connection attempt in flight for each relay, shared by every caller
   /// that asks for that relay while it runs (#8991).
   final Map<String, _RelayDial> _dials = {};
+
+  /// Redials relays that stay down while nothing else asks for them.
+  late final _redialer = RelayRedialer(
+    dial: _redialDroppedRelay,
+    canDial: _config.canRedial,
+  );
 
   /// Stream controller for status updates
   final _statusController =
@@ -449,6 +457,7 @@ class RelayManager {
 
     // Release anyone waiting on its dial, then tear the relay down.
     _releaseDial(normalizedUrl);
+    _redialer.forget(normalizedUrl);
     _relayPool.remove(normalizedUrl);
 
     // Remove from configured list and statuses
@@ -794,6 +803,27 @@ class RelayManager {
     }
   }
 
+  /// Dials [url] for [_redialer]; false when it is already being dialled.
+  bool _redialDroppedRelay(String url) {
+    if (_dials.containsKey(url) || _isSocketConnecting(url)) return false;
+    _log('Redialling a relay that stayed down', relayUrl: url);
+    final attempt = _dial(url, failureMessage: 'Reconnection failed');
+    _notifyStatusChange();
+    unawaited(
+      attempt.then(
+        (_) => _notifyStatusChange(),
+        onError: (Object error, StackTrace stackTrace) => _diagnose(
+          message: 'Relay redial threw',
+          relayUrl: url,
+          level: RelayDiagnosticLevel.error,
+          error: error,
+          stackTrace: stackTrace,
+        ),
+      ),
+    );
+    return true;
+  }
+
   /// Whether the pooled socket for [url] is mid-handshake, as it is while the
   /// SDK reconnects it on its own.
   bool _isSocketConnecting(String url) {
@@ -802,10 +832,12 @@ class RelayManager {
         relay.relayStatus.connected == ClientConnected.connecting;
   }
 
-  /// Suspends spare relay sockets after the app has been backgrounded.
+  /// Suspends spare relay sockets after the app has been backgrounded, and
+  /// stops redialling relays that are down.
   void suspendIdleRelayConnections() {
     if (_disposed) return;
     _suspensionGeneration++;
+    _redialer.pause();
     final defaultUrl = normalizeRelayUrl(_config.defaultRelayUrl);
     final writableRelay = _relayPool
         .activeRelays()
@@ -828,7 +860,9 @@ class RelayManager {
   /// Releases background suspension before the normal foreground reconnect.
   void resumeIdleRelayConnections() {
     _suspensionGeneration++;
-    if (_disposed || !_relayPool.resumeConnections()) return;
+    if (_disposed) return;
+    _redialer.resume();
+    if (!_relayPool.resumeConnections()) return;
     // A running background sweep excluded the suspended relays. Its result
     // cannot satisfy the next foreground redial.
     _forceCycleDeadline = null;
@@ -874,6 +908,7 @@ class RelayManager {
   Future<void> _runForceReconnect() async {
     _log('Force reconnecting all relays');
     final cycle = ++_forceCycleCount;
+    _configuredRelays.forEach(_redialer.restart);
     final attempts = [
       for (final url in List<String>.from(_configuredRelays))
         if (!_relayPool.isConnectionSuspended(url))
@@ -923,6 +958,7 @@ class RelayManager {
 
     _log('Reconnecting to relay', relayUrl: normalizedUrl);
 
+    _redialer.restart(normalizedUrl);
     // The caller asked for a new socket, so a dial in flight is replaced.
     final attempt = _dial(
       normalizedUrl,
@@ -943,6 +979,7 @@ class RelayManager {
   Future<void> dispose() async {
     _log('Disposing RelayManager');
     _disposed = true;
+    _redialer.pause();
     List<String>.from(_dials.keys).forEach(_releaseDial);
     await _relayStatusSubscription?.cancel();
     _relayStatusSubscription = null;
@@ -1102,6 +1139,15 @@ class RelayManager {
   }) {
     final current = _relayStatuses[url];
     if (current == null) return;
+
+    switch (state) {
+      case RelayState.connected || RelayState.authenticated:
+        _redialer.relayUp(url);
+      case RelayState.disconnected || RelayState.error:
+        _redialer.relayDown(url);
+      case RelayState.connecting:
+        break;
+    }
 
     final isError = state == RelayState.error;
     final newErrorCount = isError ? current.errorCount + 1 : 0;

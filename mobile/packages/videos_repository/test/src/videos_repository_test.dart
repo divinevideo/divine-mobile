@@ -36,7 +36,10 @@ class MockVideoLocalStorage extends Mock implements VideoLocalStorage {}
 class _MockRelayManager extends Mock implements RelayManager {}
 
 class _ScriptedReadsNostr extends Mock implements Nostr {
-  _ScriptedReadsNostr(this.results);
+  _ScriptedReadsNostr(this.results) {
+    when(beginClose).thenReturn(null);
+    when(close).thenReturn(null);
+  }
 
   final List<QueryResult> results;
   var _calls = 0;
@@ -311,7 +314,7 @@ void main() {
         expect(pager.hasMore, isFalse);
       });
 
-      for (final hideBy in ['block', 'delete']) {
+      for (final hideBy in ['block', 'block by the author', 'delete']) {
         test('factory rechecks $hideBy for buffered videos', () async {
           final client = MockFunnelcakeApiClient();
           when(() => client.isAvailable).thenReturn(true);
@@ -346,21 +349,28 @@ void main() {
             funnelcakeApiClient: client,
             visibilityPolicy: testVisibilityPolicy(
               blocks: blocked.contains,
+              canUnblock: (_) => hideBy == 'block',
             ),
             deletedFilter: (video) => deleted.contains(video.id),
           );
           final pager = repo.createBadgeVideoPager(videos.map((v) => v.pubkey));
 
           expect((await pager.loadMore(limit: 1)).single.id, videos.first.id);
-          if (hideBy == 'block') {
-            blocked.addAll([videos[1].pubkey, videos[2].pubkey]);
-          } else {
+          if (hideBy == 'delete') {
             deleted.addAll([videos[1].id, videos[2].id]);
+          } else {
+            blocked.addAll([videos[1].pubkey, videos[2].pubkey]);
           }
           expect((await pager.loadMore()).map((video) => video.id), [
             videos.last.id,
           ]);
           expect(pager.hasMore, isFalse);
+          expect(pager.hiddenReasons, {
+            if (hideBy == 'block')
+              FeedHiddenReason.blocked
+            else
+              FeedHiddenReason.unavailable,
+          });
           verify(
             () => client.getVideosByAuthors(
               authors: any(named: 'authors'),

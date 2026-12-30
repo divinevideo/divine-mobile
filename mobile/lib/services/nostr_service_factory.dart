@@ -28,6 +28,9 @@ class NostrServiceFactory {
   ///
   /// Takes [dbClient] for local event caching with optimistic updates.
   ///
+  /// Takes [canRedialRelays], asked before the client redials a relay that
+  /// stayed down. Without it such a relay is always redialled.
+  ///
   /// Note: User relays (NIP-65) should be added separately via
   /// [NostrClient.addRelays] and awaited BEFORE calling [initialize]
   /// to avoid race conditions.
@@ -36,6 +39,7 @@ class NostrServiceFactory {
     RelayStatisticsService? statisticsService,
     EnvironmentConfig? environmentConfig,
     AppDbClient? dbClient,
+    Future<bool> Function()? canRedialRelays,
   }) {
     final divineRelayUrl =
         environmentConfig?.relayUrl ?? AppConstants.defaultRelayUrl;
@@ -74,6 +78,7 @@ class NostrServiceFactory {
       defaultRelayUrl: divineRelayUrl,
       storage: SharedPreferencesRelayStorage(),
       allowedRelayHost: allowedRelayHost,
+      canRedial: canRedialRelays,
     );
 
     // Create the NostrClient

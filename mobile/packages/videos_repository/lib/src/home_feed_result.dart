@@ -5,6 +5,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
+import 'package:videos_repository/src/video_visibility_policy.dart';
 
 /// {@template home_feed_result}
 /// Result of a home feed fetch, including list attribution metadata.
@@ -22,6 +23,7 @@ class HomeFeedResult extends Equatable {
   /// {@macro home_feed_result}
   const HomeFeedResult({
     required this.videos,
+    this.hiddenReasons = const {},
     this.videoListSources = const {},
     this.listOnlyVideoIds = const {},
     this.consumedItemCount,
@@ -37,6 +39,9 @@ class HomeFeedResult extends Equatable {
 
   /// All videos (following + list), sorted by createdAt descending.
   final List<VideoEvent> videos;
+
+  /// Why candidates were excluded when this read returned no videos.
+  final Set<FeedHiddenReason> hiddenReasons;
 
   /// Maps videoId to the set of list IDs that reference it.
   ///
@@ -87,8 +92,14 @@ class HomeFeedResult extends Equatable {
   final Set<String> removedKeys;
 
   /// Replaces the visible videos while retaining upstream pagination metadata.
-  HomeFeedResult withVideos(List<VideoEvent> videos) => HomeFeedResult(
+  HomeFeedResult withVideos(
+    List<VideoEvent> videos, {
+    Set<FeedHiddenReason>? hiddenReasons,
+  }) => HomeFeedResult(
     videos: videos,
+    hiddenReasons: videos.isEmpty
+        ? hiddenReasons ?? this.hiddenReasons
+        : const {},
     videoListSources: videoListSources,
     listOnlyVideoIds: listOnlyVideoIds,
     consumedItemCount: consumedItemCount,
@@ -116,6 +127,7 @@ class HomeFeedResult extends Equatable {
     seenVideosHidden,
     returnedEarly,
     removedKeys,
+    hiddenReasons,
   ];
 }
 

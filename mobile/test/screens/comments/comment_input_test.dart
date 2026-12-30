@@ -924,6 +924,39 @@ void main() {
     });
 
     group('reply and edit', () {
+      testWidgets('announces the reply line as a button that cancels', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          input(replyToDisplayName: 'alice', onCancelReply: () {}),
+        );
+
+        final label = '${l10n.commentReplyToPrefix} alice';
+        expect(
+          tester.getSemantics(find.text(label)),
+          isSemantics(
+            label: '$label\n${l10n.commonCancel}',
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
+      });
+
+      testWidgets('announces the edit line as a button that cancels', (
+        tester,
+      ) async {
+        await tester.pumpWidget(input(isEditing: true, onCancelEdit: () {}));
+
+        expect(
+          tester.getSemantics(find.text(l10n.commentsInputEditingLabel)),
+          isSemantics(
+            label: '${l10n.commentsInputEditingLabel}\n${l10n.commonCancel}',
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
+      });
+
       testWidgets('says who the reply is to and cancels it on tap', (
         tester,
       ) async {

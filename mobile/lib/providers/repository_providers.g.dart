@@ -143,7 +143,7 @@ final class FollowRepositoryProvider
   }
 }
 
-String _$followRepositoryHash() => r'0ee51fc456e9db73c0e3b428bb9cd1f972a8640a';
+String _$followRepositoryHash() => r'baa0c5aad91b5392e02aebae59de28306aeb214d';
 
 /// Provider for [CuratedListRepository] instance.
 ///

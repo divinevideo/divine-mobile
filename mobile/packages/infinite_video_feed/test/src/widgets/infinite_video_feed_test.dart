@@ -19,6 +19,7 @@ import 'package:infinite_video_feed/src/models/feed_playback_telemetry.dart';
 import 'package:infinite_video_feed/src/models/video_error_type.dart';
 import 'package:infinite_video_feed/src/models/video_retry_result.dart';
 import 'package:infinite_video_feed/src/services/bunny_playback_selector.dart';
+import 'package:infinite_video_feed/src/services/disk_prefetcher.dart';
 import 'package:infinite_video_feed/src/services/stale_playback_detector.dart';
 import 'package:infinite_video_feed/src/widgets/infinite_video_feed.dart';
 import 'package:infinite_video_feed/src/widgets/video_item.dart';
@@ -77,7 +78,10 @@ class _MockMediaCacheManager extends Mock implements MediaCacheManager {}
 
 class _MockCancellable extends Mock implements CancellableCacheOperation {
   @override
-  Stream<int> get progressBytes => const Stream.empty();
+  Stream<int> progressBytes = const Stream.empty();
+
+  @override
+  bool get isJoined => false;
 }
 
 class _LoadingTicker extends StatefulWidget {
@@ -2129,6 +2133,82 @@ void main() {
         await harness.dispose();
       }
     });
+
+    testWidgets(
+      'disk prefetch uses the cheaper URL without changing playback',
+      (tester) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final harness = _NativePlayerHarness(tester);
+        await harness.install(firstFrameRenderedOnListen: false);
+        final key = GlobalKey<InfiniteVideoFeedState>();
+        final summaries = <PrefetchSummary>[];
+        final transfers = <int>[];
+        final progress = StreamController<int>.broadcast(sync: true);
+        addTearDown(progress.close);
+        final result = Completer<CancellableDownloadResult>();
+        final download = _MockCancellable()..progressBytes = progress.stream;
+        when(() => download.result).thenAnswer((_) => result.future);
+        when(() => download.isCancelled).thenReturn(false);
+        when(
+          () => cache.cacheFileCancellable('$raw/480p.mp4', key: 'next'),
+        ).thenReturn(download);
+        try {
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                key: key,
+                onPrefetchSummary: summaries.add,
+                onPrefetchDownload: (bytes, elapsed) => transfers.add(bytes),
+                videos: [
+                  _makeVideo('first', videoUrl: raw),
+                  _makeVideo('next', videoUrl: raw),
+                ],
+                cache: cache,
+                prefetchUrlResolver: (_) => '$raw/480p.mp4',
+                urlResolver: (_) => '$raw/720p.mp4',
+                keepNextAlive: false,
+                prefetchCount: 4,
+                preloadGracePeriod: Duration.zero,
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(harness.clipsHandedToPlayer.map((clip) => clip['uri']), [
+            '$raw/720p.mp4',
+          ]);
+          await harness.sendEvent(0, {
+            'status': 'ready',
+            'isFirstFrameRendered': true,
+          });
+          await tester.pump(Duration.zero);
+          verify(
+            () => cache.cacheFileCancellable('$raw/480p.mp4', key: 'next'),
+          ).called(1);
+          progress.add(90000);
+          final cached = File('/cache/480p.mp4');
+          when(() => cache.getCachedFileSync('next')).thenReturn(cached);
+          result.complete(CancellableDownloadResult(file: cached));
+          await tester.pump();
+          expect(transfers, [90000]);
+          key.currentState!.debugActivatePage(1);
+          await tester.pump();
+          await tester.pump();
+          expect(harness.clipsHandedToPlayer.last['uri'], cached.path);
+          key.currentState!.debugActivatePage(0);
+          await tester.pumpWidget(const SizedBox.shrink());
+          expect(summaries.single, (
+            totalBytes: 90000,
+            skippedBytes: 90000,
+            unclaimedBytes: 0,
+          ));
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await harness.dispose();
+        }
+      },
+    );
 
     testWidgets('B2 opt-in preserves canonical rendition prefetch', (
       tester,

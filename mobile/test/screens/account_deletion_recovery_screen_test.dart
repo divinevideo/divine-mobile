@@ -24,6 +24,11 @@ const _recoverable = AccountDeletionAttempt(
   usernameExpiresAt: 1787450400,
 );
 
+const _completed = AccountDeletionAttempt(
+  id: 'attempt-id',
+  status: AccountDeletionAttemptStatus.completed,
+);
+
 Widget _app(
   AccountDeletionRecoveryCubit cubit, {
   Stream<AccountDeletionRecoveryState>? states,
@@ -325,6 +330,57 @@ void main() {
       expect(find.text(l10n.deleteAccountKeyDeletionWarning), findsOneWidget);
       expect(
         find.text(l10n.deleteAccountLocalDataDeletionFailed),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a deleted account that is still signed in is told so and '
+        'offered retry and support', (tester) async {
+      when(() => cubit.state).thenReturn(
+        const AccountDeletionRecoveryState(
+          status: AccountDeletionRecoveryStatus.cleanupFailed,
+          attempt: _completed,
+          failure: AccountDeletionRecoveryFailure.signOut,
+        ),
+      );
+      await tester.pumpWidget(_app(cubit));
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(
+        find.text(l10n.accountDeletionCompletedStillSignedIn),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n.deleteAccountLocalDataDeletionFailed),
+        findsNothing,
+      );
+      await tester.tap(find.widgetWithText(DivineButton, l10n.commonRetry));
+      verify(cubit.completeLocalCleanup).called(1);
+      await tester.tap(
+        find.widgetWithText(DivineButton, l10n.supportContactSupport),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Support center'), findsOneWidget);
+    });
+
+    testWidgets('data left behind after a sign-out says the account is signed '
+        'out', (tester) async {
+      when(() => cubit.state).thenReturn(
+        const AccountDeletionRecoveryState(
+          status: AccountDeletionRecoveryStatus.cleanupFailed,
+          attempt: _completed,
+          failure: AccountDeletionRecoveryFailure.localDataCleanup,
+        ),
+      );
+      await tester.pumpWidget(_app(cubit));
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(
+        find.text(l10n.deleteAccountLocalDataDeletionFailed),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n.accountDeletionCompletedStillSignedIn),
         findsNothing,
       );
     });

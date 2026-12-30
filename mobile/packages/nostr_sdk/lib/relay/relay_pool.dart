@@ -1072,6 +1072,9 @@ class RelayPool {
     } finally {
       _relaysStillReplaying.remove(relay);
       if (!replaySucceeded) {
+        // A later connect of this object bypasses the replay above, and sends
+        // only what the object holds.
+        _subscriptionsSnapshot().forEach(relay.saveSubscription);
         _failedReplays[relay] = (
           generation: relay.connectionGeneration,
           unsentIds: null,
@@ -2747,9 +2750,9 @@ class RelayPool {
   ///   streamed events or EOSE'd is left alone and [silentRepairCooldown]
   ///   still rate-limits per relay.
   /// - **Not connected**: the REQ was queued rather than written, because
-  ///   [relayDoSubscribe] sends with `skipReconnect`. Nothing periodic
-  ///   reconnects relays, so without this the frame sits in `pendingMessages`
-  ///   until some unrelated event happens to reconnect the socket. This branch
+  ///   [relayDoSubscribe] sends with `skipReconnect`. The pool's owner may
+  ///   leave minutes between redials of a relay that stays down, so without
+  ///   this the frame could sit in `pendingMessages` that long. This branch
   ///   is not gated by [silentRepairCooldown]; it is bounded instead by the
   ///   probe being one-shot per subscription and by [Relay.connect] no-opping a
   ///   relay that is already connected or connecting.
@@ -4857,8 +4860,8 @@ class RelayPool {
   /// Sends use `skipReconnect: true` so that a single disconnected relay
   /// cannot block the sequential fan-out by triggering a multi-minute
   /// exponential-backoff reconnect (mirrors the query fan-out paths above).
-  /// Reconnection is driven by the relay manager's heartbeat, not by
-  /// outbound publishes.
+  /// Reconnection is driven by the connection manager's own retries and by
+  /// the pool's owner, not by outbound publishes.
   ///
   /// Each individual `relay.send` is also wrapped in [perRelaySendTimeout]
   /// as a belt-and-suspenders backstop. `skipReconnect: true` already short-

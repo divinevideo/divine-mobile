@@ -35,6 +35,7 @@ import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
@@ -638,10 +639,26 @@ class _HiddenBySettingsScreen extends StatelessWidget {
       onClose: onClose,
       closeSemanticLabel: l10n.videoDetailCloseSemanticLabel,
       footer: overridable
-          ? DivineButton(
-              label: l10n.videoDetailHiddenOpenSettings,
-              type: DivineButtonType.secondary,
-              onPressed: () => context.push(SafetySettingsScreen.path),
+          ? SafeArea(
+              top: false,
+              minimum: const EdgeInsets.only(bottom: 16),
+              child: DivineButton(
+                label: l10n.videoDetailHiddenOpenSettings,
+                type: DivineButtonType.secondary,
+                onPressed: () => context.push<void>(
+                  switch (reason) {
+                    HiddenVideoReason.verifiedOnly =>
+                      SettingsSearchItem
+                          .safetySettingsShowVerifiedOnly
+                          .location,
+                    HiddenVideoReason.divineHostedOnly =>
+                      SettingsSearchItem
+                          .safetySettingsShowDivineHostedOnly
+                          .location,
+                    _ => SafetySettingsScreen.path,
+                  },
+                ),
+              ),
             )
           : null,
     );

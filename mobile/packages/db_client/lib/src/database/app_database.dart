@@ -192,7 +192,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 49;
+  int get schemaVersion => 50;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -959,6 +959,7 @@ class AppDatabase extends _$AppDatabase {
       (40, 'conversations', 'last_message_id', 'TEXT NULL'),
       (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
       (44, 'outgoing_dms', 'unconfirmed_self_wrap_json', 'TEXT NULL'),
+      (50, 'scheduled_posts', 'held_events_json', 'TEXT NULL'),
     ];
     for (final (added, table, column, definition) in columns) {
       // A historical target may not own this table yet, and a damaged

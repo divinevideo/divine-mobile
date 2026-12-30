@@ -29,6 +29,9 @@ class _MockVideosRepository extends Mock implements VideosRepository {
 
   @override
   bool isVideoKnownDeleted(VideoEvent video) => false;
+
+  @override
+  bool isBlocked(VideoEvent video) => false;
 }
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
@@ -90,6 +93,7 @@ void main() {
           () => videosRepository.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (invocation) =>
@@ -404,6 +408,7 @@ void main() {
           () => videosRepository.applyContentPreferences(
             any(),
             includeUnavailable: any(named: 'includeUnavailable'),
+            onHidden: any(named: 'onHidden'),
           ),
         ).thenAnswer(
           (call) => blocked

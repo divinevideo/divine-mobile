@@ -14,8 +14,8 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_inputs.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_labels.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_place_picker.dart';
-import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_controls.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/sticker_previews.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Opens the info sticker sheet and resolves with the sticker as the creator
@@ -183,12 +183,7 @@ class _Preview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (data, isLoading) = context.select(
-      (InfoStickerCubit cubit) => (
-        cubit.state.data,
-        cubit.state.valueStatus == InfoStickerValueStatus.loading,
-      ),
-    );
+    final data = context.select((InfoStickerCubit cubit) => cubit.state.data);
     return SizedBox(
       height: 140,
       child: DecoratedBox(
@@ -198,24 +193,7 @@ class _Preview extends StatelessWidget {
         ),
         child: Padding(
           padding: const .all(20),
-          child: switch ((data.isComplete, isLoading)) {
-            (true, _) => FittedBox(child: InfoStickerView(data: data)),
-            (false, true) => const Center(
-              child: DivineCircularProgressIndicator(),
-            ),
-            // Nothing to show yet: a value is still to be entered.
-            (false, false) => Center(
-              child: FittedBox(
-                fit: .scaleDown,
-                child: Text(
-                  context.l10n.infoStickerKindLabel(data.kind),
-                  style: VineTheme.titleMediumFont(
-                    color: VineTheme.whiteText.withValues(alpha: 0.6),
-                  ),
-                ),
-              ),
-            ),
-          },
+          child: FittedBox(child: InfoStickerPreview(data: data)),
         ),
       ),
     );

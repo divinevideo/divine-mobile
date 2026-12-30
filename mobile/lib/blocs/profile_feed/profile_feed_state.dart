@@ -59,6 +59,7 @@ class ProfileFeedState extends Equatable {
   const ProfileFeedState({
     this.status = ProfileFeedStatus.initial,
     this.videos = const [],
+    this.hiddenReasons = const {},
     this.hasMoreContent = false,
     this.isLoadingMore = false,
     this.isRefreshing = false,
@@ -81,6 +82,10 @@ class ProfileFeedState extends Equatable {
 
   /// The filtered videos the UI renders.
   final List<VideoEvent> videos;
+
+  /// The rules that hid all loaded videos. Empty when any tile is visible
+  /// or there were no videos to judge.
+  final Set<FeedHiddenReason> hiddenReasons;
 
   /// Whether more pages can be loaded.
   final bool hasMoreContent;
@@ -167,6 +172,7 @@ class ProfileFeedState extends Equatable {
   ProfileFeedState copyWith({
     ProfileFeedStatus? status,
     List<VideoEvent>? videos,
+    Set<FeedHiddenReason>? hiddenReasons,
     bool? hasMoreContent,
     bool? isLoadingMore,
     bool? isRefreshing,
@@ -186,6 +192,7 @@ class ProfileFeedState extends Equatable {
     return ProfileFeedState(
       status: status ?? this.status,
       videos: videos ?? this.videos,
+      hiddenReasons: hiddenReasons ?? this.hiddenReasons,
       hasMoreContent: hasMoreContent ?? this.hasMoreContent,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       isRefreshing: isRefreshing ?? this.isRefreshing,
@@ -217,6 +224,7 @@ class ProfileFeedState extends Equatable {
   List<Object?> get props => [
     status,
     videos,
+    hiddenReasons,
     hasMoreContent,
     isLoadingMore,
     isRefreshing,

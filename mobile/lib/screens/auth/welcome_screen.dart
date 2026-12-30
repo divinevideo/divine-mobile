@@ -265,7 +265,12 @@ class _WelcomeView extends ConsumerWidget {
               : null,
           body: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: EdgeInsets.symmetric(
+                horizontal:
+                    !isReturningUser && MediaQuery.sizeOf(context).width < 400
+                    ? 16
+                    : 24,
+              ),
               child: isReturningUser
                   ? _ReturningUserLayout(
                       state: state,
@@ -275,13 +280,20 @@ class _WelcomeView extends ConsumerWidget {
                           cleanupRequired ||
                           state.status == WelcomeStatus.accountCleanupFailed,
                     )
-                  : _NewUserLayout(
-                      openClassics: openClassics,
-                      isLoading: isLoading,
-                      lastError: lastError,
-                      cleanupRequired:
-                          cleanupRequired ||
-                          state.status == WelcomeStatus.accountCleanupFailed,
+                  : Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: _NewUserLayout(
+                          openClassics: openClassics,
+                          isLoading: isLoading,
+                          lastError: lastError,
+                          cleanupRequired:
+                              cleanupRequired ||
+                              state.status ==
+                                  WelcomeStatus.accountCleanupFailed,
+                        ),
+                      ),
                     ),
             ),
           ),
@@ -306,6 +318,10 @@ class _WelcomeView extends ConsumerWidget {
   }
 }
 
+/// Lines a button label may take. The screen scrolls, so this only has to be
+/// enough for the longest label at the largest text size on a small phone.
+const int _maxLabelLines = 5;
+
 /// Default layout for new users — AuthHeroSection with create/login buttons.
 class _NewUserLayout extends StatelessWidget {
   const _NewUserLayout({
@@ -328,11 +344,7 @@ class _NewUserLayout extends StatelessWidget {
     );
     final content = Column(
       children: [
-        Expanded(
-          child: openClassics == null
-              ? const _FittedHero()
-              : const Center(child: AuthHeroSection()),
-        ),
+        const Expanded(child: _FittedHero()),
         const SizedBox(height: 16),
 
         if (lastError != null) ...[
@@ -346,23 +358,15 @@ class _NewUserLayout extends StatelessWidget {
         ],
 
         if (!isLoading) ...[
-          Text(
-            context.l10n.authAgeRequirementNotice,
-            textAlign: TextAlign.center,
-            style: VineTheme.bodyMediumFont(
-              color: context.vineColors.primaryText,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const _Under16Choices(),
+          const _AgeGuidance(),
           const SizedBox(height: 16),
-          const AuthTermsNotice(),
-          const SizedBox(height: 20),
+          const AuthTermsNotice(textAlign: TextAlign.start),
+          const SizedBox(height: 16),
           if (openClassics != null) ...[
             DivineButton(
               label: context.l10n.authWatchClassicsAsGuest,
               expanded: true,
-              maxLines: 2,
+              maxLines: _maxLabelLines,
               onPressed: socialSignInBusy ? null : openClassics,
             ),
             const SizedBox(height: 12),
@@ -371,6 +375,7 @@ class _NewUserLayout extends StatelessWidget {
           DivineButton(
             label: context.l10n.authCreateNewAccount,
             expanded: true,
+            maxLines: _maxLabelLines,
             semanticIdentifier: SemanticIds.authCreateAccountButton,
             onPressed: socialSignInBusy
                 ? null
@@ -382,6 +387,7 @@ class _NewUserLayout extends StatelessWidget {
           DivineButton(
             label: context.l10n.authSignInDifferentAccount,
             expanded: true,
+            maxLines: _maxLabelLines,
             type: .secondary,
             semanticIdentifier: SemanticIds.authSignInButton,
             onPressed: socialSignInBusy
@@ -411,22 +417,20 @@ class _NewUserLayout extends StatelessWidget {
 class _FittedHero extends StatelessWidget {
   const _FittedHero();
 
-  /// The height the hero claims when the actions overflow. The scroll view
-  /// sizes the column from intrinsic heights, which the LayoutBuilder below
-  /// cannot report, so the hero reports this instead.
-  static const double _minHeight = 120;
-
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: _minHeight,
+      height: AuthHeroSection.minimumHeight(context),
       child: LayoutBuilder(
         builder: (context, constraints) => Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: SizedBox(
               width: constraints.maxWidth,
-              child: const AuthHeroSection(),
+              child: AuthHeroSection(
+                width: constraints.maxWidth,
+                height: constraints.maxHeight,
+              ),
             ),
           ),
         ),
@@ -502,6 +506,7 @@ class _ReturningUserLayout extends StatelessWidget {
                 label: context.l10n.authContinueAs(displayName),
                 isLoading: isLoading,
                 expanded: true,
+                maxLines: _maxLabelLines,
                 semanticIdentifier: SemanticIds.authContinueAsButton,
                 onPressed: socialSignInBusy
                     ? null
@@ -519,6 +524,7 @@ class _ReturningUserLayout extends StatelessWidget {
               DivineButton(
                 label: context.l10n.authUseAnotherAccount,
                 expanded: true,
+                maxLines: _maxLabelLines,
                 type: .secondary,
                 semanticIdentifier: SemanticIds.authUseAnotherAccountButton,
                 onPressed: isLoading || socialSignInBusy
@@ -534,6 +540,7 @@ class _ReturningUserLayout extends StatelessWidget {
               DivineButton(
                 label: context.l10n.authCreateNewAccountShort,
                 expanded: true,
+                maxLines: _maxLabelLines,
                 type: .secondary,
                 semanticIdentifier: SemanticIds.authCreateAccountButton,
                 onPressed: isLoading || socialSignInBusy
@@ -705,6 +712,36 @@ class _AvatarWithSwitchButton extends StatelessWidget {
   }
 }
 
+class _AgeGuidance extends StatelessWidget {
+  const _AgeGuidance();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.only(start: 12),
+      decoration: BoxDecoration(
+        border: BorderDirectional(
+          start: BorderSide(color: context.vineColors.accentPositive, width: 3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          Text(
+            context.l10n.authAgeRequirementNotice,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.primaryText,
+            ).copyWith(fontWeight: FontWeight.w600),
+          ),
+          const _Under16Choices(),
+        ],
+      ),
+    );
+  }
+}
+
 /// Inline link that opens the family guide for people under 16.
 ///
 /// Renders "Not 16 yet? That's OK." in white, followed by the tappable
@@ -738,7 +775,6 @@ class _Under16ChoicesState extends State<_Under16Choices> {
       button: true,
       label: context.l10n.authUnder16Prefix + context.l10n.authUnder16FamilyCta,
       child: RichText(
-        textAlign: TextAlign.center,
         textScaler: MediaQuery.textScalerOf(context),
         text: TextSpan(
           style: VineTheme.bodyMediumFont(

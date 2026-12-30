@@ -351,6 +351,31 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('announces the Explore title as a heading and a button', (
+        tester,
+      ) async {
+        await pumpChrome(
+          tester,
+          suppressAppBar: false,
+          routeContext: const RouteContext(type: RouteType.explore),
+        );
+
+        expect(
+          tester.getSemantics(
+            find.descendant(
+              of: find.byType(DiVineAppBar),
+              matching: find.text('Explore'),
+            ),
+          ),
+          isSemantics(
+            label: 'Explore',
+            isHeader: true,
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
+      });
+
       testWidgets('runs the back policy when the back button is tapped', (
         tester,
       ) async {

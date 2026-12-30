@@ -1,4 +1,20 @@
 {
+  "creationPromptMorning": "Your morning in six seconds. Film the window, your mug, then the first sip.",
+  "@creationPromptMorning": {"description": "Three-shot camera idea in the optional Home creation prompt."},
+  "creationPromptMagic": "A six-second magic trick. Show a coin, cover it, then reveal an empty hand.",
+  "@creationPromptMagic": {"description": "Another three-shot camera idea on Home."},
+  "creationPromptTry": "Try it",
+  "@creationPromptTry": {"description": "Open the regular camera without recording."},
+  "creationDraftTomorrow": "Remind me in Home tomorrow",
+  "@creationDraftTomorrow": {"description": "Draft menu action to schedule a local in-app reminder."},
+  "creationDraftCancel": "Cancel draft reminder",
+  "@creationDraftCancel": {"description": "Draft menu action to withdraw the local reminder."},
+  "creationDraftSaved": "Look for your draft in Home tomorrow.",
+  "@creationDraftSaved": {"description": "Confirmation after enabling the in-app reminder."},
+  "creationDraftFailed": "Couldn’t update the reminder. Please try again.",
+  "@creationDraftFailed": {"description": "The local draft reminder setting could not be saved."},
+  "creationDraftResume": "Finish your draft?",
+  "@creationDraftResume": {"description": "In-app reminder for the saved draft the user picked."},
   "homeNewCreator": "New creator",
   "@homeNewCreator": {"description": "Badge on a recent upload by a new creator in For You."},
   "crosspostingUnavailable": "Crossposting is unavailable right now.",
@@ -3247,6 +3263,35 @@
     }
   },
   "analyticsVideos": "Videos",
+  "analyticsCreatorHighlights": "Your creator highlights",
+  "analyticsWeekRange": "{start} – {end} UTC",
+  "@analyticsWeekRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsWeeklyLoops": "Loops (including partial plays)",
+  "analyticsWeeklyReactors": "People who liked",
+  "analyticsWeeklyReposters": "People who reposted",
+  "analyticsWeeklyCommenters": "People who commented",
+  "analyticsWeeklyScope": "Weekly activity can include posts you later removed.",
+  "analyticsFirstTen": "10 viewers on your earliest public video",
+  "analyticsHundredLoops": "100 loops last week",
+  "analyticsRemixers": "Creators who remixed your latest post · {count}",
+  "@analyticsRemixers": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsWatchRemix": "Watch latest remix",
+  "analyticsWeeklyTip": "Try matching your last frame to your first for a seamless loop.",
   "analyticsViews": "Views",
   "analyticsUniqueViewers": "Unique viewers",
   "analyticsInteractions": "Interactions",
@@ -3809,6 +3854,16 @@
   "@dmComposerShowKeyboard": {
     "description": "Screen-reader label for the keyboard button that replaces the smiley in the DM composer's row of actions while the emoji panel is open. It brings the keyboard back."
   },
+  "dmWatchTogether": "Watch or create together",
+  "dmShareSix": "Share Six at Six",
+  "dmInviteWeekAction": "Invite to create for seven days",
+  "dmInviteWeek": "Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.",
+  "dmAcceptWeek": "I’m in! Let’s make clips together this week.",
+  "dmExitWeek": "I’m leaving our clip week.",
+  "dmDeclineWeek": "No thanks, I’ll skip this week.",
+  "dmCancelWeek": "I’m cancelling my clip week invitation.",
+  "dmWeekClosed": "No shared activities are available right now.",
+  "dmWeekStale": "Clear the current draft and choose an activity again.",
   "dmAttachRecordVideo": "Record a video",
   "@dmAttachRecordVideo": {
     "description": "Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send."
@@ -4576,6 +4631,18 @@
   "feedNoFollowedUsers": "No followed users.\nFollow someone to see their videos here.",
   "feedModeForYou": "For You",
   "feedModeNew": "New",
+  "feedFollowingCatchUp": "Since your last visit",
+  "feedFollowingCaughtUp": "You’re caught up here",
+  "feedFollowingReset": "Reset last visit",
+  "feedFollowingCatchUpVideo": "Video {number}",
+  "@feedFollowingCatchUpVideo": {
+    "description": "The position of a single video in the catch-up menu. The ordinal is already formatted for the locale.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "feedModeFollowing": "Following",
   "feedModeClassics": "Classics",
   "feedModeSemanticLabel": "Feed mode: {label}",
@@ -4601,6 +4668,51 @@
   "videoAuthorAvatarSemanticLabel": "Author avatar",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
+  },
+  "userAvatarLabel": "User avatar",
+  "@userAvatarLabel": {
+    "description": "Semantic label for a profile picture when the person's name is not known. Screen reader only."
+  },
+  "userAvatarNamedLabel": "{name} avatar",
+  "@userAvatarNamedLabel": {
+    "description": "Semantic label for the profile picture of the person called {name}. Screen reader only.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedFilteredTitle": "No videos left to show",
+  "@feedFilteredTitle": {
+    "description": "Heading when a feed had videos but none can be shown. The reasons appear below."
+  },
+  "feedHiddenCamera": "You’re only showing camera-verified videos. We couldn’t verify that these came from a camera.",
+  "@feedHiddenCamera": {
+    "description": "Explains that the camera verification filter hid videos because we could not confirm how they were recorded."
+  },
+  "feedHiddenHost": "You’re only showing videos hosted by Divine. These are hosted elsewhere.",
+  "@feedHiddenHost": {
+    "description": "Explains why the Divine hosting filter hid videos served by other hosts."
+  },
+  "feedHiddenShape": "You’re only showing square videos. These are a different shape.",
+  "@feedHiddenShape": {
+    "description": "Explains why the square videos only setting hid videos in other formats."
+  },
+  "feedHiddenLabels": "Content and safety filters hid videos here.",
+  "@feedHiddenLabels": {
+    "description": "Explains that content or safety filters hid videos. This may be one of several reasons."
+  },
+  "feedHiddenBlocked": "Blocks or mutes hid videos here.",
+  "@feedHiddenBlocked": {
+    "description": "Explains that blocking or muting hid videos. This may be one of several reasons."
+  },
+  "feedHiddenUnavailable": "These videos are no longer available or can’t be played on this device. Try another feed.",
+  "@feedHiddenUnavailable": {
+    "description": "Explains that some videos are unavailable or unplayable and suggests trying a different feed."
+  },
+  "feedReviewSettings": "Review settings",
+  "@feedReviewSettings": {
+    "description": "Button that opens the settings for the filter that hid videos."
   },
   "feedForYouEmpty": "Your For You feed is empty.\nExplore videos and follow creators to shape it.",
   "feedFollowingNothingNew": "Nothing new from people you follow.\nFind more creators you like and follow them.",
@@ -7774,6 +7886,14 @@
       }
     }
   },
+  "notificationReturnedWithVine": "{actorName} is back with a new vine",
+  "@notificationReturnedWithVine": {
+    "placeholders": {
+      "actorName": {
+        "type": "String"
+      }
+    }
+  },
   "notificationPostedNewVine": "{actorName} posted a new vine",
   "@notificationPostedNewVine": {
     "description": "Shown when a creator the user subscribed to (belled) publishes a new video. Unlike the other notification verbs this is not a reaction to the user's own content.",
@@ -7867,6 +7987,15 @@
   "commentsHeaderCount": "{count, plural, =1{{count} Comment} other{{count} Comments}}",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commentsNewCount": "{count, plural, =1{{count} new} other{{count} new}}",
+  "@commentsNewCount": {
+    "description": "Pill above an open comments list. {count} is how many comments arrived since the list was opened; agree with the word for comment. Tapping it shows them.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -13179,7 +13308,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Playhead must be within the selected clip to split.",
   "videoEditorTimelineTrimStartSemanticLabel": "Trim start",
   "videoEditorTimelineTrimEndSemanticLabel": "Trim end",
-  "videoEditorTimelineTrimClipSemanticLabel": "Trim clip",
   "videoEditorTimelineTrimClipHint": "Drag handles to adjust clip duration",
   "videoEditorTimelineDraggingClipSemanticLabel": "Dragging clip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {
@@ -14635,11 +14763,11 @@
   },
   "subtitleEditorPlayPreview": "Play the video",
   "@subtitleEditorPlayPreview": {
-    "description": "Screen-reader label for the subtitle editor's video preview while it is paused; tapping it starts playback."
+    "description": "Screen-reader label for a paused video that starts playing when tapped: the subtitle editor's preview, a video in a comment or message, and the preview shown before a video is crossposted."
   },
   "subtitleEditorPausePreview": "Pause the video",
   "@subtitleEditorPausePreview": {
-    "description": "Screen-reader label for the subtitle editor's video preview while it is playing; tapping it pauses playback."
+    "description": "Screen-reader label for a playing video that pauses when tapped: the subtitle editor's preview, a video in a comment or message, and the preview shown before a video is crossposted."
   },
   "subtitleEditorInvalidHint": "Every line needs text and an end after its start.",
   "subtitleEditorLoadError": "Couldn't load subtitles. Try again.",
@@ -17564,6 +17692,10 @@
   "accountDeletionProcessingSignOutFailed": "Your account deletion is processing, but we couldn’t finish signing you out. Try again.",
   "@accountDeletionProcessingSignOutFailed": {
     "description": "An accepted account deletion continues on the server while local sign-out failed. Retrying signs out without resubmitting or clearing the deletion receipt."
+  },
+  "accountDeletionCompletedStillSignedIn": "Your Divine account was deleted, but you're still signed in on this device. Try again.",
+  "@accountDeletionCompletedStillSignedIn": {
+    "description": "Shown when the server finished deleting the account but the app could not sign it out on this device, so the deleted account is still signed in. Offered with Retry, which signs out and removes the local data, and Contact Support."
   },
   "videoEditorLoopRepairSmoothed": "Loop smoothed",
   "videoEditorLoopRepairProgress": "Aligning your loop…",

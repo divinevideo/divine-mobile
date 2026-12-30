@@ -16,8 +16,10 @@ import 'package:notification_repository/notification_repository.dart';
 import 'package:openvine/constants/terms_acceptance_keys.dart';
 import 'package:openvine/features/appearance/repositories/appearance_repository.dart';
 import 'package:openvine/features/confirmation/confirmation_access_providers.dart';
+import 'package:openvine/features/creator_analytics/creator_week_repository.dart';
 import 'package:openvine/features/creator_highlights/creator_highlights_repository.dart';
 import 'package:openvine/features/hashtag_follows/data/shared_preferences_hashtag_subscription_store.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
@@ -34,6 +36,7 @@ import 'package:openvine/services/auth/pending_account_cleanup.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/content_reporting_service.dart';
+import 'package:openvine/services/creation_prompt_store.dart';
 import 'package:openvine/services/creator_sync/prefs_sync_state_store.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart';
@@ -288,6 +291,7 @@ class UserDataCleanupService {
   /// no-op. A copied literal cannot detect that its owner moved: the moderation
   /// pair below drifted exactly that way and stopped being cleared (#6985).
   static const List<String> userSpecificKeys = [
+    CreationPromptStore.reminderKey,
     // List services
     CuratedListService.listsStorageKey,
     CuratedListService.defaultListDeletedStorageKey,
@@ -385,10 +389,12 @@ class UserDataCleanupService {
     ContentBlocklistRepository.moderationJournalPrefix,
     BadgeClaimantRules.storagePrefix,
     ClassicsWarmup.storagePrefix,
+    CreationPromptStore.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
     ForYouCreatorPreferences.storagePrefix,
     SeriesStartNudgeStore.storagePrefix,
     SharedPreferencesAnnouncementStore.storagePrefix,
+    CreatorWeekRepository.milestonePrefix,
     FunnelcakeCreatorHighlightsRepository.presentationPrefix,
     FunnelcakeCreatorHighlightsRepository.invitePrefix,
     CuratedListRecoveryJournal.storagePrefix,
@@ -578,6 +584,7 @@ class UserDataCleanupService {
       await remove(key);
     }
     await remove(ClassicsWarmup.storageKey(userPubkey));
+    await remove(CreationPromptStore.storageKey(userPubkey));
     await remove(
       SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
     );
@@ -591,6 +598,7 @@ class UserDataCleanupService {
     await remove(ForYouCreatorPreferences.storageKey(userPubkey));
     await remove(SeriesStartNudgeStore.storageKey(userPubkey));
     await remove(FollowingCacheRecord.storageKey(userPubkey));
+    await remove(FollowingVisits.key(userPubkey));
     await remove(BadgeClaimantRules.storageKey(userPubkey));
     await remove(followingPrefetchMarkerKey(userPubkey));
     await remove(MinorAccountReviewStatusStore.storageKey(userPubkey));
@@ -608,6 +616,7 @@ class UserDataCleanupService {
       FunnelcakeCreatorHighlightsRepository.presentationKey(userPubkey),
     );
     await remove(FunnelcakeCreatorHighlightsRepository.inviteKey(userPubkey));
+    await remove(CreatorWeekRepository.milestoneKey(userPubkey));
     for (final key in BadgeRepository.localAccountKeys(userPubkey)) {
       await remove(key);
     }
@@ -919,6 +928,7 @@ class UserDataCleanupService {
     // so a refused removal cannot later publish false remote tombstones.
     if ((deleteUserData || forgetAccount) && userPubkey != null) {
       await remove(ClassicsWarmup.storageKey(userPubkey));
+      await remove(CreationPromptStore.storageKey(userPubkey));
     }
     if (deleteUserData && userPubkey != null && userPubkey.isNotEmpty) {
       for (final key in ContentBlocklistRepository.localAccountKeys(
@@ -964,6 +974,10 @@ class UserDataCleanupService {
       await remove(
         FunnelcakeCreatorHighlightsRepository.inviteKey(userPubkey),
         diagnosticKey: FunnelcakeCreatorHighlightsRepository.invitePrefix,
+      );
+      await remove(
+        CreatorWeekRepository.milestoneKey(userPubkey),
+        diagnosticKey: CreatorWeekRepository.milestonePrefix,
       );
       // The cache holds the account's email address. A plain switch keeps
       // it so a returning account stays locked until Keycast answers.

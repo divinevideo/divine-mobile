@@ -62,6 +62,9 @@ class InfiniteVideoFeed extends StatefulWidget {
     required this.cache,
     this.videoBuilder,
     this.urlResolver,
+    this.prefetchUrlResolver,
+    this.onPrefetchDownload,
+    this.onPrefetchSummary,
     this.preferB2Original = false,
     this.bunnyPlaybackPaths = const {},
     this.bunnyPlaybackSelector,
@@ -145,6 +148,15 @@ class InfiniteVideoFeed extends StatefulWidget {
   ///
   /// Falls back to [VideoEvent.videoUrl] when `null`.
   final String? Function(VideoEvent video)? urlResolver;
+
+  /// Optional rendition choice for speculative disk transfers only.
+  final String? Function(VideoEvent video)? prefetchUrlResolver;
+
+  /// Observes fresh completed disk downloads for adaptive quality.
+  final void Function(int bytes, Duration elapsed)? onPrefetchDownload;
+
+  /// Aggregate disk traffic when the feed is hidden, replaced or closed.
+  final void Function(PrefetchSummary summary)? onPrefetchSummary;
 
   /// Internal original-only mirror canary, after normal rendition selection.
   /// Only a selected B2 original bypasses event-ID disk caching and prefetch.
@@ -994,7 +1006,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     _sources = PlaybackSourceRegistry();
     _derivativeFailures = DerivativeFailureCache();
-    _prefetcher = DiskPrefetcher(cache: widget.cache, log: _log);
+    _prefetcher = DiskPrefetcher(
+      cache: widget.cache,
+      log: _log,
+      onDownload: (bytes, elapsed) =>
+          widget.onPrefetchDownload?.call(bytes, elapsed),
+    );
     // coverage:ignore-start
     // Callback wiring only; exercised transitively by watchdog/detector tests
     // but not counted in optimized widget coverage.
@@ -1710,12 +1727,22 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// Ends the active video's playback session, which publishes its sample.
   void _endPlaybackSession(FeedPlaybackSessionEnd reason) {
     final timer = _activeFirstFrameTimer;
-    if (timer == null) return;
+    if (timer == null) {
+      if (reason != FeedPlaybackSessionEnd.swipe) _reportPrefetch();
+      return;
+    }
     _activeFirstFrameTimer = null;
     final session = timer.end(
       reason,
       loadedFromCache: _loadedFromCache.contains(timer.index),
     );
+    _prefetcher.recordActivation(
+      timer.videoId,
+      skipped:
+          reason == FeedPlaybackSessionEnd.swipe &&
+          session?.outcome == FeedPlaybackSessionOutcome.abandoned,
+    );
+    if (reason != FeedPlaybackSessionEnd.swipe) _reportPrefetch();
     if (reason == FeedPlaybackSessionEnd.swipe && session?.watched != null) {
       widget.onPlaybackSwipe?.call(
         timer.videoId,
@@ -1723,6 +1750,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         session!.watched!,
       );
     }
+  }
+
+  void _reportPrefetch() {
+    final summary = _prefetcher.takeSummary();
+    if (summary.totalBytes > 0) widget.onPrefetchSummary?.call(summary);
   }
 
   void _beginFirstFrameMeasurement(int index) {
@@ -2078,7 +2110,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         final sources = _playbackSources(video);
         // Event-key disk bytes can mask the Bunny attempt or its policy denial.
         if (sources.any(isBunnyPlaybackSource)) return const [];
-        return sources
+        final prefetchUrl = widget.prefetchUrlResolver?.call(video);
+        return orderedUniqueSources([prefetchUrl, ...sources])
             // Keep B2's normal rendition prefetch before a B2 original.
             .takeWhile((url) => !isB2OriginalPlaybackSource(url))
             // HLS needs streaming the manifest and its segments.

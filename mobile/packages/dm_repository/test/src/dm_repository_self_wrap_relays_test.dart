@@ -20,7 +20,11 @@ import 'package:nostr_sdk/signer/nostr_signer.dart';
 
 import 'support/empty_conversations.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
+  }
+}
 
 class _MockNIP17MessageService extends Mock implements NIP17MessageService {}
 

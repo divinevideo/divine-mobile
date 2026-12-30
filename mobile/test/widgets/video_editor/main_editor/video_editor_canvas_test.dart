@@ -216,32 +216,6 @@ void main() {
     });
   });
 
-  group('VideoEditorCanvas.shouldSeedSelectedSoundAsAudioTrack', () {
-    test('requires both a selected sound and recorder handoff flag', () {
-      expect(
-        VideoEditorCanvas.shouldSeedSelectedSoundAsAudioTrack(
-          hasSelectedSound: true,
-          seedSelectedSoundAsAudioTrack: true,
-        ),
-        isTrue,
-      );
-      expect(
-        VideoEditorCanvas.shouldSeedSelectedSoundAsAudioTrack(
-          hasSelectedSound: true,
-          seedSelectedSoundAsAudioTrack: false,
-        ),
-        isFalse,
-      );
-      expect(
-        VideoEditorCanvas.shouldSeedSelectedSoundAsAudioTrack(
-          hasSelectedSound: false,
-          seedSelectedSoundAsAudioTrack: true,
-        ),
-        isFalse,
-      );
-    });
-  });
-
   group('VideoEditorCanvas.clipMotionChanged', () {
     test('sees a clip whose keyframes changed', () {
       final clip = _createClip(id: 'a');
@@ -530,6 +504,39 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('starts a new session when every edit was undone', () {
+      expect(
+        VideoEditorCanvas.resolveInitStateHistory(
+          isEditorMounted: false,
+          current: null,
+          editorStateHistory: const {'position': -1},
+        ),
+        isNull,
+      );
+    });
+
+    // The first app versions with this editor saved drafts with short keys.
+    test('parses the edits of a minified history', () {
+      final history = VideoEditorCanvas.resolveInitStateHistory(
+        isEditorMounted: false,
+        current: null,
+        editorStateHistory: const {
+          'm': true,
+          'p': 1,
+          'h': [
+            {
+              'm': {'step': 1},
+            },
+            {
+              'm': {'step': 2},
+            },
+          ],
+        },
+      );
+
+      expect(history?.stateHistory, hasLength(2));
     });
 
     test('hands a mounted editor its history without parsing again', () {

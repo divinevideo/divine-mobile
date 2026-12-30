@@ -193,7 +193,7 @@ void main() {
         removedKeys: const {'removed-1'},
       );
 
-      expect(result.props, hasLength(12));
+      expect(result.props, hasLength(13));
       expect(result.props[0], equals([video]));
       expect(result.props[1], equals(sources));
       expect(result.props[2], equals(listOnly));
@@ -205,6 +205,7 @@ void main() {
       expect(result.props[8], 3);
       expect(result.props[9], isTrue);
       expect(result.props[10], isTrue);
+      expect(result.props[12], isEmpty);
       expect(result.props[11], equals(const {'removed-1'}));
     });
   });

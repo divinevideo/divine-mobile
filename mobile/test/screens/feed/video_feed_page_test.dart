@@ -32,6 +32,7 @@ import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -41,6 +42,7 @@ import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
+import 'package:openvine/providers/startup_performance_provider.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
@@ -49,7 +51,9 @@ import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/services/og_viner_cache_service.dart';
+import 'package:openvine/services/startup_performance_service.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -58,6 +62,7 @@ import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../helpers/recording_consumption_analytics.dart';
@@ -69,6 +74,8 @@ class _MockBackgroundPublishBloc
     implements BackgroundPublishBloc {}
 
 class _MockGoRouter extends Mock implements GoRouter {}
+
+class _MockStartup extends Mock implements StartupPerformanceService {}
 
 class _MockVideoFeedBloc extends MockBloc<VideoFeedEvent, VideoFeedBlocState>
     implements VideoFeedBloc {}
@@ -145,8 +152,11 @@ Widget _buildEmptyFeedSubject(
   GoRouter? router,
   VideoFeedBloc? bloc,
   bool findPeopleEnabled = false,
+  VoidCallback? onRetry,
 }) {
-  final empty = Scaffold(body: FeedEmptyWidget(state: state));
+  final empty = Scaffold(
+    body: FeedEmptyWidget(state: state, onRetry: onRetry),
+  );
   final child = bloc == null
       ? empty
       : BlocProvider<VideoFeedBloc>.value(value: bloc, child: empty);
@@ -188,6 +198,64 @@ void main() {
   });
 
   group(FeedEmptyWidget, () {
+    testWidgets('a filtered page explains the cause and opens its control', (
+      tester,
+    ) async {
+      var retries = 0;
+      final returned = Completer<void>();
+      final router = _MockGoRouter();
+      when(() => router.push<void>(any(), extra: any(named: 'extra')))
+          .thenAnswer((_) => returned.future);
+      const state = VideoFeedBlocState(
+        status: VideoFeedStatus.success,
+        hiddenReasons: {FeedHiddenReason.camera},
+      );
+      await tester.pumpWidget(
+        _buildEmptyFeedSubject(state, router: router, onRetry: () => retries++),
+      );
+      expect(
+        find.textContaining('only showing camera-verified'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('feed is empty'), findsNothing);
+      await tester.tap(find.text('Review settings'));
+      await tester.pump();
+      expect(retries, 0);
+      returned.complete();
+      await tester.pumpAndSettle();
+      expect(retries, 1);
+      verify(
+        () => router.push<void>(
+          SettingsSearchItem.safetySettingsShowVerifiedOnly.location,
+        ),
+      ).called(1);
+    });
+
+    testWidgets('shows multiple known causes and no settings for lost media', (
+      tester,
+    ) async {
+      const state = VideoFeedBlocState(
+        status: VideoFeedStatus.success,
+        mode: FeedMode.following,
+        hiddenReasons: {
+          FeedHiddenReason.hosting,
+          FeedHiddenReason.blocked,
+          FeedHiddenReason.shape,
+        },
+      );
+      await tester.pumpWidget(_buildEmptyFeedSubject(state));
+      expect(find.textContaining('hosted by Divine'), findsOneWidget);
+      expect(find.textContaining('Blocks or mutes'), findsOneWidget);
+      expect(find.textContaining('square videos'), findsOneWidget);
+      await tester.pumpWidget(
+        _buildEmptyFeedSubject(
+          state.copyWith(hiddenReasons: {FeedHiddenReason.unavailable}),
+        ),
+      );
+      expect(find.textContaining('Try another feed'), findsOneWidget);
+      expect(find.text('Review settings'), findsNothing);
+    });
+
     testWidgets('Find people CTA is gated and opens the permanent page', (
       tester,
     ) async {
@@ -425,6 +493,97 @@ void main() {
   });
 
   group(VideoFeedView, () {
+    if (socialPreview) {
+      testWidgets(
+        'Following retains the previous cutoff across a cached return and refresh',
+        (tester) async {
+          final seconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+          final key = FollowingVisits.key(_testPeopleOwnerA);
+          SharedPreferences.setMockInitialValues({key: seconds - 300});
+          final prefs = await SharedPreferences.getInstance();
+          final controller = StreamController<VideoFeedBlocState>.broadcast();
+          addTearDown(controller.close);
+          final cached = VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            mode: FeedMode.following,
+            videos: [
+              createTestVideoEvent(
+                id: 'a' * 64,
+                videoUrl: 'https://media.divine.video/${'a' * 64}.mp4',
+                pubkey: _testPeopleCreator,
+                createdAt: seconds - 600,
+              ),
+            ],
+          );
+          whenListen(videoFeedBloc, controller.stream, initialState: cached);
+          when(() => videoFeedBloc.isClosed).thenReturn(false);
+          await tester.pumpWidget(
+            testMaterialApp(
+              additionalOverrides: [
+                startupPerformanceServiceProvider.overrideWithValue(
+                  _MockStartup(),
+                ),
+              ],
+              mockSharedPreferences: prefs,
+              nostrSession: const NostrSessionReadiness.identityKnown(
+                pubkey: _testPeopleOwnerA,
+              ),
+              mockAuthService: createMockAuthService(
+                currentPublicKeyHex: _testPeopleOwnerA,
+              ),
+              home: MultiBlocProvider(
+                providers: [
+                  BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+                  BlocProvider<VideoPlaybackStatusCubit>(
+                    create: (_) => VideoPlaybackStatusCubit(),
+                  ),
+                  BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+                ],
+                child: const Scaffold(body: VideoFeedView()),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          final strings = lookupAppLocalizations(const Locale('en'));
+          final clock = find.bySemanticsLabel(strings.feedFollowingCatchUp);
+          expect(clock, findsOneWidget);
+          expect(prefs.getInt(key), greaterThanOrEqualTo(seconds));
+          controller.add(cached.copyWith(status: VideoFeedStatus.loading));
+          await tester.pump();
+          await tester.pump();
+          expect(clock, findsNothing);
+          controller.add(
+            cached.copyWith(
+              videos: [
+                createTestVideoEvent(
+                  id: 'b' * 64,
+                  videoUrl: 'https://media.divine.video/${'b' * 64}.mp4',
+                  pubkey: _testPeopleCreator,
+                  createdAt: seconds - 100,
+                ),
+                ...cached.videos,
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          await tester.tap(clock);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          expect(
+            find.text(strings.feedFollowingCatchUpVideo('1')),
+            findsOneWidget,
+          );
+          expect(
+            find.text(strings.feedFollowingCatchUpVideo('2')),
+            findsNothing,
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(Duration.zero);
+        },
+      );
+    }
     group('desktop draft across a narrow window', () {
       const draft = 'half a thought';
       Finder comments() =>
@@ -818,6 +977,61 @@ void main() {
         () => videoFeedBloc.add(const VideoFeedLoadMoreRequested()),
       ).called(1);
     });
+
+    testWidgets(
+      'filtered For You page with continuation loads more on Retry and '
+      'refreshes after returning from settings',
+      (tester) async {
+        final returned = Completer<void>();
+        final router = _MockGoRouter();
+        when(
+          () => router.push<void>(any(), extra: any(named: 'extra')),
+        ).thenAnswer((_) => returned.future);
+        whenListen(
+          videoFeedBloc,
+          const Stream<VideoFeedBlocState>.empty(),
+          initialState: const VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            source: VideoFeedSource.forYou(),
+            paginationCursor: 'continuation',
+            hiddenReasons: {FeedHiddenReason.camera},
+          ),
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: InheritedGoRouter(
+              goRouter: router,
+              child: MultiBlocProvider(
+                providers: [
+                  BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+                  BlocProvider<VideoPlaybackStatusCubit>(
+                    create: (_) => VideoPlaybackStatusCubit(),
+                  ),
+                  BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+                ],
+                child: const VideoFeedView(),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.widgetWithText(DivineButton, 'Retry'));
+        verify(
+          () => videoFeedBloc.add(const VideoFeedLoadMoreRequested()),
+        ).called(1);
+        verifyNever(() => videoFeedBloc.add(const VideoFeedRefreshRequested()));
+
+        await tester.tap(find.widgetWithText(DivineButton, 'Review settings'));
+        await tester.pump();
+        returned.complete();
+        await tester.pumpAndSettle();
+
+        verify(
+          () => videoFeedBloc.add(const VideoFeedRefreshRequested()),
+        ).called(1);
+      },
+    );
 
     testWidgets(
       'can retry an empty Latest page with a saved pagination cursor',

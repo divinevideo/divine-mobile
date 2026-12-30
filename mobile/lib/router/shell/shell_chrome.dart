@@ -231,22 +231,25 @@ class _ShellTitle extends StatelessWidget {
 
     if (routeContext?.type != RouteType.explore) return titleWidget;
 
-    return GestureDetector(
-      onTap: () {
-        Log.info(
-          '👆 User tapped header title: $title',
-          name: 'Navigation',
-          category: LogCategory.ui,
-        );
-        // Drop any pushed routes (e.g. a curated list feed) before going back
-        // to the explore grid.
-        final navigator = Navigator.of(context);
-        if (navigator.canPop()) {
-          navigator.popUntil((route) => route.isFirst);
-        }
-        context.go(RoutePaths.explore);
-      },
-      child: titleWidget,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: () {
+          Log.info(
+            '👆 User tapped header title: $title',
+            name: 'Navigation',
+            category: LogCategory.ui,
+          );
+          // Drop any pushed routes (e.g. a curated list feed) before going back
+          // to the explore grid.
+          final navigator = Navigator.of(context);
+          if (navigator.canPop()) {
+            navigator.popUntil((route) => route.isFirst);
+          }
+          context.go(RoutePaths.explore);
+        },
+        child: titleWidget,
+      ),
     );
   }
 }

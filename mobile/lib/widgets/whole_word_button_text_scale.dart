@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/utils/widest_word_width.dart';
 
 /// Stops a button's text from growing once the widest word of its [label]
 /// would no longer fit across the button.
@@ -66,23 +67,13 @@ class WholeWordButtonTextScale extends StatelessWidget {
   Widget _clamped(BuildContext context, double width) {
     if (!width.isFinite) return child;
 
-    // The style a small or base DivineButton draws its label in. Only its
-    // metrics are read; the colour is never painted.
-    var style = VineTheme.titleMediumFont(color: context.vineColors.onSurface);
-    // Text switches to bold when the platform asks for Bold Text.
-    if (MediaQuery.boldTextOf(context)) {
-      style = style.copyWith(fontWeight: FontWeight.bold);
-    }
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: style),
-      textDirection: Directionality.of(context),
-      locale: Localizations.maybeLocaleOf(context),
-    )..layout();
-    // The widest run the line breaker will not split, by its own rules:
-    // Chinese and Japanese break between characters, while "Auto-detect" does
-    // not break at its hyphen and so counts as one word.
-    final widestWord = painter.minIntrinsicWidth;
-    painter.dispose();
+    final widestWord = widestWordWidth(
+      context,
+      label,
+      // The style a small or base DivineButton draws its label in. Only its
+      // metrics are read; the colour is never painted.
+      VineTheme.titleMediumFont(color: context.vineColors.onSurface),
+    );
     if (widestWord <= 0) return child;
 
     final iconSlot = hasLeadingIcon

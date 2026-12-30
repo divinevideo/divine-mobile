@@ -858,6 +858,14 @@ final deviceIsOfflineProvider = Provider<Future<bool> Function()>((ref) {
   };
 });
 
+/// Whether the client may redial a relay that stayed down on its own: only
+/// while the app is open and the device has a network (#11977).
+final canRedialRelaysProvider = Provider<Future<bool> Function()>((ref) {
+  final isForeground = ref.watch(appForegroundProvider);
+  final deviceIsOffline = ref.watch(deviceIsOfflineProvider);
+  return () async => isForeground && !await deviceIsOffline();
+});
+
 /// The one app-wide owner of connectivity-driven relay repair, so a pool that
 /// collapsed during an offline window self-heals on every route, not only on
 /// an app-foreground transition (#3161).

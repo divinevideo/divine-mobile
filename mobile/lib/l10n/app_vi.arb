@@ -2489,9 +2489,19 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "Ảnh đại diện tác giả",
+  "userAvatarLabel": "Ảnh đại diện",
+  "userAvatarNamedLabel": "Ảnh đại diện của {name}",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
+  "feedFilteredTitle": "Không còn video nào để hiển thị",
+  "feedHiddenCamera": "Bạn chỉ xem được video mà chúng tôi đã xác minh là quay bằng camera. Chúng tôi chưa thể xác minh điều đó với những video này.",
+  "feedHiddenHost": "Bạn chỉ xem được video do Divine lưu trữ. Những video này được lưu trữ ở nơi khác.",
+  "feedHiddenShape": "Bạn chỉ xem được video vuông. Những video này có hình dạng khác.",
+  "feedHiddenLabels": "Bộ lọc nội dung và an toàn đã ẩn video ở đây.",
+  "feedHiddenBlocked": "Cài đặt chặn hoặc tắt tiếng đã ẩn video ở đây.",
+  "feedHiddenUnavailable": "Những video này không còn khả dụng hoặc không phát được trên thiết bị này. Hãy thử bảng tin khác.",
+  "feedReviewSettings": "Xem lại cài đặt",
   "feedForYouEmpty": "Bảng tin Dành cho bạn đang trống.\nKhám phá video và theo dõi nhà sáng tạo để định hình nó.",
   "feedFollowingNothingNew": "Không có gì mới từ người bạn theo dõi.\nTìm thêm nhà sáng tạo bạn thích và theo dõi họ nhé.",
   "feedFollowingAllSeen": "Bạn đã xem hết rồi.\nBạn đã xem tất cả video từ những người bạn theo dõi.",
@@ -4720,6 +4730,7 @@
     "description": "Snackbar shown when deleting one of the user's own comments fails."
   },
   "commentsHeaderCount": "{count, plural, =1{{count} bình luận} other{{count} bình luận}}",
+  "commentsNewCount": "{count} mới",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
     "placeholders": {
@@ -6494,7 +6505,6 @@
   "videoEditorSplitPlayheadOutsideClip": "Đầu phát phải nằm trong clip đã chọn để tách.",
   "videoEditorTimelineTrimStartSemanticLabel": "Cắt đầu",
   "videoEditorTimelineTrimEndSemanticLabel": "Cắt cuối",
-  "videoEditorTimelineTrimClipSemanticLabel": "Cắt clip",
   "videoEditorTimelineTrimClipHint": "Kéo các tay cầm để điều chỉnh thời lượng clip",
   "videoEditorTimelineDraggingClipSemanticLabel": "Đang kéo clip {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {
@@ -8371,6 +8381,7 @@
   "listRecoveryReadOnly": "Một số thay đổi đã lưu trong danh sách video cần được khôi phục. Bạn có thể xem danh sách video, nhưng việc chỉnh sửa đang tạm dừng.",
   "listAddToLists": "Thêm vào danh sách",
   "accountDeletionProcessingSignOutFailed": "Tài khoản của bạn đang được xử lý xóa, nhưng chúng tôi chưa thể đăng xuất cho bạn. Hãy thử lại.",
+  "accountDeletionCompletedStillSignedIn": "Tài khoản Divine của bạn đã bị xóa, nhưng bạn vẫn đang đăng nhập trên thiết bị này. Hãy thử lại.",
   "videoEditorLoopRepairSmoothed": "Đã làm mượt vòng lặp",
   "videoEditorLoopRepairProgress": "Đang căn chỉnh vòng lặp…",
   "videoEditorLoopRepairTrimmed": "Đã làm mượt vòng lặp. Đã cắt {seconds} giây.",

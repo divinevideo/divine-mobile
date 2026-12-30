@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:models/models.dart';
 import 'package:openvine/config/adaptive_classics.dart';
-import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_refresh_helpers.dart';
@@ -110,7 +109,14 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
         final existing = state.value!;
         if (existing.videos.isNotEmpty &&
             (adaptive || !existing.containsRecommendations)) {
-          return existing.copyWith(videos: _filterVideos(existing.videos));
+          final window = filterFeedWindow(
+            ref.read(videosRepositoryProvider),
+            existing.videos,
+          );
+          return existing.copyWith(
+            videos: window.videos,
+            hiddenReasons: window.reasons,
+          );
         }
       }
       return const VideoFeedState(videos: [], hasMoreContent: false);
@@ -126,6 +132,7 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
   }) async {
     final generation = _feedGeneration;
     bool isCurrent() => ref.mounted && generation == _feedGeneration;
+    final reasons = <FeedHiddenReason>{};
     Object? restError;
     StackTrace? restStackTrace;
 
@@ -148,6 +155,7 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
             return const HomeFeedResult(videos: [], hasMore: false);
           }
           final filteredResult = _filterRepositoryResult(result);
+          reasons.addAll(filteredResult.hiddenReasons);
 
           if (filteredResult.videos.isNotEmpty ||
               (filteredResult.hasMore ?? false)) {
@@ -268,14 +276,25 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
     );
 
     final allVideos = ref.read(videoEventServiceProvider).discoveryVideos;
-    final classicVideos = dedupeByFeedKey(
-      _filterVideos(allVideos.where((v) => v.isOriginalVine).toList()),
-    )..sort((a, b) => (b.originalLoops ?? 0).compareTo(a.originalLoops ?? 0));
+    final window = filterFeedWindow(
+      ref.read(videosRepositoryProvider),
+      allVideos.where((v) => v.isOriginalVine).toList(),
+      previous: reasons,
+    );
+    final classicVideos = dedupeByFeedKey(window.videos)
+      ..sort((a, b) => (b.originalLoops ?? 0).compareTo(a.originalLoops ?? 0));
 
     // Take top entries then shuffle for variety
     final topClassics = classicVideos.take(_pageSize).toList()..shuffle();
 
-    if (topClassics.isEmpty && preserveCurrentOnEmptyFallback) {
+    // The viewer's filters explain an empty grid only when no request failed.
+    final hiddenReasons = restStackTrace == null
+        ? window.reasons
+        : const <FeedHiddenReason>{};
+
+    if (topClassics.isEmpty &&
+        (hiddenReasons.isEmpty || restError == null) &&
+        preserveCurrentOnEmptyFallback) {
       final failure = restError;
       if (failure == null) {
         throw StateError('Classics API unavailable');
@@ -285,8 +304,9 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
 
     return VideoFeedState(
       videos: topClassics,
+      hiddenReasons: hiddenReasons,
       hasMoreContent: classicVideos.length > _pageSize,
-      error: restError?.toString(),
+      error: hiddenReasons.isEmpty ? restError?.toString() : null,
       lastUpdated: DateTime.now(),
     );
   }
@@ -372,7 +392,10 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
         return;
       }
       final filteredVideos = dedupeByFeedKey(
-        _filterVideos(page.videos),
+        filterFeedWindow(
+          ref.read(videosRepositoryProvider),
+          page.videos,
+        ).videos,
         alreadySeen: currentState.videos.map((v) => v.feedDedupKey),
       );
 
@@ -412,23 +435,13 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
   }
 
   HomeFeedResult _filterRepositoryResult(HomeFeedResult result) {
-    return HomeFeedResult(
-      videos: _filterVideos(result.videos),
-      videoListSources: result.videoListSources,
-      listOnlyVideoIds: result.listOnlyVideoIds,
-      consumedItemCount: result.consumedItemCount,
-      nextCursor: result.nextCursor,
-      paginationCursor: result.paginationCursor,
-      hasMore: result.hasMore,
-      recommendationPageCount: result.recommendationPageCount,
+    final window = filterFeedWindow(
+      ref.read(videosRepositoryProvider),
+      result.videos,
+      previous: result.hiddenReasons,
     );
+    return result.withVideos(window.videos, hiddenReasons: window.reasons);
   }
-
-  List<VideoEvent> _filterVideos(List<VideoEvent> videos) => ref
-      .read(videosRepositoryProvider)
-      .applyContentPreferences(
-        videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
-      );
 }
 
 bool _hideRankedWindow(

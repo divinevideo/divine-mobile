@@ -18,7 +18,11 @@ import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 
 import 'support/transaction_probe.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
+  }
+}
 
 class _MockMessageService extends Mock implements NIP17MessageService {}
 

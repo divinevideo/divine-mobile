@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 48** (see `app_database.dart`).
+**Version: 50** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -809,3 +809,12 @@ Keep each watched event ID and, when known, the publication key shared by
 its revisions. An address learned later inherits the original playback time.
 Retain both keys on salvage and remove them with the account, including
 during the startup sweep for removed accounts.
+
+## Version 50: events held with a scheduled post
+
+`scheduled_posts` gains `held_events_json`: the signed events a scheduled video
+points to, its sound and its captions, which must not be public before the
+video is (#12432). A post scheduled by an earlier version keeps a null there.
+Its sound and captions went out when it was scheduled, so nothing is left to
+publish for it. An upgrade from before version 18 creates the table with the
+column already in it, so the step adds the column only where it is missing.

@@ -2771,6 +2771,29 @@ void main() {
       );
     });
 
+    testWidgets('announces a picture that opens as a button', (tester) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          userIdHex: testUserHex,
+          isOwnProfile: true,
+          profile: createTestProfile(
+            displayName: 'Test User',
+            picture: 'https://example.com/avatar.jpg',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.byType(UserAvatar)),
+        isSemantics(
+          label: lookupAppLocalizations(const Locale('en')).userAvatarLabel,
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+    });
+
     testWidgets('avatar lightbox seeds placeholder with the pubkey so the '
         'fallback colour matches the rest of the app when the image fails', (
       tester,

@@ -2897,9 +2897,19 @@
     }
   },
   "videoAuthorAvatarSemanticLabel": "రచయిత అవతార్",
+  "userAvatarLabel": "వినియోగదారు అవతార్",
+  "userAvatarNamedLabel": "{name} అవతార్",
   "@videoAuthorAvatarSemanticLabel": {
     "description": "Semantic label for the author's circular profile avatar on feed video metadata. Screen reader only."
   },
+  "feedFilteredTitle": "చూపించడానికి వీడియోలేవీ మిగల్లేదు",
+  "feedHiddenCamera": "కెమెరాతో తీశారని నిర్ధారించిన వీడియోలు మాత్రమే కనిపించేలా మీ సెట్టింగ్‌లు ఉన్నాయి. ఈ వీడియోలను కెమెరాతో తీశారో లేదో మేము నిర్ధారించలేకపోయాం.",
+  "feedHiddenHost": "Divine హోస్ట్ చేసిన వీడియోలు మాత్రమే మీకు కనిపిస్తాయి. ఈ వీడియోలను వేరే చోట హోస్ట్ చేశారు.",
+  "feedHiddenShape": "స్క్వేర్ వీడియోలు మాత్రమే మీకు కనిపిస్తాయి. ఈ వీడియోల ఆకారం వేరుగా ఉంది.",
+  "feedHiddenLabels": "కంటెంట్, భద్రతా ఫిల్టర్‌లు ఇక్కడ వీడియోలను దాచాయి.",
+  "feedHiddenBlocked": "బ్లాక్ లేదా మ్యూట్ సెట్టింగ్‌ల వల్ల ఇక్కడ వీడియోలు కనిపించడం లేదు.",
+  "feedHiddenUnavailable": "ఈ వీడియోలు ఇక అందుబాటులో లేవు లేదా ఈ పరికరంలో ప్లే కావు. మరో ఫీడ్‌ని ప్రయత్నించండి.",
+  "feedReviewSettings": "సెట్టింగ్‌లను పరిశీలించండి",
   "feedForYouEmpty": "మీ కోసం మీ ఫీడ్ ఖాళీగా ఉంది.\nవీడియోలను అన్వేషించండి మరియు దానిని ఆకృతి చేయడానికి సృష్టికర్తలను అనుసరించండి.",
   "feedFollowingNothingNew": "మీరు అనుసరించే వ్యక్తుల నుండి కొత్తగా ఏమీ లేదు.\nమీకు నచ్చిన మరిన్ని సృష్టికర్తలను కనుగొని వారిని అనుసరించండి.",
   "feedFollowingAllSeen": "మీరు అన్నీ చూశారు.\nమీరు అనుసరించే వ్యక్తుల అన్ని వీడియోలను మీరు ఇప్పటికే చూశారు.",
@@ -5439,6 +5449,7 @@
     "description": "Snackbar shown when deleting one of the user's own comments fails."
   },
   "commentsHeaderCount": "{count, plural, =1{{count}వ్యాఖ్య} other{{count}వ్యాఖ్యలు}}",
+  "commentsNewCount": "{count, plural, =1{{count} కొత్తది} other{{count} కొత్తవి}}",
   "@commentsHeaderCount": {
     "description": "Header above the comments list showing the total comment count.",
     "placeholders": {
@@ -7279,7 +7290,6 @@
   "videoEditorSplitPlayheadOutsideClip": "ప్లేహెడ్ విభజించడానికి ఎంచుకున్న క్లిప్‌లో ఉండాలి.",
   "videoEditorTimelineTrimStartSemanticLabel": "ట్రిమ్ ప్రారంభం",
   "videoEditorTimelineTrimEndSemanticLabel": "ట్రిమ్ ముగింపు",
-  "videoEditorTimelineTrimClipSemanticLabel": "క్లిప్‌ను కత్తిరించండి",
   "videoEditorTimelineTrimClipHint": "క్లిప్ వ్యవధిని సర్దుబాటు చేయడానికి హ్యాండిల్‌లను లాగండి",
   "videoEditorTimelineDraggingClipSemanticLabel": "డ్రాగింగ్ క్లిప్ {index}",
   "@videoEditorTimelineDraggingClipSemanticLabel": {
@@ -9972,6 +9982,7 @@
   "listRecoveryReadOnly": "వీడియో జాబితాల్లో సేవ్ చేసిన కొన్ని మార్పులను పునరుద్ధరించాలి. మీరు వీడియో జాబితాలను చూడవచ్చు, కానీ సవరించడం తాత్కాలికంగా నిలిపివేయబడింది.",
   "listAddToLists": "జాబితాలకు జోడించండి",
   "accountDeletionProcessingSignOutFailed": "మీ ఖాతాను తొలగించే ప్రక్రియ కొనసాగుతోంది, కానీ మేము సైన్ అవుట్‌ను పూర్తి చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.",
+  "accountDeletionCompletedStillSignedIn": "మీ Divine ఖాతా తొలగించబడింది, కానీ మీరు ఈ పరికరంలో ఇంకా సైన్ ఇన్ అయి ఉన్నారు. మళ్లీ ప్రయత్నించండి.",
   "videoEditorLoopRepairSmoothed": "లూప్ సాఫీగా మారింది",
   "videoEditorLoopRepairProgress": "మీ లూప్‌ను సమలేఖనం చేస్తున్నాం…",
   "videoEditorLoopRepairTrimmed": "లూప్ సాఫీగా మారింది. {seconds} సె. తొలగించాం.",

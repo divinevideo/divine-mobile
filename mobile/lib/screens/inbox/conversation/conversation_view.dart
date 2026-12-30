@@ -2,8 +2,10 @@
 // ABOUTME: Displays grouped message bubbles and a bottom input bar.
 
 import 'dart:async';
+import 'dart:convert' show jsonDecode;
 import 'dart:io';
 
+import 'package:db_client/db_client.dart' show OutgoingWrapStatus;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart'
     show
@@ -41,6 +43,8 @@ import 'package:openvine/blocs/sound_requests/sound_requests_cubit.dart';
 import 'package:openvine/collab_room/view/collab_room_invite_card.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/social_return/social_drafts.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/models/collaborator_invite.dart';
@@ -87,6 +91,7 @@ import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/utils/clipboard_utils.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/utils/string_utils.dart';
 import 'package:openvine/utils/user_identifier_line_resolver.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
@@ -1352,6 +1357,95 @@ class _SendBarComposer extends ConsumerStatefulWidget {
 class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
   final _controller = TextEditingController();
 
+  SocialDraft? _socialDraft;
+
+  static bool _hasQueuedClipWeekInvite(ConversationState thread) {
+    final persistedIds = {for (final m in thread.messages) m.id};
+    for (final row in thread.pendingOutgoing) {
+      if (row.recipientWrapStatus != OutgoingWrapStatus.pending &&
+          row.recipientWrapStatus != OutgoingWrapStatus.failed) {
+        continue;
+      }
+      if (persistedIds.contains(row.rumorId)) continue;
+      try {
+        final decoded = jsonDecode(row.rumorEventJson);
+        if (decoded is! Map<String, dynamic>) continue;
+        final tags = decoded['tags'];
+        if (tags is! List) continue;
+        final hasInviteTag = tags.any(
+          (tag) =>
+              tag is List &&
+              tag.length == 2 &&
+              tag[0] == weekTag &&
+              tag[1] == 'invite',
+        );
+        if (hasInviteTag) return true;
+      } on FormatException {
+        continue;
+      }
+    }
+    return false;
+  }
+
+  Map<String, SocialDraft> _socialChoices() {
+    final owner = ref.read(nostrSessionProvider).signedInPubkey;
+    if (owner == null ||
+        widget.participantPubkeys.length != 1 ||
+        !widget.hasComposer) {
+      return {};
+    }
+    final thread = context.read<ConversationBloc>().state;
+    final composer = context.read<DmComposerCubit>().state;
+    return socialDrafts(
+      l10n: context.l10n,
+      owner: owner,
+      recipients: widget.participantPubkeys,
+      hidden: ref
+          .read(contentBlocklistRepositoryProvider)
+          .isHiddenFromDmsForAccount(owner, widget.participantPubkeys.single),
+      ready:
+          thread.status == ConversationStatus.loaded &&
+          thread.sendStatus != SendStatus.sending &&
+          !thread.pendingOutgoing.any(
+            (row) => row.recipientWrapStatus == OutgoingWrapStatus.pending,
+          ) &&
+          composer.attachments.isEmpty &&
+          !composer.isSending &&
+          !context.read<DmRestoreStatusCubit>().state.mayBeIncomplete,
+      messages: thread.messages,
+      now: DateTime.now(),
+      allowInvite: !_hasQueuedClipWeekInvite(thread),
+    );
+  }
+
+  Future<void> _onSocial() async {
+    final choices = _socialChoices();
+    if (choices.isEmpty || _controller.text.isNotEmpty) {
+      _showErrorToastAndAnnounce(
+        context,
+        choices.isEmpty ? context.l10n.dmWeekClosed : context.l10n.dmWeekStale,
+      );
+      return;
+    }
+    final choice = await context.showVideoPausingSelectionMenu(
+      title: Text(context.l10n.dmWatchTogether),
+      options: [
+        for (final label in choices.keys)
+          VineBottomSheetSelectionOptionData(label: label, value: label),
+      ],
+    );
+    if (!mounted || choice == null || _controller.text.isNotEmpty) return;
+    final draft = choices[choice];
+    if (draft == null || !_socialChoices().containsValue(draft)) return;
+    _socialDraft = draft;
+    // Choosing a draft isn't typing and never sends a typing indicator.
+    _previousText = draft.text;
+    _controller.value = TextEditingValue(
+      text: draft.text,
+      selection: TextSelection.collapsed(offset: draft.text.length),
+    );
+  }
+
   /// The text last sent, put back if the send is refused as too long.
   String? _lastSubmitted;
 
@@ -1374,6 +1468,7 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
 
   void _onComposerChanged() {
     final current = _controller.text;
+    if (current != _socialDraft?.text) _socialDraft = null;
     final typed = isTypingInput(previous: _previousText, current: current);
     _previousText = current;
     // Only a 1:1 chat signals. In a group every keystroke would become the
@@ -1446,6 +1541,12 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
   /// The first clips or draft sent are held for a notice saying what the
   /// recipient can do with them, and stay in the field if it is dismissed.
   Future<void> _send(String text) async {
+    final draft = _socialDraft;
+    if (draft != null &&
+        (draft.text != text || !_socialChoices().containsValue(draft))) {
+      _showErrorToastAndAnnounce(context, context.l10n.dmWeekStale);
+      return;
+    }
     final composer = widget.hasComposer
         ? context.read<DmComposerCubit>()
         : null;
@@ -1467,6 +1568,11 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
       if (attachmentCount > 0) textCreatedAt = createdAt + attachmentCount;
     }
     if (!mounted || text.isEmpty) return;
+    if (draft != null &&
+        (_socialDraft != draft || !_socialChoices().containsValue(draft))) {
+      _showErrorToastAndAnnounce(context, context.l10n.dmWeekStale);
+      return;
+    }
     _lastSubmitted = text;
     _controller.clear();
     DmSendFlightScope.maybeOf(
@@ -1479,6 +1585,10 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
             context.read<DmRestoreStatusCubit>().state.mayBeIncomplete,
         recipientPubkeys: widget.participantPubkeys,
         content: text,
+        additionalTags: [
+          if (draft?.action case final String action)
+            [weekTag, action, ?draft?.invitation],
+        ],
         createdAt: textCreatedAt,
       ),
     );
@@ -1530,6 +1640,17 @@ class _SendBarComposerState extends ConsumerState<_SendBarComposer> {
           category: LogCategory.ui,
         ),
         actions: [
+          if (socialPreview &&
+              withAttachments &&
+              widget.participantPubkeys.length == 1 &&
+              !sending &&
+              !hasAttachments)
+            MessageInputButtonAction(
+              icon: DivineIconName.users,
+              semanticLabel: l10n.dmWatchTogether,
+              semanticIdentifier: 'dm_composer_together_button',
+              onPressed: _onSocial,
+            ),
           if (withAttachments && offersClips)
             MessageInputButtonAction(
               icon: DivineIconName.videoCamera,

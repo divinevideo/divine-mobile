@@ -26,8 +26,8 @@ import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/classic_viners_slider.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/user_name.dart';
-import 'package:openvine/widgets/video_grid_preview.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -150,6 +150,16 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
 
     if (videos.isEmpty) {
       _feedTracker?.trackEmptyFeed('classics');
+      if (feedState.hiddenReasons.isNotEmpty && feedState.error == null) {
+        return RefreshableFeedStateView(
+          onRefresh: _refreshClassics,
+          child: FilteredFeedNotice(
+            reasons: feedState.hiddenReasons,
+            isLoading: feedState.isLoadingMore || feedState.isRefreshing,
+            onRetry: _refreshClassics,
+          ),
+        );
+      }
       return RefreshableFeedStateView(
         autoRefresh: true,
         onRefresh: _refreshClassics,
@@ -404,9 +414,6 @@ class _ClassicVideoItem extends StatelessWidget {
   final List<VideoEvent> videos;
   final VideoGridTapCallback onVideoTap;
 
-  /// Room the author's name takes at the bottom.
-  static const double _authorHeight = 24;
-
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -423,9 +430,8 @@ class _ClassicVideoItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
           child: Stack(
             children: [
-              VideoGridPreview(
-                video: video,
-                bottomInset: _authorHeight,
+              VideoTileThumbnailBoundary(
+                key: ValueKey(video.id),
                 child: VideoThumbnailWidget(video: video),
               ),
               Positioned(

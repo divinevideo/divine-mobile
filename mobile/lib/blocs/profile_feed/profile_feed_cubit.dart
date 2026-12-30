@@ -150,6 +150,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// re-fetch. Same source-cache category as the injected dependencies.
   List<VideoEvent> _unfilteredVideos = const [];
 
+  // Relay videos are filtered before the seed is merged into a page. Keep
+  // only the explanation when that leaves no videos to merge.
+  final _relayHiddenReasons = <FeedHiddenReason>{};
+
   /// Whether the API has answered a refresh since the saved list was restored,
   /// so that the first page requested for that list is an older one.
   bool _apiRefreshed = false;
@@ -272,9 +276,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     unawaited(_subscribe());
 
     emit(
-      state.copyWith(
+      _applyFeedFilters(relaySeed).copyWith(
         status: ProfileFeedStatus.ready,
-        videos: _applyFeedFilters(relaySeed),
         // The cached list already ordered `videos`, so it has to reach state
         // on the same emit: ProfileFeedPinsChanged is still queued behind
         // this handler, and until it lands `isPinned` would contradict what
@@ -331,9 +334,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     unawaited(_subscribe());
 
     emit(
-      state.copyWith(
+      _applyFeedFilters(merged).copyWith(
         status: ProfileFeedStatus.ready,
-        videos: _applyFeedFilters(merged),
         pinnedCoordinates: _pinnedCoordinates,
         nextBefore: cached.nextBefore,
         totalVideoCount: cached.totalVideoCount,
@@ -393,8 +395,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
                       merged.length < totalCount)));
       final position = keepsPosition ? state.nextBefore : null;
       emit(
-        state.copyWith(
-          videos: _applyFeedFilters(merged),
+        _applyFeedFilters(merged).copyWith(
           nextBefore: goesOn ? position ?? head.nextBefore : null,
           totalVideoCount: totalCount ?? state.totalVideoCount,
           hasMoreContent: goesOn,
@@ -726,8 +727,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         // older video end the list.
         final relaysDecide = !_apiPagesList(state);
         emit(
-          state.copyWith(
-            videos: _applyFeedFilters(_unfilteredVideos),
+          _applyFeedFilters(_unfilteredVideos).copyWith(
             hasMoreContent: relaysDecide
                 ? foundOlder || !finished
                 : state.hasMoreContent,
@@ -825,9 +825,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     final filtered = _applyFeedFilters(_unfilteredVideos);
 
     emit(
-      state.copyWith(
+      filtered.copyWith(
         status: ProfileFeedStatus.ready,
-        videos: filtered,
         hasMoreContent:
             hasMore ??
             pageVideos.length >= AppConstants.hasMoreContentThreshold,
@@ -837,7 +836,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         hasLoadMoreError: false,
         isRefreshing: false,
         isFetchingTotalCount: false,
-        isInitialLoad: _shouldKeepInitialLoad(videosEmpty: filtered.isEmpty),
+        isInitialLoad: _shouldKeepInitialLoad(
+          videosEmpty: filtered.videos.isEmpty,
+        ),
         lastUpdated: DateTime.now(),
       ),
     );
@@ -882,8 +883,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       removeTombstones: _withoutTombstones,
     );
     emit(
-      state.copyWith(
-        videos: _applyFeedFilters(_unfilteredVideos),
+      _applyFeedFilters(_unfilteredVideos).copyWith(
         lastUpdated: DateTime.now(),
       ),
     );
@@ -903,19 +903,23 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       mergeProfileFeedVideoLists(_unfilteredVideos, snapshot),
     );
     final filtered = _applyFeedFilters(merged);
-    if (_sameVideoSequence(state.videos, filtered)) return;
+    if (_sameVideoSequence(state.videos, filtered.videos) &&
+        setEquals(state.hiddenReasons, filtered.hiddenReasons)) {
+      return;
+    }
 
     if (merged.isNotEmpty) _completeInitialLoad();
     _unfilteredVideos = merged;
     emit(
-      state.copyWith(
-        status: _statusShowing(filtered),
-        videos: filtered,
+      filtered.copyWith(
+        status: _statusShowing(filtered.videos),
         hasMoreContent: state.totalVideoCount != null
             ? state.hasMoreContent
             : merged.length >= AppConstants.hasMoreContentThreshold,
         isRefreshing: false,
-        isInitialLoad: _shouldKeepInitialLoad(videosEmpty: filtered.isEmpty),
+        isInitialLoad: _shouldKeepInitialLoad(
+          videosEmpty: filtered.videos.isEmpty,
+        ),
         lastUpdated: DateTime.now(),
       ),
     );
@@ -929,8 +933,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     // Re-filter in place over the cached source — no re-fetch, no re-key
     // (#4782). Equatable suppresses the emit when the filtered list is
     // unchanged.
-    final videos = _applyFeedFilters(_unfilteredVideos);
-    emit(state.copyWith(status: _statusShowing(videos), videos: videos));
+    if (_unfilteredVideos.isEmpty && _relayHiddenReasons.isNotEmpty) {
+      _unfilteredVideos = _relayVideosSnapshot();
+    }
+    final filtered = _applyFeedFilters(_unfilteredVideos);
+    emit(filtered.copyWith(status: _statusShowing(filtered.videos)));
   }
 
   /// The status to emit alongside [videos]: [ProfileFeedStatus.failure] means
@@ -1009,8 +1016,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     final showing = _pinsShowingAVideo();
     final everyPinShows = _pinnedCoordinates.every(showing.contains);
     emit(
-      state.copyWith(
-        videos: _applyFeedFilters(_unfilteredVideos),
+      _applyFeedFilters(_unfilteredVideos).copyWith(
         unavailablePinnedCoordinates: state.unavailablePinnedCoordinates
             .where((coordinate) => !showing.contains(coordinate))
             .toList(),
@@ -1130,8 +1136,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     _adoptPinCoordinates(coordinates);
     _pinListRead = !event.provisional;
     emit(
-      state.copyWith(
-        videos: _applyFeedFilters(_unfilteredVideos),
+      _applyFeedFilters(_unfilteredVideos).copyWith(
         pinnedCoordinates: coordinates,
         pinCheck: ProfileFeedPinCheck.pending,
       ),
@@ -1201,7 +1206,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
             _holdResolvedPinnedVideo(coordinate, video);
           }
         }
-        emit(state.copyWith(videos: _applyFeedFilters(_unfilteredVideos)));
+        emit(_applyFeedFilters(_unfilteredVideos));
       } on Object catch (error, stackTrace) {
         if (isClosed) return;
         addError(error, stackTrace);
@@ -1269,8 +1274,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
           released.contains(coordinate) && !showing.contains(coordinate);
       final unchecked = released.any((c) => !checked.contains(c));
       emit(
-        state.copyWith(
-          videos: _applyFeedFilters(_unfilteredVideos),
+        _applyFeedFilters(_unfilteredVideos).copyWith(
           pinnedCoordinates: released,
           unavailablePinnedCoordinates: unavailable
               .where(stillMissing)
@@ -1348,8 +1352,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     _pinListRead = true;
     _resolvedPinnedVideos.remove(coordinate);
     emit(
-      state.copyWith(
-        videos: _applyFeedFilters(_unfilteredVideos),
+      _applyFeedFilters(_unfilteredVideos).copyWith(
         pinnedCoordinates: coordinates,
         unavailablePinnedCoordinates: state.unavailablePinnedCoordinates
             .where((candidate) => candidate != coordinate)
@@ -1457,8 +1460,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       _resolvedPinnedVideos.remove(coordinate);
     }
     emit(
-      state.copyWith(
-        videos: _applyFeedFilters(_unfilteredVideos),
+      _applyFeedFilters(_unfilteredVideos).copyWith(
         pinnedCoordinates: coordinates,
         isPinMutationInFlight: false,
         pinFeedback: event.quiet
@@ -1497,8 +1499,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
           .where((v) => !v.isRepost)
           .toList(),
     );
+    _relayHiddenReasons.clear();
+    final visible = _filterVisible(videos, onHidden: _relayHiddenReasons.add);
+    if (visible.isNotEmpty) _relayHiddenReasons.clear();
     return [
-      ..._filterVisible(videos),
+      ...visible,
       ..._withoutTombstones(videos.where((v) => v.isExpired).toList()),
     ];
   }
@@ -1506,18 +1511,27 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// Every emit derives the displayed sequence through here, so the pinned
   /// videos lead it on every path (cold load, pagination, relay snapshot,
   /// enrichment, filter change) rather than only on the ones that remembered.
-  List<VideoEvent> _applyFeedFilters(List<VideoEvent> videos) {
-    final filtered = _filterVisible(videos);
-    if (_pinnedCoordinates.isEmpty) return filtered;
-    return overlayPinnedVideos(
-      base: filtered,
-      pinnedCoordinates: _pinnedCoordinates,
-      resolved: {
-        for (final video in _filterVisible(
-          _resolvedPinnedVideos.values.toList(),
-        ))
-          video.divineAddress!: video,
-      },
+  ProfileFeedState _applyFeedFilters(List<VideoEvent> videos) {
+    final reasons = <FeedHiddenReason>{
+      if (videos.isEmpty) ..._relayHiddenReasons,
+    };
+    final filtered = _filterVisible(videos, onHidden: reasons.add);
+    final visible = _pinnedCoordinates.isEmpty
+        ? filtered
+        : overlayPinnedVideos(
+            base: filtered,
+            pinnedCoordinates: _pinnedCoordinates,
+            resolved: {
+              for (final video in _filterVisible(
+                _resolvedPinnedVideos.values.toList(),
+                onHidden: reasons.add,
+              ))
+                video.divineAddress!: video,
+            },
+          );
+    return state.copyWith(
+      videos: visible,
+      hiddenReasons: visible.isEmpty ? Set.unmodifiable(reasons) : const {},
     );
   }
 
@@ -1526,12 +1540,16 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ///
   /// A profile shows its author's videos in any shape, and the replies they
   /// kept in a comment thread.
-  List<VideoEvent> _filterVisible(List<VideoEvent> videos) {
+  List<VideoEvent> _filterVisible(
+    List<VideoEvent> videos, {
+    void Function(FeedHiddenReason)? onHidden,
+  }) {
     if (videos.isEmpty) return videos;
     return _videosRepository.applyContentPreferences(
       videos,
       includeFeedShape: false,
       includeReplyOnly: true,
+      onHidden: onHidden,
     );
   }
 

@@ -24,6 +24,18 @@ class DivineUploadHeaders {
   /// Advertised by `HEAD /upload` response.
   static const String dataHost = 'X-Divine-Upload-Data-Host';
 
+  /// Recommended byte threshold above which clients should start directly on
+  /// resumable sessions instead of a whole-file direct `PUT /upload`.
+  ///
+  /// Advertised by `HEAD /upload` response.
+  static const String resumableThreshold =
+      'X-Divine-Upload-Resumable-Threshold';
+
+  /// Maximum body size in bytes accepted by direct `PUT /upload`.
+  ///
+  /// Advertised by `HEAD /upload` response.
+  static const String directUploadMaxBytes = 'X-Divine-Direct-Upload-Max-Bytes';
+
   /// Current byte offset acknowledged by the server.
   ///
   /// Returned in chunk upload and session query responses.

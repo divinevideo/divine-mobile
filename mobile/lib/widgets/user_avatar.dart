@@ -10,6 +10,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/avatar_svg/avatar_svg_cubit.dart';
 import 'package:openvine/blocs/new_profile_videos/new_profile_videos_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/avatar_svg_repository_provider.dart';
 import 'package:openvine/repositories/avatar_svg_repository.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
@@ -35,7 +36,7 @@ enum UserAvatarPlaceholderTone {
 /// placeholder (the list-card member collage) gives the same person the
 /// same accent everywhere. An empty seed lands on the first tone.
 UserAvatarPlaceholderTone userAvatarToneForSeed(String seed) =>
-    _Placeholder.toneForSeed(seed);
+    UserAvatarPlaceholder._toneForSeed(seed);
 
 /// The fill and figure ink [UserAvatar] pairs for [tone].
 ///
@@ -45,7 +46,7 @@ UserAvatarPlaceholderTone userAvatarToneForSeed(String seed) =>
 ({Color base, Color figure}) userAvatarPlaceholderColors(
   UserAvatarPlaceholderTone tone,
 ) {
-  final palette = _Placeholder._palettes[tone] ?? _Placeholder._fallbackPalette;
+  final palette = UserAvatarPlaceholder._paletteOf(tone);
   return (base: palette.base, figure: palette.figure);
 }
 
@@ -190,7 +191,11 @@ class UserAvatar extends StatelessWidget {
           )
         : avatar;
     return Semantics(
-      label: semanticLabel ?? (name != null ? '$name avatar' : 'User avatar'),
+      label:
+          semanticLabel ??
+          (name != null
+              ? context.l10n.userAvatarNamedLabel(name!)
+              : context.l10n.userAvatarLabel),
       button: onTap != null,
       child: onTap == null
           ? decorated
@@ -213,14 +218,23 @@ class UserAvatar extends StatelessWidget {
 
   bool get _isSvgImageUrl => isSvgImageUrl(imageUrl);
 
-  Widget _buildPlaceholder() => _Placeholder(
-    size: size,
-    placeholderTone: placeholderTone,
-    placeholderSeed: placeholderSeed,
-    semanticLabel: semanticLabel,
-    imageUrl: imageUrl,
-    name: name,
-  );
+  Widget _buildPlaceholder() =>
+      UserAvatarPlaceholder(size: size, tone: _placeholderTone);
+
+  UserAvatarPlaceholderTone get _placeholderTone {
+    if (placeholderTone != UserAvatarPlaceholderTone.auto) {
+      return placeholderTone;
+    }
+
+    final stableSeed = placeholderSeed?.trim();
+    final seed = stableSeed != null && stableSeed.isNotEmpty
+        ? stableSeed
+        : [name, imageUrl, semanticLabel]
+              .whereType<String>()
+              .where((value) => value.trim().isNotEmpty)
+              .join('|');
+    return userAvatarToneForSeed(seed);
+  }
 
   /// Decode width in device pixels: [logicalSize] when given, else
   /// [decodeSize], else this avatar's [size].
@@ -401,22 +415,24 @@ class _AvatarSvgContent extends StatelessWidget {
   }
 }
 
-class _Placeholder extends StatelessWidget {
-  const _Placeholder({
+/// The head-and-shoulders figure [UserAvatar] shows for an account without a
+/// picture, for a surface that gives its avatars a shape of its own, such as
+/// the round ones on a sticker.
+///
+/// Fills its box, which is [size] across, up to the corners: the surface
+/// around it clips it.
+class UserAvatarPlaceholder extends StatelessWidget {
+  const UserAvatarPlaceholder({
     required this.size,
-    required this.placeholderTone,
-    required this.placeholderSeed,
-    required this.semanticLabel,
-    required this.imageUrl,
-    required this.name,
+    required this.tone,
+    super.key,
   });
 
   final double size;
-  final UserAvatarPlaceholderTone placeholderTone;
-  final String? placeholderSeed;
-  final String? semanticLabel;
-  final String? imageUrl;
-  final String? name;
+
+  /// The accent the figure is drawn in: an account's from
+  /// [userAvatarToneForSeed] with its pubkey.
+  final UserAvatarPlaceholderTone tone;
 
   static const List<UserAvatarPlaceholderTone> _paletteOrder = [
     UserAvatarPlaceholderTone.yellow,
@@ -472,9 +488,10 @@ class _Placeholder extends StatelessWidget {
   static Color _darken(Color color, double amount) =>
       Color.lerp(color, VineTheme.backgroundColor, amount) ?? color;
 
-  static _AvatarPalette get _fallbackPalette => _palettes.values.first;
+  static _AvatarPalette _paletteOf(UserAvatarPlaceholderTone tone) =>
+      _palettes[tone] ?? _palettes.values.first;
 
-  static UserAvatarPlaceholderTone toneForSeed(String seed) {
+  static UserAvatarPlaceholderTone _toneForSeed(String seed) {
     if (seed.isEmpty) return UserAvatarPlaceholderTone.yellow;
 
     final index =
@@ -483,24 +500,9 @@ class _Placeholder extends StatelessWidget {
     return _paletteOrder[index];
   }
 
-  UserAvatarPlaceholderTone get _effectiveTone {
-    if (placeholderTone != UserAvatarPlaceholderTone.auto) {
-      return placeholderTone;
-    }
-
-    final stableSeed = placeholderSeed?.trim();
-    final seed = stableSeed != null && stableSeed.isNotEmpty
-        ? stableSeed
-        : [name, imageUrl, semanticLabel]
-              .whereType<String>()
-              .where((value) => value.trim().isNotEmpty)
-              .join('|');
-    return toneForSeed(seed);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final palette = _palettes[_effectiveTone] ?? _fallbackPalette;
+    final palette = _paletteOf(tone);
     // Geometry matches Figma node 11251:229419 (profile-setup avatar).
     final headSize = size * 0.46;
     final headHorizontalInset = (size - headSize) / 2;

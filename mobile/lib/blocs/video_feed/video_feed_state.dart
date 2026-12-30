@@ -319,6 +319,7 @@ final class VideoFeedBlocState extends Equatable {
     this.feedSessionRevision = 0,
     this.tuningActionSequence = 0,
     this.lastTuningAction,
+    this.hiddenReasons = const {},
     this.seenVideosHidden = false,
     this.includesSeenVideos = false,
     this.coordination = const VideoFeedCoordination(),
@@ -418,6 +419,9 @@ final class VideoFeedBlocState extends Equatable {
   /// Whether the first page left out videos the viewer has already seen.
   final bool seenVideosHidden;
 
+  /// Why the videos of an empty feed are hidden. Empty while [videos] has any.
+  final Set<FeedHiddenReason> hiddenReasons;
+
   /// Whether Following shows videos the viewer has already seen, as asked
   /// from its caught-up state. Selecting another source turns it off.
   final bool includesSeenVideos;
@@ -489,6 +493,7 @@ final class VideoFeedBlocState extends Equatable {
     int? feedSessionRevision,
     int? tuningActionSequence,
     VideoFeedTuningAction? lastTuningAction,
+    Set<FeedHiddenReason>? hiddenReasons,
     bool? seenVideosHidden,
     bool? includesSeenVideos,
     VideoFeedCoordination? coordination,
@@ -496,6 +501,8 @@ final class VideoFeedBlocState extends Equatable {
     return VideoFeedBlocState(
       coordination: coordination ?? this.coordination,
       status: status ?? this.status,
+      hiddenReasons:
+          hiddenReasons ?? (videos == null ? this.hiddenReasons : const {}),
       videos: videos ?? this.videos,
       source:
           source ??
@@ -542,6 +549,7 @@ final class VideoFeedBlocState extends Equatable {
     feedSessionRevision,
     tuningActionSequence,
     lastTuningAction,
+    hiddenReasons,
     seenVideosHidden,
     includesSeenVideos,
     coordination,

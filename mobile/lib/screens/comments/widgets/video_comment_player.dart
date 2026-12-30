@@ -262,42 +262,52 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
         aspectRatio: 9 / 16,
         child: DecoratedBox(
           decoration: BoxDecoration(color: context.vineColors.containerLow),
-          child: GestureDetector(
-            onTap: _togglePlay,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                DivineVideoPlayer(
-                  controller: isReady ? _controller : null,
-                  placeholder: _CommentVideoThumbnail(
-                    thumbnailUrl: widget.thumbnailUrl,
-                  ),
-                ),
-                if (_isInitializing)
-                  Center(
-                    child: SizedBox.square(
-                      dimension: 28,
-                      child: DivineCircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: context.vineColors.onSurface,
-                      ),
+          child: Semantics(
+            container: true,
+            button: true,
+            enabled: !_isInitializing,
+            label: _isPlaying
+                ? context.l10n.subtitleEditorPausePreview
+                : context.l10n.subtitleEditorPlayPreview,
+            child: GestureDetector(
+              onTap: _isInitializing ? null : _togglePlay,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DivineVideoPlayer(
+                    controller: isReady ? _controller : null,
+                    placeholder: _CommentVideoThumbnail(
+                      thumbnailUrl: widget.thumbnailUrl,
                     ),
-                  )
-                else if (!_isPlaying)
-                  const _PlayOverlay(),
-                if (isReady)
-                  Positioned(
-                    right: 8,
-                    bottom: 8,
-                    child: _MuteButton(isMuted: _isMuted, onTap: _toggleMute),
                   ),
-                if (widget.onOpenVideo != null)
-                  Positioned(
-                    right: 8,
-                    top: 8,
-                    child: _OpenVideoButton(onTap: widget.onOpenVideo!),
-                  ),
-              ],
+                  if (_isInitializing)
+                    Center(
+                      child: SizedBox.square(
+                        dimension: 28,
+                        child: ExcludeSemantics(
+                          child: DivineCircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: context.vineColors.onSurface,
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (!_isPlaying)
+                    const _PlayOverlay(),
+                  if (isReady)
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: _MuteButton(isMuted: _isMuted, onTap: _toggleMute),
+                    ),
+                  if (widget.onOpenVideo != null)
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: _OpenVideoButton(onTap: widget.onOpenVideo!),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

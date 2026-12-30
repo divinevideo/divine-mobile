@@ -18,6 +18,7 @@ import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
 import 'package:openvine/utils/video_identity.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart' show FeedHiddenReason;
 
 part 'fullscreen_feed_event.dart';
 part 'fullscreen_feed_state.dart';
@@ -51,13 +52,9 @@ typedef ConfirmVideoUnavailable = Future<FeedUnavailability> Function({
   String? explicitSha256,
 });
 
-/// Returns `true` when [video] must be hidden: a block or a mute, or the
-/// viewer's source settings. Injected so the BLoC stays free of Riverpod and
-/// repository dependencies — the launching `ConsumerWidget` resolves it from
-/// `VideosRepository.isBlockedOrSourceHidden`. The bound method reads live
-/// filter state on every call, so a captured reference stays correct across
-/// mutations.
-typedef VideoHideFilter = bool Function(VideoEvent video);
+/// The block or source rule hiding [video], or null if playback is allowed.
+/// The injected callback reads live settings on each call.
+typedef VideoHideFilter = FeedHiddenReason? Function(VideoEvent video);
 
 /// Returns `true` when [videoId] has been confirmed unavailable and persisted.
 /// Injected so the BLoC stays free of concrete service
@@ -163,6 +160,10 @@ class FullscreenFeedBloc
       _onBlocklistChanged,
       transformer: sequential(),
     );
+    on<FullscreenFeedFiltersChanged>((event, emit) {
+      final batch = _hiddenBatch;
+      if (batch != null) emit(_filterBatch(batch));
+    });
     on<FullscreenFeedTuningSwipeCommitted>(_onTuningSwipeCommitted);
     on<FullscreenFeedTuningUndoRequested>(_onTuningUndoRequested);
   }
@@ -179,6 +180,10 @@ class FullscreenFeedBloc
   final OnVideoConfirmedUnavailable? _onVideoConfirmedUnavailable;
   final ConfirmVideoUnavailable _confirmVideoUnavailable;
   final VideoHideFilter? _hideFilter;
+
+  // A static source has already closed by the time the viewer comes back
+  // from settings. Keep only its latest fully filtered batch for rechecking.
+  List<VideoEvent>? _hiddenBatch;
   final UnavailableVideoFilter? _unavailableFilter;
   final void Function(List<VideoEvent> source, List<VideoEvent> playable)?
   _onVideosFiltered;
@@ -321,57 +326,7 @@ class FullscreenFeedBloc
 
     await emit.forEach<List<VideoEvent>>(
       _videosStream,
-      onData: (incoming) {
-        // Filter blocked authors at the stream boundary so a source re-push
-        // (e.g. the liked-videos like-change subscription / load-more, which
-        // never re-filter) can't re-introduce an author who is blocked under
-        // the current blocklist. Idempotent for sources that already filter.
-        final videos = _applySessionRemovedFilter(
-          _applyUnavailableFilter(_applyHideFilter(incoming)),
-        );
-        _onVideosFiltered?.call(incoming, videos);
-
-        Log.debug(
-          'FullscreenFeedBloc: Videos updated, count=${videos.length}',
-          name: 'FullscreenFeedBloc',
-          category: LogCategory.video,
-        );
-
-        final indexResolution = _nextIndexForVideos(videos);
-
-        // An empty list means one of several very different things, and the
-        // screen renders its loading placeholder for every status that is not
-        // terminal, so reporting `ready` for all of them stranded it on a
-        // spinner. See #6949.
-        final FullscreenFeedStatus nextStatus;
-        if (videos.isNotEmpty) {
-          nextStatus = FullscreenFeedStatus.ready;
-        } else if (state.status == FullscreenFeedStatus.empty ||
-            state.status == FullscreenFeedStatus.emptyAfterRemoval) {
-          // Already terminal-empty. A repeat empty emit must not downgrade
-          // it — that would put the screen back on the placeholder, and for
-          // `emptyAfterRemoval` it would also lose the pop signal.
-          nextStatus = state.status;
-        } else if (state.videos.isNotEmpty) {
-          // The feed drained: it had videos and now has none (the viewer
-          // unliked their last liked video, a filter dropped the remainder).
-          nextStatus = FullscreenFeedStatus.empty;
-        } else {
-          // No video has arrived yet — a live source warming up, whose next
-          // emit resolves it. This one stays a loading state.
-          nextStatus = FullscreenFeedStatus.ready;
-        }
-
-        return state.copyWith(
-          status: nextStatus,
-          videos: videos,
-          currentIndex: indexResolution.index,
-          isLoadingMore: false,
-          initialTargetResolved:
-              state.initialTargetResolved ||
-              indexResolution.initialTargetResolved,
-        );
-      },
+      onData: _filterBatch,
       onError: (error, stackTrace) {
         Log.error(
           'FullscreenFeedBloc: Stream error - $error',
@@ -402,6 +357,44 @@ class FullscreenFeedBloc
         ),
       );
     }
+  }
+
+  FullscreenFeedState _filterBatch(List<VideoEvent> incoming) {
+    // A live source can warm up with []. Only a nonempty batch proves that
+    // filters hid everything. Recheck all rules even on a settings retry.
+    final reasons = <FeedHiddenReason>{};
+    final kept = _applyHideFilter(incoming, onHidden: reasons.add);
+    final videos = _applySessionRemovedFilter(_applyUnavailableFilter(kept));
+    if (videos.length < kept.length) reasons.add(FeedHiddenReason.unavailable);
+    _onVideosFiltered?.call(incoming, videos);
+    Log.debug(
+      'FullscreenFeedBloc: Videos updated, count=${videos.length}',
+      name: 'FullscreenFeedBloc',
+      category: LogCategory.video,
+    );
+
+    final status = switch (state.status) {
+      _ when videos.isNotEmpty => FullscreenFeedStatus.ready,
+      FullscreenFeedStatus.emptyAfterRemoval =>
+        FullscreenFeedStatus.emptyAfterRemoval,
+      FullscreenFeedStatus.empty => FullscreenFeedStatus.empty,
+      _ when incoming.isNotEmpty || state.hasVideos =>
+        FullscreenFeedStatus.empty,
+      _ => FullscreenFeedStatus.ready,
+    };
+    final hidden = status == FullscreenFeedStatus.empty && reasons.isNotEmpty;
+    final resolution = _nextIndexForVideos(videos);
+    final next = state.copyWith(
+      status: status,
+      videos: videos,
+      hiddenReasons: hidden ? Set.unmodifiable(reasons) : const {},
+      currentIndex: resolution.index,
+      isLoadingMore: false,
+      initialTargetResolved:
+          state.initialTargetResolved || resolution.initialTargetResolved,
+    );
+    _hiddenBatch = next.canRetryHiddenVideos ? incoming : null;
+    return next;
   }
 
   ({int index, bool initialTargetResolved}) _nextIndexForVideos(
@@ -860,10 +853,17 @@ class FullscreenFeedBloc
 
   /// Returns [videos] with hidden items removed, or the same list unchanged
   /// when no [VideoHideFilter] was injected.
-  List<VideoEvent> _applyHideFilter(List<VideoEvent> videos) {
+  List<VideoEvent> _applyHideFilter(
+    List<VideoEvent> videos, {
+    void Function(FeedHiddenReason)? onHidden,
+  }) {
     final hideFilter = _hideFilter;
     if (hideFilter == null) return videos;
-    return videos.where((v) => !hideFilter(v)).toList();
+    return videos.where((video) {
+      final reason = hideFilter(video);
+      if (reason != null) onHidden?.call(reason);
+      return reason == null;
+    }).toList();
   }
 
   /// Returns [videos] with persisted unavailable videos removed, or the same
@@ -919,7 +919,7 @@ class FullscreenFeedBloc
 
     final removedBeforeCursor = state.videos
         .take(state.currentIndex)
-        .where(hideFilter)
+        .where((video) => hideFilter(video) != null)
         .length;
     final nextIndex = (state.currentIndex - removedBeforeCursor).clamp(
       0,

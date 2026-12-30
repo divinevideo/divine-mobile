@@ -10,6 +10,33 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get creationPromptMorning =>
+      'Your morning in six seconds. Film the window, your mug, then the first sip.';
+
+  @override
+  String get creationPromptMagic =>
+      'A six-second magic trick. Show a coin, cover it, then reveal an empty hand.';
+
+  @override
+  String get creationPromptTry => 'Try it';
+
+  @override
+  String get creationDraftTomorrow => 'Remind me in Home tomorrow';
+
+  @override
+  String get creationDraftCancel => 'Cancel draft reminder';
+
+  @override
+  String get creationDraftSaved => 'Look for your draft in Home tomorrow.';
+
+  @override
+  String get creationDraftFailed =>
+      'Couldn’t update the reminder. Please try again.';
+
+  @override
+  String get creationDraftResume => 'Finish your draft?';
+
+  @override
   String get homeNewCreator => '新创作者';
 
   @override
@@ -3691,6 +3718,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get analyticsVideos => '视频';
 
   @override
+  String get analyticsCreatorHighlights => 'Your creator highlights';
+
+  @override
+  String analyticsWeekRange(String start, String end) {
+    return '$start – $end UTC';
+  }
+
+  @override
+  String get analyticsWeeklyLoops => 'Loops (including partial plays)';
+
+  @override
+  String get analyticsWeeklyReactors => 'People who liked';
+
+  @override
+  String get analyticsWeeklyReposters => 'People who reposted';
+
+  @override
+  String get analyticsWeeklyCommenters => 'People who commented';
+
+  @override
+  String get analyticsWeeklyScope =>
+      'Weekly activity can include posts you later removed.';
+
+  @override
+  String get analyticsFirstTen => '10 viewers on your earliest public video';
+
+  @override
+  String get analyticsHundredLoops => '100 loops last week';
+
+  @override
+  String analyticsRemixers(String count) {
+    return 'Creators who remixed your latest post · $count';
+  }
+
+  @override
+  String get analyticsWatchRemix => 'Watch latest remix';
+
+  @override
+  String get analyticsWeeklyTip =>
+      'Try matching your last frame to your first for a seamless loop.';
+
+  @override
   String get analyticsViews => '观看';
 
   @override
@@ -4466,6 +4535,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dmComposerShowKeyboard => '显示键盘';
+
+  @override
+  String get dmWatchTogether => 'Watch or create together';
+
+  @override
+  String get dmShareSix => 'Share Six at Six';
+
+  @override
+  String get dmInviteWeekAction => 'Invite to create for seven days';
+
+  @override
+  String get dmInviteWeek =>
+      'Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.';
+
+  @override
+  String get dmAcceptWeek => 'I’m in! Let’s make clips together this week.';
+
+  @override
+  String get dmExitWeek => 'I’m leaving our clip week.';
+
+  @override
+  String get dmDeclineWeek => 'No thanks, I’ll skip this week.';
+
+  @override
+  String get dmCancelWeek => 'I’m cancelling my clip week invitation.';
+
+  @override
+  String get dmWeekClosed => 'No shared activities are available right now.';
+
+  @override
+  String get dmWeekStale =>
+      'Clear the current draft and choose an activity again.';
 
   @override
   String get dmAttachRecordVideo => '录制视频';
@@ -5360,6 +5461,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedModeNew => '最新';
 
   @override
+  String get feedFollowingCatchUp => 'Since your last visit';
+
+  @override
+  String get feedFollowingCaughtUp => 'You’re caught up here';
+
+  @override
+  String get feedFollowingReset => 'Reset last visit';
+
+  @override
+  String feedFollowingCatchUpVideo(String number) {
+    return 'Video $number';
+  }
+
+  @override
   String get feedModeFollowing => '关注';
 
   @override
@@ -5377,6 +5492,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoAuthorAvatarSemanticLabel => '作者头像';
+
+  @override
+  String get userAvatarLabel => '用户头像';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return '$name 的头像';
+  }
+
+  @override
+  String get feedFilteredTitle => '没有可显示的视频了';
+
+  @override
+  String get feedHiddenCamera => '你设置了只显示经核实由相机拍摄的视频。我们无法确认这些视频是否由相机拍摄。';
+
+  @override
+  String get feedHiddenHost => '你设置了只显示由 Divine 托管的视频。这些视频由其他平台托管。';
+
+  @override
+  String get feedHiddenShape => '你设置了只显示正方形视频。这些视频的宽度和高度不同。';
+
+  @override
+  String get feedHiddenLabels => '内容和安全过滤器隐藏了这里的视频。';
+
+  @override
+  String get feedHiddenBlocked => '屏蔽或静音设置隐藏了这里的视频。';
+
+  @override
+  String get feedHiddenUnavailable => '这些视频已无法访问，或无法在此设备上播放。试试其他信息流。';
+
+  @override
+  String get feedReviewSettings => '查看设置';
 
   @override
   String get feedForYouEmpty => '你的“为你推荐”还是空的。\n去逛逛视频、关注些创作者，它就会越来越懂你。';
@@ -9291,6 +9438,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String notificationReturnedWithVine(String actorName) {
+    return '$actorName is back with a new vine';
+  }
+
+  @override
   String notificationPostedNewVine(String actorName) {
     return '$actorName 发布了新视频';
   }
@@ -9371,6 +9523,11 @@ class AppLocalizationsZh extends AppLocalizations {
       one: '$count 条评论',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '$count 条新评论';
   }
 
   @override
@@ -13934,9 +14091,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => '修剪结尾';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => '修剪片段';
-
-  @override
   String get videoEditorTimelineTrimClipHint => '拖动手柄调整片段时长';
 
   @override
@@ -18130,6 +18284,10 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get accountDeletionProcessingSignOutFailed =>
       '你的账号删除请求正在处理中，但我们未能完成退出登录。请重试。';
+
+  @override
+  String get accountDeletionCompletedStillSignedIn =>
+      '你的 Divine 账号已删除，但你在此设备上仍处于登录状态。请重试。';
 
   @override
   String get videoEditorLoopRepairSmoothed => '循环已优化';

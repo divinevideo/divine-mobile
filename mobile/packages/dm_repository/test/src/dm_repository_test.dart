@@ -262,15 +262,11 @@ class _MockNostrClient extends Mock implements NostrClient {
     // No relay connects unless a test stubs one.
     when(() => relayStatuses).thenReturn(const {});
     when(() => relayStatusStream).thenAnswer((_) => const Stream.empty());
+    // An empty pool unless a test stubs one: history restore's own inbox read
+    // asks which relays the pool already covers (#8528).
+    when(() => configuredRelays).thenReturn(const []);
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
   }
-
-  // An empty pool unless a test stubs one: history restore's own inbox read
-  // asks which relays the pool already covers (#8528).
-  @override
-  List<String> get configuredRelays =>
-      super.noSuchMethod(Invocation.getter(#configuredRelays))
-          as List<String>? ??
-      const [];
 }
 
 /// Serves a stored event set through a subscription the way a relay does:
@@ -1014,8 +1010,9 @@ void main() {
     // `stubNoCrossProtocolTwinAvailable` and friends, defined just below
     // `createRepository`.
     //
-    // What is left exists only because an unstubbed mocktail member *throws*.
-    // No branch reads these values:
+    // What is left exists only because the check in flutter_test_config.dart
+    // fails a test in which a mock had no answer for a call. No branch reads
+    // these values:
     //
     //   * relay counters      -- interpolated into a log line
     //   * runInTransaction    -- runs the callback inline; on 11 persist paths
@@ -1028,9 +1025,8 @@ void main() {
     //                            decision explicitly in its own group
     //   * getAllConversations, both backfills,
     //     publishSelfApplicationMarkerDetailed
-    //                         -- production CATCHES their throw and logs it,
-    //                            and the check in flutter_test_config.dart
-    //                            then fails the test
+    //                         -- production CATCHES their failure, so only
+    //                            that check shows a missing answer
     //   * buildRumor/buildGroupRumor -- faithful fakes, not constants; they
     //                            compute real event ids from their arguments
     //
@@ -1059,7 +1055,7 @@ void main() {
       ).thenAnswer((_) async => []);
 
       // Catch guard for the broad send/listener kind-10050 lookup surface.
-      // Without this, those tests fail on the lookup error production logs.
+      // Without this, those tests fail because the mock has no answer.
       // RC3 re-declares the answered-empty decision by name.
       when(
         () => mockNostrClient.queryEventsDetailed(
@@ -2461,8 +2457,7 @@ void main() {
       setUp(stubNoCrossProtocolTwinAvailable);
 
       setUp(stubNoPersistedGiftWrapIds);
-      // The drain's read-state restore calls applyReadCursor; unstubbed it
-      // throws into a catch, which no test failure would show.
+      // The drain's read-state restore calls applyReadCursor.
       setUp(stubReadCursorRowMatched);
 
       Event createGiftWrapEvent({String? id, int createdAt = 1700000000}) {
@@ -6834,6 +6829,61 @@ void main() {
           [inbox, dmDeletionsSubscriptionId(inbox)],
         );
 
+        await controller.close();
+      });
+
+      test('stopListening finishes when unsubscribe fails', () async {
+        final controller = StreamController<Event>();
+        when(
+          () => mockNostrClient.subscribe(
+            any(that: isLiveDmRead),
+            subscriptionId: any(named: 'subscriptionId'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        ).thenAnswer((_) => controller.stream);
+        when(
+          () => mockNostrClient.unsubscribe(any()),
+        ).thenAnswer((_) => Future<void>.error(StateError('closed')));
+
+        final repository = createRepository();
+        await repository.startListening();
+
+        await expectLater(repository.stopListening(), completes);
+        verify(
+          () =>
+              mockNostrClient.unsubscribe(dmInboxSubscriptionId(_validPubkeyA)),
+        ).called(1);
+
+        await controller.close();
+      });
+
+      test('switching users unsubscribes', () async {
+        final controller = StreamController<Event>();
+        when(
+          () => mockNostrClient.subscribe(
+            any(that: isLiveDmRead),
+            subscriptionId: any(named: 'subscriptionId'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        ).thenAnswer((_) => controller.stream);
+        final repository = createRepository();
+        await repository.startListening();
+        repository.setCredentials(
+          userPubkey: _validPubkeyB,
+          signer: LocalNostrSigner(_validPrivateKey),
+          messageService: mockMessageService,
+        );
+
+        // Both live REQs of the account that was left.
+        final inbox = dmInboxSubscriptionId(_validPubkeyA);
+        expect(
+          verify(() => mockNostrClient.unsubscribe(captureAny())).captured,
+          [inbox, dmDeletionsSubscriptionId(inbox)],
+        );
+
+        await repository.stopListening();
         await controller.close();
       });
 

@@ -55,6 +55,7 @@ void main() {
         [video],
         true,
         'o:2',
+        <FeedHiddenReason>{},
       ]);
     });
   });

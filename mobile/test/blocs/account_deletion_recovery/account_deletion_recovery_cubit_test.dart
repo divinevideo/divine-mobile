@@ -11,6 +11,8 @@ import 'package:openvine/blocs/account_deletion_recovery/account_deletion_recove
 import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/models/signer_readiness.dart';
 import 'package:openvine/repositories/account_deletion_recovery_repository.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
+import 'package:openvine/services/auth/account_storage_exception.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 
@@ -1496,6 +1498,156 @@ void main() {
         cubit.state.failure,
         AccountDeletionRecoveryFailure.localDataCleanup,
       );
+      await cubit.close();
+    });
+
+    for (final (source, withReceipt) in [
+      ('a saved receipt', true),
+      ('a status lookup', false),
+    ]) {
+      for (final error in const <Exception>[
+        UserDataCleanupException('unattributed login'),
+        SecureKeyStorageException('locked'),
+        AccountStorageException('activation not saved'),
+      ]) {
+        test('a sign-out refused with ${error.runtimeType} says the account '
+            'from $source is still signed in', () async {
+          when(() => authService.currentPublicKeyHex).thenReturn('a' * 64);
+          when(
+            () => authService.signOut(
+              deleteKeys: true,
+              deleteLocalUserData: true,
+            ),
+          ).thenThrow(error);
+          final cubit = buildCubit(withReceipt: withReceipt);
+
+          await cubit.resume(_completed);
+
+          expect(
+            cubit.state.status,
+            AccountDeletionRecoveryStatus.cleanupFailed,
+          );
+          expect(cubit.state.failure, AccountDeletionRecoveryFailure.signOut);
+          await cubit.close();
+        });
+      }
+    }
+
+    for (final (error, failure)
+        in const <(Exception, AccountDeletionRecoveryFailure)>[
+          (
+            UserDataCleanupException('database locked'),
+            AccountDeletionRecoveryFailure.localDataCleanup,
+          ),
+          (
+            SecureKeyStorageException('locked'),
+            AccountDeletionRecoveryFailure.keychainCleanup,
+          ),
+        ]) {
+      test('a sign-out that went through before ${error.runtimeType} keeps '
+          'reporting ${failure.name}', () async {
+        String? signedInPubkey = 'a' * 64;
+        when(
+          () => authService.currentPublicKeyHex,
+        ).thenAnswer((_) => signedInPubkey);
+        when(
+          () => authService.signOut(
+            deleteKeys: true,
+            deleteLocalUserData: true,
+          ),
+        ).thenAnswer((_) async {
+          signedInPubkey = null;
+          throw error;
+        });
+        final cubit = buildCubit(withReceipt: true);
+
+        await cubit.resume(_completed);
+
+        expect(cubit.state.status, AccountDeletionRecoveryStatus.cleanupFailed);
+        expect(cubit.state.failure, failure);
+        await cubit.close();
+      });
+    }
+
+    test('a cleanup overtaken by the deleted account being restored says it '
+        'is still signed in', () async {
+      String? signedInPubkey;
+      when(
+        () => authService.currentPublicKeyHex,
+      ).thenAnswer((_) => signedInPubkey);
+      when(() => authService.deleteLocalAccount('a' * 64)).thenAnswer((
+        _,
+      ) async {
+        signedInPubkey = 'a' * 64;
+        throw const AccountActivationRetiredException();
+      });
+      final cubit = buildCubit(withReceipt: true);
+
+      await cubit.resume(_completed);
+
+      expect(cubit.state.failure, AccountDeletionRecoveryFailure.signOut);
+      await cubit.close();
+    });
+
+    test('a cleanup overtaken by another account signing in does not say the '
+        'deleted one is still signed in', () async {
+      var signedInPubkey = 'a' * 64;
+      when(
+        () => authService.currentPublicKeyHex,
+      ).thenAnswer((_) => signedInPubkey);
+      when(
+        () => authService.signOut(deleteKeys: true, deleteLocalUserData: true),
+      ).thenAnswer((_) async {
+        signedInPubkey = 'd' * 64;
+        throw const AccountActivationRetiredException();
+      });
+
+      for (final withReceipt in [true, false]) {
+        signedInPubkey = 'a' * 64;
+        final cubit = buildCubit(withReceipt: withReceipt);
+
+        await cubit.resume(_completed);
+
+        expect(
+          cubit.state.failure,
+          AccountDeletionRecoveryFailure.localDataCleanup,
+          reason: 'withReceipt: $withReceipt',
+        );
+        await cubit.close();
+      }
+    });
+
+    test('retrying a refused sign-out removes the local data and leaves the '
+        'receipt for the acknowledgement', () async {
+      String? signedInPubkey = 'a' * 64;
+      var signOutCalls = 0;
+      when(
+        () => authService.currentPublicKeyHex,
+      ).thenAnswer((_) => signedInPubkey);
+      when(
+        () => authService.signOut(deleteKeys: true, deleteLocalUserData: true),
+      ).thenAnswer((_) async {
+        signOutCalls++;
+        if (signOutCalls == 1) {
+          throw const UserDataCleanupException('unattributed login');
+        }
+        signedInPubkey = null;
+      });
+      final cubit = buildCubit(withReceipt: true);
+      await cubit.resume(_completed);
+      expect(cubit.state.failure, AccountDeletionRecoveryFailure.signOut);
+      expect(resolvedCalls, 0);
+
+      await cubit.completeLocalCleanup();
+
+      expect(signOutCalls, 2);
+      expect(cubit.state.status, AccountDeletionRecoveryStatus.completed);
+      expect(cubit.state.failure, isNull);
+      expect(resolvedCalls, 0);
+
+      await cubit.acknowledgeCompletion();
+
+      expect(resolvedCalls, 1);
       await cubit.close();
     });
 

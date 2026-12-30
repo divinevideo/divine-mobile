@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/app_constants.dart';
-import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/providers/feed_refresh_helpers.dart';
 import 'package:openvine/providers/feed_viewer_preference_hints.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -92,8 +91,10 @@ class PopularVideosFeed extends _$PopularVideosFeed {
       if (state.hasValue && state.value != null) {
         final existing = state.value!;
         if (existing.videos.isNotEmpty) {
+          final window = _filterVideos(existing.videos, variant);
           return existing.copyWith(
-            videos: _filterVideos(existing.videos, variant),
+            videos: window.videos,
+            hiddenReasons: window.reasons,
           );
         }
       }
@@ -132,22 +133,27 @@ class PopularVideosFeed extends _$PopularVideosFeed {
     PopularVideosPage page, {
     bool refresh = false,
   }) {
-    final visible = page.videos.isEmpty
-        ? const <VideoEvent>[]
+    final window = page.videos.isEmpty
+        ? null
         : _filterVideos(page.videos, variant);
     // Only replacing the window invalidates a pending continuation. A failed
     // refresh still needs that page, whether it arrived before or after it.
     if (refresh) _generation++;
     _applyPage(page);
     _markLoadedWhenPublished(variant);
-    if (page.videos.isEmpty) {
+    if (window == null) {
       Log.warning(
         'PopularVideosFeed: No videos returned',
         name: 'PopularVideosFeedProvider',
         category: LogCategory.video,
       );
-      return const VideoFeedState(videos: [], hasMoreContent: false);
+      return VideoFeedState(
+        videos: const [],
+        hiddenReasons: page.hiddenReasons,
+        hasMoreContent: false,
+      );
     }
+    final visible = window.videos;
     Log.info(
       'PopularVideosFeed: Got ${visible.length} trending videos',
       name: 'PopularVideosFeedProvider',
@@ -156,6 +162,7 @@ class PopularVideosFeed extends _$PopularVideosFeed {
     _scheduleEnrichment(visible);
     return VideoFeedState(
       videos: visible,
+      hiddenReasons: window.reasons,
       hasMoreContent: _pageHasMoreContent(page),
       lastUpdated: DateTime.now(),
     );
@@ -261,7 +268,7 @@ class PopularVideosFeed extends _$PopularVideosFeed {
         alreadySeen: active.videos.map((v) => v.feedDedupKey),
       );
 
-      final filteredNew = _filterVideos(dedupedNew, variant);
+      final filteredNew = _filterVideos(dedupedNew, variant).videos;
 
       if (filteredNew.isEmpty) {
         state = AsyncData(
@@ -339,20 +346,15 @@ class PopularVideosFeed extends _$PopularVideosFeed {
 
   /// Keeps the videos this platform plays, this variant lists and the viewer
   /// may see.
-  List<VideoEvent> _filterVideos(
+  ({List<VideoEvent> videos, Set<FeedHiddenReason> reasons}) _filterVideos(
     List<VideoEvent> videos,
     PopularVideosVariant variant,
-  ) {
-    final compatibleVideos = videos.where(
-      (v) => v.isSupportedOnCurrentPlatform,
-    );
-    final platformVideos = variant == PopularVideosVariant.native
-        ? compatibleVideos.where((v) => !v.isOriginalVine)
-        : compatibleVideos;
-    return ref
-        .read(videosRepositoryProvider)
-        .applyContentPreferences(platformVideos.toList());
-  }
+  ) => filterFeedWindow(
+    ref.read(videosRepositoryProvider),
+    variant == PopularVideosVariant.native
+        ? videos.where((v) => !v.isOriginalVine).toList()
+        : videos,
+  );
 
   void _applyPage(PopularVideosPage page) {
     _nextCursor = page.nextCursor;

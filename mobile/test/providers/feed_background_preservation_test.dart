@@ -200,6 +200,9 @@ void main() {
             testVideos[1].pubkey,
           ),
         ).thenReturn(true);
+        when(
+          () => mockBlocklistRepository.canUnblock(testVideos[1].pubkey),
+        ).thenReturn(true);
 
         container.updateOverrides([
           appReadyProvider.overrideWithValue(false),

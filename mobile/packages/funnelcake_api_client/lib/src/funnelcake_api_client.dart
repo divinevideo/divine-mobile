@@ -727,6 +727,74 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Returns the owner's last complete UTC week of engagement.
+  ///
+  /// The index pages by ascending hex author, with an exclusive cursor. Seek
+  /// immediately before [pubkey] and request only one candidate. A missing
+  /// or hidden creator can yield a different row, which must be discarded.
+  Future<CreatorWeek?> getCreatorWeek({
+    required String pubkey,
+    required DateTime now,
+  }) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(pubkey)) return null;
+    final utc = now.toUtc();
+    final end = DateTime.utc(utc.year, utc.month, utc.day - utc.weekday + 1);
+    final start = end.subtract(const Duration(days: 7));
+    String midnight(DateTime date) =>
+        date.toIso8601String().replaceFirst('.000Z', 'Z');
+    final key = BigInt.parse(pubkey, radix: 16);
+    final uri = Uri.parse('$_baseUrl/api/awards/creator-period-stats').replace(
+      queryParameters: {
+        'start': midnight(start),
+        'end': midnight(end),
+        'limit': '1',
+        if (key > BigInt.zero)
+          'after': (key - BigInt.one).toRadixString(16).padLeft(64, '0'),
+      },
+    );
+    final response = await _get(uri);
+    if (response.statusCode != 200) return null;
+    final body = jsonDecode(response.body);
+    if (body
+        case {
+          'start': final String from,
+          'end': final String until,
+          'entries': [
+            {
+              'pubkey': final String owner,
+              'views': final int views,
+              'unique_viewers': final int viewers,
+              'loops': final num loops,
+              'reactions': final int reactors,
+              'comments': final int commenters,
+              'reposts': final int reposters,
+            },
+          ],
+        }
+        when owner == pubkey &&
+            from == midnight(start) &&
+            until == midnight(end) &&
+            views >= 0 &&
+            viewers >= 0 &&
+            loops.isFinite &&
+            loops >= 0 &&
+            reactors >= 0 &&
+            commenters >= 0 &&
+            reposters >= 0) {
+      return CreatorWeek(
+        start: start,
+        views: views,
+        viewers: viewers,
+        loops: loops.toDouble(),
+        reactors: reactors,
+        commenters: commenters,
+        reposters: reposters,
+      );
+    }
+    return null;
+  }
+
   /// Fetches the counters of every public video by [pubkey] in one request,
   /// newest first.
   ///

@@ -14,6 +14,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
+import 'package:openvine/models/held_post_event.dart';
 import 'package:openvine/services/audio_extraction_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/sound_silence_trimmer.dart';
@@ -104,6 +105,57 @@ AudioEvent _providerSound() => AudioEvent(
     ),
   ),
 );
+
+const _scheduledCreatedAt = 1800000000;
+
+/// Signs a sound for the time asked, or for [signedCreatedAt] when given.
+void _stubScheduledSigning(
+  _MockAuthService authService, {
+  int signedCreatedAt = _scheduledCreatedAt,
+}) {
+  when(
+    () => authService.createAndSignEvent(
+      kind: any(named: 'kind'),
+      content: any(named: 'content'),
+      tags: any(named: 'tags'),
+      createdAt: _scheduledCreatedAt,
+    ),
+  ).thenAnswer(
+    (invocation) async => Event(
+      _self,
+      invocation.namedArguments[#kind] as int,
+      invocation.namedArguments[#tags] as List<List<String>>,
+      invocation.namedArguments[#content] as String,
+      createdAt: signedCreatedAt,
+    ),
+  );
+}
+
+/// A video that carries a sound which is signed for its time, and not sent.
+Matcher _holdsSound({required bool savesToMySounds}) =>
+    isA<VideoAudioResolved>()
+        .having(
+          (r) => r.heldSound?.event.createdAt,
+          'the time the sound is signed for',
+          _scheduledCreatedAt,
+        )
+        .having(
+          (r) => r.heldSound?.savesToMySounds,
+          'savesToMySounds',
+          savesToMySounds,
+        )
+        .having(
+          (r) => r.heldSound?.handOff,
+          'handOff',
+          HeldEventHandOff.none,
+        )
+        .having(
+          (r) =>
+              r.tags.singleWhere((tag) => tag[0] == 'e')[1] ==
+              r.heldSound?.event.id,
+          'the video names the held sound',
+          isTrue,
+        );
 
 void main() {
   setUpAll(() {
@@ -412,6 +464,43 @@ void main() {
         },
       );
 
+      group('a provider sound of a scheduled video', () {
+        setUp(() {
+          when(() => authService.isAuthenticated).thenReturn(true);
+          when(
+            () => relayPublisher.trustedRelayUrl,
+          ).thenReturn('wss://relay.divine.video');
+        });
+
+        Future<VideoAudioResolution> resolve() => publisher().resolveForPublish(
+          upload: upload,
+          videoDTag: 'vine-1',
+          allowAudioReuse: false,
+          selectedAudio: _providerSound(),
+          scheduledCreatedAt: _scheduledCreatedAt,
+        );
+
+        test('is held until the video is out', () async {
+          _stubScheduledSigning(authService);
+
+          expect(await resolve(), _holdsSound(savesToMySounds: false));
+          verifyNever(() => relayPublisher.publishViaWebSocket(any()));
+        });
+
+        test('fails when the signer changed its date', () async {
+          _stubScheduledSigning(
+            authService,
+            signedCreatedAt: _scheduledCreatedAt - 3600,
+          );
+
+          await expectLater(
+            resolve(),
+            throwsA(isA<ScheduledSignatureTimestampException>()),
+          );
+          verifyNever(() => relayPublisher.publishViaWebSocket(any()));
+        });
+      });
+
       test('blocks a reusable imported sound without attribution', () async {
         final resolution = await publisher().resolveForPublish(
           upload: upload,
@@ -525,6 +614,27 @@ void main() {
               mimeType: any(named: 'mimeType'),
             ),
           );
+        });
+
+        test('holds the import of a scheduled video', () async {
+          _stubScheduledSigning(authService);
+
+          final resolution = await importPublisher().resolveForPublish(
+            upload: upload,
+            videoDTag: 'vine-1',
+            allowAudioReuse: true,
+            selectedAudio: importedSound(),
+            audioShareAttribution: const AudioShareAttribution(
+              title: 'Take 1',
+              creatorName: 'Someone',
+              publicTags: [],
+              confirmedOwnWork: true,
+            ),
+            scheduledCreatedAt: _scheduledCreatedAt,
+          );
+
+          expect(resolution, _holdsSound(savesToMySounds: true));
+          verifyNever(() => relayPublisher.publishViaWebSocket(any()));
         });
 
         test('publishes the import when the attribution is complete', () async {
@@ -675,6 +785,20 @@ void main() {
                   ),
                 ).captured.single
                 as List<List<String>>;
+
+        test('holds the original sound of a scheduled video', () async {
+          _stubScheduledSigning(authService);
+
+          final resolution = await renderedPublisher().resolveForPublish(
+            upload: upload.copyWith(localVideoPath: videoPath),
+            videoDTag: 'vine-1',
+            allowAudioReuse: true,
+            scheduledCreatedAt: _scheduledCreatedAt,
+          );
+
+          expect(resolution, _holdsSound(savesToMySounds: true));
+          verifyNever(() => relayPublisher.publishViaWebSocket(any()));
+        });
 
         test('references the original sound it publishes', () async {
           final resolution = await renderedPublisher().resolveForPublish(

@@ -35,10 +35,12 @@ import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/classic_vines_tab.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
 import '../helpers/scroll.dart';
@@ -66,6 +68,20 @@ class _EmptyClassicVinesFeed extends ClassicVinesFeed {
   @override
   Future<VideoFeedState> build() async =>
       const VideoFeedState(videos: [], hasMoreContent: false);
+}
+
+class _FilteredClassicVinesFeed extends ClassicVinesFeed {
+  int refreshes = 0;
+
+  @override
+  Future<VideoFeedState> build() async => const VideoFeedState(
+    videos: [],
+    hiddenReasons: {FeedHiddenReason.camera},
+    hasMoreContent: false,
+  );
+
+  @override
+  Future<void> refresh() async => refreshes++;
 }
 
 class _MockFeedRepository extends Mock implements FeedRepository {}
@@ -214,6 +230,33 @@ void main() {
       },
     );
 
+    group('when filters hide every classic', () {
+      testWidgets('pulling down asks the server again', (tester) async {
+        final feed = _FilteredClassicVinesFeed();
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              classicVinesAvailableProvider.overrideWith((ref) async => true),
+              classicVinesFeedProvider.overrideWith(() => feed),
+            ],
+            home: const Scaffold(body: ClassicVinesTab()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        // The server already answered, so nothing asks again by itself.
+        expect(feed.refreshes, 0);
+
+        await tester.fling(
+          find.byType(FilteredFeedNotice),
+          const Offset(0, 300),
+          1000,
+        );
+        await tester.pumpAndSettle();
+
+        expect(feed.refreshes, 1);
+      });
+    });
+
     group('navigation', () {
       late _MockFeedRepository feedRepository;
       late MockGoRouter router;
@@ -261,16 +304,13 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      testWidgets('covers warned thumbnails in Classics', (tester) async {
-        await pumpLoadedTab(tester, warnFirst: true);
-        expect(
-          tester
-              .widget<VideoThumbnailWidget>(find.byType(VideoThumbnailWidget))
-              .video
-              .id,
-          _secondClassicId,
-        );
-      });
+      testWidgets(
+        'shows both Classics thumbnails when one video carries a warning',
+        (tester) async {
+          await pumpLoadedTab(tester, warnFirst: true);
+          expect(find.byType(VideoThumbnailWidget), findsNWidgets(2));
+        },
+      );
 
       testWidgets('opens the tapped classic in the fullscreen feed', (
         tester,

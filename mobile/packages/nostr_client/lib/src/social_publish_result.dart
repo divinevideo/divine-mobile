@@ -30,6 +30,12 @@ enum SocialPublishStatus {
 /// Marker for a social action that retry infrastructure must terminalize.
 abstract interface class TerminalSocialActionException implements Exception {}
 
+/// Marker for a social action that failed because the relays did not answer.
+///
+/// Trying again at once would only wait for them again, so retry
+/// infrastructure goes on with its other actions first.
+abstract interface class UnansweredSocialActionException implements Exception {}
+
 /// Result of publishing a social event through the await-OK path.
 class SocialPublishResult {
   /// Creates a classified result while retaining the raw relay [outcome].

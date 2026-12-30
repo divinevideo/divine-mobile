@@ -17,6 +17,7 @@ import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/services/notification_service.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_feed_item/rsvp_sticker_overlay.dart';
 import 'package:rsvp_repository/rsvp_repository.dart';
 
@@ -171,6 +172,19 @@ void main() {
         expect(find.text('Skate session'), findsOneWidget);
         expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
         expect(find.text(l10n.videoStickerRsvpButton), findsOneWidget);
+      });
+
+      testWidgets('whoever comes without a picture as on their profile', (
+        tester,
+      ) async {
+        await pump(tester);
+
+        expect(
+          tester
+              .widget<UserAvatarPlaceholder>(find.byType(UserAvatarPlaceholder))
+              .tone,
+          equals(userAvatarToneForSeed(_friend)),
+        );
       });
     });
 

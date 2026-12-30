@@ -26,6 +26,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/scroll_to_hide_mixin.dart';
 import 'package:openvine/widgets/trending_hashtags_section.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -152,11 +153,22 @@ class _PopularVideosTabState extends ConsumerState<PopularVideosTab> {
       );
     } else if (rendered != null) {
       _trackSlowLoadIfNeeded();
+      final page = rendered.state;
       content = _PopularVideosTrendingContent(
         key: ValueKey(rendered.variant),
-        videos: rendered.state.videos,
-        isLoadingMore: rendered.state.isLoadingMore,
-        hasMoreContent: rendered.state.hasMoreContent,
+        videos: page.videos,
+        isLoadingMore: page.isLoadingMore,
+        hasMoreContent: page.hasMoreContent,
+        filteredNotice: page.hiddenReasons.isEmpty
+            ? null
+            // A failed Retry keeps the reasons and adds the error.
+            : page.error != null
+            ? const _PopularVideosErrorState()
+            : FilteredFeedNotice(
+                reasons: page.hiddenReasons,
+                isLoading: page.isLoadingMore || page.isRefreshing,
+                onRetry: _refreshPopularVideos,
+              ),
       );
     } else {
       // Only show loading if we truly have no data yet
@@ -304,12 +316,16 @@ class _PopularVideosTrendingContent extends ConsumerStatefulWidget {
     required this.videos,
     required this.isLoadingMore,
     required this.hasMoreContent,
+    this.filteredNotice,
     super.key,
   });
 
   final List<VideoEvent> videos;
   final bool isLoadingMore;
   final bool hasMoreContent;
+
+  /// Replaces the empty state when filters hid every video.
+  final Widget? filteredNotice;
 
   @override
   ConsumerState<_PopularVideosTrendingContent> createState() =>
@@ -388,7 +404,14 @@ class _PopularVideosTrendingContentState
               },
               isLoadingMore: widget.isLoadingMore,
               hasMoreContent: widget.hasMoreContent,
-              emptyBuilder: () => const _PopularVideosEmptyState(),
+              // The header lies over the top of the grid.
+              emptyBuilder: () => switch (widget.filteredNotice) {
+                final notice? => Padding(
+                  padding: EdgeInsets.only(top: headerHeight),
+                  child: notice,
+                ),
+                null => const _PopularVideosEmptyState(),
+              },
             ),
           ),
         ),

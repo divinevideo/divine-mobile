@@ -997,6 +997,7 @@ class _TrimmingClipPositions extends StatelessWidget {
               height: TimelineConstants.thumbnailStripHeight,
               child: _TrimmableClipTile(
                 clip: orderedClips[i],
+                index: i,
                 clipWidth: layout.widths[i],
                 pixelsPerSecond: pixelsPerSecond,
                 playheadPosition: playheadPosition,

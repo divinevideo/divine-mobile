@@ -10,6 +10,33 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get creationPromptMorning =>
+      'Your morning in six seconds. Film the window, your mug, then the first sip.';
+
+  @override
+  String get creationPromptMagic =>
+      'A six-second magic trick. Show a coin, cover it, then reveal an empty hand.';
+
+  @override
+  String get creationPromptTry => 'Try it';
+
+  @override
+  String get creationDraftTomorrow => 'Remind me in Home tomorrow';
+
+  @override
+  String get creationDraftCancel => 'Cancel draft reminder';
+
+  @override
+  String get creationDraftSaved => 'Look for your draft in Home tomorrow.';
+
+  @override
+  String get creationDraftFailed =>
+      'Couldn’t update the reminder. Please try again.';
+
+  @override
+  String get creationDraftResume => 'Finish your draft?';
+
+  @override
   String get homeNewCreator => '신규 크리에이터';
 
   @override
@@ -3707,6 +3734,48 @@ class AppLocalizationsKo extends AppLocalizations {
   String get analyticsVideos => '영상';
 
   @override
+  String get analyticsCreatorHighlights => 'Your creator highlights';
+
+  @override
+  String analyticsWeekRange(String start, String end) {
+    return '$start – $end UTC';
+  }
+
+  @override
+  String get analyticsWeeklyLoops => 'Loops (including partial plays)';
+
+  @override
+  String get analyticsWeeklyReactors => 'People who liked';
+
+  @override
+  String get analyticsWeeklyReposters => 'People who reposted';
+
+  @override
+  String get analyticsWeeklyCommenters => 'People who commented';
+
+  @override
+  String get analyticsWeeklyScope =>
+      'Weekly activity can include posts you later removed.';
+
+  @override
+  String get analyticsFirstTen => '10 viewers on your earliest public video';
+
+  @override
+  String get analyticsHundredLoops => '100 loops last week';
+
+  @override
+  String analyticsRemixers(String count) {
+    return 'Creators who remixed your latest post · $count';
+  }
+
+  @override
+  String get analyticsWatchRemix => 'Watch latest remix';
+
+  @override
+  String get analyticsWeeklyTip =>
+      'Try matching your last frame to your first for a seamless loop.';
+
+  @override
   String get analyticsViews => '조회수';
 
   @override
@@ -4503,6 +4572,38 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmComposerShowKeyboard => '키보드 보기';
+
+  @override
+  String get dmWatchTogether => 'Watch or create together';
+
+  @override
+  String get dmShareSix => 'Share Six at Six';
+
+  @override
+  String get dmInviteWeekAction => 'Invite to create for seven days';
+
+  @override
+  String get dmInviteWeek =>
+      'Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.';
+
+  @override
+  String get dmAcceptWeek => 'I’m in! Let’s make clips together this week.';
+
+  @override
+  String get dmExitWeek => 'I’m leaving our clip week.';
+
+  @override
+  String get dmDeclineWeek => 'No thanks, I’ll skip this week.';
+
+  @override
+  String get dmCancelWeek => 'I’m cancelling my clip week invitation.';
+
+  @override
+  String get dmWeekClosed => 'No shared activities are available right now.';
+
+  @override
+  String get dmWeekStale =>
+      'Clear the current draft and choose an activity again.';
 
   @override
   String get dmAttachRecordVideo => '동영상 촬영';
@@ -5413,6 +5514,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get feedModeNew => '최신';
 
   @override
+  String get feedFollowingCatchUp => 'Since your last visit';
+
+  @override
+  String get feedFollowingCaughtUp => 'You’re caught up here';
+
+  @override
+  String get feedFollowingReset => 'Reset last visit';
+
+  @override
+  String feedFollowingCatchUpVideo(String number) {
+    return 'Video $number';
+  }
+
+  @override
   String get feedModeFollowing => '팔로잉';
 
   @override
@@ -5430,6 +5545,41 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoAuthorAvatarSemanticLabel => '작성자 프로필 사진';
+
+  @override
+  String get userAvatarLabel => '프로필 사진';
+
+  @override
+  String userAvatarNamedLabel(String name) {
+    return '$name님의 프로필 사진';
+  }
+
+  @override
+  String get feedFilteredTitle => '표시할 영상이 없어요';
+
+  @override
+  String get feedHiddenCamera =>
+      '카메라로 촬영한 것이 확인된 영상만 표시하도록 설정돼 있어요. 이 영상들은 카메라로 촬영했는지 확인할 수 없었어요.';
+
+  @override
+  String get feedHiddenHost =>
+      'Divine이 호스팅하는 영상만 표시하도록 설정돼 있어요. 이 영상들은 다른 곳에서 호스팅해요.';
+
+  @override
+  String get feedHiddenShape => '정사각형 영상만 표시하도록 설정돼 있어요. 이 영상들은 모양이 달라요.';
+
+  @override
+  String get feedHiddenLabels => '콘텐츠 및 안전 필터가 이 피드의 영상을 숨겼어요.';
+
+  @override
+  String get feedHiddenBlocked => '차단이나 뮤트 설정으로 숨겨진 영상이 있어요.';
+
+  @override
+  String get feedHiddenUnavailable =>
+      '이 영상들은 더 이상 볼 수 없거나 이 기기에서 재생할 수 없어요. 다른 피드를 확인해 보세요.';
+
+  @override
+  String get feedReviewSettings => '설정 확인';
 
   @override
   String get feedForYouEmpty =>
@@ -9414,6 +9564,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String notificationReturnedWithVine(String actorName) {
+    return '$actorName is back with a new vine';
+  }
+
+  @override
   String notificationPostedNewVine(String actorName) {
     return '$actorName님이 새 영상을 게시했습니다';
   }
@@ -9491,6 +9646,11 @@ class AppLocalizationsKo extends AppLocalizations {
       other: '댓글 $count개',
     );
     return '$_temp0';
+  }
+
+  @override
+  String commentsNewCount(int count) {
+    return '새 댓글 $count개';
   }
 
   @override
@@ -14114,9 +14274,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTimelineTrimEndSemanticLabel => '끝 트림';
 
   @override
-  String get videoEditorTimelineTrimClipSemanticLabel => '클립 트림';
-
-  @override
   String get videoEditorTimelineTrimClipHint => '핸들을 드래그하여 클립 길이 조정';
 
   @override
@@ -18389,6 +18546,10 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get accountDeletionProcessingSignOutFailed =>
       '계정 삭제는 진행 중이지만 로그아웃을 완료하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get accountDeletionCompletedStillSignedIn =>
+      'Divine 계정은 삭제됐지만 이 기기에서는 아직 로그인되어 있어요. 다시 시도해 주세요.';
 
   @override
   String get videoEditorLoopRepairSmoothed => '루프를 부드럽게 다듬었어요';

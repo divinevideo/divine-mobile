@@ -36,6 +36,81 @@ void main() {
 
   group(DiskPrefetcher, () {
     group('run', () {
+      test(
+        'counts partial bytes once and distinguishes skipped from unreached',
+        () async {
+          final operations = [
+            _ProgressOperation(),
+            _ProgressOperation(),
+            _ProgressOperation(),
+          ];
+          final videos = [
+            for (final id in ['a', 'b', 'c'])
+              _makeVideo(id, url: 'https://example.com/$id.mp4'),
+          ];
+          when(() => cache.getCachedFileSync(any())).thenReturn(null);
+          for (var i = 0; i < videos.length; i++) {
+            final op = operations[i];
+            when(
+              () => cache.cacheFileCancellable(any(), key: videos[i].id),
+            ).thenReturn(op);
+            final run = prefetcher.run(
+              startIndex: i,
+              endIndex: i,
+              videos: videos,
+              resolveUrls: (video) => [video.videoUrl!],
+            );
+            op
+              ..reportProgress(100)
+              ..reportProgress((i + 1) * 200);
+            prefetcher.cancelCycle();
+            await run;
+          }
+          prefetcher
+            ..recordActivation('a', skipped: true)
+            ..recordActivation('a', skipped: true)
+            ..recordActivation('b', skipped: false);
+          expect(prefetcher.takeSummary(), (
+            totalBytes: 1200,
+            skippedBytes: 200,
+            unclaimedBytes: 600,
+          ));
+          expect(prefetcher.takeSummary().totalBytes, 0);
+        },
+      );
+
+      test(
+        'samples completed transfers once, excluding joined operations',
+        () async {
+          final sizes = <int>[];
+          prefetcher = DiskPrefetcher(
+            cache: cache,
+            log: logs.add,
+            onDownload: (bytes, elapsed) => sizes.add(bytes),
+          );
+          when(() => cache.getCachedFileSync(any())).thenReturn(null);
+          for (final joined in [true, false]) {
+            final op = _ProgressOperation()..isJoined = joined;
+            when(
+              () => cache.cacheFileCancellable(any(), key: 'a'),
+            ).thenReturn(op);
+            final run = prefetcher.run(
+              startIndex: 0,
+              endIndex: 0,
+              videos: [_makeVideo('a', url: 'https://example.com/a.mp4')],
+              resolveUrls: (video) => [video.videoUrl!],
+            );
+            op
+              ..reportProgress(200)
+              ..reportProgress(80000)
+              ..complete(_MockFile());
+            await run;
+          }
+          expect(sizes, [80000]);
+          expect(prefetcher.takeSummary().totalBytes, 80000);
+        },
+      );
+
       test('a cancelled final download cannot clear its replacement', () async {
         final first = _ProgressOperation();
         final replacement = _ProgressOperation();
@@ -817,6 +892,9 @@ class _PendingOperation implements CancellableCacheOperation {
   final Future<File?> _fileFuture;
 
   @override
+  bool get isJoined => false;
+
+  @override
   Stream<int> get progressBytes => const Stream.empty();
 
   @override
@@ -841,6 +919,9 @@ class _PendingResultOperation implements CancellableCacheOperation {
   final Future<CancellableDownloadResult> _resultFuture;
 
   @override
+  bool get isJoined => false;
+
+  @override
   Stream<int> get progressBytes => const Stream.empty();
 
   @override
@@ -858,6 +939,9 @@ class _PendingResultOperation implements CancellableCacheOperation {
 }
 
 class _ProgressOperation implements CancellableCacheOperation {
+  @override
+  bool isJoined = false;
+
   final _resultCompleter = Completer<CancellableDownloadResult>();
   final _progressController = StreamController<int>.broadcast(sync: true);
 

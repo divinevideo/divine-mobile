@@ -215,6 +215,7 @@ class _ResponsesSticker extends ConsumerWidget {
             latest: [
               for (final video in state.videos.take(maxStickerAvatars))
                 StickerResponsePreview(
+                  pubkey: video.pubkey,
                   // Funnelcake sends the author along; a video read from the
                   // relays carries none, so its profile is read.
                   avatarUrl:

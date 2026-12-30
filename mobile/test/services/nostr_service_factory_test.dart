@@ -1,19 +1,30 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/models/environment_config.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/nostr_service_factory.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockSecureKeyContainer extends Mock implements SecureKeyContainer {}
 
 class _MockNostrSigner extends Mock implements NostrSigner {}
 
+class _MockHttpClient extends Mock implements HttpClient {}
+
 void main() {
   const testPublicKey =
       '385c3a6ec0b9d57a4330dbd6284989be5bd00e41c535f9ca39b6ae7c521b81cd';
+
+  setUpAll(() => registerFallbackValue(Uri()));
 
   group('NostrServiceFactory', () {
     group('create', () {
@@ -38,6 +49,65 @@ void main() {
 
         expect(client, isA<NostrClient>());
         expect(client.publicKey, isEmpty);
+      });
+    });
+
+    group('redialling a relay that stayed down', () {
+      setUp(() => SharedPreferences.setMockInitialValues({}));
+
+      Future<void> addUnreachableRelay(
+        WidgetTester tester,
+        NostrClient client,
+      ) async {
+        final http = _MockHttpClient();
+        when(() => http.openUrl(any(), any())).thenThrow(
+          const SocketException('Connection refused'),
+        );
+        HttpOverrides.runZoned(
+          () => unawaited(client.addRelay('wss://unreachable.example.com')),
+          createHttpClient: (_) => http,
+        );
+        await tester.pump();
+        expect(client.configuredRelayCount, 1);
+        expect(client.connectedRelayCount, 0);
+      }
+
+      testWidgets('asks the app first', (tester) async {
+        var asked = 0;
+        final client = NostrServiceFactory.create(
+          canRedialRelays: () async {
+            asked++;
+            return false;
+          },
+        );
+        await addUnreachableRelay(tester, client);
+        expect(asked, isZero);
+
+        await tester.pump(const Duration(seconds: 36));
+
+        expect(asked, 1);
+        await client.dispose();
+      });
+
+      testWidgets('the app-wide client asks whether the app is open and '
+          'online', (tester) async {
+        var asked = 0;
+        final container = ProviderContainer(
+          overrides: [
+            canRedialRelaysProvider.overrideWithValue(() async {
+              asked++;
+              return false;
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+        final client = container.read(nostrClientFactoryProvider)();
+        await addUnreachableRelay(tester, client);
+
+        await tester.pump(const Duration(seconds: 36));
+
+        expect(asked, 1);
+        await client.dispose();
       });
     });
 

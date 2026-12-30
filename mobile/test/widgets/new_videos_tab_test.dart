@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:analytics/analytics.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/new_videos_tab.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -357,6 +359,121 @@ void main() {
           find.byType(ComposableVideoGrid),
         );
         expect(grid.videos, hasLength(10));
+      });
+    });
+
+    group('when filters hide every video', () {
+      Widget tab() => testMaterialApp(
+        additionalOverrides: [
+          appReadyProvider.overrideWithValue(true),
+          videosRepositoryProvider.overrideWithValue(videosRepository),
+          videoEventServiceProvider.overrideWithValue(videoEventService),
+          contentBlocklistRepositoryProvider.overrideWithValue(
+            blocklistRepository,
+          ),
+        ],
+        home: const Scaffold(body: NewVideosTab()),
+      );
+
+      const filteredPage = HomeFeedResult(
+        videos: [],
+        hiddenReasons: {FeedHiddenReason.camera},
+        hasMore: false,
+      );
+
+      testWidgets('continues to the next page without a gesture', (
+        tester,
+      ) async {
+        usePhoneViewport(tester);
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer(
+          (call) async => call.namedArguments[#cursor] == null
+              ? const HomeFeedResult(
+                  videos: [],
+                  hiddenReasons: {FeedHiddenReason.camera},
+                  hasMore: true,
+                  paginationCursor: 'next-page',
+                )
+              : HomeFeedResult(videos: [_video('next')], hasMore: false),
+        );
+
+        await tester.pumpWidget(tab());
+        await tester.pumpAndSettle();
+
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        expect(grid.videos.map((video) => video.id), ['next']);
+        expect(find.byType(FilteredFeedNotice), findsNothing);
+      });
+
+      testWidgets('Retry shows progress until the server answers', (
+        tester,
+      ) async {
+        usePhoneViewport(tester);
+        final answer = Completer<HomeFeedResult>();
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer(
+          (call) => call.namedArguments[#skipCache] == true
+              ? answer.future
+              : Future.value(filteredPage),
+        );
+        await tester.pumpWidget(tab());
+        await tester.pumpAndSettle();
+        final progress = find.descendant(
+          of: find.byType(FilteredFeedNotice),
+          matching: find.byType(DivineCircularProgressIndicator),
+        );
+        expect(progress, findsNothing);
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.feedRetry));
+        await tester.pump();
+        expect(progress, findsOneWidget);
+
+        answer.complete(HomeFeedResult(videos: [_video('found')]));
+        await tester.pumpAndSettle();
+        expect(find.byType(FilteredFeedNotice), findsNothing);
+      });
+
+      testWidgets('pulling down asks the server again', (tester) async {
+        usePhoneViewport(tester);
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((_) async => filteredPage);
+        await tester.pumpWidget(tab());
+        await tester.pumpAndSettle();
+
+        await tester.fling(
+          find.byType(FilteredFeedNotice),
+          const Offset(0, 300),
+          1000,
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            skipCache: true,
+          ),
+        ).called(1);
       });
     });
 

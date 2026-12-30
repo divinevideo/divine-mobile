@@ -21,6 +21,7 @@ class FeaturedTabVideosCubit extends Cubit<FeaturedTabVideosState> {
     required FeaturedTabsRepository repository,
     required String tabId,
     required FeaturedTabSurfaceTelemetry telemetry,
+    this.finiteEdition = false,
   }) : _repository = repository,
        _tabId = tabId,
        _telemetry = telemetry,
@@ -29,6 +30,9 @@ class FeaturedTabVideosCubit extends Cubit<FeaturedTabVideosState> {
   final FeaturedTabsRepository _repository;
   final String _tabId;
   final FeaturedTabSurfaceTelemetry _telemetry;
+
+  /// A staff edition uses the same bounded snapshot for grid and player.
+  final bool finiteEdition;
 
   /// Loads the first page, replacing anything already loaded.
   Future<void> load() async {
@@ -39,17 +43,21 @@ class FeaturedTabVideosCubit extends Cubit<FeaturedTabVideosState> {
     try {
       final page = await _repository.loadVideos(tabId: _tabId);
       if (isClosed) return;
+      final videos = finiteEdition
+          ? page.videos.take(6).toList(growable: false)
+          : page.videos;
+      final hasMore = !finiteEdition && page.hasMore;
       emit(
         FeaturedTabVideosState(
           status: FeaturedTabVideosStatus.ready,
-          videos: page.videos,
-          nextCursor: page.nextCursor,
-          hasMore: page.hasMore,
+          videos: videos,
+          nextCursor: finiteEdition ? null : page.nextCursor,
+          hasMore: hasMore,
         ),
       );
       await _telemetry.completeLoaded(
-        itemCount: page.videos.length,
-        hasMore: page.hasMore,
+        itemCount: videos.length,
+        hasMore: hasMore,
       );
     } on FunnelcakeException catch (e, stackTrace) {
       if (isClosed) return;

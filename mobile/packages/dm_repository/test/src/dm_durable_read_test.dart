@@ -56,7 +56,11 @@ class _HeldPublicationDao extends ConversationsDao {
   }
 }
 
-class _Client extends Mock implements NostrClient {}
+class _Client extends Mock implements NostrClient {
+  _Client() {
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
+  }
+}
 
 class _Service extends Mock implements NIP17MessageService {}
 

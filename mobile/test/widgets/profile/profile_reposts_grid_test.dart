@@ -215,7 +215,7 @@ void main() {
         },
       );
 
-      testWidgets('covers warned thumbnails and keeps the next preview', (
+      testWidgets('shows both thumbnails when one video carries a warning', (
         tester,
       ) async {
         final videos = _createTestVideos();
@@ -229,12 +229,7 @@ void main() {
           ),
         );
         await tester.pumpWidget(buildSubject());
-        expect(
-          tester
-              .widget<ProfileTabThumbnail>(find.byType(ProfileTabThumbnail))
-              .thumbnailUrl,
-          videos.last.thumbnailUrl,
-        );
+        expect(find.byType(ProfileTabThumbnail), findsNWidgets(2));
       });
 
       testWidgets('grid of reposted videos when videos exist', (

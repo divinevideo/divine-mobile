@@ -22,7 +22,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// ```
 class CancellableCacheOperation {
   /// Creates an already-completed operation holding [file].
-  CancellableCacheOperation.completed(File file) {
+  CancellableCacheOperation.completed(File file) : isJoined = false {
     _completer.complete(CancellableDownloadResult(file: file));
   }
 
@@ -35,7 +35,7 @@ class CancellableCacheOperation {
     Stream<FileResponse> stream, {
     void Function(String key, String path)? onCached,
     String? cacheKey,
-  }) {
+  }) : isJoined = false {
     try {
       _subscription = stream.listen(
         (response) {
@@ -89,6 +89,7 @@ class CancellableCacheOperation {
   /// draining the response into a temp file regardless).
   CancellableCacheOperation.fromDownload(
     CancellableDownload download, {
+    this.isJoined = false,
     void Function(File file)? onCached,
     String? cacheKey,
   }) {
@@ -118,6 +119,10 @@ class CancellableCacheOperation {
           }),
     );
   }
+
+  /// Joined callers observe progress for scheduling, but the original
+  /// caller alone owns the transferred bytes and bandwidth sample.
+  final bool isJoined;
 
   final _completer = Completer<CancellableDownloadResult>();
   StreamSubscription<FileResponse>? _subscription;

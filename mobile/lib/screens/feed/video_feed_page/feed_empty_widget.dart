@@ -12,19 +12,36 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/routes/find_people_routes.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 
+import 'package:openvine/widgets/filtered_feed_notice.dart';
+
 /// Empty state for the home video feed.
 ///
 /// Picks copy based on the current [VideoFeedBlocState.mode] and surfaces an
 /// "explore videos" call to action when the For You feed is empty because the
 /// viewer follows no one.
 class FeedEmptyWidget extends StatelessWidget {
-  const FeedEmptyWidget({required this.state, this.onRetry, super.key});
+  const FeedEmptyWidget({
+    required this.state,
+    this.onRetry,
+    this.onSettingsClosed,
+    super.key,
+  });
 
   final VideoFeedBlocState state;
   final VoidCallback? onRetry;
+  final VoidCallback? onSettingsClosed;
 
   @override
   Widget build(BuildContext context) {
+    if (state.hiddenReasons.isNotEmpty &&
+        state.error == null &&
+        !state.isCaughtUp) {
+      return FilteredFeedNotice(
+        reasons: state.hiddenReasons,
+        onRetry: onRetry,
+        onSettingsClosed: onSettingsClosed,
+      );
+    }
     final isNoFollowedUsers =
         state.mode == FeedMode.forYou &&
         state.error == VideoFeedError.noFollowedUsers;

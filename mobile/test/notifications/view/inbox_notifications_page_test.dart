@@ -308,6 +308,19 @@ void main() {
         expect(find.text('Badge 0'), findsOneWidget);
       });
 
+      testWidgets('announces the banner as a button', (tester) async {
+        stubPending(1);
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        final label = l10n.notificationsPendingBadges(1);
+        expect(
+          tester.getSemantics(find.text(label)),
+          isSemantics(label: label, isButton: true, hasTapAction: true),
+        );
+      });
+
       testWidgets('hides the banner when no award is waiting', (tester) async {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();

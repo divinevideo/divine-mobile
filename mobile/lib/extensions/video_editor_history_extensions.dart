@@ -18,6 +18,36 @@ extension VideoEditorHistoryExtensions on StateManager {
     return raw.cast<Map<String, dynamic>>().map(AudioEvent.fromJson).toList();
   }
 
+  /// Whether any history entry has the audio track [id] on its timeline.
+  bool everHeldAudioTrack(String id) => stateHistory.any((entry) {
+    final raw = entry.meta[VideoEditorConstants.audioStateHistoryKey];
+    return raw is List && raw.any((track) => track is Map && track['id'] == id);
+  });
+
+  /// Puts [track] on the timeline of every history entry that stores no
+  /// sounds, not even an empty list, which says they were deleted.
+  ///
+  /// This completes the state the session starts from and is not an edit, so
+  /// it adds no undo step and reports no history change, which would save a
+  /// draft that was only opened.
+  void addStartingAudioTrack(AudioEvent track) {
+    for (final (index, entry) in stateHistory.indexed) {
+      if (entry.meta[VideoEditorConstants.audioStateHistoryKey] is List) {
+        continue;
+      }
+      final meta = {
+        ...entry.meta,
+        VideoEditorConstants.audioStateHistoryKey: [track.toJson()],
+      };
+      replaceHistory(
+        entry.copyWith(meta: meta),
+        index: index,
+        skipUpdateActiveItems: true,
+      );
+      if (index == historyPointer) activeMeta = meta;
+    }
+  }
+
   /// Restores the caption track from the current history metadata, or `null`
   /// when the session has no captions (or the stored value is malformed).
   CaptionTrack? get captionTrack {

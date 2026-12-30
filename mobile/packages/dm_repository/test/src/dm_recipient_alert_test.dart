@@ -26,7 +26,11 @@ import 'package:unified_logger/unified_logger.dart';
 
 import 'support/secret_key_scan.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
+  }
+}
 
 class _FakeEvent extends Fake implements Event {}
 

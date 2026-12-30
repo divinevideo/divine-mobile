@@ -20,6 +20,7 @@ import 'support/one_shot_reads.dart';
 class _Client extends Mock implements NostrClient {
   _Client() {
     stubReadsWithoutRelay(this);
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
   }
 }
 

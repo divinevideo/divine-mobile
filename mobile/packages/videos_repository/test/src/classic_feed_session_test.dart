@@ -1250,6 +1250,36 @@ void main() {
           _id(12),
         ]);
       });
+
+      test(
+        'preserves hiddenReasons when empty and clears when videos appear',
+        () async {
+          var call = 0;
+          final session = ClassicFeedSession(
+            loadPage: (_) async {
+              call++;
+              if (call == 1) {
+                return const HomeFeedResult(
+                  videos: [],
+                  hiddenReasons: {FeedHiddenReason.camera},
+                  hasMore: false,
+                );
+              }
+              return _page([1, 2]);
+            },
+          );
+          addTearDown(session.dispose);
+
+          final first = await session.loadInitial();
+          expect(first.hiddenReasons, {FeedHiddenReason.camera});
+          expect(session.state.hiddenReasons, {FeedHiddenReason.camera});
+
+          final refreshed = await session.loadInitial(refresh: true);
+          expect(refreshed.videos.map((v) => v.id), [_id(1), _id(2)]);
+          expect(refreshed.hiddenReasons, isEmpty);
+          expect(session.state.hiddenReasons, isEmpty);
+        },
+      );
     });
   });
 }

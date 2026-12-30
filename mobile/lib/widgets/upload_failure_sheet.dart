@@ -232,20 +232,27 @@ class _DraftPreview extends StatelessWidget {
       sticker: DivineStickerName.alert,
     );
 
-    return GestureDetector(
-      onTap: path != null ? () => _openPreview(context) : null,
-      child: ClipRRect(
-        borderRadius: .circular(12),
-        child: SizedBox(
-          height: previewHeight,
-          width: previewWidth,
-          child: path != null
-              ? ClipThumbnailImage(
-                  path: path,
-                  fit: BoxFit.cover,
-                  placeholder: placeholder,
-                )
-              : placeholder,
+    return Semantics(
+      container: path != null,
+      button: path != null,
+      label: path != null
+          ? context.l10n.videoMetadataOpenPreviewSemanticLabel
+          : null,
+      child: GestureDetector(
+        onTap: path != null ? () => _openPreview(context) : null,
+        child: ClipRRect(
+          borderRadius: .circular(12),
+          child: SizedBox(
+            height: previewHeight,
+            width: previewWidth,
+            child: path != null
+                ? ClipThumbnailImage(
+                    path: path,
+                    fit: BoxFit.cover,
+                    placeholder: placeholder,
+                  )
+                : placeholder,
+          ),
         ),
       ),
     );

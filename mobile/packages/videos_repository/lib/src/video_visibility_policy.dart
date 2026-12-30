@@ -6,6 +6,28 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+/// Reasons a feed can safely explain without retaining any hidden posts.
+enum FeedHiddenReason {
+  /// No accepted camera proof.
+  camera,
+
+  /// Media served outside Divine.
+  hosting,
+
+  /// Content labels or safety rules.
+  content,
+
+  /// The viewer limits the feed to square videos.
+  shape,
+
+  /// A block or mute the viewer can undo.
+  blocked,
+
+  /// Nothing the viewer can change: deleted, expired, unplayable, a reply only
+  /// its thread shows, or a block they cannot undo.
+  unavailable,
+}
+
 /// The rules of [VideoVisibilityPolicy], in the order it checks them.
 enum VideoVisibilityRule {
   /// The author, or an account that reposted the video, is blocked or muted.
@@ -80,15 +102,19 @@ class VideoVisibilityPolicy {
   const VideoVisibilityPolicy({
     BlockedVideoFilter? isAuthorBlocked,
     BlockedVideoFilter? isReposterBlocked,
+    BlockedVideoFilter? canUnblock,
     bool Function(String videoId)? isUnavailable,
     VideoContentFilter? isSourceHidden,
+    FeedHiddenReason Function(VideoEvent)? hiddenSourceReason,
     VideoLabelResolver? resolveLabels,
     VideoContentFilter? isShapeHidden,
     bool Function(Event repost)? isRepostHiddenByLabels,
   }) : _isAuthorBlocked = isAuthorBlocked,
        _isReposterBlocked = isReposterBlocked,
+       _canUnblock = canUnblock,
        _isUnavailable = isUnavailable,
        _isSourceHidden = isSourceHidden,
+       _hiddenSourceReason = hiddenSourceReason,
        _resolveLabels = resolveLabels,
        _isShapeHidden = isShapeHidden,
        _isRepostHiddenByLabels = isRepostHiddenByLabels;
@@ -103,11 +129,36 @@ class VideoVisibilityPolicy {
 
   final BlockedVideoFilter? _isAuthorBlocked;
   final BlockedVideoFilter? _isReposterBlocked;
+  final BlockedVideoFilter? _canUnblock;
   final bool Function(String videoId)? _isUnavailable;
   final VideoContentFilter? _isSourceHidden;
+  final FeedHiddenReason Function(VideoEvent)? _hiddenSourceReason;
+
   final VideoLabelResolver? _resolveLabels;
   final VideoContentFilter? _isShapeHidden;
   final bool Function(Event repost)? _isRepostHiddenByLabels;
+
+  /// Explains a decision already made for [video]. The app owns the two
+  /// independent source preferences, so only it can name the matching one.
+  FeedHiddenReason hiddenReasonFor(
+    VideoEvent video,
+    VideoVisibilityRule rule,
+  ) => switch (rule) {
+    VideoVisibilityRule.source =>
+      _hiddenSourceReason?.call(video) ?? FeedHiddenReason.content,
+    VideoVisibilityRule.contentLabel => FeedHiddenReason.content,
+    VideoVisibilityRule.feedShape => FeedHiddenReason.shape,
+    // The viewer must never learn that someone else blocked them.
+    VideoVisibilityRule.blocked =>
+      _isBlockedByViewer(video)
+          ? FeedHiddenReason.blocked
+          : FeedHiddenReason.unavailable,
+    VideoVisibilityRule.threadOnlyReply ||
+    VideoVisibilityRule.missingMedia ||
+    VideoVisibilityRule.insecureMedia ||
+    VideoVisibilityRule.expired ||
+    VideoVisibilityRule.unavailable => FeedHiddenReason.unavailable,
+  };
 
   /// Whether videos by [pubkey] are hidden, for a caller that can skip an
   /// event before parsing it.
@@ -117,11 +168,23 @@ class VideoVisibilityPolicy {
   /// Whether a block or mute hides [video], and no other rule: what still
   /// applies to a video the viewer chose to see past their settings.
   bool isBlocked(VideoEvent video) =>
-      isAuthorBlocked(video.pubkey) ||
-      [?video.reposterPubkey, ...?video.reposterPubkeys].any(
-        (pubkey) =>
-            pubkey.isNotEmpty && (_isReposterBlocked?.call(pubkey) ?? false),
-      );
+      isAuthorBlocked(video.pubkey) || _reposters(video).any(_isReposterHidden);
+
+  static List<String> _reposters(VideoEvent video) => [
+    ?video.reposterPubkey,
+    ...?video.reposterPubkeys,
+  ];
+
+  bool _isReposterHidden(String pubkey) =>
+      pubkey.isNotEmpty && (_isReposterBlocked?.call(pubkey) ?? false);
+
+  /// Whether the viewer's own block or mute hides [video].
+  bool _isBlockedByViewer(VideoEvent video) {
+    final canUnblock = _canUnblock;
+    if (canUnblock == null) return false;
+    return (isAuthorBlocked(video.pubkey) && canUnblock(video.pubkey)) ||
+        _reposters(video).where(_isReposterHidden).any(canUnblock);
+  }
 
   /// Whether a block, a mute or the viewer's source settings hide [video], and
   /// no other rule: what applies to a video shown on its own, such as one

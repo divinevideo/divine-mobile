@@ -4,12 +4,15 @@
 import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/auth/auth_hero_section.dart';
+
+import '../../helpers/text_lines.dart';
 
 /// The current Divine logotype: the geometric wordmark with the heart-shaped V.
 const _logoAssetPath = 'assets/icon/logo.svg';
@@ -26,14 +29,23 @@ void main() {
   group(AuthHeroSection, () {
     final l10n = lookupAppLocalizations(const Locale('en'));
 
-    Widget createTestWidget({Locale? locale}) {
+    Widget createTestWidget({
+      Locale? locale,
+      double width = 400,
+      double? height,
+    }) {
       return MaterialApp(
         locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: VineTheme.theme,
-        home: const Scaffold(
-          body: SingleChildScrollView(child: AuthHeroSection()),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SizedBox(
+              width: width,
+              child: AuthHeroSection(width: width, height: height),
+            ),
+          ),
         ),
       );
     }
@@ -91,6 +103,87 @@ void main() {
         await tester.pumpWidget(createTestWidget());
 
         expect(_svgAssetNames(tester), equals([_logoAssetPath]));
+      });
+    });
+
+    group('tagline size', () {
+      /// The font sizes the two halves of the tagline are laid out at.
+      List<double> fontSizes(WidgetTester tester, AppLocalizations l10n) => [
+        for (final half in [
+          l10n.authHeroTaglineAuthentic,
+          l10n.authHeroTaglineHuman,
+        ])
+          tester
+              .renderObject<RenderParagraph>(find.text(half))
+              .textScaler
+              .scale(48),
+      ];
+
+      void useTextScale(WidgetTester tester, double scale) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      }
+
+      testWidgets('follows the system text size while every word fits', (
+        tester,
+      ) async {
+        useTextScale(tester, 1.2);
+        await tester.pumpWidget(createTestWidget());
+
+        expect(fontSizes(tester, l10n), everyElement(closeTo(57.6, 0.01)));
+      });
+
+      testWidgets('stops both halves at the same size once the widest word '
+          'fills the line', (tester) async {
+        // Only "Menschliche" reaches the edge. "Echte Momente." still has
+        // room, and must not end up in a bigger size than the line below it.
+        final de = lookupAppLocalizations(const Locale('de'));
+        useTextScale(tester, 2);
+        await tester.pumpWidget(
+          createTestWidget(locale: const Locale('de'), width: 354),
+        );
+
+        final [authentic, human] = fontSizes(tester, de);
+        expect(authentic, equals(human));
+        expect(authentic, inExclusiveRange(48, 96));
+        expect(
+          wordsSplitAcrossLines(tester, find.text(de.authHeroTaglineHuman)),
+          isEmpty,
+        );
+      });
+
+      testWidgets('shrinks when a word is too wide at the normal size', (
+        tester,
+      ) async {
+        // "Pagkamalikhain" is over 380 px wide at the normal size. Its letter
+        // spacing does not shrink with the text, which split it once more.
+        final fil = lookupAppLocalizations(const Locale('fil'));
+        await tester.pumpWidget(
+          createTestWidget(locale: const Locale('fil'), width: 272),
+        );
+
+        expect(fontSizes(tester, fil), everyElement(lessThan(48)));
+        expect(
+          wordsSplitAcrossLines(tester, find.text(fil.authHeroTaglineHuman)),
+          isEmpty,
+        );
+      });
+
+      testWidgets('does not grow where the hero is shrunk to fit a height', (
+        tester,
+      ) async {
+        useTextScale(tester, 1.2);
+        await tester.pumpWidget(createTestWidget(height: 200));
+
+        final sizes = fontSizes(tester, l10n);
+        expect(sizes, everyElement(inInclusiveRange(24, 48)));
+        expect(sizes.first, sizes.last);
+        expect(
+          tester.getSize(find.byType(AuthHeroSection)).height,
+          lessThanOrEqualTo(200),
+        );
+        expect(find.byType(DivineSticker), findsNothing);
+        expect(_svgAssetNames(tester), contains(_logoAssetPath));
       });
     });
 

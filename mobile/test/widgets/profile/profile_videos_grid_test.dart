@@ -30,6 +30,7 @@ import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart'
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/profile/profile_tab_empty_state.dart';
@@ -40,6 +41,7 @@ import 'package:openvine/widgets/profile/profile_videos_load_failed.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:riverpod/misc.dart' show Override;
+import 'package:videos_repository/videos_repository.dart' show FeedHiddenReason;
 
 import '../../helpers/go_router.dart';
 import '../../helpers/semantics_nodes.dart';
@@ -259,6 +261,63 @@ void main() {
         expect(find.text(l10n.profileNoVideosOwnSubtitle), findsOneWidget);
       });
 
+      testWidgets('explains why all own uploads are hidden', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _ownPubkey,
+            profileFeedCubit: _stubbedProfileFeedCubit(
+              state: const ProfileFeedState(
+                status: ProfileFeedStatus.ready,
+                hiddenReasons: {FeedHiddenReason.camera},
+              ),
+            ),
+          ),
+        );
+
+        final notice = tester.widget<FilteredFeedNotice>(
+          find.byType(FilteredFeedNotice),
+        );
+        expect(notice.reasons, {FeedHiddenReason.camera});
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en')).feedHiddenCamera,
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(ProfileTabEmptyState), findsNothing);
+      });
+
+      testWidgets('offers the next page again when it failed behind hidden '
+          'videos', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final cubit = _stubbedProfileFeedCubit(
+          state: const ProfileFeedState(
+            status: ProfileFeedStatus.ready,
+            hiddenReasons: {FeedHiddenReason.camera},
+            hasMoreContent: true,
+            hasLoadMoreError: true,
+          ),
+        );
+        await tester.pumpWidget(
+          buildSubject(userIdHex: _otherPubkey, profileFeedCubit: cubit),
+        );
+
+        expect(find.byType(FilteredFeedNotice), findsNothing);
+        expect(
+          find.text(l10n.profileVideosLoadFailedOtherTitle),
+          findsOneWidget,
+        );
+
+        // Opening the tab asks for a page by itself.
+        clearInteractions(cubit);
+        await tester.tap(find.text(l10n.profileVideosLoadFailedRetry));
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
       testWidgets('skeleton grid when isLoading is true and no videos', (
         tester,
       ) async {
@@ -271,7 +330,7 @@ void main() {
         expect(find.byType(ProfileVideosGridSkeleton), findsOneWidget);
       });
 
-      testWidgets('covers warned thumbnails and keeps the next preview', (
+      testWidgets('shows both thumbnails when one video carries a warning', (
         tester,
       ) async {
         when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
@@ -285,12 +344,7 @@ void main() {
             ],
           ),
         );
-        expect(
-          tester
-              .widget<ProfileTabThumbnail>(find.byType(ProfileTabThumbnail))
-              .thumbnailUrl,
-          videos.last.thumbnailUrl,
-        );
+        expect(find.byType(ProfileTabThumbnail), findsNWidgets(2));
       });
 
       testWidgets('video grid when videos are provided', (tester) async {

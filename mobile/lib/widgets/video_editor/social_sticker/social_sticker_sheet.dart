@@ -11,14 +11,13 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_controls.dart';
-import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_crew_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_labels.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_playlist_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_poll_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_prompt_inputs.dart';
-import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/sticker_previews.dart';
 
 /// Opens the social sticker sheet and resolves with the sticker as the
 /// creator set it up, or `null` when they closed the sheet.
@@ -233,8 +232,7 @@ class _Options extends StatelessWidget {
   }
 }
 
-/// The sticker as it will look, on a dark ground like a video's; an Add yours
-/// or replies sticker with sample people who answered.
+/// The sticker as it will look, on a dark ground like a video's.
 class _Preview extends StatelessWidget {
   const _Preview();
 
@@ -253,25 +251,7 @@ class _Preview extends StatelessWidget {
         ),
         child: Padding(
           padding: EdgeInsets.all(isTyping ? 12 : 20),
-          child: data.isComplete
-              ? FittedBox(
-                  child: SocialStickerView(
-                    data: data,
-                    responses: sampleStickerResponses,
-                  ),
-                )
-              // Nothing to show yet: a person, hashtag or address is to come.
-              : Center(
-                  child: FittedBox(
-                    fit: .scaleDown,
-                    child: Text(
-                      context.l10n.socialStickerKindLabel(data.kind),
-                      style: VineTheme.titleMediumFont(
-                        color: VineTheme.whiteText.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ),
-                ),
+          child: FittedBox(child: SocialStickerPreview(data: data)),
         ),
       ),
     );

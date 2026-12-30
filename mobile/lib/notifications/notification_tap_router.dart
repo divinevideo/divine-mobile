@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/notifications/routing/dm_push_navigation.dart';
 import 'package:openvine/notifications/routing/notification_tap_target.dart';
 import 'package:openvine/notifications/view/notifications_page.dart';
@@ -310,6 +311,15 @@ Future<void> routeNotificationTap({
   // Keep provider initialization and analytics off the navigation critical path.
   if (notificationType != NotificationWireValues.directMessage) {
     cancelPendingDmPush(container);
+    // An addressed staff tap left in the tray across account changes
+    // must not open the previous account's thread or record an open.
+    if (socialPreview &&
+        receiverPubkey != null &&
+        (notificationType == 'newPost' || notificationType == 'comment') &&
+        container.read(nostrSessionProvider).signedInPubkey != receiverPubkey) {
+      _navigateToNotificationInbox(container);
+      return;
+    }
     if (notificationType == NotificationWireValues.campaign &&
         tapTargetType == NotificationWireValues.yearInReview) {
       final owner = container.read(nostrSessionProvider).signedInPubkey;
