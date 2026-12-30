@@ -259,6 +259,7 @@ void main() {
         defaultServerUrl: _divineServer,
         backgroundTransport: transport,
         performanceMonitor: monitor,
+        sleep: (_) async {},
       );
     });
 
@@ -482,6 +483,30 @@ void main() {
 
         expect(result.success, isFalse);
         expect(server.requests, equals(['media.divine.video init']));
+      });
+
+      test('retries a larger image after a rate-limited chunk', () async {
+        advertise(1);
+        server
+          ..initStatus = 200
+          ..chunkStatus = 429
+          ..onChunk = (chunk) async {
+            if (chunk == 2) server.chunkStatus = 204;
+          };
+
+        final result = await service.uploadImageBytes(
+          bytes: img.encodePng(img.Image(width: 2, height: 3)),
+          nostrPubkey: _pubkey,
+        );
+
+        expect(result.success, isTrue);
+        expect(server.requests, [
+          'media.divine.video init',
+          'media.divine.video chunk 1',
+          'media.divine.video init',
+          'media.divine.video chunk 2',
+          'media.divine.video complete',
+        ]);
       });
 
       test('keeps a larger encrypted file from falling back to a direct '

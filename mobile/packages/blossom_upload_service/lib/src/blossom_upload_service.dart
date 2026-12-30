@@ -226,6 +226,7 @@ class BlossomUploadResult {
     this.errorMessage,
     this.statusCode,
     this.isTransientNetworkFailure = false,
+    this.isRecoverableResumableFailure = false,
     this.failureReason,
   });
 
@@ -273,6 +274,10 @@ class BlossomUploadResult {
   /// rethrowing. Surfaced as a retry signal symmetric with [statusCode]
   /// for the cases where there is no HTTP status to classify on.
   final bool isTransientNetworkFailure;
+
+  /// A chunk failed after its retries. The caller may retry the upload
+  /// without falling back to a whole-file PUT.
+  final bool isRecoverableResumableFailure;
 
   /// Typed reason for the failure, set at the HTTP/service boundary.
   ///
@@ -1056,10 +1061,11 @@ class BlossomUploadService {
   ///
   /// Some failure modes are caught inside the upload internals (notably the
   /// legacy PUT path through [_uploadToServer]) and surface as
-  /// `success: false` rather than re-throwing. Two signals classify a
-  /// caught failure as transient, symmetric with [_isTransientUploadError]:
+  /// `success: false` rather than re-throwing. The same signals as
+  /// [_isTransientUploadError] classify a caught failure as transient:
   ///
-  ///   * `statusCode` is in the retriable set (5xx, 429, 408), or
+  ///   * a recoverable chunk failure, or
+  ///   * `statusCode` is in the retriable set (500, 502, 503, 504, 429, 408), or
   ///   * `isTransientNetworkFailure` is `true` — set by [_uploadToServer]
   ///     when it caught a [DioException] of type connection / send /
   ///     receive timeout or connection error and converted it to a result
@@ -1069,6 +1075,7 @@ class BlossomUploadService {
   ///     ([_uploadToServer] returns this instead of throwing).
   bool _isTransientUploadResult(BlossomUploadResult result) {
     if (result.success) return false;
+    if (result.isRecoverableResumableFailure) return true;
     if (result.isTransientNetworkFailure) return true;
     if (result.failureReason == BlossomUploadFailureReason.authUnavailable) {
       return true;
@@ -1213,6 +1220,9 @@ class BlossomUploadService {
       resumableError = error;
       result = BlossomUploadResult(
         success: false,
+        isRecoverableResumableFailure:
+            error is BlossomResumableUploadException &&
+            error.isRecoverableResumableFailure,
         // Tells the retry policy a rejection from a failure worth another
         // attempt. A recoverable failure is retried whatever its status.
         statusCode: switch (error) {
@@ -1233,10 +1243,7 @@ class BlossomUploadService {
       return result;
     }
 
-    if (resumableError is BlossomResumableUploadException &&
-        resumableError.isRecoverableResumableFailure) {
-      return result;
-    }
+    if (result.isRecoverableResumableFailure) return result;
 
     final effectiveDirectMax =
         directUploadMaxBytes ?? defaultDirectUploadMaxBytes;
