@@ -3415,10 +3415,7 @@ class FollowRepository {
       _emitFollowingList();
     }
     _withheldUnfollows.remove(pubkey);
-    await _invalidateMyFollowingCache();
-
-    // Broadcast to network
-    final published = await _broadcastContactList();
+    final published = await _broadcastOfflineEdit(pubkey, isFollow: true);
 
     if (!published && _followingPubkeys.contains(pubkey)) {
       _withheldFollows.add(pubkey);
@@ -3591,10 +3588,7 @@ class FollowRepository {
     _withheldFollows.remove(pubkey);
     _queuedOfflineUnfollows.remove(pubkey);
     final superseded = _supersededOfflineUnfollows.remove(pubkey);
-    await _invalidateMyFollowingCache();
-
-    // Broadcast to network
-    final published = await _broadcastContactList();
+    final published = await _broadcastOfflineEdit(pubkey, isFollow: false);
 
     if (!published && !superseded && !_followingPubkeys.contains(pubkey)) {
       _withheldUnfollows.add(pubkey);
@@ -3616,6 +3610,26 @@ class FollowRepository {
       name: 'FollowRepository',
       category: LogCategory.system,
     );
+  }
+
+  // On restart the cached list can already include the queued edit, so a
+  // diff against that list alone cannot preserve it over a newer kind 3.
+  // Track it through the read just like a direct follow or unfollow.
+  Future<bool> _broadcastOfflineEdit(
+    String pubkey, {
+    required bool isFollow,
+  }) async {
+    final token = Object();
+    _pendingFollowEdits[pubkey] = (token: token, isFollow: isFollow);
+    try {
+      await _invalidateMyFollowingCache();
+      return await _broadcastContactList();
+    } finally {
+      if (identical(_pendingFollowEdits[pubkey]?.token, token)) {
+        _pendingFollowEdits.remove(pubkey);
+        _notifySettled();
+      }
+    }
   }
 
   /// Shares local hydration between startup and a display refresh.
@@ -3738,7 +3752,7 @@ class FollowRepository {
         createdAt: latestContactList.createdAt,
         eventId: latestContactList.id,
         source: 'PersonalEventCache',
-        pending: _contactListBroadcastPending ? _pendingLocalChange() : null,
+        pending: _pendingLocalChange(),
       );
     } catch (e) {
       Log.error(

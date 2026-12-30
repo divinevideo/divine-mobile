@@ -798,6 +798,87 @@ void main() {
     );
 
     test(
+      'a personal cache loaded during offline replay keeps the in-flight edit',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final newer = contactList(createdAt: 2000, follows: [alice, carol]);
+        getCachedEventsByKind = (_) => [newer];
+        final readStarted = Completer<void>();
+        final releaseRead = Completer<void>();
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: true,
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) async {
+          readStarted.complete();
+          await releaseRead.future;
+          return (events: <Event>[], timedOut: true, noRelays: false);
+        });
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        final replay = repository.executeFollowAction(bob);
+        await readStarted.future;
+        await repository.initialize();
+        releaseRead.complete();
+        await replay;
+
+        expect(repository.followingPubkeys, [alice, carol, bob]);
+        expect(repository.hasPendingContactListChange, isTrue);
+      },
+    );
+
+    for (final follow in [true, false]) {
+      test(
+        'offline ${follow ? 'follow' : 'unfollow'} replay keeps its edit '
+        'when a newer event arrives during a timed-out read after restart',
+        () async {
+          final old = contactList(
+            createdAt: 1000,
+            follows: [alice, if (!follow) bob],
+          );
+          final key = FollowingCacheRecord.storageKey(owner);
+          SharedPreferences.setMockInitialValues({
+            key: FollowingCacheRecord(
+              pubkeys: [alice, if (follow) bob],
+              createdAt: old.createdAt,
+              eventId: old.id,
+            ).encode(),
+          });
+          final newer = contactList(
+            createdAt: 2000,
+            follows: [alice, if (!follow) bob, carol],
+          );
+          when(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: true,
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer(
+            (_) async => (events: [newer], timedOut: true, noRelays: false),
+          );
+          final repository = buildRepository();
+          addTearDown(repository.dispose);
+          await repository.initialize();
+
+          if (follow) {
+            await repository.executeFollowAction(bob);
+          } else {
+            await repository.executeUnfollowAction(bob);
+          }
+
+          final prefs = await SharedPreferences.getInstance();
+          final saved = FollowingCacheRecord.decode(prefs.getString(key)!);
+          expect(saved.pubkeys, [alice, carol, if (follow) bob]);
+          expect(saved.broadcastPending, isTrue);
+          expect(follow ? saved.pendingAdded : saved.pendingRemoved, [bob]);
+        },
+      );
+    }
+
+    test(
       'a withheld unfollow persists across restart and auto-publishes once '
       'relays answer',
       () async {
