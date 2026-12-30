@@ -305,6 +305,26 @@ void main() {
         expect(externalRelayCalls.first.$2, equals(foundUrls));
       });
 
+      test('publishes the starter list after the read that started the lookup '
+          'has ended', () async {
+        identity = localIdentity();
+        final canRead = Completer<bool>();
+        bootstrapCallback = (event, relays) async {
+          canRead.complete(ReadScope.current?.canRead ?? true);
+          return true;
+        };
+        when(
+          () => discoveryService.discoverRelays(testNpub),
+        ).thenAnswer((_) async => RelayDiscoveryResult.empty());
+        final orchestrator = buildOrchestrator();
+        final read = ReadScope();
+
+        expect(await read.run(() => userRelayUrls(orchestrator)), isEmpty);
+        read.end();
+
+        expect(await canRead.future, isTrue);
+      });
+
       test('shares one new lookup between saves', () async {
         final lookup = Completer<RelayDiscoveryResult>();
         when(

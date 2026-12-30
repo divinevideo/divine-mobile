@@ -223,7 +223,9 @@ class RelayDiscoveryOrchestrator {
     final npub = Nip19.encodePubKey(pubkey);
     if (_lookup?.npub != npub) {
       runDetached(
-        discoverUserRelays(npub, pubkey),
+        // Its own scope: the starter list is still being published when the
+        // read that started this lookup ends.
+        ReadScope().run(() => discoverUserRelays(npub, pubkey)),
         'look up the relay list',
         logName: 'RelayDiscoveryOrchestrator',
         category: LogCategory.auth,
