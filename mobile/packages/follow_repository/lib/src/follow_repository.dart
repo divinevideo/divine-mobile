@@ -3738,6 +3738,7 @@ class FollowRepository {
         createdAt: latestContactList.createdAt,
         eventId: latestContactList.id,
         source: 'PersonalEventCache',
+        pending: _contactListBroadcastPending ? _pendingLocalChange() : null,
       );
     } catch (e) {
       Log.error(
@@ -3832,7 +3833,10 @@ class FollowRepository {
   }
 
   /// Save following list to local storage
-  Future<void> _saveToLocalStorage({String? expectedOwner}) async {
+  Future<void> _saveToLocalStorage({
+    String? expectedOwner,
+    List<String>? pubkeys,
+  }) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final currentUserPubkey = _nostrClient.publicKey;
@@ -3848,10 +3852,11 @@ class FollowRepository {
         final pending = _contactListBroadcastPending
             ? _pendingLocalChange()
             : null;
+        final listToSave = pubkeys ?? _followingPubkeys;
         await prefs.setString(
           FollowingCacheRecord.storageKey(currentUserPubkey),
           FollowingCacheRecord(
-            pubkeys: _followingPubkeys,
+            pubkeys: listToSave,
             createdAt: provenance?.createdAt,
             eventId: provenance?.id,
             broadcastPending: _contactListBroadcastPending,
@@ -3862,7 +3867,7 @@ class FollowRepository {
 
         Log.debug(
           'Saved following list to cache: '
-          '${_followingPubkeys.length} users '
+          '${listToSave.length} users '
           '(created_at ${provenance?.createdAt ?? 'unknown'})',
           name: 'FollowRepository',
           category: LogCategory.system,
@@ -4231,7 +4236,19 @@ class FollowRepository {
     if (!_nostrClient.hasKeys) {
       throw Exception('User not authenticated');
     }
-    await _broadcastContactList();
+    final owner = _nostrClient.publicKey;
+    final published = await _broadcastContactList();
+    if (published && !_isDisposed) {
+      final confirmed = _confirmedContactList;
+      final pubkeysToSave =
+          confirmed != null && confirmed.id == _followingProvenance?.id
+          ? confirmed.pubkeys.toList()
+          : _followingPubkeys;
+      await _saveToLocalStorage(
+        expectedOwner: owner,
+        pubkeys: pubkeysToSave,
+      );
+    }
   }
 
   /// The follows to publish: [_followingPubkeys] minus the accounts the

@@ -1386,5 +1386,111 @@ void main() {
         expect(saved.pubkeys, [alice, bob]);
       },
     );
+
+    test(
+      'preserves a persisted withheld follow and unfollow when '
+      'PersonalEventCache outranks a null-provenance LocalStorage record',
+      () async {
+        final personalEvent = contactList(
+          createdAt: 1000,
+          follows: [alice, bob],
+        );
+
+        // Case 1: withheld follow on top of null-provenance record.
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice, carol],
+            broadcastPending: true,
+            pendingAdded: [carol],
+          ).encode(),
+        });
+        getCachedEventsByKind = (kind) =>
+            kind == EventKind.contactList ? [personalEvent] : [];
+
+        final followRepo = buildRepository(isOnline: () => false);
+        addTearDown(followRepo.dispose);
+        await followRepo.initialize();
+
+        expect(followRepo.followingPubkeys, [alice, bob, carol]);
+        expect(followRepo.hasPendingContactListChange, isTrue);
+        await followRepo.dispose();
+
+        // Case 2: withheld unfollow on top of null-provenance record.
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice],
+            broadcastPending: true,
+            pendingRemoved: [bob],
+          ).encode(),
+        });
+        getCachedEventsByKind = (kind) =>
+            kind == EventKind.contactList ? [personalEvent] : [];
+
+        final unfollowRepo = buildRepository(isOnline: () => false);
+        addTearDown(unfollowRepo.dispose);
+        await unfollowRepo.initialize();
+
+        expect(unfollowRepo.followingPubkeys, [alice]);
+        expect(unfollowRepo.hasPendingContactListChange, isTrue);
+      },
+    );
+
+    test(
+      'republishContactList persists cleared broadcast_pending and updated '
+      'provenance after publishing a withheld edit',
+      () async {
+        final initial = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice],
+            createdAt: initial.createdAt,
+            eventId: initial.id,
+            broadcastPending: true,
+            pendingRemoved: [bob],
+          ).encode(),
+        });
+
+        var online = false;
+        final repository = buildRepository(isOnline: () => online);
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        expect(repository.hasPendingContactListChange, isTrue);
+
+        online = true;
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              (events: <Event>[initial], timedOut: false, noRelays: false),
+        );
+        final publishedEvent = contactList(createdAt: 2000, follows: [alice]);
+        when(
+          () => mockNostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((_) async => publishedEvent);
+
+        await repository.republishContactList();
+
+        expect(repository.hasPendingContactListChange, isFalse);
+        final prefs = await SharedPreferences.getInstance();
+        final saved = FollowingCacheRecord.decode(
+          prefs.getString(FollowingCacheRecord.storageKey(owner))!,
+        );
+        expect(saved.broadcastPending, isFalse);
+        expect(saved.pendingAdded, isEmpty);
+        expect(saved.pendingRemoved, isEmpty);
+        expect(saved.createdAt, publishedEvent.createdAt);
+        expect(saved.eventId, publishedEvent.id);
+        expect(saved.pubkeys, [alice]);
+      },
+    );
   });
 }
