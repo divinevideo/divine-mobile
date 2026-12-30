@@ -14,6 +14,7 @@ import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/generated/product_analytics.dart';
+import 'package:openvine/l10n/auth_form_error_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -103,7 +104,7 @@ class _CreateAccountView extends StatelessWidget {
           context.go(
             WelcomeScreen.loginOptionsPathWithRecovery(
               email: state.email,
-              error: state.generalError,
+              emailAlreadyRegistered: true,
             ),
           );
           return;
@@ -248,7 +249,11 @@ class _CreateAccountBodyState extends State<_CreateAccountBody> {
               SignInFailureReason.accountCleanupFailed
           ? AuthErrorBox(message: context.l10n.authAccountCleanupFailed)
           : widget.state.generalError != null
-          ? AuthErrorBox(message: widget.state.generalError!)
+          ? AuthErrorBox(
+              message: context.l10n.authFormErrorMessage(
+                widget.state.generalError!,
+              ),
+            )
           : null,
       primaryButton: DivineButton(
         expanded: true,

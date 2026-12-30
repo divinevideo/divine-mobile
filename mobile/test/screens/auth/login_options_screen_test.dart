@@ -90,6 +90,8 @@ void main() {
     bool offerSocialSignIn = false,
     bool sessionExpired = false,
     bool nostrOnly = false,
+    AuthFormError? initialError,
+    Locale? locale,
     AuthAnalyticsTracker? analyticsTracker,
   }) {
     when(
@@ -124,6 +126,7 @@ void main() {
           authAnalyticsTrackerProvider.overrideWithValue(analyticsTracker),
       ],
       child: MaterialApp.router(
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: VineTheme.theme,
@@ -135,7 +138,7 @@ void main() {
               path: _loginOptionsPath,
               builder: (_, state) => LoginOptionsScreen(
                 initialEmail: state.uri.queryParameters['email'],
-                initialError: state.uri.queryParameters['error'],
+                initialError: initialError,
                 nostrOnly: nostrOnly,
               ),
             ),
@@ -165,6 +168,8 @@ void main() {
   }
 
   group(LoginOptionsScreen, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
     group('Nostr sign-in', () {
       for (final (String label, String destination) in [
         ('Import Nostr key', 'Key Import'),
@@ -235,13 +240,13 @@ void main() {
         );
       });
 
-      testWidgets('prefills email and shows recovery error from query params', (
+      testWidgets('prefills the email and shows the recovery error', (
         tester,
       ) async {
         await tester.pumpWidget(
           createTestWidget(
-            initialLocation:
-                '$_loginOptionsPath?email=person%40example.com&error=This%20email%20is%20already%20registered.%20Please%20sign%20in%20instead.',
+            initialLocation: '$_loginOptionsPath?email=person%40example.com',
+            initialError: AuthFormError.emailAlreadyRegistered,
           ),
         );
         await tester.pumpAndSettle();
@@ -254,15 +259,33 @@ void main() {
         expect(emailTextField.controller?.text, 'person@example.com');
 
         expect(
+          find.text(l10n.authVerificationEmailAlreadyRegistered),
+          findsOneWidget,
+        );
+        expect(_optionsHint(l10n.authSignInOptionsHintCta), findsNothing);
+      });
+
+      testWidgets('shows the recovery error in the app language', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          createTestWidget(
+            initialError: AuthFormError.emailAlreadyRegistered,
+            locale: const Locale('de'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
           find.text(
-            'This email is already registered. Please sign in instead.',
+            lookupAppLocalizations(
+              const Locale('de'),
+            ).authVerificationEmailAlreadyRegistered,
           ),
           findsOneWidget,
         );
         expect(
-          _optionsHint(
-            lookupAppLocalizations(const Locale('en')).authSignInOptionsHintCta,
-          ),
+          find.text(l10n.authVerificationEmailAlreadyRegistered),
           findsNothing,
         );
       });
