@@ -109,6 +109,47 @@ void main() {
       }
     });
 
+    testWidgets('loads no table of a withdrawn look and offers no retry for '
+        'it', (tester) async {
+      final catalog = FakeEffectCatalog(
+        stored: EffectCatalog(
+          revision: 1,
+          looks: [catalogLook(state: CatalogLookState.blocked)],
+        ),
+      );
+      await pump(tester, catalog);
+      await looks.loadStored();
+
+      effects.syncApplied([sunset]);
+      await tester.pumpAndSettle();
+
+      expect(catalog.requestedTables, isEmpty);
+      expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
+      expect(find.text(l10n.videoEditorLookDownloadFailed), findsNothing);
+    });
+
+    testWidgets('loads the table of a look on the video once a newer catalog '
+        'lists it again', (tester) async {
+      final catalog = FakeEffectCatalog(
+        stored: EffectCatalog(
+          revision: 1,
+          looks: [catalogLook(state: CatalogLookState.blocked)],
+        ),
+        published: EffectCatalog(revision: 2, looks: [catalogLook()]),
+        tables: {hash: '/looks/a.png'},
+      );
+      await pump(tester, catalog);
+      await looks.loadStored();
+      effects.syncApplied([sunset]);
+      await tester.pumpAndSettle();
+      expect(looks.state.tablePaths, isEmpty);
+
+      await looks.refresh();
+      await tester.pumpAndSettle();
+
+      expect(looks.state.tablePaths, {hash: '/looks/a.png'});
+    });
+
     testWidgets('asks for a new catalog once the picker opens', (tester) async {
       final published = EffectCatalog(revision: 2, looks: [catalogLook()]);
       await pump(tester, FakeEffectCatalog(published: published));

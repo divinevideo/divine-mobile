@@ -39,18 +39,35 @@ class RemoteLookListener extends StatelessWidget {
           ),
         ),
         BlocListener<VideoEditorEffectsCubit, VideoEditorEffectsState>(
+          listenWhen: (previous, current) {
+            final looks = context.read<EffectCatalogCubit>().state;
+            return !setEquals(
+              _tablesOf(previous, looks),
+              _tablesOf(current, looks),
+            );
+          },
+          listener: (context, state) {
+            final cubit = context.read<EffectCatalogCubit>();
+            _keepTables(cubit, _tablesOf(state, cubit.state));
+          },
+        ),
+        // A newer catalog lists a withdrawn look on the video again.
+        BlocListener<EffectCatalogCubit, EffectCatalogState>(
           listenWhen: (previous, current) =>
-              !setEquals(_tablesOf(previous), _tablesOf(current)),
+              previous.blockedLooks.difference(current.blockedLooks).isNotEmpty,
           listener: (context, state) => _keepTables(
             context.read<EffectCatalogCubit>(),
-            _tablesOf(state),
+            _tablesOf(context.read<VideoEditorEffectsCubit>().state, state),
           ),
         ),
         BlocListener<EffectCatalogCubit, EffectCatalogState>(
           listenWhen: (previous, current) => current.failedTables
               .difference(previous.failedTables)
               .intersection(
-                _tablesOf(context.read<VideoEditorEffectsCubit>().state),
+                _tablesOf(
+                  context.read<VideoEditorEffectsCubit>().state,
+                  current,
+                ),
               )
               .isNotEmpty,
           listener: (context, state) => _showDownloadFailed(context),
@@ -81,8 +98,15 @@ class RemoteLookListener extends StatelessWidget {
     );
   }
 
-  static Set<String> _tablesOf(VideoEditorEffectsState state) =>
-      lookTableHashesOf(state.previewCustomEffects);
+  /// The tables of the looks on the video, apart from the withdrawn ones,
+  /// which nothing draws, so their tables are neither loaded nor missed.
+  static Set<String> _tablesOf(
+    VideoEditorEffectsState state,
+    EffectCatalogState looks,
+  ) => lookTableHashesOf([
+    for (final effect in state.previewCustomEffects)
+      if (!looks.blockedLooks.contains(effect.id)) effect,
+  ]);
 
   static Set<String> _looksOf(VideoEditorEffectsState state) => {
     for (final effect in state.previewCustomEffects)
@@ -113,7 +137,7 @@ class RemoteLookListener extends StatelessWidget {
           actionLabel: context.l10n.commonRetry,
           onActionPressed: () {
             messenger.hideCurrentSnackBar();
-            _keepTables(cubit, _tablesOf(effects.state));
+            _keepTables(cubit, _tablesOf(effects.state, cubit.state));
           },
         ),
       );
