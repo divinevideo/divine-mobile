@@ -1207,6 +1207,17 @@ class BlossomUploadService {
       resumableError = error;
       result = BlossomUploadResult(
         success: false,
+        // Tells the retry policy a rejection from a failure worth another
+        // attempt. A recoverable failure is retried whatever its status.
+        statusCode: switch (error) {
+          DioException(:final response) => response?.statusCode,
+          BlossomResumableUploadException(
+            isRecoverableResumableFailure: false,
+            :final statusCode,
+          ) =>
+            statusCode,
+          _ => null,
+        },
         errorMessage: error.toString(),
         failureReason: _classifyUploadException(error),
       );

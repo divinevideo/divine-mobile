@@ -385,6 +385,8 @@ class UploadRetryPolicy {
       if (code != null) {
         // 408 request timeout — retriable
         if (code == 408) return true;
+        // 416: the server stored another offset; the next attempt asks for it
+        if (code == 416) return true;
         // 429 rate limited — retriable after backoff
         if (code == 429) return true;
         // Transient server errors — retriable

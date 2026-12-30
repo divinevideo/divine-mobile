@@ -121,6 +121,18 @@ void main() {
         );
       });
 
+      test('416 → true: the next attempt asks for the stored offset', () {
+        expect(
+          policy.isRetriableError(
+            const BlossomUploadFailureException(
+              'Chunk upload failed: 416',
+              statusCode: 416,
+            ),
+          ),
+          isTrue,
+        );
+      });
+
       test('429 → true', () {
         expect(
           policy.isRetriableError(

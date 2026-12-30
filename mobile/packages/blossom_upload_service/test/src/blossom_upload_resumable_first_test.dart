@@ -46,6 +46,12 @@ class _FakeBlossomServer implements HttpClientAdapter {
   /// Runs before a chunk is answered, with the one-based chunk number.
   Future<void> Function(int chunk)? onChunk;
 
+  /// The status `/upload/init` answers with.
+  int initStatus = 200;
+
+  /// Extra headers of the capability response.
+  Map<String, List<String>> capabilityHeaders = const {};
+
   int _chunks = 0;
 
   @override
@@ -66,6 +72,7 @@ class _FakeBlossomServer implements HttpClientAdapter {
           DivineUploadHeaders.extensions: [
             DivineUploadExtensions.resumableSessions,
           ],
+          ...capabilityHeaders,
         },
       );
     }
@@ -76,7 +83,7 @@ class _FakeBlossomServer implements HttpClientAdapter {
         'uploadUrl': 'https://$host/sessions/upload-1',
         'chunkSize': _mebibyte,
         'nextOffset': 0,
-      });
+      }, status: initStatus);
     }
     if (path.startsWith('/sessions/')) {
       final chunk = ++_chunks;
@@ -96,13 +103,14 @@ class _FakeBlossomServer implements HttpClientAdapter {
     return _json({'url': 'https://$host/blob', 'sha256': 'hash'});
   }
 
-  ResponseBody _json(Map<String, Object?> body) => ResponseBody.fromString(
-    jsonEncode(body),
-    200,
-    headers: {
-      Headers.contentTypeHeader: [Headers.jsonContentType],
-    },
-  );
+  ResponseBody _json(Map<String, Object?> body, {int status = 200}) =>
+      ResponseBody.fromString(
+        jsonEncode(body),
+        status,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
 
   @override
   void close({bool force = false}) {}
@@ -220,6 +228,25 @@ void main() {
       proofManifestJson: null,
       resumableTimeout: resumableTimeout,
     );
+
+    group('a rejected session', () {
+      for (final status in [400, 409, 500]) {
+        test('keeps the $status when the file is too large for a direct '
+            'PUT', () async {
+          server
+            ..initStatus = status
+            ..capabilityHeaders = {
+              DivineUploadHeaders.directUploadMaxBytes: ['1'],
+            };
+
+          final result = await upload(videoOf(2 * _mebibyte));
+
+          expect(result.success, isFalse);
+          expect(result.statusCode, equals(status));
+          expect(server.requests, equals(['media.divine.video init']));
+        });
+      }
+    });
 
     group('cancelBackgroundUpload', () {
       Future<void> stopDuringFirstChunk(int chunk) async {
