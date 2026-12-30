@@ -364,6 +364,23 @@ void main() {
         });
       }
 
+      test('that cannot be read are logged', () async {
+        await LogCaptureService().clearAllLogs();
+        server.capabilityHeaders = {
+          DivineUploadHeaders.resumableThreshold: ['not-a-number'],
+        };
+
+        await warmUp();
+
+        expect(
+          warnings(),
+          contains(
+            'Ignoring invalid ${DivineUploadHeaders.resumableThreshold} '
+            'header: not-a-number',
+          ),
+        );
+      });
+
       test('sent twice do not fail the upload', () async {
         server
           ..repeatsHeaders = true

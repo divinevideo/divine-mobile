@@ -399,7 +399,7 @@ void main() {
       test('cancelling during backoff stops the next video attempt '
           '(native failure: $nativeFailure)', () async {
         final repository = buildRepository(
-          retryDelay: const Duration(milliseconds: 250),
+          retryDelay: const Duration(minutes: 5),
         );
         await repository.initialize();
         final attempts = recordAttempts();
@@ -429,7 +429,7 @@ void main() {
           repository.getUpload(id)?.errorMessage,
           'Upload cancelled by user',
         );
-      });
+      }, timeout: const Timeout(Duration(seconds: 10)));
     }
 
     test('offers the OS transfer to no attempt when it is off', () async {
