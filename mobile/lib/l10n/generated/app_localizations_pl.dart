@@ -4838,6 +4838,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get authPasswordTooShort => 'Hasło musi mieć przynajmniej 8 znaków';
 
   @override
+  String get authPasswordTooWeak =>
+      'To hasło zbyt łatwo odgadnąć. Użyj przynajmniej 8 znaków i unikaj popularnych haseł.';
+
+  @override
   String get authPasswordResetSuccess => 'Reset hasła udany. Zaloguj się.';
 
   @override

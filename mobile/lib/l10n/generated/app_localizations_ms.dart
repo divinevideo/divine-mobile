@@ -4686,6 +4686,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kata laluan mestilah sekurang-kurangnya 8 aksara';
 
   @override
+  String get authPasswordTooWeak =>
+      'Kata laluan itu terlalu mudah diteka. Gunakan sekurang-kurangnya 8 aksara dan elakkan kata laluan yang lazim.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Kata laluan berjaya ditetapkan semula. Sila log masuk.';
 

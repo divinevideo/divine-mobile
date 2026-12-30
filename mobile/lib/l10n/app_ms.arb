@@ -2008,6 +2008,7 @@
   "authNewPasswordLabel": "Kata Laluan Baharu",
   "authConfirmNewPasswordLabel": "Sahkan kata laluan baharu",
   "authPasswordTooShort": "Kata laluan mestilah sekurang-kurangnya 8 aksara",
+  "authPasswordTooWeak": "Kata laluan itu terlalu mudah diteka. Gunakan sekurang-kurangnya 8 aksara dan elakkan kata laluan yang lazim.",
   "authPasswordResetSuccess": "Kata laluan berjaya ditetapkan semula. Sila log masuk.",
   "authPasswordResetFailed": "Tetapan semula kata laluan gagal",
   "authUnexpectedError": "Ralat tidak dijangka berlaku. Sila cuba lagi.",

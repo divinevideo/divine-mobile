@@ -4759,6 +4759,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authPasswordTooShort => 'Password must be at least 8 characters';
 
   @override
+  String get authPasswordTooWeak =>
+      'That password is too easy to guess. Use at least 8 characters and avoid common passwords.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Password reset successful. Please log in.';
 

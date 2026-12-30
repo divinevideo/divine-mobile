@@ -1507,6 +1507,7 @@
   "authNewPasswordLabel": "Yeni Parola",
   "authConfirmNewPasswordLabel": "Yeni parolayı onayla",
   "authPasswordTooShort": "Parola en az 8 karakter olmalı",
+  "authPasswordTooWeak": "Bu parolayı tahmin etmek çok kolay. En az 8 karakter kullan ve yaygın parolalardan kaçın.",
   "authPasswordResetSuccess": "Parola sıfırlama başarılı. Lütfen giriş yap.",
   "authPasswordResetFailed": "Parola sıfırlama başarısız",
   "authUnexpectedError": "Beklenmeyen bir hata oluştu. Lütfen tekrar dene.",

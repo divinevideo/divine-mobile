@@ -135,7 +135,6 @@ void main() {
         emailConfirmationRepository: emailConfirmationRepository,
         sharedPreferences: sharedPreferences,
         appVersion: appVersion,
-        validationMessages: AuthValidationMessages.englishDefaults,
         analyticsTracker: analyticsTracker,
       );
     }
@@ -172,6 +171,21 @@ void main() {
           const DivineAuthFormState(email: testEmail, isSignIn: true),
         ],
       );
+
+      blocTest<DivineAuthCubit, DivineAuthState>(
+        'opens with the error it was given',
+        build: buildCubit,
+        act: (cubit) => cubit.initialize(
+          isSignIn: true,
+          initialGeneralError: AuthFormError.emailAlreadyRegistered,
+        ),
+        expect: () => [
+          const DivineAuthFormState(
+            isSignIn: true,
+            generalError: AuthFormError.emailAlreadyRegistered,
+          ),
+        ],
+      );
     });
 
     group('updateEmail', () {
@@ -179,8 +193,8 @@ void main() {
         'updates email and clears email and general errors',
         build: buildCubit,
         seed: () => const DivineAuthFormState(
-          emailError: 'old error',
-          generalError: 'old general error',
+          emailError: EmailValidationError.invalid,
+          generalError: AuthFormError.unknown,
         ),
         act: (cubit) => cubit.updateEmail(testEmail),
         expect: () => [const DivineAuthFormState(email: testEmail)],
@@ -199,8 +213,8 @@ void main() {
         'updates password and clears password and general errors',
         build: buildCubit,
         seed: () => const DivineAuthFormState(
-          passwordError: 'old error',
-          generalError: 'old general error',
+          passwordError: PasswordValidationError.tooShort,
+          generalError: AuthFormError.unknown,
         ),
         act: (cubit) => cubit.updatePassword(testPassword),
         expect: () => [const DivineAuthFormState(password: testPassword)],
@@ -267,7 +281,7 @@ void main() {
             isA<DivineAuthFormState>().having(
               (s) => s.emailError,
               'emailError',
-              isNotNull,
+              EmailValidationError.missing,
             ),
           ],
         );
@@ -284,7 +298,7 @@ void main() {
             isA<DivineAuthFormState>().having(
               (s) => s.emailError,
               'emailError',
-              isNotNull,
+              EmailValidationError.invalid,
             ),
           ],
         );
@@ -298,7 +312,7 @@ void main() {
             isA<DivineAuthFormState>().having(
               (s) => s.passwordError,
               'passwordError',
-              isNotNull,
+              PasswordValidationError.missing,
             ),
           ],
         );
@@ -313,7 +327,7 @@ void main() {
             isA<DivineAuthFormState>().having(
               (s) => s.passwordError,
               'passwordError',
-              isNotNull,
+              PasswordValidationError.tooShort,
             ),
           ],
         );
@@ -325,10 +339,44 @@ void main() {
           act: (cubit) => cubit.submit(),
           expect: () => [
             isA<DivineAuthFormState>()
-                .having((s) => s.emailError, 'emailError', isNotNull)
-                .having((s) => s.passwordError, 'passwordError', isNotNull),
+                .having(
+                  (s) => s.emailError,
+                  'emailError',
+                  EmailValidationError.missing,
+                )
+                .having(
+                  (s) => s.passwordError,
+                  'passwordError',
+                  PasswordValidationError.missing,
+                ),
           ],
         );
+
+        for (final (confirmPassword, error) in const [
+          ('', ConfirmPasswordValidationError.missing),
+          ('password124', ConfirmPasswordValidationError.mismatch),
+        ]) {
+          blocTest<DivineAuthCubit, DivineAuthState>(
+            'emits ${error.name} for the confirmation "$confirmPassword"',
+            build: buildCubit,
+            seed: () => DivineAuthFormState(
+              email: testEmail,
+              password: testPassword,
+              confirmPassword: confirmPassword,
+              requiresPasswordConfirmation: true,
+            ),
+            act: (cubit) => cubit.submit(),
+            expect: () => [
+              DivineAuthFormState(
+                email: testEmail,
+                password: testPassword,
+                confirmPassword: confirmPassword,
+                requiresPasswordConfirmation: true,
+                confirmPasswordError: error,
+              ),
+            ],
+          );
+        }
 
         blocTest<DivineAuthCubit, DivineAuthState>(
           'does nothing when state is not $DivineAuthFormState',
@@ -845,7 +893,7 @@ void main() {
               email: testEmail,
               password: testPassword,
               isSignIn: true,
-              generalError: 'Token exchange failed',
+              generalError: AuthFormError.signInIncomplete,
             ),
           ],
           errors: () => [isA<OAuthException>()],
@@ -893,7 +941,7 @@ void main() {
               email: testEmail,
               password: testPassword,
               isSignIn: true,
-              generalError: 'Failed to complete authentication',
+              generalError: AuthFormError.signInIncomplete,
             ),
           ],
           errors: () => [isA<Exception>()],
@@ -1727,435 +1775,80 @@ void main() {
             const DivineAuthFormState(
               email: testEmail,
               password: testPassword,
-              generalError: 'Registration complete. Please check your email.',
+              generalError: AuthFormError.confirmationPending,
             ),
           ],
         );
 
         group('registration error codes', () {
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'maps CONFLICT to localized recovery',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
-                ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult.error('Email taken', code: 'CONFLICT'),
-                  testVerifier,
-                ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                isSubmitting: true,
-              ),
-              isA<DivineAuthFormState>()
-                  .having(
-                    (s) => s.generalError,
-                    'generalError',
-                    contains('already registered'),
-                  )
-                  .having(
-                    (s) => s.showLoginOptionsRecovery,
-                    'showLoginOptionsRecovery',
-                    isTrue,
-                  ),
-            ],
-          );
+          const serverText = 'A server-provided description';
 
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'maps EMAIL_ALREADY_EXISTS to the same recovery as CONFLICT',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
-                ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult.error(
-                    'Email already registered',
-                    code: 'EMAIL_ALREADY_EXISTS',
+          for (final (code, reason) in const [
+            ('CONFLICT', AuthFormError.emailAlreadyRegistered),
+            ('EMAIL_ALREADY_EXISTS', AuthFormError.emailAlreadyRegistered),
+            ('INVALID_EMAIL', AuthFormError.invalidEmail),
+            ('WEAK_PASSWORD', AuthFormError.weakPassword),
+            ('rate_limited', AuthFormError.rateLimited),
+            ('connection_error', AuthFormError.network),
+            ('network_error', AuthFormError.network),
+            ('timeout', AuthFormError.network),
+            ('server_error', AuthFormError.unknown),
+            ('registration_failed', AuthFormError.unknown),
+            ('unknown_code_xyz', AuthFormError.unknown),
+            (null, AuthFormError.unknown),
+          ]) {
+            blocTest<DivineAuthCubit, DivineAuthState>(
+              'turns $code into ${reason.name}',
+              setUp: () {
+                when(
+                  () => mockOAuth.headlessRegister(
+                    email: any(named: 'email'),
+                    password: any(named: 'password'),
+                    scope: any(named: 'scope'),
+                    marketingConsent: any(named: 'marketingConsent'),
+                    instantAccess: any(named: 'instantAccess'),
                   ),
-                  testVerifier,
-                ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                isSubmitting: true,
-              ),
-              isA<DivineAuthFormState>()
-                  .having(
-                    (s) => s.generalError,
-                    'generalError',
-                    contains('already registered'),
-                  )
-                  .having(
-                    (s) => s.showLoginOptionsRecovery,
-                    'showLoginOptionsRecovery',
-                    isTrue,
+                ).thenAnswer(
+                  (_) async => (
+                    HeadlessRegisterResult(
+                      success: false,
+                      pubkey: '',
+                      verificationRequired: false,
+                      errorCode: code,
+                      errorDescription: serverText,
+                    ),
+                    testVerifier,
                   ),
-            ],
-          );
-
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'maps INVALID_EMAIL error code to localized message',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
-                ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult.error(
-                    'Bad email',
-                    code: 'INVALID_EMAIL',
-                  ),
-                  testVerifier,
-                ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
+                );
+              },
+              build: buildCubit,
+              seed: () => const DivineAuthFormState(
                 email: testEmail,
                 password: testPassword,
-                isSubmitting: true,
               ),
-              isA<DivineAuthFormState>().having(
-                (s) => s.generalError,
-                'generalError',
-                contains('valid email'),
-              ),
-            ],
-          );
-
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'maps rate_limited error code to localized message',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
+              act: (cubit) => cubit.submit(),
+              expect: () => [
+                const DivineAuthFormState(
+                  email: testEmail,
+                  password: testPassword,
+                  isSubmitting: true,
                 ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult.error(
-                    'Slow down',
-                    code: 'rate_limited',
-                  ),
-                  testVerifier,
+                DivineAuthFormState(
+                  email: testEmail,
+                  password: testPassword,
+                  generalError: reason,
+                  showLoginOptionsRecovery:
+                      reason == AuthFormError.emailAlreadyRegistered,
                 ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                isSubmitting: true,
-              ),
-              isA<DivineAuthFormState>().having(
-                (s) => s.generalError,
-                'generalError',
-                contains('Too many attempts'),
-              ),
-            ],
-          );
-
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'maps server_error code to localized message',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
-                ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult.error(
-                    'Internal error',
-                    code: 'server_error',
-                  ),
-                  testVerifier,
-                ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                isSubmitting: true,
-              ),
-              isA<DivineAuthFormState>().having(
-                (s) => s.generalError,
-                'generalError',
-                contains('Server error'),
-              ),
-            ],
-          );
-
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'maps connection_error code to localized message',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
-                ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult.error(
-                    'No network',
-                    code: 'connection_error',
-                  ),
-                  testVerifier,
-                ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                isSubmitting: true,
-              ),
-              isA<DivineAuthFormState>().having(
-                (s) => s.generalError,
-                'generalError',
-                contains('check your internet'),
-              ),
-            ],
-          );
-
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'maps network_error code to localized message',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
-                ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult.error(
-                    'No network',
-                    code: 'network_error',
-                  ),
-                  testVerifier,
-                ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                isSubmitting: true,
-              ),
-              isA<DivineAuthFormState>().having(
-                (s) => s.generalError,
-                'generalError',
-                contains('check your internet'),
-              ),
-            ],
-          );
-
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'falls back to server description for unknown error codes',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
-                ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult(
-                    success: false,
-                    pubkey: '',
-                    verificationRequired: false,
-                    errorCode: 'unknown_code_xyz',
-                    errorDescription: 'A server-provided description',
-                  ),
-                  testVerifier,
-                ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                isSubmitting: true,
-              ),
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                generalError: 'A server-provided description',
-              ),
-            ],
-          );
-
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'falls back to generic message when error code and '
-            'description are null',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
-                ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult(
-                    success: false,
-                    pubkey: '',
-                    verificationRequired: false,
-                  ),
-                  testVerifier,
-                ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                isSubmitting: true,
-              ),
-              isA<DivineAuthFormState>().having(
-                (s) => s.generalError,
-                'generalError',
-                contains('Registration failed'),
-              ),
-            ],
-          );
-
-          blocTest<DivineAuthCubit, DivineAuthState>(
-            'uses generic fallback for registration_failed error code',
-            setUp: () {
-              when(
-                () => mockOAuth.headlessRegister(
-                  email: any(named: 'email'),
-                  password: any(named: 'password'),
-                  scope: any(named: 'scope'),
-                  marketingConsent: any(named: 'marketingConsent'),
-                  instantAccess: any(named: 'instantAccess'),
-                ),
-              ).thenAnswer(
-                (_) async => (
-                  HeadlessRegisterResult.error(
-                    'Failed',
-                    code: 'registration_failed',
-                  ),
-                  testVerifier,
-                ),
-              );
-            },
-            build: buildCubit,
-            seed: () => const DivineAuthFormState(
-              email: testEmail,
-              password: testPassword,
-            ),
-            act: (cubit) => cubit.submit(),
-            expect: () => [
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                isSubmitting: true,
-              ),
-              const DivineAuthFormState(
-                email: testEmail,
-                password: testPassword,
-                generalError: 'Failed',
-              ),
-            ],
-          );
+              ],
+              verify: (_) {
+                expect(
+                  LogCaptureService().getRecentLogs().map((e) => e.message),
+                  contains(contains(serverText)),
+                );
+              },
+            );
+          }
         });
 
         blocTest<DivineAuthCubit, DivineAuthState>(
@@ -2186,7 +1879,7 @@ void main() {
             isA<DivineAuthFormState>().having(
               (s) => s.generalError,
               'generalError',
-              contains('unexpected error'),
+              AuthFormError.unknown,
             ),
           ],
           errors: () => [isA<Exception>()],
@@ -2446,7 +2139,7 @@ void main() {
         expect: () => [
           const DivineAuthFormState(isSkipping: true),
           const DivineAuthFormState(
-            generalError: 'Failed to create account. Please try again.',
+            generalError: AuthFormError.unknown,
           ),
         ],
         errors: () => [isA<Exception>()],
@@ -2495,7 +2188,11 @@ void main() {
           ),
           isA<DivineAuthFormState>()
               .having((s) => s.isSkipping, 'isSkipping', isFalse)
-              .having((s) => s.generalError, 'generalError', isNotNull),
+              .having(
+                (s) => s.generalError,
+                'generalError',
+                AuthFormError.unknown,
+              ),
         ],
         errors: () => [isA<Exception>()],
       );
@@ -2598,7 +2295,7 @@ void main() {
         const state = DivineAuthFormState(
           email: testEmail,
           password: testPassword,
-          emailError: 'Invalid',
+          emailError: EmailValidationError.invalid,
         );
         expect(state.canSubmit, isFalse);
       });
@@ -2607,7 +2304,7 @@ void main() {
         const state = DivineAuthFormState(
           email: testEmail,
           password: testPassword,
-          passwordError: 'Too short',
+          passwordError: PasswordValidationError.tooShort,
         );
         expect(state.canSubmit, isFalse);
       });
@@ -2635,9 +2332,9 @@ void main() {
           email: testEmail,
           password: testPassword,
           isSignIn: true,
-          emailError: 'err',
-          passwordError: 'perr',
-          generalError: 'gerr',
+          emailError: EmailValidationError.invalid,
+          passwordError: PasswordValidationError.tooShort,
+          generalError: AuthFormError.network,
           obscurePassword: false,
           isSubmitting: true,
         );
@@ -2648,9 +2345,9 @@ void main() {
       test('copyWith clears errors when clear flags are set', () {
         const original = DivineAuthFormState(
           email: testEmail,
-          emailError: 'err',
-          passwordError: 'perr',
-          generalError: 'gerr',
+          emailError: EmailValidationError.invalid,
+          passwordError: PasswordValidationError.tooShort,
+          generalError: AuthFormError.network,
         );
         final cleared = original.copyWith(
           clearEmailError: true,
@@ -2667,9 +2364,9 @@ void main() {
           email: testEmail,
           password: testPassword,
           isSignIn: true,
-          emailError: 'e',
-          passwordError: 'p',
-          generalError: 'g',
+          emailError: EmailValidationError.invalid,
+          passwordError: PasswordValidationError.tooShort,
+          generalError: AuthFormError.network,
           signInFailureReason: SignInFailureReason.invalidCredentials,
           obscurePassword: false,
           isSubmitting: true,

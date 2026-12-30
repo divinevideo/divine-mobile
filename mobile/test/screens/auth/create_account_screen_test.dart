@@ -81,6 +81,7 @@ void main() {
   Widget createTestWidget({
     AnalyticsService? analyticsService,
     TextScaler? textScaler,
+    Locale? locale,
   }) {
     return ProviderScope(
       overrides: [
@@ -100,6 +101,7 @@ void main() {
         ),
       ],
       child: MaterialApp(
+        locale: locale,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: VineTheme.theme,
@@ -450,10 +452,7 @@ void main() {
 
         expect(find.text(l10n.authAccountCleanupFailed), findsOneWidget);
         expect(find.text('Private storage detail'), findsNothing);
-        expect(
-          find.text('Failed to create account. Please try again.'),
-          findsNothing,
-        );
+        expect(find.text(l10n.authSignInErrorGeneric), findsNothing);
         expect(tester.widget<TextButton>(skipButton).onPressed, isNotNull);
         expect(find.byType(CreateAccountScreen), findsOneWidget);
       });
@@ -709,12 +708,71 @@ void main() {
           expect(
             find.text(
               'login:person@example.com|error:'
-              'This email is already registered. Please sign in instead.',
+              '${WelcomeScreen.emailAlreadyRegisteredError}',
             ),
             findsOneWidget,
           );
         },
       );
+
+      testWidgets('flags empty fields in the app language', (tester) async {
+        final german = lookupAppLocalizations(const Locale('de'));
+        await tester.pumpWidget(createTestWidget(locale: const Locale('de')));
+        await tester.pumpAndSettle();
+
+        final submit = find.widgetWithText(
+          DivineButton,
+          german.authContinueWithEmail,
+        );
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+
+        expect(find.text(german.authEmailRequired), findsOneWidget);
+        expect(find.text(german.authPasswordRequired), findsOneWidget);
+        expect(find.text(german.authConfirmPasswordRequired), findsOneWidget);
+      });
+
+      testWidgets('explains a refused password in the app language', (
+        tester,
+      ) async {
+        const serverText = 'Use at least 8 characters.';
+        final german = lookupAppLocalizations(const Locale('de'));
+        when(
+          () => mockOAuth.headlessRegister(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+            scope: any(named: 'scope'),
+            marketingConsent: any(named: 'marketingConsent'),
+            appVersion: any(named: 'appVersion'),
+            instantAccess: any(named: 'instantAccess'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            HeadlessRegisterResult.error(serverText, code: 'WEAK_PASSWORD'),
+            'test-verifier',
+          ),
+        );
+        await tester.pumpWidget(createTestWidget(locale: const Locale('de')));
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(DivineAuthTextField);
+        await tester.enterText(fields.at(0), 'person@example.com');
+        await tester.enterText(fields.at(1), 'password1');
+        await tester.enterText(fields.at(2), 'password1');
+        final submit = find.widgetWithText(
+          DivineButton,
+          german.authContinueWithEmail,
+        );
+        await tester.ensureVisible(submit);
+        await tester.pumpAndSettle();
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+
+        expect(find.text(german.authPasswordTooWeak), findsOneWidget);
+        expect(find.text(serverText), findsNothing);
+      });
 
       testWidgets('blocks password mismatch before network submission', (
         tester,

@@ -1510,6 +1510,7 @@
   "authNewPasswordLabel": "Nowe hasło",
   "authConfirmNewPasswordLabel": "Potwierdź nowe hasło",
   "authPasswordTooShort": "Hasło musi mieć przynajmniej 8 znaków",
+  "authPasswordTooWeak": "To hasło zbyt łatwo odgadnąć. Użyj przynajmniej 8 znaków i unikaj popularnych haseł.",
   "authPasswordResetSuccess": "Reset hasła udany. Zaloguj się.",
   "authPasswordResetFailed": "Reset hasła nieudany",
   "authUnexpectedError": "Wystąpił nieoczekiwany błąd. Spróbuj ponownie.",

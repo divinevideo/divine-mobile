@@ -4604,6 +4604,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authPasswordTooShort => 'የይለፍ ቃል ቢያንስ 8 ቁምፊዎች መሆን አለበት።';
 
   @override
+  String get authPasswordTooWeak =>
+      'ያ የይለፍ ቃል ለመገመት በጣም ቀላል ነው። ቢያንስ 8 ቁምፊዎች ይጠቀሙ፤ የተለመዱ የይለፍ ቃላትን አይጠቀሙ።';
+
+  @override
   String get authPasswordResetSuccess => 'የይለፍ ቃል ዳግም ማስጀመር ተሳክቷል። እባክዎ ይግቡ።';
 
   @override

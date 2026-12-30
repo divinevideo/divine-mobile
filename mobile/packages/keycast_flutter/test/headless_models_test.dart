@@ -161,6 +161,11 @@ void main() {
           KeycastRegisterFailure.network,
         );
         expect(error('network_error').failure, KeycastRegisterFailure.network);
+        expect(error('timeout').failure, KeycastRegisterFailure.network);
+        expect(
+          error('WEAK_PASSWORD').failure,
+          KeycastRegisterFailure.weakPassword,
+        );
         expect(
           error('registration_failed').failure,
           KeycastRegisterFailure.unknown,

@@ -1507,6 +1507,7 @@
   "authNewPasswordLabel": "Kata Sandi Baru",
   "authConfirmNewPasswordLabel": "Konfirmasi kata sandi baru",
   "authPasswordTooShort": "Kata sandi harus minimal 8 karakter",
+  "authPasswordTooWeak": "Kata sandi itu terlalu mudah ditebak. Gunakan minimal 8 karakter dan hindari kata sandi yang umum.",
   "authPasswordResetSuccess": "Reset kata sandi berhasil. Silakan login.",
   "authPasswordResetFailed": "Reset kata sandi gagal",
   "authUnexpectedError": "Terjadi kesalahan tak terduga. Silakan coba lagi.",

@@ -1631,9 +1631,9 @@ class KeycastOAuth {
         }, message: message);
       }
 
-      // The server enforces its own minimum on the new password. The client
-      // checks the same rule first, so this is the disagreement case — a server
-      // that raised its minimum — and must say so rather than read as a fault.
+      // The server refuses a new password that is too short or on its list of
+      // common passwords. The client checks only the length first, so this must
+      // say what is wrong rather than read as a fault.
       if (response.statusCode == 400) {
         return ChangePasswordResult.failure(
           ChangePasswordFailure.weakPassword,

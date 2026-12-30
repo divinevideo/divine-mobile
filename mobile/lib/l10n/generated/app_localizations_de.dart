@@ -4756,6 +4756,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Passwort muss mindestens 8 Zeichen lang sein';
 
   @override
+  String get authPasswordTooWeak =>
+      'Dieses Passwort ist zu leicht zu erraten. Nimm mindestens 8 Zeichen und kein gängiges Passwort.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Passwort erfolgreich zurückgesetzt. Bitte melde dich an.';
 

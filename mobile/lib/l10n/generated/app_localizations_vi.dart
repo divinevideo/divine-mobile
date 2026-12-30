@@ -4660,6 +4660,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authPasswordTooShort => 'Mật khẩu phải dài ít nhất 8 ký tự';
 
   @override
+  String get authPasswordTooWeak =>
+      'Mật khẩu đó quá dễ đoán. Hãy dùng ít nhất 8 ký tự và tránh những mật khẩu phổ biến.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Đặt lại mật khẩu thành công. Vui lòng đăng nhập.';
 

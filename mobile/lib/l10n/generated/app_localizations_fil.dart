@@ -4726,6 +4726,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Dapat ay hindi bababa sa 8 character ang password';
 
   @override
+  String get authPasswordTooWeak =>
+      'Masyadong madaling hulaan ang password na iyan. Gumamit ng hindi bababa sa 8 character at iwasan ang mga karaniwang password.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Matagumpay na na-reset ang password. Pakilog in.';
 

@@ -1593,6 +1593,7 @@
   "authNewPasswordLabel": "Нова парола",
   "authConfirmNewPasswordLabel": "Потвърди новата парола",
   "authPasswordTooShort": "Паролата трябва да е поне 8 знака",
+  "authPasswordTooWeak": "Тази парола се отгатва твърде лесно. Използвай поне 8 знака и избягвай често срещани пароли.",
   "authPasswordResetSuccess": "Паролата е сменена. Влез отново.",
   "authPasswordResetFailed": "Неуспешно нулиране на паролата",
   "authUnexpectedError": "Стана неочаквана грешка. Опитай пак.",

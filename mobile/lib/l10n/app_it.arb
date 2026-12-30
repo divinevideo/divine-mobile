@@ -1510,6 +1510,7 @@
   "authNewPasswordLabel": "Nuova password",
   "authConfirmNewPasswordLabel": "Conferma nuova password",
   "authPasswordTooShort": "La password deve avere almeno 8 caratteri",
+  "authPasswordTooWeak": "Questa password è troppo facile da indovinare. Usa almeno 8 caratteri ed evita le password comuni.",
   "authPasswordResetSuccess": "Password reimpostata. Accedi.",
   "authPasswordResetFailed": "Reimpostazione password fallita",
   "authUnexpectedError": "Si è verificato un errore imprevisto. Riprova.",

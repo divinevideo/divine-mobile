@@ -4780,6 +4780,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le mot de passe doit faire au moins 8 caractères';
 
   @override
+  String get authPasswordTooWeak =>
+      'Ce mot de passe est trop facile à deviner. Utilise au moins 8 caractères et évite les mots de passe courants.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Mot de passe réinitialisé avec succès. Connecte-toi.';
 

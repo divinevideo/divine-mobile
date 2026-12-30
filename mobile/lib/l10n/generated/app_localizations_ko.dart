@@ -4448,6 +4448,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authPasswordTooShort => '비밀번호는 최소 8자 이상이어야 해요';
 
   @override
+  String get authPasswordTooWeak =>
+      '추측하기 너무 쉬운 비밀번호예요. 8자 이상으로 만들고 흔한 비밀번호는 피해주세요.';
+
+  @override
   String get authPasswordResetSuccess => '비밀번호를 재설정했어요. 다시 로그인해주세요.';
 
   @override
