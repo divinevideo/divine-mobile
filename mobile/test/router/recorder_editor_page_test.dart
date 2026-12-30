@@ -497,8 +497,8 @@ void main() {
         await tester.pumpAndSettle();
       });
 
-      testWidgets('flies the opening picture back while it still fades into '
-          'the video', (tester) async {
+      testWidgets('flies the opening picture back when closed before the '
+          'video is ready', (tester) async {
         final startFrame = Completer<Uint8List?>();
         await openEditor(tester, startFrame: startFrame.future);
         await pumpUntilLanded(tester);
@@ -515,6 +515,25 @@ void main() {
         expect(flyingImage(tester), isA<FileImage>());
         expect(opacityOf(tester, picture), equals(1));
         expect(tester.getRect(picture).width, lessThan(_video.width));
+        expect(editorOpacity(tester), equals(0));
+        await tester.pumpAndSettle();
+        expect(find.byType(_Editor), findsNothing);
+      });
+
+      testWidgets('keeps flying back when closed while the picture fades '
+          'into the video', (tester) async {
+        await openEditor(tester);
+        await pumpUntilLanded(tester);
+        await tester.pump(_frame);
+        // The picture has started to fade into the video.
+        expect(opacityOf(tester, picture), inExclusiveRange(0, 1));
+
+        router.pop();
+        await tester.pump();
+        // Past the end of that fade, which no longer ends the flight.
+        await tester.pump(RecorderEditorFlight.handOverDuration);
+
+        expect(picture, findsOneWidget);
         expect(editorOpacity(tester), equals(0));
         await tester.pumpAndSettle();
         expect(find.byType(_Editor), findsNothing);
