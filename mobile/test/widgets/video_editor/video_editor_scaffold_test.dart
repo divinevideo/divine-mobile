@@ -333,7 +333,8 @@ void main() {
             )
             .evaluate()
             .map((element) => element.widget.runtimeType);
-        expect(layers, [RecorderEditorFlyingPicture, VideoEditorMainBottomBar]);
+        expect(layers.last, VideoEditorMainBottomBar);
+        expect(layers, contains(RecorderEditorFlyingPicture));
 
         // The background fades in under the picture, the dock slides over it.
         expect(background()?.a, equals(0));
@@ -343,6 +344,33 @@ void main() {
         await tester.pump();
         expect(background()?.a, equals(1));
         expect(tester.getRect(dock).bottom, lessThanOrEqualTo(600));
+      });
+
+      testWidgets('draws it over the timeline too, but only there', (
+        tester,
+      ) async {
+        final arrival = AnimationController(vsync: tester, value: 0.5);
+        await pumpInFlight(tester, arrival);
+        final overTimeline = find.descendant(
+          of: find.byType(ClipRect),
+          matching: find.byType(RecorderEditorFlyingPicture),
+        );
+
+        expect(find.byType(RecorderEditorFlyingPicture), findsNWidgets(2));
+        expect(overTimeline, findsOneWidget);
+        // Not faded along with the timeline below it.
+        expect(
+          find.ancestor(
+            of: overTimeline,
+            matching: find.descendant(
+              of: find.byType(RecorderEditorFlightScope),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is Opacity && widget.opacity < 1,
+              ),
+            ),
+          ),
+          findsNothing,
+        );
       });
 
       // The dock and the buttons at the top share one blur. Fading one of them

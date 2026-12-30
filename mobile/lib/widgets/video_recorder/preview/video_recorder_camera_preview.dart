@@ -92,10 +92,12 @@ class VideoRecorderCameraPreview extends StatelessWidget {
                   // The blur wraps the whole stack from above its camera-rebuild
                   // [ValueKey], so a switch's rebuild doesn't dispose the ramp.
                   child: _CameraSwitchBlur(
-                    child: _StackItems(
-                      enableTapToFocus: enableTapToFocus,
-                      enableFilterSwipe: enableFilterSwipe,
-                      onColorPatchPicked: onColorPatchPicked,
+                    child: _CameraStartCurtain(
+                      child: _StackItems(
+                        enableTapToFocus: enableTapToFocus,
+                        enableFilterSwipe: enableFilterSwipe,
+                        onColorPatchPicked: onColorPatchPicked,
+                      ),
                     ),
                   ),
                 ),
@@ -378,6 +380,49 @@ class _ChromaKeyViewfinderState extends State<_ChromaKeyViewfinder> {
         mirrorBackdrop: isFrontCamera,
         child: widget.child,
       ),
+    );
+  }
+}
+
+/// Covers [child], the preview with its guides, until the camera has a picture,
+/// and then lifts softly. The camera starts while the recorder already shows,
+/// as after the editor closes, and its picture would pop in otherwise.
+///
+/// Sits above the camera-rebuild [ValueKey] of [_StackItems], as the blur does:
+/// a starting camera remounts that too.
+class _CameraStartCurtain extends StatelessWidget {
+  const _CameraStartCurtain({required this.child});
+
+  final Widget child;
+
+  static const Duration _liftDuration = Duration(milliseconds: 250);
+
+  @override
+  Widget build(BuildContext context) {
+    // An error shows its message in place of the picture.
+    final isWaiting = context.select(
+      (VideoRecorderBloc b) =>
+          !b.state.isCameraInitialized &&
+          b.state.initializationError == null &&
+          !ScreenshotMode.enabled,
+    );
+    return Stack(
+      fit: .expand,
+      children: [
+        child,
+        IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: isWaiting ? 1 : 0,
+            duration: MediaQuery.disableAnimationsOf(context) || isWaiting
+                ? Duration.zero
+                : _liftDuration,
+            curve: Curves.easeOut,
+            child: const ColoredBox(
+              color: VideoRecorderCameraPlaceholder.color,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

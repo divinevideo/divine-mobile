@@ -183,16 +183,23 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
                 if (widget.isLoading)
                   const BrandedLoadingScaffold()
                 else
-                  const VideoEditorCanvas(),
+                  const RecorderEditorVideoPart(child: VideoEditorCanvas()),
 
-                const VideoEditorCaptionPreviewOverlay(),
+                const RecorderEditorVideoPart(
+                  // The caption positions itself in a stack.
+                  child: Stack(
+                    fit: .expand,
+                    clipBehavior: .none,
+                    children: [VideoEditorCaptionPreviewOverlay()],
+                  ),
+                ),
               ],
             ),
           ),
 
           // Below the timeline and the dock, which come after the preview.
           const RecorderEditorFlyingPicture(),
-          const EditorMetadataFlyingPicture(),
+          const RecorderEditorVideoPart(child: EditorMetadataFlyingPicture()),
 
           const _OverlayControls(),
         ],
@@ -645,29 +652,39 @@ class _TimelineSectionState extends State<_TimelineSection>
           },
         ),
       ],
-      child: RecorderEditorArrivalBuilder(
-        builder: (context, arrival, section) =>
-            Opacity(opacity: arrival, child: section),
-        // Beside the preview the section steps aside to the trailing side,
-        // filling a column of its own.
-        child: SizeTransition(
-          sizeFactor: ReverseAnimation(_collapseAnimation),
-          axis: width == null ? Axis.vertical : Axis.horizontal,
-          alignment: width == null
-              ? AlignmentDirectional.topStart
-              : AlignmentDirectional.centerEnd,
-          child: ColoredBox(
-            color: context.vineColors.surfaceContainerHigh,
-            child: SizedBox(
-              width: width,
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                heightFactor: width == null ? 1 : null,
-                child: content,
+      child: Stack(
+        fit: .passthrough,
+        children: [
+          RecorderEditorArrivalBuilder(
+            builder: (context, arrival, section) =>
+                Opacity(opacity: arrival, child: section),
+            // Beside the preview the section steps aside to the trailing side,
+            // filling a column of its own.
+            child: SizeTransition(
+              sizeFactor: ReverseAnimation(_collapseAnimation),
+              axis: width == null ? Axis.vertical : Axis.horizontal,
+              alignment: width == null
+                  ? AlignmentDirectional.topStart
+                  : AlignmentDirectional.centerEnd,
+              child: ColoredBox(
+                color: context.vineColors.surfaceContainerHigh,
+                child: SizedBox(
+                  width: width,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    heightFactor: width == null ? 1 : null,
+                    child: content,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          // The part of its way that leads over the timeline, which covers
+          // what the preview draws beyond its bounds.
+          const Positioned.fill(
+            child: ClipRect(child: RecorderEditorFlyingPicture()),
+          ),
+        ],
       ),
     );
   }

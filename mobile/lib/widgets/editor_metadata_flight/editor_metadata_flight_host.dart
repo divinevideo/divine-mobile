@@ -52,9 +52,7 @@ class EditorMetadataFlightHostState extends State<EditorMetadataFlightHost>
   /// no picture, or the user asked for less motion.
   EditorMetadataFlight? takeOff() {
     if (MediaQuery.disableAnimationsOf(context)) return null;
-    final previous = _flight.value;
-    // Left again before the video was back: what shows is still the picture.
-    final picture = previous?.picture.clone() ?? _capture();
+    final picture = takePicture();
     if (picture == null) return null;
     final flight = EditorMetadataFlight(
       picture: picture,
@@ -73,6 +71,14 @@ class EditorMetadataFlightHostState extends State<EditorMetadataFlightHost>
     _flight.value = flight;
     previous?.dispose();
   }
+
+  /// The picture of what the video shows now, which the caller must dispose,
+  /// or `null` if there is none.
+  ///
+  /// Left again before the video was back from a flight, what shows is still
+  /// the picture of that one.
+  EditorCanvasPicture? takePicture() =>
+      _flight.value?.picture.clone() ?? _capture();
 
   EditorCanvasPicture? _capture() {
     final region = _regionKey.currentContext?.findRenderObject();

@@ -27,8 +27,12 @@ class RecorderClipPictureBoundary extends StatelessWidget {
 /// Holds the button's render object rather than its rect, so the picture
 /// starts wherever the button is in the frame the editor opens in.
 class RecorderClipOrigin {
-  RecorderClipOrigin._({required this.borderRadius, required RenderBox box})
-    : _box = box;
+  RecorderClipOrigin._({
+    required this.borderRadius,
+    required RenderBox box,
+    required ModalRoute<Object?> recorder,
+  }) : _box = box,
+       _recorder = recorder;
 
   /// The clip button on the page of [recorderContext], or `null` when it is
   /// not laid out or the user asked for less motion: the editor then only
@@ -37,8 +41,9 @@ class RecorderClipOrigin {
     if (MediaQuery.maybeDisableAnimationsOf(recorderContext) ?? false) {
       return null;
     }
-    final page = ModalRoute.of(recorderContext)?.subtreeContext;
-    if (page == null) return null;
+    final recorder = ModalRoute.of(recorderContext);
+    final page = recorder?.subtreeContext;
+    if (recorder == null || page == null) return null;
 
     Element? found;
     void visit(Element element) {
@@ -58,11 +63,23 @@ class RecorderClipOrigin {
         !hasLaidOutTransformPath(box)) {
       return null;
     }
-    return RecorderClipOrigin._(borderRadius: boundary.borderRadius, box: box);
+    return RecorderClipOrigin._(
+      borderRadius: boundary.borderRadius,
+      box: box,
+      recorder: recorder,
+    );
   }
 
   final BorderRadius borderRadius;
   final RenderBox _box;
+  final ModalRoute<Object?> _recorder;
+
+  /// Whether the recorder is what the user sees once [editor], which is
+  /// closing, is gone, and the picture has the button to come back to.
+  bool isUncoveredBy(ModalRoute<Object?> editor) =>
+      rect != null &&
+      // A popped editor still counts as the current page while it is told so.
+      (_recorder.isCurrent || (editor.isCurrent && _recorder.isActive));
 
   /// Where the picture is now, in global coordinates, or `null` once the
   /// button is no longer laid out.

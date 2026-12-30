@@ -1,5 +1,5 @@
 // ABOUTME: Page for the video editor opened from the recorder: the clip
-// ABOUTME: button's picture grows into the editor's video.
+// ABOUTME: button's picture grows into the editor's video, and back.
 
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
@@ -9,7 +9,8 @@ import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_flight_t
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 
 /// Wraps [child], the video editor, in a page that opens out of the
-/// recorder's clip button; see [RecorderEditorFlightTransition].
+/// recorder's clip button and closes into it; see
+/// [RecorderEditorFlightTransition].
 ///
 /// Mirrors go_router's default page metadata from [state], as
 /// `fadeUpwardsPage` does, so root-navigator observers keep resolving the
@@ -30,7 +31,8 @@ RecorderEditorPage recorderEditorPage({
   child: child,
 );
 
-/// A page whose route opens with a [RecorderEditorFlightTransition].
+/// A page whose route opens and closes with a
+/// [RecorderEditorFlightTransition].
 class RecorderEditorPage extends Page<void> {
   const RecorderEditorPage({
     required this.opening,
@@ -80,8 +82,12 @@ class _RecorderEditorRoute extends PageRoute<void> {
   String get debugLabel => '${super.debugLabel}(${_page.name})';
 
   @override
-  Simulation? createSimulation({required bool forward}) =>
-      forward ? SteadySimulation(duration: transitionDuration) : null;
+  Simulation? createSimulation({required bool forward}) => forward
+      ? SteadySimulation(duration: transitionDuration)
+      : SteadySimulation.back(
+          duration: reverseTransitionDuration,
+          from: controller!.value,
+        );
 
   @override
   Widget buildPage(

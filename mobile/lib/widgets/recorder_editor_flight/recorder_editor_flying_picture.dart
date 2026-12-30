@@ -1,16 +1,18 @@
-// ABOUTME: The first clip's picture on its way from the recorder's clip button
-// ABOUTME: to the editor's video, drawn by the editor below its dock.
+// ABOUTME: The picture on its way from the recorder's clip button to the
+// ABOUTME: editor's video, or back, drawn by the editor below its dock.
 
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_tile_transition/laid_out_transform_path.dart';
 
-/// Draws the picture flying into this editor, if the recorder opened it, at
-/// its place in the editor's layers. Fills its parent, but draws beyond it.
+/// Draws the picture flying into this editor or out of it, if the recorder
+/// opened it, at its place in the editor's layers. Fills its parent, but draws
+/// beyond it.
 class RecorderEditorFlyingPicture extends StatelessWidget {
   const RecorderEditorFlyingPicture({super.key});
 
@@ -18,26 +20,30 @@ class RecorderEditorFlyingPicture extends StatelessWidget {
   Widget build(BuildContext context) {
     final flight = RecorderEditorFlightScope.maybeOf(context);
     if (flight == null) return const SizedBox.shrink();
-    return ValueListenableBuilder<bool>(
-      valueListenable: flight.isFlying,
-      builder: (context, isFlying, _) => isFlying
-          ? IgnorePointer(
-              child: ExcludeSemantics(
-                child: FadeTransition(
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: flight.isFlying,
+          builder: (_, isFlying, _) => isFlying
+              ? FadeTransition(
                   opacity: flight.pictureOpacity,
-                  child: _FlightPath(flight: flight),
-                ),
-              ),
-            )
-          : const SizedBox.shrink(),
+                  child: _FlightPath(flight: flight, area: context),
+                )
+              : const SizedBox.expand(),
+        ),
+      ),
     );
   }
 }
 
 class _FlightPath extends StatefulWidget {
-  const _FlightPath({required this.flight});
+  const _FlightPath({required this.flight, required this.area});
 
   final RecorderEditorFlight flight;
+
+  /// The [RecorderEditorFlyingPicture] this fills. Laid out before the picture
+  /// takes off, so that is in its place from the first frame.
+  final BuildContext area;
 
   @override
   State<_FlightPath> createState() => _FlightPathState();
@@ -47,14 +53,17 @@ class _FlightPathState extends State<_FlightPath> {
   /// Where the picture started, kept should the button go away under it.
   Rect? _start;
 
-  /// The one picture that flies. It never changes on the way: the two there
+  /// What flies back, or `null` on the way in.
+  late final EditorCanvasPicture? _takenPicture = widget.flight.takenPicture;
+
+  /// The one picture that flies in. It never changes on the way: the two there
   /// could be are moments apart, so changing between them would flicker.
   late ImageProvider? _picture = widget.flight.opening.picture;
 
   @override
   void initState() {
     super.initState();
-    if (_picture == null) unawaited(_loadPicture());
+    if (_takenPicture == null && _picture == null) unawaited(_loadPicture());
   }
 
   Future<void> _loadPicture() async {
@@ -63,10 +72,10 @@ class _FlightPathState extends State<_FlightPath> {
     setState(() => _picture = widget.flight.opening.picture);
   }
 
-  /// Where the picture is on its way, in this widget's own coordinates.
+  /// Where the picture is on its way, in the coordinates of the area.
   RRect? _frame(RecorderEditorLanding? landing) {
     final origin = widget.flight.opening.origin;
-    final box = context.findRenderObject();
+    final box = widget.area.findRenderObject();
     if (origin == null || box is! RenderBox || !hasLaidOutTransformPath(box)) {
       return null;
     }
@@ -82,8 +91,9 @@ class _FlightPathState extends State<_FlightPath> {
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.flight.motion,
-    child: switch (_picture) {
-      final picture? => CaptureLookFiltered(
+    child: switch ((_takenPicture, _picture)) {
+      (final picture?, _) => CustomPaint(painter: _TakenPicture(picture)),
+      (null, final picture?) => CaptureLookFiltered(
         look: widget.flight.opening.firstClip?.captureLook,
         child: Image(
           image: RecorderEditorOpening.sized(picture, context),
@@ -93,7 +103,7 @@ class _FlightPathState extends State<_FlightPath> {
           errorBuilder: (_, _, _) => const SizedBox.shrink(),
         ),
       ),
-      null => null,
+      (null, null) => null,
     },
     builder: (context, picture) {
       final frame = _frame(widget.flight.landing);
@@ -130,4 +140,30 @@ class _FlightPathState extends State<_FlightPath> {
           duration: const Duration(milliseconds: 120),
           child: image,
         );
+}
+
+/// Covers its box with [picture], cropping what does not fit.
+class _TakenPicture extends CustomPainter {
+  const _TakenPicture(this.picture);
+
+  final EditorCanvasPicture picture;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final source = picture.source;
+    canvas.drawImageRect(
+      picture.image,
+      Alignment.center.inscribe(
+        applyBoxFit(BoxFit.cover, source.size, size).source,
+        source,
+      ),
+      Offset.zero & size,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TakenPicture oldDelegate) =>
+      !identical(picture, oldDelegate.picture);
 }
