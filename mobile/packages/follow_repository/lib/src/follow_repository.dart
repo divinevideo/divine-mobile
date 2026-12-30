@@ -4328,7 +4328,8 @@ class FollowRepository {
   /// A settled empty relay answer permits an account without a kind 3 to use
   /// badge subscriptions. It does not confirm an unfollow or change
   /// [isFollowingConfirmedByRelay]. Inconclusive reads remain retryable.
-  Future<bool> refreshFollowingForFeed() => _refreshCurrentUserContactList();
+  Future<bool> refreshFollowingForFeed() =>
+      _refreshCurrentUserContactList(forFeed: true);
 
   /// Re-read our own kind 3 and report whether the answer was conclusive.
   ///
@@ -4346,6 +4347,7 @@ class FollowRepository {
   /// arrives as a timeout rather than as an empty answer.
   Future<bool> _refreshCurrentUserContactList({
     bool forOwnFollowing = false,
+    bool forFeed = false,
   }) async {
     final pubkey = _nostrClient.publicKey;
     bool isCurrentOwner() =>
@@ -4381,11 +4383,17 @@ class FollowRepository {
       }
       events = result.events;
     } else {
-      final result = await _nostrClient.queryEventsDetailed(
-        filters,
-        requireAllRelaysSettled: true,
-        timeout: _contactListReadTimeout,
-      );
+      Future<({List<Event> events, bool timedOut, bool noRelays})> read() =>
+          _nostrClient.queryEventsDetailed(
+            filters,
+            requireAllRelaysSettled: true,
+            timeout: _contactListReadTimeout,
+          );
+      // Only the feed can use the current pool. Keep the separate probe that
+      // confirms absence, and the read before a broadcast, on the full list.
+      final result = await (forFeed
+          ? NostrClient.readForDisplay(read)
+          : read());
       if (!isCurrentOwner()) return false;
       events = result.events;
       conclusive = !result.timedOut && !result.noRelays;

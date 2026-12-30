@@ -1241,6 +1241,27 @@ void main() {
   });
 
   group('refreshFollowingForFeed', () {
+    test('only the feed read skips relay list discovery', () async {
+      SharedPreferences.setMockInitialValues({});
+      await repository.initialize();
+      final forDisplay = <bool>[];
+      when(
+        () => nostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer((_) async {
+        forDisplay.add(NostrClient.isReadingForDisplay);
+        return (events: <Event>[], timedOut: true, noRelays: false);
+      });
+
+      await repository.refreshFollowingForFeed();
+      await repository.follow(creatorPubkey);
+
+      expect(forDisplay, [true, false]);
+    });
+
     test(
       'adopts relay follows without dropping a pending local follow',
       () async {
