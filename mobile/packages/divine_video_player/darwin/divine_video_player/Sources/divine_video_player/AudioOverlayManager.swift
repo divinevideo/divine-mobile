@@ -54,7 +54,8 @@ final class AudioOverlayManager {
     /// a seek, in seconds of video.
     private let readyToleranceSec = 0.03
 
-    /// How close to its end a stopped player stands to have played to it.
+    /// How close to its end, in seconds of the file, a stopped player stands to
+    /// have played to it.
     private let endToleranceSec = 0.05
 
     /// How long after its cue a track is left alone, in seconds.
@@ -563,7 +564,8 @@ final class AudioOverlayManager {
         let behindSec = expectedAudioSec - (playerSec + entry.playingStartSec)
         let isRunning = entry.player.rate > 0
         // It has ended, at most slightly ahead of the picture. Started again, it
-        // would repeat its last moment.
+        // would repeat its last moment, or be sought at every sync once the
+        // picture is past its end.
         if entry.isActive, !isRunning, hasEnded(entry),
             entry.videoSec(ofFileSec: behindSec) >= -AudioOverlaySeekLead.driftThresholdSec
         {
