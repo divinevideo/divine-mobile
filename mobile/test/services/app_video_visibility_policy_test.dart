@@ -118,6 +118,22 @@ void main() {
         );
         expect(ruleHiding(_video()), equals(VideoVisibilityRule.blocked));
       });
+
+      test('names a block only when the viewer can undo it', () {
+        FeedHiddenReason reason() => testVideoVisibilityPolicy(
+          blocklistRepository: blocklist,
+          viewerPubkey: () => _viewer,
+        ).hiddenReasonFor(_video(), VideoVisibilityRule.blocked);
+        when(() => blocklist.shouldFilterFromFeeds(_author)).thenReturn(true);
+        when(() => blocklist.canUnblock(_author)).thenReturn(true);
+
+        expect(reason(), equals(FeedHiddenReason.blocked));
+
+        // The author blocked the viewer, who must not learn of it.
+        when(() => blocklist.canUnblock(_author)).thenReturn(false);
+
+        expect(reason(), equals(FeedHiddenReason.unavailable));
+      });
     });
 
     group('viewer settings', () {

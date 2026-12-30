@@ -183,6 +183,40 @@ void main() {
       });
     });
 
+    group('hiddenReasonFor a block', () {
+      FeedHiddenReason reasonFor(VideoEvent video, {Set<String>? undoable}) =>
+          VideoVisibilityPolicy(
+            isAuthorBlocked: (pubkey) => pubkey == _author,
+            isReposterBlocked: (pubkey) => pubkey == _reposter,
+            canUnblock: undoable?.contains,
+          ).hiddenReasonFor(video, VideoVisibilityRule.blocked);
+
+      test('names a block of the author the viewer can undo', () {
+        expect(
+          reasonFor(_video(), undoable: {_author}),
+          equals(FeedHiddenReason.blocked),
+        );
+      });
+
+      test('names a block of the reposter the viewer can undo', () {
+        expect(
+          reasonFor(
+            _video(reposterPubkeys: [_otherReposter, _reposter]),
+            undoable: {_reposter},
+          ),
+          equals(FeedHiddenReason.blocked),
+        );
+      });
+
+      test('never tells the viewer that the author blocked them', () {
+        expect(
+          reasonFor(_video(), undoable: {}),
+          equals(FeedHiddenReason.unavailable),
+        );
+        expect(reasonFor(_video()), equals(FeedHiddenReason.unavailable));
+      });
+    });
+
     group('isBlockedOrSourceHidden', () {
       const asked = {VideoVisibilityRule.blocked, VideoVisibilityRule.source};
 

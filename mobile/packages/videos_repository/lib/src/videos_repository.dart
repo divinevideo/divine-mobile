@@ -686,7 +686,9 @@ class VideosRepository {
           return false;
         }
         if (isBlocked(video)) {
-          hiddenReasons.add(FeedHiddenReason.blocked);
+          hiddenReasons.add(
+            hiddenReasonFor(video, VideoVisibilityRule.blocked),
+          );
           return false;
         }
         return true;

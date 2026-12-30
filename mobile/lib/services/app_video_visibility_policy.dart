@@ -49,6 +49,7 @@ VideoVisibilityPolicy createVideoVisibilityPolicy({
         (blocklistRepository.isBlocked(pubkey) ||
             blocklistRepository.isMutedByUs(pubkey)) &&
         !isViewer(pubkey),
+    canUnblock: blocklistRepository.canUnblock,
     isUnavailable: (videoId) =>
         brokenVideoTracker()?.isVideoBroken(videoId) ?? false,
     isSourceHidden: (video) =>

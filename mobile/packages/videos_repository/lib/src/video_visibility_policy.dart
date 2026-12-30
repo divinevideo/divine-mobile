@@ -20,7 +20,7 @@ enum FeedHiddenReason {
   /// The viewer limits the feed to square videos.
   shape,
 
-  /// A block or mute applies.
+  /// A block or mute the viewer can undo.
   blocked,
 
   /// Media cannot be played.
@@ -101,6 +101,7 @@ class VideoVisibilityPolicy {
   const VideoVisibilityPolicy({
     BlockedVideoFilter? isAuthorBlocked,
     BlockedVideoFilter? isReposterBlocked,
+    BlockedVideoFilter? canUnblock,
     bool Function(String videoId)? isUnavailable,
     VideoContentFilter? isSourceHidden,
     FeedHiddenReason Function(VideoEvent)? hiddenSourceReason,
@@ -109,6 +110,7 @@ class VideoVisibilityPolicy {
     bool Function(Event repost)? isRepostHiddenByLabels,
   }) : _isAuthorBlocked = isAuthorBlocked,
        _isReposterBlocked = isReposterBlocked,
+       _canUnblock = canUnblock,
        _isUnavailable = isUnavailable,
        _isSourceHidden = isSourceHidden,
        _hiddenSourceReason = hiddenSourceReason,
@@ -126,6 +128,7 @@ class VideoVisibilityPolicy {
 
   final BlockedVideoFilter? _isAuthorBlocked;
   final BlockedVideoFilter? _isReposterBlocked;
+  final BlockedVideoFilter? _canUnblock;
   final bool Function(String videoId)? _isUnavailable;
   final VideoContentFilter? _isSourceHidden;
   final FeedHiddenReason Function(VideoEvent)? _hiddenSourceReason;
@@ -144,7 +147,11 @@ class VideoVisibilityPolicy {
       _hiddenSourceReason?.call(video) ?? FeedHiddenReason.content,
     VideoVisibilityRule.contentLabel => FeedHiddenReason.content,
     VideoVisibilityRule.feedShape => FeedHiddenReason.shape,
-    VideoVisibilityRule.blocked => FeedHiddenReason.blocked,
+    // The viewer must never learn that someone else blocked them.
+    VideoVisibilityRule.blocked =>
+      _isBlockedByViewer(video)
+          ? FeedHiddenReason.blocked
+          : FeedHiddenReason.unavailable,
     VideoVisibilityRule.threadOnlyReply ||
     VideoVisibilityRule.missingMedia ||
     VideoVisibilityRule.insecureMedia ||
@@ -160,11 +167,23 @@ class VideoVisibilityPolicy {
   /// Whether a block or mute hides [video], and no other rule: what still
   /// applies to a video the viewer chose to see past their settings.
   bool isBlocked(VideoEvent video) =>
-      isAuthorBlocked(video.pubkey) ||
-      [?video.reposterPubkey, ...?video.reposterPubkeys].any(
-        (pubkey) =>
-            pubkey.isNotEmpty && (_isReposterBlocked?.call(pubkey) ?? false),
-      );
+      isAuthorBlocked(video.pubkey) || _reposters(video).any(_isReposterHidden);
+
+  static List<String> _reposters(VideoEvent video) => [
+    ?video.reposterPubkey,
+    ...?video.reposterPubkeys,
+  ];
+
+  bool _isReposterHidden(String pubkey) =>
+      pubkey.isNotEmpty && (_isReposterBlocked?.call(pubkey) ?? false);
+
+  /// Whether the viewer's own block or mute hides [video].
+  bool _isBlockedByViewer(VideoEvent video) {
+    final canUnblock = _canUnblock;
+    if (canUnblock == null) return false;
+    return (isAuthorBlocked(video.pubkey) && canUnblock(video.pubkey)) ||
+        _reposters(video).where(_isReposterHidden).any(canUnblock);
+  }
 
   /// Whether a block, a mute or the viewer's source settings hide [video], and
   /// no other rule: what applies to a video shown on its own, such as one

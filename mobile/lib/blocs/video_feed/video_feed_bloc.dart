@@ -2217,7 +2217,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         ? (reasons.isNotEmpty
               ? reasons
               : removedVideos.any(_removalRepository.isBlocked)
-              ? const {FeedHiddenReason.blocked}
+              ? _blockReasons(removedVideos.where(_removalRepository.isBlocked))
               : const {FeedHiddenReason.unavailable})
         : state.hiddenReasons;
     emit(
@@ -2402,7 +2402,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
           state.copyWith(
             videos: filtered,
             hiddenReasons: filtered.isEmpty
-                ? const {FeedHiddenReason.blocked}
+                ? _blockReasons(state.videos)
                 : const {},
           ),
         );
@@ -2423,12 +2423,18 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         state.copyWith(
           videos: filtered,
           hiddenReasons: filtered.isEmpty
-              ? const {FeedHiddenReason.blocked}
+              ? _blockReasons(state.videos)
               : const {},
         ),
       );
     }
   }
+
+  /// Why a block hid [videos], as the policy may tell the viewer.
+  Set<FeedHiddenReason> _blockReasons(Iterable<VideoEvent> videos) => {
+    for (final video in videos)
+      _removalRepository.hiddenReasonFor(video, VideoVisibilityRule.blocked),
+  };
 
   /// Load videos for the specified mode.
   ///

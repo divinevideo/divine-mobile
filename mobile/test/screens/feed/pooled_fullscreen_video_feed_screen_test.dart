@@ -1412,16 +1412,18 @@ void main() {
 
       // The viewer's source choices hide both videos, as the shared feed
       // policy reports while the choice is on.
-      Future<List<VideoEvent>> playable(
+      Future<FullscreenFeedState> openedFeed(
         WidgetTester tester, {
         required bool chosen,
         bool blocked = false,
+        bool canUnblock = false,
       }) async {
         final repository = _MockDiscoveryVideosRepository();
         stubVideoVisibility(
           repository,
           visibilityPolicy: VideoVisibilityPolicy(
             isAuthorBlocked: (_) => blocked,
+            canUnblock: (_) => canUnblock,
             isSourceHidden: (_) => true,
           ),
         );
@@ -1447,26 +1449,42 @@ void main() {
           ),
         );
         await tester.pump();
-        final videos = tester
+        final state = tester
             .element(find.byType(FullscreenFeedContent))
             .read<FullscreenFeedBloc>()
-            .state
-            .videos;
+            .state;
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
-        return videos;
+        return state;
       }
 
       testWidgets('plays, while other hidden videos stay out', (tester) async {
-        expect(await playable(tester, chosen: true), [opened]);
+        expect((await openedFeed(tester, chosen: true)).videos, [opened]);
       });
 
       testWidgets('stays out without that choice', (tester) async {
-        expect(await playable(tester, chosen: false), isEmpty);
+        expect((await openedFeed(tester, chosen: false)).videos, isEmpty);
       });
 
       testWidgets('stays out when its author is blocked', (tester) async {
-        expect(await playable(tester, chosen: true, blocked: true), isEmpty);
+        final feed = await openedFeed(
+          tester,
+          chosen: true,
+          blocked: true,
+          canUnblock: true,
+        );
+
+        expect(feed.videos, isEmpty);
+        expect(feed.hiddenReasons, {FeedHiddenReason.blocked});
+      });
+
+      testWidgets('never says that its author blocked the viewer', (
+        tester,
+      ) async {
+        final feed = await openedFeed(tester, chosen: true, blocked: true);
+
+        expect(feed.videos, isEmpty);
+        expect(feed.hiddenReasons, {FeedHiddenReason.unavailable});
       });
     });
 

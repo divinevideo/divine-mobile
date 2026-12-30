@@ -405,13 +405,16 @@ class _FullscreenFeedBody extends ConsumerWidget {
           videosRepository.isVideoKnownDeleted(video)) {
         return FeedHiddenReason.unavailable;
       }
-      if (video.id == overriddenId) {
-        return videosRepository.isBlocked(video)
-            ? FeedHiddenReason.blocked
-            : null;
+      if (videosRepository.isBlocked(video)) {
+        return videosRepository.hiddenReasonFor(
+          video,
+          VideoVisibilityRule.blocked,
+        );
       }
-      if (!videosRepository.isBlockedOrSourceHidden(video)) return null;
-      if (videosRepository.isBlocked(video)) return FeedHiddenReason.blocked;
+      if (video.id == overriddenId ||
+          !videosRepository.isBlockedOrSourceHidden(video)) {
+        return null;
+      }
       return videosRepository.hiddenReasonFor(
         video,
         VideoVisibilityRule.source,
