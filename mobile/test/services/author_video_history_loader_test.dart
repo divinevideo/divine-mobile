@@ -75,7 +75,7 @@ void main() {
     );
 
     group('load', () {
-      test("asks for the author's videos, reposts and deletions "
+      test("asks for the author's deletions, then their videos and reposts, "
           'up to the cursor', () async {
         stubPage();
 
@@ -87,11 +87,11 @@ void main() {
 
         final filters = verify(relayRead).captured.single as List<Filter>;
         expect(filters.map((filter) => filter.kinds), [
+          [EventKind.eventDeletion],
           NIP71VideoKinds.getAllVideoKinds(),
           [EventKind.genericRepost],
-          [EventKind.eventDeletion],
         ]);
-        expect(filters.map((filter) => filter.limit), [50, 10, 50]);
+        expect(filters.map((filter) => filter.limit), [50, 50, 10]);
         for (final filter in filters) {
           expect(filter.authors, [syntheticTestPubkey]);
           expect(filter.until, 2000);

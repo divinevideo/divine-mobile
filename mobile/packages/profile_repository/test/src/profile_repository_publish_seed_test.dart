@@ -22,6 +22,11 @@ import '../support/current_version_answers.dart';
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     when(() => defaultRelayUrl).thenReturn('wss://divine.example');
+    // The early read of an editor finds nothing, so the strict read and its
+    // fallback alone decide each case.
+    when(
+      () => fetchProfile(any(), useCache: false),
+    ).thenAnswer((_) async => null);
   }
 }
 
@@ -883,9 +888,9 @@ void main() {
             () async => relaysHold([loaded]),
           );
           expect(
-            (await repository.readProfileForEditing(
-              pubkey: pubkey,
-            )).profile?.displayName,
+            (await repository.readProfileForEditing(pubkey: pubkey).last)
+                .profile
+                ?.displayName,
             'Loaded',
           );
           expect(
@@ -1192,7 +1197,7 @@ void main() {
               stubRelayRead(
                 () async => relaysHold([newer]),
               );
-              await repository.readProfileForEditing(pubkey: pubkey);
+              await repository.readProfileForEditing(pubkey: pubkey).last;
             },
           ),
           (
@@ -1202,7 +1207,7 @@ void main() {
               stubRelayRead(
                 () async => relaysHold([newer]),
               );
-              await repository.readProfileForEditing(pubkey: pubkey);
+              await repository.readProfileForEditing(pubkey: pubkey).last;
               when(() => client.publicKey).thenReturn(pubkey);
             },
           ),
@@ -1611,9 +1616,9 @@ void main() {
           test('a full save from Edit Profile keeps its fields when REST '
               'answers with an older copy', () async {
             restServes(relayKind0());
-            final opened = await repository.readProfileForEditing(
-              pubkey: pubkey,
-            );
+            final opened = await repository
+                .readProfileForEditing(pubkey: pubkey)
+                .last;
             // The form holds every field; the creator edits only the bio.
             await repository.enqueuePendingSave(
               PendingProfileSave(
@@ -1814,9 +1819,9 @@ void main() {
             () async => relaysHold([relayKind0()]),
           );
           expect(
-            (await repository.readProfileForEditing(
-              pubkey: pubkey,
-            )).profile?.displayName,
+            (await repository.readProfileForEditing(pubkey: pubkey).last)
+                .profile
+                ?.displayName,
             'Newer',
           );
           await repository.enqueuePendingSave(
@@ -2178,7 +2183,9 @@ void main() {
         );
         stubDisplayRead(displayKind0());
 
-        final read = await repository.readProfileForEditing(pubkey: pubkey);
+        final read = await repository
+            .readProfileForEditing(pubkey: pubkey)
+            .last;
 
         expect(read.conclusive, isTrue);
         expect(read.profile?.displayName, 'Before');
@@ -2191,7 +2198,9 @@ void main() {
           stubRelayRead(() async => answered);
           stubDisplayRead(null);
 
-          final read = await repository.readProfileForEditing(pubkey: pubkey);
+          final read = await repository
+              .readProfileForEditing(pubkey: pubkey)
+              .last;
 
           expect(read, (profile: null, conclusive: true));
         },
@@ -2229,7 +2238,9 @@ void main() {
             stubRelayRead(
               () async => relaysHold(relayEvents),
             );
-            final read = await repository.readProfileForEditing(pubkey: pubkey);
+            final read = await repository
+                .readProfileForEditing(pubkey: pubkey)
+                .last;
 
             expect(read.profile?.displayName, 'Newer REST name');
             expect(read.conclusive, isFalse);
@@ -2259,7 +2270,9 @@ void main() {
           );
           stubRelayRead(() async => answered);
 
-          final read = await repository.readProfileForEditing(pubkey: pubkey);
+          final read = await repository
+              .readProfileForEditing(pubkey: pubkey)
+              .last;
 
           expect(read.profile?.displayName, 'Before');
           expect(read.conclusive, isFalse);
@@ -2273,7 +2286,9 @@ void main() {
           stubRelayRead(() async => answered);
           stubDisplayRead(displayKind0());
 
-          final read = await repository.readProfileForEditing(pubkey: pubkey);
+          final read = await repository
+              .readProfileForEditing(pubkey: pubkey)
+              .last;
 
           expect(read.profile?.displayName, 'Display copy');
           expect(read.conclusive, isFalse);
@@ -2295,7 +2310,9 @@ void main() {
           stubRelayRead(
             () async => relaysHold([relayKind0()]),
           );
-          final read = await repository.readProfileForEditing(pubkey: pubkey);
+          final read = await repository
+              .readProfileForEditing(pubkey: pubkey)
+              .last;
 
           expect(read.profile?.displayName, 'Before');
           expect(read.conclusive, isTrue);
@@ -2308,7 +2325,7 @@ void main() {
           stubRelayRead(() async => answered);
           stubDisplayRead(null);
           final cached = await cacheAndReadBack(relayKind0());
-          await repository.readProfileForEditing(pubkey: pubkey);
+          await repository.readProfileForEditing(pubkey: pubkey).last;
 
           stubRelayRead(
             () async => relaysHold([relayKind0(createdAt: 1790000100)]),
@@ -2338,7 +2355,7 @@ void main() {
           stubRelayRead(
             () async => relaysHold([event]),
           );
-          await repository.readProfileForEditing(pubkey: pubkey);
+          await repository.readProfileForEditing(pubkey: pubkey).last;
 
           await repository.saveProfileEvent(displayName: 'Edited name');
 
@@ -2355,7 +2372,9 @@ void main() {
             () async => relaysHold([relayKind0()]),
           );
 
-          final read = await repository.readProfileForEditing(pubkey: pubkey);
+          final read = await repository
+              .readProfileForEditing(pubkey: pubkey)
+              .last;
 
           expect(read.profile?.displayName, 'Newer');
           expect(read.conclusive, isFalse);
@@ -2373,7 +2392,9 @@ void main() {
             () async => relaysHold([loser]),
           );
 
-          final read = await repository.readProfileForEditing(pubkey: pubkey);
+          final read = await repository
+              .readProfileForEditing(pubkey: pubkey)
+              .last;
 
           expect(read.profile?.eventId, winner.id);
           expect(read.conclusive, isFalse);
@@ -2387,7 +2408,9 @@ void main() {
           stubRelayRead(
             () async => relaysHold([relayKind0()]),
           );
-          final opened = await repository.readProfileForEditing(pubkey: pubkey);
+          final opened = await repository
+              .readProfileForEditing(pubkey: pubkey)
+              .last;
           expect(opened.profile?.rawTags, relayTags);
           // Every relay briefly answers with nothing.
           stubRelayRead(() async => answered);
@@ -2418,7 +2441,9 @@ void main() {
         );
         stubDisplayRead(displayKind0());
 
-        final read = await repository.readProfileForEditing(pubkey: pubkey);
+        final read = await repository
+            .readProfileForEditing(pubkey: pubkey)
+            .last;
 
         expect(read.conclusive, isFalse);
         expect(read.profile?.displayName, 'Display copy');
@@ -2436,11 +2461,29 @@ void main() {
           );
           stubDisplayRead(displayKind0());
 
-          final read = await repository.readProfileForEditing(pubkey: pubkey);
+          final read = await repository
+              .readProfileForEditing(pubkey: pubkey)
+              .last;
           expect(read.profile?.displayName, 'Newer');
           expect(read.conclusive, isFalse);
         });
       }
+
+      test('asks nobody about an account already marked erased', () async {
+        final api = _MockFunnelcakeApiClient();
+        when(() => api.isAvailable).thenReturn(true);
+        stubBatchReportsErased(api);
+        final reader = repositoryWithApi(api);
+        await reader.fetchBatchProfiles(pubkeys: [pubkey]);
+        expect(reader.isVanished(pubkey), isTrue);
+
+        expect(
+          await reader.readProfileForEditing(pubkey: pubkey).toList(),
+          [(profile: null, conclusive: false)],
+        );
+        verifyNever(() => api.getUserProfile(any()));
+        verifyNever(() => client.fetchProfile(any(), useCache: false));
+      });
 
       test(
         'reports an unsettled miss when neither read finds a profile',
@@ -2450,7 +2493,9 @@ void main() {
           );
           stubDisplayRead(null);
 
-          final read = await repository.readProfileForEditing(pubkey: pubkey);
+          final read = await repository
+              .readProfileForEditing(pubkey: pubkey)
+              .last;
 
           expect(read, (profile: null, conclusive: false));
         },

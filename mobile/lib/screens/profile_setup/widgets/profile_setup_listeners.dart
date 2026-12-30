@@ -32,6 +32,7 @@ class ProfileSetupListeners extends ConsumerStatefulWidget {
     required this.bioController,
     required this.websiteController,
     required this.nip05Controller,
+    required this.onSaveConfirmed,
     required this.child,
     super.key,
   });
@@ -41,6 +42,10 @@ class ProfileSetupListeners extends ConsumerStatefulWidget {
   final TextEditingController bioController;
   final TextEditingController websiteController;
   final TextEditingController nip05Controller;
+
+  /// Saves the form as it is now, after the user agreed to create a new
+  /// profile. A refresh can change the form while the question is open.
+  final VoidCallback? onSaveConfirmed;
 
   final Widget child;
 
@@ -66,10 +71,11 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     }
   }
 
-  /// What the last seed wrote into each field.
+  /// What the profile held for each field at its last seed.
   ///
   /// Lets a later profile snapshot tell "untouched since we filled it" from
-  /// "the user typed this", so refreshing the form never eats an edit.
+  /// "the user typed this", so refreshing the form never eats an edit. A field
+  /// the user typed into first keeps their text and only remembers the value.
   String? _seededName;
   String? _seededBio;
   String? _seededWebsite;
@@ -111,6 +117,10 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
       a == b &&
       a?.createdAt.microsecondsSinceEpoch ==
           b?.createdAt.microsecondsSinceEpoch;
+
+  /// Whether [state] carries the newest Kind 0, read from every relay.
+  static bool _isSettled(MyProfileState state) =>
+      state is MyProfileLoaded && state.isFresh;
 
   /// Fills the form from the first snapshot that carries a profile, then keeps
   /// untouched fields in step as fresher data lands.
@@ -166,7 +176,7 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     final editorBloc = context.read<ProfileEditorBloc>();
     // The baseline the unsaved-changes guard compares against is whatever was
     // last *seeded*, which is not the same as what the profile now says: a
-    // field the user has typed into keeps its old baseline so the edit still
+    // field the user has typed into keeps its baseline so the edit still
     // counts as unsaved. Refreshing it on every snapshot — not just the first —
     // is what stops a relay copy that disagrees with the cache from reading as
     // an edit on a form nobody touched. The current values come back off the
@@ -236,7 +246,7 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     // proof enough while a silent relay keeps the read from settling. When it
     // carries no NIP-05, the one an older copy seeded was removed since, so
     // Save must not publish it back.
-    final settled = state is MyProfileLoaded && state.isFresh;
+    final settled = _isSettled(state);
     final newerThanSeed =
         nip05SeedCreatedAt != null &&
         profile.hasAuthoritativeTimestamp &&
@@ -245,12 +255,72 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
         extractedUsername == null &&
         externalNip05 == null &&
         usernameUntouched) {
-      _seededUsername = null;
-      _seededExternalNip05 = null;
-      _nip05SeedCreatedAt = null;
-      widget.nip05Controller.clear();
-      editorBloc.add(const InitialNip05Cleared());
+      _clearSeededNip05();
     }
+  }
+
+  /// Clears the NIP-05 an older copy seeded once the version already on screen
+  /// settles without one.
+  ///
+  /// Only that, because the form already shows this version.
+  void _clearRemovedNip05(MyProfileState state) {
+    final hasSeededNip05 =
+        _seededUsername != null || _seededExternalNip05 != null;
+    if (state
+        case MyProfileLoaded(
+          extractedUsername: null,
+          externalNip05: null,
+        )
+        when hasSeededNip05 && _usernameFieldIsUntouched) {
+      _clearSeededNip05();
+    }
+  }
+
+  void _clearSeededNip05() {
+    _seededUsername = null;
+    _seededExternalNip05 = null;
+    _nip05SeedCreatedAt = null;
+    widget.nip05Controller.clear();
+    context.read<ProfileEditorBloc>().add(const InitialNip05Cleared());
+  }
+
+  /// Asks before a nearly empty form becomes the account's first profile.
+  Future<void> _confirmNewProfile() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: dialogContext.vineColors.card,
+        title: Text(
+          dialogContext.l10n.profileSetupCreateNewProfile,
+          style: TextStyle(color: dialogContext.vineColors.primaryText),
+        ),
+        content: Text(
+          dialogContext.l10n.profileSetupNoExistingProfile,
+          style: TextStyle(color: dialogContext.vineColors.secondaryText),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => dialogContext.popModalIfMounted(),
+            child: Text(
+              dialogContext.l10n.profileCancelButton,
+              style: TextStyle(color: dialogContext.vineColors.mutedText),
+            ),
+          ),
+          TextButton(
+            onPressed: () => dialogContext.popModalIfMounted(true),
+            child: Text(
+              dialogContext.l10n.profileSetupPublishButton,
+              style: const TextStyle(color: VineTheme.vineGreen),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    context.read<ProfileEditorBloc>().add(
+      const ProfileSaveConfirmationClosed(),
+    );
+    if (confirmed ?? false) widget.onSaveConfirmed?.call();
   }
 
   bool get _usernameFieldIsUntouched {
@@ -287,13 +357,14 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
       '0x${color.toARGB32().toRadixString(16).substring(2)}';
 
   /// Writes [value] into [controller] unless the user has edited it since the
-  /// last seed. Returns the value to remember for the next comparison.
+  /// last seed, or before the first one. Returns the value to remember for the
+  /// next comparison.
   String _seedText(
     TextEditingController controller,
     String value,
     String? seeded,
   ) {
-    if (seeded != null && controller.text != seeded) return seeded;
+    if (controller.text != (seeded ?? '')) return seeded ?? value;
     if (controller.text != value) controller.text = value;
     return value;
   }
@@ -307,6 +378,14 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
           listenWhen: (prev, curr) =>
               !_isSameVersion(_profileOf(prev), _profileOf(curr)),
           listener: (context, myProfileState) => _seedFrom(myProfileState),
+        ),
+        BlocListener<MyProfileBloc, MyProfileState>(
+          // The early answer turned out to be the newest.
+          listenWhen: (prev, curr) =>
+              _isSameVersion(_profileOf(prev), _profileOf(curr)) &&
+              _isSettled(curr) &&
+              !_isSettled(prev),
+          listener: (context, state) => _clearRemovedNip05(state),
         ),
         BlocListener<ProfileEditorBloc, ProfileEditorState>(
           listenWhen: (prev, curr) => prev.status != curr.status,
@@ -363,46 +442,8 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
               }
             } else if (state.status ==
                 ProfileEditorStatus.confirmationRequired) {
-              // Show confirmation dialog for blank profile overwrite
               runDetached(
-                showDialog<void>(
-                  context: context,
-                  builder: (dialogContext) => AlertDialog(
-                    backgroundColor: context.vineColors.card,
-                    title: Text(
-                      context.l10n.profileSetupCreateNewProfile,
-                      style: TextStyle(color: context.vineColors.primaryText),
-                    ),
-                    content: Text(
-                      context.l10n.profileSetupNoExistingProfile,
-                      style: TextStyle(color: context.vineColors.secondaryText),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => dialogContext.popModalIfMounted(),
-                        child: Text(
-                          context.l10n.profileCancelButton,
-                          style: TextStyle(color: context.vineColors.mutedText),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          // A tap that lands after the route is gone is not a
-                          // confirmation the user ever saw, so it must not
-                          // publish either.
-                          if (!dialogContext.popModalIfMounted()) return;
-                          context.read<ProfileEditorBloc>().add(
-                            const ProfileSaveConfirmed(),
-                          );
-                        },
-                        child: Text(
-                          context.l10n.profileSetupPublishButton,
-                          style: const TextStyle(color: VineTheme.vineGreen),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                _confirmNewProfile(),
                 'show profile setup publish confirmation',
                 logName: 'ProfileSetupScreen',
                 category: LogCategory.ui,

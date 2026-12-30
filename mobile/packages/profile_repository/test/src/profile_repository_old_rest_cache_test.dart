@@ -1057,7 +1057,9 @@ void main() {
       test('takes the relay copy when the cached fields match it', () async {
         await openWithCachedProfile(apiTimestamp: publishedAt);
 
-        final read = await repository.readProfileForEditing(pubkey: pubkey);
+        final read = await repository
+            .readProfileForEditing(pubkey: pubkey)
+            .last;
 
         expect(read.conclusive, isTrue);
         expect(read.profile?.rawTags, relayTags);

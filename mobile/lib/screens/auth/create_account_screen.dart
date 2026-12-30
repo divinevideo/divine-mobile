@@ -14,6 +14,8 @@ import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/generated/product_analytics.dart';
+import 'package:openvine/l10n/auth_form_error_l10n.dart';
+import 'package:openvine/l10n/auth_validation_error_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -23,7 +25,6 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/utils/validators.dart';
 import 'package:openvine/widgets/auth/auth_error_box.dart';
 import 'package:openvine/widgets/auth/auth_form_scaffold.dart';
 import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
@@ -60,7 +61,6 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final oauthClient = ref.watch(oauthClientProvider);
     final authService = ref.watch(authServiceProvider);
     final pendingVerificationService = ref.watch(
@@ -75,7 +75,6 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
         oauthClient: oauthClient,
         authService: authService,
         pendingVerificationService: pendingVerificationService,
-        validationMessages: AuthValidationMessages.fromL10n(l10n),
         emailConfirmationRepository: emailConfirmationRepository,
         sharedPreferences: sharedPreferences,
         requirePasswordConfirmation: true,
@@ -103,7 +102,7 @@ class _CreateAccountView extends StatelessWidget {
           context.go(
             WelcomeScreen.loginOptionsPathWithRecovery(
               email: state.email,
-              error: state.generalError,
+              emailAlreadyRegistered: true,
             ),
           );
           return;
@@ -229,9 +228,13 @@ class _CreateAccountBodyState extends State<_CreateAccountBody> {
       emailLabel: context.l10n.authEmailLabel,
       passwordLabel: context.l10n.authPasswordLabel,
       confirmPasswordLabel: context.l10n.authConfirmPasswordLabel,
-      emailError: widget.state.emailError,
-      passwordError: widget.state.passwordError,
-      confirmPasswordError: widget.state.confirmPasswordError,
+      emailError: context.l10n.emailValidationMessage(widget.state.emailError),
+      passwordError: context.l10n.passwordValidationMessage(
+        widget.state.passwordError,
+      ),
+      confirmPasswordError: context.l10n.confirmPasswordValidationMessage(
+        widget.state.confirmPasswordError,
+      ),
       enabled: !isDisabled,
       onEmailChanged: (value) =>
           context.read<DivineAuthCubit>().updateEmail(value),
@@ -248,7 +251,11 @@ class _CreateAccountBodyState extends State<_CreateAccountBody> {
               SignInFailureReason.accountCleanupFailed
           ? AuthErrorBox(message: context.l10n.authAccountCleanupFailed)
           : widget.state.generalError != null
-          ? AuthErrorBox(message: widget.state.generalError!)
+          ? AuthErrorBox(
+              message: context.l10n.authFormErrorMessage(
+                widget.state.generalError!,
+              ),
+            )
           : null,
       primaryButton: DivineButton(
         expanded: true,

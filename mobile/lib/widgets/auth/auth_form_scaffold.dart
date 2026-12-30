@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/auth_back_button.dart';
 
@@ -16,8 +17,8 @@ import 'package:openvine/widgets/auth_back_button.dart';
 /// - [AuthBackButton] at the top
 /// - Title text
 /// - Email and password [DivineAuthTextField] fields (built internally)
+/// - Optional error widget, scrolled into view when it appears
 /// - Dog sticker (right-aligned, rotated)
-/// - Optional error widget
 /// - Primary and optional secondary button slots pushed to bottom
 ///
 /// The email and password fields are constructed internally with shared
@@ -84,14 +85,14 @@ class AuthFormScaffold extends StatelessWidget {
   /// Called when the confirm password field text changes.
   final ValueChanged<String>? onConfirmPasswordChanged;
 
-  /// Optional error widget displayed below the dog sticker.
+  /// Optional error widget displayed directly below the form fields.
   final Widget? errorWidget;
 
   /// Optional content displayed between the title and form fields.
   final Widget? headerWidget;
 
-  /// Optional content displayed directly below the form fields (e.g. a
-  /// marketing opt-in checkbox on the create-account form).
+  /// Optional content displayed below the form fields and [errorWidget] (e.g.
+  /// a marketing opt-in checkbox on the create-account form).
   final Widget? belowFieldsWidget;
 
   /// The primary action button (e.g. "Create account").
@@ -218,12 +219,22 @@ class AuthFormScaffold extends StatelessWidget {
                             ),
                           ),
 
-                          if (belowFieldsWidget != null) ...[
+                          if (errorWidget != null)
+                            _RevealOnAppear(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                                child: errorWidget,
+                              ),
+                            )
+                          else
                             const SizedBox(height: 16),
-                            belowFieldsWidget!,
-                          ],
 
-                          const SizedBox(height: 16),
+                          if (belowFieldsWidget != null) ...[
+                            belowFieldsWidget!,
+                            const SizedBox(height: 16),
+                          ],
 
                           // Dog sticker. Decorative: the form carries the screen.
                           Align(
@@ -241,12 +252,6 @@ class AuthFormScaffold extends StatelessWidget {
                               ),
                             ),
                           ),
-
-                          // Error display
-                          if (errorWidget != null) ...[
-                            const SizedBox(height: 16),
-                            errorWidget!,
-                          ],
 
                           const SizedBox(height: 16),
                         ],
@@ -272,4 +277,32 @@ class AuthFormScaffold extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Scrolls [child] into view when it appears, so an error raised by the pinned
+/// button is not left hidden behind it.
+class _RevealOnAppear extends StatefulWidget {
+  const _RevealOnAppear({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_RevealOnAppear> createState() => _RevealOnAppearState();
+}
+
+class _RevealOnAppearState extends State<_RevealOnAppear> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.findRenderObject()?.showOnScreen(
+        duration: const Duration(milliseconds: 250).autoReduceMotion(context),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

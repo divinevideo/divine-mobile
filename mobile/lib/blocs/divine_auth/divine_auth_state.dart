@@ -32,6 +32,34 @@ enum SignInFailureReason {
   unknown,
 }
 
+/// Why the sign-in or sign-up form shows an error that belongs to neither a
+/// field nor a refused sign-in, mapped to localized copy by the UI.
+enum AuthFormError {
+  /// The email already has an account; the user should sign in instead.
+  emailAlreadyRegistered,
+
+  /// The server refused the email as malformed.
+  invalidEmail,
+
+  /// The server refused the password as too short or too common.
+  weakPassword,
+
+  /// Too many sign-up attempts for now.
+  rateLimited,
+
+  /// The request never reached a verdict.
+  network,
+
+  /// The sign-up was accepted, but the user has to confirm the email to get in.
+  confirmationPending,
+
+  /// Email and password were accepted, but no session could be opened.
+  signInIncomplete,
+
+  /// Any other failure, including a fault on the server's side.
+  unknown,
+}
+
 /// State for Divine authentication cubit
 sealed class DivineAuthState extends Equatable {
   const DivineAuthState();
@@ -80,23 +108,22 @@ class DivineAuthFormState extends DivineAuthState {
   /// Whether the current form should require confirm-password validation.
   final bool requiresPasswordConfirmation;
 
-  /// Error message for email field validation
-  final String? emailError;
+  /// Why the email failed validation, or null.
+  final EmailValidationError? emailError;
 
-  /// Error message for password field validation
-  final String? passwordError;
+  /// Why the password failed validation, or null.
+  final PasswordValidationError? passwordError;
 
-  /// Error message for confirm-password validation
-  final String? confirmPasswordError;
+  /// Why the password confirmation failed validation, or null.
+  final ConfirmPasswordValidationError? confirmPasswordError;
 
-  /// General error message (e.g., network error, auth failure)
-  final String? generalError;
+  /// Error for the form as a whole, or null.
+  final AuthFormError? generalError;
 
   /// Typed reason sign-in or anonymous account activation failed, or null.
   ///
-  /// Cleanup failures and sign-in failures use this instead of [generalError]
-  /// so the UI can map to localized copy. Other errors still use [generalError]
-  /// pending #4336.
+  /// Separate from [generalError] because the UI also offers the other ways to
+  /// sign in when this is set.
   final SignInFailureReason? signInFailureReason;
 
   /// Whether the UI should route the user to sign in instead.
@@ -134,10 +161,10 @@ class DivineAuthFormState extends DivineAuthState {
     String? confirmPassword,
     bool? isSignIn,
     bool? requiresPasswordConfirmation,
-    String? emailError,
-    String? passwordError,
-    String? confirmPasswordError,
-    String? generalError,
+    EmailValidationError? emailError,
+    PasswordValidationError? passwordError,
+    ConfirmPasswordValidationError? confirmPasswordError,
+    AuthFormError? generalError,
     SignInFailureReason? signInFailureReason,
     bool? showLoginOptionsRecovery,
     bool? obscurePassword,

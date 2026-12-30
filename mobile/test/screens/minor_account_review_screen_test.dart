@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -563,6 +564,39 @@ void main() {
         expect(find.text(l10n.supportContactSupport), findsOneWidget);
       },
     );
+
+    testWidgets('family guide says so when no app can open a page', (
+      tester,
+    ) async {
+      final originalPlatform = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = originalPlatform);
+      UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+        launchError: PlatformException(code: 'ACTIVITY_NOT_FOUND'),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _diagnosticOverrides(),
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MinorAccountReviewScreen(
+              entryPoint: MinorAccountReviewEntryPoint.welcome,
+            ),
+          ),
+        ),
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      final cta = find.text(l10n.minorAccountReviewKidsPolicyCta);
+      await scrollUntilTappable(tester, cta, 200);
+      await tester.tap(cta);
+      await tester.pump();
+
+      expect(
+        find.text(l10n.supportCouldNotOpenPage('divine.video/kids')),
+        findsOneWidget,
+      );
+    });
 
     // #8157: restricted minors must not be offered account portability from
     // the hard-gate screen, regardless of their suspected age band.

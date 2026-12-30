@@ -4845,6 +4845,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'పాస్‌వర్డ్ తప్పనిసరిగా కనీసం 8 అక్షరాలు ఉండాలి';
 
   @override
+  String get authPasswordTooWeak =>
+      'ఆ పాస్‌వర్డ్‌ను ఊహించడం చాలా సులభం. కనీసం 8 అక్షరాలు ఉపయోగించండి, అందరూ వాడే సాధారణ పాస్‌వర్డ్‌లను వాడకండి.';
+
+  @override
   String get authPasswordResetSuccess =>
       'పాస్‌వర్డ్ రీసెట్ విజయవంతమైంది. దయచేసి లాగిన్ అవ్వండి.';
 
@@ -11764,6 +11768,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'మేఘాల పరిమాణం';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'రేకుల పరిమాణం';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -11890,6 +11897,21 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectGhosts => 'దెయ్యాలు';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'అంతులేని జూమ్';
+
+  @override
+  String get videoEditorEffectZoetrope => 'జోయిట్రోప్';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'గీతల నోట్‌బుక్';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'హృదయాల బోకే';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'కాన్ఫెట్టి ఫిరంగి';
+
+  @override
   String get videoEditorEffectScratchOff => 'గీకి చూడటం';
 
   @override
@@ -11906,6 +11928,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'మేఘాలు మూసుకోవడం';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'ఎగిరిపోయే రేకులు';
+
+  @override
+  String get videoEditorEffectRosePetals => 'గులాబీ రేకులు';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';
@@ -14312,6 +14340,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'నీటి అల';
+
+  @override
+  String get videoEditorTransitionSmoke => 'పొగ';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'పరివర్తనను సవరించండి';

@@ -4660,6 +4660,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authPasswordTooShort => 'Mật khẩu phải dài ít nhất 8 ký tự';
 
   @override
+  String get authPasswordTooWeak =>
+      'Mật khẩu đó quá dễ đoán. Hãy dùng ít nhất 8 ký tự và tránh những mật khẩu phổ biến.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Đặt lại mật khẩu thành công. Vui lòng đăng nhập.';
 
@@ -11439,6 +11443,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Kích thước đám mây';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Kích thước cánh hoa';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -11565,6 +11572,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Những con ma';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Thu phóng vô tận';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Trống hoạt hình';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Vở vẽ nguệch ngoạc';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh trái tim';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Pháo hoa giấy';
+
+  @override
   String get videoEditorEffectScratchOff => 'Cào mở';
 
   @override
@@ -11581,6 +11603,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Mây che kín';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Cánh hoa bay';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Cánh hoa hồng';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -13950,6 +13978,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Sóng nước';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Khói';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sửa chuyển cảnh';

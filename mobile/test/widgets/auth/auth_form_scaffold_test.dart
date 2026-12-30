@@ -147,6 +147,59 @@ void main() {
         expect(find.text('Auth failed'), findsOneWidget);
       });
 
+      testWidgets('displays the error between the fields and the sticker', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          createTestWidget(
+            errorWidget: const AuthErrorBox(message: 'Auth failed'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final error = tester.getCenter(find.byType(AuthErrorBox)).dy;
+        expect(
+          error,
+          greaterThan(
+            tester.getCenter(find.byType(DivineAuthTextField).last).dy,
+          ),
+        );
+        expect(
+          error,
+          lessThan(tester.getCenter(find.byType(DivineSticker)).dy),
+        );
+      });
+
+      testWidgets('jumps to a new error when animations are off', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(402, 360)
+          ..devicePixelRatio = 1;
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(tester.view.reset);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(
+          createTestWidget(
+            errorWidget: const AuthErrorBox(message: 'Auth failed'),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          tester.getRect(find.byType(AuthErrorBox)).bottom,
+          lessThanOrEqualTo(
+            tester.getRect(find.byType(CustomScrollView)).bottom,
+          ),
+        );
+      });
+
       testWidgets('displays email error', (tester) async {
         await tester.pumpWidget(createTestWidget(emailError: 'Invalid email'));
         await tester.pumpAndSettle();

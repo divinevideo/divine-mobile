@@ -58,15 +58,22 @@ class WelcomeScreen extends ConsumerWidget {
   /// Path for reset password route.
   static const String resetPasswordPath = RoutePaths.welcomeResetPassword;
 
+  /// Value of [AuthQueryParameters.error] that tells the sign-in screen the
+  /// email is already registered.
+  static const emailAlreadyRegisteredError = 'emailAlreadyRegistered';
+
   /// Build a login-options path with optional recovery context prefilled.
-  static String loginOptionsPathWithRecovery({String? email, String? error}) {
+  static String loginOptionsPathWithRecovery({
+    String? email,
+    bool emailAlreadyRegistered = false,
+  }) {
     final queryParameters = <String, String>{};
 
     if (email != null && email.isNotEmpty) {
       queryParameters[AuthQueryParameters.email] = email;
     }
-    if (error != null && error.isNotEmpty) {
-      queryParameters[AuthQueryParameters.error] = error;
+    if (emailAlreadyRegistered) {
+      queryParameters[AuthQueryParameters.error] = emailAlreadyRegisteredError;
     }
 
     return Uri(

@@ -18,7 +18,7 @@ import 'package:openvine/models/tiktok_review.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/crossposting/tiktok_review_sheet.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:openvine/widgets/sheet_external_link.dart';
 
 /// Shows the crosspost flow for the current user's own [video].
 ///
@@ -631,7 +631,10 @@ class _JobRow extends StatelessWidget {
           ),
           if (job.status == CrosspostJobStatus.posted &&
               job.externalPostUrl != null)
-            _ViewPostLink(url: job.externalPostUrl!),
+            SheetExternalLink(
+              url: job.externalPostUrl!,
+              builder: (_, open) => _ViewPostLink(onTap: open),
+            ),
           if (job.status == CrosspostJobStatus.failed)
             Text(
               _jobFailureText(context.l10n, job.errorCode),
@@ -661,9 +664,9 @@ class _JobRow extends StatelessWidget {
 }
 
 class _ViewPostLink extends StatelessWidget {
-  const _ViewPostLink({required this.url});
+  const _ViewPostLink({required this.onTap});
 
-  final String url;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -673,8 +676,7 @@ class _ViewPostLink extends StatelessWidget {
       label: label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () =>
-            launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+        onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Row(

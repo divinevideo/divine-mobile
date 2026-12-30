@@ -5,6 +5,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/profile/more_sheet/bullet_point.dart';
+import 'package:openvine/widgets/sheet_external_link.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Confirmation view for unblocking a user.
@@ -61,30 +62,35 @@ class UnblockConfirmationView extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Semantics(
-            container: true,
-            link: true,
-            child: GestureDetector(
-              onTap: () => launchUrl(Uri.parse('https://divine.video/safety')),
-              child: Text.rich(
-                TextSpan(
-                  text: context.l10n.profileLearnMoreAt,
-                  style: VineTheme.bodyLargeFont(
-                    color: context.vineColors.onSurfaceVariant,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: 'divine.video/safety',
-                      style:
-                          VineTheme.bodyLargeFont(
-                            color: context.vineColors.onSurface,
-                          ).copyWith(
-                            decoration: TextDecoration.underline,
-                            decorationColor: context.vineColors.accentPositive,
-                            decorationThickness: 2,
-                          ),
+          SheetExternalLink(
+            url: 'https://divine.video/safety',
+            mode: LaunchMode.platformDefault,
+            builder: (context, open) => Semantics(
+              container: true,
+              link: true,
+              child: GestureDetector(
+                onTap: open,
+                child: Text.rich(
+                  TextSpan(
+                    text: context.l10n.profileLearnMoreAt,
+                    style: VineTheme.bodyLargeFont(
+                      color: context.vineColors.onSurfaceVariant,
                     ),
-                  ],
+                    children: [
+                      TextSpan(
+                        text: 'divine.video/safety',
+                        style:
+                            VineTheme.bodyLargeFont(
+                              color: context.vineColors.onSurface,
+                            ).copyWith(
+                              decoration: TextDecoration.underline,
+                              decorationColor:
+                                  context.vineColors.accentPositive,
+                              decorationThickness: 2,
+                            ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -4831,6 +4831,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Parola trebuie să aibă cel puțin 8 caractere';
 
   @override
+  String get authPasswordTooWeak =>
+      'Parola asta e prea ușor de ghicit. Folosește cel puțin 8 caractere și evită parolele des folosite.';
+
+  @override
   String get authPasswordResetSuccess =>
       'Parola a fost resetată cu succes. Autentifică-te.';
 
@@ -11735,6 +11739,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Mărimea norilor';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Mărimea petalelor';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -11861,6 +11868,21 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Fantome';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Zoom infinit';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zootrop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Caiet cu mâzgăleli';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh cu inimi';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Tun de confetti';
+
+  @override
   String get videoEditorEffectScratchOff => 'Răzuire';
 
   @override
@@ -11877,6 +11899,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Norii se închid';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Petale în vânt';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Petale de trandafir';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -14268,6 +14296,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Val de apă';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Fum';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editează tranziția';

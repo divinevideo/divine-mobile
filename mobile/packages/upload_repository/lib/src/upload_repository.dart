@@ -87,14 +87,12 @@ class UploadRepository {
     String? detail,
   }) {}
 
-  /// Attempts the OS background uploader
-  /// ([BlossomUploadService.uploadVideoInBackground]) *first* for fresh small
-  /// publishes (within the resumable threshold) — it survives app suspension
-  /// and is fastest on a healthy connection — then falls back to the
-  /// in-process chunked resumable path if that OS attempt fails (a user cancel
-  /// is treated as terminal and does NOT fall back). Larger videos and retries
-  /// skip the OS-first direct `PUT` and start on chunked resumable directly.
-  /// Set to `false` to skip the OS attempt regardless of size. Requires the
+  /// Lets the OS background uploader
+  /// ([BlossomUploadService.uploadVideoInBackground]) go *first* where
+  /// [BlossomUploadService.uploadVideoWithResume] allows it: it survives app
+  /// suspension and is fastest on a healthy connection. A failed OS attempt
+  /// falls back to the in-process chunked path; a user cancel is terminal and
+  /// does NOT. Set to `false` to send every video in-process. Requires the
   /// blossom service to have been built with a background transport.
   final bool useBackgroundUpload;
 
@@ -126,13 +124,12 @@ class UploadRepository {
   // a disposed manager for up to 5 minutes.
   final Map<String, Timer> _processingPollTimers = {};
 
-  // Uploads the user cancelled while their transfer was still in
-  // flight. Cancelling an OS background transfer emits a `cancelled` terminal
-  // event that resolves the in-flight [_performUpload] future as a failure; a
-  // marker here lets that path recognise a user-initiated stop and skip
-  // [_handleUploadFailure], so a pause is not overwritten with `failed` and
-  // a cancel does not emit a spurious failure crash report. Cleared when the
-  // owning [_performUpload] run settles.
+  // Uploads the user cancelled while they were still running. Cancelling an OS
+  // background transfer emits a `cancelled` terminal event that resolves the
+  // in-flight [_performUpload] future as a failure; a marker here lets that path
+  // recognise a user-initiated stop and skip [_handleUploadFailure], so a pause
+  // is not overwritten with `failed` and a cancel does not emit a spurious
+  // failure crash report. Cleared when the owning [_performUpload] run settles.
   final Set<String> _userStoppedUploadIds = <String>{};
 
   // In-process single-flight guard. Every entry point that can drive an upload
@@ -279,17 +276,15 @@ class UploadRepository {
       _processingPollTimers.remove(uploadId)?.cancel();
     }
 
-    if (useBackgroundUpload) {
-      for (final uploadId in uploadIds) {
-        try {
-          await _blossomService.cancelBackgroundUpload(uploadId);
-        } catch (e) {
-          Log.warning(
-            'Failed to cancel upload $uploadId during owner cleanup: $e',
-            name: 'UploadManager',
-            category: LogCategory.video,
-          );
-        }
+    for (final uploadId in uploadIds) {
+      try {
+        await _blossomService.cancelBackgroundUpload(uploadId);
+      } catch (e) {
+        Log.warning(
+          'Failed to cancel upload $uploadId during owner cleanup: $e',
+          name: 'UploadManager',
+          category: LogCategory.video,
+        );
       }
     }
     return uploads;
@@ -614,12 +609,16 @@ class UploadRepository {
       );
       return existing;
     }
+    // Callers save the upload as pending or uploading before they start a run,
+    // so a failed one was stopped in between.
+    if (getUpload(upload.id)?.status == UploadStatus.failed) return;
 
     late final Future<void> uploadFuture;
     uploadFuture = _performUploadInternal(upload, onProgress: onProgress)
         .whenComplete(() {
           if (identical(_inFlightUploads[upload.id], uploadFuture)) {
             final _ = _inFlightUploads.remove(upload.id);
+            _userStoppedUploadIds.remove(upload.id);
           }
         });
     _inFlightUploads[upload.id] = uploadFuture;
@@ -684,7 +683,6 @@ class UploadRepository {
       return;
     }
 
-    // Initialize metrics
     final fileSizeMB = videoFile.lengthSync() / (1024 * 1024);
     Log.info(
       '📊 File size: ${fileSizeMB.toStringAsFixed(2)} MB',
@@ -729,8 +727,6 @@ class UploadRepository {
         category: LogCategory.video,
       );
       await _handleUploadFailure(upload, e, stackTrace);
-    } finally {
-      _userStoppedUploadIds.remove(upload.id);
     }
   }
 
@@ -744,35 +740,29 @@ class UploadRepository {
     File videoFile,
     void Function(double)? onProgress,
   ) async {
-    await _retryPolicy.performWithRetry(upload, () async {
-      if (_isPurgedOwnerUpload(upload)) return;
-      final currentUpload = _store.getUpload(upload.id) ?? upload;
-      if (_isPurgedOwnerUpload(currentUpload)) return;
+    await _retryPolicy.performWithRetry(
+      upload,
+      () async {
+        if (_isPurgedOwnerUpload(upload)) return;
+        final currentUpload = _store.getUpload(upload.id) ?? upload;
+        if (_isPurgedOwnerUpload(currentUpload)) return;
 
-      // Validate file still exists
-      if (!videoFile.existsSync()) {
-        throw Exception('Video file not found: ${upload.localVideoPath}');
-      }
+        if (!videoFile.existsSync()) {
+          throw Exception('Video file not found: ${upload.localVideoPath}');
+        }
 
-      // Execute upload with timeout
-      final result = await _executeUploadWithTimeout(
-        currentUpload,
-        videoFile,
-        onProgress,
-      );
-
-      if (_userStoppedUploadIds.contains(upload.id)) {
-        Log.info(
-          'Upload ${upload.id} stopped by user; skipping success handling',
-          name: 'UploadManager',
-          category: LogCategory.video,
+        final result = await _executeUploadWithTimeout(
+          currentUpload,
+          videoFile,
+          onProgress,
         );
-        return;
-      }
 
-      // Success - record metrics and complete
-      await _handleUploadSuccess(currentUpload, result);
-    }, isRetriable: _retryPolicy.isRetriableError);
+        if (_userStoppedUploadIds.contains(upload.id)) return;
+        await _handleUploadSuccess(currentUpload, result);
+      },
+      isRetriable: _retryPolicy.isRetriableError,
+      isStopped: () => _userStoppedUploadIds.contains(upload.id),
+    );
   }
 
   /// Execute upload with timeout and progress tracking
@@ -839,6 +829,15 @@ class UploadRepository {
         );
       }
 
+      // A stop while reading the server settings found no transfer to cancel.
+      if (_userStoppedUploadIds.contains(upload.id)) {
+        await thumbnailFuture;
+        return const BlossomUploadResult(
+          success: false,
+          failureReason: BlossomUploadFailureReason.cancelled,
+        );
+      }
+
       // The video transfer owns the bar on its own. The thumbnail runs beside
       // it and deliberately reports nothing: two legs writing progress
       // concurrently would make the bar jump backwards. The reserved top slice
@@ -850,19 +849,10 @@ class UploadRepository {
         onProgress?.call(progress);
       }
 
-      // Combined upload path: fresh small videos (<= direct threshold) try the
-      // OS-owned whole-file PUT first; larger videos, retries (automatic or
-      // manual), and uploads with an existing resumable session go straight to
-      // the chunked resumable protocol so slow connections don't burn two
-      // minutes against Fastly's direct-upload timeout.
+      // The service picks between the OS-owned whole-file PUT and chunks. Only
+      // the chunks are bounded by networkTimeout (resumableTimeout): cutting
+      // the OS transfer would defeat the suspension survival that is its point.
       //
-      // The OS transfer applies its own generous safety timeout internally and
-      // must NOT be cut by the in-process network timeout — doing so would
-      // defeat the suspension survival that is the whole point of the OS path.
-      // Only the in-process chunked-resumable leg is bounded by networkTimeout
-      // (passed as resumableTimeout), so a stalled socket does not hang
-      // forever. `useBackgroundUpload` is the kill-switch for the OS-first
-      // attempt: flip it to false to go straight to chunked resumable.
       // Bytes are read before the transfer so the timing line can report
       // throughput even if the file is gone by the time the phase ends.
       final videoBytes = videoFile.existsSync() ? videoFile.lengthSync() : null;
@@ -881,7 +871,11 @@ class UploadRepository {
           description: upload.description,
           hashtags: upload.hashtags,
           proofManifestJson: upload.proofManifestJson,
-          useBackgroundFirst: useBackgroundUpload && !isRetry,
+          useBackgroundFirst: useBackgroundUpload,
+          // Any size retries in chunks, so slow connections don't burn two
+          // minutes against Fastly's direct-upload timeout again. Servers
+          // without resumable sessions keep the OS transfer.
+          directUploadThresholdBytes: isRetry ? 0 : null,
           resumableTimeout: _retryConfig.networkTimeout,
           resumableSession: upload.resumableSession,
           onResumableSessionUpdated: (session) {
@@ -1027,15 +1021,6 @@ class UploadRepository {
 
     if (result.success == true) {
       if (_isPurgedOwnerUpload(upload)) return;
-      if (_userStoppedUploadIds.contains(upload.id)) {
-        Log.info(
-          'Upload ${upload.id} stopped by user; ignoring late success result',
-          name: 'UploadManager',
-          category: LogCategory.video,
-        );
-        return;
-      }
-
       // Get the LATEST upload record from Hive (may have been updated with thumbnail URL)
       final latestUpload = getUpload(upload.id) ?? upload;
       if (_isPurgedOwnerUpload(latestUpload)) return;
@@ -1166,6 +1151,10 @@ class UploadRepository {
 
   /// Retry a failed upload. Delegates to [UploadRetryPolicy.retryUpload].
   Future<void> retryUpload(String uploadId) async {
+    // A stopped run uploads nothing more, so wait for it instead of joining it.
+    if (_userStoppedUploadIds.contains(uploadId)) {
+      await _inFlightUploads[uploadId];
+    }
     await _retryPolicy.retryUpload(uploadId, performUpload: _performUpload);
   }
 
@@ -1237,8 +1226,6 @@ class UploadRepository {
           }
           continue;
         }
-        // A user just paused/cancelled; leave the authoritative status alone.
-        if (_userStoppedUploadIds.contains(upload.id)) continue;
         if (_isPurgedOwnerUpload(upload)) continue;
 
         if (!File(upload.localVideoPath).existsSync()) {
@@ -1300,34 +1287,27 @@ class UploadRepository {
       category: LogCategory.video,
     );
 
-    // Only mark an in-flight transfer: tearing it down emits a terminal event
-    // that would otherwise reach [_handleUploadFailure] and report a spurious
-    // failure for this user-initiated cancel. A marker for an already-terminal
-    // upload would never be cleared (no [_performUpload] run owns it).
-    final isInFlight =
-        upload.status == UploadStatus.uploading ||
-        upload.status == UploadStatus.retrying;
-    if (isInFlight) {
+    // Only mark a running upload, whatever its saved status: tearing it down
+    // emits a terminal event that would otherwise reach [_handleUploadFailure]
+    // and report a spurious failure for this user-initiated cancel. Without a
+    // run to clear it, the marker would block every later retry.
+    if (_inFlightUploads.containsKey(uploadId)) {
       _userStoppedUploadIds.add(uploadId);
     }
 
-    // Stop the OS-owned background transfer if this upload used one; the
-    // in-process path is torn down by its request timeout. Without this the OS
-    // keeps uploading a video the user already cancelled.
-    if (useBackgroundUpload) {
-      await _blossomService.cancelBackgroundUpload(uploadId);
-    }
-
-    // Update status to failed so it can be retried later
-    final cancelledUpload = upload.copyWith(
-      status: UploadStatus.failed,
-      errorMessage: 'Upload cancelled by user',
-    );
-
-    await _store.update(cancelledUpload);
-
-    // Cancel progress subscription
+    // Save the stop without waiting for the OS, which can be slow or throw.
+    final stopping = Future.wait<void>([
+      _store.update(
+        upload.copyWith(
+          status: UploadStatus.failed,
+          errorMessage: 'Upload cancelled by user',
+        ),
+      ),
+      Future<void>.sync(() => _blossomService.cancelBackgroundUpload(uploadId)),
+    ]);
+    _retryPolicy.wakeBackoff(uploadId);
     _reporter.cancelAndRemoveSubscription(uploadId);
+    await stopping;
 
     Log.warning(
       'Upload cancelled and available for retry: $uploadId',

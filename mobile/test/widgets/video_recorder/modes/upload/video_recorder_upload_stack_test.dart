@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -54,6 +55,21 @@ void main() {
       expect(launcher.launched, isNotEmpty);
       expect(launcher.launched.last.url, equals(proofmodeLearnMoreUrl));
       expect(launcher.launched.last.useExternalApplication, isTrue);
+    });
+
+    testWidgets('learn-more tap says so when no app can open the link', (
+      tester,
+    ) async {
+      UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+        launchError: PlatformException(code: 'ACTIVITY_NOT_FOUND'),
+      );
+      await tester.pumpWidget(pumpStack());
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      await tester.tap(find.text(l10n.videoRecorderUploadLearnMore));
+      await tester.pump();
+
+      expect(find.text(l10n.relaySettingsFailedToOpenLink), findsOneWidget);
     });
 
     testWidgets('wraps the learn-more link on a small phone at large font '

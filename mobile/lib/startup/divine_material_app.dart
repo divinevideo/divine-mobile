@@ -23,6 +23,7 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/ui/back_on_escape.dart';
 import 'package:openvine/ui/desktop/desktop_frame.dart';
 import 'package:openvine/ui/macos_menu_bar.dart';
+import 'package:openvine/ui/page_push_tap_guard.dart';
 import 'package:openvine/ui/platform_reduce_motion.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/email_confirmation/email_confirmation_notice.dart';
@@ -88,6 +89,9 @@ class DivineMaterialApp extends ConsumerWidget {
         // The macOS menu bar sits above the corruption gate: taking it out of
         // the tree empties the native menu bar, Quit included.
         //
+        // PagePushTapGuard sits above the navigator and every control drawn
+        // beside it, so a quick double tap opens a page once (#12824).
+        //
         // BackOnEscape sits just above the navigator, so Escape closes the
         // screen on top wherever the focus is.
         //
@@ -111,14 +115,19 @@ class DivineMaterialApp extends ConsumerWidget {
                     child: AppReviewCoordinator(
                       child: AdaptiveLayoutScope(
                         child: EyedropperSources(
-                          child: ShareDeliveryHost(
-                            child: EmailConfirmationNotice(
-                              child: BackOnEscape(
-                                // Innermost, so the desktop rail sits beside
-                                // the navigator alone and Escape still goes
-                                // back while the rail has focus.
-                                child: DesktopFrame(
-                                  child: child ?? const SizedBox.shrink(),
+                          child: PagePushTapGuard(
+                            routeInformationProvider: ref
+                                .read(goRouterProvider)
+                                .routeInformationProvider,
+                            child: ShareDeliveryHost(
+                              child: EmailConfirmationNotice(
+                                child: BackOnEscape(
+                                  // Innermost, so the desktop rail sits beside
+                                  // the navigator alone and Escape still goes
+                                  // back while the rail has focus.
+                                  child: DesktopFrame(
+                                    child: child ?? const SizedBox.shrink(),
+                                  ),
                                 ),
                               ),
                             ),

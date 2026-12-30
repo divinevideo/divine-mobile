@@ -25,6 +25,7 @@ import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card
 import 'package:openvine/screens/inbox/conversation/widgets/message_bubble.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
+import 'package:openvine/screens/search_results/view/search_results_page.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -36,6 +37,7 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../../../../helpers/contrast.dart';
 import '../../../../helpers/decoded_images.dart';
+import '../../../../helpers/go_router.dart';
 import '../../../../helpers/stub_video_visibility.dart';
 import '../../../../helpers/test_provider_overrides.dart';
 import '../../../../helpers/test_pubkeys.dart';
@@ -146,8 +148,25 @@ Widget _routerTestApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
+      builder: guardPagePushes(router),
     ),
   );
+}
+
+/// Where to tap the link that follows [prefix] in a message.
+Offset _linkPosition(WidgetTester tester, {required String prefix}) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.textContaining(prefix, findRichText: true),
+  );
+  final glyph = paragraph
+      .getBoxesForSelection(
+        TextSelection(
+          baseOffset: prefix.length + 1,
+          extentOffset: prefix.length + 2,
+        ),
+      )
+      .first;
+  return paragraph.localToGlobal(glyph.toRect().center);
 }
 
 TapGestureRecognizer _linkRecognizer(WidgetTester tester, String linkText) {
@@ -1644,9 +1663,9 @@ void main() {
           await tester.pumpWidget(_routerTestApp(router));
           await tester.pump();
 
-          final recognizer = _linkRecognizer(tester, '#funny');
-          recognizer.onTap!();
-          recognizer.onTap!();
+          final link = _linkPosition(tester, prefix: 'Look ');
+          await tester.tapAt(link);
+          await tester.tapAt(link);
           await tester.pumpAndSettle();
 
           expect(find.text('feed:funny', skipOffstage: false), findsOneWidget);
@@ -1656,6 +1675,59 @@ void main() {
           TargetPlatform.iOS,
         }),
       );
+
+      for (final MapEntry(key: kind, value: link) in {
+        'profile': syntheticOtherTestNpub,
+        'video': _testEventId,
+        'search': '@hm21',
+        'Divine profile URL':
+            'https://divine.video/profile/$syntheticOtherTestNpub',
+      }.entries) {
+        testWidgets(
+          'opens one page when a $kind link is tapped twice before the next '
+          'frame',
+          (tester) async {
+            final router = GoRouter(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (context, state) => Scaffold(
+                    body: MessageBubble(
+                      message: 'Look $link',
+                      timestamp: '2:30 PM',
+                      isSent: true,
+                    ),
+                  ),
+                ),
+                for (final path in [
+                  OtherProfileScreen.pathWithNpub,
+                  VideoDetailScreen.path,
+                  SearchResultsPage.path,
+                ])
+                  GoRoute(
+                    path: path,
+                    builder: (context, state) =>
+                        const Scaffold(body: Text('opened')),
+                  ),
+              ],
+            );
+            addTearDown(router.dispose);
+            await tester.pumpWidget(_routerTestApp(router));
+            await tester.pump();
+
+            final position = _linkPosition(tester, prefix: 'Look ');
+            await tester.tapAt(position);
+            await tester.tapAt(position);
+            await tester.pumpAndSettle();
+
+            expect(find.text('opened', skipOffstage: false), findsOneWidget);
+          },
+          variant: const TargetPlatformVariant({
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+          }),
+        );
+      }
 
       testWidgets('URL span has $TapGestureRecognizer', (tester) async {
         await tester.pumpWidget(

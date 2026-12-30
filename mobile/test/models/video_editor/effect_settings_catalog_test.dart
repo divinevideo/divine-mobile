@@ -818,6 +818,26 @@ void main() {
         EffectSettingKeys.size: (1.0, 0.5, 2.0),
         EffectSettingKeys.speed: (1.0, 0.0, 3.0),
       },
+      EditorEffectType.endlessZoom: {
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+        EffectSettingKeys.angle: (0.0, -45.0, 45.0),
+      },
+      EditorEffectType.zoetrope: {
+        // Any faster, the pictures flash as they pass.
+        EffectSettingKeys.speed: (1.0, 0.0, 1.5),
+      },
+      EditorEffectType.doodleNotebook: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.heartBokeh: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.sensitivity: (0.5, 0.0, 1.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.confettiCannon: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.reach: (1.0, 0.5, 1.3),
+      },
       EditorEffectType.lenticular: {
         EffectSettingKeys.delay: (1.0, 0.34, 3.0),
         EffectSettingKeys.size: (1.0, 0.5, 2.0),
@@ -885,6 +905,50 @@ void main() {
       expect(
         valuesOf(EditorEffectType.sparkler, EffectSettingKeys.figure),
         [0, 1, 2],
+      );
+    });
+  });
+
+  group('endless zoom, zoetrope and doodle notebook settings', () {
+    EffectChoiceSetting directionOf(EditorEffectType type) =>
+        effectSettingOf(type, EffectSettingKeys.direction)!
+            as EffectChoiceSetting;
+
+    test('fly into the print, and show pictures that run to the right, unless '
+        'the creator turns them round', () {
+      expect(
+        [
+          for (final choice in directionOf(
+            EditorEffectType.endlessZoom,
+          ).choices)
+            (choice.value, choice.label),
+        ],
+        [(1, EffectSettingLabel.zoomIn), (-1, EffectSettingLabel.zoomOut)],
+      );
+      expect(
+        [
+          for (final choice in directionOf(EditorEffectType.zoetrope).choices)
+            (choice.value, choice.label),
+        ],
+        [(1, EffectSettingLabel.right), (-1, EffectSettingLabel.left)],
+      );
+      expect(directionOf(EditorEffectType.endlessZoom).defaultValue, 1);
+      expect(directionOf(EditorEffectType.zoetrope).defaultValue, 1);
+    });
+
+    // The native renderers fall back to the same colours.
+    test('start with a red drum and blue ink', () {
+      expect(
+        effectSettingStartsOf(
+          EditorEffectType.zoetrope,
+        )[EffectSettingKeys.color],
+        0xFF700B13,
+      );
+      expect(
+        effectSettingStartsOf(
+          EditorEffectType.doodleNotebook,
+        )[EffectSettingKeys.color],
+        0xFF172B9E,
       );
     });
   });

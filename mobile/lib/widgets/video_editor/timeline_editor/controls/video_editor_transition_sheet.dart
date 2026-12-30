@@ -1434,6 +1434,7 @@ String _optionLabel(AppLocalizations l10n, _TransitionOption option) =>
         DivineClipTransition.ink => l10n.videoEditorTransitionInk,
         DivineClipTransition.glass => l10n.videoEditorTransitionGlass,
         DivineClipTransition.wave => l10n.videoEditorTransitionWave,
+        DivineClipTransition.smoke => l10n.videoEditorTransitionSmoke,
       },
       ClipTransitionType.dissolve => l10n.videoEditorTransitionDissolve,
       ClipTransitionType.fadeToBlack => l10n.videoEditorTransitionFadeToBlack,

@@ -6,6 +6,9 @@ import 'package:dio/dio.dart';
 
 /// Gives an in-process upload a shorter inactivity budget within its absolute
 /// deadline. The native background transfer must never run under this timer.
+///
+/// [cancelToken] is the token handed to [transfer], so a caller that keeps it
+/// can stop the transfer too.
 Future<T> watchUpload<T>({
   required Duration deadline,
   required T Function() stalled,
@@ -15,9 +18,10 @@ Future<T> watchUpload<T>({
     void Function() restart,
   )
   transfer,
+  CancelToken? cancelToken,
 }) async {
   const inactivity = Duration(seconds: 90);
-  final token = CancelToken();
+  final token = cancelToken ?? CancelToken();
   final timeout = Completer<T>();
   Timer? idle;
   var finished = false;

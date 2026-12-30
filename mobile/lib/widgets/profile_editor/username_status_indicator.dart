@@ -6,8 +6,8 @@ import 'package:openvine/blocs/profile_editor/profile_editor_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/launch_external_url.dart';
 import 'package:unified_logger/unified_logger.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Displays username availability status (checking, available, taken, reserved, error)
 class UsernameStatusIndicator extends StatelessWidget {
@@ -348,7 +348,7 @@ class _UsernameReservedDialogState extends State<UsernameReservedDialog> {
       );
     } else {
       final encodedReason = Uri.encodeComponent(reason);
-      final launched = await launchUrl(
+      final launched = await launchExternalUrl(
         Uri.parse(
           'mailto:names@divine.video?subject=Reserved username request: '
           '${widget.username}&body=Username requested: ${widget.username}'

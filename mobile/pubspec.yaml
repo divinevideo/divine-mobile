@@ -637,17 +637,20 @@ flutter:
     - shaders/clone_trail.frag
     - shaders/color_splash.frag
     - shaders/comic.frag
+    - shaders/confetti_cannon.frag
     - shaders/cross_stitch.frag
     - shaders/datamosh.frag
     - shaders/day_night.frag
     - shaders/deep_fried.frag
     - shaders/digital_rain.frag
     - shaders/disco.frag
+    - shaders/doodle_notebook.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
     - shaders/emboss.frag
     - shaders/emoji_mosaic.frag
     - shaders/emoji_rain.frag
+    - shaders/endless_zoom.frag
     - shaders/film_burn.frag
     - shaders/firelight.frag
     - shaders/fisheye.frag
@@ -661,6 +664,7 @@ flutter:
     - shaders/ghosts.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
+    - shaders/heart_bokeh.frag
     - shaders/heartbeat.frag
     - shaders/heat_haze.frag
     - shaders/hologram.frag
@@ -724,6 +728,7 @@ flutter:
     - shaders/tiny_planet.frag
     - shaders/transition_glass.frag
     - shaders/transition_ink.frag
+    - shaders/transition_smoke.frag
     - shaders/transition_wave.frag
     - shaders/tunnel.frag
     - shaders/underwater.frag
@@ -732,6 +737,7 @@ flutter:
     - shaders/webcam.frag
     - shaders/window_light.frag
     - shaders/x_ray.frag
+    - shaders/zoetrope.frag
     - shaders/zoom_blur.frag
 
   # An image asset can refer to one or more resolution-specific "variants", see

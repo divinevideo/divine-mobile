@@ -4,6 +4,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/router_guards.dart';
@@ -94,7 +95,11 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
   /// [WelcomeScreen.loginOptionsPathWithRecovery], which drops it.
   final String? email;
 
-  /// A message to show above the form, from create-account recovery.
+  /// A code for the error to show on the form, from create-account or
+  /// email-verification recovery.
+  ///
+  /// [build] knows [WelcomeScreen.emailAlreadyRegisteredError] and drops any
+  /// other value.
   final String? error;
 
   /// Opens anonymous account recovery without carrying an email in the URL.
@@ -107,7 +112,9 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
   @override
   Widget build(BuildContext context, GoRouterState state) => LoginOptionsScreen(
     initialEmail: email,
-    initialError: error,
+    initialError: error == WelcomeScreen.emailAlreadyRegisteredError
+        ? AuthFormError.emailAlreadyRegistered
+        : null,
     // Keep the email form available when a recovery link prefills it or
     // depends on the anonymous account recovery route.
     nostrOnly:

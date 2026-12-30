@@ -4436,6 +4436,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authPasswordTooShort => 'パスワードは8文字以上にしてね';
 
   @override
+  String get authPasswordTooWeak =>
+      'このパスワードは簡単に推測されてしまいます。8文字以上にして、よくあるパスワードは避けてください。';
+
+  @override
   String get authPasswordResetSuccess => 'パスワードをリセットしたよ。ログインしてね。';
 
   @override
@@ -10977,6 +10981,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => '雲の大きさ';
 
   @override
+  String get videoEditorEffectShapePetalSize => '花びらの大きさ';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -11103,6 +11110,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectGhosts => 'おばけ';
 
   @override
+  String get videoEditorEffectEndlessZoom => '無限ズーム';
+
+  @override
+  String get videoEditorEffectZoetrope => 'ゾートロープ';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => '落書きノート';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'ハートの玉ボケ';
+
+  @override
+  String get videoEditorEffectConfettiCannon => '紙吹雪キャノン';
+
+  @override
   String get videoEditorEffectScratchOff => 'スクラッチで削る';
 
   @override
@@ -11119,6 +11141,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => '雲に包まれる';
+
+  @override
+  String get videoEditorEffectPetalsAway => '舞い散る花びら';
+
+  @override
+  String get videoEditorEffectRosePetals => 'バラの花びら';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -13393,6 +13421,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => '水の波紋';
+
+  @override
+  String get videoEditorTransitionSmoke => '煙';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'トランジションを編集';

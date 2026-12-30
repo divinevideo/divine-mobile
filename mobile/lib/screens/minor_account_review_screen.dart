@@ -16,12 +16,12 @@ import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/minor_account_review_under13_support_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/launch_external_url.dart';
 import 'package:openvine/widgets/delete_account_action.dart';
 import 'package:openvine/widgets/export_logs_tile.dart';
 import 'package:openvine/widgets/support_contact_action.dart';
 import 'package:openvine/widgets/support_tile.dart';
 import 'package:unified_logger/unified_logger.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 enum MinorAccountReviewEntryPoint { welcome, moderation }
 
@@ -525,8 +525,7 @@ Future<void> _openExternalPage(
   String url,
   String pageName,
 ) async {
-  final uri = Uri.parse(url);
-  final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  final launched = await launchExternalUrl(Uri.parse(url));
   if (launched || !context.mounted) {
     return;
   }

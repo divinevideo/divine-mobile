@@ -4709,6 +4709,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get authPasswordTooShort => 'پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے';
 
   @override
+  String get authPasswordTooWeak =>
+      'اس پاس ورڈ کا اندازہ لگانا بہت آسان ہے۔ کم از کم 8 حروف استعمال کریں اور عام پاس ورڈز سے بچیں۔';
+
+  @override
   String get authPasswordResetSuccess =>
       'پاس ورڈ ری سیٹ کامیاب۔ براہ کرم لاگ ان کریں۔';
 
@@ -11502,6 +11506,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'بادلوں کا سائز';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'پنکھڑیوں کا سائز';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -11628,6 +11635,21 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectGhosts => 'بھوت';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'لامتناہی زوم';
+
+  @override
+  String get videoEditorEffectZoetrope => 'زوئٹروپ';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'خاکوں کی کاپی';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'دلوں کا بوکے';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'کنفیٹی توپ';
+
+  @override
   String get videoEditorEffectScratchOff => 'کھرچ کر کھولیں';
 
   @override
@@ -11644,6 +11666,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'بادل چھانا';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'اڑتی پنکھڑیاں';
+
+  @override
+  String get videoEditorEffectRosePetals => 'گلاب کی پنکھڑیاں';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -14015,6 +14043,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'پانی کی لہر';
+
+  @override
+  String get videoEditorTransitionSmoke => 'دھواں';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

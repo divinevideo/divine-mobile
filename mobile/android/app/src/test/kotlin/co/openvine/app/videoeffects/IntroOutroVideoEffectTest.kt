@@ -12,6 +12,7 @@ class IntroOutroVideoEffectTest {
         val looks = listOf(
             "Fade", "Circle", "Cinema", "Curtain", "Focus", "Tv", "Countdown", "Glitch", "Pixelate", "Shutter",
             "Blinds", "Eyes", "Ink", "Zipper", "Burn", "Fog", "Wiper", "ScratchCard", "Balloons", "Clouds",
+            "Petals",
         )
         assertEquals(looks.size, Style.values().size)
         for ((index, style) in Style.values().withIndex()) {

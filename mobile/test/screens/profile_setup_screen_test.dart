@@ -23,10 +23,14 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/profile_setup/profile_setup.dart';
 import 'package:openvine/widgets/profile/nostr_info_sheet_content.dart';
 import 'package:openvine/widgets/profile_editor/username_status_indicator.dart';
+import 'package:profile_repository/profile_repository.dart'
+    show PendingProfileSave;
 import 'package:riverpod/misc.dart' show Override;
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../helpers/finders.dart';
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/url_launcher_test_double.dart';
 
 class _MockProfileEditorBloc
     extends MockBloc<ProfileEditorEvent, ProfileEditorState>
@@ -449,6 +453,25 @@ void main() {
       await tester.pumpWidget(buildDialog('reservedname'));
 
       expect(find.widgetWithText(FilledButton, 'Send request'), findsOneWidget);
+    });
+
+    testWidgets('names the address when no app can open the email', (
+      tester,
+    ) async {
+      final originalPlatform = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = originalPlatform);
+      UrlLauncherPlatform.instance = UrlLauncherTestDouble(
+        launchError: PlatformException(code: 'ACTIVITY_NOT_FOUND'),
+      );
+      await tester.pumpWidget(buildDialog('reservedname'));
+
+      await tester.enterText(find.byType(TextField), 'It is my stage name');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Send request'));
+      await tester.pumpAndSettle();
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.profileSetupCouldntOpenEmail), findsOneWidget);
     });
 
     testWidgets('has Check again button', (tester) async {
@@ -1369,6 +1392,38 @@ void main() {
           expect(clears(), hasLength(1));
         });
 
+        testWidgets('clears the handle when the copy that dropped it turns out '
+            'to be the newest', (tester) async {
+          // Both answers carry the same event; only the second is settled.
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: false,
+            ),
+          );
+          await tester.pump();
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsNothing);
+          expect(clears(), hasLength(1));
+        });
+
         testWidgets('keeps the handle when the newer copy has no real date', (
           tester,
         ) async {
@@ -1900,6 +1955,269 @@ void main() {
 
           expect(editorBloc.state.displayName, 'My Own Name');
           expect(editorBloc.state.hasUnsavedChanges, isTrue);
+        });
+
+        testWidgets('the first profile keeps a name that was typed before it '
+            'arrived', (tester) async {
+          await pumpRealBloc(tester);
+          await tester.enterText(find.byType(TextField).first, 'My Own Name');
+          await tester.pumpAndSettle();
+
+          profileStates.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('My Own Name'), findsOneWidget);
+          expect(editorBloc.state.displayName, 'My Own Name');
+          expect(editorBloc.state.hasUnsavedChanges, isTrue);
+        });
+
+        group('for an account that signed in without a profile', () {
+          setUp(() {
+            registerFallbackValue(
+              const PendingProfileSave(pubkey: testPubkeyHex, displayName: ''),
+            );
+            // Fails, because a save that succeeds leaves the screen.
+            when(
+              () => mockProfileRepository.enqueuePendingSave(
+                any(),
+                claimConfirmed: any(named: 'claimConfirmed'),
+              ),
+            ).thenThrow(Exception('the save queue is not available'));
+            editorBloc = ProfileEditorBloc(
+              profileRepository: mockProfileRepository,
+              blossomUploadService: _MockBlossomUploadService(),
+              hasExistingProfile: false,
+              currentUserPubkey: testPubkeyHex,
+            );
+            addTearDown(editorBloc.close);
+          });
+
+          /// The bloc is made outside the fake clock, so it handles its events
+          /// in real turns of the event loop.
+          Future<void> settle(WidgetTester tester) async {
+            await tester.runAsync(pumpEventQueue);
+            await tester.pumpAndSettle();
+          }
+
+          testWidgets('publishes a confirmed save when the profile on screen '
+              'turns out to be the newest while the dialog is open', (
+            tester,
+          ) async {
+            final profile = models.UserProfile(
+              pubkey: testPubkeyHex,
+              displayName: 'Al',
+              rawData: const {},
+              createdAt: DateTime(2024),
+              eventId: freshEventId,
+            );
+            await pumpRealBloc(tester);
+            profileStates.add(
+              MyProfileLoaded(profile: profile, isFresh: false),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupSaveButton));
+            await settle(tester);
+            expect(
+              find.text(l10n.profileSetupCreateNewProfile),
+              findsOneWidget,
+            );
+
+            profileStates.add(MyProfileLoaded(profile: profile, isFresh: true));
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupPublishButton));
+            await settle(tester);
+
+            final saved = verify(
+              () => mockProfileRepository.enqueuePendingSave(
+                captureAny(),
+                claimConfirmed: any(named: 'claimConfirmed'),
+              ),
+            ).captured;
+            expect((saved.single as PendingProfileSave).displayName, 'Al');
+          });
+
+          models.UserProfile nameOnlyProfile() => models.UserProfile(
+            pubkey: testPubkeyHex,
+            displayName: 'Al',
+            rawData: const {},
+            createdAt: DateTime(2024),
+            eventId: 'rest-$testPubkeyHex',
+          );
+
+          Future<void> openConfirmation(WidgetTester tester) async {
+            await pumpRealBloc(tester);
+            profileStates.add(
+              MyProfileLoaded(profile: nameOnlyProfile(), isFresh: false),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupSaveButton));
+            await settle(tester);
+            expect(
+              find.text(l10n.profileSetupCreateNewProfile),
+              findsOneWidget,
+            );
+          }
+
+          testWidgets('publishes the form as a newer profile left it while the '
+              'dialog was open', (tester) async {
+            await openConfirmation(tester);
+
+            profileStates.add(
+              MyProfileLoaded(
+                profile: models.UserProfile(
+                  pubkey: testPubkeyHex,
+                  displayName: 'Al',
+                  about: 'Written on another device',
+                  rawData: const {},
+                  createdAt: DateTime(2025),
+                  eventId: freshEventId,
+                ),
+                isFresh: true,
+              ),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupPublishButton));
+            await settle(tester);
+
+            final saved = verify(
+              () => mockProfileRepository.enqueuePendingSave(
+                captureAny(),
+                claimConfirmed: any(named: 'claimConfirmed'),
+              ),
+            ).captured;
+            expect(
+              saved.single,
+              isA<PendingProfileSave>()
+                  .having((save) => save.displayName, 'displayName', 'Al')
+                  .having(
+                    (save) => save.about,
+                    'about',
+                    'Written on another device',
+                  ),
+            );
+          });
+
+          testWidgets('publishes the typed name when the first profile arrives '
+              'while the dialog is open', (tester) async {
+            await pumpRealBloc(tester);
+            await tester.enterText(find.byType(TextField).first, 'Al');
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupSaveButton));
+            await settle(tester);
+            expect(
+              find.text(l10n.profileSetupCreateNewProfile),
+              findsOneWidget,
+            );
+
+            profileStates.add(
+              MyProfileLoaded(
+                profile: models.UserProfile(
+                  pubkey: testPubkeyHex,
+                  displayName: 'Name from the relay',
+                  about: 'Written on another device',
+                  rawData: const {},
+                  createdAt: DateTime(2025),
+                  eventId: freshEventId,
+                ),
+                isFresh: true,
+              ),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupPublishButton));
+            await settle(tester);
+
+            final saved = verify(
+              () => mockProfileRepository.enqueuePendingSave(
+                captureAny(),
+                claimConfirmed: any(named: 'claimConfirmed'),
+              ),
+            ).captured;
+            expect(
+              saved.single,
+              isA<PendingProfileSave>()
+                  .having((save) => save.displayName, 'displayName', 'Al')
+                  .having(
+                    (save) => save.about,
+                    'about',
+                    'Written on another device',
+                  ),
+            );
+          });
+
+          for (final (action, close) in [
+            (
+              'Cancel',
+              (WidgetTester tester) => tester.tap(
+                find.descendant(
+                  of: find.byType(AlertDialog),
+                  matching: find.text(l10n.profileCancelButton),
+                ),
+              ),
+            ),
+            (
+              'a tap outside the dialog',
+              (WidgetTester tester) => tester.tapAt(const Offset(10, 10)),
+            ),
+          ]) {
+            testWidgets('asks again on the next Save after $action', (
+              tester,
+            ) async {
+              await openConfirmation(tester);
+
+              await close(tester);
+              await settle(tester);
+              expect(
+                find.text(l10n.profileSetupCreateNewProfile),
+                findsNothing,
+              );
+              await tester.tap(find.text(l10n.profileSetupSaveButton));
+              await settle(tester);
+
+              expect(
+                find.text(l10n.profileSetupCreateNewProfile),
+                findsOneWidget,
+              );
+            });
+          }
+
+          testWidgets('asks again on the next Save when Publish finds the name '
+              'removed by a newer profile', (tester) async {
+            await openConfirmation(tester);
+
+            profileStates.add(
+              MyProfileLoaded(
+                profile: models.UserProfile(
+                  pubkey: testPubkeyHex,
+                  rawData: const {},
+                  createdAt: DateTime(2025),
+                  eventId: freshEventId,
+                ),
+                isFresh: true,
+              ),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupPublishButton));
+            await settle(tester);
+            expect(
+              find.text(l10n.profileSetupDisplayNameRequired),
+              findsOneWidget,
+            );
+
+            await tester.enterText(find.byType(TextField).first, 'Bo');
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupSaveButton));
+            await settle(tester);
+
+            expect(
+              find.text(l10n.profileSetupCreateNewProfile),
+              findsOneWidget,
+            );
+          });
         });
       });
     });

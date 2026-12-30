@@ -4758,6 +4758,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get authPasswordTooShort => 'Паролата трябва да е поне 8 знака';
 
   @override
+  String get authPasswordTooWeak =>
+      'Тази парола се отгатва твърде лесно. Използвай поне 8 знака и избягвай често срещани пароли.';
+
+  @override
   String get authPasswordResetSuccess => 'Паролата е сменена. Влез отново.';
 
   @override
@@ -11590,6 +11594,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Размер на облаците';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Размер на листенцата';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -11716,6 +11723,21 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Призраци';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Безкраен зум';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Зоотроп';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Тетрадка с драсканици';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Боке със сърца';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Оръдие за конфети';
+
+  @override
   String get videoEditorEffectScratchOff => 'Изтриване';
 
   @override
@@ -11732,6 +11754,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Облаците се затварят';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Листенцата отлитат';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Листенца от рози';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -14117,6 +14145,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Водна вълна';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Дим';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

@@ -16,6 +16,8 @@ import 'package:nostr_sdk/nostr_sdk.dart' show AndroidPlugin;
 import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/l10n/auth_form_error_l10n.dart';
+import 'package:openvine/l10n/auth_validation_error_l10n.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_result.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
@@ -26,7 +28,6 @@ import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/utils/validators.dart';
 import 'package:openvine/widgets/auth/auth_error_box.dart';
 import 'package:openvine/widgets/auth/forgot_password_dialog.dart';
 import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
@@ -55,12 +56,12 @@ class LoginOptionsScreen extends ConsumerWidget {
   /// Optional email to prefill from create-account recovery.
   final String? initialEmail;
 
-  /// Optional error to display when arriving from create-account recovery.
-  final String? initialError;
+  /// Optional error to display when arriving from create-account or
+  /// email-verification recovery.
+  final AuthFormError? initialError;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
     final oauthClient = ref.watch(oauthClientProvider);
     final authService = ref.watch(authServiceProvider);
     final pendingVerificationService = ref.watch(
@@ -76,7 +77,6 @@ class LoginOptionsScreen extends ConsumerWidget {
             oauthClient: oauthClient,
             authService: authService,
             pendingVerificationService: pendingVerificationService,
-            validationMessages: AuthValidationMessages.fromL10n(l10n),
             emailConfirmationRepository: emailConfirmationRepository,
             // Fixed until an account switch, which remounts this screen.
             analyticsTracker: ref.read(authAnalyticsTrackerProvider),
@@ -491,7 +491,9 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
                             keyboardType: TextInputType.emailAddress,
                             autofillHints: const [AutofillHints.email],
                             textInputAction: .next,
-                            errorText: widget.state.emailError,
+                            errorText: context.l10n.emailValidationMessage(
+                              widget.state.emailError,
+                            ),
                             enabled: !isDisabled,
                             autocorrect: false,
                             onChanged: (value) => context
@@ -509,7 +511,9 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
                             obscureText: true,
                             autofillHints: const [AutofillHints.password],
                             textInputAction: .done,
-                            errorText: widget.state.passwordError,
+                            errorText: context.l10n.passwordValidationMessage(
+                              widget.state.passwordError,
+                            ),
                             enabled: !isDisabled,
                             onChanged: (value) => context
                                 .read<DivineAuthCubit>()
@@ -541,7 +545,11 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
                     const _SignInOptionsHint(),
                   ] else if (widget.state.generalError != null) ...[
                     const SizedBox(height: 16),
-                    AuthErrorBox(message: widget.state.generalError!),
+                    AuthErrorBox(
+                      message: context.l10n.authFormErrorMessage(
+                        widget.state.generalError!,
+                      ),
+                    ),
                   ],
 
                   const SizedBox(height: 24),

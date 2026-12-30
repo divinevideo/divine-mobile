@@ -334,6 +334,7 @@ class _IntensitySlider extends StatelessWidget {
             IntroOutroLook.scratchCard => l10n.videoEditorEffectShapeCoinSize,
             IntroOutroLook.balloons => l10n.videoEditorEffectShapeBalloonSize,
             IntroOutroLook.clouds => l10n.videoEditorEffectShapeCloudSize,
+            IntroOutroLook.petals => l10n.videoEditorEffectShapePetalSize,
             null => null,
           },
           onChanged: context.read<VideoEditorEffectsCubit>().setIntensity,
