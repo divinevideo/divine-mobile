@@ -4421,7 +4421,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authPasswordTooShort => '密码至少 8 个字符';
 
   @override
-  String get authPasswordTooWeak => '这个密码太容易被猜到了。请至少使用 8 个字符，并避开常见密码。';
+  String get authPasswordTooWeak => '这个密码太容易被猜到了。请至少使用 8 个字符，并避免使用常见密码。';
 
   @override
   String get authPasswordResetSuccess => '密码重置成功，请登录。';

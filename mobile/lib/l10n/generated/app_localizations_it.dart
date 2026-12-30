@@ -4777,7 +4777,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get authPasswordTooWeak =>
-      'Questa password è troppo facile da indovinare. Usa almeno 8 caratteri ed evita quelle più comuni.';
+      'Questa password è troppo facile da indovinare. Usa almeno 8 caratteri ed evita le password comuni.';
 
   @override
   String get authPasswordResetSuccess => 'Password reimpostata. Accedi.';

@@ -2019,7 +2019,7 @@
   "authNewPasswordLabel": "新密码",
   "authConfirmNewPasswordLabel": "确认新密码",
   "authPasswordTooShort": "密码至少 8 个字符",
-  "authPasswordTooWeak": "这个密码太容易被猜到了。请至少使用 8 个字符，并避开常见密码。",
+  "authPasswordTooWeak": "这个密码太容易被猜到了。请至少使用 8 个字符，并避免使用常见密码。",
   "authPasswordResetSuccess": "密码重置成功，请登录。",
   "authPasswordResetFailed": "密码重置失败",
   "authUnexpectedError": "发生意外错误，请重试。",
