@@ -258,6 +258,13 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView>
               _hasTrackedFeedLoad = true;
               final count = feedState.videos.length;
               _feedTracker.markFirstVideosReceived(_feedLoad, count);
+              if (count > 0) {
+                _feedTracker.markFirstVisibleContent(
+                  _feedLoad,
+                  count,
+                  servedFromCache: false,
+                );
+              }
               _feedTracker.markFeedDisplayed(_feedLoad, count);
             }
           }

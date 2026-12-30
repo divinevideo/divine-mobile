@@ -146,6 +146,13 @@ class _NewVideosTabState extends ConsumerState<NewVideosTab> {
         final feedLoad = _feedLoad;
         if (feedLoad != null) {
           _feedTracker.markFirstVideosReceived(feedLoad, videos.length);
+          if (videos.isNotEmpty) {
+            _feedTracker.markFirstVisibleContent(
+              feedLoad,
+              videos.length,
+              servedFromCache: false,
+            );
+          }
           _feedTracker.markFeedDisplayed(feedLoad, videos.length);
         }
         _feedLoad = null;

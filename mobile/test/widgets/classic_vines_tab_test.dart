@@ -17,6 +17,7 @@
 
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -427,6 +428,117 @@ void main() {
           ),
         );
       });
+
+      testWidgets(
+        'emits feed_first_content_visible when non-empty videos load and skips '
+        'it when empty',
+        (tester) async {
+          final events = <(String, Map<String, Object>)>[];
+          final tracker = FeedPerformanceTracker(
+            sink: _RecordingFeedSink(events),
+          );
+          final loadedCompleter = Completer<VideoFeedState>();
+
+          await tester.pumpWidget(
+            testMaterialApp(
+              additionalOverrides: [
+                classicVinesAvailableProvider.overrideWith((ref) async => true),
+                classicVinesFeedProvider.overrideWith(
+                  () => _CompleterClassicVinesFeed(loadedCompleter),
+                ),
+                feedRepositoryProvider.overrideWithValue(feedRepository),
+              ],
+              home: MockGoRouterProvider(
+                goRouter: router,
+                child: Scaffold(body: ClassicVinesTab(feedTracker: tracker)),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          loadedCompleter.complete(
+            VideoFeedState(
+              videos: [_classic(_firstClassicId), _classic(_secondClassicId)],
+              hasMoreContent: false,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final fcvEvents = events
+              .where((e) => e.$1 == 'feed_first_content_visible')
+              .toList();
+          expect(fcvEvents, hasLength(1));
+          expect(fcvEvents.single.$2['feed_type'], 'classics');
+          expect(fcvEvents.single.$2['video_count'], 2);
+
+          // Unmount before verifying empty feed does not emit FCV.
+          await tester.pumpWidget(const SizedBox.shrink());
+          events.clear();
+
+          final emptyCompleter = Completer<VideoFeedState>();
+          await tester.pumpWidget(
+            testMaterialApp(
+              additionalOverrides: [
+                classicVinesAvailableProvider.overrideWith((ref) async => true),
+                classicVinesFeedProvider.overrideWith(
+                  () => _CompleterClassicVinesFeed(emptyCompleter),
+                ),
+                feedRepositoryProvider.overrideWithValue(feedRepository),
+              ],
+              home: MockGoRouterProvider(
+                goRouter: router,
+                child: Scaffold(body: ClassicVinesTab(feedTracker: tracker)),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          emptyCompleter.complete(
+            const VideoFeedState(videos: [], hasMoreContent: false),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            events.where((e) => e.$1 == 'feed_first_content_visible'),
+            isEmpty,
+          );
+        },
+      );
     });
   });
+}
+
+class _CompleterClassicVinesFeed extends ClassicVinesFeed {
+  _CompleterClassicVinesFeed(this._completer);
+
+  final Completer<VideoFeedState> _completer;
+
+  @override
+  Future<VideoFeedState> build() => _completer.future;
+}
+
+class _RecordingFeedSink implements AnalyticsEventSink {
+  _RecordingFeedSink(this.events);
+
+  final List<(String, Map<String, Object>)> events;
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async {
+    events.add((name, Map<String, Object>.from(parameters)));
+  }
+
+  @override
+  Future<void> logScreenView({
+    required String screenName,
+    String? screenClass,
+    Map<String, Object>? parameters,
+  }) async {}
+
+  @override
+  Future<void> setUserId(String? userId) async {}
 }
