@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 const int _mebibyte = 1024 * 1024;
 const _divineServer = 'https://media.divine.video';
@@ -160,7 +161,7 @@ class _FakeTransport implements BlossomBackgroundTransport {
   /// Runs before the OS has the transfer, so a cancel finds nothing yet.
   Future<void> Function()? onEnqueue;
 
-  /// The event an earlier attempt left behind. Reading it removes it.
+  /// The last terminal event, kept until it is read, as the plugin does.
   BlossomBackgroundTransferEvent? bufferedEvent;
 
   bool throwOnCancel = false;
@@ -183,11 +184,14 @@ class _FakeTransport implements BlossomBackgroundTransport {
     await onEnqueue?.call();
     enqueuedTaskIds.add(taskId);
     // Not a microtask: a cancel right after the handoff has to come first.
-    Timer.run(
-      () => _events.add(
-        BlossomBackgroundTransferEvent(taskId: taskId, status: outcome),
-      ),
-    );
+    Timer.run(() {
+      final event = BlossomBackgroundTransferEvent(
+        taskId: taskId,
+        status: outcome,
+      );
+      bufferedEvent = event;
+      _events.add(event);
+    });
   }
 
   @override
@@ -310,6 +314,13 @@ void main() {
         ..requests.clear()
         .._chunks = 0;
     }
+
+    List<String> warnings() => [
+      for (final log in LogCaptureService().getRecentLogs(
+        minLevel: LogLevel.warning,
+      ))
+        log.message,
+    ];
 
     group('advertised limits', () {
       test('of zero send the smallest video in chunks', () async {
@@ -609,6 +620,45 @@ void main() {
         expect(result.success, isTrue);
         expect(result.url, equals('https://media.divine.video/finished'));
         expect(server.requests, isEmpty);
+      });
+
+      test('is logged when it failed, and the video is sent again', () async {
+        await LogCaptureService().clearAllLogs();
+        transport.bufferedEvent = const BlossomBackgroundTransferEvent(
+          taskId: 'task-1',
+          status: BlossomBackgroundTransferStatus.failed,
+          httpStatusCode: 413,
+          responseBody: 'too large',
+        );
+
+        final result = await upload(videoOf(1), useBackgroundFirst: false);
+
+        expect(result.success, isTrue);
+        expect(server.requests.last, equals('media.divine.video complete'));
+        expect(
+          warnings(),
+          contains(
+            allOf(
+              startsWith('Background upload failed: task task-1'),
+              contains('HTTP 413'),
+              endsWith('response: too large'),
+            ),
+          ),
+        );
+      });
+
+      test('is not confused with one that failed in this attempt', () async {
+        await LogCaptureService().clearAllLogs();
+        transport.outcome = BlossomBackgroundTransferStatus.failed;
+
+        final result = await upload(videoOf(1));
+
+        expect(result.success, isTrue);
+        expect(transport.enqueuedTaskIds, equals(['task-1']));
+        expect(
+          warnings().where((log) => log.startsWith('Background upload failed')),
+          hasLength(1),
+        );
       });
 
       test('is cancelled before the first chunk when it did not', () async {

@@ -2672,7 +2672,7 @@ class BlossomUploadService {
               ? _outcomeSuccess
               : _traceOutcome(enqueueFailure),
         );
-        return await completer.future.timeout(
+        final result = await completer.future.timeout(
           timeout,
           onTimeout: () => BlossomUploadResult(
             success: false,
@@ -2683,6 +2683,12 @@ class BlossomUploadService {
             failureReason: BlossomUploadFailureReason.network,
           ),
         );
+        // The transport keeps a copy of the event. Claim a handled failure, or
+        // the next step takes it for one left by an earlier attempt.
+        if (completer.isCompleted && !result.success) {
+          await transport.takeBufferedTerminalEvent(taskId);
+        }
+        return result;
       } finally {
         await sub.cancel();
       }
@@ -2914,7 +2920,7 @@ class BlossomUploadService {
       final event = await backgroundTransport?.takeBufferedTerminalEvent(
         taskId,
       );
-      if (event != null && event._stored) {
+      if (event != null) {
         final result = _backgroundTransferResult(
           event,
           fileHash: (await HashUtil.sha256File(videoFile)).hash,
