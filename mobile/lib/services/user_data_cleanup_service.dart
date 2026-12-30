@@ -11,6 +11,8 @@ import 'package:creator_sync/creator_sync.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart'
+    show SharedPreferencesRelayStorage;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:notification_repository/notification_repository.dart';
 import 'package:openvine/constants/terms_acceptance_keys.dart';
@@ -669,7 +671,8 @@ class UserDataCleanupService {
   ///
   /// This removes cached lists, bookmarks, mutes, viewing history,
   /// and other user-specific data while preserving device/app settings
-  /// like relay URLs, analytics preferences, etc.
+  /// like analytics preferences. The saved relays go only when the account
+  /// changes; sign-out removes them itself.
   ///
   /// Returns the number of keys that were cleared for tracking purposes.
   /// Clears user-specific data from SharedPreferences.
@@ -914,6 +917,13 @@ class UserDataCleanupService {
     // Clear unscoped account keys, including typed account projections.
     for (final key in _userSpecificKeysIn(_prefs)) {
       await remove(key);
+    }
+
+    if (isIdentityChange) {
+      // The next account must not use, or publish, this account's relays. Not
+      // in [userSpecificKeys]: any key there also marks data as left behind.
+      await remove(SharedPreferencesRelayStorage.defaultKey);
+      await remove(SharedPreferencesRelayStorage.defaultRemovedRelaysKey);
     }
 
     if (deleteUserData || isIdentityChange) {

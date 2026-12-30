@@ -1738,6 +1738,30 @@ void main() {
         expect(added, isFalse);
       });
 
+      test('a relay still connecting at dispose is not saved', () async {
+        final storage = InMemoryRelayStorage([testCustomRelayUrl]);
+        final leaving = RelayManager(
+          config: _createTestConfig(storage: storage),
+          relayPool: mockRelayPool,
+        );
+        await leaving.initialize();
+        when(
+          () => mockRelayPool.add(
+            any(),
+            autoSubscribe: any(named: 'autoSubscribe'),
+          ),
+        ).thenAnswer((_) => Completer<bool>().future);
+        final adding = leaving.addRelay('wss://still-connecting.example');
+        await pumpEventQueue();
+        // An account change clears the saved relays, then closes the client.
+        await storage.saveRelays([]);
+
+        await leaving.dispose();
+
+        expect(await adding, isFalse);
+        expect(await storage.loadRelays(), isEmpty);
+      });
+
       test('reconnectRelay replaces a dial in flight', () async {
         await manager.initialize();
         final dials = <Completer<bool>>[];

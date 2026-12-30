@@ -1214,6 +1214,8 @@ class RelayManager {
   }
 
   Future<void> _saveConfiguration() async {
+    // The saved relays may belong to the next account by now.
+    if (_disposed) return;
     final storage = _config.storage;
     if (storage != null) {
       // Discovery can add relays before initialize(). Writing that partial

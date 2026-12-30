@@ -13,6 +13,8 @@ import 'package:http/testing.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show UserProfile;
+import 'package:nostr_client/nostr_client.dart'
+    show SharedPreferencesRelayStorage;
 import 'package:notification_repository/notification_repository.dart';
 import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
 import 'package:openvine/features/confirmation/confirmation_access_providers.dart';
@@ -522,6 +524,14 @@ void main() {
         await service.markOwnerScopedLegacyDataForUser('old_user_pubkey');
 
         expect(service.shouldClearDataForUser('new_user_pubkey'), isTrue);
+      });
+
+      test('does not take saved relays for data of another account', () async {
+        await prefs.setStringList(SharedPreferencesRelayStorage.defaultKey, [
+          'wss://relay.example',
+        ]);
+
+        expect(service.shouldClearDataForUser('any_pubkey'), isFalse);
       });
 
       test('clears unmarked legacy drafts as orphaned data', () async {
