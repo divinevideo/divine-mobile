@@ -666,7 +666,7 @@ class BlossomUploadService {
   /// Default maximum body size (16 MiB) accepted by Divine's direct
   /// `PUT /upload` path. Overridden when the server advertises
   /// [DivineUploadHeaders.directUploadMaxBytes].
-  static const int _defaultDirectUploadMaxBytes = 16 * 1024 * 1024;
+  static const int defaultDirectUploadMaxBytes = 16 * 1024 * 1024;
 
   /// How long a signed Blossom auth event stays valid. The in-process upload
   /// paths send the request within seconds of signing, so a short window is
@@ -1239,7 +1239,7 @@ class BlossomUploadService {
     }
 
     final effectiveDirectMax =
-        directUploadMaxBytes ?? _defaultDirectUploadMaxBytes;
+        directUploadMaxBytes ?? defaultDirectUploadMaxBytes;
     if (fileSize > effectiveDirectMax) {
       Log.warning(
         'Skipping legacy direct PUT fallback for $serverUrl: '
@@ -2711,9 +2711,9 @@ class BlossomUploadService {
   /// Sequencing:
   /// - The OS-backed [uploadVideoInBackground] whole-file `PUT` goes first when
   ///   [useBackgroundFirst] is `true`, [resumableSession] is `null`, and
-  ///   [videoFile] is at or below the direct-upload threshold. A custom server
-  ///   gets it at any size until it is known to support resumable sessions. If
-  ///   it succeeds, we are done.
+  ///   [videoFile] is at or below the direct-upload threshold. Servers known
+  ///   to lack resumable support, and custom servers with unknown support,
+  ///   get it at any size. If it succeeds, we are done.
   /// - Otherwise, or when the OS attempt fails, the request runs [uploadVideo],
   ///   which executes the chunked resumable protocol:
   ///   `POST /upload/init` → `HEAD {uploadUrl}` to recover the server's last
@@ -2723,7 +2723,8 @@ class BlossomUploadService {
   ///   next retry therefore resumes from the last committed byte instead of
   ///   byte 0.
   ///
-  /// [useBackgroundFirst] set to `false` never hands the file to the OS.
+  /// [useBackgroundFirst] set to `false` skips a new OS transfer. An earlier
+  /// transfer can still supply a buffered result.
   ///
   /// [directUploadThresholdBytes] overrides the direct-upload threshold: zero
   /// sends every video in chunks wherever the server supports them. When
