@@ -2470,7 +2470,9 @@ internal class DivineVideoPlayerInstance(
         audioOverlayManager.update(
             AudioOverlayClock(
                 positionMs = globalPositionMs,
-                isPlaying = videoPlayer.isPlaying,
+                // Playing for a muted frame on return to the app is not
+                // playback: a sound standing ready would be heard at once.
+                isPlaying = videoPlayer.isPlaying && foregroundFramePause == null,
                 speed = speed,
                 lapMs = if (isLooping) computeTotalDuration(videoPlayer).takeIf { it > 0 } else null,
                 loopsGaplessly = !loopsBySeeking,
