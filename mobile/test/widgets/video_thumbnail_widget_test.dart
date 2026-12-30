@@ -615,6 +615,78 @@ void main() {
       },
     );
 
+    const poster =
+        'https://media.divine.video/'
+        '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+    NetworkImage request(WidgetTester tester) {
+      final image = tester.widget<Image>(find.byType(Image));
+      return (image.image as ResizeImage).imageProvider as NetworkImage;
+    }
+
+    Widget thumbnail(String url, int pixels) => testMaterialApp(
+      home: PassiveAuthThumbnailImage(url: url, memCacheWidth: pixels),
+    );
+
+    testWidgets(
+      'uses the smallest matching poster class for the decode width',
+      (tester) async {
+        for (final (pixels, size) in [
+          (320, 320),
+          (321, 480),
+          (480, 480),
+          (481, 960),
+          (960, 960),
+        ]) {
+          // Isolate size selection from the test binding's HTTP failures.
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpWidget(thumbnail(poster, pixels));
+          expect(request(tester).url, '$poster?class=grid$size');
+        }
+        await tester.pumpWidget(thumbnail(poster, 961));
+        expect(request(tester).url, poster);
+      },
+    );
+
+    testWidgets('preserves custom, signed, and non-poster URLs', (
+      tester,
+    ) async {
+      for (final url in [
+        '$poster?signature=keep',
+        '$poster.jpg#frame',
+        '$poster/720p.mp4',
+        'https://media.divine.video/avatar.jpg',
+        poster.replaceFirst('media.', 'cdn.'),
+      ]) {
+        await tester.pumpWidget(thumbnail(url, 300));
+        expect(request(tester).url, url);
+      }
+    });
+
+    testWidgets('falls back to the original on a failed thumbnail variant', (
+      tester,
+    ) async {
+      await tester.pumpWidget(thumbnail('$poster/thumbnail', 300));
+      expect(request(tester).url, '$poster/thumbnail?class=grid320');
+      final image = tester.widget<Image>(find.byType(Image));
+      image.errorBuilder!(
+        tester.element(find.byType(Image)),
+        NetworkImageLoadException(
+          statusCode: 502,
+          uri: Uri.parse(request(tester).url),
+        ),
+        StackTrace.current,
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(request(tester).url, '$poster/thumbnail');
+      expect(request(tester).headers, isNull);
+      await tester.pumpWidget(thumbnail('$poster/thumbnail', 480));
+      expect(request(tester).url, '$poster/thumbnail?class=grid480');
+      await tester.pumpWidget(thumbnail('$poster.jpg', 300));
+      expect(request(tester).url, '$poster.jpg?class=grid320');
+    });
+
     testWidgets(
       'retries Divine-hosted thumbnails with passive BUD-01 auth after 401',
       (tester) async {
@@ -665,6 +737,7 @@ void main() {
         final retriedImage = tester.widget<Image>(find.byType(Image));
         final resizedProvider = retriedImage.image as ResizeImage;
         final networkProvider = resizedProvider.imageProvider as NetworkImage;
+        expect(networkProvider.url, url);
         expect(
           networkProvider.headers,
           equals({'Authorization': 'Nostr token'}),
