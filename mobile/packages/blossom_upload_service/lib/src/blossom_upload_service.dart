@@ -2754,8 +2754,8 @@ class BlossomUploadService {
     void Function(double)? onProgress,
   }) async {
     final stopToken = CancelToken();
-    final tokens = _uploadTokens.putIfAbsent(taskId, () => <CancelToken>{});
-    tokens.add(stopToken);
+    final tokens = _uploadTokens.putIfAbsent(taskId, () => <CancelToken>{})
+      ..add(stopToken);
     try {
       if (backgroundTransport != null) {
         // A prior attempt already created a session with committed chunks on
