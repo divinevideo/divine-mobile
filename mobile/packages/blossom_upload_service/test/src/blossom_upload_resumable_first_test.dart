@@ -59,6 +59,9 @@ class _FakeBlossomServer implements HttpClientAdapter {
   /// Sends every response header twice, as a misconfigured proxy does.
   bool repeatsHeaders = false;
 
+  /// The status a chunk is answered with.
+  int chunkStatus = 204;
+
   /// Extra headers of the capability response.
   Map<String, List<String>> capabilityHeaders = const {};
 
@@ -114,7 +117,7 @@ class _FakeBlossomServer implements HttpClientAdapter {
       final end = int.parse(range.split('-').last.split('/').first);
       return ResponseBody.fromString(
         '',
-        204,
+        chunkStatus,
         headers: {
           DivineUploadHeaders.uploadOffset: ['${end + 1}'],
         },
@@ -144,7 +147,7 @@ class _FakeTransport implements BlossomBackgroundTransport {
   final List<String> enqueuedTaskIds = [];
   final List<String> cancelledTaskIds = [];
 
-  /// The event an earlier attempt left behind.
+  /// The event an earlier attempt left behind. Reading it removes it.
   BlossomBackgroundTransferEvent? bufferedEvent;
 
   bool throwOnCancel = false;
@@ -181,7 +184,12 @@ class _FakeTransport implements BlossomBackgroundTransport {
   @override
   Future<BlossomBackgroundTransferEvent?> takeBufferedTerminalEvent(
     String taskId,
-  ) async => bufferedEvent;
+  ) async {
+    final event = bufferedEvent;
+    if (event?.taskId != taskId) return null;
+    bufferedEvent = null;
+    return event;
+  }
 }
 
 class _RecordingPerformanceMonitor implements BlossomPerformanceMonitor {
@@ -389,8 +397,8 @@ void main() {
         expect(server.requests.first, equals('media.divine.video init'));
       });
 
-      test('keeps the OS transfer for a server without resumable '
-          'sessions', () async {
+      test('keeps the OS transfer for a server whose support is '
+          'unknown', () async {
         useCustomServer();
 
         await upload(videoOf(1), directUploadThresholdBytes: 0);
@@ -463,6 +471,20 @@ void main() {
           expect(server.requests, equals(['media.divine.video init']));
         });
       }
+    });
+
+    test('a chunk the server keeps failing leaves the retry policy no status '
+        'to give up on', () async {
+      server
+        ..chunkStatus = 520
+        ..capabilityHeaders = {
+          DivineUploadHeaders.directUploadMaxBytes: ['1'],
+        };
+
+      final result = await upload(videoOf(2), useBackgroundFirst: false);
+
+      expect(result.success, isFalse);
+      expect(result.statusCode, isNull);
     });
 
     group('an OS transfer left by an earlier attempt', () {
