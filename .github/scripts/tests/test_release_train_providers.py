@@ -518,6 +518,8 @@ class PlayDraftRecoveryTest(unittest.TestCase):
             (lost, self.older, {}, {"id": "fresh"}, {"bundles": [{"versionCode": 10}]}),
             (lost, self.older, {}, {"id": "fresh"}, {"bundles": [match]}),
             (ProviderError("invalid", diagnostic={"code": 400, "message": "bad bundle"}),),
+            (ProviderError("invalid", diagnostic={
+                "code": 400, "message": "The upload certificate has expired."}),),
             (ProviderError("denied", diagnostic={"code": 403, "message": "Edit has expired."}),),
         ]:
             with self.subTest(responses=responses), self.assertRaises(ProviderError):
