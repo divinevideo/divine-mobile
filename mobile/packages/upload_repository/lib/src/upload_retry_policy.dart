@@ -36,9 +36,14 @@ class UploadRetryPolicy {
     PendingUpload upload,
     Future<void> Function() executeUpload, {
     required bool Function(dynamic) isRetriable,
+    bool Function()? isStopped,
   }) async {
-    if (_isDisposed) return;
-    if (_discardedUploadIds.contains(upload.id)) return;
+    bool stopped() =>
+        _isDisposed ||
+        _discardedUploadIds.contains(upload.id) ||
+        (isStopped?.call() ?? false);
+
+    if (stopped()) return;
 
     // Local-only counter for how many auto-attempts have been made in this
     // call. Must NOT be persisted to Hive: PendingUpload.retryCount is the
@@ -48,11 +53,10 @@ class UploadRetryPolicy {
     var autoAttempt = 0;
 
     try {
-      while (!_isDisposed && autoAttempt <= _retryConfig.maxRetries) {
-        if (_discardedUploadIds.contains(upload.id)) return;
+      while (autoAttempt <= _retryConfig.maxRetries) {
         try {
           await drainSessionPersist(upload.id);
-          if (_discardedUploadIds.contains(upload.id)) return;
+          if (stopped()) return;
           final currentUpload = _store.getUpload(upload.id) ?? upload;
 
           // autoAttempt is local to this performWithRetry invocation and is
@@ -64,7 +68,6 @@ class UploadRetryPolicy {
             category: LogCategory.video,
           );
 
-          if (_discardedUploadIds.contains(upload.id)) return;
           await _store.update(
             currentUpload.copyWith(
               status: autoAttempt == 1
@@ -75,6 +78,7 @@ class UploadRetryPolicy {
             ),
           );
 
+          if (stopped()) return;
           await executeUpload();
           if (autoAttempt > 1) {
             Log.warning(
@@ -85,6 +89,7 @@ class UploadRetryPolicy {
           }
           return;
         } catch (error) {
+          if (stopped()) return;
           if (!isRetriable(error)) {
             Log.error(
               'Upload retry policy not retrying error for ${upload.id}: $error',
@@ -111,7 +116,7 @@ class UploadRetryPolicy {
           );
 
           await _waitForBackoff(upload.id, delay);
-          if (_isDisposed || _discardedUploadIds.contains(upload.id)) return;
+          if (stopped()) return;
         }
       }
     } catch (e) {

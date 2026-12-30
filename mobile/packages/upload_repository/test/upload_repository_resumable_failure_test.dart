@@ -1,6 +1,7 @@
 // ABOUTME: Pins what an upload does when the resumable transfer gives up on a
 // ABOUTME: server outage: it retries, keeps its session, and is not reported.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -96,7 +97,10 @@ void main() {
     late File videoFile;
     late List<BlossomResumableUploadSession?> sessionsPassed;
 
-    UploadRepository buildRepository({bool useBackgroundUpload = false}) {
+    UploadRepository buildRepository({
+      bool useBackgroundUpload = false,
+      Duration retryDelay = Duration.zero,
+    }) {
       final repository = UploadRepository(
         blossomService: blossom,
         openPendingUploadsBox: _openUploadsBox,
@@ -115,10 +119,10 @@ void main() {
         isWeb: false,
         defaultThumbnailTimestamp: Duration.zero,
         useBackgroundUpload: useBackgroundUpload,
-        retryConfig: const UploadRetryConfig(
+        retryConfig: UploadRetryConfig(
           maxRetries: 2,
-          initialDelay: Duration.zero,
-          maxDelay: Duration.zero,
+          initialDelay: retryDelay,
+          maxDelay: retryDelay,
         ),
       );
       addTearDown(repository.dispose);
@@ -347,6 +351,57 @@ void main() {
         expect(attempts, equals([(true, 0), (true, 0), (true, 0)]));
       },
     );
+
+    test('cancelling during server lookup prevents the transfer', () async {
+      final repository = buildRepository();
+      await repository.initialize();
+      final attempts = recordAttempts();
+      final lookup = Completer<bool>();
+      when(() => blossom.isBlossomEnabled()).thenAnswer((_) => lookup.future);
+      when(
+        () => blossom.cancelBackgroundUpload(any()),
+      ).thenAnswer((_) async {});
+
+      final stopped = expectLater(
+        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+        throwsA(isA<Exception>()),
+      );
+      await pumpEventQueue();
+      verify(() => blossom.isBlossomEnabled()).called(1);
+      await repository.cancelUpload(repository.pendingUploads.single.id);
+      lookup.complete(false);
+      await stopped;
+
+      expect(attempts, isEmpty);
+    });
+
+    test('cancelling during backoff stops the next video attempt', () async {
+      final repository = buildRepository(
+        retryDelay: const Duration(milliseconds: 250),
+      );
+      await repository.initialize();
+      final attempts = recordAttempts();
+      when(
+        () => blossom.cancelBackgroundUpload(any()),
+      ).thenAnswer((_) async {});
+
+      final stopped = expectLater(
+        repository.startUpload(videoFile: videoFile, nostrPubkey: _pubkey),
+        throwsA(isA<Exception>()),
+      );
+      await pumpEventQueue();
+      final id = repository.pendingUploads.single.id;
+      expect(repository.isUploadWaitingForRetryBackoff(id), isTrue);
+
+      await repository.cancelUpload(id);
+      await stopped;
+
+      expect(attempts, hasLength(1));
+      expect(
+        repository.getUpload(id)?.errorMessage,
+        'Upload cancelled by user',
+      );
+    });
 
     test('offers the OS transfer to no attempt when it is off', () async {
       final repository = buildRepository();

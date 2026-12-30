@@ -740,35 +740,40 @@ class UploadRepository {
     File videoFile,
     void Function(double)? onProgress,
   ) async {
-    await _retryPolicy.performWithRetry(upload, () async {
-      if (_isPurgedOwnerUpload(upload)) return;
-      final currentUpload = _store.getUpload(upload.id) ?? upload;
-      if (_isPurgedOwnerUpload(currentUpload)) return;
+    await _retryPolicy.performWithRetry(
+      upload,
+      () async {
+        if (_isPurgedOwnerUpload(upload)) return;
+        final currentUpload = _store.getUpload(upload.id) ?? upload;
+        if (_isPurgedOwnerUpload(currentUpload)) return;
 
-      // Validate file still exists
-      if (!videoFile.existsSync()) {
-        throw Exception('Video file not found: ${upload.localVideoPath}');
-      }
+        // Validate file still exists
+        if (!videoFile.existsSync()) {
+          throw Exception('Video file not found: ${upload.localVideoPath}');
+        }
 
-      // Execute upload with timeout
-      final result = await _executeUploadWithTimeout(
-        currentUpload,
-        videoFile,
-        onProgress,
-      );
-
-      if (_userStoppedUploadIds.contains(upload.id)) {
-        Log.info(
-          'Upload ${upload.id} stopped by user; skipping success handling',
-          name: 'UploadManager',
-          category: LogCategory.video,
+        // Execute upload with timeout
+        final result = await _executeUploadWithTimeout(
+          currentUpload,
+          videoFile,
+          onProgress,
         );
-        return;
-      }
 
-      // Success - record metrics and complete
-      await _handleUploadSuccess(currentUpload, result);
-    }, isRetriable: _retryPolicy.isRetriableError);
+        if (_userStoppedUploadIds.contains(upload.id)) {
+          Log.info(
+            'Upload ${upload.id} stopped by user; skipping success handling',
+            name: 'UploadManager',
+            category: LogCategory.video,
+          );
+          return;
+        }
+
+        // Success - record metrics and complete
+        await _handleUploadSuccess(currentUpload, result);
+      },
+      isRetriable: _retryPolicy.isRetriableError,
+      isStopped: () => _userStoppedUploadIds.contains(upload.id),
+    );
   }
 
   /// Execute upload with timeout and progress tracking
@@ -832,6 +837,14 @@ class UploadRepository {
           '🌸 Uploading to default Divine Blossom server: $blossomServer',
           name: 'UploadManager',
           category: LogCategory.video,
+        );
+      }
+
+      // A stop while reading the server settings found no transfer to cancel.
+      if (_userStoppedUploadIds.contains(upload.id)) {
+        return const BlossomUploadResult(
+          success: false,
+          failureReason: BlossomUploadFailureReason.cancelled,
         );
       }
 
@@ -1313,6 +1326,8 @@ class UploadRepository {
     );
 
     await _store.update(cancelledUpload);
+    // A retry waiting between attempts has no live transfer to cancel.
+    _retryPolicy.wakeBackoff(uploadId);
 
     // Cancel progress subscription
     _reporter.cancelAndRemoveSubscription(uploadId);
