@@ -4,10 +4,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -123,6 +123,11 @@ class _FakeTransport implements BlossomBackgroundTransport {
   final List<String> enqueuedTaskIds = [];
   final List<String> cancelledTaskIds = [];
 
+  /// The event an earlier attempt left behind.
+  BlossomBackgroundTransferEvent? bufferedEvent;
+
+  bool throwOnCancel = false;
+
   /// The terminal status each enqueued transfer reports.
   BlossomBackgroundTransferStatus outcome =
       BlossomBackgroundTransferStatus.completed;
@@ -147,12 +152,15 @@ class _FakeTransport implements BlossomBackgroundTransport {
   }
 
   @override
-  Future<void> cancel(String taskId) async => cancelledTaskIds.add(taskId);
+  Future<void> cancel(String taskId) async {
+    if (throwOnCancel) throw MissingPluginException();
+    cancelledTaskIds.add(taskId);
+  }
 
   @override
   Future<BlossomBackgroundTransferEvent?> takeBufferedTerminalEvent(
     String taskId,
-  ) async => null;
+  ) async => bufferedEvent;
 }
 
 class _RecordingPerformanceMonitor implements BlossomPerformanceMonitor {
@@ -218,6 +226,7 @@ void main() {
     Future<BlossomUploadResult> upload(
       File video, {
       Duration? resumableTimeout = const Duration(minutes: 10),
+      bool useBackgroundFirst = true,
     }) => service.uploadVideoWithResume(
       videoFile: video,
       nostrPubkey: _pubkey,
@@ -227,6 +236,7 @@ void main() {
       hashtags: null,
       proofManifestJson: null,
       resumableTimeout: resumableTimeout,
+      useBackgroundFirst: useBackgroundFirst,
     );
 
     group('a rejected session', () {
@@ -246,6 +256,44 @@ void main() {
           expect(server.requests, equals(['media.divine.video init']));
         });
       }
+    });
+
+    group('an OS transfer left by an earlier attempt', () {
+      test('is reused by a retry when it finished', () async {
+        transport.bufferedEvent = const BlossomBackgroundTransferEvent(
+          taskId: 'task-1',
+          status: BlossomBackgroundTransferStatus.completed,
+          httpStatusCode: 200,
+          responseBody: '{"url": "https://media.divine.video/finished"}',
+        );
+
+        final result = await upload(videoOf(1), useBackgroundFirst: false);
+
+        expect(result.success, isTrue);
+        expect(result.url, equals('https://media.divine.video/finished'));
+        expect(server.requests, isEmpty);
+      });
+
+      test('is cancelled before the first chunk when it did not', () async {
+        late List<String> cancelledByFirstChunk;
+        server.onChunk = (_) async {
+          cancelledByFirstChunk = [...transport.cancelledTaskIds];
+        };
+
+        final result = await upload(videoOf(1), useBackgroundFirst: false);
+
+        expect(result.success, isTrue);
+        expect(cancelledByFirstChunk, equals(['task-1']));
+      });
+
+      test('does not block the upload when it cannot be cancelled', () async {
+        transport.throwOnCancel = true;
+
+        final result = await upload(videoOf(1), useBackgroundFirst: false);
+
+        expect(result.success, isTrue);
+        expect(server.requests.last, equals('media.divine.video complete'));
+      });
     });
 
     group('cancelBackgroundUpload', () {

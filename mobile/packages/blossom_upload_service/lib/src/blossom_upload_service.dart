@@ -2738,20 +2738,24 @@ class BlossomUploadService {
   }) async {
     final stopToken = _uploadTokens[taskId] = CancelToken();
     try {
-      // A prior attempt already created a session with committed chunks on the
-      // server. Re-running the whole-file OS PUT would discard that progress,
-      // so go straight to chunked resume via HEAD -> remaining chunks.
-      if (useBackgroundFirst &&
-          resumableSession == null &&
-          backgroundTransport != null) {
-        final osResult = await _uploadOsFirst(
-          videoFile: videoFile,
-          taskId: taskId,
-          proofManifestJson: proofManifestJson,
-          directUploadThresholdBytes: directUploadThresholdBytes,
-          onProgress: onProgress,
-        );
-        if (osResult != null) return osResult;
+      if (backgroundTransport != null) {
+        // A prior attempt already created a session with committed chunks on
+        // the server. Re-running the whole-file OS PUT would discard that
+        // progress, so go straight to chunked resume via HEAD -> remaining
+        // chunks.
+        final osResult = useBackgroundFirst && resumableSession == null
+            ? await _uploadOsFirst(
+                videoFile: videoFile,
+                taskId: taskId,
+                proofManifestJson: proofManifestJson,
+                directUploadThresholdBytes: directUploadThresholdBytes,
+                onProgress: onProgress,
+              )
+            : null;
+        final settled =
+            osResult ??
+            await _settleOsTransfer(videoFile: videoFile, taskId: taskId);
+        if (settled != null) return settled;
       }
 
       // Resumable path (also the only path when the OS attempt is disabled or
@@ -2867,13 +2871,39 @@ class BlossomUploadService {
         category: LogCategory.video,
       );
     }
+    return null;
+  }
 
-    // The OS attempt failed (or threw) without being cancelled, so we are
-    // about to run the in-process resumable leg. The native transfer may
-    // still be live — e.g. the OS leg gave up on its own safety timeout
-    // while the OS keeps streaming — so cancel it first; otherwise both
-    // legs would upload the same file concurrently.
-    await backgroundTransport?.cancel(taskId);
+  /// Settles the OS transfer of [taskId] before the in-process one starts.
+  ///
+  /// It can come from the OS attempt that just gave up, or from one started
+  /// before the app was killed. Returns its result if it finished in the
+  /// meantime, so the file is not sent again. Otherwise cancels it, so the
+  /// file is not uploaded twice at once.
+  Future<BlossomUploadResult?> _settleOsTransfer({
+    required File videoFile,
+    required String taskId,
+  }) async {
+    try {
+      final event = await backgroundTransport?.takeBufferedTerminalEvent(
+        taskId,
+      );
+      if (event?.status == BlossomBackgroundTransferStatus.completed) {
+        final result = _backgroundTransferResult(
+          event!,
+          fileHash: (await HashUtil.sha256File(videoFile)).hash,
+          serverUrl: (await _getServerUrlsForUpload()).first,
+        );
+        if (result.success) return result;
+      }
+      await backgroundTransport?.cancel(taskId);
+    } on Object catch (e) {
+      Log.warning(
+        'Could not settle the OS transfer of task $taskId: $e',
+        name: 'BlossomUploadService',
+        category: LogCategory.video,
+      );
+    }
     return null;
   }
 
