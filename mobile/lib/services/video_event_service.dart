@@ -1652,7 +1652,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           if (!eoseReceived && eventCount == 0 && !timeoutReported) {
             timeoutReported = true;
             Log.error(
-              '⏰ TIMEOUT: No events received for $subscriptionType after 30 seconds!',
+              '⏰ TIMEOUT: No video, repost or EOSE for $subscriptionType '
+              'after 30 seconds!',
               name: 'VideoEventService',
               category: LogCategory.video,
             );
@@ -1726,10 +1727,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
               category: LogCategory.video,
             );
 
-            // Warn if no events received - trigger automatic diagnostics
             if (eventCount == 0) {
               Log.warning(
-                '⚠️ EOSE received but NO EVENTS for $subscriptionType - feed will be empty!',
+                '⚠️ EOSE received without videos or reposts for $subscriptionType',
                 name: 'VideoEventService',
                 category: LogCategory.video,
               );
@@ -1784,12 +1784,12 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
                 subscriptionStartTime,
               );
               Log.info(
-                '🎯 First event for $subscriptionType arrived after ${firstEventLatency.inMilliseconds}ms',
+                '🎯 First feed event for $subscriptionType arrived after '
+                '${firstEventLatency.inMilliseconds}ms',
                 name: 'VideoEventService',
                 category: LogCategory.video,
               );
 
-              // Stop performance trace on first event arrival
               completeFeedLoadTrace('first_relay_event');
             }
 
@@ -3496,7 +3496,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     _feedLoadTimeouts.remove(subscriptionId)?.cancel();
   }
 
-  /// A relay sent this request's first video or reported that it has no more.
+  /// A relay sent the first event other than a deletion, or reported EOSE.
   void _recordFeedAnswered(SubscriptionType type, String subscriptionId) {
     _cancelFeedLoadTimeout(subscriptionId);
     _openRequests[type]?.markAnswered(subscriptionId);
