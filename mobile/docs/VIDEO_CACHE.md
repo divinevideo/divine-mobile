@@ -224,15 +224,15 @@ while before the fix the same device had accumulated 315 MB in it against
 So in this run on Wi-Fi the prefetcher never fell behind the scroll, and the
 miss path was confined to feed entry. The run predates the loading order above
 and had no swipes less than 450 ms apart, which now hold new prefetch runs back.
-What the player cache still buys is exactly the feed
-entry — the first video plays as a progressive stream and a second play of it
-comes from disk — and whatever the miss rate is on a slow cellular link, which
-this run did not measure. It also saves a second download on that path: the
-looping-audio decode of a remote, anonymous clip waits until the player has
-buffered the whole clip and then reads it from the player cache. The player
-cache is a bounded budget (at most 500 MB, smaller on a filling disk) that
-Settings → Storage now counts and "Free up space" reclaims, so it is kept rather
-than removed. Two things would
-reopen the question: a cellular measurement showing the miss path is as rare
-there as on Wi-Fi, or a prefetcher that also fetches the active index on
-entry, which would leave the player cache nothing to add.
+What the player cache still buys is the feed entry — the first video plays as a
+progressive stream and a second play of it comes from disk — plus the videos
+reached by swiping faster than the prefetcher, and whatever the miss rate is on
+a slow cellular link, which this run did not measure. It also saves a second
+download on that path: the looping-audio decode of a remote, anonymous clip
+waits until the player has buffered the whole clip and then reads it from the
+player cache. The player cache is a bounded budget (at most 500 MB, smaller on a
+filling disk) that Settings → Storage now counts and "Free up space" reclaims,
+so it is kept rather than removed. Two things would reopen the question: a
+cellular measurement showing the miss path is as rare there as on Wi-Fi, or a
+prefetcher that also fetches the active index on entry, which would leave the
+player cache little to add.
