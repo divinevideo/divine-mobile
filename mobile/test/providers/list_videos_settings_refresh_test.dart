@@ -40,7 +40,15 @@ class _MockAuthService extends Mock implements AuthService {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
-class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {
+  _MockFunnelcakeApiClient() {
+    // The proof verdict gate asks this from a real 300 ms timer, so a test that
+    // runs longer than that needs an answer.
+    when(
+      () => getBulkVideoStats(any()),
+    ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+  }
+}
 
 class _MockCuratedListService extends Mock implements CuratedListService {}
 
