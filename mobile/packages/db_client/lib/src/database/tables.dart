@@ -2378,7 +2378,8 @@ class SavedEffectStyles extends Table {
 /// offline, publish the event itself when it is open at the publish time, and
 /// re-sign it for a reschedule. This table is the blob's only home: the
 /// future-dated event must never enter the regular publish-retry channel,
-/// which would re-broadcast it as "now".
+/// which would re-broadcast it as "now". The same holds for the events the
+/// video points to, such as its sound, which wait in [heldEventsJson] (#12432).
 @TableIndex.sql(
   'CREATE INDEX IF NOT EXISTS idx_scheduled_posts_owner_status '
   'ON scheduled_posts (owner_pubkey, status)',
@@ -2425,6 +2426,11 @@ class ScheduledPosts extends Table {
 
   DateTimeColumn get lastAttemptAt =>
       dateTime().nullable().named('last_attempt_at')();
+
+  /// JSON list of the signed events that go public with the post: its sound
+  /// and its captions. Null when it has none left to publish.
+  TextColumn get heldEventsJson =>
+      text().nullable().named('held_events_json')();
 
   DateTimeColumn get createdAt => dateTime().named('created_at')();
 

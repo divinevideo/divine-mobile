@@ -89,6 +89,78 @@ void main() {
   }
 
   group(SignedEventRelayPublisher, () {
+    group('publishScheduled', () {
+      Event captions(String content, int createdAt) => Event(
+        _pubkey,
+        NIP71VideoKinds.subtitleEventKind,
+        const [
+          ['d', 'subtitles:test-video-id'],
+        ],
+        content,
+        createdAt: createdAt,
+      );
+
+      Future<void> recover(Event event, Event onRelay) async {
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((_) async => [onRelay]);
+        stubWebSocket(_accepted);
+        final publisher = SignedEventRelayPublisher(nostrClient: nostrClient);
+        expect(
+          await publisher.publishScheduled(event),
+          EventPublishOutcome.published,
+        );
+      }
+
+      void expectNoBroadcast() => verifyNever(
+        () => nostrClient.publishEventAwaitOk(
+          any(),
+          timeout: any(named: 'timeout'),
+        ),
+      );
+
+      test(
+        'sends captions when only an older revision is on the relay',
+        () async {
+          final current = captions('WEBVTT\n\nNew', 1700000000);
+          final old = captions('WEBVTT\n\nOld', 1699990000);
+
+          await recover(current, old);
+
+          verify(
+            () => nostrClient.publishEventAwaitOk(
+              current,
+              timeout: any(named: 'timeout'),
+            ),
+          ).called(1);
+        },
+      );
+
+      test('still recognizes a re-dated video by its address', () async {
+        final video = _signedEvent();
+        final earlier = Event(
+          video.pubkey,
+          video.kind,
+          video.tags,
+          video.content,
+          createdAt: video.createdAt - 60,
+        );
+
+        await recover(video, earlier);
+
+        expectNoBroadcast();
+      });
+
+      test('skips captions already published by the relay', () async {
+        final current = captions('WEBVTT', 1700000000);
+
+        await recover(current, current);
+
+        expectNoBroadcast();
+      });
+    });
+
     group('publishViaWebSocket', () {
       test('reports published when a relay confirms with OK', () async {
         stubWebSocket(_accepted);

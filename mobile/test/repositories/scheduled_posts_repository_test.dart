@@ -112,10 +112,11 @@ void main() {
     ScheduledPostServerState state, {
     String failureReason = '',
     DateTime? at,
+    int kind = 34236,
   }) {
     return ScheduledPostServerEntry(
       eventId: eventId,
-      kind: 34236,
+      kind: kind,
       publishAt: (at ?? publishAt).millisecondsSinceEpoch ~/ 1000,
       state: state,
       failureReason: failureReason,
@@ -654,6 +655,26 @@ void main() {
     });
 
     group('syncFromServer', () {
+      test('lists videos from another device without their sound', () async {
+        final videoId = 'f' * 64;
+        final legacyVideoId = 'c' * 64;
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            entry(videoId, ScheduledPostServerState.schedule),
+            entry(legacyVideoId, ScheduledPostServerState.schedule, kind: 22),
+            entry('e' * 64, ScheduledPostServerState.schedule, kind: 1063),
+            entry('d' * 64, ScheduledPostServerState.schedule, kind: 39307),
+          ]),
+        );
+
+        final result = await repository.syncFromServer();
+
+        expect(
+          result.serverOnly.map((post) => post.eventId),
+          unorderedEquals([videoId, legacyVideoId]),
+        );
+      });
+
       test('maps every relay state onto the matching local rows', () async {
         final held = buildEvent(d: 'held');
         final done = buildEvent(d: 'done');
@@ -1154,6 +1175,11 @@ void main() {
       test('maps the relay answers without a local row', () async {
         const eventId =
             '7777777777777777777777777777777777777777777777777777777777777777';
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            entry(eventId, ScheduledPostServerState.schedule),
+          ]),
+        );
         when(
           () => client.cancel(eventId),
         ).thenAnswer((_) async => const ScheduleCancelled());
@@ -1182,6 +1208,113 @@ void main() {
           await repository.cancelRemote(eventId),
           ScheduledPostCancelOutcome.failure,
         );
+      });
+
+      group('with events that go public with the post', () {
+        final videoId = '7' * 64;
+        final soundId = '6' * 64;
+        final otherSoundId = '5' * 64;
+        final otherVideoId = '4' * 64;
+
+        ScheduledPostServerEntry sound(String id, {DateTime? at}) => entry(
+          id,
+          ScheduledPostServerState.schedule,
+          at: at,
+          kind: 1063,
+        );
+
+        List<String> idsWithdrawn() =>
+            verify(() => client.cancel(captureAny())).captured.cast<String>();
+
+        setUp(() {
+          when(
+            () => client.cancel(any()),
+          ).thenAnswer((_) async => const ScheduleCancelled());
+        });
+
+        test('withdraws those of the same second first', () async {
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              entry(videoId, ScheduledPostServerState.schedule),
+              sound(soundId),
+              sound(
+                otherSoundId,
+                at: publishAt.add(const Duration(seconds: 1)),
+              ),
+            ]),
+          );
+
+          expect(
+            await repository.cancelRemote(videoId),
+            ScheduledPostCancelOutcome.cancelled,
+          );
+          expect(idsWithdrawn(), [soundId, videoId]);
+        });
+
+        test('leaves unrelated kinds scheduled for the same second', () async {
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              entry(videoId, ScheduledPostServerState.schedule),
+              entry('3' * 64, ScheduledPostServerState.schedule, kind: 1),
+              sound(soundId),
+              entry('2' * 64, ScheduledPostServerState.schedule, kind: 39307),
+            ]),
+          );
+
+          await repository.cancelRemote(videoId);
+
+          expect(idsWithdrawn(), [soundId, '2' * 64, videoId]);
+        });
+
+        test('another video kind also makes the sound ambiguous', () async {
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              entry(videoId, ScheduledPostServerState.schedule),
+              entry(
+                otherVideoId,
+                ScheduledPostServerState.schedule,
+                kind: 34235,
+              ),
+              sound(soundId),
+            ]),
+          );
+
+          await repository.cancelRemote(videoId);
+
+          expect(idsWithdrawn(), [videoId]);
+        });
+
+        test('leaves them alone when two videos share the second', () async {
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              entry(videoId, ScheduledPostServerState.schedule),
+              entry(otherVideoId, ScheduledPostServerState.schedule),
+              sound(soundId),
+            ]),
+          );
+
+          await repository.cancelRemote(videoId);
+
+          expect(idsWithdrawn(), [videoId]);
+        });
+
+        test('keeps the video when the relay keeps one of them', () async {
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              entry(videoId, ScheduledPostServerState.schedule),
+              sound(soundId),
+            ]),
+          );
+          when(() => client.cancel(soundId)).thenAnswer(
+            (_) async => const ScheduleCancelTransientFailure('timeout'),
+          );
+
+          expect(
+            await repository.cancelRemote(videoId),
+            ScheduledPostCancelOutcome.failure,
+          );
+          expect(idsWithdrawn(), [soundId]);
+        });
       });
     });
 

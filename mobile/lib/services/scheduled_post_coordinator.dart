@@ -10,6 +10,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/held_post_event.dart';
 import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -55,6 +56,13 @@ typedef ScheduledSeriesEpisodeAppender = Future<SeriesEpisodeOutcome> Function(
   Event event,
 );
 
+/// Adds a [sound] the creator made to their My Sounds, now that it is public.
+/// Bound to `VideoEventPublisher.savePublishedSound`.
+///
+/// Must be safe to repeat for the same sound, as
+/// [ScheduledSeriesEpisodeAppender] is.
+typedef HeldSoundSaver = Future<void> Function(Event sound);
+
 /// Shared by the old and new ids while a sweep re-dates a local post.
 /// Waiters still need the surviving id if the broadcast fails.
 final class _DueBroadcast {
@@ -71,6 +79,9 @@ final class _DueBroadcast {
   final done = Completer<bool>();
   Future<bool> get published => done.future;
 }
+
+/// A scheduled video signed again, with the events that go public with it.
+typedef _SignedPost = ({Event event, List<HeldPostEvent> heldEvents});
 
 /// Outcome of a user action on a scheduled post.
 enum ScheduledPostActionOutcome {
@@ -99,8 +110,9 @@ enum ScheduledPostActionOutcome {
 /// sweep settled but never followed up, (2) hands pending rows to the
 /// relay — or publishes them directly when their time is too close for the
 /// relay to accept — (3) mirrors the relay's queue state, (4) publishes held
-/// posts the relay is late on, and (5) runs the confirmed-publish side
-/// effects for anything that went live. It does not submit, broadcast or
+/// posts the relay is late on, (5) offers the relay the sound and captions of
+/// a post it holds, and (6) runs the confirmed-publish side effects for
+/// anything that went live. It does not submit, broadcast or
 /// park a row a user action is working on; a post the relay reports live
 /// is still finalized, once.
 ///
@@ -118,6 +130,7 @@ class ScheduledPostCoordinator {
     required String Function() currentPubkey,
     CollaboratorInviteService? collaboratorInviteService,
     ScheduledSeriesEpisodeAppender? appendToSeries,
+    HeldSoundSaver? saveSound,
     Stream<void>? retryTriggerStream,
     Stream<void>? outboxChangedStream,
     Duration syncInterval = const Duration(minutes: 5),
@@ -133,6 +146,7 @@ class ScheduledPostCoordinator {
        _currentPubkey = currentPubkey,
        _inviteService = collaboratorInviteService,
        _appendToSeries = appendToSeries,
+       _saveSound = saveSound,
        _retryTriggerStream = retryTriggerStream,
        _outboxChangedStream = outboxChangedStream,
        _syncInterval = syncInterval,
@@ -149,6 +163,7 @@ class ScheduledPostCoordinator {
   final String Function() _currentPubkey;
   final CollaboratorInviteService? _inviteService;
   final ScheduledSeriesEpisodeAppender? _appendToSeries;
+  final HeldSoundSaver? _saveSound;
   final Stream<void>? _retryTriggerStream;
   final Stream<void>? _outboxChangedStream;
   final Duration _syncInterval;
@@ -187,9 +202,11 @@ class ScheduledPostCoordinator {
   // unless the action already retired the row.
   final _deferredWithdrawals = <String>{};
 
-  /// Live posts whose series append is still to be retried. Their rows are no
-  /// longer pending, so they are what keeps the timer armed for them.
-  final Set<String> _awaitingSeries = <String>{};
+  /// Settled posts with a follow-up still to be retried: a live one that has
+  /// to join its series or publish its held events, or a cancelled one whose
+  /// held events the relay still has. Their rows are no longer pending, so
+  /// this is what keeps the timer armed for them.
+  final Set<String> _unfinished = <String>{};
   List<ScheduledPostServerEntry> _serverOnly = const [];
   final _serverOnlyChanges = StreamController<void>.broadcast();
 
@@ -367,6 +384,12 @@ class ScheduledPostCoordinator {
       if (_withdrawing.contains(post.eventId)) continue;
       await _publishDuePost(post);
     }
+    for (final post in pending) {
+      if (_stop) return;
+      if (_acting.contains(post.eventId)) continue;
+      if (_withdrawing.contains(post.eventId)) continue;
+      await _repository.offerHeldEvents(post.eventId);
+    }
   }
 
   /// Finishes rows a relay verdict or a publish already settled whose
@@ -531,8 +554,8 @@ class ScheduledPostCoordinator {
         _repository.recordClientPublishFailure(eventId);
         return false;
       }
-      final withdrawn = await _repository.cancelRemote(
-        eventId,
+      final withdrawn = await _repository.withdraw(
+        post,
         stillOwner: () => _ownsOutbox,
       );
       if (_actionAbandoned) return false;
@@ -619,15 +642,29 @@ class ScheduledPostCoordinator {
   ) async {
     final now = _now().toUtc().millisecondsSinceEpoch ~/ 1000;
     if (post.publishAt <= now) return post;
+    // A post that failed and was tried again can have left these with the
+    // relay. Nothing here withdraws them, so they keep their ids and the
+    // post its time.
+    if (ScheduledPostsRepository.heldEventsOf(
+      post,
+    ).any((held) => held.mayBeHeldByRelay)) {
+      return null;
+    }
     final signed = await _resign(post, createdAt: now);
     if (_stop || signed == null) return null;
-    if (signed.id == post.eventId) return post;
-    onRedate?.call(signed.id);
+    if (signed.event.id == post.eventId) return post;
+    onRedate?.call(signed.event.id);
+    return _replace(post, signed);
+  }
+
+  /// Swaps the row of [post] for one that holds [signed] instead.
+  Future<ScheduledPost> _replace(ScheduledPost post, _SignedPost signed) async {
     final replacement = await _repository.enqueue(
-      event: signed,
+      event: signed.event,
       draftId: post.draftId,
       uploadId: post.uploadId,
       expireAfterSecs: post.expireAfterSecs,
+      heldEvents: signed.heldEvents,
     );
     await _repository.delete(post.eventId);
     return replacement;
@@ -654,9 +691,9 @@ class ScheduledPostCoordinator {
     }
   }
 
-  /// The post is live: echo it locally, add it to its series and send the
-  /// collaborator invites that waited for it, and retire the draft copy and
-  /// the outbox row.
+  /// The post is live: echo it locally, publish the events it held back, add
+  /// it to its series and send the collaborator invites that waited for it,
+  /// and retire the draft copy and the outbox row.
   ///
   /// Leaves the row for its owner's next sweep when the account switched or
   /// the coordinator was disposed before the claim: the series is the
@@ -664,8 +701,9 @@ class ScheduledPostCoordinator {
   Future<void> _finishPublished(ScheduledPost post) async {
     _withdrawing.remove(post.eventId);
     final event = ScheduledPostsRepository.decodeEvent(post);
-    if (_repository.isAwaitingSeries(post)) {
-      return _retrySeriesAppend(post, event);
+    if (_repository.isAwaitingSeries(post) ||
+        _repository.isAwaitingHeldEvents(post)) {
+      return _retryFollowUps(post, event);
     }
     try {
       await _recordPublish(event, uploadId: post.uploadId);
@@ -679,6 +717,7 @@ class ScheduledPostCoordinator {
       );
     }
     await _deleteDraft(post.draftId);
+    await _publishHeldEvents(post);
     if (_actionAbandoned) return;
     // Before the claim: adding an episode its series already holds changes
     // nothing, and a crash after the claim would lose it for good.
@@ -690,19 +729,74 @@ class ScheduledPostCoordinator {
     // between — as duplicate DMs to a collaborator, with nothing to dedupe
     // them. Losing them to a crash after the claim is what an immediate
     // publish already does.
-    switch (series) {
-      case SeriesEpisodeOutcome.settled || SeriesEpisodeOutcome.unavailable:
-        await _repository.delete(post.eventId);
-      case SeriesEpisodeOutcome.retryLater:
-        await _repository.markAwaitingSeries(post.eventId);
-        _awaitingSeries.add(post.eventId);
-    }
+    await _retireUnlessUnfinished(post.eventId, series);
     await _sendCollaboratorInvites(event);
     Log.info(
       'Scheduled event ${post.eventId} is live',
       name: _logName,
       category: LogCategory.video,
     );
+  }
+
+  /// Deletes the row of a live post, or marks it for whatever it still owes:
+  /// its [series], or the held events no relay confirmed.
+  Future<void> _retireUnlessUnfinished(
+    String eventId,
+    SeriesEpisodeOutcome series,
+  ) async {
+    if (series == SeriesEpisodeOutcome.retryLater) {
+      await _repository.markAwaitingSeries(eventId);
+      _unfinished.add(eventId);
+      return;
+    }
+    final current = await _repository.getById(eventId);
+    if (current != null &&
+        ScheduledPostsRepository.heldEventsOf(current).isNotEmpty) {
+      await _repository.markAwaitingHeldEvents(eventId);
+      _unfinished.add(eventId);
+      return;
+    }
+    _unfinished.remove(eventId);
+    await _repository.delete(eventId);
+  }
+
+  /// Publishes the sound and captions the live [post] held back. The relay
+  /// may have published them itself, which [_broadcast] checks first. One no
+  /// relay confirms stays in the row for a later sweep.
+  Future<void> _publishHeldEvents(ScheduledPost post) async {
+    for (final held in ScheduledPostsRepository.heldEventsOf(post)) {
+      if (_actionAbandoned) return;
+      if (_repository.isHeldEventBackingOff(held, _now())) continue;
+      await _publishHeldEvent(post.eventId, held);
+    }
+  }
+
+  Future<void> _publishHeldEvent(String eventId, HeldPostEvent held) async {
+    final heldId = held.event.id;
+    EventPublishOutcome outcome;
+    try {
+      outcome = await _broadcast(held.event, isRetry: true);
+    } on AccountRestrictedPublishException {
+      outcome = EventPublishOutcome.transientFailure;
+    }
+    if (_actionAbandoned) return;
+    switch (outcome) {
+      case EventPublishOutcome.published:
+        // Before the row forgets it: saving a sound twice changes nothing,
+        // and a crash in between would lose it.
+        if (held.savesToMySounds) await _saveSound?.call(held.event);
+      case EventPublishOutcome.transientFailure:
+        _repository.recordClientPublishFailure(heldId);
+        return;
+      case EventPublishOutcome.rejected:
+        Log.warning(
+          'Every relay refused event $heldId (kind ${held.event.kind}) of '
+          'scheduled event $eventId; giving up on it',
+          name: _logName,
+          category: LogCategory.video,
+        );
+    }
+    await _repository.removeHeldEvent(eventId, heldId);
   }
 
   /// Adds the live [post] to its series, unless an earlier episode has yet to
@@ -734,6 +828,7 @@ class ScheduledPostCoordinator {
     return posts.any(
       (other) =>
           (other.isPending || other.status == ScheduledPostStatus.published) &&
+          !_repository.isAwaitingHeldEvents(other) &&
           other.publishAt < post.publishAt &&
           PublishedSeriesEpisode.seriesOf(
                 ScheduledPostsRepository.decodeEvent(other),
@@ -742,19 +837,18 @@ class ScheduledPostCoordinator {
     );
   }
 
-  /// Tries again to add the live [post] to its series, the one follow-up an
-  /// earlier pass could not finish, and retires its row once that is settled.
-  Future<void> _retrySeriesAppend(ScheduledPost post, Event event) async {
+  /// Tries again what an earlier pass could not finish for the live [post],
+  /// publishing its held events and adding it to its series, and retires its
+  /// row once both are settled.
+  Future<void> _retryFollowUps(ScheduledPost post, Event event) async {
     if (_actionAbandoned) return;
-    final series = await _addToSeries(post, event);
+    await _publishHeldEvents(post);
     if (_actionAbandoned) return;
-    switch (series) {
-      case SeriesEpisodeOutcome.settled || SeriesEpisodeOutcome.unavailable:
-        _awaitingSeries.remove(post.eventId);
-        await _repository.delete(post.eventId);
-      case SeriesEpisodeOutcome.retryLater:
-        _awaitingSeries.add(post.eventId);
-    }
+    final series = _repository.isAwaitingSeries(post)
+        ? await _addToSeries(post, event)
+        : SeriesEpisodeOutcome.settled;
+    if (_actionAbandoned) return;
+    await _retireUnlessUnfinished(post.eventId, series);
   }
 
   Future<void> _onSyncedWithdrawal(ScheduledPost post) async {
@@ -767,9 +861,36 @@ class ScheduledPostCoordinator {
 
   /// The post was withdrawn: its draft copy becomes an ordinary draft again,
   /// unless another row still holds it — a move hands the draft to its
-  /// replacement before the old row goes.
+  /// replacement before the old row goes. The row then stays until the relay
+  /// has let go of its held events.
   Future<void> _finalizeCancelled(ScheduledPost post) async {
     _withdrawing.remove(post.eventId);
+    if (!_repository.isAwaitingHeldEvents(post)) await _restoreDraft(post);
+    if (_actionAbandoned) return;
+    if (await _withdrewHeldEvents(post.eventId)) {
+      _unfinished.remove(post.eventId);
+      await _repository.delete(post.eventId);
+    } else {
+      await _repository.markAwaitingHeldEvents(post.eventId);
+      _unfinished.add(post.eventId);
+    }
+  }
+
+  /// Whether the relay is done with the held events of the cancelled post
+  /// [eventId]. A withdrawal from here takes them back first, but one from
+  /// another device may not have. After their time there is nothing left to
+  /// take back.
+  Future<bool> _withdrewHeldEvents(String eventId) async {
+    final post = await _repository.getById(eventId);
+    if (post == null || !post.publishAtUtc.isAfter(_now())) return true;
+    final outcome = await _repository.withdrawHeldEvents(
+      post,
+      stillOwner: () => _ownsOutbox,
+    );
+    return outcome == ScheduledPostCancelOutcome.cancelled;
+  }
+
+  Future<void> _restoreDraft(ScheduledPost post) async {
     final stillHeld = (await _repository.list()).any(
       (other) =>
           other.draftId == post.draftId &&
@@ -785,7 +906,6 @@ class ScheduledPostCoordinator {
       // the draft pre-fills Post details with the schedule they just undid.
       await _draftService.updateScheduledAt(draftId: post.draftId);
     }
-    await _repository.delete(post.eventId);
   }
 
   Future<void> _sendCollaboratorInvites(Event event) async {
@@ -914,8 +1034,8 @@ class ScheduledPostCoordinator {
         held.forEach(_acting.remove);
       }
       // The sweep woken by markPublished may have skipped the held row
-      // and disarmed the timer before the series append asked for a retry.
-      if (_timer == null && _awaitingSeries.isNotEmpty) {
+      // and disarmed the timer before a follow-up asked for a retry.
+      if (_timer == null && _unfinished.isNotEmpty) {
         await _scheduleNext();
       }
     }
@@ -959,7 +1079,7 @@ class ScheduledPostCoordinator {
           await _finalizeCancelled(post);
           return ScheduledPostActionOutcome.done;
         case ScheduledPostCancelOutcome.alreadyPublished:
-          if (broadcast == null || !_awaitingSeries.contains(eventId)) {
+          if (broadcast == null || !_unfinished.contains(eventId)) {
             await _finalizePublished(post.eventId);
           }
           return ScheduledPostActionOutcome.alreadyPublished;
@@ -1004,7 +1124,7 @@ class ScheduledPostCoordinator {
       // The time it already has, over a body an earlier move restamped,
       // signs the held event again: replacing it would withdraw and delete
       // the only copy. A failed one goes back to the relay as it is.
-      if (signed.id == post.eventId) {
+      if (signed.event.id == post.eventId) {
         return post.status == ScheduledPostStatus.failed
             ? retry(eventId)
             : ScheduledPostActionOutcome.done;
@@ -1016,20 +1136,14 @@ class ScheduledPostCoordinator {
 
       // The replacement is only handed off here, and the repository already
       // keeps a waking sweep from submitting it a second time.
-      await _repository.enqueue(
-        event: signed,
-        draftId: post.draftId,
-        uploadId: post.uploadId,
-        expireAfterSecs: post.expireAfterSecs,
-      );
-      await _repository.delete(post.eventId);
+      await _replace(post, signed);
       // Keep the draft's remembered time on the post's: a later withdrawal
       // hands it back offering the time it actually had, not the first one.
       await _draftService.updateScheduledAt(
         draftId: post.draftId,
         scheduledAt: newPublishAt,
       );
-      return _outcomeOfHandOff(await _repository.submit(signed.id));
+      return _outcomeOfHandOff(await _repository.submit(signed.event.id));
     });
   }
 
@@ -1063,7 +1177,7 @@ class ScheduledPostCoordinator {
 
       // Already dated now: broadcast the held event rather than replace it
       // with itself, which would delete the only copy before the broadcast.
-      if (signed.id == post.eventId) {
+      if (signed.event.id == post.eventId) {
         return await _publishHeldPost(post)
             ? ScheduledPostActionOutcome.done
             : ScheduledPostActionOutcome.unavailable;
@@ -1073,15 +1187,8 @@ class ScheduledPostCoordinator {
       if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
       if (withdrawn != ScheduledPostActionOutcome.done) return withdrawn;
 
-      hold(signed.id);
-      final replacement = await _repository.enqueue(
-        event: signed,
-        draftId: post.draftId,
-        uploadId: post.uploadId,
-        expireAfterSecs: post.expireAfterSecs,
-      );
-      await _repository.delete(post.eventId);
-      final published = await _publishHeldPost(replacement);
+      hold(signed.event.id);
+      final published = await _publishHeldPost(await _replace(post, signed));
       return published
           ? ScheduledPostActionOutcome.done
           : ScheduledPostActionOutcome.unavailable;
@@ -1110,24 +1217,80 @@ class ScheduledPostCoordinator {
     });
   }
 
-  Future<Event?> _resign(ScheduledPost post, {required int createdAt}) async {
+  /// Signs [post] and the events it holds back again for [createdAt], or
+  /// returns null when the signer refuses any of them.
+  Future<_SignedPost?> _resign(
+    ScheduledPost post, {
+    required int createdAt,
+  }) async {
     final source = ScheduledPostsRepository.decodeEvent(post);
+    final heldEvents = ScheduledPostsRepository.heldEventsOf(post);
     // Re-signing would strip the legacy proof and change the event ID even
     // on a no-op move. Keep the signed copy the relay may already hold.
     if (source.pubkey == ownerPubkey &&
         source.createdAt == createdAt &&
         hasPgpProof(source.tags)) {
-      return source;
+      return (event: source, heldEvents: heldEvents);
+    }
+    final resignedHeldEvents = <HeldPostEvent>[];
+    final replacedIds = <String, String>{};
+    for (final held in heldEvents) {
+      final resigned = await _resignHeldEvent(held, createdAt: createdAt);
+      if (resigned == null) return null;
+      resignedHeldEvents.add(resigned);
+      replacedIds[held.event.id] = resigned.event.id;
     }
     final body = restampScheduledEvent(
       source,
       createdAt: createdAt,
       expireAfterSecs: post.expireAfterSecs,
+      replacedIds: replacedIds,
     );
-    final signed = await _sign(
+    final signed = await _signForOwner(
       kind: source.kind,
       content: body.content,
       tags: body.tags,
+      createdAt: createdAt,
+      replacing: post.eventId,
+    );
+    return signed == null
+        ? null
+        : (event: signed, heldEvents: resignedHeldEvents);
+  }
+
+  Future<HeldPostEvent?> _resignHeldEvent(
+    HeldPostEvent held, {
+    required int createdAt,
+  }) async {
+    final event = held.event;
+    // Once its time has come the relay may have published it, even if it
+    // refused the video. A second copy would be a second sound.
+    final mayBePublic =
+        held.mayBeHeldByRelay && !held.publishAtUtc.isAfter(_now());
+    if (event.createdAt == createdAt || mayBePublic) return held;
+    final signed = await _signForOwner(
+      kind: event.kind,
+      content: event.content,
+      tags: event.tags,
+      createdAt: createdAt,
+      replacing: event.id,
+    );
+    return signed == null
+        ? null
+        : HeldPostEvent(signed, savesToMySounds: held.savesToMySounds);
+  }
+
+  Future<Event?> _signForOwner({
+    required int kind,
+    required String content,
+    required List<List<String>> tags,
+    required int createdAt,
+    required String replacing,
+  }) async {
+    final signed = await _sign(
+      kind: kind,
+      content: content,
+      tags: tags,
       createdAt: createdAt,
     );
     if (_actionAbandoned ||
@@ -1135,7 +1298,7 @@ class ScheduledPostCoordinator {
         signed.createdAt != createdAt ||
         signed.pubkey != ownerPubkey) {
       Log.error(
-        'Could not re-sign scheduled event ${post.eventId} for $createdAt',
+        'Could not re-sign scheduled event $replacing for $createdAt',
         name: _logName,
         category: LogCategory.video,
       );
@@ -1211,8 +1374,7 @@ class ScheduledPostCoordinator {
       final syncWait = untilSync.isNegative ? Duration.zero : untilSync;
       if (delay == null || syncWait < delay) delay = syncWait;
     }
-    if (_awaitingSeries.isNotEmpty &&
-        (delay == null || _syncInterval < delay)) {
+    if (_unfinished.isNotEmpty && (delay == null || _syncInterval < delay)) {
       delay = _syncInterval;
     }
     if (delay == null) return;

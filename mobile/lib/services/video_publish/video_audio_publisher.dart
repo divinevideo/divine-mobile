@@ -14,12 +14,14 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
+import 'package:openvine/models/held_post_event.dart';
 import 'package:openvine/services/audio_extraction_service.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/local_audio_event_publisher.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/sound_silence_trimmer.dart';
 import 'package:openvine/services/upload_manager.dart';
+import 'package:openvine/services/video_publish/scheduled_event_restamper.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/services/video_publish/video_event_tags.dart';
 import 'package:profile_repository/profile_repository.dart';
@@ -44,7 +46,11 @@ final class VideoAudioBlocked extends VideoAudioResolution {
 
 /// The audio step succeeded, possibly degraded.
 final class VideoAudioResolved extends VideoAudioResolution {
-  const VideoAudioResolved({required this.tags, required this.reuseDegraded});
+  const VideoAudioResolved({
+    required this.tags,
+    required this.reuseDegraded,
+    this.heldSound,
+  });
 
   /// Tags to append to the video event, in order: the selected-audio `e`
   /// reference, or the `allow_audio_reuse` marker with its `e` reference.
@@ -55,6 +61,10 @@ final class VideoAudioResolved extends VideoAudioResolution {
   /// cache (its tags are missing markers a retry would rebuild), and the
   /// caller is told so it can say so rather than reporting a clean success.
   final bool reuseDegraded;
+
+  /// The sound [tags] refer to, when it was signed for a scheduled video and
+  /// so is not public yet.
+  final HeldPostEvent? heldSound;
 }
 
 /// How publishing an imported or extracted sound as a Kind 1063 ended.
@@ -63,9 +73,13 @@ sealed class _SoundOutcome {
 }
 
 final class _SoundPublished extends _SoundOutcome {
-  const _SoundPublished(this.eventId);
+  const _SoundPublished(this.eventId) : held = null;
+
+  /// Signed for a scheduled video, and not sent yet.
+  _SoundPublished.held(HeldPostEvent this.held) : eventId = held.event.id;
 
   final String eventId;
+  final HeldPostEvent? held;
 }
 
 /// The sound has nothing to hear, so it was deliberately not published.
@@ -164,6 +178,10 @@ class VideoAudioPublisher {
   /// Any other video signed afresh points to the sound that an earlier attempt
   /// at it already published with the same credit, if there is one.
   ///
+  /// With [scheduledCreatedAt], the time a scheduled video is signed for, the
+  /// sound is signed for that time too and handed back as
+  /// [VideoAudioResolved.heldSound] instead of being sent (#12432).
+  ///
   /// Returns [VideoAudioBlocked] when the publish must stop, and
   /// [VideoAudioResolved] with the tags to append otherwise.
   ///
@@ -177,6 +195,8 @@ class VideoAudioPublisher {
   /// * [AccountRestrictedPublishException] when the authoritative relay
   ///   reports the account suspended or banned while an imported or
   ///   provider sound's Kind 1063 is published.
+  /// * [ScheduledSignatureTimestampException] when the signer does not keep
+  ///   [scheduledCreatedAt] for an imported or provider sound.
   Future<VideoAudioResolution> resolveForPublish({
     required PendingUpload upload,
     required String videoDTag,
@@ -187,7 +207,9 @@ class VideoAudioPublisher {
     AudioShareAttribution? audioShareAttribution,
     String? selectedAudioEventId,
     String? selectedAudioRelay,
+    int? scheduledCreatedAt,
   }) async {
+    HeldPostEvent? heldSound;
     var selectedAudioReferenceId = selectedAudioEventId;
     var selectedAudioReferenceRelay = selectedAudioRelay;
     var renderedAudioAttribution = audioShareAttribution;
@@ -283,8 +305,10 @@ class VideoAudioPublisher {
               videoDTag: videoDTag,
               pubkey: userPubkey,
               relayHint: relayHint,
+              scheduledCreatedAt: scheduledCreatedAt,
             )) {
-          case _SoundPublished(:final eventId):
+          case _SoundPublished(:final eventId, :final held):
+            heldSound = held;
             selectedAudioReferenceId = eventId;
             selectedAudioReferenceRelay = relayHint;
           case _SoundSilent():
@@ -322,14 +346,17 @@ class VideoAudioPublisher {
       }
       // Fixed, because the first connected relay can change between attempts.
       final relayHint = _relayPublisher.trustedRelayUrl;
-      selectedAudioReferenceId = await _publishProviderAudioBridge(
+      final bridge = await _publishProviderAudioBridge(
         upload: upload,
         audio: selectedAudio!,
         allowAudioReuse: allowAudioReuse,
         videoDTag: videoDTag,
         pubkey: userPubkey,
         relayHint: relayHint,
+        scheduledCreatedAt: scheduledCreatedAt,
       );
+      heldSound = bridge?.held;
+      selectedAudioReferenceId = bridge?.eventId;
       selectedAudioReferenceRelay = relayHint;
       if (selectedAudioReferenceId == null) {
         // Only a creator who asked for reusable audio/credit loses the
@@ -431,10 +458,12 @@ class VideoAudioPublisher {
               relayHint: relayHint,
               videoTitle: upload.title,
               attribution: renderedAudioAttribution,
+              scheduledCreatedAt: scheduledCreatedAt,
             );
 
         switch (extracted) {
-          case _SoundPublished(eventId: final audioEventId):
+          case _SoundPublished(eventId: final audioEventId, :final held):
+            heldSound = held;
             // Format: ["e", <audio-event-id>, <relay-hint>, "audio"]
             tags.add(['e', audioEventId, relayHint, 'audio']);
             Log.info(
@@ -485,7 +514,11 @@ class VideoAudioPublisher {
       }
     }
 
-    return VideoAudioResolved(tags: tags, reuseDegraded: reuseDegraded);
+    return VideoAudioResolved(
+      tags: tags,
+      reuseDegraded: reuseDegraded,
+      heldSound: heldSound,
+    );
   }
 
   /// Whether [attribution] credits the sound that [signedVideo] shares
@@ -614,7 +647,8 @@ class VideoAudioPublisher {
   /// 1063 credited with [attribution].
   ///
   /// Returns [_SoundSilent] when the file has nothing to hear and
-  /// [_SoundFailed] when a step fails.
+  /// [_SoundFailed] when a step fails. With [scheduledCreatedAt] the sound is
+  /// signed for that time and held instead of being sent.
   ///
   /// Throws [AccountRestrictedPublishException] when the authoritative relay
   /// reports the account suspended or banned.
@@ -625,6 +659,7 @@ class VideoAudioPublisher {
     required String videoDTag,
     required String pubkey,
     required String relayHint,
+    required int? scheduledCreatedAt,
   }) async {
     final result = await _localAudioPublisher.publish(
       audio: audio,
@@ -632,6 +667,7 @@ class VideoAudioPublisher {
       allowAudioReuse: allowAudioReuse,
       sourceVideoReference: _sourceVideoReference(pubkey, videoDTag),
       sourceVideoRelay: relayHint,
+      scheduledCreatedAt: scheduledCreatedAt,
     );
     final LocalAudioPublished published;
     switch (result) {
@@ -648,24 +684,12 @@ class VideoAudioPublisher {
           LocalAudioPublishFailure.relayRejected => const _SoundFailed(),
         };
     }
-    final signedAudioEvent = published.event;
-
-    final savedSoundsService = _savedSoundsService;
-    if (savedSoundsService != null) {
-      final importedAudioEvent = AudioEvent.fromNostrEvent(signedAudioEvent);
-      try {
-        await savedSoundsService.saveSound(importedAudioEvent);
-        await _mirrorSavedSound(importedAudioEvent);
-      } catch (e) {
-        Log.warning(
-          'Failed to save imported audio event to My Sounds: $e',
-          name: _logName,
-          category: LogCategory.video,
-        );
-      }
+    final sound = published.event;
+    if (scheduledCreatedAt != null) {
+      return _SoundPublished.held(HeldPostEvent(sound, savesToMySounds: true));
     }
-
-    return _SoundPublished(signedAudioEvent.id);
+    await savePublishedSound(sound);
+    return _SoundPublished(sound.id);
   }
 
   /// Publishes a Kind 1063 that credits an external-provider catalog sound
@@ -673,20 +697,22 @@ class VideoAudioPublisher {
   ///
   /// It is stamped with when [upload] began, so another attempt at the same
   /// post signs the same event, and the relays keep one. That needs the same
-  /// [relayHint] on every attempt.
+  /// [relayHint] on every attempt. With [scheduledCreatedAt] it is stamped with
+  /// that time instead, and held rather than sent.
   ///
-  /// Returns the published event id, or `null` when the sound lacks durable
-  /// public credit or a step fails.
+  /// Returns the event, or `null` when the sound lacks durable public credit
+  /// or a step fails.
   ///
   /// Throws [AccountRestrictedPublishException] when the authoritative relay
   /// reports the account suspended or banned.
-  Future<String?> _publishProviderAudioBridge({
+  Future<_SoundPublished?> _publishProviderAudioBridge({
     required PendingUpload upload,
     required AudioEvent audio,
     required bool allowAudioReuse,
     required String videoDTag,
     required String pubkey,
     required String relayHint,
+    required int? scheduledCreatedAt,
   }) async {
     final external = audio.externalSource;
     final url = audio.url;
@@ -715,8 +741,9 @@ class VideoAudioPublisher {
       id: '',
       pubkey: pubkey,
       createdAt:
+          scheduledCreatedAt ??
           upload.createdAt.millisecondsSinceEpoch ~/
-          Duration.millisecondsPerSecond,
+              Duration.millisecondsPerSecond,
       url: url,
       mimeType: audio.mimeType,
       duration: audio.duration,
@@ -747,12 +774,16 @@ class VideoAudioPublisher {
       tags: bridge.toTags(),
       createdAt: bridge.createdAt,
     );
-    if (event == null ||
-        await _relayPublisher.publishViaWebSocket(event) !=
-            EventPublishOutcome.published) {
+    if (event == null) return null;
+    if (scheduledCreatedAt != null) {
+      requireScheduledTimestamp(event, scheduledCreatedAt);
+      return _SoundPublished.held(HeldPostEvent(event));
+    }
+    if (await _relayPublisher.publishViaWebSocket(event) !=
+        EventPublishOutcome.published) {
       return null;
     }
-    return event.id;
+    return _SoundPublished(event.id);
   }
 
   /// Publishes an explicitly approved owner's original video sound.
@@ -795,7 +826,9 @@ class VideoAudioPublisher {
   /// Returns [_SoundSilent] when the video has nothing to hear, and
   /// [_SoundFailed] when a step fails or, with [enforceOwner], the operation
   /// goes stale. The audio title uses [attribution] or [videoTitle] when
-  /// provided, falling back to "Original sound - @username".
+  /// provided, falling back to "Original sound - @username". With
+  /// [scheduledCreatedAt] the sound is signed for that time and held instead
+  /// of being sent.
   Future<_SoundOutcome> _publishExtractedAudioEvent({
     required String videoPath,
     required String videoDTag,
@@ -806,6 +839,7 @@ class VideoAudioPublisher {
     int? sourceVideoKind,
     bool enforceOwner = false,
     bool Function()? isOperationCurrent,
+    int? scheduledCreatedAt,
   }) async {
     Log.info(
       'Starting audio extraction and publishing flow',
@@ -1000,6 +1034,7 @@ class VideoAudioPublisher {
           licenseName: attribution?.licenseName,
         ),
         tags: audioEvent.toTags(),
+        createdAt: scheduledCreatedAt,
       );
 
       if (signedAudioEvent == null ||
@@ -1020,6 +1055,13 @@ class VideoAudioPublisher {
         name: _logName,
         category: LogCategory.video,
       );
+
+      if (scheduledCreatedAt != null) {
+        requireScheduledTimestamp(signedAudioEvent, scheduledCreatedAt);
+        return _SoundPublished.held(
+          HeldPostEvent(signedAudioEvent, savesToMySounds: true),
+        );
+      }
 
       Log.info(
         'Step 4: Publishing audio event to relays',
@@ -1049,26 +1091,7 @@ class VideoAudioPublisher {
       if (enforceOwner && isOperationCurrent?.call() == false) {
         return _SoundPublished(signedAudioEvent.id);
       }
-      final savedSoundsService = _savedSoundsService;
-      if (savedSoundsService != null) {
-        final publishedAudioEvent = AudioEvent.fromNostrEvent(signedAudioEvent);
-        try {
-          await savedSoundsService.saveSound(publishedAudioEvent);
-          await _mirrorSavedSound(publishedAudioEvent);
-          Log.info(
-            'Saved published audio event to My Sounds: ${signedAudioEvent.id}',
-            name: _logName,
-            category: LogCategory.video,
-          );
-        } catch (e) {
-          Log.warning(
-            'Failed to save published audio event to My Sounds: $e',
-            name: _logName,
-            category: LogCategory.video,
-          );
-        }
-      }
-
+      await savePublishedSound(signedAudioEvent);
       return _SoundPublished(signedAudioEvent.id);
     } on AudioExtractionException catch (e) {
       Log.warning(
@@ -1110,6 +1133,31 @@ class VideoAudioPublisher {
           );
         }
       }
+    }
+  }
+
+  /// Adds [sound], which the creator just made public, to My Sounds here and
+  /// on their other devices.
+  ///
+  /// Best-effort: the sound is out either way, so a failure is only logged.
+  Future<void> savePublishedSound(Event sound) async {
+    final savedSoundsService = _savedSoundsService;
+    if (savedSoundsService == null) return;
+    try {
+      final audio = AudioEvent.fromNostrEvent(sound);
+      await savedSoundsService.saveSound(audio);
+      await _mirrorSavedSound(audio);
+      Log.info(
+        'Saved published audio event to My Sounds: ${sound.id}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+    } catch (e) {
+      Log.warning(
+        'Failed to save published audio event to My Sounds: $e',
+        name: _logName,
+        category: LogCategory.video,
+      );
     }
   }
 

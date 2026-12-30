@@ -15,6 +15,7 @@ import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/extensions/edited_audio_tracks.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/held_post_event.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
@@ -532,16 +533,6 @@ class VideoPublishService {
         ],
       );
 
-      final captionTrack = draftCaptionTrack(draft);
-      final textTrackRefs = captionTrack != null
-          ? await timeline.measure(
-              PublishPhases.subtitles,
-              () => _publishSubtitleAssets(captionTrack, pendingUpload),
-            )
-          : const <String>[];
-
-      _seriesParts.report(draftId: draft.id, progress: _progressAfterMetadata);
-
       if (draft.scheduledAt != null && scheduledPostsRepository == null) {
         // No outbox to hold the signed event: the session cannot schedule
         // yet. Posting now would publish something the creator timed for
@@ -554,10 +545,29 @@ class VideoPublishService {
         return const PublishError(PublishErrorKind.scheduleRejected);
       }
 
-      var audioReuseDegraded = false;
+      // Decided once: the captions, the sound and the video must agree on when
+      // they become public.
       final scheduledAt = _effectiveScheduledAt(draft);
+      Event? heldCaptions;
+      final captionTrack = draftCaptionTrack(draft);
+      final textTrackRefs = captionTrack != null
+          ? await timeline.measure(
+              PublishPhases.subtitles,
+              () => _publishSubtitleAssets(
+                captionTrack,
+                pendingUpload,
+                scheduledAt: scheduledAt,
+                onHeld: (event) => heldCaptions = event,
+              ),
+            )
+          : const <String>[];
+
+      _seriesParts.report(draftId: draft.id, progress: _progressAfterMetadata);
+
+      var audioReuseDegraded = false;
       final expireTime = draft.expireTime;
       Event? scheduledEvent;
+      HeldPostEvent? heldSound;
       Event? publishedEvent;
       final playedSound = draft.playedSelectedSound;
       final published = await timeline.measure(
@@ -613,7 +623,10 @@ class VideoPublishService {
           scheduledAt: scheduledAt,
           onScheduledEventSigned: scheduledAt == null
               ? null
-              : (event) => scheduledEvent = event,
+              : (event, sound) {
+                  scheduledEvent = event;
+                  heldSound = sound;
+                },
         ),
       );
 
@@ -643,6 +656,10 @@ class VideoPublishService {
             draft: draft,
             upload: pendingUpload,
             event: signedForLater,
+            heldEvents: [
+              ?heldSound,
+              if (heldCaptions case final captions?) HeldPostEvent(captions),
+            ],
             publishAt: scheduledAt,
             audioReuseDegraded: audioReuseDegraded,
           ),
@@ -731,11 +748,13 @@ class VideoPublishService {
     return scheduledAt;
   }
 
-  /// Stores the signed [event] and hands it to the relay's hold queue.
+  /// Stores the signed [event] with the [heldEvents] it points to and hands
+  /// them to the relay's hold queue.
   Future<PublishResult> _scheduleSignedEvent({
     required DivineVideoDraft draft,
     required PendingUpload upload,
     required Event event,
+    required List<HeldPostEvent> heldEvents,
     required DateTime publishAt,
     required bool audioReuseDegraded,
   }) async {
@@ -745,6 +764,7 @@ class VideoPublishService {
       draftId: draft.id,
       uploadId: upload.id,
       expireAfterSecs: draft.expireTime?.inSeconds,
+      heldEvents: heldEvents,
     );
     final submit = await repository.submit(event.id);
     switch (submit.outcome) {
@@ -781,13 +801,18 @@ class VideoPublishService {
   /// Uploads the VTT to Blossom and publishes the Kind 39307 subtitle event
   /// for [track], returning the `text-track` refs for the video event.
   ///
+  /// For a post scheduled at [scheduledAt] the event is signed for that time
+  /// and handed to [onHeld] instead of being published.
+  ///
   /// Captions are best-effort: any failure logs a warning and returns the
   /// refs collected so far (possibly empty) so the video publish proceeds
   /// without captions rather than failing.
   Future<List<String>> _publishSubtitleAssets(
     CaptionTrack track,
-    PendingUpload upload,
-  ) async {
+    PendingUpload upload, {
+    required DateTime? scheduledAt,
+    required void Function(Event event) onHeld,
+  }) async {
     try {
       final vineId = upload.videoId;
       if (vineId == null || vineId.isEmpty) return const [];
@@ -813,14 +838,22 @@ class VideoPublishService {
       }
 
       try {
+        Event? signedForLater;
         final coordsRef = await videoEventPublisher
             .publishSubtitleTrack(
               vineId: vineId,
               vttContent: vtt,
               blossomUrl: blossomUrl,
               lang: _languageCode(track.languageTag),
+              createdAt: scheduledAt == null
+                  ? null
+                  : scheduledAt.millisecondsSinceEpoch ~/ 1000,
+              onScheduledEventSigned: scheduledAt == null
+                  ? null
+                  : (event) => signedForLater = event,
             )
             .timeout(_subtitlePublishTimeout);
+        if (signedForLater case final event?) onHeld(event);
         return [blossomUrl, ?coordsRef];
       } on TimeoutException catch (e) {
         Log.warning(

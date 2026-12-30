@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/services/video_publish/scheduled_event_restamper.dart';
 
 void main() {
@@ -52,6 +53,31 @@ void main() {
       final position = source.tags.indexWhere((t) => t[0] == 'expiration');
       expect(result.tags[position], ['expiration', '1800090000']);
       expect(result.tags.where((t) => t[0] == 'expiration'), hasLength(1));
+    });
+
+    test('names a sound signed again by its new id, and no other', () {
+      final source = Event(
+        pubkey,
+        34236,
+        [
+          const ['d', 'video-id'],
+          ['e', '1' * 64, 'wss://relay.divine.video', 'audio'],
+          ['e', '2' * 64, 'wss://relay.divine.video', 'reply'],
+        ],
+        '',
+        createdAt: 1800000000,
+      );
+
+      final result = restampScheduledEvent(
+        source,
+        createdAt: 1800003600,
+        replacedIds: {'1' * 64: '3' * 64},
+      );
+
+      expect(result.tags.where((tag) => tag[0] == 'e'), [
+        ['e', '3' * 64, 'wss://relay.divine.video', 'audio'],
+        ['e', '2' * 64, 'wss://relay.divine.video', 'reply'],
+      ]);
     });
 
     test('drops the PGP proof an earlier app version signed', () {
@@ -168,6 +194,22 @@ void main() {
 
       expect(source.tags.first, ['d', 'video-id']);
       expect(result.tags.first, ['d', 'video-id', 'mutated']);
+    });
+  });
+
+  group('requireScheduledTimestamp', () {
+    test('accepts an event dated as asked', () {
+      expect(
+        () => requireScheduledTimestamp(held(), 1800000000),
+        returnsNormally,
+      );
+    });
+
+    test('throws when the signer changed the date', () {
+      expect(
+        () => requireScheduledTimestamp(held(), 1800003600),
+        throwsA(isA<ScheduledSignatureTimestampException>()),
+      );
     });
   });
 }
