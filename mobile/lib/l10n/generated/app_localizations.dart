@@ -7916,6 +7916,66 @@ abstract class AppLocalizations {
   /// **'Show keyboard'**
   String get dmComposerShowKeyboard;
 
+  /// No description provided for @dmWatchTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch or create together'**
+  String get dmWatchTogether;
+
+  /// No description provided for @dmShareSix.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Six at Six'**
+  String get dmShareSix;
+
+  /// No description provided for @dmInviteWeekAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite to create for seven days'**
+  String get dmInviteWeekAction;
+
+  /// No description provided for @dmInviteWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Want to make clips together for seven days? Tap Watch or create together to join. Skip any day or leave whenever you like.'**
+  String get dmInviteWeek;
+
+  /// No description provided for @dmAcceptWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m in! Let’s make clips together this week.'**
+  String get dmAcceptWeek;
+
+  /// No description provided for @dmExitWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m leaving our clip week.'**
+  String get dmExitWeek;
+
+  /// No description provided for @dmDeclineWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks, I’ll skip this week.'**
+  String get dmDeclineWeek;
+
+  /// No description provided for @dmCancelWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'I’m cancelling my clip week invitation.'**
+  String get dmCancelWeek;
+
+  /// No description provided for @dmWeekClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'No shared activities are available right now.'**
+  String get dmWeekClosed;
+
+  /// No description provided for @dmWeekStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the current draft and choose an activity again.'**
+  String get dmWeekStale;
+
   /// Screen-reader label for the camera button in the DM composer's row of actions. It opens the camera to record clips, which wait in the field until the person taps send.
   ///
   /// In en, this message translates to:
@@ -9481,6 +9541,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New'**
   String get feedModeNew;
+
+  /// No description provided for @feedFollowingCatchUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Since your last visit'**
+  String get feedFollowingCatchUp;
+
+  /// No description provided for @feedFollowingCaughtUp.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re caught up here'**
+  String get feedFollowingCaughtUp;
+
+  /// No description provided for @feedFollowingReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset last visit'**
+  String get feedFollowingReset;
+
+  /// No description provided for @feedFollowingCatchUpVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video {number}'**
+  String feedFollowingCatchUpVideo(int number);
 
   /// No description provided for @feedModeFollowing.
   ///
@@ -16489,6 +16573,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{actorName} reposted your video'**
   String notificationRepostedYourVideo(String actorName);
+
+  /// No description provided for @notificationReturnedWithVine.
+  ///
+  /// In en, this message translates to:
+  /// **'{actorName} is back with a new vine'**
+  String notificationReturnedWithVine(String actorName);
 
   /// Shown when a creator the user subscribed to (belled) publishes a new video. Unlike the other notification verbs this is not a reaction to the user's own content.
   ///

@@ -37,6 +37,7 @@ import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubi
 import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
 import 'package:openvine/config/official_accounts.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/collaborator_invite.dart';
@@ -5807,6 +5808,75 @@ void main() {
 
         expect(find.byType(MoreSheetContent), findsOneWidget);
       });
+
+      testWidgets(
+        'a staff invitation stays in the field and rechecks permission on Send',
+        (tester) async {
+          var hidden = false;
+          when(
+            () => mockBlocklist.isHiddenFromDmsForAccount(
+              currentPubkey,
+              otherPubkey,
+            ),
+          ).thenAnswer((_) => hidden);
+          await tester.pumpWidget(
+            buildSubject(
+              state: const ConversationState(status: ConversationStatus.loaded),
+              extraOverrides: [
+                nostrSessionProvider.overrideWith(
+                  () => FixedNostrSession(
+                    const NostrSessionReadiness.identityKnown(
+                      pubkey: currentPubkey,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+          MessageInputBar bar() =>
+              tester.widget<MessageInputBar>(find.byType(MessageInputBar));
+          final control = bar().actions
+              .whereType<MessageInputButtonAction>()
+              .where(
+                (a) => a.semanticIdentifier == 'dm_composer_together_button',
+              )
+              .firstOrNull;
+          if (!socialPreview) {
+            expect(control, isNull);
+            return;
+          }
+          control!.onPressed!();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.dmInviteWeekAction));
+          await tester.pumpAndSettle();
+          expect(bar().controller!.text, l10n.dmInviteWeek);
+          verifyNever(
+            () => mockBloc.add(any(that: isA<ConversationMessageSent>())),
+          );
+          hidden = true;
+          bar().onSend(l10n.dmInviteWeek);
+          await tester.pump();
+          verifyNever(
+            () => mockBloc.add(any(that: isA<ConversationMessageSent>())),
+          );
+          expect(bar().controller!.text, l10n.dmInviteWeek);
+          hidden = false;
+          bar().onSend(l10n.dmInviteWeek);
+          await tester.pumpAndSettle();
+          final sent =
+              verify(
+                    () => mockBloc.add(
+                      captureAny(that: isA<ConversationMessageSent>()),
+                    ),
+                  ).captured.single
+                  as ConversationMessageSent;
+          expect(sent.additionalTags, [
+            [weekTag, 'invite'],
+          ]);
+          expect(sent.recipientPubkeys, [otherPubkey]);
+        },
+      );
 
       testWidgets('renders $MessageInputBar', (tester) async {
         await tester.pumpWidget(buildSubject());

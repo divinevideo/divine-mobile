@@ -12,6 +12,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/features/social_return/following_catch_up.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/screens/feed/feed_immersive_cubit.dart';
@@ -20,6 +22,7 @@ import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
@@ -58,6 +61,7 @@ void main() {
       // ignore: strict_raw_type
       List overrides = const [],
       bool isPreviewMode = false,
+      Widget? catchUp,
     }) {
       return ProviderScope(
         overrides: overrides.cast(),
@@ -74,7 +78,10 @@ void main() {
                       value: mockVolumeCubit,
                     ),
                   ],
-                  child: FeedModeSwitch(isPreviewMode: isPreviewMode),
+                  child: FeedModeSwitch(
+                    isPreviewMode: isPreviewMode,
+                    catchUp: catchUp,
+                  ),
                 ),
               ],
             ),
@@ -102,6 +109,63 @@ void main() {
     // Full-length 64-char pubkeys — never truncate.
     final listOwner = 'a' * 64;
     final otherListOwner = 'b' * 64;
+
+    testWidgets('catch-up rechecks visibility after selection and can reset', (
+      tester,
+    ) async {
+      final seconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final video = VideoEvent(
+        id: 'f' * 64,
+        pubkey: otherListOwner,
+        createdAt: seconds - 10,
+        content: '',
+        timestamp: DateTime.now(),
+        videoUrl: 'https://example.test/video.mp4',
+      );
+      final key = FollowingVisits.key(listOwner);
+      SharedPreferences.setMockInitialValues({key: seconds - 60});
+      final prefs = await SharedPreferences.getInstance();
+      when(() => mockBloc.state).thenReturn(
+        VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          mode: FeedMode.following,
+          videos: [video],
+        ),
+      );
+      when(() => mockBloc.isClosed).thenReturn(false);
+      var hidden = false;
+      final opened = <int>[];
+      await tester.pumpWidget(
+        createTestWidget(
+          catchUp: FollowingCatchUp(
+            owner: listOwner,
+            visits: FollowingVisits(prefs),
+            hidden: (_) => hidden,
+            open: opened.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tapClock() async {
+        await tester.tap(find.byType(DivineIconButton).first);
+        await tester.pumpAndSettle();
+      }
+
+      await tapClock();
+      await tester.tap(find.text(l10n.feedFollowingCatchUpVideo(1)));
+      await tester.pumpAndSettle();
+      expect(opened, [0]);
+      await tapClock();
+      hidden = true;
+      await tester.tap(find.text(l10n.feedFollowingCatchUpVideo(1)));
+      await tester.pumpAndSettle();
+      expect(opened, [0]);
+      await tapClock();
+      expect(find.text(l10n.feedFollowingCaughtUp), findsOneWidget);
+      await tester.tap(find.text(l10n.feedFollowingReset));
+      await tester.pumpAndSettle();
+      expect(prefs.containsKey(key), isFalse);
+    });
 
     PeopleListSearchResult peopleList({
       required String id,

@@ -13,6 +13,8 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit
 import 'package:openvine/config/adaptive_classics.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/social_return/following_catch_up.dart';
+import 'package:openvine/features/social_return/social_return.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart'
     show ViewTrafficSource;
@@ -318,6 +320,18 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncFeedActive();
       if (!mounted) return;
+      if (socialPreview) {
+        final owner = ref.read(nostrSessionProvider).signedInPubkey;
+        if (owner != null) {
+          runDetached(
+            FollowingVisits(ref.read(sharedPreferencesProvider))
+                .clearOtherAccounts(owner),
+            'clear old Following visit',
+            logName: 'VideoFeedView',
+            category: LogCategory.ui,
+          );
+        }
+      }
       final initialVideos = context.read<VideoFeedBloc>().state.videos;
       if (initialVideos.isNotEmpty) {
         runDetached(
@@ -367,6 +381,13 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   }
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
+
+  bool _hiddenForCatchUp(String viewer, VideoEvent video) {
+    if (ref.read(nostrSessionProvider).signedInPubkey != viewer) return true;
+    final repository = ref.read(videosRepositoryProvider);
+    return repository.isBlockedOrSourceHidden(video) ||
+        repository.isVideoKnownDeleted(video);
+  }
 
   void _animateToPage(int index) {
     final feedVideosState = _feedVideosKey.currentState;
@@ -515,7 +536,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
         desktopLayout ||
         (isDesktopLayoutPlatform &&
             ref.watch(isFeatureEnabledProvider(FeatureFlag.desktopLayout)));
-    final viewer = desktopEnabled
+    final viewer = (desktopEnabled || socialPreview)
         ? ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey))
         : null;
     Widget onStage(
@@ -896,7 +917,26 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     child: Stack(
                       children: [
                         feedVideos(staged: false),
-                        const FeedModeSwitch(),
+                        FeedModeSwitch(
+                          catchUp:
+                              socialPreview &&
+                                  viewer != null &&
+                                  isHomeTab &&
+                                  (!isShellObscured ||
+                                      overlayVisibility.hasVisibleOverlay) &&
+                                  state.source.type ==
+                                      VideoFeedSourceType.following
+                              ? FollowingCatchUp(
+                                  owner: viewer,
+                                  visits: FollowingVisits(
+                                    ref.read(sharedPreferencesProvider),
+                                  ),
+                                  hidden: (video) =>
+                                      _hiddenForCatchUp(viewer, video),
+                                  open: _animateToPage,
+                                )
+                              : null,
+                        ),
                       ],
                     ),
                   ),
