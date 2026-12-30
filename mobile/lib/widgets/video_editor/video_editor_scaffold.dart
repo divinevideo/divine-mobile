@@ -680,9 +680,15 @@ class _TimelineSectionState extends State<_TimelineSection>
             ),
           ),
           // The part of its way that leads over the timeline, which covers
-          // what the preview draws beyond its bounds.
-          const Positioned.fill(
-            child: ClipRect(child: RecorderEditorFlyingPicture()),
+          // what the preview draws beyond its bounds. Once the timeline is
+          // gone that copy shows the whole way, and this one would double the
+          // picture where it fades into the clip button.
+          Positioned.fill(
+            child: RecorderEditorArrivalBuilder(
+              builder: (context, arrival, picture) =>
+                  Opacity(opacity: arrival > 0 ? 1 : 0, child: picture),
+              child: const ClipRect(child: RecorderEditorFlyingPicture()),
+            ),
           ),
         ],
       ),
