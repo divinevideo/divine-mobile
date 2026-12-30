@@ -8,12 +8,13 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 
 /**
  * Builds an overlay track's audio path with [processor] in it, so the track
- * plays through its equalizer.
+ * plays through its equalizer, and has [clock] tell when it is heard.
  */
 @UnstableApi
 internal class TrackEqualizerRenderersFactory(
     context: Context,
     private val processor: TrackEqualizerAudioProcessor,
+    private val clock: OverlayOutputClock,
 ) : DefaultRenderersFactory(context) {
 
     override fun buildAudioSink(
@@ -26,5 +27,6 @@ internal class TrackEqualizerRenderersFactory(
             .setEnableFloatOutput(false)
             .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
             .setAudioProcessors(arrayOf(processor))
+            .setAudioOutputProvider(OverlayAudioOutputProvider(context, clock))
             .build()
 }

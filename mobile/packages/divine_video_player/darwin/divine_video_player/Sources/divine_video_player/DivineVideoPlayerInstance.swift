@@ -504,7 +504,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 player?.play()
                 player?.rate = Float(speed)
                 updateFeedDownloadDemand()
-                audioOverlayManager.resumeActive(speed: speed)
+                audioOverlayManager.resume(audioOverlayClock)
             }
             result(nil)
         case "pause":
@@ -513,7 +513,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             playsWhenLeavingEnd = false
             resumesAfterLoopingRebuild = false
             player?.pause()
-            audioOverlayManager.pauseAndDeactivateAll()
+            syncAudioOverlays()
             result(nil)
         case "stop":
             handleStop(result: result)
@@ -1944,12 +1944,26 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     /// Syncs audio overlays to the current global video position.
     private func syncAudioOverlays() {
-        guard let player else { return }
-        audioOverlayManager.update(
-            videoPositionSec: max(CMTimeGetSeconds(player.currentTime()), 0),
-            isPlaying: player.rate > 0,
-            speed: speed
-        )
+        guard player != nil else { return }
+        audioOverlayManager.update(audioOverlayClock)
+    }
+
+    /// The player's clock, for the audio overlays to follow.
+    private var audioOverlayClock: AudioOverlayClock {
+        let position = player?.currentTime() ?? .zero
+        let positionSec = position.isNumeric ? max(position.seconds, 0) : 0
+        var clock = AudioOverlayClock(
+            videoSec: positionSec, isPlaying: (player?.rate ?? 0) > 0, speed: speed)
+        if isLooping, totalDuration > 0 {
+            clock.lap = loopTimeRange.map { $0.start.seconds..<$0.end.seconds } ?? 0..<totalDuration
+        }
+        // The rate is what was asked for; the timebase stands still until the
+        // picture moves, and while the player waits for data.
+        if let timebase = player?.currentItem?.timebase, CMTimebaseGetRate(timebase) > 0 {
+            let host = CMSyncConvertTime(position, from: timebase, to: CMClockGetHostTimeClock())
+            if host.isNumeric { clock.hostSec = host.seconds }
+        }
+        return clock
     }
 
     // MARK: - Observers
@@ -2223,6 +2237,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 guard let self else { return }
                 if self.player?.timeControlStatus == .playing {
                     self.textureOutput?.playbackDidStart()
+                    // A sound close ahead is cued as soon as the clock runs.
+                    self.syncAudioOverlays()
                     if self.deferredClipAudioLoop && !self.isBackgrounded { self.startClipAudioLoop() }
                 }
                 self.realignClipAudioLoop()
@@ -3132,7 +3148,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 player?.play()
                 player?.rate = Float(speed)
                 updateFeedDownloadDemand()
-                audioOverlayManager.resumeActive(speed: speed)
+                audioOverlayManager.resume(audioOverlayClock)
             }
         }
         // Resync unconditionally: a status change suppressed by the gate
