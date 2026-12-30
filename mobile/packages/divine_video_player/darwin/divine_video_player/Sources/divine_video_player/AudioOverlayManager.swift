@@ -556,9 +556,21 @@ final class AudioOverlayManager {
         let expectedAudioSec = entry.audioSec(atVideoSec: clock.videoSec)
         let rate = clock.speed * entry.speed
         setEnd(of: entry, lap: clock.lap)
+        // Drift is measured in video time: that is how far the sound is off
+        // the picture, whatever the track's speed.
+        let playerSec = CMTimeGetSeconds(entry.player.currentTime())
+        let behindSec = expectedAudioSec - (playerSec + entry.playingStartSec)
+        let isRunning = entry.player.rate > 0
+        // It has ended slightly ahead of the picture. Started again, it would
+        // repeat its last moment.
+        if entry.isActive, !isRunning,
+            abs(entry.videoSec(ofFileSec: behindSec)) <= AudioOverlaySeekLead.driftThresholdSec
+        {
+            return
+        }
         // A player that has stopped at its end is still active, but only a
         // start gets it going again: a seek would leave it silent.
-        guard entry.isActive, entry.player.rate > 0 else {
+        guard entry.isActive, isRunning else {
             if isReady(entry, forAudioSec: expectedAudioSec) {
                 start(entry, rate: rate, context: "playback start")
                 return
@@ -577,10 +589,6 @@ final class AudioOverlayManager {
             return
         }
 
-        // Correct drift, measured in video time: that is how far the sound is
-        // off the picture, whatever the track's speed.
-        let playerSec = CMTimeGetSeconds(entry.player.currentTime())
-        let behindSec = expectedAudioSec - (playerSec + entry.playingStartSec)
         if seekLead.needsSeek(
             behindSec: behindSec,
             trackSpeed: entry.speed,
