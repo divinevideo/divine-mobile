@@ -1,6 +1,7 @@
 // ABOUTME: Widget tests for featured Explore tab video handoffs.
 // ABOUTME: Tapping a featured tile must open the curated snapshot with campaign attribution.
 
+import 'package:clock/clock.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/featured_tabs/featured_tabs_cubit.dart';
+import 'package:openvine/features/six_at_six/six_at_six.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/featured_tabs_providers.dart';
@@ -108,7 +110,11 @@ void main() {
       ).thenAnswer((_) async {});
     });
 
-    Widget buildSubject({FeaturedTabConfig? config, Locale? locale}) {
+    Widget buildSubject({
+      FeaturedTabConfig? config,
+      Locale? locale,
+      SixAtSix edition = SixAtSix.current,
+    }) {
       return testMaterialApp(
         locale: locale,
         additionalOverrides: [
@@ -120,11 +126,56 @@ void main() {
           value: featuredTabsCubit,
           child: MockGoRouterProvider(
             goRouter: router,
-            child: FeaturedVideosTab(config: config ?? _config()),
+            child: FeaturedVideosTab(
+              config: config ?? _config(),
+              edition: edition,
+            ),
           ),
         ),
       );
     }
+
+    testWidgets('opens at six, hands off only six videos, then closes', (
+      tester,
+    ) async {
+      final now = clock.now();
+      final opening = DateTime(now.year, now.month, now.day + 1, 18);
+      final edition = SixAtSix(
+        date: opening.toIso8601String().split('T').first,
+        tabId: 'ft_a1b2c3d4',
+      );
+      when(() => featuredRepository.loadVideos(tabId: edition.tabId))
+          .thenAnswer(
+            (_) async => FeaturedTabVideosPage(
+              videos: List.generate(8, (i) => _video('clip-$i')),
+              hasMore: true,
+              nextCursor: 'next',
+            ),
+          );
+      await tester.pumpWidget(buildSubject(edition: edition));
+      expect(find.byType(VideoThumbnailWidget), findsNothing);
+      await tester.pump(opening.difference(now));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(VideoThumbnailWidget).first);
+      await tester.pump();
+      final captured = verify(
+        () => router.push<void>(any(), extra: captureAny(named: 'extra')),
+      ).captured.single;
+      final source =
+          (captured as PooledFullscreenVideoFeedArgs).source
+              as VideoListViewSource;
+      expect(
+        source.videos.map((video) => video.id),
+        List.generate(6, (i) => 'clip-$i'),
+      );
+      await tester.pump(edition.end!.difference(clock.now()));
+      await tester.pumpAndSettle();
+      expect(find.byType(VideoThumbnailWidget), findsNothing);
+      verifyNever(
+        () =>
+            featuredRepository.loadVideos(tabId: edition.tabId, cursor: 'next'),
+      );
+    });
 
     for (final language in ['es', 'ar', 'ko', 'te']) {
       testWidgets('$language discloses a sponsor from the default config', (
