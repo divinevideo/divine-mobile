@@ -1224,6 +1224,47 @@ void main() {
         expect(service.pendingActions, isEmpty);
       });
     });
+
+    group('hasUnsettledFollowActions', () {
+      test('returns null before initialize and false when empty', () {
+        final uninitialized = PendingActionService(
+          connectionStatusService: mockConnectionService,
+          pendingActionsDao: dao,
+          userPubkey: testUserPubkey,
+        );
+        addTearDown(uninitialized.dispose);
+
+        expect(uninitialized.hasUnsettledFollowActions, isNull);
+        expect(service.hasUnsettledFollowActions, isFalse);
+      });
+
+      test('ignores non-follow actions and tracks pending follow/unfollow '
+          'actions until synced', () async {
+        when(() => mockConnectionService.isOnline).thenReturn(false);
+
+        await service.queueAction(
+          type: PendingActionType.like,
+          targetId: 'a' * 64,
+          authorPubkey: 'b' * 64,
+        );
+        expect(service.hasUnsettledFollowActions, isFalse);
+
+        await service.queueAction(
+          type: PendingActionType.unfollow,
+          targetId: 'c' * 64,
+        );
+        expect(service.hasUnsettledFollowActions, isTrue);
+
+        service.registerExecutor(
+          PendingActionType.unfollow,
+          (_) async {},
+        );
+        when(() => mockConnectionService.isOnline).thenReturn(true);
+        await service.syncPendingActions();
+
+        expect(service.hasUnsettledFollowActions, isFalse);
+      });
+    });
   });
 
   group('PendingAction model', () {

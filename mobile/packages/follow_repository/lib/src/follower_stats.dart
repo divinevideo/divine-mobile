@@ -9,6 +9,10 @@ typedef IsOnlineCallback = bool Function();
 typedef QueueOfflineFollowCallback =
     Future<bool> Function({required bool isFollow, required String pubkey});
 
+/// Reports whether the offline action queue holds any unsettled follow or
+/// unfollow actions, or `null` when the queue has not loaded yet.
+typedef HasPendingOfflineFollowActionsCallback = bool? Function();
+
 /// Callback to query a contact list from a relay event stream.
 ///
 /// Implementations should listen to [eventStream] for a contact list event

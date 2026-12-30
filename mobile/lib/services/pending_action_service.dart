@@ -359,6 +359,20 @@ class PendingActionService extends ChangeNotifier {
         ),
   ];
 
+  /// Whether any follow or unfollow action is still waiting in the offline
+  /// queue or being synced now, or `null` before [initialize] has loaded the
+  /// queue.
+  bool? get hasUnsettledFollowActions {
+    if (!_isInitialized) return null;
+    bool isFollowAction(PendingAction action) =>
+        action.type == PendingActionType.follow ||
+        action.type == PendingActionType.unfollow;
+    if (_cachedPendingActions.any(isFollowAction)) return true;
+    return _cachedAllActions.any(
+      (action) => _isUnsettled(action.status) && isFollowAction(action),
+    );
+  }
+
   static bool _isUnsettled(PendingActionStatus status) =>
       status == PendingActionStatus.pending ||
       status == PendingActionStatus.syncing;
