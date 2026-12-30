@@ -347,6 +347,9 @@ FollowRepository followRepository(Ref ref) {
             return pendingActionService.hasPendingAction(pubkey, type);
           }
         : null,
+    hasPendingOfflineFollowActions: pendingActionService != null
+        ? () => pendingActionService.hasUnsettledFollowActions
+        : null,
   );
 
   // Register executors with pending action service for sync

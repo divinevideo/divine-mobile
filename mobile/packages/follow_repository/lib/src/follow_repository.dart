@@ -126,6 +126,7 @@ class FollowRepository {
     IsOnlineCallback? isOnline,
     IsOnlineCallback? isConnected,
     QueueOfflineFollowCallback? queueOfflineAction,
+    HasPendingOfflineFollowActionsCallback? hasPendingOfflineFollowActions,
     QueryContactListCallback? queryContactList,
     RelayFactory? relayFactory,
     BlockedPubkeysCallback? blockedPubkeys,
@@ -144,6 +145,7 @@ class FollowRepository {
        _isOnline = isOnline,
        _isConnected = isConnected,
        _queueOfflineAction = queueOfflineAction,
+       _hasPendingOfflineFollowActions = hasPendingOfflineFollowActions,
        _indexerRelayUrls = indexerRelayUrls,
        _queryContactList = queryContactList ?? _defaultQueryContactList,
        _relayFactory = relayFactory ?? _defaultRelayFactory,
@@ -168,6 +170,10 @@ class FollowRepository {
 
   /// Callback to queue actions for offline sync
   final QueueOfflineFollowCallback? _queueOfflineAction;
+
+  /// Callback reporting whether the offline action queue holds any unsettled
+  /// follow or unfollow actions.
+  final HasPendingOfflineFollowActionsCallback? _hasPendingOfflineFollowActions;
 
   /// Drift DAO for persisting follower stats across sessions.
   final ProfileStatsDao? _profileStatsDao;
@@ -506,10 +512,13 @@ class FollowRepository {
     required String source,
     String? eventId,
     ({List<String> added, Set<String> removed})? pending,
+    bool force = false,
   }) {
     final incumbent = _followingProvenance;
 
-    if (incumbent != null && !_isNewer(createdAt, eventId, incumbent)) {
+    if (!force &&
+        incumbent != null &&
+        !_isNewer(createdAt, eventId, incumbent)) {
       Log.debug(
         'Keeping the contact list already loaded '
         '(created_at ${incumbent.createdAt ?? 'unknown'}) over $source '
@@ -535,7 +544,7 @@ class FollowRepository {
           ];
     _followingProvenance = (createdAt: createdAt, id: eventId);
     _emitFollowingList();
-    removedPubkeys.forEach(_emitConfirmedUnfollow);
+    if (!force) removedPubkeys.forEach(_emitConfirmedUnfollow);
 
     Log.info(
       'Adopted contact list from $source: ${pubkeys.length} following '
@@ -602,7 +611,7 @@ class FollowRepository {
 
   // A failed publish may undo only its own edit, not a newer edit to the same
   // account that is still waiting to publish.
-  final _pendingFollowEdits = <String, Object>{};
+  final _pendingFollowEdits = <String, ({Object token, bool isFollow})>{};
 
   // Follows and unfollows queued for offline sync and not yet executed. Kept
   // in memory: after a restart the queue's own persistence holds them, and
@@ -615,9 +624,16 @@ class FollowRepository {
   final _queuedOfflineUnfollows = <String>{};
   final _supersededOfflineUnfollows = <String>{};
 
-  // Unfollows whose broadcast was withheld: applied here, on no relay yet.
-  // The broadcast that finally publishes the list without them confirms them.
+  // Follows and unfollows whose broadcast was withheld: applied here, on no
+  // relay yet. The broadcast that finally publishes the list resolves them and
+  // confirms the unfollows then.
+  final _withheldFollows = <String>{};
   final _withheldUnfollows = <String>{};
+
+  // Event ID most recently published by this session. Distinguishes a
+  // same-session publish that intentionally omitted blocked follows from a
+  // cold-start LocalStorage record whose membership diverges from the relay.
+  String? _lastPublishedEventId;
 
   // Set when a relay answered, conclusively, that this account has no kind 3:
   // the list is as settled as a confirmed one, and empty on the relay.
@@ -3204,6 +3220,14 @@ class FollowRepository {
       if (!_followingConfirmedByRelay && _nostrClient.hasKeys) {
         _startMissingContactListProbe(_nostrClient.publicKey);
       }
+
+      // A withheld follow/unfollow persisted across a restart will not wait
+      // for a foreground or reconnect edge when the session is already online.
+      if (_contactListBroadcastPending &&
+          _nostrClient.hasKeys &&
+          (_isOnline?.call() ?? true)) {
+        unawaited(retryPendingContactListBroadcast());
+      }
     } catch (e) {
       Log.error(
         'FollowRepository initialization error: $e',
@@ -3288,7 +3312,7 @@ class FollowRepository {
     }
     _withheldUnfollows.remove(pubkey);
 
-    final edit = Object();
+    final edit = (token: Object(), isFollow: true);
     _pendingFollowEdits[pubkey] = edit;
     try {
       // 1. Update in-memory cache immediately
@@ -3317,6 +3341,10 @@ class FollowRepository {
         // 2. Broadcast to network
         final published = await _broadcastContactList();
 
+        if (!published && _followingPubkeys.contains(pubkey)) {
+          _withheldFollows.add(pubkey);
+        }
+
         // 3. Save to local storage
         await _saveToLocalStorage();
 
@@ -3336,7 +3364,10 @@ class FollowRepository {
         // Roll back this follow only. Restoring a whole pre-follow snapshot
         // would also throw away a newer contact list the pre-publish read
         // adopted, putting the stale list back (#8266).
-        final isLatestEdit = identical(_pendingFollowEdits[pubkey], edit);
+        final isLatestEdit = identical(
+          _pendingFollowEdits[pubkey]?.token,
+          edit.token,
+        );
         // A contact list the pre-publish read adopted may already follow
         // this account, from another device. Then nothing of this follow is
         // left to undo, taking the account out would turn into an unfollow
@@ -3362,7 +3393,7 @@ class FollowRepository {
         rethrow;
       }
     } finally {
-      if (identical(_pendingFollowEdits[pubkey], edit)) {
+      if (identical(_pendingFollowEdits[pubkey]?.token, edit.token)) {
         _pendingFollowEdits.remove(pubkey);
         _notifySettled();
       }
@@ -3383,10 +3414,15 @@ class FollowRepository {
       _followingPubkeys = [..._followingPubkeys, pubkey];
       _emitFollowingList();
     }
+    _withheldUnfollows.remove(pubkey);
     await _invalidateMyFollowingCache();
 
     // Broadcast to network
-    await _broadcastContactList();
+    final published = await _broadcastContactList();
+
+    if (!published && _followingPubkeys.contains(pubkey)) {
+      _withheldFollows.add(pubkey);
+    }
 
     // Save to local storage
     await _saveToLocalStorage();
@@ -3421,12 +3457,25 @@ class FollowRepository {
       return;
     }
 
-    if (!_followingPubkeys.contains(pubkey)) {
+    final wasFollowingLocally = _followingPubkeys.contains(pubkey);
+    final unfollowAlreadyInFlight =
+        _pendingFollowEdits[pubkey]?.isFollow == false;
+    final relayStillFollows =
+        !unfollowAlreadyInFlight &&
+        ((_confirmedContactList?.pubkeys.contains(pubkey) ?? false) ||
+            _withheldUnfollows.contains(pubkey));
+    if (!wasFollowingLocally && !relayStillFollows) {
       Log.debug(
         'Not following user: ${pubkeyForLogs(pubkey)}',
         name: 'FollowRepository',
         category: LogCategory.system,
       );
+      return;
+    }
+    if (!wasFollowingLocally &&
+        _queuedOfflineUnfollows.contains(pubkey) &&
+        _isOnline != null &&
+        !_isOnline()) {
       return;
     }
 
@@ -3436,13 +3485,19 @@ class FollowRepository {
       category: LogCategory.system,
     );
 
-    final edit = Object();
+    _withheldFollows.remove(pubkey);
+    final wasWithheld = _withheldUnfollows.remove(pubkey);
+    final edit = (token: Object(), isFollow: false);
     _pendingFollowEdits[pubkey] = edit;
     try {
       // 1. Update in-memory cache immediately
-      _emitLocalFollowEdit(pubkey);
-      _followingPubkeys = _followingPubkeys.where((p) => p != pubkey).toList();
-      _emitFollowingList();
+      if (wasFollowingLocally) {
+        _emitLocalFollowEdit(pubkey);
+        _followingPubkeys = _followingPubkeys
+            .where((p) => p != pubkey)
+            .toList();
+        _emitFollowingList();
+      }
       await _invalidateMyFollowingCache();
 
       // Check if offline and queue if needed
@@ -3469,6 +3524,12 @@ class FollowRepository {
         // 2. Broadcast to network
         final published = await _broadcastContactList();
 
+        // Track withheld unfollows before persisting so LocalStorage captures
+        // the pending removal across restarts.
+        if (!published && !_followingPubkeys.contains(pubkey)) {
+          _withheldUnfollows.add(pubkey);
+        }
+
         // 3. Save to local storage
         await _saveToLocalStorage();
 
@@ -3476,12 +3537,8 @@ class FollowRepository {
         // withheld broadcast has reached none, and consumers act on a
         // confirmed unfollow in ways that cannot be undone. The broadcast
         // that publishes a withheld one confirms it then.
-        if (!_followingPubkeys.contains(pubkey)) {
-          if (published) {
-            _emitConfirmedUnfollow(pubkey);
-          } else {
-            _withheldUnfollows.add(pubkey);
-          }
+        if (published && !_followingPubkeys.contains(pubkey)) {
+          _emitConfirmedUnfollow(pubkey);
         }
 
         Log.info(
@@ -3492,11 +3549,14 @@ class FollowRepository {
         );
       } catch (e) {
         // Roll back this unfollow only, for the same reason as [follow].
-        if (identical(_pendingFollowEdits[pubkey], edit)) {
+        if (wasFollowingLocally &&
+            identical(_pendingFollowEdits[pubkey]?.token, edit.token)) {
           if (!_followingPubkeys.contains(pubkey)) {
             _followingPubkeys = [..._followingPubkeys, pubkey];
           }
           _emitFollowingList();
+        } else if (wasWithheld && !_followingPubkeys.contains(pubkey)) {
+          _withheldUnfollows.add(pubkey);
         }
 
         Log.error(
@@ -3507,7 +3567,7 @@ class FollowRepository {
         rethrow;
       }
     } finally {
-      if (identical(_pendingFollowEdits[pubkey], edit)) {
+      if (identical(_pendingFollowEdits[pubkey]?.token, edit.token)) {
         _pendingFollowEdits.remove(pubkey);
         _notifySettled();
       }
@@ -3528,6 +3588,7 @@ class FollowRepository {
       _followingPubkeys = _followingPubkeys.where((p) => p != pubkey).toList();
       _emitFollowingList();
     }
+    _withheldFollows.remove(pubkey);
     _queuedOfflineUnfollows.remove(pubkey);
     final superseded = _supersededOfflineUnfollows.remove(pubkey);
     await _invalidateMyFollowingCache();
@@ -3535,18 +3596,18 @@ class FollowRepository {
     // Broadcast to network
     final published = await _broadcastContactList();
 
+    if (!published && !superseded && !_followingPubkeys.contains(pubkey)) {
+      _withheldUnfollows.add(pubkey);
+    }
+
     // Save to local storage
     await _saveToLocalStorage();
 
     // Confirmed only now that a relay has the list without the account. A
     // withheld broadcast has reached no relay, and an unfollow the user
     // followed over is not what they want any more: its follow comes next.
-    if (!superseded && !_followingPubkeys.contains(pubkey)) {
-      if (published) {
-        _emitConfirmedUnfollow(pubkey);
-      } else {
-        _withheldUnfollows.add(pubkey);
-      }
+    if (published && !superseded && !_followingPubkeys.contains(pubkey)) {
+      _emitConfirmedUnfollow(pubkey);
     }
     if (_queuedOfflineEdits.remove(pubkey)) _notifySettled();
 
@@ -3589,20 +3650,59 @@ class FollowRepository {
         cachedPubkeys,
         source: 'LocalStorage',
       );
+      final source = record.needsMigration
+          ? 'LocalStorage (legacy)'
+          : 'LocalStorage';
 
-      _adoptContactList(
-        sanitizedPubkeys,
-        createdAt: record.createdAt,
-        eventId: record.eventId,
-        source: record.needsMigration
-            ? 'LocalStorage (legacy)'
-            : 'LocalStorage',
-      );
+      var droppedPendingEntries = false;
+      if (record.broadcastPending) {
+        final sanitizedSet = sanitizedPubkeys.toSet();
+        final pendingAdded = _sanitizePubkeys(
+          record.pendingAdded,
+          source: 'LocalStorage pending_added',
+        ).where(sanitizedSet.contains).toList();
+        final pendingRemoved = _sanitizePubkeys(
+          record.pendingRemoved,
+          source: 'LocalStorage pending_removed',
+        ).where((p) => !sanitizedSet.contains(p)).toSet();
+        droppedPendingEntries =
+            pendingAdded.length != record.pendingAdded.length ||
+            pendingRemoved.length != record.pendingRemoved.length;
+        final pendingAddedSet = pendingAdded.toSet();
+        final basePubkeys = [
+          ...sanitizedPubkeys.where((p) => !pendingAddedSet.contains(p)),
+          ...pendingRemoved,
+        ];
+        final adopted = _adoptContactList(
+          basePubkeys,
+          createdAt: record.createdAt,
+          eventId: record.eventId,
+          source: source,
+          pending: (added: pendingAdded, removed: pendingRemoved),
+        );
+        if (adopted) {
+          _contactListBroadcastPending = true;
+          _withheldFollows.addAll(
+            pendingAdded.where(_followingPubkeys.contains),
+          );
+          _withheldUnfollows.addAll(
+            pendingRemoved.where((p) => !_followingPubkeys.contains(p)),
+          );
+        }
+      } else {
+        _adoptContactList(
+          sanitizedPubkeys,
+          createdAt: record.createdAt,
+          eventId: record.eventId,
+          source: source,
+        );
+      }
 
       // Rewrite when entries were dropped, and to migrate a v1 record onto the
       // versioned envelope so the next launch can order it.
       if (record.needsMigration ||
-          sanitizedPubkeys.length != cachedPubkeys.length) {
+          sanitizedPubkeys.length != cachedPubkeys.length ||
+          droppedPendingEntries) {
         await _saveToLocalStorage(expectedOwner: owner);
       }
     } catch (e) {
@@ -3745,12 +3845,18 @@ class FollowRepository {
 
       if (currentUserPubkey.isNotEmpty) {
         final provenance = _followingProvenance;
+        final pending = _contactListBroadcastPending
+            ? _pendingLocalChange()
+            : null;
         await prefs.setString(
           FollowingCacheRecord.storageKey(currentUserPubkey),
           FollowingCacheRecord(
             pubkeys: _followingPubkeys,
             createdAt: provenance?.createdAt,
             eventId: provenance?.id,
+            broadcastPending: _contactListBroadcastPending,
+            pendingAdded: pending?.added ?? const [],
+            pendingRemoved: pending?.removed.toList() ?? const [],
           ).encode(),
         );
 
@@ -4272,13 +4378,26 @@ class FollowRepository {
       final source = forOwnFollowing
           ? 'following refresh'
           : 'contact-list read';
-      final adopted = _adoptContactList(
-        _followsOf(newest, source: source),
+      final remotePubkeys = _followsOf(newest, source: source);
+      var adopted = _adoptContactList(
+        remotePubkeys,
         createdAt: newest.createdAt,
         eventId: newest.id,
         source: source,
         pending: _pendingLocalChange(),
       );
+      if (!adopted &&
+          conclusive &&
+          forOwnFollowing &&
+          _shouldReconcileOrphanedCache(newest, remotePubkeys)) {
+        adopted = _adoptContactList(
+          remotePubkeys,
+          createdAt: newest.createdAt,
+          eventId: newest.id,
+          source: '$source (reconciled cache)',
+          force: true,
+        );
+      }
       // Only the cache-free read proves a relay still holds this event.
       if (conclusive && forOwnFollowing) _confirmContactList(newest);
       if (adopted && forOwnFollowing) {
@@ -4295,10 +4414,34 @@ class FollowRepository {
   ({List<String> added, Set<String> removed}) _pendingLocalChange() {
     final adopted = _adoptedFollows.toSet();
     final current = _followingPubkeys.toSet();
-    return (
-      added: _followingPubkeys.where((p) => !adopted.contains(p)).toList(),
-      removed: adopted.where((p) => !current.contains(p)).toSet(),
-    );
+    final added = <String>[
+      for (final pubkey in _followingPubkeys)
+        if (!adopted.contains(pubkey)) pubkey,
+    ];
+    final addedSet = added.toSet();
+    for (final pubkey in _withheldFollows) {
+      if (current.contains(pubkey) && addedSet.add(pubkey)) {
+        added.add(pubkey);
+      }
+    }
+    final removed = <String>{
+      for (final pubkey in adopted)
+        if (!current.contains(pubkey)) pubkey,
+      for (final pubkey in _withheldUnfollows)
+        if (!current.contains(pubkey)) pubkey,
+    };
+    for (final entry in _pendingFollowEdits.entries) {
+      if (entry.value.isFollow) {
+        if (current.contains(entry.key) && addedSet.add(entry.key)) {
+          added.add(entry.key);
+        }
+      } else {
+        if (!current.contains(entry.key)) {
+          removed.add(entry.key);
+        }
+      }
+    }
+    return (added: added, removed: removed);
   }
 
   /// Rebroadcast a contact list whose publish was withheld by an inconclusive
@@ -4315,8 +4458,12 @@ class FollowRepository {
   /// than propagated. The pending flag stays set, so the next signal retries.
   Future<bool> retryPendingContactListBroadcast() async {
     if (!_contactListBroadcastPending) return false;
+    final owner = _nostrClient.publicKey;
     try {
-      await _broadcastContactList();
+      final published = await _broadcastContactList();
+      if (published && !_isDisposed) {
+        await _saveToLocalStorage(expectedOwner: owner);
+      }
       return !_contactListBroadcastPending;
     } on Object catch (e) {
       Log.warning(
@@ -4458,7 +4605,9 @@ class FollowRepository {
       _followingProvenance = (createdAt: event.createdAt, id: event.id);
       _adoptedFollows = base;
     }
+    _lastPublishedEventId = event.id;
     _contactListBroadcastPending = false;
+    _withheldFollows.clear();
     _followingConfirmedByRelay = true;
     // The unfollows an earlier, withheld broadcast left unconfirmed are on a
     // relay now, unless the account was followed again since.
@@ -4475,6 +4624,39 @@ class FollowRepository {
       category: LogCategory.system,
     );
     return true;
+  }
+
+  /// Whether a network kind 3 matching the cached provenance proves that
+  /// LocalStorage holds an orphaned divergence (for example a withheld edit
+  /// persisted by an older build that did not record `broadcast_pending`, or an
+  /// abandoned offline action) with no pending local or offline edits left to
+  /// publish it.
+  bool _shouldReconcileOrphanedCache(
+    Event event,
+    List<String> remotePubkeys,
+  ) {
+    final incumbent = _followingProvenance;
+    if (incumbent == null) return false;
+    if (incumbent.createdAt != event.createdAt) return false;
+    if (incumbent.id != null && incumbent.id != event.id) return false;
+    if (_lastPublishedEventId == event.id) return false;
+    if (hasPendingContactListChange) return false;
+    // Require positive confirmation from the offline action queue that no
+    // follow/unfollow action is still waiting to sync. When the queue is not
+    // wired or not yet initialized, keep the local list intact.
+    if (_hasPendingOfflineFollowActions?.call() != false) return false;
+
+    final blocked =
+        _blockedPubkeys?.call(_nostrClient.publicKey) ?? const <String>{};
+    final localSet = _followingPubkeys.toSet();
+    final remoteSet = remotePubkeys.toSet();
+    final relayHasMissingFollow = remoteSet.any(
+      (pubkey) => !localSet.contains(pubkey) && !blocked.contains(pubkey),
+    );
+    final localHasUnpublishedFollow = localSet.any(
+      (pubkey) => !remoteSet.contains(pubkey) && !blocked.contains(pubkey),
+    );
+    return relayHasMissingFollow || localHasUnpublishedFollow;
   }
 
   /// Process a NIP-02 contact list event (Kind 3).
@@ -4497,13 +4679,22 @@ class FollowRepository {
       event,
       source: 'network Kind 3 event ${event.id}',
     );
-    final adopted = _adoptContactList(
+    var adopted = _adoptContactList(
       pubkeys,
       createdAt: event.createdAt,
       eventId: event.id,
       source: 'network Kind 3 event ${event.id}',
       pending: pending,
     );
+    if (!adopted && _shouldReconcileOrphanedCache(event, pubkeys)) {
+      adopted = _adoptContactList(
+        pubkeys,
+        createdAt: event.createdAt,
+        eventId: event.id,
+        source: 'network Kind 3 event ${event.id} (reconciled cache)',
+        force: true,
+      );
+    }
     _rememberContactListEvent(event);
     if (_currentUserContactListEvent?.id == event.id) {
       _confirmedContactList = (id: event.id, pubkeys: pubkeys.toSet());

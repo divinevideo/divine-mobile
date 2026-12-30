@@ -77,15 +77,20 @@ void main() {
       createdAt: createdAt,
     );
 
-    FollowRepository buildRepository({MyFollowersDao? followersDao}) =>
-        FollowRepository(
-          nostrClient: mockNostrClient,
-          myFollowersDao: followersDao,
-          isCacheInitialized: () => true,
-          getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
-          cacheUserEvent: (_) {},
-          indexerRelayUrls: const [],
-        );
+    FollowRepository buildRepository({
+      MyFollowersDao? followersDao,
+      bool Function()? isOnline,
+      bool? Function()? hasPendingOfflineFollowActions,
+    }) => FollowRepository(
+      nostrClient: mockNostrClient,
+      myFollowersDao: followersDao,
+      isOnline: isOnline,
+      hasPendingOfflineFollowActions: hasPendingOfflineFollowActions,
+      isCacheInitialized: () => true,
+      getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+      cacheUserEvent: (_) {},
+      indexerRelayUrls: const [],
+    );
 
     void stubOwnFollowingRead(QueryResult Function() result) {
       when(
@@ -787,6 +792,408 @@ void main() {
               'the cached event ties on created_at and id, so it must not '
               'displace the list that already carries the queued follow',
         );
+      },
+    );
+
+    test(
+      'a withheld unfollow persists across restart and auto-publishes once '
+      'relays answer',
+      () async {
+        final initial = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice, bob],
+            createdAt: initial.createdAt,
+            eventId: initial.id,
+          ).encode(),
+        });
+
+        // Pre-broadcast read times out so the unfollow is withheld.
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: true, noRelays: false),
+        );
+
+        final firstSession = buildRepository();
+        addTearDown(firstSession.dispose);
+        await firstSession.initialize();
+        await firstSession.unfollow(bob);
+
+        expect(firstSession.followingPubkeys, [alice]);
+        expect(firstSession.hasPendingContactListChange, isTrue);
+
+        final prefs = await SharedPreferences.getInstance();
+        final savedAfterWithheld = FollowingCacheRecord.decode(
+          prefs.getString(FollowingCacheRecord.storageKey(owner))!,
+        );
+        expect(savedAfterWithheld.broadcastPending, isTrue);
+        expect(savedAfterWithheld.pendingRemoved, [bob]);
+        expect(savedAfterWithheld.pubkeys, [alice]);
+
+        await firstSession.dispose();
+
+        // Next session: relays are healthy again and still hold the old event.
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              (events: <Event>[initial], timedOut: false, noRelays: false),
+        );
+        final publishedLists = <List<String>>[];
+        final publishedEvent = contactList(createdAt: 2000, follows: [alice]);
+        when(
+          () => mockNostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((invocation) async {
+          final list = invocation.positionalArguments[0] as ContactList;
+          publishedLists.add(
+            list
+                .toJson()
+                .where((t) => t.isNotEmpty && t[0] == 'p')
+                .map((t) => t[1])
+                .toList(),
+          );
+          return publishedEvent;
+        });
+
+        final secondSession = buildRepository();
+        addTearDown(secondSession.dispose);
+        final confirmedUnfollows = <String>[];
+        final sub = secondSession.confirmedUnfollowStream.listen(
+          confirmedUnfollows.add,
+        );
+        addTearDown(sub.cancel);
+
+        await secondSession.initialize();
+        await pumpEventQueue();
+
+        expect(publishedLists, [
+          [alice],
+        ]);
+        expect(secondSession.followingPubkeys, [alice]);
+        expect(secondSession.hasPendingContactListChange, isFalse);
+        expect(confirmedUnfollows, [bob]);
+
+        final savedAfterPublish = FollowingCacheRecord.decode(
+          prefs.getString(FollowingCacheRecord.storageKey(owner))!,
+        );
+        expect(savedAfterPublish.broadcastPending, isFalse);
+        expect(savedAfterPublish.createdAt, publishedEvent.createdAt);
+        expect(savedAfterPublish.eventId, publishedEvent.id);
+        expect(savedAfterPublish.pubkeys, [alice]);
+      },
+    );
+
+    test(
+      'a persisted withheld unfollow survives a newer cross-device kind 3 '
+      'across restart and publishes cleanly on retry',
+      () async {
+        final initial = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice],
+            createdAt: initial.createdAt,
+            eventId: initial.id,
+            broadcastPending: true,
+            pendingRemoved: [bob],
+          ).encode(),
+        });
+
+        var online = false;
+        final repository = buildRepository(isOnline: () => online);
+        addTearDown(repository.dispose);
+        final confirmedUnfollows = <String>[];
+        final sub = repository.confirmedUnfollowStream.listen(
+          confirmedUnfollows.add,
+        );
+        addTearDown(sub.cancel);
+
+        await repository.initialize();
+        expect(repository.followingPubkeys, [alice]);
+        expect(repository.hasPendingContactListChange, isTrue);
+
+        // Another device followed Carol while this device was closed; Bob is
+        // still on the remote list, but the persisted withheld unfollow keeps
+        // Bob removed on top of the newer base.
+        final newerRemote = contactList(
+          createdAt: 2000,
+          follows: [alice, bob, carol],
+        );
+        liveContactLists.add(newerRemote);
+        await pumpEventQueue();
+
+        expect(repository.followingPubkeys, [alice, carol]);
+        expect(repository.hasPendingContactListChange, isTrue);
+        expect(confirmedUnfollows, isEmpty);
+
+        // Come online and flush the pending broadcast.
+        online = true;
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              (events: <Event>[newerRemote], timedOut: false, noRelays: false),
+        );
+        final publishedLists = <List<String>>[];
+        final publishedEvent = contactList(
+          createdAt: 3000,
+          follows: [alice, carol],
+        );
+        when(
+          () => mockNostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((invocation) async {
+          final list = invocation.positionalArguments[0] as ContactList;
+          publishedLists.add(
+            list
+                .toJson()
+                .where((t) => t.isNotEmpty && t[0] == 'p')
+                .map((t) => t[1])
+                .toList(),
+          );
+          return publishedEvent;
+        });
+
+        expect(await repository.retryPendingContactListBroadcast(), isTrue);
+        expect(publishedLists, [
+          [alice, carol],
+        ]);
+        expect(confirmedUnfollows, [bob]);
+        expect(repository.hasPendingContactListChange, isFalse);
+
+        final prefs = await SharedPreferences.getInstance();
+        final saved = FollowingCacheRecord.decode(
+          prefs.getString(FollowingCacheRecord.storageKey(owner))!,
+        );
+        expect(saved.broadcastPending, isFalse);
+        expect(saved.createdAt, publishedEvent.createdAt);
+        expect(saved.eventId, publishedEvent.id);
+        expect(saved.pubkeys, [alice, carol]);
+      },
+    );
+
+    test(
+      'self-heals an orphaned legacy cache when the relay kind 3 has matching '
+      'provenance and the offline queue has no pending follow actions',
+      () async {
+        final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice],
+            createdAt: remote.createdAt,
+            eventId: remote.id,
+          ).encode(),
+        });
+
+        final repository = buildRepository(
+          hasPendingOfflineFollowActions: () => false,
+        );
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        expect(repository.followingPubkeys, [alice]);
+
+        liveContactLists.add(remote);
+        await pumpEventQueue();
+
+        expect(repository.followingPubkeys, [alice, bob]);
+        expect(repository.isFollowingSettledByRelay, isTrue);
+
+        final prefs = await SharedPreferences.getInstance();
+        final saved = FollowingCacheRecord.decode(
+          prefs.getString(FollowingCacheRecord.storageKey(owner))!,
+        );
+        expect(saved.pubkeys, [alice, bob]);
+      },
+    );
+
+    test(
+      'keeps cached divergence intact when the offline queue still holds a '
+      'pending follow action or has not loaded yet',
+      () async {
+        final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+        for (final queueState in [true, null]) {
+          SharedPreferences.setMockInitialValues({
+            FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+              pubkeys: [alice],
+              createdAt: remote.createdAt,
+              eventId: remote.id,
+            ).encode(),
+          });
+
+          final repository = buildRepository(
+            hasPendingOfflineFollowActions: () => queueState,
+          );
+          addTearDown(repository.dispose);
+          await repository.initialize();
+
+          liveContactLists.add(remote);
+          await pumpEventQueue();
+
+          expect(
+            repository.followingPubkeys,
+            [alice],
+            reason:
+                'queueState=$queueState must not overwrite local optimistic '
+                'state',
+          );
+          await repository.dispose();
+        }
+      },
+    );
+
+    test(
+      'unfollow broadcasts when local cache omits the account but the '
+      'confirmed relay kind 3 still follows them',
+      () async {
+        final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice],
+            createdAt: remote.createdAt,
+            eventId: remote.id,
+          ).encode(),
+        });
+
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              (events: <Event>[remote], timedOut: false, noRelays: false),
+        );
+        final publishedLists = <List<String>>[];
+        final publishedEvent = contactList(createdAt: 2000, follows: [alice]);
+        when(
+          () => mockNostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((invocation) async {
+          final list = invocation.positionalArguments[0] as ContactList;
+          publishedLists.add(
+            list
+                .toJson()
+                .where((t) => t.isNotEmpty && t[0] == 'p')
+                .map((t) => t[1])
+                .toList(),
+          );
+          return publishedEvent;
+        });
+
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        final confirmedUnfollows = <String>[];
+        final sub = repository.confirmedUnfollowStream.listen(
+          confirmedUnfollows.add,
+        );
+        addTearDown(sub.cancel);
+
+        await repository.initialize();
+        liveContactLists.add(remote);
+        await pumpEventQueue();
+
+        expect(repository.followingPubkeys, [alice]);
+        expect(repository.confirmedFollowingSnapshot?.pubkeys, [alice, bob]);
+
+        await repository.unfollow(bob);
+
+        expect(publishedLists, [
+          [alice],
+        ]);
+        expect(confirmedUnfollows, [bob]);
+        expect(repository.isFollowingSettledByRelay, isTrue);
+      },
+    );
+
+    test(
+      'retrying unfollow directly after a withheld unfollow publishes and '
+      'confirms the unfollow once',
+      () async {
+        final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(owner): FollowingCacheRecord(
+            pubkeys: [alice, bob],
+            createdAt: remote.createdAt,
+            eventId: remote.id,
+          ).encode(),
+        });
+
+        var timedOut = true;
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: timedOut ? <Event>[] : <Event>[remote],
+            timedOut: timedOut,
+            noRelays: false,
+          ),
+        );
+        final publishedEvent = contactList(createdAt: 2000, follows: [alice]);
+        when(
+          () => mockNostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((_) async => publishedEvent);
+
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        final confirmedUnfollows = <String>[];
+        final sub = repository.confirmedUnfollowStream.listen(
+          confirmedUnfollows.add,
+        );
+        addTearDown(sub.cancel);
+
+        await repository.initialize();
+        await repository.unfollow(bob);
+        expect(repository.hasPendingContactListChange, isTrue);
+        expect(confirmedUnfollows, isEmpty);
+
+        timedOut = false;
+        await repository.unfollow(bob);
+
+        expect(repository.hasPendingContactListChange, isFalse);
+        expect(confirmedUnfollows, [bob]);
+        verify(
+          () => mockNostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).called(1);
       },
     );
   });
