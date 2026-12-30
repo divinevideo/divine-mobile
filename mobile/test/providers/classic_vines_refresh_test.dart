@@ -64,6 +64,11 @@ class _TestFunnelcakeAvailable extends FunnelcakeAvailable {
   Future<bool> build() async => true;
 }
 
+class _FunnelcakeUnavailable extends FunnelcakeAvailable {
+  @override
+  Future<bool> build() async => false;
+}
+
 Completer<bool>? _loadingAvailabilityCompleter;
 
 /// Stands in for the account gate so a test can change eligibility mid-run.
@@ -139,6 +144,7 @@ void main() {
       VideosRepository Function()? repository,
       bool adaptiveClassics = false,
       bool? eligible,
+      FunnelcakeAvailable Function() available = _TestFunnelcakeAvailable.new,
     }) {
       return ProviderContainer(
         overrides: [
@@ -163,9 +169,7 @@ void main() {
           contentBlocklistRepositoryProvider.overrideWithValue(
             mockBlocklistRepository,
           ),
-          funnelcakeAvailableProvider.overrideWith(
-            _TestFunnelcakeAvailable.new,
-          ),
+          funnelcakeAvailableProvider.overrideWith(available),
         ],
       );
     }
@@ -1017,6 +1021,106 @@ void main() {
         expect(refreshedState.error, contains('returned no videos'));
       },
     );
+
+    group('when filters hide every classic', () {
+      late bool filtersOn;
+
+      setUp(() {
+        filtersOn = false;
+        stubVideoVisibility(
+          mockVideosRepository,
+          visibilityPolicy: VideoVisibilityPolicy(
+            isSourceHidden: (_) => filtersOn,
+            hiddenSourceReason: (_) => FeedHiddenReason.camera,
+          ),
+        );
+        // The relay copies the provider falls back to.
+        when(() => mockVideoEventService.discoveryVideos).thenReturn([
+          _videoEvent('classic-relay').copyWith(rawTags: {'platform': 'vine'}),
+        ]);
+      });
+
+      void answerWith(Future<HomeFeedResult> Function() page) => when(
+        () => mockVideosRepository.getClassicVideos(
+          limit: any(named: 'limit'),
+          cursor: any(named: 'cursor'),
+          skipCache: any(named: 'skipCache'),
+        ),
+      ).thenAnswer((_) => page());
+
+      Future<HomeFeedResult> hiddenPage() async => HomeFeedResult(
+        videos: [_videoEvent('classic-hidden')],
+        hasMore: false,
+      );
+
+      Future<HomeFeedResult> failedPage() async =>
+          throw Exception('server unavailable');
+
+      Future<ProviderContainer> loadedContainer({
+        FunnelcakeAvailable Function() available = _TestFunnelcakeAvailable.new,
+      }) async {
+        final container = createContainer(available: available);
+        addTearDown(container.dispose);
+        await container.read(funnelcakeAvailableProvider.future);
+        await container.read(classicVinesFeedProvider.future);
+        return container;
+      }
+
+      test('a refresh the API answered gives the reason', () async {
+        final container = await loadedContainer();
+        expect(
+          container.read(classicVinesFeedProvider).value!.videos,
+          isNotEmpty,
+        );
+        filtersOn = true;
+        answerWith(hiddenPage);
+
+        await container.read(classicVinesFeedProvider.notifier).refresh();
+
+        final feed = container.read(classicVinesFeedProvider).value!;
+        expect(feed.videos, isEmpty);
+        expect(feed.hiddenReasons, {FeedHiddenReason.camera});
+        expect(feed.error, isNull);
+      });
+
+      test('a failed refresh keeps the grid and its error', () async {
+        final container = await loadedContainer();
+        filtersOn = true;
+        answerWith(failedPage);
+
+        await container.read(classicVinesFeedProvider.notifier).refresh();
+
+        final feed = container.read(classicVinesFeedProvider).value!;
+        expect(feed.videos.map((video) => video.id), ['classic-default']);
+        expect(feed.hiddenReasons, isEmpty);
+        expect(feed.error, contains('server unavailable'));
+      });
+
+      test('a refresh that cannot reach the API keeps the grid', () async {
+        final container = await loadedContainer(
+          available: _FunnelcakeUnavailable.new,
+        );
+        filtersOn = true;
+
+        await container.read(classicVinesFeedProvider.notifier).refresh();
+
+        final feed = container.read(classicVinesFeedProvider).value!;
+        expect(feed.videos.map((video) => video.id), ['classic-relay']);
+        expect(feed.hiddenReasons, isEmpty);
+      });
+
+      test('a failed first load reports the failure', () async {
+        filtersOn = true;
+        answerWith(failedPage);
+
+        final container = await loadedContainer();
+
+        final feed = container.read(classicVinesFeedProvider).value!;
+        expect(feed.videos, isEmpty);
+        expect(feed.hiddenReasons, isEmpty);
+        expect(feed.error, contains('server unavailable'));
+      });
+    });
 
     test('loadMore appends the next cursor page and dedupes videos', () async {
       when(

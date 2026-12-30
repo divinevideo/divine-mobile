@@ -287,8 +287,13 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
     // Take top entries then shuffle for variety
     final topClassics = classicVideos.take(_pageSize).toList()..shuffle();
 
+    // The viewer's filters explain an empty grid only when no request failed.
+    final hiddenReasons = restStackTrace == null
+        ? window.reasons
+        : const <FeedHiddenReason>{};
+
     if (topClassics.isEmpty &&
-        window.reasons.isEmpty &&
+        (hiddenReasons.isEmpty || restError == null) &&
         preserveCurrentOnEmptyFallback) {
       final failure = restError;
       if (failure == null) {
@@ -299,9 +304,9 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
 
     return VideoFeedState(
       videos: topClassics,
-      hiddenReasons: window.reasons,
+      hiddenReasons: hiddenReasons,
       hasMoreContent: classicVideos.length > _pageSize,
-      error: window.reasons.isEmpty ? restError?.toString() : null,
+      error: hiddenReasons.isEmpty ? restError?.toString() : null,
       lastUpdated: DateTime.now(),
     );
   }
