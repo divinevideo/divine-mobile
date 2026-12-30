@@ -636,9 +636,9 @@ class BlossomUploadService {
   /// Hard ceiling on the per-attempt backoff for image uploads.
   static const Duration _uploadImageRetryMaxDelay = Duration(seconds: 30);
 
-  /// HTTP status codes that justify retrying an image upload. Mirrors
-  /// `UploadManager.isRetriableError` so service-level and orchestrator-level
-  /// classification stay in sync.
+  /// HTTP status codes that justify sending the same request again. The upload
+  /// repository's retry policy also retries 416, because its next attempt asks
+  /// for the stored offset first.
   static const Set<int> _retriableUploadStatusCodes = {
     408, // Request timeout
     429, // Rate limited
