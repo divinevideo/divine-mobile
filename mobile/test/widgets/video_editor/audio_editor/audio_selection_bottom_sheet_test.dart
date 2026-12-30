@@ -203,6 +203,7 @@ void main() {
       Completer<Map<String, SoundCover?>>? forYouCovers,
       List<String>? loadedLists,
       List<AudioEvent> forYouSounds = const [],
+      Completer<PagedSounds>? pendingForYou,
       Map<String, int> forYouUsageCounts = const {},
       List<List<AudioEvent>> laterForYouPages = const [],
       List<AudioEvent> divineSounds = const [],
@@ -339,10 +340,12 @@ void main() {
             // Always overridden: the real ones read the follow list and
             // Funnelcake, neither of which a widget test should reach.
             forYouSoundsProvider.overrideWithBuild(
-              (_, _) async => PagedSounds(
-                pages: [forYouSounds, ...laterForYouPages],
-                usageCounts: forYouUsageCounts,
-              ),
+              (_, _) async => pendingForYou != null
+                  ? await pendingForYou.future
+                  : PagedSounds(
+                      pages: [forYouSounds, ...laterForYouPages],
+                      usageCounts: forYouUsageCounts,
+                    ),
             ),
             divineSoundsProvider.overrideWith((_) async => divineSounds),
             popularSoundsProvider.overrideWithBuild((_, _) async {
@@ -3981,20 +3984,80 @@ void main() {
     });
 
     group('Loading state', () {
-      testWidgets('renders $BrandedLoadingIndicator on community tab', (
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      testWidgets('opens on placeholder rows until For you has loaded', (
         tester,
       ) async {
+        final forYou = Completer<PagedSounds>();
+        await tester.pumpWidget(
+          buildWidget(
+            trendingSoundsAsync: AsyncValue.data(testSounds),
+            pendingForYou: forYou,
+          ),
+        );
+        // The placeholders shimmer, so nothing settles.
+        await tester.pump();
+
+        expect(find.bySubtype<Skeletonizer>(), findsOneWidget);
+        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+
+        forYou.complete(
+          PagedSounds(
+            pages: [
+              [_createTestAudioEvent(id: 'followed', title: 'Followed beat')],
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.bySubtype<Skeletonizer>(), findsNothing);
+        expect(find.text('Followed beat'), findsOneWidget);
+      });
+
+      testWidgets('shows placeholder rows while New loads', (tester) async {
         await tester.pumpWidget(
           buildWidget(trendingSoundsAsync: const AsyncValue.loading()),
         );
         await tester.pumpAndSettle();
+        expect(find.bySubtype<Skeletonizer>(), findsNothing);
 
-        final l10n = lookupAppLocalizations(const Locale('en'));
         await tester.tap(find.text(l10n.exploreTabNew));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
 
-        expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+        expect(find.bySubtype<Skeletonizer>(), findsOneWidget);
+        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+      });
+
+      testWidgets('shows placeholder rows until the songs have loaded', (
+        tester,
+      ) async {
+        final songs = Completer<List<AudioEvent>>();
+        final songCatalog = _MockSongCatalogRepository();
+        when(
+          songCatalog.fetchTrendingSongs,
+        ).thenAnswer((_) => songs.future);
+        await tester.pumpWidget(
+          buildWidget(
+            trendingSoundsAsync: AsyncValue.data(testSounds),
+            songCatalog: songCatalog,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.videoEditorAudioCategorySongs));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.bySubtype<Skeletonizer>(), findsOneWidget);
+        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+
+        songs.complete([_createTestSong(id: 'top-1', title: 'Night Drive')]);
+        await tester.pumpAndSettle();
+
+        expect(find.bySubtype<Skeletonizer>(), findsNothing);
+        expect(find.text('Night Drive'), findsOneWidget);
       });
 
       testWidgets(
