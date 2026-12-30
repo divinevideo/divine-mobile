@@ -848,11 +848,12 @@ class UploadRepository {
         onProgress?.call(progress);
       }
 
-      // Combined upload path: fresh small videos (<= direct threshold) try the
-      // OS-owned whole-file PUT first; larger videos, retries (automatic or
-      // manual), and uploads with an existing resumable session go straight to
-      // the chunked resumable protocol so slow connections don't burn two
-      // minutes against Fastly's direct-upload timeout.
+      // Combined upload path: the OS-owned whole-file PUT goes first for small
+      // fresh videos, and for any video when the server is not known to support
+      // resumable sessions. Larger videos, retries (automatic or manual), and
+      // uploads with a session go straight to the chunked resumable protocol,
+      // so slow connections don't burn two minutes against Fastly's
+      // direct-upload timeout.
       //
       // The OS transfer applies its own generous safety timeout internally and
       // must NOT be cut by the in-process network timeout — doing so would
@@ -879,7 +880,9 @@ class UploadRepository {
           description: upload.description,
           hashtags: upload.hashtags,
           proofManifestJson: upload.proofManifestJson,
-          useBackgroundFirst: useBackgroundUpload && !isRetry,
+          useBackgroundFirst: useBackgroundUpload,
+          // Zero keeps the OS transfer for servers without resumable sessions.
+          directUploadThresholdBytes: isRetry ? 0 : null,
           resumableTimeout: _retryConfig.networkTimeout,
           resumableSession: upload.resumableSession,
           onResumableSessionUpdated: (session) {

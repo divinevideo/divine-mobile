@@ -227,6 +227,7 @@ void main() {
       File video, {
       Duration? resumableTimeout = const Duration(minutes: 10),
       bool useBackgroundFirst = true,
+      int? directUploadThresholdBytes,
     }) => service.uploadVideoWithResume(
       videoFile: video,
       nostrPubkey: _pubkey,
@@ -237,7 +238,30 @@ void main() {
       proofManifestJson: null,
       resumableTimeout: resumableTimeout,
       useBackgroundFirst: useBackgroundFirst,
+      directUploadThresholdBytes: directUploadThresholdBytes,
     );
+
+    group('a direct upload threshold of zero', () {
+      test('sends the smallest video to Divine in chunks', () async {
+        await upload(videoOf(1), directUploadThresholdBytes: 0);
+
+        expect(transport.enqueuedTaskIds, isEmpty);
+        expect(server.requests.first, equals('media.divine.video init'));
+      });
+
+      test('keeps the OS transfer for a server without resumable '
+          'sessions', () async {
+        SharedPreferences.setMockInitialValues(const {
+          'blossom_server_url': 'https://blossom.example',
+          'use_blossom_upload': true,
+        });
+
+        await upload(videoOf(1), directUploadThresholdBytes: 0);
+
+        expect(transport.enqueuedTaskIds, equals(['task-1']));
+        expect(server.requests, isEmpty);
+      });
+    });
 
     group('a rejected session', () {
       for (final status in [400, 409, 500]) {

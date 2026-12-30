@@ -153,6 +153,7 @@ void main() {
           hashtags: any(named: 'hashtags'),
           proofManifestJson: any(named: 'proofManifestJson'),
           useBackgroundFirst: any(named: 'useBackgroundFirst'),
+          directUploadThresholdBytes: any(named: 'directUploadThresholdBytes'),
           resumableTimeout: any(named: 'resumableTimeout'),
           resumableSession: any(named: 'resumableSession'),
           onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),
@@ -278,13 +279,13 @@ void main() {
     );
 
     test(
-      'attempts OS-first only on initial try and skips it on automatic '
-      'and manual retries',
+      'offers the OS transfer to every attempt, but sends retries in chunks '
+      'wherever the server supports them',
       () async {
         final repository = buildRepository(useBackgroundUpload: true);
         await repository.initialize();
 
-        final backgroundFirstFlags = <bool>[];
+        final attempts = <(bool, int?)>[];
         when(() => blossom.isBlossomEnabled()).thenAnswer((_) async => false);
         when(
           () => blossom.uploadImageBytes(
@@ -310,15 +311,19 @@ void main() {
             hashtags: any(named: 'hashtags'),
             proofManifestJson: any(named: 'proofManifestJson'),
             useBackgroundFirst: any(named: 'useBackgroundFirst'),
+            directUploadThresholdBytes: any(
+              named: 'directUploadThresholdBytes',
+            ),
             resumableTimeout: any(named: 'resumableTimeout'),
             resumableSession: any(named: 'resumableSession'),
             onResumableSessionUpdated: any(named: 'onResumableSessionUpdated'),
             onProgress: any(named: 'onProgress'),
           ),
         ).thenAnswer((invocation) async {
-          backgroundFirstFlags.add(
+          attempts.add((
             invocation.namedArguments[#useBackgroundFirst] as bool,
-          );
+            invocation.namedArguments[#directUploadThresholdBytes] as int?,
+          ));
           return _recoverableResumableFailure(503);
         });
 
@@ -327,16 +332,13 @@ void main() {
           throwsA(isA<Exception>()),
         );
 
-        // Attempt 1 allows OS-first (for small files); automatic retries 2 and
-        // 3 go straight to resumable even without a saved resumable session.
-        expect(backgroundFirstFlags, equals([true, false, false]));
+        expect(attempts, equals([(true, null), (true, 0), (true, 0)]));
 
         final id = repository.pendingUploads.single.id;
-        backgroundFirstFlags.clear();
+        attempts.clear();
         await repository.retryUpload(id);
 
-        // Manual retry (retryCount > 0) also skips OS-first on every attempt.
-        expect(backgroundFirstFlags, equals([false, false, false]));
+        expect(attempts, equals([(true, 0), (true, 0), (true, 0)]));
       },
     );
   });
