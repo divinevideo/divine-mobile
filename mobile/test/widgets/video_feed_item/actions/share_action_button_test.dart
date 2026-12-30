@@ -63,6 +63,7 @@ import 'package:openvine/widgets/find_people_sheet.dart';
 import 'package:openvine/widgets/instagram_story_share_sheet.dart';
 import 'package:openvine/widgets/select_list_sheet/select_list_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/actions/share_action_button.dart';
+import 'package:openvine/widgets/video_feed_item/actions/video_action_row.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
@@ -1475,9 +1476,9 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
 
-          // Back to the start of the row, where Delete is. The import spinner
+          // On to the end of the row, where Delete is. The import spinner
           // never settles, so pump a fixed time rather than settling.
-          await tester.drag(moreActionsRow(l10n), const Offset(1000, 0));
+          await tester.drag(moreActionsRow(l10n), const Offset(-1000, 0));
           await tester.pump(const Duration(milliseconds: 500));
           await tester.tap(find.text(l10n.shareMenuDeleteVideo));
           await tester.pump(const Duration(seconds: 1));
@@ -1868,6 +1869,25 @@ void main() {
             expect(shareViaX, lessThan(instagramX));
             expect(instagramX, lessThan(crosspostX));
             expect(crosspostX, lessThan(400));
+            expect(
+              tester
+                  .widget<VideoActionRow>(find.byType(VideoActionRow))
+                  .actions
+                  .map((action) => action.label),
+              equals([
+                l10n.shareSheetCopy,
+                l10n.shareSheetShareVia,
+                l10n.shareSheetInstagramStories,
+                l10n.shareSheetCrosspost,
+                l10n.shareSheetSaveToGallery,
+                l10n.shareSheetSaveWithWatermark,
+                l10n.shareSheetSave,
+                l10n.shareSheetAddToList,
+                l10n.shareSheetAddToClips,
+                l10n.shareMenuEditVideo,
+                l10n.shareMenuDeleteVideo,
+              ]),
+            );
           },
         );
 
