@@ -1729,6 +1729,7 @@ void main() {
                 matching: find.byType(Scrollable),
               ),
             );
+            await tester.pumpAndSettle();
             await tester.tap(deleteAction);
             await tester.pumpAndSettle();
             await tester.tap(find.text(l10n.shareMenuDelete));
