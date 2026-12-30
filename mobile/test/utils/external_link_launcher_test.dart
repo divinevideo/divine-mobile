@@ -13,6 +13,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
+import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/external_link_launcher.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -484,6 +485,49 @@ void main() {
         );
         expect(find.text('OpenSix'), findsNothing);
         expect(find.text('explore:featured:ft_a1b2c3d4'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'starts one push when asked twice before the next frame',
+      (tester) async {
+        late BuildContext homeContext;
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, _) {
+                homeContext = context;
+                return const Text('home');
+              },
+            ),
+            GoRoute(
+              path: VideoDetailScreen.path,
+              builder: (_, _) => const Text('video'),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final videoRoute = VideoDetailScreen.pathForId('clip123');
+        final first = pushDivineInAppRoute(homeContext, videoRoute);
+        final second = pushDivineInAppRoute(homeContext, videoRoute);
+        await tester.pumpAndSettle();
+        expect(find.text('video', skipOffstage: false), findsOneWidget);
+        expect(await second, isFalse);
+
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(await first, isTrue);
+        expect(find.text('home'), findsOneWidget);
       },
     );
 

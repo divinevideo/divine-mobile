@@ -1,6 +1,6 @@
 // ABOUTME: Guards where a link tapped inside linkified text in a modal lands,
-// ABOUTME: including your own profile (#11097), and that a sheet already
-// ABOUTME: closing is never popped twice.
+// ABOUTME: including your own profile (#11097), that a sheet already closing
+// ABOUTME: is never popped twice, and that a link tapped twice opens one page.
 
 import 'dart:async';
 
@@ -18,6 +18,7 @@ import 'package:openvine/screens/hashtag_screen_router.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/screens/search_results/view/search_results_page.dart';
+import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_navigation.dart';
 import 'package:openvine/widgets/linkified_text/selectable_linkified_text.dart';
@@ -225,6 +226,94 @@ void main() {
         });
       }
     });
+  });
+
+  group('$LinkifiedText link tapped twice', () {
+    const links = {
+      'profile': syntheticOtherTestNpub,
+      'video':
+          'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
+      'search': '@ann',
+      'Divine video URL': 'https://divine.video/video/clip123',
+      'Divine profile URL':
+          'https://divine.video/profile/$syntheticOtherTestNpub',
+    };
+
+    /// Pumps a page holding only [link] and returns where to tap it.
+    Future<Offset> pumpLink(WidgetTester tester, String link) async {
+      // One instance: a page rebuilt by the router would cancel a finger
+      // already down on the link and hide the second page it opens.
+      final home = Scaffold(
+        body: Center(child: LinkifiedText(text: link)),
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => home),
+          for (final path in [
+            OtherProfileScreen.pathWithNpub,
+            VideoDetailScreen.path,
+            SearchResultsPage.path,
+          ])
+            GoRoute(
+              path: path,
+              builder: (_, _) => const Scaffold(body: Text('opened')),
+            ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        testProviderScope(
+          child: MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // A long URL wraps, so its centre can fall between the glyphs.
+      return tester.getTopLeft(find.byType(LinkifiedText)) +
+          const Offset(20, 8);
+    }
+
+    for (final MapEntry(key: kind, value: link) in links.entries) {
+      testWidgets(
+        'opens one page for a $kind link tapped again before the next frame',
+        (tester) async {
+          final target = await pumpLink(tester, link);
+
+          await tester.tapAt(target);
+          await tester.tapAt(target);
+          await tester.pumpAndSettle();
+
+          expect(find.text('opened', skipOffstage: false), findsOneWidget);
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
+      );
+
+      testWidgets(
+        'opens one page for a $kind link when a second finger lifts after '
+        'the page is drawn',
+        (tester) async {
+          final target = await pumpLink(tester, link);
+
+          await tester.tapAt(target);
+          final second = await tester.startGesture(target);
+          await tester.pump();
+          await second.up();
+          await tester.pumpAndSettle();
+
+          expect(find.text('opened', skipOffstage: false), findsOneWidget);
+        },
+        variant: const TargetPlatformVariant({
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+        }),
+      );
+    }
   });
 
   group('$LinkifiedText mention inside a sheet', () {

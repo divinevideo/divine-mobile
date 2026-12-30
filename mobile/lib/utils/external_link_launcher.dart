@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/navigation/link_navigation.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
@@ -161,7 +162,8 @@ bool _isExplorePath(String appRoute) {
 /// a duplicate shell page (#11097). Other profiles push
 /// [OtherProfileRouteData].
 ///
-/// Returns `true` if a [GoRouter] was available and navigation was started.
+/// Returns `true` if navigation was started, and `false` without a [GoRouter]
+/// or when [claimLinkNavigation] refuses the push.
 Future<bool> pushDivineInAppRoute(
   BuildContext context,
   String appRoute,
@@ -184,10 +186,12 @@ Future<bool> pushDivineInAppRoute(
       router.go(appRoute);
       return true;
     }
+    if (!claimLinkNavigation(context)) return false;
     await router.push<void>(OtherProfileRouteData(npub: profileNpub).location);
     return true;
   }
 
+  if (!claimLinkNavigation(context)) return false;
   await router.push<void>(appRoute);
   return true;
 }

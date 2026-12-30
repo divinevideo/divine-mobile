@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/router/navigation/hashtag_feed_navigation.dart';
+import 'package:openvine/router/navigation/link_navigation.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
@@ -48,6 +49,7 @@ final class LinkifiedTextNavigation {
     VoidCallback? beforeNavigate,
   }) {
     beforeNavigate?.call();
+    if (!claimLinkNavigation(context)) return;
     context.pushOtherProfile(hexPubkey);
   }
 
@@ -78,6 +80,7 @@ final class LinkifiedTextNavigation {
     VoidCallback? beforeNavigate,
   }) {
     beforeNavigate?.call();
+    if (!claimLinkNavigation(context)) return;
     _pushDetached(
       context,
       VideoDetailRouteData(id: routeReference).location,
@@ -103,6 +106,7 @@ final class LinkifiedTextNavigation {
     VoidCallback? beforeNavigate,
   }) {
     beforeNavigate?.call();
+    if (!claimLinkNavigation(context)) return;
     _pushDetached(
       context,
       SearchQueryRouteData(query: username).location,
