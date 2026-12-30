@@ -4,6 +4,8 @@
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/widgets/video_tile_transition/laid_out_transform_path.dart';
 
 /// How the editor canvas maps a clip onto the body it is drawn in.
 ///
@@ -92,6 +94,27 @@ class VideoEditorCanvasGeometry {
     (bodySize.width - fittedBoxScale * renderSize.width) / 2,
     (bodySize.height - fittedBoxScale * renderSize.height) / 2,
   );
+
+  /// The visible frame of the canvas laid out in [body], with its corners, in
+  /// global coordinates, or `null` while there is none.
+  RRect? frameIn(RenderObject? body) {
+    if (body is! RenderBox ||
+        bodySize.isEmpty ||
+        !hasLaidOutTransformPath(body)) {
+      return null;
+    }
+    return RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: body.localToGlobal(body.size.center(Offset.zero)),
+        width: targetSize.width,
+        height: targetSize.height,
+      ),
+      // As the player and its loading picture round the frame.
+      Radius.circular(
+        VideoEditorConstants.canvasRadius * targetSize.width / bodySize.width,
+      ),
+    );
+  }
 }
 
 /// Applies [geometry] to the editor canvas.

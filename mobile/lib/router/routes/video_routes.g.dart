@@ -368,7 +368,10 @@ RouteBase get $videoMetadataRouteData => GoRouteData.$route(
 
 mixin $VideoMetadataRouteData on GoRouteData {
   static VideoMetadataRouteData _fromState(GoRouterState state) =>
-      VideoMetadataRouteData(mode: state.uri.queryParameters['mode']);
+      VideoMetadataRouteData(
+        mode: state.uri.queryParameters['mode'],
+        $extra: state.extra as Object?,
+      );
 
   VideoMetadataRouteData get _self => this as VideoMetadataRouteData;
 
@@ -379,17 +382,19 @@ mixin $VideoMetadataRouteData on GoRouteData {
   );
 
   @override
-  void go(BuildContext context) => context.go(location);
+  void go(BuildContext context) => context.go(location, extra: _self.$extra);
 
   @override
-  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+  Future<T?> push<T>(BuildContext context) =>
+      context.push<T>(location, extra: _self.$extra);
 
   @override
   void pushReplacement(BuildContext context) =>
-      context.pushReplacement(location);
+      context.pushReplacement(location, extra: _self.$extra);
 
   @override
-  void replace(BuildContext context) => context.replace(location);
+  void replace(BuildContext context) =>
+      context.replace(location, extra: _self.$extra);
 }
 
 RouteBase get $videoMetadataEditRouteData => GoRouteData.$route(

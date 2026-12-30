@@ -79,6 +79,7 @@ import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:openvine/utils/video_editor_playhead.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight_host.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_player.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_player_registry.dart';
@@ -3642,6 +3643,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       category: LogCategory.video,
     );
     final done = ++_doneGeneration;
+    // A collaborative room's part goes back to its room, not to a post.
+    final part = ref.read(collabRoomPartProvider);
+    final partRoomId = part != null && part.isActive ? part.roomId : null;
+    // Taken first, while the video still shows.
+    final host = EditorMetadataFlightHost.maybeOf(context);
+    final flight = partRoomId == null ? host?.takeOff() : null;
     // A stop-motion composition has no native player — its playback is
     // [_stopMotionClock], whose playing state lives in the bloc. Read before
     // _stopMotionClock.pause() below clears it.
@@ -3678,18 +3685,20 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     final previewReleased = scope.previewReleasedNotifier;
     final gate = _decoderReleaseGate = Completer<void>();
     _isMetadataRouteActive = true;
-    // A collaborative room's part goes back to its room, not to a post.
-    final part = ref.read(collabRoomPartProvider);
-    final partRoomId = part != null && part.isActive ? part.roomId : null;
     final navigation = context.push(
       partRoomId != null
           ? RoutePaths.collabRoomPartFor(partRoomId)
           : VideoMetadataScreen.pathForDraft(
               isStopMotion: _isStopMotionComposition,
             ),
+      extra: flight,
     );
     try {
-      await (awaitCover?.call() ??
+      await (flight?.covered.timeout(
+            VideoEditorConstants.coverTransitionTimeout,
+            onTimeout: () {},
+          ) ??
+          awaitCover?.call() ??
           awaitPushTransition(
             context,
             timeout: VideoEditorConstants.coverTransitionTimeout,
@@ -3713,6 +3722,28 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       if (mounted) layerCapture?.value = false;
     }
     if (!mounted) return;
+    try {
+      await _resumeAfterMetadata(
+        done: done,
+        wasPlaying: wasPlaying,
+        resumePosition: resumePosition,
+        previewReleased: previewReleased,
+      );
+    } finally {
+      if (flight != null) {
+        _runDetached(host!.handBack(flight), 'show the video again');
+      }
+    }
+  }
+
+  /// Rebuilds the preview at [resumePosition] once the editor is back from the
+  /// metadata screen, and lets it play on if it [wasPlaying].
+  Future<void> _resumeAfterMetadata({
+    required int done,
+    required bool wasPlaying,
+    required Duration resumePosition,
+    required ValueNotifier<bool>? previewReleased,
+  }) async {
     // Stop-motion has no player to rebuild (_clipPaths is empty, which the
     // guard below would take as "nothing to resume"); restarting
     // [_stopMotionClock] is the whole resume, apart from the detached clips.
@@ -3750,6 +3781,11 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     if (mounted && wasPlaying) {
       await _videoPlayer?.play();
     }
+    // Until then the canvas shows the clip's first frame.
+    await _videoPlayer?.firstFrameRendered.timeout(
+      VideoEditorConstants.previewFirstFrameTimeout,
+      onTimeout: () => false,
+    );
   }
 
   /// Keeps an [InterruptedRenderMonitor] marker open while pro_image_editor
@@ -5120,13 +5156,16 @@ class _CanvasFitter extends ConsumerWidget {
                 visibleSize: geometry.targetSize,
                 child: RecorderEditorLandingTarget(
                   geometry: geometry,
-                  child: VideoEditorCanvasFit(
+                  child: EditorMetadataCanvasTarget(
                     geometry: geometry,
-                    child: Navigator(
-                      clipBehavior: Clip.none,
-                      onGenerateRoute: (_) => PageRouteBuilder(
-                        pageBuilder: (_, _, _) =>
-                            builder(bodySize, geometry.renderSize),
+                    child: VideoEditorCanvasFit(
+                      geometry: geometry,
+                      child: Navigator(
+                        clipBehavior: Clip.none,
+                        onGenerateRoute: (_) => PageRouteBuilder(
+                          pageBuilder: (_, _, _) =>
+                              builder(bodySize, geometry.renderSize),
+                        ),
                       ),
                     ),
                   ),

@@ -13,6 +13,7 @@ import 'package:openvine/features/creator_highlights/invite_friends_screen.dart'
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/router/back_swipe_page.dart';
+import 'package:openvine/router/editor_metadata_page.dart';
 import 'package:openvine/router/fade_upwards_page.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/pooled_fullscreen_feed_route.dart';
@@ -36,6 +37,7 @@ import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart'
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/release_cached_images_on_dispose.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -380,11 +382,28 @@ class VideoMetadataRouteData extends GoRouteData with $VideoMetadataRouteData {
   const VideoMetadataRouteData({
     @TypedQueryParameter(name: VideoMetadataScreen.draftModeQueryParameter)
     this.mode,
+    this.$extra,
   });
 
   /// The draft editor's recorder mode, as read by
   /// [VideoMetadataScreen.draftModeFromName]; absent for a recorder flow.
   final String? mode;
+
+  /// The [EditorMetadataFlight] of the editor's "Done", if any.
+  final Object? $extra;
+
+  /// Opened from the editor, its video shrinks to the cover. Any other way the
+  /// screen takes the platform's page transition.
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) {
+    final flight = extraAs<EditorMetadataFlight>($extra);
+    if (flight == null) return super.buildPage(context, state);
+    return editorMetadataPage(
+      state: state,
+      flight: flight,
+      child: build(context, state),
+    );
+  }
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>

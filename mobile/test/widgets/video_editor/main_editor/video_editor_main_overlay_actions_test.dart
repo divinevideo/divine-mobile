@@ -29,8 +29,10 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight_host.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_finish_listener.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_glass.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_glass_icon_button.dart';
@@ -269,6 +271,68 @@ void main() {
       await tester.pump();
 
       expect(tester.getRect(toolbar).top, greaterThanOrEqualTo(0));
+    });
+
+    testWidgets('takes Play off the video at once and the top buttons out '
+        'above when the editor is left for the post details', (tester) async {
+      final route = AnimationController(vsync: tester);
+      addTearDown(route.dispose);
+      final geometry = VideoEditorCanvasGeometry(
+        bodySize: const Size(800, 600),
+        originalAspectRatio: 9 / 16,
+      );
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(800, 600)),
+          child: EditorMetadataFlightHost(
+            child: Stack(
+              textDirection: TextDirection.ltr,
+              fit: StackFit.expand,
+              children: [
+                EditorMetadataFlightRegion(
+                  child: EditorMetadataCanvasTarget(
+                    geometry: geometry,
+                    child: const ColoredBox(color: Color(0xFF00FF00)),
+                  ),
+                ),
+                buildWidget(
+                  state: const VideoEditorMainState(
+                    isQuickEdit: true,
+                    isPlayerReady: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      double playOpacity() => tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byType(CenterPlaybackControl),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .fold(1, (product, fade) => product * fade.opacity);
+      final toolbar = find.byType(VideoEditorToolbar);
+      expect(playOpacity(), equals(1));
+      expect(tester.getRect(toolbar).top, greaterThanOrEqualTo(0));
+
+      final flight = tester
+          .state<EditorMetadataFlightHostState>(
+            find.byType(EditorMetadataFlightHost),
+          )
+          .takeOff();
+      expect(flight, isNotNull);
+      flight!.follow(route);
+      route.value = 0.2;
+      await tester.pump();
+      expect(flight.departure.value, lessThan(0.6));
+      expect(playOpacity(), equals(0));
+
+      route.value = 1;
+      await tester.pump();
+      expect(tester.getRect(toolbar).bottom, lessThanOrEqualTo(0));
     });
 
     group('renders', () {

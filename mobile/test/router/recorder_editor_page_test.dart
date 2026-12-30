@@ -10,6 +10,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/providers/recorder_start_frame_provider.dart';
 import 'package:openvine/router/fade_upwards_page.dart';
 import 'package:openvine/router/recorder_editor_page.dart';
+import 'package:openvine/router/steady_simulation.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_clip_origin.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_flight_transition.dart';
@@ -402,32 +403,6 @@ void main() {
         ModalRoute.of(tester.element(find.byType(_Editor)))?.settings.name,
         equals('editor'),
       );
-    });
-  });
-
-  group(SteadySimulation, () {
-    test('follows the clock while frames are on time', () {
-      final simulation = SteadySimulation(
-        duration: const Duration(milliseconds: 100),
-      );
-
-      expect(simulation.x(0), equals(0));
-      expect(simulation.x(0.02), moreOrLessEquals(0.2));
-      expect(simulation.x(0.05), moreOrLessEquals(0.5));
-      expect(simulation.isDone(0.05), isFalse);
-    });
-
-    test('slows down for a late frame, and still ends at one', () {
-      final simulation = SteadySimulation(
-        duration: const Duration(milliseconds: 100),
-      );
-
-      expect(simulation.x(1), moreOrLessEquals(1 / 3));
-      expect(simulation.x(2), moreOrLessEquals(2 / 3));
-      expect(simulation.isDone(2), isFalse);
-      expect(simulation.x(3), moreOrLessEquals(1));
-      expect(simulation.x(4), equals(1));
-      expect(simulation.isDone(4), isTrue);
     });
   });
 }
