@@ -98,7 +98,7 @@ class FeedRetryScheduler {
 
   /// Clears the consecutive-timeout budget of request [requestId].
   ///
-  /// Call when it was actually served — a first event or an EOSE — or when the
+  /// Call when it was actually served — a first video or an EOSE — or when the
   /// user (or another explicit path) asks for it afresh. Without the latter, a
   /// request that exhausted [maxAttempts] stays latched until a load is served,
   /// so a navigate-back after give-up would never re-arm auto-retry.

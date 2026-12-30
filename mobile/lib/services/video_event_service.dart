@@ -1400,17 +1400,17 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         );
       }
 
-      final filters = <Filter>[videoFilter];
-      if (authors != null && authors.isNotEmpty) {
-        filters.add(
+      final filters = <Filter>[
+        // First: a relay answers in this order, and a page of videos is slow.
+        if (authors != null && authors.isNotEmpty)
           Filter(
             kinds: [_eventDeletionKind],
             authors: authors,
             until: until,
             limit: limit,
           ),
-        );
-      }
+        videoFilter,
+      ];
 
       // Optionally add repost filter if enabled
       if (includeReposts) {
@@ -1774,10 +1774,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         // ignore: cancel_subscriptions
         final streamSubscription = eventStream.listen(
           (event) {
-            eventCount++;
-
-            // Track first event arrival time
-            if (firstEventTime == null) {
+            // Deletions come before the videos and do not answer the feed.
+            final answersFeed = event.kind != _eventDeletionKind;
+            if (answersFeed) eventCount++;
+            if (answersFeed && firstEventTime == null) {
               firstEventTime = DateTime.now();
               _recordFeedAnswered(subscriptionType, subscriptionId);
               final firstEventLatency = firstEventTime!.difference(

@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/event_router.dart';
@@ -385,6 +386,44 @@ void main() {
             'cache_ingest_ms',
             'relay_wait_ms',
           ]),
+        );
+      });
+
+      test('first_relay_event: deletions before the first video '
+          'do not complete it', () async {
+        withEmptyCache();
+        await videoEventService.subscribeToUserVideos('a' * 64);
+
+        relayController.add(_relayDeletionEvent());
+        await pumpEventQueue();
+        expect(
+          performanceMonitor.stoppedTraces,
+          isNot(contains('feed_load_profile')),
+        );
+
+        relayController.add(_relayVideoEvent());
+        await pumpEventQueue();
+        _expectSingleCompletion(
+          performanceMonitor,
+          traceName: 'feed_load_profile',
+          completion: 'first_relay_event',
+          eventCount: 1,
+        );
+      });
+
+      test('eose_empty: relay completes with only deletions', () async {
+        withEmptyCache();
+        await videoEventService.subscribeToUserVideos('a' * 64);
+
+        relayController.add(_relayDeletionEvent());
+        await pumpEventQueue();
+        relayEose!();
+
+        _expectSingleCompletion(
+          performanceMonitor,
+          traceName: 'feed_load_profile',
+          completion: 'eose_empty',
+          eventCount: 0,
         );
       });
 
@@ -843,3 +882,13 @@ Event _relayVideoEvent() {
   event.id = 'c' * 64;
   return event;
 }
+
+Event _relayDeletionEvent() => Event(
+  'a' * 64,
+  EventKind.eventDeletion,
+  [
+    ['e', 'd' * 64],
+  ],
+  '',
+  createdAt: 1_700_000_002,
+);
