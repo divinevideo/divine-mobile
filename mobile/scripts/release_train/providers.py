@@ -587,8 +587,10 @@ class Play:
         except ResponseUnavailable as lost:
             try:
                 present = self._draft_bundle(edit, number, digest)
-            except ProviderError:
-                raise lost from None
+            except ProviderError as check:
+                raise ProviderError(
+                    f"{lost}. Draft check: {check}", diagnostic=check.diagnostic
+                ) from None
             if present is not None:
                 return edit, present
             # Fence off a late upload before starting a replacement draft.

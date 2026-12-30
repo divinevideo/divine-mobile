@@ -551,6 +551,19 @@ class PlayDraftRecoveryTest(unittest.TestCase):
                 self.run_upload(*responses, {}, {})
                 self.assertIn(":commit?", self.http.calls[-1][1])
 
+    def test_failed_draft_check_is_named_beside_the_lost_upload(self):
+        denied = ProviderError("HTTP 401", diagnostic={"code": 401})
+        for check, reason, diagnostic in [
+            ({"bundles": [{"versionCode": 10, "sha256": "0" * 64}]}, "Conflicting or newer bundle", None),
+            (denied, "bundle inventory failed: HTTP 401", {"code": 401}),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(
+                ProviderError, f"upload failed: lost. Draft check: .*{reason}"
+            ) as failure:
+                self.http = StrictHTTP()
+                self.run_upload(ResponseUnavailable("lost"), check)
+            self.assertEqual(failure.exception.diagnostic, diagnostic)
+
     def test_unexpected_upload_reply_reaches_no_track(self):
         for reply in [{"versionCode": 11}, {}, []]:
             with self.subTest(reply=reply), self.assertRaisesRegex(ProviderError, "versionCode differs"):
