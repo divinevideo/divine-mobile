@@ -8032,7 +8032,7 @@
   },
   "profileCouldNotOpenWebsite": "వెబ్‌సైట్‌ను తెరవడం సాధ్యపడలేదు",
   "@profileCouldNotOpenWebsite": {
-    "description": "Snackbar message shown when url_launcher fails to open the profile website link."
+    "description": "Shown when a web link cannot be opened: as a snackbar for a profile website or verified account, and as a notice inside a sheet."
   },
   "videoMetadataEditCoverTitle": "కవర్‌ని సవరించండి",
   "videoMetadataEditCoverCloseSemanticLabel": "కవర్ మార్పులను విస్మరించండి",

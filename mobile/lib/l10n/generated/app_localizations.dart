@@ -28078,7 +28078,7 @@ abstract class AppLocalizations {
   /// **'Visit website: {url}'**
   String profileWebsiteSemanticLabel(String url);
 
-  /// Snackbar message shown when url_launcher fails to open the profile website link.
+  /// Shown when a web link cannot be opened: as a snackbar for a profile website or verified account, and as a notice inside a sheet.
   ///
   /// In en, this message translates to:
   /// **'Could not open website'**

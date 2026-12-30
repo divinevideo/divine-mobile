@@ -9,7 +9,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/launch_external_url.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Builds a link to [url] and shows a notice below it when no app can open it.
+/// Builds a link to [url] and shows a notice below it when opening it fails.
 class SheetExternalLink extends StatefulWidget {
   /// Creates a link to [url], drawn by [builder].
   const SheetExternalLink({
