@@ -18554,7 +18554,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inviteFriendsMessageLabel => '你的消息';
 
   @override
-  String get inviteFriendsDefaultMessage => '我在 Divine 上做循环。你可以来互动，也可以和我一起合作！';
+  String get inviteFriendsDefaultMessage => '还记得 Vine 吗？它回来了，而且还禁了 AI！';
 
   @override
   String inviteFriendsLinkNote(String url) {

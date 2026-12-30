@@ -19250,8 +19250,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get inviteFriendsMessageLabel => 'መልዕክትዎ';
 
   @override
-  String get inviteFriendsDefaultMessage =>
-      'በDivine ላይ ሉፖችን እየሠራሁ ነው። ምላሽ መስጠት እና ከእኔ ጋር መተባበር ይችላሉ!';
+  String get inviteFriendsDefaultMessage => 'Vine ያስታውሱታል? ተመልሷል፣ AIንም ከልክለዋል!';
 
   @override
   String inviteFriendsLinkNote(String url) {

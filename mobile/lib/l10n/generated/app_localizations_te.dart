@@ -20081,7 +20081,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get inviteFriendsDefaultMessage =>
-      'నేను Divineలో లూప్‌లు తయారు చేస్తున్నాను. మీరు స్పందించవచ్చు, నాతో కలిసి పని చేయవచ్చు!';
+      'Vine గుర్తుందా? మళ్లీ వచ్చింది, పైగా AIని నిషేధించారు!';
 
   @override
   String inviteFriendsLinkNote(String url) {

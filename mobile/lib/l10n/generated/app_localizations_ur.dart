@@ -19689,7 +19689,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get inviteFriendsDefaultMessage =>
-      'میرے لوپس Divine پر ہیں۔ ان پر ری ایکٹ کریں اور میرے ساتھ کولیب کریں!';
+      'آپ کو Vine یاد ہے؟ یہ واپس آ گیا ہے اور انہوں نے AI پر پابندی لگا دی ہے!';
 
   @override
   String inviteFriendsLinkNote(String url) {

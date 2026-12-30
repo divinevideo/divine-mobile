@@ -168,6 +168,16 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('shares the default message and the link', (tester) async {
+        await pumpPushed(tester);
+        await share(tester);
+        expect(
+          shareCalls.single['text'],
+          "Remember Vine? It's back, and they banned AI!\n"
+          '${AppConstants.downloadUrl}',
+        );
+      });
+
       testWidgets('shares the edited message and the link', (tester) async {
         await pumpPushed(tester);
         await tester.enterText(find.byType(TextField), 'Join me!');
