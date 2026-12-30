@@ -23,6 +23,8 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/profile_setup/profile_setup.dart';
 import 'package:openvine/widgets/profile/nostr_info_sheet_content.dart';
 import 'package:openvine/widgets/profile_editor/username_status_indicator.dart';
+import 'package:profile_repository/profile_repository.dart'
+    show PendingProfileSave;
 import 'package:riverpod/misc.dart' show Override;
 
 import '../helpers/finders.dart';
@@ -1369,6 +1371,38 @@ void main() {
           expect(clears(), hasLength(1));
         });
 
+        testWidgets('clears the handle when the copy that dropped it turns out '
+            'to be the newest', (tester) async {
+          // Both answers carry the same event; only the second is settled.
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: false,
+            ),
+          );
+          await tester.pump();
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsNothing);
+          expect(clears(), hasLength(1));
+        });
+
         testWidgets('keeps the handle when the newer copy has no real date', (
           tester,
         ) async {
@@ -1900,6 +1934,72 @@ void main() {
 
           expect(editorBloc.state.displayName, 'My Own Name');
           expect(editorBloc.state.hasUnsavedChanges, isTrue);
+        });
+
+        group('for an account that signed in without a profile', () {
+          setUp(() {
+            registerFallbackValue(
+              const PendingProfileSave(pubkey: testPubkeyHex, displayName: ''),
+            );
+            // Fails, because a save that succeeds leaves the screen.
+            when(
+              () => mockProfileRepository.enqueuePendingSave(
+                any(),
+                claimConfirmed: any(named: 'claimConfirmed'),
+              ),
+            ).thenThrow(Exception('the save queue is not available'));
+            editorBloc = ProfileEditorBloc(
+              profileRepository: mockProfileRepository,
+              blossomUploadService: _MockBlossomUploadService(),
+              hasExistingProfile: false,
+              currentUserPubkey: testPubkeyHex,
+            );
+            addTearDown(editorBloc.close);
+          });
+
+          /// The bloc is made outside the fake clock, so it handles its events
+          /// in real turns of the event loop.
+          Future<void> settle(WidgetTester tester) async {
+            await tester.runAsync(pumpEventQueue);
+            await tester.pumpAndSettle();
+          }
+
+          testWidgets('publishes a confirmed save when the profile on screen '
+              'turns out to be the newest while the dialog is open', (
+            tester,
+          ) async {
+            final profile = models.UserProfile(
+              pubkey: testPubkeyHex,
+              displayName: 'Al',
+              rawData: const {},
+              createdAt: DateTime(2024),
+              eventId: freshEventId,
+            );
+            await pumpRealBloc(tester);
+            profileStates.add(
+              MyProfileLoaded(profile: profile, isFresh: false),
+            );
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupSaveButton));
+            await settle(tester);
+            expect(
+              find.text(l10n.profileSetupCreateNewProfile),
+              findsOneWidget,
+            );
+
+            profileStates.add(MyProfileLoaded(profile: profile, isFresh: true));
+            await settle(tester);
+            await tester.tap(find.text(l10n.profileSetupPublishButton));
+            await settle(tester);
+
+            final saved = verify(
+              () => mockProfileRepository.enqueuePendingSave(
+                captureAny(),
+                claimConfirmed: any(named: 'claimConfirmed'),
+              ),
+            ).captured;
+            expect((saved.single as PendingProfileSave).displayName, 'Al');
+          });
         });
       });
     });

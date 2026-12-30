@@ -3,6 +3,8 @@
 
 import 'dart:async';
 
+import 'package:db_client/db_client.dart'
+    show AppDatabase, AppDbClient, DbClient;
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -112,10 +114,12 @@ class _Connection extends Relay {
 
 /// A client signing with [privateKey] that can reach [relays]. The first is
 /// Divine's own, which the user's list lacks when [listsDivine] is false.
+/// With a [database], the client keeps an event cache in it, as the app's does.
 Future<NostrClient> scriptedClient(
   String privateKey,
   List<ScriptedRelay> relays, {
   bool listsDivine = true,
+  AppDatabase? database,
 }) async {
   final listed = listsDivine ? relays : relays.skip(1).toList();
   ScriptedRelay? at(String url) {
@@ -150,5 +154,11 @@ Future<NostrClient> scriptedClient(
   when(() => manager.diagnosticsSink).thenReturn(null);
   when(manager.dispose).thenAnswer((_) async {});
   when(manager.retryDisconnectedRelays).thenAnswer((_) async {});
-  return NostrClient.forTesting(nostr: nostr, relayManager: manager);
+  return NostrClient.forTesting(
+    nostr: nostr,
+    relayManager: manager,
+    dbClient: database == null
+        ? null
+        : AppDbClient(DbClient(generatedDatabase: database), database),
+  );
 }

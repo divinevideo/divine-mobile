@@ -69,65 +69,50 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
     );
 
     // 2. Read the profile the editors that load this way seed their fields
-    // from: prefer the strict Kind 0, since the display read can settle on
-    // this device's own last publish, while retaining newer known metadata.
+    // from. An early answer can come before the final one, so a silent relay
+    // does not hold the form up.
+    var profile = cachedProfile;
     try {
-      final read = await _profileRepository.readProfileForEditing(
-        pubkey: pubkey,
-      );
-      if (isClosed) return;
-      final freshProfile = read.profile;
-
-      final latestClaims = _claimsFromState(state);
-      final latestConfirmed = _isConfirmedFromState(state);
-      if (freshProfile != null) {
+      final reads = _profileRepository.readProfileForEditing(pubkey: pubkey);
+      await for (final read in reads) {
+        if (isClosed) return;
+        profile = read.profile ?? profile;
+        if (profile == null) {
+          // Only REST's "not published" answer sends the user to create a
+          // profile: relays that settle empty prove nothing about one that
+          // never took the read, and a profile created there would replace the
+          // real one.
+          emit(MyProfileError(errorType: _missingProfileErrorType()));
+          return;
+        }
         emit(
-          MyProfileLoaded(
-            profile: freshProfile,
-            isFresh: read.conclusive,
-            extractedUsername: freshProfile.divineUsername,
-            externalNip05: freshProfile.externalNip05,
-            verifiedClaims: latestClaims,
-            isConfirmed: latestConfirmed,
-          ),
-        );
-        add(const VerifiedClaimsRequested());
-      } else if (cachedProfile != null) {
-        emit(
-          MyProfileLoaded(
-            profile: cachedProfile,
-            isFresh: false,
-            extractedUsername: cachedProfile.divineUsername,
-            externalNip05: cachedProfile.externalNip05,
-            verifiedClaims: latestClaims,
-            isConfirmed: latestConfirmed,
-          ),
-        );
-        add(const VerifiedClaimsRequested());
-      } else {
-        // Only REST's "not published" answer sends the user to create a
-        // profile: relays that settle empty prove nothing about one that never
-        // took the read, and a profile created there would replace the real one.
-        emit(MyProfileError(errorType: _missingProfileErrorType()));
-      }
-    } on Exception {
-      if (isClosed) return;
-      if (cachedProfile != null) {
-        emit(
-          MyProfileLoaded(
-            profile: cachedProfile,
-            isFresh: false,
-            extractedUsername: cachedProfile.divineUsername,
-            externalNip05: cachedProfile.externalNip05,
+          _loadedStateFor(
+            profile,
+            isFresh: read.profile != null && read.conclusive,
             verifiedClaims: _claimsFromState(state),
             isConfirmed: _isConfirmedFromState(state),
           ),
         );
-        add(const VerifiedClaimsRequested());
-      } else {
-        emit(const MyProfileError(errorType: MyProfileErrorType.networkError));
       }
+    } on Exception {
+      if (isClosed) return;
+      if (profile == null) {
+        emit(const MyProfileError(errorType: MyProfileErrorType.networkError));
+        return;
+      }
+      emit(
+        _loadedStateFor(
+          profile,
+          isFresh: false,
+          verifiedClaims: _claimsFromState(state),
+          isConfirmed: _isConfirmedFromState(state),
+        ),
+      );
     }
+    if (isClosed) return;
+    // Not after the early answer: an API copy has no tags, and resolving claims
+    // from it would clear the chips of links that live in the Kind 0.
+    add(const VerifiedClaimsRequested());
   }
 
   Future<void> _onSubscriptionRequested(

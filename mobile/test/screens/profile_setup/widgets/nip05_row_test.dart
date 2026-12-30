@@ -165,7 +165,7 @@ void main() {
         ).thenAnswer((_) async => profile);
         when(
           () => repository.readProfileForEditing(pubkey: syntheticTestPubkey),
-        ).thenAnswer((_) async => (profile: profile, conclusive: true));
+        ).thenAnswer((_) => Stream.value((profile: profile, conclusive: true)));
         when(
           () => repository.enqueuePendingSave(
             any(),
