@@ -4,17 +4,21 @@ Status: Current
 Validated against: `mobile/lib/services/openvine_media_cache.dart`,
 `mobile/packages/media_cache/lib/src/media_cache_manager.dart`,
 `mobile/packages/infinite_video_feed/lib/src/widgets/infinite_video_feed.dart`,
+`mobile/packages/infinite_video_feed/lib/src/services/disk_prefetcher.dart`,
 `mobile/packages/infinite_video_feed/lib/src/models/feed_first_frame_metric.dart`,
 `mobile/packages/divine_video_player/android/src/main/kotlin/com/divinevideo/divine_video_player/VideoCache.kt`,
 `mobile/packages/divine_video_player/darwin/divine_video_player/Sources/divine_video_player/CachingAssetLoader.swift`,
 `mobile/packages/divine_video_player/darwin/divine_video_player/Sources/divine_video_player/DivineVideoPlayerInstance.swift`,
+`mobile/lib/widgets/video_feed_item/feed_videos.dart`,
+`mobile/lib/extensions/video_event_extensions.dart`,
+`mobile/lib/services/bandwidth_tracker_service.dart`,
 `mobile/lib/services/storage_management_service.dart`,
 `mobile/lib/services/watermark_download_service.dart`,
 `mobile/lib/observability/feed_playback_performance.dart`,
 `mobile/lib/services/performance_monitoring_service.dart`,
 `mobile/lib/services/media_cache_budget.dart`,
 `mobile/lib/services/media_cache_budget_service.dart`, and
-`mobile/lib/startup/app_bootstrap.dart` on 2026-12-26.
+`mobile/lib/startup/app_bootstrap.dart` on 2026-12-30.
 
 Two caches can hold video bytes on disk. They serve different paths and only
 one of them is meant to hold a given video. (On iOS and macOS a player also
@@ -40,14 +44,57 @@ player opens `VideoClip.file(cachedFile.path)`; on a miss it opens
 it goes. The next video, `index + 1`, already has a live player of its own
 (`keepNextAlive`, on by default), which opens it the same way. The disk
 prefetcher downloads `index + 2 … index + prefetchCount` (8 by default) into the
-media cache sequentially, one HTTP download at a time, and only starts once the
-current video shows its first frame or 3 s have passed. So a miss happens on
+media cache sequentially, one HTTP download at a time. So a miss happens on
 entry and when the viewer moves faster than that queue drains.
+
+The video on screen gets the connection first, then the next one, then the
+prefetcher:
+
+- The next video's player opens a cached file at once. One that has to stream
+  starts after the current video's source has opened. If the viewer swiped onto
+  the current video while it was still opening, it starts after that video's
+  first frame or 3 s.
+- The prefetcher starts once the current video shows its first frame, and the
+  next one too if its player streams. It waits at most 3 s for each.
+- The prefetcher skips a video that a live player already streams. If it is in
+  the middle of downloading the next video when that video's player opens, the
+  player waits for the file: up to 350 ms while less than 384 KB have arrived,
+  otherwise up to 1 s, or up to 3 s when the viewer stays about that long on
+  each video. If the file is not there by then, or the viewer swipes onto the
+  video first, the player streams it and the download is cancelled.
+- Swiping onto a video that is neither cached nor showing a frame cancels the
+  running prefetch.
+- After two swipes less than 450 ms apart, nothing off screen starts to load
+  from the network until 220 ms have passed without another. If the last swipe
+  skipped a video that was still loading from the network, the prefetcher stays
+  off until the next slower swipe.
 
 The player cache therefore only adds value on the **miss** path, and on a
 scroll back to a video that was a miss the first time — the prefetcher only
 looks forward, so the media cache fetches such a video only once the viewer
 is between two and `prefetchCount` places behind it again.
+
+## Which quality is cached
+
+On Android and iOS the feed picks the MP4 of a Divine video by the measured
+download speed, for the player and the prefetcher separately. The speed is the
+average of the last ten completed prefetch downloads of at least 64 KB since
+the app started, and counts as 3 Mbps before there are any
+(`BandwidthTrackerService`).
+
+| Average speed | A player that streams | The prefetcher |
+|---|---|---|
+| Below 2 Mbps | 480p | 480p |
+| 2 to 4 Mbps | 720p | 480p on a phone, 720p on a tablet (shortest side of 600 dp or more) |
+| 4 Mbps and more | 720p | 720p |
+
+So a phone prefetches in 480p until its downloads average 4 Mbps. The media
+cache stores a video under its event id, not under its quality: a prefetched
+480p file is what the feed plays, also once the connection is faster. A format
+chosen in Developer Options replaces both columns, and with one of the B2 or
+Bunny flags below on, the measured speed plays no part.
+
+## B2 and Bunny delivery
 
 With `FeatureFlag.b2PlaybackCanary` on, a video served from the B2 original is
 cached nowhere: the feed skips the media-cache lookup and the prefetch for it,
@@ -93,8 +140,10 @@ file is at most 16 MB the loader downloads it once into a temporary
 `divine-loop-<uuid>.mp4` so its audio can be decoded without a second fetch; a
 larger file, or one with no length, is fetched range by range instead, and so
 is a clip from `media-bunny.divine.video` or with a `Cache-Control: no-store`
-header. A feed player that is not playing yet downloads only what AVFoundation
-asks for, and the rest of the file once it plays. The loader sends the clip's
+header. Bytes that AVFoundation wants from further ahead, more than 128 KB past
+what has arrived, come through separate small Range requests and are not kept.
+A feed player that has not started to play downloads only what AVFoundation
+asks for, and the rest of the file once it does. The loader sends the clip's
 request headers itself, so a viewer-authenticated clip is written there too. The
 file is deleted when the player moves to other clips, stops or is disposed, so
 no player reads it again. One left behind by an app that was killed is deleted
@@ -125,6 +174,10 @@ first frame in `ttff_ms` (`lib/observability/feed_playback_performance.dart`).
 That is the place to read the field hit rate, over all outcomes or for `played`
 alone. An activation that ended before its player opened a source counts as
 `miss`.
+
+What the prefetcher downloaded and how much of it was in vain is a trace of its
+own, `feed_disk_prefetch`; see
+[User experience performance monitoring](UX_PERFORMANCE_MONITORING.md).
 
 On a device, a debug build also prints each sample to the console: unless
 `LOG_LEVEL` is set, debug builds turn on the `video` log category. The line
