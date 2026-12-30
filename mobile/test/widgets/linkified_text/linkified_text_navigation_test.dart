@@ -25,6 +25,7 @@ import 'package:openvine/widgets/linkified_text/selectable_linkified_text.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import '../../helpers/go_router.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 import '../../helpers/url_launcher_test_double.dart';
@@ -265,6 +266,7 @@ void main() {
         testProviderScope(
           child: MaterialApp.router(
             routerConfig: router,
+            builder: guardPagePushes(router),
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
           ),
@@ -405,6 +407,7 @@ void main() {
           await tester.pumpWidget(
             MaterialApp.router(
               routerConfig: router,
+              builder: guardPagePushes(router),
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
             ),

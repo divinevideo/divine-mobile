@@ -80,7 +80,6 @@ final class LinkifiedTextNavigation {
     VoidCallback? beforeNavigate,
   }) {
     beforeNavigate?.call();
-    if (!claimLinkNavigation(context)) return;
     _pushDetached(
       context,
       VideoDetailRouteData(id: routeReference).location,

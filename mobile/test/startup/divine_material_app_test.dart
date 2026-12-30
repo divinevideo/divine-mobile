@@ -442,6 +442,62 @@ void main() {
 
       expect(routeDisablesAnimations, isTrue);
     });
+
+    testWidgets('opens a page once when its row is tapped twice in one frame', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        initialLocation: '/list',
+        routes: [
+          GoRoute(
+            path: '/list',
+            builder: (context, _) => TextButton(
+              onPressed: () => unawaited(context.push('/page')),
+              child: const Text('row'),
+            ),
+          ),
+          GoRoute(path: '/page', builder: (_, _) => const Text('page')),
+        ],
+      );
+      addTearDown(router.dispose);
+      final localeCubit = _MockLocaleCubit();
+      when(() => localeCubit.state).thenReturn(const LocaleState());
+      final appearanceCubit = _MockAppearanceCubit();
+      when(() => appearanceCubit.state).thenReturn(AppearanceMode.dark);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            goRouterProvider.overrideWithValue(router),
+            _desktopLayoutOff,
+            crashReportingServiceProvider.overrideWithValue(
+              _RecordingCrashReportingService(),
+            ),
+            currentAuthStateProvider.overrideWithValue(
+              AuthState.unauthenticated,
+            ),
+          ],
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<LocaleCubit>.value(value: localeCubit),
+              BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<TextSizeCubit>.value(value: _textSize()),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
+            ],
+            child: const DivineMaterialApp(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('row'));
+      await tester.tap(find.text('row'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(find.text('page', skipOffstage: false), findsOneWidget);
+    });
   });
 
   group('PlatformBrightnessStatusBar', () {

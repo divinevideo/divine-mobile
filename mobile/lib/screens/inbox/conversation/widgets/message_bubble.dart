@@ -18,7 +18,6 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/router/navigation/hashtag_feed_navigation.dart';
-import 'package:openvine/router/navigation/link_navigation.dart';
 import 'package:openvine/router/routes/search_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
@@ -1110,12 +1109,10 @@ class _MessageTextState extends ConsumerState<_MessageText> {
   }
 
   void _navigateToProfile(String hexPubkey) {
-    if (!claimLinkNavigation(context)) return;
     context.pushOtherProfile(hexPubkey);
   }
 
   void _navigateToVideo(String routeReference) {
-    if (!claimLinkNavigation(context)) return;
     final dmReplyContext = widget.dmReplyContext;
     runDetached(
       VideoDetailRouteData(
@@ -1132,7 +1129,6 @@ class _MessageTextState extends ConsumerState<_MessageText> {
   }
 
   void _navigateToSearch(String username) {
-    if (!claimLinkNavigation(context)) return;
     runDetached(
       SearchQueryRouteData(query: username).push<void>(context),
       'open search from DM mention',
