@@ -17,7 +17,9 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/for_you_tab.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_provider_overrides.dart';
 
@@ -38,6 +40,26 @@ class _OneVideoForYouFeed extends ForYouFeed {
       VideoFeedState(videos: [_video('route-video')], hasMoreContent: false);
 }
 
+class _FilteredForYouFeed extends ForYouFeed {
+  _FilteredForYouFeed({required this.hasMore});
+
+  final bool hasMore;
+  final requests = <String>[];
+
+  @override
+  Future<VideoFeedState> build() async => VideoFeedState(
+    videos: const [],
+    hiddenReasons: const {FeedHiddenReason.camera},
+    hasMoreContent: hasMore,
+  );
+
+  @override
+  Future<void> loadMore() async => requests.add('next page');
+
+  @override
+  Future<void> refresh() async => requests.add('first page');
+}
+
 VideoEvent _video(String id) => VideoEvent(
   id: id,
   pubkey: 'test-pubkey',
@@ -48,10 +70,13 @@ VideoEvent _video(String id) => VideoEvent(
   thumbnailUrl: 'https://example.com/$id.jpg',
 );
 
-Widget _host({double textScale = 1}) => ProviderScope(
+Widget _host({
+  double textScale = 1,
+  ForYouFeed Function() feed = _EmptyForYouFeed.new,
+}) => ProviderScope(
   overrides: [
     funnelcakeAvailableProvider.overrideWith(_AvailableFunnelcake.new),
-    forYouFeedProvider.overrideWith(_EmptyForYouFeed.new),
+    forYouFeedProvider.overrideWith(feed),
     // ForYouTab hosts a ComposableVideoGrid, which resolves the viewer's
     // pubkey through the auth service to decide per-video ownership.
     sharedPreferencesProvider.overrideWithValue(createMockSharedPreferences()),
@@ -128,6 +153,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.forYouAlgorithmSubtitle), findsOneWidget);
+    });
+
+    group('when filters hide every video', () {
+      Future<_FilteredForYouFeed> pumpTab(
+        WidgetTester tester, {
+        required bool hasMore,
+      }) async {
+        final feed = _FilteredForYouFeed(hasMore: hasMore);
+        await tester.pumpWidget(_host(feed: () => feed));
+        await tester.pumpAndSettle();
+        expect(find.byType(FilteredFeedNotice), findsOneWidget);
+        // The tab refreshes once while it waits for the availability check.
+        feed.requests.clear();
+        return feed;
+      }
+
+      testWidgets('Retry moves on to the next page', (tester) async {
+        final feed = await pumpTab(tester, hasMore: true);
+
+        await tester.tap(find.text(l10n.feedRetry));
+        await tester.pumpAndSettle();
+
+        expect(feed.requests, ['next page']);
+      });
+
+      testWidgets('Retry starts over after the last page', (tester) async {
+        final feed = await pumpTab(tester, hasMore: false);
+
+        await tester.tap(find.text(l10n.feedRetry));
+        await tester.pumpAndSettle();
+
+        expect(feed.requests, ['first page']);
+      });
+
+      testWidgets('pulling down starts over', (tester) async {
+        final feed = await pumpTab(tester, hasMore: false);
+
+        await tester.fling(
+          find.byType(FilteredFeedNotice),
+          const Offset(0, 300),
+          1000,
+        );
+        await tester.pumpAndSettle();
+
+        expect(feed.requests, ['first page']);
+      });
     });
 
     testWidgets('tapping a video opens its fullscreen route', (tester) async {

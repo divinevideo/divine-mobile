@@ -18,7 +18,9 @@ import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
+import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/popular_videos_tab.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -223,6 +225,84 @@ void main() {
         expect(find.text('#funny'), findsNothing);
         expect(find.text('Loading hashtags...'), findsNothing);
         expect(tester.takeException(), isNull);
+      });
+    });
+
+    group('when filters hide every video', () {
+      setUp(() {
+        when(
+          () => videosRepository.getPopularVideosPage(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            variant: any(named: 'variant'),
+            skipCache: any(named: 'skipCache'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer(
+          (call) async =>
+              call.namedArguments[#variant] == PopularVideosVariant.native
+              ? const PopularVideosPage(
+                  videos: [],
+                  hasMore: false,
+                  hiddenReasons: {FeedHiddenReason.camera},
+                )
+              : _popularPage([_video('popular-classic')]),
+        );
+      });
+
+      Future<void> pumpTab(WidgetTester tester) async {
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              trendingHashtagsProvider.overrideWith(_EmptyTrends.new),
+              appReadyProvider.overrideWithValue(true),
+              videosRepositoryProvider.overrideWithValue(videosRepository),
+              videoEventServiceProvider.overrideWithValue(videoEventService),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                blocklistRepository,
+              ),
+            ],
+            home: const Scaffold(body: PopularVideosTab()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(FilteredFeedNotice), findsOneWidget);
+      }
+
+      testWidgets('the source toggle still leads to the other feed', (
+        tester,
+      ) async {
+        await pumpTab(tester);
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.categoryGallerySortClassic));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(FilteredFeedNotice), findsNothing);
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      });
+
+      testWidgets('pulling down asks the server again', (tester) async {
+        await pumpTab(tester);
+
+        await tester.fling(
+          find.byType(FilteredFeedNotice),
+          const Offset(0, 300),
+          1000,
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => videosRepository.getPopularVideosPage(
+            limit: any(named: 'limit'),
+            variant: PopularVideosVariant.native,
+            skipCache: true,
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).called(1);
       });
     });
 
@@ -494,4 +574,7 @@ VideoEvent _video(String id) {
 class _EmptyTrends extends TrendingHashtags {
   @override
   Future<List<TrendingHashtag>> build() async => [];
+
+  @override
+  Future<void> refresh() async {}
 }

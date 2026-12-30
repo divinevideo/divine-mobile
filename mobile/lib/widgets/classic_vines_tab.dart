@@ -151,9 +151,13 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
     if (videos.isEmpty) {
       _feedTracker?.trackEmptyFeed('classics');
       if (feedState.hiddenReasons.isNotEmpty && feedState.error == null) {
-        return FilteredFeedNotice(
-          reasons: feedState.hiddenReasons,
-          onRetry: _refreshClassics,
+        return RefreshableFeedStateView(
+          onRefresh: _refreshClassics,
+          child: FilteredFeedNotice(
+            reasons: feedState.hiddenReasons,
+            isLoading: feedState.isLoadingMore || feedState.isRefreshing,
+            onRetry: _refreshClassics,
+          ),
         );
       }
       return RefreshableFeedStateView(

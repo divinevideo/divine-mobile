@@ -14,6 +14,7 @@ class FilteredFeedNotice extends StatelessWidget {
     required this.reasons,
     this.onRetry,
     this.onSettingsClosed,
+    this.isLoading = false,
     this.compact = false,
     super.key,
   });
@@ -22,6 +23,9 @@ class FilteredFeedNotice extends StatelessWidget {
   final bool compact;
   final VoidCallback? onRetry;
   final VoidCallback? onSettingsClosed;
+
+  /// Whether the feed is asking for videos, which Retry shows as progress.
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +71,7 @@ class FilteredFeedNotice extends StatelessWidget {
                   label: l10n.feedRetry,
                   type: DivineButtonType.secondary,
                   expanded: true,
+                  isLoading: isLoading,
                   onPressed: onRetry,
                 ),
               ],

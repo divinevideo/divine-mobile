@@ -154,20 +154,19 @@ class _PopularVideosTabState extends ConsumerState<PopularVideosTab> {
     } else if (rendered != null) {
       _trackSlowLoadIfNeeded();
       final page = rendered.state;
-      content =
-          page.videos.isEmpty &&
-              page.error == null &&
-              page.hiddenReasons.isNotEmpty
-          ? FilteredFeedNotice(
-              reasons: page.hiddenReasons,
-              onRetry: _refreshPopularVideos,
-            )
-          : _PopularVideosTrendingContent(
-              key: ValueKey(rendered.variant),
-              videos: rendered.state.videos,
-              isLoadingMore: rendered.state.isLoadingMore,
-              hasMoreContent: rendered.state.hasMoreContent,
-            );
+      content = _PopularVideosTrendingContent(
+        key: ValueKey(rendered.variant),
+        videos: page.videos,
+        isLoadingMore: page.isLoadingMore,
+        hasMoreContent: page.hasMoreContent,
+        filteredNotice: page.error == null && page.hiddenReasons.isNotEmpty
+            ? FilteredFeedNotice(
+                reasons: page.hiddenReasons,
+                isLoading: page.isLoadingMore || page.isRefreshing,
+                onRetry: _refreshPopularVideos,
+              )
+            : null,
+      );
     } else {
       // Only show loading if we truly have no data yet
       _trackLoadingState();
@@ -314,12 +313,16 @@ class _PopularVideosTrendingContent extends ConsumerStatefulWidget {
     required this.videos,
     required this.isLoadingMore,
     required this.hasMoreContent,
+    this.filteredNotice,
     super.key,
   });
 
   final List<VideoEvent> videos;
   final bool isLoadingMore;
   final bool hasMoreContent;
+
+  /// Replaces the empty state when filters hid every video.
+  final Widget? filteredNotice;
 
   @override
   ConsumerState<_PopularVideosTrendingContent> createState() =>
@@ -398,7 +401,14 @@ class _PopularVideosTrendingContentState
               },
               isLoadingMore: widget.isLoadingMore,
               hasMoreContent: widget.hasMoreContent,
-              emptyBuilder: () => const _PopularVideosEmptyState(),
+              // The header lies over the top of the grid.
+              emptyBuilder: () => switch (widget.filteredNotice) {
+                final notice? => Padding(
+                  padding: EdgeInsets.only(top: headerHeight),
+                  child: notice,
+                ),
+                null => const _PopularVideosEmptyState(),
+              },
             ),
           ),
         ),

@@ -166,19 +166,6 @@ class _NewVideosTabState extends ConsumerState<NewVideosTab> {
         itemCount: videos.length,
         hasMore: feedState.hasMoreContent,
       );
-      if (videos.isEmpty &&
-          feedState.error == null &&
-          feedState.hiddenReasons.isNotEmpty) {
-        return FilteredFeedNotice(
-          reasons: feedState.hiddenReasons,
-          onRetry: feedState.hasMoreContent
-              ? () => ref
-                    .read(newVideosFeedProvider(widget.feed).notifier)
-                    .loadMore()
-              : _refreshNewVideos,
-          onSettingsClosed: _refreshNewVideos,
-        );
-      }
       return _NewVideosContent(
         feed: widget.feed,
         videos: videos,
@@ -189,6 +176,19 @@ class _NewVideosTabState extends ConsumerState<NewVideosTab> {
             !feedState.isRefreshing &&
             feedState.error == null &&
             ref.watch(appReadyProvider),
+        filteredNotice:
+            feedState.error == null && feedState.hiddenReasons.isNotEmpty
+            ? FilteredFeedNotice(
+                reasons: feedState.hiddenReasons,
+                isLoading: feedState.isLoadingMore || feedState.isRefreshing,
+                onRetry: feedState.hasMoreContent
+                    ? ref
+                          .read(newVideosFeedProvider(widget.feed).notifier)
+                          .loadMore
+                    : _refreshNewVideos,
+                onSettingsClosed: _refreshNewVideos,
+              )
+            : null,
       );
     }
 
@@ -279,6 +279,7 @@ class _NewVideosContent extends ConsumerStatefulWidget {
     required this.fillViewport,
     this.isLoadingMore = false,
     this.hasMoreContent = false,
+    this.filteredNotice,
   });
 
   final PublicationFeed feed;
@@ -286,6 +287,9 @@ class _NewVideosContent extends ConsumerStatefulWidget {
   final bool isLoadingMore;
   final bool hasMoreContent;
   final bool fillViewport;
+
+  /// Replaces the empty state when filters hid every video.
+  final Widget? filteredNotice;
 
   @override
   ConsumerState<_NewVideosContent> createState() => _NewVideosContentState();
@@ -361,7 +365,8 @@ class _NewVideosContentState extends ConsumerState<_NewVideosContent> {
       isLoadingMore: widget.isLoadingMore,
       hasMoreContent: widget.hasMoreContent,
       fillViewport: widget.fillViewport,
-      emptyBuilder: () => _NewVideosEmptyState(feed: widget.feed),
+      emptyBuilder: () =>
+          widget.filteredNotice ?? _NewVideosEmptyState(feed: widget.feed),
     );
   }
 }
