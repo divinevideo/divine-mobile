@@ -557,7 +557,9 @@ final class AudioOverlayManager {
         let expectedAudioSec = entry.audioSec(atVideoSec: clock.videoSec)
         let rate = clock.speed * entry.speed
         setEnd(of: entry, lap: clock.lap)
-        guard entry.isActive else {
+        // A player that has stopped at its end is still active, but only a
+        // start gets it going again: a seek would leave it silent.
+        guard entry.isActive, entry.player.rate > 0 else {
             if isReady(entry, forAudioSec: expectedAudioSec) {
                 start(entry, rate: rate, context: "playback start")
                 return
