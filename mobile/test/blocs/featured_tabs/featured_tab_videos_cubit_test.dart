@@ -355,5 +355,69 @@ void main() {
         await refreshing;
       });
     });
+
+    group('finiteEdition', () {
+      FeaturedTabVideosCubit buildFiniteCubit() => FeaturedTabVideosCubit(
+        repository: repository,
+        tabId: _tabId,
+        telemetry: telemetry,
+        finiteEdition: true,
+      );
+
+      test(
+        'caps at six videos, drops cursor, and reports bounded telemetry',
+        () async {
+          stubPage(
+            FeaturedTabVideosPage(
+              videos: List.generate(8, (i) => _video('clip-$i')),
+              nextCursor: 'cursor-1',
+              hasMore: true,
+            ),
+          );
+          final cubit = buildFiniteCubit();
+          addTearDown(cubit.close);
+
+          await cubit.load();
+          await cubit.loadMore();
+
+          expect(
+            cubit.state.videos.map((v) => v.id),
+            equals(List.generate(6, (i) => 'clip-$i')),
+          );
+          expect(cubit.state.hasMore, isFalse);
+          expect(cubit.state.nextCursor, isNull);
+          verify(
+            () => telemetry.completeLoaded(itemCount: 6, hasMore: false),
+          ).called(1);
+          verifyNever(
+            () => repository.loadVideos(tabId: _tabId, cursor: 'cursor-1'),
+          );
+        },
+      );
+
+      test('keeps short lists verbatim and disables paging', () async {
+        stubPage(
+          FeaturedTabVideosPage(
+            videos: [_video('clip-0'), _video('clip-1'), _video('clip-2')],
+            nextCursor: 'cursor-1',
+            hasMore: true,
+          ),
+        );
+        final cubit = buildFiniteCubit();
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        expect(
+          cubit.state.videos.map((v) => v.id),
+          equals(['clip-0', 'clip-1', 'clip-2']),
+        );
+        expect(cubit.state.hasMore, isFalse);
+        expect(cubit.state.nextCursor, isNull);
+        verify(
+          () => telemetry.completeLoaded(itemCount: 3, hasMore: false),
+        ).called(1);
+      });
+    });
   });
 }

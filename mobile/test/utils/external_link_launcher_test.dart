@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/utils/external_link_launcher.dart';
@@ -401,6 +402,88 @@ void main() {
         expect(find.text('away'), findsOneWidget);
         expect(find.text('profile'), findsNothing);
         expect(launcher.launched, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'routes Explore featured campaign links via go instead of stacking a second shell',
+      (tester) async {
+        final homeKey = GlobalKey<NavigatorState>();
+        final exploreKey = GlobalKey<NavigatorState>();
+        final router = GoRouter(
+          initialLocation: '/home/0',
+          routes: [
+            StatefulShellRoute.indexedStack(
+              builder: (_, _, navigationShell) =>
+                  Scaffold(body: navigationShell),
+              branches: [
+                StatefulShellBranch(
+                  navigatorKey: homeKey,
+                  routes: [
+                    GoRoute(
+                      path: '/home/0',
+                      builder: (_, _) => const Text('home'),
+                    ),
+                  ],
+                ),
+                StatefulShellBranch(
+                  navigatorKey: exploreKey,
+                  routes: [
+                    GoRoute(
+                      path: '/explore',
+                      builder: (_, _) => const Text('explore-root'),
+                    ),
+                    GoRoute(
+                      path: '/explore/tab/:name',
+                      builder: (_, state) => Text(
+                        'explore:${state.pathParameters['name']}:'
+                        '${state.uri.queryParameters['campaignFeedId']}',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            GoRoute(
+              path: '/inbox/conversation/1',
+              builder: (context, _) => Scaffold(
+                body: TextButton(
+                  onPressed: () => pushDivineInAppRoute(
+                    context,
+                    RoutePaths.exploreFeaturedCampaign('ft_a1b2c3d4'),
+                  ),
+                  child: const Text('OpenSix'),
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp.router(
+            routerConfig: router,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        unawaited(router.push<void>('/inbox/conversation/1'));
+        await tester.pumpAndSettle();
+        expect(find.text('OpenSix'), findsOneWidget);
+
+        await tester.tap(find.text('OpenSix'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          router.routerDelegate.currentConfiguration.matches
+              .whereType<ShellRouteMatch>(),
+          hasLength(1),
+        );
+        expect(find.text('OpenSix'), findsNothing);
+        expect(find.text('explore:featured:ft_a1b2c3d4'), findsOneWidget);
       },
     );
   });

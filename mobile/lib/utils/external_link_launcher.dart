@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
@@ -145,11 +146,20 @@ bool isSignedInProfileNpub(BuildContext context, String npub) {
   return routeIdentifiesUser(npub, currentHex);
 }
 
+bool _isExploreShellRoute(String appRoute) {
+  final parsed = Uri.tryParse(appRoute);
+  if (parsed == null) return false;
+  return parsed.path == RoutePaths.explore ||
+      parsed.path.startsWith('${RoutePaths.explore}/');
+}
+
 /// Pushes an internal Divine route resolved by [resolveDivineInAppRouteGuarded].
 ///
-/// Profile routes (`/profile/:npub` and `/profile/:npub/:index`) switch to the
-/// Profile tab via `go` when targeting the signed-in user (preventing a
-/// duplicate shell stack, #11097) and push [OtherProfileRouteData] otherwise.
+/// Routes that live inside the bottom-nav tab shell — signed-in own-profile
+/// routes (`/profile/:npub` and `/profile/:npub/:index`) and Explore routes
+/// (`/explore`, `/explore/tab/...`) — switch tabs via `go` to prevent stacking
+/// a duplicate shell page (#11097). Other profiles push
+/// [OtherProfileRouteData].
 ///
 /// Returns `true` if a [GoRouter] was available and navigation was started.
 Future<bool> pushDivineInAppRoute(
@@ -159,6 +169,11 @@ Future<bool> pushDivineInAppRoute(
   if (!context.mounted) return false;
   final router = GoRouter.maybeOf(context);
   if (router == null) return false;
+
+  if (_isExploreShellRoute(appRoute)) {
+    router.go(appRoute);
+    return true;
+  }
 
   final profileNpub = profileNpubForRoute(appRoute);
   if (profileNpub != null) {
