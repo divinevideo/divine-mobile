@@ -11414,6 +11414,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Bulut Boyutu';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Yaprak Boyutu';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -11540,6 +11543,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Hayaletler';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Sonsuz Zoom';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoetrop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Karalama Defteri';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Kalpli Bokeh';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Konfeti Topu';
+
+  @override
   String get videoEditorEffectScratchOff => 'Kazıyarak Aç';
 
   @override
@@ -11556,6 +11574,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Bulutlar Kapanıyor';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Uçuşan Yapraklar';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Gül Yaprakları';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -13924,6 +13948,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Su Dalgası';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Duman';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Geçişi düzenle';

@@ -1552,6 +1552,40 @@ ShaderTile? shaderTileOf(
     asset: 'shaders/ghosts.frag',
     values: const [1.0, 5.5, 1.6],
   ),
+  // A third of the way to the next print.
+  endlessZoomVideoEffectId => (
+    asset: 'shaders/endless_zoom.frag',
+    values: const [1.0, 0.55, 0.35, 0.0, 0.5, 0.5],
+  ),
+  zoetropeVideoEffectId => (
+    asset: 'shaders/zoetrope.frag',
+    values: [
+      1.0,
+      0.12,
+      ..._settingDefaults(type, const [EffectSettingKeys.color]),
+      0.03,
+    ],
+  ),
+  // Squares and hearts larger than by default, which would be specks on a
+  // tile.
+  doodleNotebookVideoEffectId => (
+    asset: 'shaders/doodle_notebook.frag',
+    values: [
+      1.0,
+      0.0,
+      1.6,
+      ..._settingDefaults(type, const [EffectSettingKeys.color]),
+    ],
+  ),
+  heartBokehVideoEffectId => (
+    asset: 'shaders/heart_bokeh.frag',
+    values: const [1.0, 0.0, 2.0, 0.32],
+  ),
+  // Shortly after a shot, when the pieces are spread widest.
+  confettiCannonVideoEffectId => (
+    asset: 'shaders/confetti_cannon.frag',
+    values: const [1.0, 0.7, -1.0, 4.0, 0.0, 2.0, 1.8, 1.0],
+  ),
   sparklerVideoEffectId => (
     asset: 'shaders/sparkler.frag',
     values: [
@@ -2563,6 +2597,11 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     snowCoverVideoEffectId => context.l10n.videoEditorEffectSnowCover,
     sparklerVideoEffectId => context.l10n.videoEditorEffectSparkler,
     ghostsVideoEffectId => context.l10n.videoEditorEffectGhosts,
+    endlessZoomVideoEffectId => context.l10n.videoEditorEffectEndlessZoom,
+    zoetropeVideoEffectId => context.l10n.videoEditorEffectZoetrope,
+    doodleNotebookVideoEffectId => context.l10n.videoEditorEffectDoodleNotebook,
+    heartBokehVideoEffectId => context.l10n.videoEditorEffectHeartBokeh,
+    confettiCannonVideoEffectId => context.l10n.videoEditorEffectConfettiCannon,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,
@@ -2691,6 +2730,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroBalloonsVideoEffectId => context.l10n.videoEditorEffectBalloonWall,
     introCloudsVideoEffectId => context.l10n.videoEditorEffectCloudsPart,
     outroCloudsVideoEffectId => context.l10n.videoEditorEffectCloudsClose,
+    introPetalsVideoEffectId => context.l10n.videoEditorEffectPetalsAway,
+    outroPetalsVideoEffectId => context.l10n.videoEditorEffectRosePetals,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

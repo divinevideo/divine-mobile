@@ -4114,7 +4114,7 @@ final class ShaderVideoEffectTests: XCTestCase {
     // their kernel to the Android shader's source instead.
     for style in IntroOutroVideoEffect.Style.allCases
     where ![
-      .eyes, .ink, .zipper, .burn, .fog, .wiper, .scratchCard, .balloons, .clouds,
+      .eyes, .ink, .zipper, .burn, .fog, .wiper, .scratchCard, .balloons, .clouds, .petals,
     ].contains(style) {
       let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
       let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
@@ -6163,6 +6163,62 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(SparklerVideoEffect.readFigure(["figure": 9]), 2)
   }
 
+  func testEndlessZoomFliesAsTheKotlinOneDoes() throws {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    XCTAssertEqual(ZoomFlight(params: [:]).at(1_000_000), 0.3174603, accuracy: 1e-6)
+    let fast: [String: Any] = ["speed": 1.7, "durationUs": 5_000_000]
+    XCTAssertEqual(ZoomFlight(params: fast).at(4_000_000), 0.4, accuracy: 1e-9)
+    let out = ZoomFlight(params: fast.merging(["direction": -1]) { $1 })
+    XCTAssertEqual(out.at(4_000_000), 0.6, accuracy: 1e-9)
+    XCTAssertEqual(out.at(0), 0)
+    XCTAssertEqual(out.at(5_000_000), 0, "It ends where it began")
+    let slow = ZoomFlight(params: ["speed": 0.1, "durationUs": 1_000_000])
+    XCTAssertEqual(slow.at(250_000), 0.25, accuracy: 1e-9, "At least one step")
+    XCTAssertEqual(ZoomFlight(params: ["speed": 0]).at(1_300_000), 0)
+    // A print moved into a corner still lies inside the picture.
+    let corner = EndlessZoomVideoEffect(params: ["intensity": 1, "centerX": 0, "centerY": 1])
+    let values = try XCTUnwrap(corner.values(effectTimeUs: 0))
+    for (value, expected) in zip(values, [1, 0.6, 0, 0, 0.3, 0.7]) {
+      XCTAssertEqual(value, expected, accuracy: 1e-9)
+    }
+  }
+
+  func testZoetropeTurnsAsTheKotlinOneDoes() {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    XCTAssertEqual(DrumTurn(params: [:]).at(1_000_000), -0.9973310, accuracy: 1e-6)
+    let left = DrumTurn(params: ["speed": 1.5, "direction": -1, "durationUs": 5_000_000])
+    XCTAssertEqual(left.at(4_000_000), 6.0318579, accuracy: 1e-6)
+    let slow = DrumTurn(params: ["speed": 0.1, "durationUs": 1_000_000])
+    XCTAssertEqual(slow.at(500_000), -.pi / 10, accuracy: 1e-9, "At least one picture")
+    XCTAssertEqual(DrumTurn(params: ["speed": 0]).at(1_300_000), 0)
+  }
+
+  func testConfettiCannonFiresAsTheKotlinOneDoes() {
+    func check(
+      _ shown: (ages: [Double], lives: [Double], number: Int), _ ages: [Double],
+      _ lives: [Double], _ number: Int
+    ) {
+      for k in 0..<2 {
+        XCTAssertEqual(shown.ages[k], ages[k], accuracy: 1e-9)
+        XCTAssertEqual(shown.lives[k], lives[k], accuracy: 1e-9)
+      }
+      XCTAssertEqual(shown.number, number)
+    }
+    let shots = ConfettiShots(params: [:])
+    check(shots.at(1_000_000), [1, -1], [4, 0], 0)
+    check(shots.at(4_000_000), [0.85, 4], [3.15, 4], 1)
+    let short = ConfettiShots(params: ["durationUs": 1_000_000])
+    check(short.at(900_000), [0.9, -1], [1, 0], 0)
+    let beats = ConfettiShots(params: ["beatsUs": [3_000_000, 500_000], "durationUs": 4_000_000])
+    check(beats.at(400_000), [-1, -1], [0, 0], -1)
+    check(beats.at(3_200_000), [0.2, 2.7], [1, 3.5], 1)
+    // The notebook is drawn anew eight times a second.
+    XCTAssertEqual(DoodleNotebookVideoEffect.stroke(124_999), 0)
+    XCTAssertEqual(DoodleNotebookVideoEffect.stroke(125_000), 1)
+    XCTAssertEqual(DoodleNotebookVideoEffect.stroke(2_000_000), 0)
+    XCTAssertEqual(DoodleNotebookVideoEffect.stroke(-1), 15)
+  }
+
   func testCubeMovesAsTheKotlinOneDoes() {
     // Worked out independently of both; the Kotlin test pins the same numbers.
     func check(_ at: (turn: Double, tip: Double, back: Double), _ expected: [Double]) {
@@ -6403,6 +6459,11 @@ final class ShaderVideoEffectTests: XCTestCase {
       SnowCoverVideoEffect(params: ["intensity": 0]),
       SparklerVideoEffect(params: ["intensity": 0]),
       GhostsVideoEffect(params: ["intensity": 0]),
+      EndlessZoomVideoEffect(params: ["intensity": 0]),
+      ZoetropeVideoEffect(params: ["intensity": 0]),
+      DoodleNotebookVideoEffect(params: ["intensity": 0]),
+      HeartBokehVideoEffect(params: ["intensity": 0]),
+      ConfettiCannonVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -11633,6 +11694,29 @@ final class TimeVideoEffectsTests: XCTestCase {
     // frame, which is no movement.
     XCTAssertLessThan(furthest([grey, nil, nil]), 0.003)
     XCTAssertLessThan(furthest([]), 0.003)
+  }
+
+  func testZoetropeShowsEarlierFramesOnItsStrip() {
+    let effect = ZoetropeVideoEffect(params: ["intensity": 1, "speed": 0])
+    XCTAssertEqual(
+      effect.historyOffsetsUs, [100_000, 200_000, 300_000, 400_000, 500_000])
+    let now = image(frameColor)
+    func drawn(_ history: [CIImage?]) -> CIImage {
+      effect.render(now, history: history, timeUs: 0, effectTimeUs: 0)
+    }
+    let start = drawn([])
+    func change(_ history: [CIImage?]) -> Double {
+      let difference = drawn(history).applyingFilter(
+        "CIDifferenceBlendMode", parameters: [kCIInputBackgroundImageKey: start])
+      return worst(difference) { _, _ in [0, 0, 0] }
+    }
+    // A clip that has not played far enough back shows the current frame.
+    XCTAssertLessThan(change([nil, nil, nil, nil, nil]), 0.003)
+    XCTAssertGreaterThan(worst(start, frameColor), 0.2, "The drum covers the picture")
+    // The two pictures beside the current one are in view on the strip.
+    let white = image { _, _ in [1, 1, 1] }
+    XCTAssertGreaterThan(change([white, nil, nil, nil, nil]), 0.2)
+    XCTAssertGreaterThan(change([nil, white, nil, nil, nil]), 0.2)
   }
 
   func testEarlierFramesTheClipHasNotReachedAreTheCurrentOneOrTheNextNewerOne() {

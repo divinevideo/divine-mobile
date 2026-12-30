@@ -11256,6 +11256,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'የደመና መጠን';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'የአበባ ቅጠል መጠን';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -11382,6 +11385,21 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectGhosts => 'መናፍስት';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'ማለቂያ የሌለው ማጉላት';
+
+  @override
+  String get videoEditorEffectZoetrope => 'የሚዞር የምስል ከበሮ';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'የስዕል ደብተር';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'የልብ ቦኬ';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'የኮንፈቲ መድፍ';
+
+  @override
   String get videoEditorEffectScratchOff => 'ፍቆ መግለጥ';
 
   @override
@@ -11398,6 +11416,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'ደመና ሲዘጋ';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'የሚበሩ የአበባ ቅጠሎች';
+
+  @override
+  String get videoEditorEffectRosePetals => 'የጽጌረዳ ቅጠሎች';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
@@ -13715,6 +13739,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'የውሃ ሞገድ';
+
+  @override
+  String get videoEditorTransitionSmoke => 'ጭስ';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'ሽግግርን አርትዕ';

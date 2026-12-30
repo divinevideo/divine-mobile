@@ -40,6 +40,15 @@ enum DivineClipTransition: String, CaseIterable {
   /// again by the end.
   case wave = "divine.wave"
 
+  /// Smoke: a bank of smoke rolls up over the outgoing clip and thins out over
+  /// the incoming one.
+  ///
+  /// The bank is widest halfway up the frame when the transition is halfway, and
+  /// the clips change over inside it, where nothing shows through. Noise that is
+  /// bent by noise of its own gives it billows, which turn over as they rise and
+  /// are lit from above.
+  case smoke = "divine.smoke"
+
   /// Registers every transition, and compiles its shader ahead of the first
   /// frame.
   static func register() {
@@ -56,6 +65,7 @@ enum DivineClipTransition: String, CaseIterable {
     case .ink: return "divineTransitionInk"
     case .glass: return "divineTransitionGlass"
     case .wave: return "divineTransitionWave"
+    case .smoke: return "divineTransitionSmoke"
     }
   }
 
@@ -64,6 +74,7 @@ enum DivineClipTransition: String, CaseIterable {
     case .ink: return Self.prelude + Self.inkSource
     case .glass: return Self.prelude + Self.glassSource
     case .wave: return Self.prelude + Self.waveSource
+    case .smoke: return Self.prelude + Self.smokeSource
     }
   }
 
@@ -271,6 +282,70 @@ enum DivineClipTransition: String, CaseIterable {
       float glint = pow(clamp(0.5 + 0.5 * sin(phase + 0.9), 0.0, 1.0), 14.0) * swell * (0.45 + 0.55 * clamp(dot(n, float2(-0.55, 0.83)), 0.0, 1.0));
       color += (1.0 - clamp(color, 0.0, 1.0)) * 0.6 * glint;
       target.write(float4(color, 1.0), gid);
+    }
+    """
+
+  private static let smokeSource = """
+    static float hash1(float2 p) {
+      float3 q = fract(float3(p.xyx) * 0.1031);
+      q += dot(q, q.yzx + 3.33);
+      return fract((q.x + q.y) * q.z);
+    }
+
+    static float noise(float2 x) {
+      float2 i = floor(x);
+      float2 f = fract(x);
+      float2 w = f * f * (3.0 - 2.0 * f);
+      float a = hash1(i);
+      float b = hash1(i + float2(1.0, 0.0));
+      float c = hash1(i + float2(0.0, 1.0));
+      float d = hash1(i + float2(1.0, 1.0));
+      return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
+    }
+
+    // How thick the smoke is at x, billow by billow, 0 to 1.
+    static float billows(float2 x) {
+      float sum = 0.0;
+      float share = 0.5;
+      for (int i = 0; i < 5; i++) {
+        sum += share * noise(x);
+        x = float2(1.62 * x.x + 1.21 * x.y, 1.62 * x.y - 1.21 * x.x) + 5.3;
+        share *= 0.52;
+      }
+      return sum;
+    }
+
+    kernel void divineTransitionSmoke(
+      texture2d<float, access::sample> from [[texture(0)]],
+      texture2d<float, access::write> target [[texture(1)]],
+      texture2d<float, access::sample> to [[texture(2)]],
+      constant float4 *u [[buffer(0)]],
+      uint2 gid [[thread_position_in_grid]]
+    ) {
+      if (gid.x >= target.get_width() || gid.y >= target.get_height()) return;
+      Frame f0 = frameOf(u);
+      float2 uSize = f0.size;
+      float uProgress = u[3].x;
+      float2 p = pixelOf(u, gid, target.get_height());
+      float s = min(uSize.x, uSize.y);
+      float k = uProgress;
+      float2 x = p / s;
+      // The billows rise with the bank and turn over.
+      float2 y = 2.4 * x - float2(0.0, 2.2 * k);
+      float2 bend = float2(billows(y + float2(0.0, 0.7 * k)), billows(y + float2(5.2, 1.3 - 0.6 * k))) - 0.5;
+      float thick = billows(y + 0.9 * bend);
+      float over = billows(y + 0.9 * bend + float2(-0.13, 0.3));
+      // How far below the middle of the bank the pixel lies, in heights.
+      float up = p.y / uSize.y + 0.16 * bend.x;
+      float below = mix(-0.75, 1.75, k) - up;
+      float body = 1.0 - smoothstep(0.16, 0.74, abs(below) + 0.9 * (0.5 - thick));
+      float veil = smoothstep(0.0, 0.55, body) * smoothstep(0.0, 0.06, k) * (1.0 - smoothstep(0.94, 1.0, k));
+      float3 smoke = mix(float3(0.5, 0.52, 0.58), float3(0.95, 0.95, 0.96), clamp(0.56 + 1.5 * (thick - over) + 1.1 * (thick - 0.5), 0.0, 1.0));
+      // It drags the picture along a little where it is thin.
+      float2 pull = 0.05 * s * bend * veil;
+      float3 seen = mix(outgoingAt(from, f0, p + pull), incomingAt(to, f0, p + pull), smoothstep(-0.07, 0.07, below + 0.2 * (thick - 0.5)) * step(0.001, k));
+      if (k >= 0.999) seen = incomingAt(to, f0, p);
+      target.write(float4(mix(seen, smoke, veil), 1.0), gid);
     }
     """
 }

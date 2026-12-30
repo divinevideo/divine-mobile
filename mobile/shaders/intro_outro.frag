@@ -22,9 +22,10 @@
 // windshield wiper takes off in one to three passes, 17 hides it under the
 // silver of a scratch card, which a coin scratches off in nine fine to four
 // broad strokes, 18 lets a wall of small to large balloons rise in front of it,
-// or off it, and 19 closes small to large clouds over it, which drift apart
-// from the middle. The native effect works out the amount from the time since
-// the effect started; the tile animates it.
+// or off it, 19 closes small to large clouds over it, which drift apart from
+// the middle, and 20 lays small to large rose petals over it, which the wind
+// carries off. The native effect works out the amount from the time since the
+// effect started; the tile animates it.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
@@ -135,7 +136,7 @@ uniform float uShape;
 // The look: 0 fade, 1 circle, 2 cinema bars, 3 curtain, 4 focus, 5 TV,
 // 6 countdown, 7 glitch, 8 pixelate, 9 shutter, 10 blinds, 11 eyes, 12 ink,
 // 13 zipper, 14 burn, 15 fog, 16 wiper, 17 scratch card, 18 balloons,
-// 19 clouds.
+// 19 clouds, 20 rose petals.
 uniform float uStyle;
 
 // How far the bottom of a moving curtain, or of the blinds, trails behind its
@@ -845,7 +846,7 @@ void main() {
         }
       }
     }
-  } else if (uStyle > 18.5) {
+  } else if (uStyle > 18.5 && uStyle < 19.5) {
     float w = 1.0 - k;
     vec2 x = (p - c) / s;
     float far = length(x * vec2(1.0, 0.62));
@@ -875,6 +876,67 @@ void main() {
       }
     }
     color = mix(color, seen, smoothstep(0.9, 1.0, w));
+  } else if (uStyle > 19.5) {
+    // Rose petals, which the wind lays down from its side on, or carries off,
+    // those on its side first. So they fly over other petals, and hardly any
+    // over the bare picture, where they would flicker. A petal that rests at r
+    // along the wind has been in it for `u` = a - b * r and has come `gust` * u
+    // * u far, so a pixel lies under the petal that rests there, or has just
+    // gone, and under one from further up the wind: the two roots of a square,
+    // which meet at `turns`, where the first petals of the swarm fly.
+    float ends = step(0.0, (k - 0.5) * (uProgress - 0.5) + 0.001 * uSwing);
+    vec2 x = (p - c) / s;
+    x.x *= ends > 0.5 ? -1.0 : 1.0;
+    x = vec2(0.906 * x.x + 0.423 * x.y, 0.906 * x.y - 0.423 * x.x);
+    float span = 0.5 * (0.906 * uSize.x + 0.423 * uSize.y) / s;
+    float gust = (2.0 * span + 0.4) / 0.23;
+    float b = 0.5 / span;
+    float turns = 0.5 / (gust * b);
+    float cell = mix(0.13, 0.25, uShape);
+    color = mix(tap(p), vec3(0.36, 0.09, 0.15), smoothstep(0.88, 1.0, k));
+    for (int n = 0; n < 8; n++) {
+      float over = n < 4 ? 0.0 : 1.0;
+      float l = float(n) - 4.0 * over;
+      float row0 = floor(x.y / (0.72 * cell) + 0.31 * l) - 1.0;
+      for (int j = 0; j < 3; j++) {
+        float row = row0 + float(j);
+        vec3 lot = hash3(vec2(row + 7.0, 41.0 + 13.0 * l));
+        float a = 1.86 * (1.0 - k) - 0.74 - 0.2 * lot.x + 0.05 * l;
+        float late = a - b * x.x;
+        float root = 1.0 - 4.0 * gust * b * late;
+        if (root < -3.4 * gust * b * b * cell) continue;
+        root = sqrt(max(root, 0.0));
+        float rest = late <= 0.0 && over < 0.5 ? x.x : (a - (over < 0.5 ? 1.0 - root : 1.0 + root) * turns) / b;
+        // One more towards those that turn round in between the two roots.
+        float col0 = floor(rest / cell + lot.y) - 2.0 + over;
+        for (int i = 0; i < 4; i++) {
+          float col = col0 + float(i);
+          vec3 h = hash3(vec2(col + 3.0, row + 19.0 + 31.0 * l));
+          float r = (col - lot.y + 0.5 + 0.4 * (h.x - 0.5)) * cell;
+          float u = max(a - b * r, 0.0);
+          if (r < -span - 0.6 * cell || (over > 0.5) != (u > turns)) continue;
+          vec2 q = x - vec2(r + gust * u * u, ((row - 0.31 * l + 0.5 + 0.4 * (h.y - 0.5)) * 0.72 + 0.2 * sin(9.0 * u + 6.28 * h.z) * min(4.0 * u, 1.0)) * cell);
+          float turn = 6.2831853 * h.z + (h.x - 0.5) * 11.0 * u + 0.05 * sin(1.7 * uTime + 6.28 * h.y);
+          q = vec2(cos(turn) * q.x + sin(turn) * q.y, cos(turn) * q.y - sin(turn) * q.x) / (0.74 * cell * (0.86 + 0.28 * h.y));
+          // It tumbles in the wind, so its width comes and goes.
+          float lie = cos((5.0 + 6.0 * h.y) * u);
+          q.x /= max(abs(lie), 0.2);
+          color *= 1.0 - 0.34 * exp(-max(length(q + vec2(-0.08, 0.1)) - 0.86, 0.0) / 0.1) * (1.0 - smoothstep(0.0, 0.2, u));
+          float wide = 0.9 * (1.0 + 0.3 * q.y - 0.12 * q.y * q.y);
+          float notch = 0.11 * exp(-q.x * q.x / 0.045) * smoothstep(0.0, 0.7, q.y);
+          float in0 = 1.0 - length(vec2(q.x / wide, q.y + notch));
+          float grain = 1.6 / (cell * s);
+          if (in0 < -grain) continue;
+          // Dark at its foot, light where its rim curls over, with fine veins.
+          vec3 hue = mix(vec3(0.8, 0.24, 0.38), vec3(0.88, 0.36, 0.49), step(0.72, h.x));
+          float vein = noise(vec2(9.0 * q.x / (1.25 + q.y) + 20.0 * h.x, 1.4 * q.y + 7.0 * h.y));
+          float cup = 0.68 + 0.26 * smoothstep(-1.0, 0.7, q.y) + 0.14 * q.x * (h.z > 0.5 ? 1.0 : -1.0) + 0.1 * (vein - 0.5);
+          vec3 skin = hue * cup * (0.8 + 0.07 * l) * (0.9 + 0.1 * lie);
+          skin += vec3(0.26, 0.13, 0.16) * exp(-in0 / 0.07) * smoothstep(-0.2, 0.8, q.y);
+          color = mix(color, clamp(skin, 0.0, 1.0), clamp(0.5 + in0 / grain, 0.0, 1.0));
+        }
+      }
+    }
   }
   fragColor = vec4(color, 1.0);
 }

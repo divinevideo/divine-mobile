@@ -34,12 +34,14 @@ import co.openvine.app.videoeffects.CctvVideoEffect
 import co.openvine.app.videoeffects.ChalkboardVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
+import co.openvine.app.videoeffects.ConfettiCannonVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
 import co.openvine.app.videoeffects.DayNightVideoEffect
 import co.openvine.app.videoeffects.DeepFriedVideoEffect
 import co.openvine.app.videoeffects.DigitalRainVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
 import co.openvine.app.videoeffects.DivineClipTransitions
+import co.openvine.app.videoeffects.DoodleNotebookVideoEffect
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EffectShapeMasks
@@ -47,6 +49,7 @@ import co.openvine.app.videoeffects.EightBitVideoEffect
 import co.openvine.app.videoeffects.EmbossVideoEffect
 import co.openvine.app.videoeffects.EmojiMosaicVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
+import co.openvine.app.videoeffects.EndlessZoomVideoEffect
 import co.openvine.app.videoeffects.FilmBurnVideoEffect
 import co.openvine.app.videoeffects.FirelightVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
@@ -59,6 +62,7 @@ import co.openvine.app.videoeffects.FunhouseMirrorVideoEffect
 import co.openvine.app.videoeffects.GhostsVideoEffect
 import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
+import co.openvine.app.videoeffects.HeartBokehVideoEffect
 import co.openvine.app.videoeffects.HeartbeatVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
 import co.openvine.app.videoeffects.HologramVideoEffect
@@ -120,6 +124,7 @@ import co.openvine.app.videoeffects.VinylVideoEffect
 import co.openvine.app.videoeffects.WebcamVideoEffect
 import co.openvine.app.videoeffects.WindowLightVideoEffect
 import co.openvine.app.videoeffects.XRayVideoEffect
+import co.openvine.app.videoeffects.ZoetropeVideoEffect
 import co.openvine.app.videoeffects.ZoomBlurVideoEffect
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -352,6 +357,11 @@ class MainActivity : FlutterFragmentActivity() {
         SnowCoverVideoEffect.register()
         SparklerVideoEffect.register()
         GhostsVideoEffect.register()
+        EndlessZoomVideoEffect.register()
+        ZoetropeVideoEffect.register()
+        DoodleNotebookVideoEffect.register()
+        HeartBokehVideoEffect.register()
+        ConfettiCannonVideoEffect.register()
         DivineClipTransitions.register()
 
         // Set up Nostr bridge frame attestation channel. Must run after

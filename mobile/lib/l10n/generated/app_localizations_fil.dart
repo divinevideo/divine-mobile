@@ -11574,6 +11574,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Laki ng ulap';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Laki ng talulot';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -11700,6 +11703,21 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Mga Multo';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Walang-hanggang Zoom';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoetrope';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Kuwaderno ng Dudel';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh na Puso';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Kanyon ng Confetti';
+
+  @override
   String get videoEditorEffectScratchOff => 'Kaskasin';
 
   @override
@@ -11716,6 +11734,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Sumasarang Ulap';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Nililipad na Talulot';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Mga Talulot ng Rosas';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -14109,6 +14133,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Alon ng Tubig';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Usok';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

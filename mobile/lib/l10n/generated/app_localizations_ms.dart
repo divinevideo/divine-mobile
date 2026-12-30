@@ -11494,6 +11494,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Saiz awan';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Saiz kelopak';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -11620,6 +11623,21 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Hantu';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Zum Tanpa Henti';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoetrop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Buku Contengan';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh Hati';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Meriam Konfeti';
+
+  @override
   String get videoEditorEffectScratchOff => 'Gores Buka';
 
   @override
@@ -11636,6 +11654,12 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Awan Tutup';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Kelopak Berterbangan';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Kelopak Mawar';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Semula jadi';
@@ -14016,6 +14040,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Gelombang Air';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Asap';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sunting peralihan';

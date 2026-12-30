@@ -11505,6 +11505,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Molnens storlek';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Kronbladens storlek';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -11631,6 +11634,21 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Spöken';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Oändlig zoom';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoetrop';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Klotterblock';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Hjärtbokeh';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Konfettikanon';
+
+  @override
   String get videoEditorEffectScratchOff => 'Skrapa fram';
 
   @override
@@ -11647,6 +11665,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Molnen sluts';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Bortblåsta kronblad';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Rosenblad';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';
@@ -14026,6 +14050,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Vattenvåg';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Rök';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Redigera övergång';

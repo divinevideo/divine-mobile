@@ -11620,6 +11620,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'Tamaño de las nubes';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'Tamaño de los pétalos';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fundido de entrada';
 
   @override
@@ -11746,6 +11749,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectGhosts => 'Fantasmas';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'Zoom infinito';
+
+  @override
+  String get videoEditorEffectZoetrope => 'Zoótropo';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'Cuaderno de garabatos';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'Bokeh de corazones';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'Cañón de confeti';
+
+  @override
   String get videoEditorEffectScratchOff => 'Raspar';
 
   @override
@@ -11762,6 +11780,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'Nubes que se cierran';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'Pétalos al viento';
+
+  @override
+  String get videoEditorEffectRosePetals => 'Pétalos de rosa';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -14147,6 +14171,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'Onda de agua';
+
+  @override
+  String get videoEditorTransitionSmoke => 'Humo';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editar transición';

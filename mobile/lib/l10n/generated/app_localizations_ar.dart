@@ -11545,6 +11545,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => 'حجم الغيوم';
 
   @override
+  String get videoEditorEffectShapePetalSize => 'حجم البتلات';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -11671,6 +11674,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectGhosts => 'أشباح';
 
   @override
+  String get videoEditorEffectEndlessZoom => 'تكبير لا نهائي';
+
+  @override
+  String get videoEditorEffectZoetrope => 'زوتروب';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => 'دفتر خربشات';
+
+  @override
+  String get videoEditorEffectHeartBokeh => 'بوكيه القلوب';
+
+  @override
+  String get videoEditorEffectConfettiCannon => 'مدفع قصاصات ملوّنة';
+
+  @override
   String get videoEditorEffectScratchOff => 'كشط';
 
   @override
@@ -11687,6 +11705,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => 'تلبّد الغيوم';
+
+  @override
+  String get videoEditorEffectPetalsAway => 'بتلات متطايرة';
+
+  @override
+  String get videoEditorEffectRosePetals => 'بتلات ورد';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';
@@ -14039,6 +14063,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => 'موجة ماء';
+
+  @override
+  String get videoEditorTransitionSmoke => 'دخان';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'تعديل الانتقال';

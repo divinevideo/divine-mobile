@@ -9572,6 +9572,10 @@
   "@videoEditorEffectShapeCloudSize": {
     "description": "Screen reader label of the slider while the cloud intro or outro is picked: it sets how large the clouds are."
   },
+  "videoEditorEffectShapePetalSize": "Petal size",
+  "@videoEditorEffectShapePetalSize": {
+    "description": "Screen reader label of the slider while the rose petal intro or outro is picked: it sets how large the petals are."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -9740,6 +9744,26 @@
   "@videoEditorEffectGhosts": {
     "description": "Name of a video effect in the video effects picker: small, friendly see-through ghosts float over the picture."
   },
+  "videoEditorEffectEndlessZoom": "Endless Zoom",
+  "@videoEditorEffectEndlessZoom": {
+    "description": "Name of a video effect in the video effects picker: the picture holds a small print of itself, which holds another, and the view flies into them for ever."
+  },
+  "videoEditorEffectZoetrope": "Zoetrope",
+  "@videoEditorEffectZoetrope": {
+    "description": "Name of a video effect in the video effects picker: a zoetrope, the old optical toy. A drum with slits turns in front of the picture, with a strip of pictures of the video inside. In languages where the word is hardly known, a plain name for a spinning drum with moving pictures is fine."
+  },
+  "videoEditorEffectDoodleNotebook": "Doodle Notebook",
+  "@videoEditorEffectDoodleNotebook": {
+    "description": "Name of a video effect in the video effects picker: the picture scribbled with a ballpoint pen on the squared paper of a school notebook."
+  },
+  "videoEditorEffectHeartBokeh": "Heart Bokeh",
+  "@videoEditorEffectHeartBokeh": {
+    "description": "Name of a video effect in the video effects picker: lights in the picture turn into soft hearts, like the blurred lights in the background of a photo."
+  },
+  "videoEditorEffectConfettiCannon": "Confetti Cannon",
+  "@videoEditorEffectConfettiCannon": {
+    "description": "Name of a video effect in the video effects picker: cannons in the bottom corners fire confetti over the picture."
+  },
   "videoEditorEffectScratchOff": "Scratch Off",
   "@videoEditorEffectScratchOff": {
     "description": "Name of an intro effect in the video effects picker: the silver coat of a scratch card is scratched off with a coin and shows the picture."
@@ -9763,6 +9787,14 @@
   "videoEditorEffectCloudsClose": "Clouds Close",
   "@videoEditorEffectCloudsClose": {
     "description": "Name of an outro effect in the video effects picker: clouds close in front of the picture."
+  },
+  "videoEditorEffectPetalsAway": "Petals Away",
+  "@videoEditorEffectPetalsAway": {
+    "description": "Name of an intro effect in the video effects picker: rose petals lie on the picture, and the wind carries them off and shows it."
+  },
+  "videoEditorEffectRosePetals": "Rose Petals",
+  "@videoEditorEffectRosePetals": {
+    "description": "Name of an outro effect in the video effects picker: the wind lays rose petals on the picture until they cover it."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {
@@ -12217,6 +12249,10 @@
   "videoEditorTransitionWave": "Water Wave",
   "@videoEditorTransitionWave": {
     "description": "Transition option: a water wave runs outwards from the middle and leaves the next clip behind it."
+  },
+  "videoEditorTransitionSmoke": "Smoke",
+  "@videoEditorTransitionSmoke": {
+    "description": "Transition option: a bank of smoke rolls over the picture and clears to show the next clip."
   },
   "videoEditorTransitionButtonSemanticLabel": "Edit transition",
   "@videoEditorTransitionButtonSemanticLabel": {

@@ -362,6 +362,7 @@ void main() {
           EditorEffectType.outroBalloons:
               l10n.videoEditorEffectShapeBalloonSize,
           EditorEffectType.introClouds: l10n.videoEditorEffectShapeCloudSize,
+          EditorEffectType.outroPetals: l10n.videoEditorEffectShapePetalSize,
         };
         await tester.pumpWidget(buildWidget());
         for (final MapEntry(key: type, value: label) in labels.entries) {

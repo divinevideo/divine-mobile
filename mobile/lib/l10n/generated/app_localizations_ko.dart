@@ -10993,6 +10993,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeCloudSize => '구름 크기';
 
   @override
+  String get videoEditorEffectShapePetalSize => '꽃잎 크기';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -11119,6 +11122,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectGhosts => '유령';
 
   @override
+  String get videoEditorEffectEndlessZoom => '무한 줌';
+
+  @override
+  String get videoEditorEffectZoetrope => '조이트로프';
+
+  @override
+  String get videoEditorEffectDoodleNotebook => '낙서장';
+
+  @override
+  String get videoEditorEffectHeartBokeh => '하트 보케';
+
+  @override
+  String get videoEditorEffectConfettiCannon => '색종이 대포';
+
+  @override
   String get videoEditorEffectScratchOff => '긁어서 보기';
 
   @override
@@ -11135,6 +11153,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectCloudsClose => '덮이는 구름';
+
+  @override
+  String get videoEditorEffectPetalsAway => '날아가는 꽃잎';
+
+  @override
+  String get videoEditorEffectRosePetals => '장미 꽃잎';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';
@@ -13411,6 +13435,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionWave => '물결';
+
+  @override
+  String get videoEditorTransitionSmoke => '연기';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '전환 편집';
