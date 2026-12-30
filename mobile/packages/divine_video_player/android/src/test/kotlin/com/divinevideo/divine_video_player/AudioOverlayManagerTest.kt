@@ -61,7 +61,9 @@ class AudioOverlayManagerTest {
         },
         handler = handler,
         nowNanos = { nowMs * NANOS_PER_MS },
-        playerFactory = { _, clock -> SimulatedPlayer(clock).also(players::add).player },
+        playerFactory = { equalizer, clock ->
+            SimulatedPlayer(equalizer, clock).also(players::add).player
+        },
     )
 
     @Test
@@ -201,6 +203,33 @@ class AudioOverlayManagerTest {
     }
 
     @Test
+    fun `starts the next lap with an equalizer set in this one`() {
+        setTrack(videoStartMs = 0)
+        rest(atMs = 0)
+        play(untilMs = 3_000)
+
+        manager.setTrackEqualizer(0, bassBoost)
+        play(fromMs = 3_000, untilMs = 7_000)
+
+        assertEquals(6_000L, heard().last().atMs)
+        assertEquals(bassBoost, players[1].heardWith.last())
+    }
+
+    @Test
+    fun `plays on from a pause with an equalizer set in it`() {
+        setTrack(videoStartMs = 1_000)
+        rest(atMs = 1_900)
+
+        manager.setTrackEqualizer(0, bassBoost)
+        elapse(200)
+        timeZero()
+        play(fromMs = 1_900, untilMs = 2_500)
+
+        assertEquals(900L, heard().single().fromMs)
+        assertEquals(bassBoost, players[0].heardWith.single())
+    }
+
+    @Test
     fun `plays a song under the whole video on the picture over Bluetooth`() {
         deviceType = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
         outputDelayMs = 260
@@ -330,6 +359,10 @@ class AudioOverlayManagerTest {
         assertEquals(0, deviceCallbacks.size)
     }
 
+    private val bassBoost = AudioEqualizer(
+        listOf(AudioEqualizerBand(AudioEqualizerBandType.LOW_SHELF, frequencyHz = 100.0, gainDb = 6.0)),
+    )
+
     private data class Heard(val atMs: Long, val fromMs: Long)
 
     /** What still sounds of a stopped output, if not as much as a start takes. */
@@ -396,7 +429,10 @@ class AudioOverlayManagerTest {
         nowMs = untilMs
     }
 
-    private inner class SimulatedPlayer(private val clock: OverlayOutputClock) {
+    private inner class SimulatedPlayer(
+        private val equalizer: TrackEqualizerAudioProcessor,
+        private val clock: OverlayOutputClock,
+    ) {
         var state = Player.STATE_READY
         var fileMs = 60_000L
 
@@ -408,6 +444,10 @@ class AudioOverlayManagerTest {
         private val starts = mutableListOf<Heard>()
         private var restingAtMs = 0L
         private var isFilled = true
+        private var filledWith = equalizer.equalizer
+
+        /** The equalizer each start is heard with at first. */
+        val heardWith = mutableListOf<AudioEqualizer?>()
         private var soundsFromMs: Long? = null
 
         /** The starts that lasted until they sounded. */
@@ -422,7 +462,10 @@ class AudioOverlayManagerTest {
             every { seekTo(any<Long>()) } answers {
                 seeks++
                 // ExoPlayer ignores a seek to where it stands.
-                if (firstArg<Long>() != restingAtMs) isFilled = true
+                if (firstArg<Long>() != restingAtMs) {
+                    isFilled = true
+                    filledWith = equalizer.equalizer
+                }
                 restingAtMs = firstArg()
                 if (soundsFromMs != null) sound()
             }
@@ -449,6 +492,7 @@ class AudioOverlayManagerTest {
             soundsFromMs = nowMs + outputDelayMs
             val fromMs = if (isFilled) restingAtMs else restingAtMs + FILLED_MS
             starts.add(Heard(atMs = nowMs + outputDelayMs, fromMs = fromMs))
+            heardWith.add(filledWith)
             clock.heardFrames = {
                 soundsFromMs?.takeIf { it <= nowMs }?.let {
                     OverlayOutputClock.HeardFrames(

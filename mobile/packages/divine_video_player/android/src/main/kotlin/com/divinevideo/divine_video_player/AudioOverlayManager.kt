@@ -227,11 +227,7 @@ internal class AudioOverlayManager(
         expectStartLead()
         for (entry in overlays) {
             entry.expectSeekLead(skippedLeadMs)
-            if (entry.isActive) continue
-            val readyAtMs = entry.readyAtMs ?: continue
-            // ExoPlayer ignores a seek to where it already stands.
-            entry.player.seekTo(readyAtMs + 1)
-            entry.player.seekTo(readyAtMs)
+            refill(entry)
         }
         // How far into a sound to start depends on the device.
         restingClock?.let(::makeReadyToPlayOn)
@@ -239,6 +235,15 @@ internal class AudioOverlayManager(
             "Sound may have moved to another device; starting overlays $startLeadMs ms ahead",
             name = "DivineVideoPlayer.Audio",
         )
+    }
+
+    /** Fills [entry]'s output again, if its player stands ready. */
+    private fun refill(entry: AudioOverlayEntry) {
+        if (entry.isActive) return
+        val readyAtMs = entry.readyAtMs ?: return
+        // ExoPlayer ignores a seek to where it already stands.
+        entry.player.seekTo(readyAtMs + 1)
+        entry.player.seekTo(readyAtMs)
     }
 
     private fun cancelRefill() {
@@ -298,12 +303,26 @@ internal class AudioOverlayManager(
 
     /**
      * Sets the equalizer of the overlay at [index]; null plays it unchanged.
-     * Heard from the track's next buffer on, without reloading it.
+     * Heard from the track's next buffer on, without reloading it, and from
+     * the first sample of its next start: a player standing ready holds up to
+     * 0.75 s of the sound as it was.
      */
     fun setTrackEqualizer(index: Int, equalizer: AudioEqualizer?) {
-        for (entry in tracks.getOrNull(index)?.entries.orEmpty()) {
-            entry.equalizer?.equalizer = equalizer
+        val track = tracks.getOrNull(index) ?: return
+        for (entry in track.entries) entry.equalizer?.equalizer = equalizer
+        // Set for every step of a slider being dragged.
+        cancelRefill(track)
+        val refill = Runnable {
+            track.pendingRefill = null
+            track.entries.forEach(::refill)
         }
+        track.pendingRefill = refill
+        handler.postDelayed(refill, REFILL_SETTLE_MS)
+    }
+
+    private fun cancelRefill(track: AudioOverlayTrack) {
+        track.pendingRefill?.let(handler::removeCallbacks)
+        track.pendingRefill = null
     }
 
     /** Updates playback speed on all overlay players, times each track's own. */
@@ -688,6 +707,7 @@ internal class AudioOverlayManager(
         handler.removeCallbacks(fadeTicker)
         fadeTickerScheduled = false
         cancelRest()
+        tracks.forEach(::cancelRefill)
         for (entry in overlays) {
             cancelTimers(entry)
             entry.boost.release()
@@ -771,6 +791,9 @@ internal class AudioOverlayManager(
         /** How long the paused video has to rest before the tracks follow it. */
         private const val REST_SETTLE_MS = 100L
 
+        /** How long an equalizer has to stay before what stands ready follows. */
+        private const val REFILL_SETTLE_MS = 100L
+
         /** How long after devices change the sound has surely moved. */
         private const val DEVICE_SETTLE_MS = 500L
 
@@ -839,6 +862,9 @@ internal class AudioOverlayTrack(sounding: AudioOverlayEntry) {
      * up to there. Made once the track first needs it.
      */
     var standby: AudioOverlayEntry? = null
+
+    /** Fills the players standing ready with the track's new equalizer. */
+    var pendingRefill: Runnable? = null
 
     val entries: List<AudioOverlayEntry> get() = listOfNotNull(sounding, standby)
 
