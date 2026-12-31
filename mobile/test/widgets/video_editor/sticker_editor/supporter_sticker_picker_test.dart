@@ -129,6 +129,10 @@ void main() {
       await open(tester);
       await tester.tap(find.bySemanticsLabel('Miso'));
       await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text('Miso')).flagsCollection.isHeader,
+        isTrue,
+      );
       expect(find.text(en.supporterStickerPacks), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Miso · Love'));
       await tester.pumpAndSettle();

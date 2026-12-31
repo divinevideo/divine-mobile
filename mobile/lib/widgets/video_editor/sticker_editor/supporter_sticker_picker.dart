@@ -48,16 +48,18 @@ class _Packs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final membership = context.watch<SupporterCubit?>();
+    // Null without a membership to read: signed out, or no supporter API.
+    final unlocked = context.select(
+      (SupporterCubit? membership) => membership?.state.isSupporter,
+    );
     final state = context.watch<VideoEditorStickerBloc>().state;
-    if (membership == null || state is! VideoEditorStickerLoaded) {
+    if (unlocked == null || state is! VideoEditorStickerLoaded) {
       return originals;
     }
     final packs = state.supporterPacks;
     if (packs.isEmpty) return originals;
 
     final selected = context.watch<_PackCubit>().state;
-    final unlocked = membership.state.isSupporter;
     final stickers = packs[selected];
     return Column(
       children: [
@@ -212,10 +214,13 @@ class _PackGrid extends StatelessWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: const .symmetric(vertical: 16),
-            child: Text(
-              pack.packName,
-              textAlign: TextAlign.center,
-              style: VineTheme.titleLargeFont(color: colors.primaryText),
+            child: Semantics(
+              header: true,
+              child: Text(
+                pack.packName,
+                textAlign: TextAlign.center,
+                style: VineTheme.titleLargeFont(color: colors.primaryText),
+              ),
             ),
           ),
         ),
