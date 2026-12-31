@@ -23,6 +23,7 @@ void main() {
     bool isVideoShare = false,
     bool isEncryptedVideo = false,
     bool isSticker = false,
+    bool isEditableDraft = false,
     bool hasText = true,
     SenderBlockOption? senderBlock,
   }) async {
@@ -41,6 +42,7 @@ void main() {
                       isVideoShare: isVideoShare,
                       isEncryptedVideo: isEncryptedVideo,
                       isSticker: isSticker,
+                      isEditableDraft: isEditableDraft,
                       hasText: hasText,
                       senderBlock: senderBlock,
                     ),
@@ -97,8 +99,7 @@ void main() {
     testWidgets('offers no copy action for an encrypted video', (tester) async {
       await openOverlay(tester, isEncryptedVideo: true);
 
-      // Copy text would place the ciphertext URL on the clipboard, which the
-      // encrypted card deliberately never renders.
+      // The card never shows the caption that Copy text would copy.
       expect(find.text(l10n.dmMessageActionCopyText), findsNothing);
     });
 
@@ -108,6 +109,13 @@ void main() {
       // A sticker's content is only its shortcode.
       expect(find.text(l10n.dmMessageActionCopyText), findsNothing);
       expect(find.text('🔥'), findsOneWidget);
+    });
+
+    testWidgets('offers no copy action for an editable draft', (tester) async {
+      await openOverlay(tester, isEditableDraft: true);
+
+      expect(find.text(l10n.dmMessageActionCopyText), findsNothing);
+      expect(find.text(l10n.dmMessageActionReport), findsOneWidget);
     });
 
     testWidgets('offers no copy action for a message without text', (

@@ -2207,6 +2207,7 @@ DmSharedVideoRef? resolveOwnShareVideoRef(DmMessage message) =>
 bool _standsAlone(DmMessage message) {
   final file = message.fileMetadata;
   if (file?.isVideo == true || file?.isEditableDraft == true) return true;
+  // Its sender picks its address, which must not make it a video card.
   if (message.isFileMessage) return false;
   if (DmSticker.of(message) != null) return true;
   // Read as the bubble reads it, from the part it shows first.
@@ -2362,6 +2363,7 @@ class _MessageList extends StatelessWidget {
     DmPeerNameResolution? author,
   ) async {
     final text = message.readableText;
+    // The sender of a file picks its address, which must not pass for a share.
     final videoTarget = message.isFileMessage
         ? null
         : resolveDmVideoTarget(

@@ -64,6 +64,7 @@ import 'package:openvine/screens/inbox/conversation/dm_share_notice.dart';
 import 'package:openvine/screens/inbox/conversation/dm_sticker_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_leaving_messages.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/voice_message_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
@@ -7844,9 +7845,11 @@ void main() {
         required DmFileMetadata? fileMetadata,
         String sender = otherPubkey,
         int messageKind = 15,
+        String content = fileUrl,
         String? caption,
         DmSharedVideoRef? sharedVideoRef,
         List<String>? counterparties,
+        String? textAfterwards,
       }) async {
         await tester.pumpWidget(
           buildSubject(
@@ -7854,11 +7857,20 @@ void main() {
             state: ConversationState(
               status: ConversationStatus.loaded,
               messages: [
+                if (textAfterwards != null)
+                  DmMessage(
+                    id: 'd' * 64,
+                    conversationId: _conversationId,
+                    senderPubkey: sender,
+                    content: textAfterwards,
+                    createdAt: 1700000010,
+                    giftWrapId: 'c' * 64,
+                  ),
                 DmMessage(
                   id: 'e' * 64,
                   conversationId: _conversationId,
                   senderPubkey: sender,
-                  content: fileUrl,
+                  content: content,
                   createdAt: 1700000000,
                   giftWrapId: 'a' * 64,
                   messageKind: messageKind,
@@ -7889,28 +7901,46 @@ void main() {
         expect(shownUrl, findsOneWidget);
       });
 
-      for (final (name, fileMetadata) in [
-        ('an image', metadata('image/jpeg')),
-        ('a document', metadata('application/pdf')),
-        ('a video', metadata('video/mp4')),
-        ('a voice message', metadata('audio/mpeg')),
-        ('a file with incomplete tags', null),
+      for (final (name, fileMetadata, card) in [
+        (
+          'an image',
+          metadata('image/jpeg'),
+          find.text(l10n.inboxFileMessagePhoto),
+        ),
+        (
+          'a document',
+          metadata('application/pdf'),
+          find.text(l10n.inboxFileMessageFile),
+        ),
+        ('a video', metadata('video/mp4'), find.byType(EncryptedVideoCard)),
+        (
+          'a voice message',
+          metadata('audio/mpeg'),
+          find.byType(VoiceMessageCard),
+        ),
+        (
+          'a file with incomplete tags',
+          null,
+          find.text(l10n.inboxFileMessageFile),
+        ),
       ]) {
-        testWidgets('never shows the URL of $name', (tester) async {
+        testWidgets('shows a card, never the URL, for $name', (tester) async {
           await pumpFile(tester, fileMetadata: fileMetadata);
 
-          expect(find.byType(MessageBubble), findsOneWidget);
+          expect(card, findsOneWidget);
           expect(shownUrl, findsNothing);
         });
 
-        testWidgets('never shows the URL of $name of your own', (tester) async {
+        testWidgets('shows a card, never the URL, for $name of your own', (
+          tester,
+        ) async {
           await pumpFile(
             tester,
             fileMetadata: fileMetadata,
             sender: currentPubkey,
           );
 
-          expect(find.byType(MessageBubble), findsOneWidget);
+          expect(card, findsOneWidget);
           expect(shownUrl, findsNothing);
         });
 
@@ -7964,6 +7994,47 @@ void main() {
         await openActions(tester);
         expect(find.text(l10n.dmMessageActionReport), findsOneWidget);
         expect(find.text(l10n.dmMessageActionCopyVideoUrl), findsNothing);
+      });
+
+      // The sender picks the address, so it can name a public Divine video.
+      group('whose address is a Divine video link', () {
+        const videoLink = 'https://divine.video/video/abc123';
+
+        for (final (name, fileType) in [
+          ('an image', 'image/jpeg'),
+          ('an encrypted video', 'video/mp4'),
+        ]) {
+          testWidgets('offers no link to copy for $name', (tester) async {
+            await pumpFile(
+              tester,
+              fileMetadata: metadata(fileType),
+              content: videoLink,
+            );
+            await openActions(tester);
+
+            expect(find.text(l10n.dmMessageActionReport), findsOneWidget);
+            expect(find.text(l10n.dmMessageActionCopyVideoUrl), findsNothing);
+          });
+        }
+
+        testWidgets('stays in the run of its sender, as no card stands alone '
+            'there', (tester) async {
+          const after = 'did you see it?';
+          await pumpFile(
+            tester,
+            fileMetadata: metadata('image/jpeg'),
+            content: videoLink,
+            textAfterwards: after,
+          );
+
+          final bubble = tester.widget<MessageBubble>(
+            find.ancestor(
+              of: find.text(after),
+              matching: find.byType(MessageBubble),
+            ),
+          );
+          expect(bubble.isFirstInGroup, isFalse);
+        });
       });
 
       group('Copy text', () {

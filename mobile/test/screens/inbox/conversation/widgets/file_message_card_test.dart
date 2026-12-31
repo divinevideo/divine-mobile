@@ -1,5 +1,5 @@
 // ABOUTME: Tests for the card of an encrypted file message Divine has no way
-// ABOUTME: to open: which icon, title and line it shows.
+// ABOUTME: to open: which icon, title and line it shows, and that it fits.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,40 +11,46 @@ import '../../../../helpers/test_provider_overrides.dart';
 
 void main() {
   group(FileMessageCard, () {
-    for (final (name, isPhoto, icon) in [
-      ('photo', true, DivineIconName.image),
-      ('file', false, DivineIconName.file),
-    ]) {
-      group('renders a $name', () {
-        for (final locale in const [Locale('en'), Locale('de')]) {
-          testWidgets('in $locale', (tester) async {
-            final l10n = lookupAppLocalizations(locale);
-            await tester.pumpWidget(
-              testMaterialApp(
-                locale: locale,
-                home: Scaffold(
-                  body: FileMessageCard(isPhoto: isPhoto, isOnSentFill: false),
-                ),
-              ),
-            );
-            await tester.pump();
+    const locale = Locale('de');
+    final l10n = lookupAppLocalizations(locale);
 
-            expect(
-              tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
-              equals(icon),
-            );
-            expect(
-              find.text(
-                isPhoto
-                    ? l10n.inboxFileMessagePhoto
-                    : l10n.inboxFileMessageFile,
-              ),
-              findsOne,
-            );
-            expect(find.text(l10n.inboxFileMessageUnopenable), findsOne);
-          });
-        }
+    Widget card({required bool isPhoto, double width = 400}) => testMaterialApp(
+      locale: locale,
+      home: Scaffold(
+        body: SizedBox(
+          width: width,
+          child: FileMessageCard(isPhoto: isPhoto, isOnSentFill: false),
+        ),
+      ),
+    );
+
+    for (final (name, isPhoto, icon, title) in [
+      ('photo', true, DivineIconName.image, l10n.inboxFileMessagePhoto),
+      ('file', false, DivineIconName.file, l10n.inboxFileMessageFile),
+    ]) {
+      testWidgets('renders a $name in the language of the app', (tester) async {
+        await tester.pumpWidget(card(isPhoto: isPhoto));
+        await tester.pump();
+
+        expect(
+          tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+          equals(icon),
+        );
+        expect(find.text(title), findsOne);
+        expect(find.text(l10n.inboxFileMessageUnopenable), findsOne);
       });
     }
+
+    testWidgets('wraps its text on a narrow screen with large text', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpWidget(card(isPhoto: true, width: 240));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    });
   });
 }

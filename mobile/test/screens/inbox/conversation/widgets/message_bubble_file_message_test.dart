@@ -115,6 +115,18 @@ void main() {
         expect(captionText, findsNothing);
       });
 
+      for (final fileType in ['audio/mpeg', 'video/mp4']) {
+        testWidgets('no Show more for the long caption of an $fileType file, '
+            'which its card leaves out', (tester) async {
+          await tester.pumpWidget(
+            bubble(fileType, caption: 'a' * (dmInitialDisplayCodeUnits + 1)),
+          );
+          await tester.pump();
+
+          expect(find.text(l10n.profileShowMore), findsNothing);
+        });
+      }
+
       // A video card would swap the bubble's frame for the media one.
       testWidgets('a voice message whose caption links a Divine video as a '
           'voice message', (tester) async {

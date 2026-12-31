@@ -373,7 +373,7 @@ void main() {
       });
 
       test('are missing without a decryption key, but the message still '
-          'says it is a file', () async {
+          'says it is a file and keeps its caption', () async {
         final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
 
         final message = await receive(
@@ -382,12 +382,14 @@ void main() {
           fileTags: [
             for (final tag in _nospeakTags(fileType: 'image/jpeg'))
               if (tag.first != 'decryption-key') tag,
+            ['alt', 'Sunset from the pier'],
           ],
         );
 
         expect(message, isNotNull, reason: 'the message was not stored');
         expect(message!.fileMetadata, isNull);
         expect(message.isFileMessage, isTrue);
+        expect(message.readableText, equals('Sunset from the pier'));
       });
 
       test('keep the size, blurhash and thumbnail a message carries', () async {

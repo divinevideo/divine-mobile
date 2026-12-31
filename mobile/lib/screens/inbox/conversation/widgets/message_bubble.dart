@@ -57,14 +57,12 @@ class _DmBubbleContent {
     // every regex/split below. Sanitizing here also repairs malformed UTF-16
     // from JSON escapes before the string reaches Flutter's paragraph builder.
     final safeMessage = StringUtils.sanitizeUtf16(boundedMessage);
-    // A URL the bound cut through is text until Show more reveals the rest,
-    // and one in the caption of a file always is: the card is the file's.
-    final videoMatch = isFileMessage
-        ? null
-        : firstCompleteDivineVideoUrlMatch(
-            safeMessage,
-            contentIsTruncated: isTruncated,
-          );
+    // A URL the bound cut through is text until Show more reveals the rest.
+    final videoMatch = firstCompleteDivineVideoUrlMatch(
+      safeMessage,
+      contentIsTruncated: isTruncated,
+    );
+    // One in the caption of a file stays text: the card is the file's.
     final videoTarget = isFileMessage
         ? null
         : resolveDmVideoTarget(
@@ -375,7 +373,6 @@ class _MessageBubbleState extends State<MessageBubble> {
   void didUpdateWidget(MessageBubble oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.message != widget.message ||
-        oldWidget.isFileMessage != widget.isFileMessage ||
         oldWidget.sharedVideoRef != widget.sharedVideoRef ||
         oldWidget.quotedVideoRef != widget.quotedVideoRef) {
       _visibleCodeUnitLimit = dmInitialDisplayCodeUnits;
