@@ -150,6 +150,56 @@ void main() {
       expect(namesTheRelay, findsOneWidget);
     });
 
+    testWidgets('takes the message back when the next try is saved', (
+      tester,
+    ) async {
+      stubReads(() async => const {});
+      final results = [
+        PeopleListPublishResult.failed(
+          error: NotifySubscriptionsUnavailableException(_viewer, gap: _gap),
+        ),
+        const PeopleListPublishResult.noop(),
+      ];
+      when(
+        () => repository.subscribe(
+          ownerPubkey: _viewer,
+          creatorPubkey: _creator,
+        ),
+      ).thenAnswer((_) async => results.removeAt(0));
+      final subscriptions = await pumpBell(tester);
+      subscriptions.add(const {});
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ProfileNotifyBellButton));
+      await tester.pumpAndSettle();
+      expect(namesTheRelay, findsOneWidget);
+
+      await tester.tap(find.byType(ProfileNotifyBellButton));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsLabel(l10n.profileNotifyBellOn), findsOneWidget);
+      expect(namesTheRelay, findsNothing);
+    });
+
+    testWidgets('takes the message back when the next try loads the list', (
+      tester,
+    ) async {
+      stubReads(silent);
+      final subscriptions = await pumpBell(tester);
+      await tester.tap(find.byType(ProfileNotifyBellButton));
+      await tester.pumpAndSettle();
+      expect(namesTheRelay, findsOneWidget);
+      stubReads(() async {
+        subscriptions.add({_creator});
+        return {_creator};
+      });
+
+      await tester.tap(find.byType(ProfileNotifyBellButton));
+      await tester.pumpAndSettle();
+
+      expect(find.bySemanticsLabel(l10n.profileNotifyBellOn), findsOneWidget);
+      expect(namesTheRelay, findsNothing);
+    });
+
     testWidgets('keeps its size while it asks the relays again, also with '
         'large text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 2;

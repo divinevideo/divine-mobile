@@ -97,10 +97,12 @@ class _SeriesNotifyBellControl extends StatelessWidget {
           (previous.status != current.status &&
               current.status == NotifyBellStatus.subscribed) ||
           current.isRefusalAfter(previous) ||
+          current.isRetryAfter(previous) ||
           (previous.isSubscribed && !current.isSubscribed),
       listener: (context, state) {
         final l10n = context.l10n;
-        // Also takes back the confirmation when the bell goes off again.
+        // Also takes back the confirmation when the bell goes off again, and
+        // the last refusal once the viewer tries again.
         final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
         switch (state.status) {
           case NotifyBellStatus.subscribed:

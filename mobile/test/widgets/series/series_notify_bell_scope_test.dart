@@ -356,6 +356,39 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets('takes the message back when the next try loads the list', (
+        tester,
+      ) async {
+        final namesTheRelay = find.text(
+          l10n.relaysUnansweredNothingChanged(1, 'silent.example'),
+        );
+        when(
+          () => repository.readSubscriptions(ownerPubkey: _viewer),
+        ).thenAnswer(
+          (_) async => throw NotifySubscriptionsUnavailableException(
+            _viewer,
+            gap: _gap,
+          ),
+        );
+        final control = await pumpScope(tester, series: _series());
+        await settle(tester);
+        control()!.onToggle!();
+        await tester.pumpAndSettle();
+        expect(namesTheRelay, findsOneWidget);
+        when(
+          () => repository.readSubscriptions(ownerPubkey: _viewer),
+        ).thenAnswer((_) async {
+          seriesSubscriptions.add(const {});
+          return const {};
+        });
+
+        control()!.onToggle!();
+        await tester.pumpAndSettle();
+
+        expect(control()!.isChecking, isFalse);
+        expect(namesTheRelay, findsNothing);
+      });
     });
   });
 }

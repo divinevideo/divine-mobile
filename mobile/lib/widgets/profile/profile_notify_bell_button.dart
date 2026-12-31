@@ -20,18 +20,31 @@ class ProfileNotifyBellButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<NotifyBellCubit, NotifyBellState>(
-      listenWhen: (previous, current) => current.isRefusalAfter(previous),
+      listenWhen: (previous, current) =>
+          current.isRefusalAfter(previous) || current.isRetryAfter(previous),
       listener: (context, state) {
-        if (state.relayGap case final gap?) {
-          showRelayGapSnackBar(context, gap);
-          return;
+        // Also takes back the last refusal once the viewer tries again.
+        final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+        switch (state.status) {
+          case NotifyBellStatus.failure:
+          case NotifyBellStatus.unavailable:
+            if (state.relayGap case final gap?) {
+              showRelayGapSnackBar(context, gap);
+              return;
+            }
+            messenger.showSnackBar(
+              DivineSnackbarContainer.snackBar(
+                context.l10n.profileNotifyUpdateFailed,
+                error: true,
+              ),
+            );
+          case NotifyBellStatus.initial:
+          case NotifyBellStatus.checking:
+          case NotifyBellStatus.ready:
+          case NotifyBellStatus.saving:
+          case NotifyBellStatus.subscribed:
+            break;
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          DivineSnackbarContainer.snackBar(
-            context.l10n.profileNotifyUpdateFailed,
-            error: true,
-          ),
-        );
       },
       builder: (context, state) {
         if (state.isChecking) return const IconButtonSpinner();

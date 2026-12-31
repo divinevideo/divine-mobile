@@ -90,6 +90,9 @@ class RsvpStickerOverlay extends ConsumerWidget {
           listenWhen: (previous, current) =>
               previous.response != current.response,
           listener: (context, state) {
+            // What was said about the last answer no longer holds.
+            final messenger = ScaffoldMessenger.maybeOf(context)
+              ?..hideCurrentSnackBar();
             if (state.relayGap case final gap?) {
               showRelayGapSnackBar(context, gap);
               return;
@@ -110,9 +113,7 @@ class RsvpStickerOverlay extends ConsumerWidget {
               _ => null,
             };
             if (message == null) return;
-            ScaffoldMessenger.maybeOf(
-              context,
-            )?.showSnackBar(DivineSnackbarContainer.snackBar(message));
+            messenger?.showSnackBar(DivineSnackbarContainer.snackBar(message));
           },
           child: _RsvpStickerView(
             video: video,

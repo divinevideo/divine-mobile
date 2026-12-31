@@ -916,6 +916,8 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   Future<void> _deleteOwnedList({required bool isSeries}) async {
     final service = ref.read(curatedListsStateProvider.notifier).service;
+    // The last try may still say that nothing was changed.
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     setState(() => _isDeletingList = true);
     RelayGap? relayGap;
     final bool didDelete;

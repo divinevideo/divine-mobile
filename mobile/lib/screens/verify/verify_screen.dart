@@ -142,8 +142,9 @@ class VerifyView extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocListener<VerifyCubit, VerifyState>(
       listenWhen: (previous, current) =>
-          previous.errorAttempt != current.errorAttempt,
-      listener: _onError,
+          previous.errorAttempt != current.errorAttempt ||
+          (previous.removingKey == null && current.removingKey != null),
+      listener: _onStateChanged,
       child: _VerifyScaffold(
         body: _VerifyBody(
           oauthUsable: oauthUsable,
@@ -154,11 +155,15 @@ class VerifyView extends StatelessWidget {
     );
   }
 
-  void _onError(BuildContext context, VerifyState state) {
+  void _onStateChanged(BuildContext context, VerifyState state) {
     final error = state.error;
+    if (error == null) {
+      // A new unlink: what was said about the last one no longer holds.
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      return;
+    }
     // An unlink that fails leaves the row exactly where it was, which on its
     // own reads as a button that does nothing.
-    if (error == null) return;
     if (state.relayGap case final gap?) {
       showRelayGapSnackBar(context, gap);
       return;
@@ -474,9 +479,9 @@ class _VerifyContent extends StatelessWidget {
       description: 'announce linked identity',
       logName: 'VerifyView',
     );
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(DivineSnackbarContainer.snackBar(message));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(DivineSnackbarContainer.snackBar(message));
   }
 }
 

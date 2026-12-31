@@ -364,6 +364,35 @@ void main() {
         expect(find.text(l10n.videoStickerRsvpFailed), findsNothing);
         expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
       });
+
+      testWidgets('takes the message back when the viewer answers again', (
+        tester,
+      ) async {
+        final namesTheRelay = find.text(
+          l10n.relaysUnansweredNothingChanged(1, 'silent.example'),
+        );
+        when(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ).thenThrow(
+          const RsvpException(
+            'silent relay',
+            gap: RelaysUnanswered(['wss://silent.example']),
+          ),
+        );
+        await pump(tester);
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pumpAndSettle();
+        expect(namesTheRelay, findsOneWidget);
+        when(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ).thenAnswer((_) async {});
+
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoStickerRsvpGoing(2)), findsOneWidget);
+        expect(namesTheRelay, findsNothing);
+      });
     });
   });
 }

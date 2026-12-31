@@ -61,6 +61,11 @@ class NotifyBellState extends Equatable {
     _ => false,
   };
 
+  /// Whether this state starts a new try after [previous] named the relays that
+  /// did not answer, so that message no longer holds.
+  bool isRetryAfter(NotifyBellState previous) =>
+      previous.relayGap != null && relayGap == null;
+
   /// Copy of this state at [status], with [relayGap] only when it is given.
   NotifyBellState copyWith({
     required NotifyBellStatus status,

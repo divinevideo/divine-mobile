@@ -834,24 +834,15 @@ void main() {
       expect(find.text(l10n.verifyErrorProofRejected), findsNothing);
     });
 
-    testWidgets('names the relay that kept the links from being read', (
-      tester,
-    ) async {
+    testWidgets('names the relay that kept the links from being read, until '
+        'the next try', (tester) async {
       final l10n = lookupAppLocalizations(const Locale('en'));
       const gap = RelaysUnanswered(['wss://silent.example']);
       final failing = _MockVerifyConnectCubit();
       const editing = VerifyConnectState(platform: discord);
-      whenListen(
-        failing,
-        Stream<VerifyConnectState>.fromIterable([
-          editing.copyWith(
-            error: VerifyConnectError.linksUnreadable,
-            relayGap: gap,
-            errorAttempt: 1,
-          ),
-        ]),
-        initialState: editing,
-      );
+      final states = StreamController<VerifyConnectState>();
+      addTearDown(states.close);
+      whenListen(failing, states.stream, initialState: editing);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -867,12 +858,31 @@ void main() {
           ),
         ),
       );
-      await tester.pump();
-      await tester.pump();
+      final refused = editing.copyWith(
+        error: VerifyConnectError.linksUnreadable,
+        relayGap: gap,
+        errorAttempt: 1,
+      );
+      states.add(refused);
+      await tester.pumpAndSettle();
 
       expect(find.text(relayGapText(l10n, gap)), findsOneWidget);
       expect(find.text(l10n.relaysManageAction), findsOneWidget);
       expect(find.text(l10n.verifyErrorLinksUnreadable), findsNothing);
+
+      states.add(
+        refused.copyWith(
+          status: VerifyConnectStatus.verifying,
+          clearError: true,
+        ),
+      );
+      // The busy button never settles, so step through the message's exit: it
+      // starts on the first frame after the state arrives.
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(relayGapText(l10n, gap)), findsNothing);
     });
 
     testWidgets('keeps the generic copy when the verifier sends no code', (

@@ -1741,6 +1741,16 @@ void main() {
         late Completer<bool> deletion;
         void Function(RelayGap gap)? reportGap;
 
+        Future<void> deleteFromSheet(WidgetTester tester) async {
+          await openOwnerSheet(tester);
+          await tester.tap(find.text(l10n.listDeleteAction));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.commonDelete));
+          // The indicator never settles, so let the dialog finish closing.
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+        }
+
         Future<void> confirmDeletion(WidgetTester tester) async {
           // Made inside the test body, so it completes on the test's clock.
           deletion = Completer<bool>();
@@ -1757,23 +1767,19 @@ void main() {
             return deletion.future;
           });
           stubOwnedList();
+          final goRouter = MockGoRouter();
+          when(goRouter.canPop).thenReturn(false);
           await tester.pumpWidget(
             buildSubject(
               listId: 'owned-list',
               listName: 'Owned List',
               videoEvents: [_videoEvent()],
-              goRouter: MockGoRouter(),
+              goRouter: goRouter,
             ),
           );
           await tester.pump();
           await tester.pump();
-          await openOwnerSheet(tester);
-          await tester.tap(find.text(l10n.listDeleteAction));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text(l10n.commonDelete));
-          // The indicator never settles, so let the dialog finish closing.
-          await tester.pump();
-          await tester.pump(const Duration(seconds: 1));
+          await deleteFromSheet(tester);
         }
 
         testWidgets('shows that the list is being deleted, and offers no '
@@ -1819,6 +1825,31 @@ void main() {
           );
           expect(find.text(l10n.relaysManageAction), findsOneWidget);
           expect(find.text(l10n.curatedListDeleteFailed), findsNothing);
+        });
+
+        testWidgets('takes the message back when the list is deleted again', (
+          tester,
+        ) async {
+          final namesTheRelay = find.text(
+            l10n.relaysUnansweredNothingChanged(1, 'silent.example'),
+          );
+          await confirmDeletion(tester);
+          reportGap?.call(const RelaysUnanswered(['wss://silent.example']));
+          deletion.complete(false);
+          await tester.pumpAndSettle();
+          expect(namesTheRelay, findsOneWidget);
+          deletion = Completer<bool>();
+
+          await deleteFromSheet(tester);
+          // The frame that takes the message down, once its exit is over.
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(find.bySemanticsLabel(l10n.commonLoading), findsOneWidget);
+          expect(namesTheRelay, findsNothing);
+
+          deletion.complete(true);
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.curatedListDeletedSnack), findsOneWidget);
         });
 
         testWidgets('keeps its own message when no relay is to blame', (

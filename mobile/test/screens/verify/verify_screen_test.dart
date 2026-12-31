@@ -590,6 +590,59 @@ void main() {
       expect(find.text(l10n.verifyErrorLinksUnreadable), findsNothing);
     });
 
+    group('after a relay kept the links from being read', () {
+      const gap = RelaysUnanswered(['wss://silent.example']);
+      final refused = ready().copyWith(
+        error: VerifyError.linksUnreadable,
+        relayGap: gap,
+        errorAttempt: 1,
+      );
+      late StreamController<VerifyState> states;
+
+      Future<void> pumpRefused(WidgetTester tester) async {
+        // Made inside the test body, so its events run on the test's clock.
+        states = StreamController<VerifyState>();
+        addTearDown(states.close);
+        whenListen(cubit, states.stream, initialState: ready());
+        await pump(tester, ready());
+        states.add(refused);
+        await tester.pumpAndSettle();
+        expect(find.text(relayGapText(l10n, gap)), findsOneWidget);
+      }
+
+      testWidgets('takes the message back when an unlink starts again', (
+        tester,
+      ) async {
+        await pumpRefused(tester);
+
+        states.add(
+          refused.copyWith(removingKey: 'twitter:jack', clearError: true),
+        );
+        // The row's spinner never settles, so step through the message's exit:
+        // it starts on the first frame after the state arrives.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.text(relayGapText(l10n, gap)), findsNothing);
+      });
+
+      testWidgets('shows a new link at once instead', (tester) async {
+        await pumpRefused(tester);
+
+        await tester.tap(find.text('Mastodon'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('finish link'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.verifyLinkedConfirmation('Mastodon')),
+          findsOneWidget,
+        );
+        expect(find.text(relayGapText(l10n, gap)), findsNothing);
+      });
+    });
+
     testWidgets('blocks a second unlink while one is in flight', (
       tester,
     ) async {

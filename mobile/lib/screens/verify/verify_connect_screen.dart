@@ -258,7 +258,11 @@ class _VerifyConnectViewState extends State<VerifyConnectView> {
       );
       return;
     }
-    if (error == null) return;
+    if (error == null) {
+      // A new try: what was said about the last one no longer holds.
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      return;
+    }
     // With the flag on there is somewhere to go next, so the refusal asks
     // rather than tells. With it off there is nowhere to buy, and the
     // snackbar below says the proof post still works.
