@@ -8,7 +8,11 @@ import 'package:nostr_sdk/event.dart';
 /// The looks Divine publishes without an app release.
 class EffectCatalog extends Equatable {
   /// Creates a catalog.
-  const EffectCatalog({required this.revision, required this.looks});
+  const EffectCatalog({
+    required this.revision,
+    required this.looks,
+    this.otherBlockedIds = const {},
+  });
 
   /// Reads the catalog [source] holds, the text of `catalog.json`: a Nostr
   /// event signed with one of [trustedKeys], public keys in hex.
@@ -42,17 +46,28 @@ class EffectCatalog extends Equatable {
   ///
   /// Leaves out an effect of a kind this build does not know, which only a
   /// newer one draws, and one it cannot read, which must not cost the others.
+  /// Either is still blocked when it says so (see [otherBlockedIds]).
   ///
   /// Throws an [EffectCatalogRejectedException] when it holds no catalog.
   factory EffectCatalog.fromContent(String content) {
     try {
       final json = jsonDecode(content) as Map<String, dynamic>;
+      final looks = <CatalogLook>[];
+      final otherBlockedIds = <String>{};
+      for (final effect in json['effects'] as List<dynamic>) {
+        if (_lookFrom(effect) case final look?) {
+          looks.add(look);
+        } else if (effect case {
+          'id': final String id,
+          'state': _blockedState,
+        }) {
+          otherBlockedIds.add(id);
+        }
+      }
       return EffectCatalog(
         revision: json['revision'] as int,
-        looks: List.unmodifiable([
-          for (final effect in json['effects'] as List<dynamic>)
-            ?_lookFrom(effect),
-        ]),
+        looks: List.unmodifiable(looks),
+        otherBlockedIds: Set.unmodifiable(otherBlockedIds),
       );
     } on Object {
       throw const EffectCatalogRejectedException(.malformed);
@@ -71,6 +86,11 @@ class EffectCatalog extends Equatable {
   /// Its looks, in picker order.
   final List<CatalogLook> looks;
 
+  /// The ids of the blocked effects that are not among [looks], because this
+  /// build cannot read the rest of what the catalog says about them. A draft
+  /// can hold one from the time it could.
+  final Set<String> otherBlockedIds;
+
   /// The looks the effects picker offers, in its order.
   List<CatalogLook> get listedLooks => [
     for (final look in looks)
@@ -79,6 +99,7 @@ class EffectCatalog extends Equatable {
 
   /// The ids of the looks nothing draws any more.
   Set<String> get blockedLooks => {
+    ...otherBlockedIds,
     for (final look in looks)
       if (look.state == CatalogLookState.blocked) look.id,
   };
@@ -92,12 +113,15 @@ class EffectCatalog extends Equatable {
   }
 
   @override
-  List<Object?> get props => [revision, looks];
+  List<Object?> get props => [revision, looks, otherBlockedIds];
 }
 
 /// The kind of an effect that is a color look with a table of 33 points a
 /// side.
 const _lookKind = 'lut33';
+
+/// How the catalog writes [CatalogLookState.blocked].
+const _blockedState = 'blocked';
 
 final _hashPattern = RegExp(r'^[0-9a-f]{64}$');
 

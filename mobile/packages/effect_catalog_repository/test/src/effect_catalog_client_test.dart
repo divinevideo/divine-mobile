@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:http/http.dart' as http;
@@ -69,6 +70,56 @@ void main() {
           client.fetchCatalog(),
           throwsA(isA<EffectCatalogDownloadException>()),
         );
+      });
+
+      test('closes the connection of a server that stops sending or never '
+          'comes to an end', () async {
+        for (final stalls in [true, false]) {
+          final server = await ServerSocket.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(server.close);
+          final closed = Completer<void>();
+          server.listen((socket) {
+            Timer? drip;
+            socket
+              ..done.ignore()
+              ..listen(
+                (_) {
+                  socket.write(
+                    'HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n{',
+                  );
+                  if (stalls) return;
+                  drip ??= Timer.periodic(
+                    const Duration(milliseconds: 5),
+                    (_) => socket.write(' '),
+                  );
+                },
+                onDone: () {
+                  drip?.cancel();
+                  socket.destroy();
+                  closed.complete();
+                },
+              );
+          });
+          final httpClient = http.Client();
+          addTearDown(httpClient.close);
+          final client = EffectCatalogClient(
+            baseUrl: 'http://127.0.0.1:${server.port}',
+            httpClient: httpClient,
+            timeout: const Duration(milliseconds: 100),
+          );
+
+          await expectLater(
+            client.fetchCatalog(),
+            throwsA(isA<EffectCatalogDownloadException>()),
+          );
+          await expectLater(
+            closed.future.timeout(const Duration(seconds: 5)),
+            completes,
+          );
+        }
       });
     });
 
