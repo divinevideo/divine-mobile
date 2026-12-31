@@ -160,6 +160,7 @@ class _BadgesTabBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<BadgesCubit, BadgesState>(
       builder: (context, state) {
+        final hasActionError = state.actionStatus == BadgeActionStatus.error;
         return RefreshIndicator(
           color: VineTheme.onPrimary,
           backgroundColor: VineTheme.vineGreen,
@@ -170,28 +171,33 @@ class _BadgesTabBody extends StatelessWidget {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
-              child: CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                    sliver: SliverMainAxisGroup(
-                      slivers: [
-                        if (state.actionStatus == BadgeActionStatus.error)
-                          SliverToBoxAdapter(
-                            child: BadgeActionErrorNote(
-                              relayGap: state.relayGap,
-                            ),
-                          ),
-                        if (state.status == BadgesStatus.loading)
-                          const SliverToBoxAdapter(child: _BadgesLoadingCard())
-                        else if (state.status == BadgesStatus.error)
-                          const SliverToBoxAdapter(child: _BadgesErrorCard())
-                        else
-                          ...builder(context, state),
-                      ],
+              child: BadgeActionErrorNote(
+                visible: hasActionError,
+                relayGap: state.relayGap,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        hasActionError ? 0 : 16,
+                        16,
+                        32,
+                      ),
+                      sliver: SliverMainAxisGroup(
+                        slivers: [
+                          if (state.status == BadgesStatus.loading)
+                            const SliverToBoxAdapter(
+                              child: _BadgesLoadingCard(),
+                            )
+                          else if (state.status == BadgesStatus.error)
+                            const SliverToBoxAdapter(child: _BadgesErrorCard())
+                          else
+                            ...builder(context, state),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

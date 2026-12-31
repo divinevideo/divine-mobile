@@ -10,10 +10,12 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/badges/badges_screen.dart';
+import 'package:openvine/widgets/badges/awarded_badge_card.dart';
 import 'package:openvine/widgets/user_profile_tile.dart';
 
 import '../../helpers/badge_fixtures.dart';
 import '../../helpers/go_router.dart';
+import '../../helpers/scroll.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockBadgeRepository extends Mock implements BadgeRepository {}
@@ -365,6 +367,54 @@ void main() {
           findsOneWidget,
         );
         expect(find.text(l10n.relaysManageAction), findsNothing);
+      });
+
+      testWidgets('keeps the reason in view for an award further down', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        when(repository.loadDashboard).thenAnswer(
+          (_) async => BadgeDashboardData(
+            awarded: [
+              for (var seed = 1; seed <= 12; seed++)
+                badgeAwardFixture(
+                  isAccepted: false,
+                  name: 'Badge $seed',
+                  dTag: 'badge-$seed',
+                  seed: seed,
+                ),
+            ],
+            issued: const [],
+            created: const [],
+          ),
+        );
+        when(
+          () => repository.acceptAward(any()),
+        ).thenThrow(const BadgeWriteRefusedException('clock'));
+        final accept = find.descendant(
+          of: find.widgetWithText(AwardedBadgeCard, 'Badge 12'),
+          matching: find.text(l10n.badgesActionAccept),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+        await scrollUntilTappable(
+          tester,
+          accept,
+          300,
+          scrollable: find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        await tester.tap(accept);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.badgesUpdateError).hitTestable(),
+          findsOneWidget,
+        );
       });
 
       testWidgets('keeps the general message for any other reason', (

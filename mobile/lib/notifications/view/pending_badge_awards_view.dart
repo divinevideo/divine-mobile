@@ -59,30 +59,21 @@ class _PendingBody extends StatelessWidget {
       );
     }
 
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          sliver: SliverMainAxisGroup(
-            slivers: [
-              if (state.actionStatus == BadgeActionStatus.error)
-                SliverToBoxAdapter(
-                  child: BadgeActionErrorNote(relayGap: state.relayGap),
-                ),
-              SliverList.builder(
-                itemCount: pending.length,
-                itemBuilder: (context, index) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: AwardedBadgeCard(
-                    award: pending[index],
-                    actionStatus: state.actionStatus,
-                  ),
-                ),
-              ),
-            ],
+    final hasActionError = state.actionStatus == BadgeActionStatus.error;
+    return BadgeActionErrorNote(
+      visible: hasActionError,
+      relayGap: state.relayGap,
+      child: ListView.builder(
+        padding: EdgeInsets.fromLTRB(16, hasActionError ? 0 : 16, 16, 32),
+        itemCount: pending.length,
+        itemBuilder: (context, index) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: AwardedBadgeCard(
+            award: pending[index],
+            actionStatus: state.actionStatus,
           ),
         ),
-      ],
+      ),
     );
   }
 }
