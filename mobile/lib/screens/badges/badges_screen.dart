@@ -17,6 +17,7 @@ import 'package:openvine/screens/badges/badge_editor_screen.dart';
 import 'package:openvine/screens/badges/widgets/badge_recipient_row.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/badges/awarded_badge_card.dart';
+import 'package:openvine/widgets/badges/badge_action_error_note.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -177,7 +178,9 @@ class _BadgesTabBody extends StatelessWidget {
                       slivers: [
                         if (state.actionStatus == BadgeActionStatus.error)
                           SliverToBoxAdapter(
-                            child: _ErrorNote(context.l10n.badgesUpdateError),
+                            child: BadgeActionErrorNote(
+                              relayGap: state.relayGap,
+                            ),
                           ),
                         if (state.status == BadgesStatus.loading)
                           const SliverToBoxAdapter(child: _BadgesLoadingCard())
@@ -545,23 +548,6 @@ class _EmptyPanel extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ErrorNote extends StatelessWidget {
-  const _ErrorNote(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        message,
-        style: VineTheme.bodySmallFont(color: VineTheme.error),
       ),
     );
   }

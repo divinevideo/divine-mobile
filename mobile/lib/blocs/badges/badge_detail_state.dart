@@ -72,6 +72,7 @@ class BadgeDetailState extends Equatable {
     required this.coordinate,
     this.status = BadgeDetailStatus.initial,
     this.actionStatus = BadgeDetailActionStatus.idle,
+    this.relayGap,
     this.detail,
     this.actionRecipient,
   });
@@ -84,6 +85,10 @@ class BadgeDetailState extends Equatable {
 
   /// Current mutation status.
   final BadgeDetailActionStatus actionStatus;
+
+  /// Which relays kept the last action from changing anything, or null when
+  /// they were not the reason.
+  final RelayGap? relayGap;
 
   /// The loaded badge, once available.
   final BadgeDetailData? detail;
@@ -128,6 +133,7 @@ class BadgeDetailState extends Equatable {
   BadgeDetailState copyWith({
     BadgeDetailStatus? status,
     BadgeDetailActionStatus? actionStatus,
+    RelayGap? Function()? relayGap,
     BadgeDetailData? detail,
     bool clearDetail = false,
     String? actionRecipient,
@@ -136,6 +142,7 @@ class BadgeDetailState extends Equatable {
       coordinate: coordinate,
       status: status ?? this.status,
       actionStatus: actionStatus ?? this.actionStatus,
+      relayGap: relayGap == null ? this.relayGap : relayGap(),
       detail: clearDetail ? null : detail ?? this.detail,
       actionRecipient: actionRecipient ?? this.actionRecipient,
     );
@@ -146,6 +153,7 @@ class BadgeDetailState extends Equatable {
     coordinate,
     status,
     actionStatus,
+    relayGap,
     detail,
     actionRecipient,
   ];

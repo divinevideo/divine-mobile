@@ -313,6 +313,68 @@ void main() {
       errors: () => [isA<Exception>()],
     );
 
+    group('while a relay keeps the badge list from being read', () {
+      const gap = RelaysUnanswered(['wss://relay.example.com']);
+      const refusal = BadgeWriteRefusedException('unanswered', gap: gap);
+
+      blocTest<BadgesCubit, BadgesState>(
+        'acceptAward knows which one, until the next action',
+        setUp: () {
+          var attempts = 0;
+          when(() => repository.acceptAward(any())).thenAnswer((_) async {
+            if (++attempts == 1) throw refusal;
+            throw Exception('publish failed');
+          });
+        },
+        build: () => BadgesCubit(repository: repository),
+        act: (cubit) async {
+          await cubit.acceptAward(awardedBadge);
+          await cubit.acceptAward(awardedBadge);
+        },
+        expect: () => const [
+          BadgesState(actionStatus: BadgeActionStatus.accepting),
+          BadgesState(actionStatus: BadgeActionStatus.error, relayGap: gap),
+          BadgesState(actionStatus: BadgeActionStatus.accepting),
+          BadgesState(actionStatus: BadgeActionStatus.error),
+        ],
+        errors: () => [refusal, isA<Exception>()],
+      );
+
+      blocTest<BadgesCubit, BadgesState>(
+        'rejectAward still knows which one after the dashboard reload',
+        setUp: () {
+          when(() => repository.removeAward(any())).thenThrow(refusal);
+          when(repository.loadDashboard).thenAnswer((_) async => dashboard);
+        },
+        build: () => BadgesCubit(repository: repository),
+        act: (cubit) => cubit.rejectAward(_awardViewData(isAccepted: true)),
+        verify: (cubit) {
+          expect(cubit.state.status, BadgesStatus.loaded);
+          expect(cubit.state.actionStatus, BadgeActionStatus.error);
+          expect(cubit.state.relayGap, gap);
+        },
+        errors: () => [refusal],
+      );
+
+      blocTest<BadgesCubit, BadgesState>(
+        'refresh forgets it with the failure',
+        setUp: () {
+          when(repository.loadDashboard).thenAnswer((_) async => dashboard);
+        },
+        build: () => BadgesCubit(repository: repository),
+        seed: () => const BadgesState(
+          status: BadgesStatus.loaded,
+          actionStatus: BadgeActionStatus.error,
+          relayGap: gap,
+        ),
+        act: (cubit) => cubit.refresh(),
+        verify: (cubit) {
+          expect(cubit.state.actionStatus, BadgeActionStatus.idle);
+          expect(cubit.state.relayGap, isNull);
+        },
+      );
+    });
+
     blocTest<BadgesCubit, BadgesState>(
       'refresh clears a previous action failure',
       setUp: () {

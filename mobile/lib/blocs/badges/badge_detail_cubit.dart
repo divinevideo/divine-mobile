@@ -5,6 +5,7 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:nostr_client/nostr_client.dart' show RelayGap;
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/repositories/badge_claimant_rules.dart';
@@ -44,6 +45,7 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
         status: BadgeDetailStatus.loading,
         clearDetail: true,
         actionStatus: BadgeDetailActionStatus.idle,
+        relayGap: () => null,
       ),
     );
     await _load();
@@ -84,7 +86,12 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
   /// Unlike the other actions this does not reload afterwards — the badge is
   /// gone, and the view pops.
   Future<void> deleteBadge() async {
-    emit(state.copyWith(actionStatus: BadgeDetailActionStatus.deleting));
+    emit(
+      state.copyWith(
+        actionStatus: BadgeDetailActionStatus.deleting,
+        relayGap: () => null,
+      ),
+    );
     try {
       await _repository.deleteBadge(state.coordinate);
       emitIfOpen(state.copyWith(actionStatus: BadgeDetailActionStatus.deleted));
@@ -189,6 +196,7 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
           actionStatus: state.hasSettledAction
               ? BadgeDetailActionStatus.idle
               : state.actionStatus,
+          relayGap: () => null,
           detail: detail,
         ),
       );
@@ -198,6 +206,7 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
         state.copyWith(
           status: BadgeDetailStatus.failure,
           actionStatus: BadgeDetailActionStatus.idle,
+          relayGap: () => null,
         ),
       );
     }
@@ -224,7 +233,11 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
     int? rejectionEventKind,
   }) async {
     emit(
-      state.copyWith(actionStatus: actionStatus, actionRecipient: recipient),
+      state.copyWith(
+        actionStatus: actionStatus,
+        actionRecipient: recipient,
+        relayGap: () => null,
+      ),
     );
     try {
       await action();
@@ -251,6 +264,18 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
                       error.eventKind == rejectionEventKind)
               ? rejectionStatus
               : BadgeDetailActionStatus.failure,
+        ),
+      );
+    } on BadgeWriteRefusedException catch (error, stackTrace) {
+      addError(error, stackTrace);
+      emitIfOpen(
+        state.copyWith(
+          actionStatus: BadgeDetailActionStatus.failure,
+          // A revoke has already taken the award back by then, and the message
+          // about a gap says that nothing was changed.
+          relayGap: () => actionStatus == BadgeDetailActionStatus.revoking
+              ? null
+              : error.gap,
         ),
       );
     } catch (error, stackTrace) {

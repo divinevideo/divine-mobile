@@ -24,6 +24,9 @@ const _SubscriptionRead _emptySubscriptionRead = (
 );
 
 class _MockNostrClient extends Mock implements NostrClient {
+  @override
+  String get defaultRelayUrl => 'wss://relay.divine.video';
+
   /// What this device has saved. Nothing, unless a test puts it there.
   List<Event> saved = const [];
   Exception? savedError;
@@ -4258,7 +4261,13 @@ void main() {
               remove
                   ? repository.removeAward(target)
                   : repository.acceptAward(target),
-              throwsA(isA<BadgeWriteRefusedException>()),
+              throwsA(
+                isA<BadgeWriteRefusedException>().having(
+                  (error) => error.gap,
+                  'gap',
+                  const RelaysUnanswered(['wss://refused.example']),
+                ),
+              ),
             );
 
             expect(lastSignedEvent(), isNull);
@@ -4266,6 +4275,40 @@ void main() {
           });
         }
       }
+
+      test('names the relay only the second read ran out on', () async {
+        const answered = ['wss://relay.divine.video'];
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer(
+          (call) async => call.namedArguments[#kind] == EventKind.profileBadges
+              ? const CurrentVersionFailed(
+                  noRelay: false,
+                  answeredRelays: answered,
+                )
+              : const CurrentVersionFailed(
+                  noRelay: false,
+                  answeredRelays: answered,
+                  unansweredRelays: ['wss://refused.example'],
+                ),
+        );
+
+        await expectLater(
+          repository.acceptAward(award(coordinate, 122)),
+          throwsA(
+            isA<BadgeWriteRefusedException>().having(
+              (error) => error.gap,
+              'gap',
+              const RelaysUnanswered(['wss://refused.example']),
+            ),
+          ),
+        );
+      });
 
       test("asks Divine's relay for both formats, in the user's list or "
           'not', () async {

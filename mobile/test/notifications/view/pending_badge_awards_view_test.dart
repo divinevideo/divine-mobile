@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart' show RelaysUnanswered;
 import 'package:openvine/blocs/badges/badges_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/notifications/view/pending_badge_awards_view.dart';
@@ -108,6 +109,44 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => repository.acceptAward(award)).called(1);
+    });
+
+    testWidgets('names the relay that kept an award from being accepted', (
+      tester,
+    ) async {
+      stubDashboard([badgeAwardFixture(isAccepted: false)]);
+      when(() => repository.acceptAward(any())).thenThrow(
+        const BadgeWriteRefusedException(
+          'unanswered',
+          gap: RelaysUnanswered(['wss://relay.example.com']),
+        ),
+      );
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.badgesActionAccept));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.relaysUnansweredNothingChanged(1, 'relay.example.com')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.relaysManageAction), findsOneWidget);
+      expect(find.text(l10n.badgesActionAccept), findsOneWidget);
+    });
+
+    testWidgets('says so when an award could not be accepted', (tester) async {
+      stubDashboard([badgeAwardFixture(isAccepted: false)]);
+      when(
+        () => repository.acceptAward(any()),
+      ).thenThrow(Exception('publish failed'));
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.badgesActionAccept));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.badgesUpdateError), findsOneWidget);
     });
   });
 }

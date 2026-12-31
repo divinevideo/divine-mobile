@@ -18,6 +18,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart' show RelaysUnanswered;
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/badges/badge_detail_cubit.dart';
 import 'package:openvine/blocs/badges/badge_videos_cubit.dart';
@@ -640,6 +641,36 @@ void main() {
       accepting.complete();
       await tester.pumpAndSettle();
       verify(() => repository.loadAcceptedHolders(any())).called(1);
+    });
+
+    testWidgets('names the relay that kept the award from being accepted', (
+      tester,
+    ) async {
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(
+          definition: _definition(),
+          isOwner: false,
+          viewerAward: BadgeAwardViewData(award: _award()),
+        ),
+      );
+      when(() => repository.acceptAward(any())).thenThrow(
+        const BadgeWriteRefusedException(
+          'unanswered',
+          gap: RelaysUnanswered(['wss://relay.example.com']),
+        ),
+      );
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(l10n.badgesActionAccept));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.relaysUnansweredNothingChanged(1, 'relay.example.com')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.badgeDetailActionError), findsNothing);
+      expect(find.text(l10n.relaysManageAction), findsOneWidget);
     });
 
     testWidgets('offers removing to a recipient who already accepted', (

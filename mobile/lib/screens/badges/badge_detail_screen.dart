@@ -37,6 +37,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/share_sheet.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/user_profile_tile.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
@@ -315,12 +316,15 @@ class _BadgeDetailBodyState extends State<_BadgeDetailBody> {
                                     ),
                                   if (state.actionStatus ==
                                       BadgeDetailActionStatus.failure)
-                                    Text(
-                                      l10n.badgeDetailActionError,
-                                      style: VineTheme.bodySmallFont(
-                                        color: VineTheme.error,
+                                    if (state.relayGap case final gap?)
+                                      RelayGapNotice(gap: gap)
+                                    else
+                                      Text(
+                                        l10n.badgeDetailActionError,
+                                        style: VineTheme.bodySmallFont(
+                                          color: VineTheme.error,
+                                        ),
                                       ),
-                                    ),
                                   _BadgeActions(state: state),
                                 ],
                               ),

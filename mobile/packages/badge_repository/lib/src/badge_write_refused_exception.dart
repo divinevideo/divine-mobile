@@ -1,3 +1,5 @@
+import 'package:nostr_client/nostr_client.dart' show RelayGap;
+
 /// A badge write that was refused rather than published, because the version
 /// it would replace could not be trusted to be current.
 ///
@@ -6,9 +8,13 @@
 /// have to be stamped past the clock window. These are expected network and
 /// session conditions, not programming errors.
 class BadgeWriteRefusedException implements Exception {
-  const BadgeWriteRefusedException(this.message);
+  const BadgeWriteRefusedException(this.message, {this.gap});
 
   final String message;
+
+  /// Which relays kept the profile badge list from being read, or null when
+  /// they were not the reason or none can be named.
+  final RelayGap? gap;
 
   @override
   String toString() => 'BadgeWriteRefusedException: $message';

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/badges/badges_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/badges/awarded_badge_card.dart';
+import 'package:openvine/widgets/badges/badge_action_error_note.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 
 /// Badge awards addressed to the user that still need a decision.
@@ -58,16 +59,30 @@ class _PendingBody extends StatelessWidget {
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-      itemCount: pending.length,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: AwardedBadgeCard(
-          award: pending[index],
-          actionStatus: state.actionStatus,
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (state.actionStatus == BadgeActionStatus.error)
+                SliverToBoxAdapter(
+                  child: BadgeActionErrorNote(relayGap: state.relayGap),
+                ),
+              SliverList.builder(
+                itemCount: pending.length,
+                itemBuilder: (context, index) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: AwardedBadgeCard(
+                    award: pending[index],
+                    actionStatus: state.actionStatus,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

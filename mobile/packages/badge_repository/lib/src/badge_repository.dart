@@ -3431,24 +3431,31 @@ class BadgeRepository {
       ),
     ]);
     _ensureCurrentPubkey(owner);
-    final current = <Event>[];
-    for (final read in reads) {
-      switch (read) {
-        case CurrentVersionFound(:final event):
-          current.add(event);
-        case CurrentVersionAbsent():
-          break;
-        case CurrentVersionFailed():
-          throw const BadgeWriteRefusedException(
-            'Could not confirm the latest profile badges from relays',
-          );
-      }
+    final failed = reads.whereType<CurrentVersionFailed>();
+    if (failed.isNotEmpty) {
+      throw BadgeWriteRefusedException(
+        'Could not confirm the latest profile badges from relays',
+        gap: _relayGapOf(failed),
+      );
     }
     return _preferPublishedProfileBadges(
       owner,
-      _newestParsedProfileBadges(current),
+      _newestParsedProfileBadges([
+        for (final read in reads.whereType<CurrentVersionFound>()) read.event,
+      ]),
     );
   }
+
+  /// What kept all of [reads] from finishing, as one gap.
+  RelayGap? _relayGapOf(Iterable<CurrentVersionFailed> reads) => RelayGap.of(
+    CurrentVersionFailed(
+      noRelay: reads.every((read) => read.noRelay),
+      answeredRelays: [for (final read in reads) ...read.answeredRelays],
+      unansweredRelays: [for (final read in reads) ...read.unansweredRelays],
+      incompleteRelays: [for (final read in reads) ...read.incompleteRelays],
+    ),
+    defaultRelayUrl: _definitionRelayUrl ?? _nostrClient.defaultRelayUrl,
+  );
 
   Future<Nip58ProfileBadges?> _latestProfileBadges(
     String pubkey, {
