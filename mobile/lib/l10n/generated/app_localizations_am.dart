@@ -13904,7 +13904,28 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorLoopFailed => 'ዙሩን ማረጋገጥ አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
-  String get videoEditorLoopNoMatch => 'ይህን ሉፕ ማሻሻል አልተቻለም';
+  String get videoEditorLoopUnavailableTitle => 'ይህን ዙር ማስተካከል አይቻልም';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'ዙሩን አስተካክል የቪዲዮዎን መጨረሻ ከመጀመሪያው ጋር ያዛምዳል፣ ስለዚህ ያለ የሚታይ መዝለል ይደጋገማል።';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'እዚህ የመጨረሻው ምስል ከመጀመሪያው በጣም ይለያል። ቪዲዮው እንደጀመረው ሲጨርስ በተሻለ ይሠራል።';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'ሽግግሮች፣ የፍጥነት ኩርባዎች፣ ጭንብሎች፣ ቁልፍ ፍሬሞች፣ ፎቶዎች ወይም ስቶፕ-ሞሽን የሌላቸው ቀላል የቪዲዮ ቅንጥቦች ያስፈልጉታል።';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'እስከ $seconds ሰከንድ ለሚደርሱ ቪዲዮዎች ብቻ ይሠራል።';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'የመጨረሻው አርትዖትዎ ገና በሂደት ላይ ነው። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።';
 
   @override
   String get videoEditorKeyframeEffect => 'ውጤት';

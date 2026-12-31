@@ -14413,7 +14413,29 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de vérifier la boucle. Réessaie.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Impossible d’améliorer cette boucle';
+  String get videoEditorLoopUnavailableTitle =>
+      'Impossible d’aligner cette boucle';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Aligner la boucle fait correspondre la fin de ta vidéo à son début, pour qu’elle se répète sans saut visible.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Ici, la dernière image est trop différente de la première. Ça marche mieux quand la vidéo finit comme elle a commencé.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Il faut des clips vidéo simples, sans transitions, courbes de vitesse, masques, images clés, photos ni stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Ça marche seulement avec des vidéos de $seconds secondes maximum.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Ta dernière modification est encore en cours de traitement. Réessaie dans un instant.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effet';

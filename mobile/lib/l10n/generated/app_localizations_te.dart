@@ -14514,7 +14514,29 @@ class AppLocalizationsTe extends AppLocalizations {
       'లూప్‌ను తనిఖీ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.';
 
   @override
-  String get videoEditorLoopNoMatch => 'ఈ లూప్‌ను మెరుగుపరచలేకపోయాం';
+  String get videoEditorLoopUnavailableTitle =>
+      'ఈ లూప్‌ను సమలేఖనం చేయడం కుదరదు';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'లూప్‌ను సమలేఖనం చేయి మీ వీడియో ముగింపును ప్రారంభంతో సరిపోల్చుతుంది, కాబట్టి అది కనిపించే జంప్ లేకుండా పునరావృతమవుతుంది.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'ఇక్కడ చివరి చిత్రం మొదటి దానికంటే చాలా భిన్నంగా ఉంది. వీడియో మొదలైనట్లుగానే ముగిసినప్పుడు ఇది బాగా పనిచేస్తుంది.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'దీనికి ట్రాన్సిషన్‌లు, వేగ వక్రాలు, మాస్క్‌లు, కీఫ్రేమ్‌లు, ఫోటోలు లేదా స్టాప్-మోషన్ లేని సాధారణ వీడియో క్లిప్‌లు కావాలి.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'ఇది $seconds సెకన్ల వరకు ఉన్న వీడియోలకు మాత్రమే పనిచేస్తుంది.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'మీ చివరి సవరణ ఇంకా ప్రాసెస్ అవుతోంది. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get videoEditorKeyframeEffect => 'ఎఫెక్ట్';

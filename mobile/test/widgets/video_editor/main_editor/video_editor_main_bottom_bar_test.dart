@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -17,6 +18,8 @@ import 'package:openvine/repositories/editor_view_repository.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_main_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+
+import '../../../helpers/video_editor/loop_repair.dart';
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
     implements ClipEditorBloc {}
@@ -246,6 +249,10 @@ Widget _buildWidget(
             },
           ),
           BlocProvider(create: (_) => TimelineOverlayBloc()),
+          BlocProvider(
+            create: (_) =>
+                LoopAvailabilityCubit(repository: noMatchLoopRepository()),
+          ),
           BlocProvider<LastEditorToolCubit>(
             create: (_) {
               final lastToolCubit = _MockLastEditorToolCubit();

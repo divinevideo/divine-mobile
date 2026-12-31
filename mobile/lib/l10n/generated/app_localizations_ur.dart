@@ -14215,7 +14215,28 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorLoopFailed => 'لوپ چیک نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
 
   @override
-  String get videoEditorLoopNoMatch => 'اس لوپ کو بہتر نہیں کیا جا سکا';
+  String get videoEditorLoopUnavailableTitle => 'یہ لوپ سیدھا نہیں ہو سکتا';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'لوپ سیدھا کریں آپ کی ویڈیو کے اختتام کو اس کے آغاز سے ملاتا ہے، تاکہ وہ کسی نمایاں جھٹکے کے بغیر دہرائی جائے۔';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'یہاں آخری تصویر پہلی سے بہت مختلف ہے۔ یہ تب بہترین کام کرتا ہے جب ویڈیو ویسے ہی ختم ہو جیسے شروع ہوئی تھی۔';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'اس کے لیے سادہ ویڈیو کلپس چاہییں، جن میں ٹرانزیشن، رفتار کا خم، ماسک، کی فریمز، تصاویر یا اسٹاپ موشن نہ ہو۔';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'یہ صرف $seconds سیکنڈ تک کی ویڈیوز کے لیے کام کرتا ہے۔';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'آپ کی آخری ترمیم پر ابھی کام جاری ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔';
 
   @override
   String get videoEditorKeyframeEffect => 'ایفیکٹ';

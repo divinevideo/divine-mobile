@@ -14221,8 +14221,29 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att kolla loopen. Försök igen.';
 
   @override
-  String get videoEditorLoopNoMatch =>
-      'Det gick inte att förbättra den här loopen';
+  String get videoEditorLoopUnavailableTitle =>
+      'Den här loopen går inte att justera';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Justera loop matchar slutet av din video med början, så att den upprepas utan ett synligt hopp.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Här skiljer sig den sista bilden för mycket från den första. Det fungerar bäst när videon slutar som den började.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Det behövs vanliga videoklipp, utan övergångar, hastighetskurvor, masker, nyckelbildrutor, foton eller stop motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Det fungerar bara för videor på upp till $seconds sekunder.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Din senaste ändring bearbetas fortfarande. Försök igen om en stund.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effekt';

@@ -12457,9 +12457,35 @@
   "@videoEditorLoopFailed": {
     "description": "Snackbar when the loop point search failed because a clip could not be read or it stopped responding."
   },
-  "videoEditorLoopNoMatch": "Couldn't improve this loop",
-  "@videoEditorLoopNoMatch": {
-    "description": "No reliable improvement or unsupported composition. Nothing changed."
+  "videoEditorLoopUnavailableTitle": "Can't align this loop",
+  "@videoEditorLoopUnavailableTitle": {
+    "description": "Title of the sheet that opens from the dimmed Align loop tool when it cannot help with the video."
+  },
+  "videoEditorLoopUnavailableBody": "Align loop matches the end of your video to its start, so it repeats without a visible jump.",
+  "@videoEditorLoopUnavailableBody": {
+    "description": "Says what Align loop normally does, in the sheet that explains why it cannot help with this video. Align loop is the tool's name, as in videoEditorLoopLabel."
+  },
+  "videoEditorLoopUnavailableNoMatch": "Here, the last picture is too different from the first. It works best when the video ends the way it started.",
+  "@videoEditorLoopUnavailableNoMatch": {
+    "description": "Why Align loop cannot help: the end of the video looks too different from its start. 'It' is Align loop."
+  },
+  "videoEditorLoopUnavailableUnsupported": "It needs plain video clips, without transitions, speed curves, masks, keyframes, photos or stop motion.",
+  "@videoEditorLoopUnavailableUnsupported": {
+    "description": "Why Align loop cannot help: the video uses something it cannot work with. 'It' is Align loop."
+  },
+  "videoEditorLoopUnavailableTooLong": "It only works for videos of up to {seconds} seconds.",
+  "@videoEditorLoopUnavailableTooLong": {
+    "description": "Why Align loop cannot help: the video is longer than one post. seconds is locale-formatted, for example 6.3.",
+    "placeholders": {
+      "seconds": {
+        "type": "String",
+        "example": "6.3"
+      }
+    }
+  },
+  "videoEditorLoopUnavailableBusy": "Your last edit is still being processed. Try again in a moment.",
+  "@videoEditorLoopUnavailableBusy": {
+    "description": "Why Align loop cannot help right now: another change to a clip is still running."
   },
   "videoEditorKeyframeEffect": "Effect",
   "@videoEditorKeyframeEffect": {

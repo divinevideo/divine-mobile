@@ -14262,7 +14262,29 @@ class AppLocalizationsNl extends AppLocalizations {
       'Loop controleren is niet gelukt. Probeer het opnieuw.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Deze loop kon niet worden verbeterd';
+  String get videoEditorLoopUnavailableTitle =>
+      'Deze loop kan niet worden uitgelijnd';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Loop uitlijnen laat het einde van je video aansluiten op het begin, zodat hij zonder zichtbare sprong herhaalt.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Hier verschilt het laatste beeld te veel van het eerste. Het werkt het best als de video eindigt zoals hij begon.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Hiervoor zijn gewone videoclips nodig, zonder overgangen, snelheidscurves, maskers, keyframes, foto\'s of stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Dit werkt alleen voor video\'s tot $seconds seconden.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Je laatste bewerking wordt nog verwerkt. Probeer het zo opnieuw.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effect';

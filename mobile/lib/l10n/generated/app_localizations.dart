@@ -24303,11 +24303,41 @@ abstract class AppLocalizations {
   /// **'Couldn\'t check the loop. Try again.'**
   String get videoEditorLoopFailed;
 
-  /// No reliable improvement or unsupported composition. Nothing changed.
+  /// Title of the sheet that opens from the dimmed Align loop tool when it cannot help with the video.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t improve this loop'**
-  String get videoEditorLoopNoMatch;
+  /// **'Can\'t align this loop'**
+  String get videoEditorLoopUnavailableTitle;
+
+  /// Says what Align loop normally does, in the sheet that explains why it cannot help with this video. Align loop is the tool's name, as in videoEditorLoopLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Align loop matches the end of your video to its start, so it repeats without a visible jump.'**
+  String get videoEditorLoopUnavailableBody;
+
+  /// Why Align loop cannot help: the end of the video looks too different from its start. 'It' is Align loop.
+  ///
+  /// In en, this message translates to:
+  /// **'Here, the last picture is too different from the first. It works best when the video ends the way it started.'**
+  String get videoEditorLoopUnavailableNoMatch;
+
+  /// Why Align loop cannot help: the video uses something it cannot work with. 'It' is Align loop.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs plain video clips, without transitions, speed curves, masks, keyframes, photos or stop motion.'**
+  String get videoEditorLoopUnavailableUnsupported;
+
+  /// Why Align loop cannot help: the video is longer than one post. seconds is locale-formatted, for example 6.3.
+  ///
+  /// In en, this message translates to:
+  /// **'It only works for videos of up to {seconds} seconds.'**
+  String videoEditorLoopUnavailableTooLong(String seconds);
+
+  /// Why Align loop cannot help right now: another change to a clip is still running.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last edit is still being processed. Try again in a moment.'**
+  String get videoEditorLoopUnavailableBusy;
 
   /// Label above the effects in the keyframe sheet of a layer in the video editor: none, wiggle, bounce or pulse, played while the layer moves from one keyframe to the next.
   ///

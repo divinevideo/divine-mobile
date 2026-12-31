@@ -14343,7 +14343,29 @@ class AppLocalizationsEs extends AppLocalizations {
       'No pudimos revisar el bucle. Probá de nuevo.';
 
   @override
-  String get videoEditorLoopNoMatch => 'No pudimos mejorar este bucle';
+  String get videoEditorLoopUnavailableTitle =>
+      'No se puede alinear este bucle';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Alinear bucle hace coincidir el final de tu video con el principio, para que se repita sin un salto visible.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Acá la última imagen es demasiado distinta de la primera. Funciona mejor cuando el video termina como empezó.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Necesita clips de video simples, sin transiciones, curvas de velocidad, máscaras, fotogramas clave, fotos ni stop motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Solo funciona con videos de hasta $seconds segundos.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Tu última edición todavía se está procesando. Probá de nuevo en un momento.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efecto';

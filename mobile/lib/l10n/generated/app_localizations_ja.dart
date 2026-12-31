@@ -13579,7 +13579,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorLoopFailed => 'ループを確認できませんでした。もう一度お試しください。';
 
   @override
-  String get videoEditorLoopNoMatch => 'このループは改善できませんでした';
+  String get videoEditorLoopUnavailableTitle => 'このループは揃えられません';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      '「ループを揃える」は動画の終わりを始まりに合わせて、つなぎ目が目立たないように繰り返します。';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'この動画は最後の画と最初の画が違いすぎます。動画が始まりと同じような画で終わると、うまくいきやすくなります。';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'トランジション、速度カーブ、マスク、キーフレーム、写真、ストップモーションを使っていない、シンプルな動画クリップが必要です。';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return '$seconds秒までの動画でのみ使えます。';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      '直前の編集をまだ処理しています。少し待ってからもう一度お試しください。';
 
   @override
   String get videoEditorKeyframeEffect => 'エフェクト';

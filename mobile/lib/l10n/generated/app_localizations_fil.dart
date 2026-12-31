@@ -14303,7 +14303,29 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorLoopFailed => 'Hindi ma-check ang loop. Subukan ulit.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Hindi mapaganda ang loop na ito';
+  String get videoEditorLoopUnavailableTitle =>
+      'Hindi maihanay ang loop na ito';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Itinutugma ng Ihanay ang loop ang dulo ng video mo sa simula nito, para umulit ito nang walang halatang talon.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Dito, masyadong iba ang huling larawan sa una. Pinakamaganda ito kapag nagtatapos ang video gaya ng pagsisimula nito.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Kailangan nito ng simpleng video clips, walang transisyon, speed curve, mask, keyframe, litrato o stop motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Gumagana lang ito sa mga video na hanggang $seconds segundo.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Pinoproseso pa ang huling edit mo. Subukan ulit maya-maya.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effect';

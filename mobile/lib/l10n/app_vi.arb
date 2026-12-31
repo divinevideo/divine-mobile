@@ -6299,7 +6299,12 @@
   "videoEditorLoopSemanticLabel": "Căn chỉnh vòng lặp",
   "videoEditorLoopAlreadySmooth": "Video này đã loop mượt rồi.",
   "videoEditorLoopFailed": "Không kiểm tra được loop. Thử lại nhé.",
-  "videoEditorLoopNoMatch": "Không thể cải thiện vòng lặp này",
+  "videoEditorLoopUnavailableTitle": "Không thể căn chỉnh vòng lặp này",
+  "videoEditorLoopUnavailableBody": "Căn chỉnh vòng lặp khớp đoạn cuối video của bạn với đoạn đầu, để video lặp lại mà không bị giật thấy rõ.",
+  "videoEditorLoopUnavailableNoMatch": "Ở đây, hình cuối quá khác hình đầu. Tính năng này hoạt động tốt nhất khi video kết thúc giống như lúc bắt đầu.",
+  "videoEditorLoopUnavailableUnsupported": "Tính năng này cần các đoạn video đơn giản, không có chuyển cảnh, đường cong tốc độ, mặt nạ, khung hình chính, ảnh hay stop-motion.",
+  "videoEditorLoopUnavailableTooLong": "Tính năng này chỉ dùng được cho video dài tối đa {seconds} giây.",
+  "videoEditorLoopUnavailableBusy": "Chỉnh sửa gần nhất của bạn vẫn đang được xử lý. Hãy thử lại sau giây lát.",
   "videoEditorKeyframeEffect": "Hiệu ứng",
   "videoEditorKeyframeCurveSegment": "Chuyển động từ khung hình chính {from} đến {to}",
   "@videoEditorLayerAnimationButtonSemanticLabel": {
