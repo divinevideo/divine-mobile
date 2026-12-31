@@ -1,5 +1,5 @@
-// ABOUTME: Widget tests for VideoRecorderModeHint and VideoRecorderShutterHint.
-// ABOUTME: Verifies transient mode descriptions and one-time shutter hints.
+// ABOUTME: Widget tests for VideoRecorderShutterHint.
+// ABOUTME: Verifies when the one-time shutter hint shows and is dismissed.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,7 +15,6 @@ import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
-import 'package:openvine/widgets/video_recorder/video_recorder_mode_hint.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_shutter_hint.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -35,98 +34,6 @@ class _TestClipManagerNotifier extends ClipManagerNotifier {
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
-
-  group(VideoRecorderModeHint, () {
-    Widget buildHint({
-      required VideoRecorderMode mode,
-      int selectionRevision = 0,
-      bool isHidden = false,
-      Duration displayDuration = const Duration(seconds: 2),
-    }) {
-      return MaterialApp(
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: VideoRecorderModeHint(
-            selectedMode: mode,
-            selectionRevision: selectionRevision,
-            isHidden: isHidden,
-            displayDuration: displayDuration,
-          ),
-        ),
-      );
-    }
-
-    double hintOpacity(WidgetTester tester) => tester
-        .widget<AnimatedOpacity>(
-          find.descendant(
-            of: find.byType(VideoRecorderModeHint),
-            matching: find.byType(AnimatedOpacity),
-          ),
-        )
-        .opacity;
-
-    testWidgets('stays hidden on initial mount without starting timers', (
-      tester,
-    ) async {
-      await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
-      await tester.pumpAndSettle();
-
-      expect(hintOpacity(tester), 0);
-    });
-
-    testWidgets('shows hint when switching mode and fades out after duration', (
-      tester,
-    ) async {
-      await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
-      await tester.pump();
-
-      await tester.pumpWidget(
-        buildHint(mode: VideoRecorderMode.stopMotion, selectionRevision: 1),
-      );
-      await tester.pump(const Duration(milliseconds: 250));
-
-      expect(find.text(l10n.videoRecorderModeHintStopMotion), findsOneWidget);
-      expect(hintOpacity(tester), 1);
-
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pumpAndSettle();
-
-      expect(hintOpacity(tester), 0);
-    });
-
-    testWidgets('describes the 60s mode when switching to it', (tester) async {
-      await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
-      await tester.pump();
-
-      await tester.pumpWidget(
-        buildHint(mode: VideoRecorderMode.sixtySeconds, selectionRevision: 1),
-      );
-      await tester.pump(const Duration(milliseconds: 250));
-
-      expect(find.text(l10n.videoRecorderModeHintSixtySeconds), findsOneWidget);
-      expect(hintOpacity(tester), 1);
-    });
-
-    testWidgets('hides immediately when isHidden becomes true', (tester) async {
-      await tester.pumpWidget(buildHint(mode: VideoRecorderMode.capture));
-      await tester.pumpWidget(
-        buildHint(mode: VideoRecorderMode.classic, selectionRevision: 1),
-      );
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text(l10n.videoRecorderModeHintClassic), findsOneWidget);
-
-      await tester.pumpWidget(
-        buildHint(
-          mode: VideoRecorderMode.classic,
-          selectionRevision: 1,
-          isHidden: true,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(hintOpacity(tester), 0);
-    });
-  });
 
   group(VideoRecorderShutterHint, () {
     late _MockVideoRecorderBloc recorderBloc;

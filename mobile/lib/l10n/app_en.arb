@@ -19123,30 +19123,6 @@
   "@cameraTipsQuickTipEditorEffects": {
     "description": "Offline-ready quick tip shown when opening tips from effects, filters, or tune tools."
   },
-  "videoRecorderModeHintCapture": "Multi-clip filming with sounds & effects",
-  "@videoRecorderModeHintCapture": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Capture mode."
-  },
-  "videoRecorderModeHintStopMotion": "Snap frame-by-frame animation",
-  "@videoRecorderModeHintStopMotion": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Stop Motion mode."
-  },
-  "videoRecorderModeHintTogether": "Film a split-screen loop with friends",
-  "@videoRecorderModeHintTogether": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Together mode."
-  },
-  "videoRecorderModeHintClassic": "Hold anywhere to shoot square 6s loops",
-  "@videoRecorderModeHintClassic": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Classic mode."
-  },
-  "videoRecorderModeHintSixtySeconds": "Film up to a minute, posted as a series",
-  "@videoRecorderModeHintSixtySeconds": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to 60s Series mode, which records up to a minute and posts it as a series of parts."
-  },
-  "videoRecorderModeHintUpload": "Why Divine videos are filmed in-app",
-  "@videoRecorderModeHintUpload": {
-    "description": "Brief 1-line description shown above the camera mode wheel when switching to Upload mode."
-  },
   "videoRecorderShutterHintCapture": "Tap or hold to film",
   "@videoRecorderShutterHintCapture": {
     "description": "First-time non-blocking hint pill shown above the Capture record button."

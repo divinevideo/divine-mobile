@@ -19642,24 +19642,6 @@ class AppLocalizationsJa extends AppLocalizations {
       'エフェクト、フィルター、色調整を組み合わせてループに独自の雰囲気を出せます。';
 
   @override
-  String get videoRecorderModeHintCapture => 'サウンドやエフェクト付きのマルチクリップ撮影';
-
-  @override
-  String get videoRecorderModeHintStopMotion => '1コマずつ撮影してアニメを作成';
-
-  @override
-  String get videoRecorderModeHintTogether => '友だちと分割画面のループを撮影';
-
-  @override
-  String get videoRecorderModeHintClassic => '画面のどこでも長押しで正方形の6秒ループ';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds => '最大1分撮影してシリーズとして投稿';
-
-  @override
-  String get videoRecorderModeHintUpload => 'Divineの動画がアプリ内撮影のみの理由';
-
-  @override
   String get videoRecorderShutterHintCapture => 'タップまたは長押しで撮影';
 
   @override

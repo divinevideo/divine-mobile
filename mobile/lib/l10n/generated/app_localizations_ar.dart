@@ -20658,29 +20658,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'ادمج المؤثرات البصرية والفلاتر وتعديلات الألوان لمنح مقطعك طابعاً خاصاً.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'تصوير متعدد المقاطع مع أصوات ومؤثرات';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'التقط حركة إطاراً تلو الآخر';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'صوّر مقطعاً بشاشة مقسمة مع الأصدقاء';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'اضغط مطولاً في أي مكان لمقاطع مربعة 6ث';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'صوّر حتى دقيقة، تُنشر كسلسلة';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'لماذا تُصوَّر فيديوهات Divine داخل التطبيق';
-
-  @override
   String get videoRecorderShutterHintCapture => 'اضغط أو استمر بالضغط للتصوير';
 
   @override

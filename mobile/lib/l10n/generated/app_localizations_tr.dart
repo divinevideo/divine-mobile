@@ -20460,29 +20460,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Döngüne özgün bir görünüm kazandırmak için görsel efektleri, filtreleri veya renk ayarlarını birleştir.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Ses ve efektlerle çoklu klip çekimi';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'Kare kare animasyon yakala';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Arkadaşlarla bölünmüş ekran döngüsü çek';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Kare 6 sn döngüler için herhangi bir yere basılı tut';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Bir dakikaya kadar çek, seri olarak paylaşılır';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Divine videoları neden uygulama içinde çekilir';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'Çekmek için dokun veya basılı tut';
 

@@ -20937,30 +20937,6 @@ class AppLocalizationsRo extends AppLocalizations {
       'Combină efecte vizuale, filtre sau ajustări de culoare pentru un stil propriu.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Filmare multi-clip cu sunete și efecte';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Surprinde animație cadru cu cadru';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Filmează o buclă pe ecran împărțit cu prietenii';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Ține apăsat oriunde pentru bucle pătrate de 6s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Filmează până la un minut, publicat ca serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'De ce videoclipurile Divine sunt filmate în aplicație';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'Atinge sau ține apăsat ca să filmezi';
 

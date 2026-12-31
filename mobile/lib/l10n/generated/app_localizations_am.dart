@@ -20101,27 +20101,6 @@ class AppLocalizationsAm extends AppLocalizations {
       'ለሉፕዎ የራሱ የሆነ መልክ ለመስጠት የእይታ ተጽዕኖዎችን፣ ማጣሪያዎችን ወይም የቀለም ማስተካከያዎችን ያጣምሩ።';
 
   @override
-  String get videoRecorderModeHintCapture => 'ከድምጾች እና ተጽዕኖዎች ጋር ባለብዙ ክሊፕ ቀረጻ';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'ፍሬም በፍሬም አኒሜሽን ያንሱ';
-
-  @override
-  String get videoRecorderModeHintTogether => 'ከጓደኞች ጋር የተከፈለ ማያ ገጽ ሉፕ ይቅረጹ';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'ካሬ የ6 ሰከንድ ሉፖችን ለመቅረጽ የትኛውም ቦታ ይያዙ';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'እስከ አንድ ደቂቃ ይቅረጹ፣ እንደ ተከታታይ ይለጠፋል';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'ለምን የDivine ቪዲዮዎች በመተግበሪያው ውስጥ ይቀረጻሉ';
-
-  @override
   String get videoRecorderShutterHintCapture => 'ለመቅረጽ ይንኩ ወይም ይያዙ';
 
   @override

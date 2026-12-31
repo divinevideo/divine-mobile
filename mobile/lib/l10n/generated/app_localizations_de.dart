@@ -20781,30 +20781,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Kombiniere Effekte, Filter oder Farbanpassungen für deinen eigenen Look.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Mehrere Clips mit Sounds & Effekten';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Animation Bild für Bild aufnehmen';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Split-Screen-Loop mit Freunden filmen';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Irgendwo halten für quadratische 6s-Loops';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Bis zu einer Minute filmen, als Serie posten';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Warum Divine-Videos in der App gefilmt werden';
-
-  @override
   String get videoRecorderShutterHintCapture => 'Tippen oder halten zum Filmen';
 
   @override

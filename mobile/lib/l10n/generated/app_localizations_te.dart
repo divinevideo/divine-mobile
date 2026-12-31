@@ -20965,30 +20965,6 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ లూప్‌కు ప్రత్యేక రూపం ఇవ్వడానికి విజువల్ ఎఫెక్ట్స్, ఫిల్టర్లు లేదా రంగు మార్పులను జత చేయండి.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'శబ్దాలు & ఎఫెక్ట్‌లతో మల్టీ-క్లిప్ చిత్రీకరణ';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'ఫ్రేమ్-బై-ఫ్రేమ్ యానిమేషన్ తీయండి';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'స్నేహితులతో స్ప్లిట్-స్క్రీన్ లూప్ తీయండి';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'చతురస్ర 6సె లూప్‌ల కోసం ఎక్కడైనా పట్టుకోండి';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'ఒక నిమిషం వరకు చిత్రీకరించండి, సిరీస్‌గా పోస్ట్ అవుతుంది';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Divine వీడియోలు యాప్‌లోనే ఎందుకు తీస్తారు';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'చిత్రీకరించడానికి ట్యాప్ చేయండి లేదా పట్టుకోండి';
 

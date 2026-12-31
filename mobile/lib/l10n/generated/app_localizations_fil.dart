@@ -20728,30 +20728,6 @@ class AppLocalizationsFil extends AppLocalizations {
       'Pagsamahin ang mga visual effect, filter, o kulay para bigyan ng sariling istilo ang loop mo.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Multi-clip na pag-film na may tunog at effect';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Kumuha ng frame-by-frame na animation';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Mag-film ng split-screen loop kasama ang kaibigan';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Pindutin kahit saan para sa parisukat na 6s loop';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Mag-film nang hanggang isang minuto, ipo-post bilang series';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Bakit kinukunan sa app ang mga Divine video';
-
-  @override
   String get videoRecorderShutterHintCapture => 'I-tap o hawakan para mag-film';
 
   @override

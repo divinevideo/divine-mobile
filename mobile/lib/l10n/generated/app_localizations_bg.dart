@@ -20725,30 +20725,6 @@ class AppLocalizationsBg extends AppLocalizations {
       'Комбинирай визуални ефекти, филтри и цветови настройки за уникална визия.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Заснемане на клипове със звуци и ефекти';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Снимай анимация кадър по кадър';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Заснеми цикъл на разделен екран с приятели';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Задръж някъде за квадратни 6-сек. цикли';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Снимай до минута, публикува се като поредица';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Защо видеата в Divine се снимат в приложението';
-
-  @override
   String get videoRecorderShutterHintCapture => 'Докосни или задръж за запис';
 
   @override

@@ -20544,30 +20544,6 @@ class AppLocalizationsMs extends AppLocalizations {
       'Gabungkan kesan visual, penapis, atau pelarasan warna untuk gaya gelung tersendiri.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Rakaman berbilang klip dengan bunyi & kesan';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Rakam animasi bingkai demi bingkai';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Rakam gelung skrin belah bersama rakan';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Tahan di mana-mana untuk gelung segi empat 6s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Rakam sehingga satu minit, disiarkan sebagai siri';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Mengapa video Divine dirakam dalam aplikasi';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'Ketik atau tahan untuk merakam';
 
