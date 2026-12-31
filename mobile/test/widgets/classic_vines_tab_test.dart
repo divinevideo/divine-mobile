@@ -31,9 +31,11 @@ import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/analytics_providers.dart';
+import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/feed_repository_provider.dart';
+import 'package:openvine/providers/readiness_gate_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/state/video_feed_state.dart';
@@ -48,6 +50,7 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
 import '../helpers/scroll.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 // A funnelcake future the test controls, so it can dispose the widget while
@@ -89,6 +92,13 @@ class _FilteredClassicVinesFeed extends ClassicVinesFeed {
 }
 
 class _MockFeedRepository extends Mock implements FeedRepository {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _AvailableFunnelcake extends FunnelcakeAvailable {
+  @override
+  Future<bool> build() async => true;
+}
 
 class _RecordingCrashReporter implements CrashReporter {
   final recordedErrors = <Object>[];
@@ -501,7 +511,11 @@ void main() {
           await tester.pump();
 
           emptyCompleter.complete(
-            const VideoFeedState(videos: [], hasMoreContent: false),
+            VideoFeedState(
+              videos: const [],
+              hasMoreContent: false,
+              lastUpdated: DateTime(2026),
+            ),
           );
           await tester.pumpAndSettle();
 
@@ -681,7 +695,11 @@ void main() {
       testWidgets('reports an empty feed once per load', (tester) async {
         await pumpTab(tester);
         pages.first.complete(
-          const VideoFeedState(videos: [], hasMoreContent: false),
+          VideoFeedState(
+            videos: const [],
+            hasMoreContent: false,
+            lastUpdated: DateTime(2026),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -694,12 +712,91 @@ void main() {
         );
       });
     });
+
+    group('load telemetry with the real feed', () {
+      late List<(String, Map<String, Object>)> events;
+      late List<Completer<HomeFeedResult>> requests;
+
+      List<String> eventNames() => [for (final event in events) event.$1];
+
+      Future<ProviderContainer> pumpTab(WidgetTester tester) async {
+        events = [];
+        requests = [];
+        final repository = _MockVideosRepository();
+        stubVideoVisibility(repository);
+        when(
+          () => repository.getClassicVideos(
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+            archiveOnly: any(named: 'archiveOnly'),
+          ),
+        ).thenAnswer((_) {
+          final request = Completer<HomeFeedResult>();
+          requests.add(request);
+          return request.future;
+        });
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              feedPerformanceTrackerProvider.overrideWithValue(
+                FeedPerformanceTracker(sink: _RecordingFeedSink(events)),
+              ),
+              appReadyProvider.overrideWith((ref) => ref.watch(_appReady)),
+              adaptiveClassicsEnabledProvider.overrideWithValue(false),
+              classicVinesAvailableProvider.overrideWith((ref) async => true),
+              funnelcakeAvailableProvider.overrideWith(
+                _AvailableFunnelcake.new,
+              ),
+              videosRepositoryProvider.overrideWithValue(repository),
+              feedRepositoryProvider.overrideWithValue(_MockFeedRepository()),
+            ],
+            home: const Scaffold(body: ClassicVinesTab()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(requests, isNotEmpty);
+        expect(eventNames(), ['feed_load_started']);
+        return ProviderScope.containerOf(
+          tester.element(find.byType(ClassicVinesTab)),
+        );
+      }
+
+      testWidgets('drops a load that the app going inactive cuts short', (
+        tester,
+      ) async {
+        final container = await pumpTab(tester);
+
+        container.read(_appReady.notifier).state = false;
+        await tester.pump();
+        await tester.pump();
+
+        expect(eventNames(), ['feed_load_started']);
+      });
+
+      testWidgets('drops a load that a refresh replaces', (tester) async {
+        final container = await pumpTab(tester);
+        final replaced = requests.last;
+
+        unawaited(container.read(classicVinesFeedProvider.notifier).refresh());
+        await tester.pump();
+        expect(requests.last, isNot(same(replaced)));
+        replaced.complete(HomeFeedResult(videos: [_classic(_firstClassicId)]));
+        await tester.pump();
+        await tester.pump();
+
+        expect(eventNames(), ['feed_load_started']);
+      });
+    });
   });
 }
 
 /// Bumping this reloads [_PagedClassicVinesFeed] the way a changed dependency
 /// does.
 final _reloads = StateProvider<int>((ref) => 0);
+
+final _appReady = StateProvider<bool>((ref) => true);
 
 /// Answers each build with the next of the given pages.
 class _PagedClassicVinesFeed extends ClassicVinesFeed {

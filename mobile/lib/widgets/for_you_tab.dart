@@ -115,6 +115,10 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
       errorType: 'load_failed',
       errorMessage: 'First page failed to load',
     );
+    _abandonLoad();
+  }
+
+  void _abandonLoad() {
     final feedLoad = _feedLoad;
     if (feedLoad != null) _feedTracker.abandonFeedLoad(feedLoad);
     _feedLoad = null;
@@ -138,6 +142,10 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     if (loadEnded && videos.isEmpty && feedState.error != null) {
       // A failed first page arrives as data carrying the error.
       _trackLoadFailure(feedState.error);
+    } else if (loadEnded && videos.isEmpty && feedState.lastUpdated == null) {
+      // A finished load has a time. This one was cut short: the app went
+      // inactive, or a refresh replaced it.
+      _abandonLoad();
     } else if (loadEnded) {
       // Track feed loaded with videos
       final feedLoad = _feedLoad;

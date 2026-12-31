@@ -11,13 +11,15 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
-import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/readiness_gate_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/state/video_feed_state.dart';
@@ -26,6 +28,7 @@ import 'package:openvine/widgets/filtered_feed_notice.dart';
 import 'package:openvine/widgets/for_you_tab.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -33,6 +36,8 @@ class _AvailableFunnelcake extends FunnelcakeAvailable {
   @override
   Future<bool> build() async => true;
 }
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
 
 class _EmptyForYouFeed extends ForYouFeed {
   @override
@@ -468,7 +473,11 @@ void main() {
       testWidgets('reports an empty feed once per load', (tester) async {
         await pumpTab(tester);
         pages.first.complete(
-          const VideoFeedState(videos: [], hasMoreContent: false),
+          VideoFeedState(
+            videos: const [],
+            hasMoreContent: false,
+            lastUpdated: DateTime(2026),
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -480,12 +489,64 @@ void main() {
           hasLength(1),
         );
       });
+
+      testWidgets('drops a load that the app going inactive cuts short', (
+        tester,
+      ) async {
+        final repository = _MockVideosRepository();
+        stubVideoVisibility(repository);
+        when(
+          () => repository.getRecommendedVideos(
+            userPubkey: any(named: 'userPubkey'),
+            limit: any(named: 'limit'),
+            skipCache: any(named: 'skipCache'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+            readFirstPageRestInBackground: any(
+              named: 'readFirstPageRestInBackground',
+            ),
+          ),
+        ).thenAnswer((_) => Completer<HomeFeedResult>().future);
+        final auth = createMockAuthService();
+        when(() => auth.currentPublicKeyHex).thenReturn(syntheticTestPubkey);
+        await tester.pumpWidget(
+          testMaterialApp(
+            mockAuthService: auth,
+            additionalOverrides: [
+              feedPerformanceTrackerProvider.overrideWithValue(
+                FeedPerformanceTracker(sink: _RecordingForYouSink(events)),
+              ),
+              appReadyProvider.overrideWith((ref) => ref.watch(_appReady)),
+              forYouAvailableProvider.overrideWithValue(true),
+              funnelcakeAvailableProvider.overrideWith(
+                _AvailableFunnelcake.new,
+              ),
+              videosRepositoryProvider.overrideWithValue(repository),
+            ],
+            home: const Scaffold(body: ForYouTab()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(eventNames().last, 'feed_load_started');
+        events.clear();
+
+        ProviderScope.containerOf(
+          tester.element(find.byType(ForYouTab)),
+        ).read(_appReady.notifier).state = false;
+        await tester.pump();
+        await tester.pump();
+
+        expect(events, isEmpty);
+      });
     });
   });
 }
 
 /// Bumping this reloads [_PagedForYouFeed] the way a changed dependency does.
 final _reloads = StateProvider<int>((ref) => 0);
+
+final _appReady = StateProvider<bool>((ref) => true);
 
 /// Answers each build with the next of the given pages.
 class _PagedForYouFeed extends ForYouFeed {
