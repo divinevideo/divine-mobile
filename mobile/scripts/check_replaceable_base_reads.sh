@@ -9,7 +9,10 @@
 # A republish built from a relay read that did not finish deletes whatever
 # only the unanswered relay held. readCurrentVersion settles every relay and
 # reports found / absent / failed, so a publisher that reads its base through
-# it cannot build on a partial answer.
+# it knows when an answer is missing. The guard proves only that the read is
+# there: review that a failed one stops the publish. The one exception is an
+# RSVP sticker's calendar event, which carries nothing over from the version it
+# replaces (#12884).
 #
 # Video republishes (Kinds 34235, 34236 and the unresolved `?` they keep) read
 # their base through newestVideoRevision instead, by maintainer ruling: REST
