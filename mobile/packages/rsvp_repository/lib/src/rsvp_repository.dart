@@ -30,13 +30,17 @@ typedef RsvpRestriction = bool Function();
 /// A calendar event or an RSVP that could not be read, signed or sent.
 class RsvpException implements Exception {
   /// Creates the exception.
-  const RsvpException(this.message, {this.outcome});
+  const RsvpException(this.message, {this.outcome, this.gap});
 
   /// What went wrong.
   final String message;
 
   /// How the relays answered, when the event was signed and sent.
   final PublishOutcome? outcome;
+
+  /// Which relays left the version it replaces unknown, when that is why
+  /// nothing was sent.
+  final RelayGap? gap;
 
   @override
   String toString() => 'RsvpException: $message';
@@ -277,8 +281,8 @@ class RsvpRepository {
   ///
   /// When it cannot be read from every relay, a relay that did not answer may
   /// hold a newer version, which a replacement built without it would delete.
-  /// This then throws an [RsvpException] when [needsEveryRelay], and gives
-  /// `null` for now otherwise.
+  /// This then throws an [RsvpException] naming the gap when
+  /// [needsEveryRelay], and gives `null` for now otherwise.
   Future<int?> _stampAfterCurrent({
     required int kind,
     required String pubkey,
@@ -297,8 +301,12 @@ class RsvpRepository {
       ),
       CurrentVersionAbsent() => null,
       CurrentVersionFailed() when !needsEveryRelay => null,
-      CurrentVersionFailed() => throw const RsvpException(
+      CurrentVersionFailed() => throw RsvpException(
         'Could not read the version it replaces from every relay',
+        gap: RelayGap.of(
+          current,
+          defaultRelayUrl: _nostrClient.defaultRelayUrl,
+        ),
       ),
     };
   }

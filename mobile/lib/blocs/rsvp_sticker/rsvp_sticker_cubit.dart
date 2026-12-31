@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:clock/clock.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:nostr_client/nostr_client.dart' show RelayGap;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/notification_helpers.dart'
@@ -132,6 +133,7 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
         everyone: answered,
         attendance: _repository.visible(answered),
         response: RsvpResponseStatus.sending,
+        relayGap: () => null,
       ),
     );
     try {
@@ -145,7 +147,7 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
       return;
     } on RsvpException catch (error, stackTrace) {
       addError(error, stackTrace);
-      _takeBack(before, RsvpResponseStatus.failed);
+      _takeBack(before, RsvpResponseStatus.failed, relayGap: error.gap);
       return;
     } catch (error, stackTrace) {
       addError(Reportable(error, context: 'toggled'), stackTrace);
@@ -181,15 +183,20 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
   }
 
   /// Shows [everyone] again as it was before an answer that did not go out,
-  /// under the blocks in force now, with [response].
-  void _takeBack(RsvpAttendance everyone, RsvpResponseStatus response) =>
-      emitIfOpen(
-        state.copyWith(
-          everyone: everyone,
-          attendance: _repository.visible(everyone),
-          response: response,
-        ),
-      );
+  /// under the blocks in force now, with [response], and [relayGap] when
+  /// relays are why.
+  void _takeBack(
+    RsvpAttendance everyone,
+    RsvpResponseStatus response, {
+    RelayGap? relayGap,
+  }) => emitIfOpen(
+    state.copyWith(
+      everyone: everyone,
+      attendance: _repository.visible(everyone),
+      response: response,
+      relayGap: () => relayGap,
+    ),
+  );
 
   /// [attendance] with [viewer] coming, the newest, or no longer coming.
   static RsvpAttendance _withOwnAnswer(

@@ -15,6 +15,7 @@ import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -89,6 +90,10 @@ class RsvpStickerOverlay extends ConsumerWidget {
           listenWhen: (previous, current) =>
               previous.response != current.response,
           listener: (context, state) {
+            if (state.relayGap case final gap?) {
+              showRelayGapSnackBar(context, gap);
+              return;
+            }
             final l10n = context.l10n;
             final message = switch ((state.response, state.reminder)) {
               (RsvpResponseStatus.failed, _) => l10n.videoStickerRsvpFailed,

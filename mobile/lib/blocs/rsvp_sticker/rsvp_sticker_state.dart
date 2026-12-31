@@ -56,6 +56,7 @@ class RsvpStickerState extends Equatable {
     this.attendance = const RsvpAttendance(),
     this.response = RsvpResponseStatus.none,
     this.reminder,
+    this.relayGap,
   });
 
   final RsvpStickerStatus status;
@@ -75,18 +76,24 @@ class RsvpStickerState extends Equatable {
   /// when it touched none.
   final RsvpReminderStatus? reminder;
 
+  /// Which relays kept the last answer from being sent, when relays are why
+  /// it [RsvpResponseStatus.failed].
+  final RelayGap? relayGap;
+
   RsvpStickerState copyWith({
     RsvpStickerStatus? status,
     RsvpAttendance? everyone,
     RsvpAttendance? attendance,
     RsvpResponseStatus? response,
     RsvpReminderStatus? Function()? reminder,
+    RelayGap? Function()? relayGap,
   }) => RsvpStickerState(
     status: status ?? this.status,
     everyone: everyone ?? this.everyone,
     attendance: attendance ?? this.attendance,
     response: response ?? this.response,
     reminder: reminder == null ? this.reminder : reminder(),
+    relayGap: relayGap == null ? this.relayGap : relayGap(),
   );
 
   @override
@@ -96,5 +103,6 @@ class RsvpStickerState extends Equatable {
     attendance,
     response,
     reminder,
+    relayGap,
   ];
 }
