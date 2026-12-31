@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:infinite_video_feed/infinite_video_feed.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Waits until it is a good moment to display the OS push-notification
 /// permission prompt, aborting promptly when [cancel] completes.
@@ -203,8 +204,14 @@ final class _PushPromptWaiterEntry {
     _fallbackTimer = null;
     if (isInForeground) {
       complete();
-    } else {
+    } else if (!readyWhenForeground) {
       readyWhenForeground = true;
+      Log.info(
+        'Push permission prompt is due; waiting for the app to return to the '
+        'foreground',
+        name: 'PushPermissionPromptGate',
+        category: LogCategory.system,
+      );
     }
   }
 

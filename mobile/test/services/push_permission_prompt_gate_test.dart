@@ -7,6 +7,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:openvine/services/push_permission_prompt_gate.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 FeedFirstFrameMetric _firstFrame() => const FeedFirstFrameMetric(
   videoId: 'video-1',
@@ -468,6 +469,38 @@ void main() {
         unawaited(firstFrames.close());
         unawaited(sessions.close());
         unawaited(resumes.close());
+      });
+    });
+
+    test('logs once that a due prompt waits for the foreground', () async {
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
+
+      fakeAsync((async) {
+        final sessions = StreamController<FeedPlaybackSessionMetric>.broadcast(
+          sync: true,
+        );
+        final gate = FirstPlaybackPushPromptGate(
+          firstFrames: const Stream.empty(),
+          sessions: sessions.stream,
+          now: async.getClock(DateTime(2026, 12, 30)).now,
+          isInForeground: () => false,
+        );
+        unawaited(gate.waitForPrompt(cancel: Completer<void>().future));
+
+        sessions.add(_session(FeedPlaybackSessionOutcome.played));
+        sessions.add(_session(FeedPlaybackSessionOutcome.played));
+        async.flushMicrotasks();
+
+        expect(
+          LogCaptureService().getRecentLogs().where(
+            (entry) => entry.name == 'PushPermissionPromptGate',
+          ),
+          hasLength(1),
+        );
+
+        gate.dispose();
+        unawaited(sessions.close());
       });
     });
   });
