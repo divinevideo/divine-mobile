@@ -114,6 +114,7 @@ void main() {
       await pumpAndShow(tester, silent);
 
       await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
       expect(find.text(relayGapText(l10n, silent)), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel(l10n.commonClose));
