@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show StickerData, StickerPackData;
 import 'package:openvine/blocs/supporter/supporter_cubit.dart';
 import 'package:openvine/blocs/video_editor/sticker/video_editor_sticker_bloc.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
@@ -141,6 +142,13 @@ class _PackTab extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () {
+              Scrollable.ensureVisible(
+                context,
+                alignment: 0.5,
+                duration: const Duration(milliseconds: 200)
+                    .autoReduceMotion(context),
+                curve: Curves.easeOut,
+              );
               if (selected) return;
               FocusScope.of(context).unfocus();
               if (pack != StickerPackData.fallback) {

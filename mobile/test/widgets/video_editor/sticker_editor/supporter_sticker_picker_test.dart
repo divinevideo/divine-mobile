@@ -224,6 +224,22 @@ void main() {
       );
     }
 
+    testWidgets('tapping a clipped pack brings its lock into view', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(390, 780));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await open(tester);
+      final pack = find.bySemanticsLabel('Pixel').first;
+      await tester.drag(find.bySemanticsLabel('Miso'), const Offset(-228, 0));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(pack).right, greaterThan(390));
+      await tester.tap(pack);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(pack).right, lessThanOrEqualTo(390));
+      expect(pack.hitTestable(), findsOneWidget);
+    });
+
     testWidgets('a supporter can scroll to the last pack on a phone', (
       tester,
     ) async {
