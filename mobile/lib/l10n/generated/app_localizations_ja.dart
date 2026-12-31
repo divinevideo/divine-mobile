@@ -10026,9 +10026,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '動画の最初のフレームを表示します。そこで終えると、ループが途切れずにつながります。';
 
   @override
-  String get videoRecorderRailGridLabel => 'グリッド';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'デュアルカメラ';
 
   @override
@@ -10048,6 +10045,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'ファインダー';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'グリッド';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint => '画面を3分割する線を表示します';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => '水準器';
@@ -13579,7 +13582,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorLoopFailed => 'ループを確認できませんでした。もう一度お試しください。';
 
   @override
-  String get videoEditorLoopNoMatch => 'このループは改善できませんでした';
+  String get videoEditorLoopUnavailableTitle => 'このループは揃えられません';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      '「ループを揃える」は動画の終わりを始まりに合わせて、つなぎ目が目立たないように繰り返します。';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'この動画は最後の画と最初の画が違いすぎます。動画が始まりと同じような画で終わると、うまくいきやすくなります。';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'トランジション、速度カーブ、マスク、キーフレーム、写真、ストップモーションを使っていない、シンプルな動画クリップが必要です。';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return '$seconds秒までの動画でのみ使えます。';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      '直前の編集をまだ処理しています。少し待ってからもう一度お試しください。';
 
   @override
   String get videoEditorKeyframeEffect => 'エフェクト';
@@ -19644,24 +19668,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'エフェクト、フィルター、色調整を組み合わせてループに独自の雰囲気を出せます。';
-
-  @override
-  String get videoRecorderModeHintCapture => 'サウンドやエフェクト付きのマルチクリップ撮影';
-
-  @override
-  String get videoRecorderModeHintStopMotion => '1コマずつ撮影してアニメを作成';
-
-  @override
-  String get videoRecorderModeHintTogether => '友だちと分割画面のループを撮影';
-
-  @override
-  String get videoRecorderModeHintClassic => '画面のどこでも長押しで正方形の6秒ループ';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds => '最大1分撮影してシリーズとして投稿';
-
-  @override
-  String get videoRecorderModeHintUpload => 'Divineの動画がアプリ内撮影のみの理由';
 
   @override
   String get videoRecorderShutterHintCapture => 'タップまたは長押しで撮影';

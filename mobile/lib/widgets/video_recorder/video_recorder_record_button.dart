@@ -15,6 +15,9 @@ import 'package:openvine/widgets/video_recorder/shutter_gesture_detector.dart';
 class RecordButton extends ConsumerWidget {
   const RecordButton({super.key});
 
+  /// Width and height of the ring.
+  static const double size = 96;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = context.select(
@@ -123,8 +126,8 @@ class _RecordButtonVisual extends StatelessWidget {
       opacity: isEnabled ? 1.0 : 0.5,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 100),
-        width: 96,
-        height: 96,
+        width: RecordButton.size,
+        height: RecordButton.size,
         decoration: BoxDecoration(
           border: .all(
             color: isRecording ? VineTheme.error : VineTheme.whiteText,

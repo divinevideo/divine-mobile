@@ -74,14 +74,15 @@ kind; each signed token still binds one exact URL, method and body for its short
 validity window. Existing Amber connections keep their prior grants until the
 user explicitly reconnects.
 
-NIP-46 bunker and NIP-07 extension identities currently offer no explicit silent
-signing capability, so autonomous activity reports fail closed for those signers.
-Their foreground presence and visit resets cannot be reported until such a
-capability exists. If the proposed server allowance policy ships without its
-signer fallback, those accounts receive the initial absence allowance but cannot
-reset it by opening the app, and later eligible pushes can be suppressed.
-Deploy the compatible server fallback before activating that policy. This PR
-does not add silent signing support to those identities.
+NIP-46 bunkers and NIP-07 extensions have no request for "sign only if no approval
+is needed", so the provider never starts reporting for those accounts
+(`NostrIdentity.canSignWithoutUserInteraction`). Their pushes keep arriving, with
+two limits. The service cannot tell that the app is open, so a push can arrive
+while it is. And Summarized delivery and campaigns limit pushes between visits: an
+account that never reported gets a rolling daily allowance instead, but one that
+reported from another sign-in keeps the per-visit allowance, which only a new
+report resets, until the stored activity expires after 90 days. See
+`docs/notification-delivery.md` in divine-push-service.
 
 An `activityDigest` push displays the supplied aggregate title and body through
 the existing Android data-message and iOS alert paths. Its real triggering

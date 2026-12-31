@@ -17520,12 +17520,6 @@ abstract class AppLocalizations {
   /// **'See your video\'s first frame, and end on it for a seamless loop.'**
   String get videoRecorderGhostFrameLoopStartDescription;
 
-  /// Short visible name of the rule-of-thirds grid control, shown next to its icon while the recorder's control rail is unfolded.
-  ///
-  /// In en, this message translates to:
-  /// **'Grid'**
-  String get videoRecorderRailGridLabel;
-
   /// Short visible name of the control that records with the front and the back camera at once, shown next to its icon while the recorder's control rail is unfolded.
   ///
   /// In en, this message translates to:
@@ -17562,11 +17556,23 @@ abstract class AppLocalizations {
   /// **'Camera settings'**
   String get videoRecorderCameraSettingsTitle;
 
-  /// Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming.
+  /// Section header on the camera settings page above the grid and level switches: what the camera picture on the screen shows while filming.
   ///
   /// In en, this message translates to:
   /// **'Viewfinder'**
   String get videoRecorderCameraSettingsViewfinderSection;
+
+  /// Switch on the camera settings page that shows a rule-of-thirds grid over the camera picture. Use the word a camera app uses for its grid lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get videoRecorderCameraSettingsGridLabel;
+
+  /// Supporting line under the grid switch: two lines across and two down cut the camera picture into thirds.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows lines that split the picture into thirds'**
+  String get videoRecorderCameraSettingsGridHint;
 
   /// Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app.
   ///
@@ -24303,11 +24309,41 @@ abstract class AppLocalizations {
   /// **'Couldn\'t check the loop. Try again.'**
   String get videoEditorLoopFailed;
 
-  /// No reliable improvement or unsupported composition. Nothing changed.
+  /// Title of the sheet that opens from the dimmed Align loop tool when it cannot help with the video.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t improve this loop'**
-  String get videoEditorLoopNoMatch;
+  /// **'Can\'t align this loop'**
+  String get videoEditorLoopUnavailableTitle;
+
+  /// Says what Align loop normally does, in the sheet that explains why it cannot help with this video. Align loop is the tool's name, as in videoEditorLoopLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Align loop matches the end of your video to its start, so it repeats without a visible jump.'**
+  String get videoEditorLoopUnavailableBody;
+
+  /// Why Align loop cannot help: the end of the video looks too different from its start. 'It' is Align loop.
+  ///
+  /// In en, this message translates to:
+  /// **'Here, the last picture is too different from the first. It works best when the video ends the way it started.'**
+  String get videoEditorLoopUnavailableNoMatch;
+
+  /// Why Align loop cannot help: the video uses something it cannot work with. 'It' is Align loop.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs plain video clips, without transitions, speed curves, masks, keyframes, photos or stop motion.'**
+  String get videoEditorLoopUnavailableUnsupported;
+
+  /// Why Align loop cannot help: the video is longer than one post. seconds is locale-formatted, for example 6.3.
+  ///
+  /// In en, this message translates to:
+  /// **'It only works for videos of up to {seconds} seconds.'**
+  String videoEditorLoopUnavailableTooLong(String seconds);
+
+  /// Why Align loop cannot help right now: another change to a clip is still running.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last edit is still being processed. Try again in a moment.'**
+  String get videoEditorLoopUnavailableBusy;
 
   /// Label above the effects in the keyframe sheet of a layer in the video editor: none, wiggle, bounce or pulse, played while the layer moves from one keyframe to the next.
   ///
@@ -34519,42 +34555,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stack visual effects, filters, or color tweaks to give your loop its own look.'**
   String get cameraTipsQuickTipEditorEffects;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Capture mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Multi-clip filming with sounds & effects'**
-  String get videoRecorderModeHintCapture;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Stop Motion mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Snap frame-by-frame animation'**
-  String get videoRecorderModeHintStopMotion;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Together mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Film a split-screen loop with friends'**
-  String get videoRecorderModeHintTogether;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Classic mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Hold anywhere to shoot square 6s loops'**
-  String get videoRecorderModeHintClassic;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to 60s Series mode, which records up to a minute and posts it as a series of parts.
-  ///
-  /// In en, this message translates to:
-  /// **'Film up to a minute, posted as a series'**
-  String get videoRecorderModeHintSixtySeconds;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Upload mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Why Divine videos are filmed in-app'**
-  String get videoRecorderModeHintUpload;
 
   /// First-time non-blocking hint pill shown above the Capture record button.
   ///

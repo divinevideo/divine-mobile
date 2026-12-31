@@ -8,16 +8,17 @@ tags:
 # of them back on its default.
 #
 # Classic renders three controls: a lens switch, the grid toggle and the ghost
-# toggle. Stop-motion renders six. Capture renders six too, plus the color mask
-# and dual camera on a device that offers them; with the mask on it shows five,
+# toggle. Stop-motion renders six. Capture renders seven, plus the color mask
+# and dual camera on a device that offers them; with the mask on it shows six,
 # because stabilization, the ghost frame and dual camera hide. There is no
 # flash control (classic has no rail at all), no aspect ratio (classic is
 # square by definition — the only mode whose `defaultAspectRatio` returns
 # square), and neither of the declared-only pair.
 #
-# All three are shared per-control utils: the lens switch with every mode that
-# renders a rail, the ghost toggle with capture and stop-motion, and
-# the grid with stop-motion, the other mode that declares it. So what this file
+# All three are per-control utils: the lens switch is shared with every mode
+# that renders a rail and the ghost toggle with capture and stop-motion, while
+# the grid button is classic's alone, since the capture stack has the grid on
+# its camera settings page. So what this file
 # actually owns is the order — see step 3 — not the sequences themselves. Grid
 # and ghost carry a Semantics `toggled` flag rather than a `value`, which
 # Flutter maps to the accessibility node's checked state, so they are driven

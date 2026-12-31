@@ -10472,9 +10472,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Xem khung hình đầu tiên của video và kết thúc ở đó để loop liền mạch.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Lưới';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Camera kép';
 
   @override
@@ -10494,6 +10491,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Khung ngắm';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Lưới';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Hiện các đường kẻ chia khung hình thành ba phần';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Thước cân bằng';
@@ -14147,7 +14151,29 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorLoopFailed => 'Không kiểm tra được loop. Thử lại nhé.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Không thể cải thiện vòng lặp này';
+  String get videoEditorLoopUnavailableTitle =>
+      'Không thể căn chỉnh vòng lặp này';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Căn chỉnh vòng lặp khớp đoạn cuối video của bạn với đoạn đầu, để video lặp lại mà không bị giật thấy rõ.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Ở đây, hình cuối quá khác hình đầu. Tính năng này hoạt động tốt nhất khi video kết thúc giống như lúc bắt đầu.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Tính năng này cần các đoạn video đơn giản, không có chuyển cảnh, đường cong tốc độ, mặt nạ, khung hình chính, ảnh hay stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Tính năng này chỉ dùng được cho video dài tối đa $seconds giây.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Chỉnh sửa gần nhất của bạn vẫn đang được xử lý. Hãy thử lại sau giây lát.';
 
   @override
   String get videoEditorKeyframeEffect => 'Hiệu ứng';
@@ -20477,29 +20503,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Kết hợp hiệu ứng hình ảnh, bộ lọc hoặc chỉnh màu để tạo phong cách riêng cho vòng lặp.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Quay nhiều clip kèm âm thanh & hiệu ứng';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'Chụp hoạt ảnh từng khung hình';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Quay vòng lặp chia màn hình cùng bạn bè';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Giữ bất kỳ đâu để quay vòng lặp vuông 6 giây';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Quay tối đa một phút, đăng thành loạt';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Vì sao video Divine được quay trong ứng dụng';
 
   @override
   String get videoRecorderShutterHintCapture => 'Chạm hoặc giữ để quay';

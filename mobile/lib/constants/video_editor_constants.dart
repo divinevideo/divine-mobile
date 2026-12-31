@@ -230,6 +230,10 @@ class VideoEditorConstants {
   /// as a loop and starts reading as a stutter.
   static const Duration loopPointMinLoop = Duration(seconds: 1);
 
+  /// How long the quick look at the loop's first and last pictures may take.
+  /// Past that Align loop is offered, and its repair finds out.
+  static const Duration loopOutlookTimeout = Duration(seconds: 5);
+
   /// How much of the video the loop preview plays on each side of the seam.
   static const Duration loopSeamPreviewSide = Duration(milliseconds: 1200);
 

@@ -1,0 +1,46 @@
+appId: co.openvine.app.staging
+---
+#Utility: open the camera settings from the capture stack's rail, toggle the
+#grid overlay off and back on, and close the settings again, leaving the grid
+#on its default. The counterpart of driveGridControl.yaml, which drives
+#classic's own grid button.
+#
+# The switch carries a Semantics `toggled` flag rather than a `value`, so it is
+# driven with `checked:` rather than `text:`. **Maestro does not print the flag
+# in its run log** — see the note on that selector in e2e/maestro/README.md.
+#
+# Preconditions the caller owns:
+# - **An unfolded rail.** The settings button is only listed unfolded; closing
+#   the settings leaves the rail as it was.
+# - **A grid that starts on.** The preference persists
+#   (`camera_grid_lines_enabled`) and defaults to on for grid-supporting
+#   modes. Run from the top this is safe — loginFreshInstall's clearState
+#   wipes the key.
+
+- tapOn:
+    id: camera_settings_button
+- extendedWaitUntil:
+    visible:
+      id: camera_settings_grid_switch
+      checked: true
+    timeout: 10000
+- tapOn:
+    id: camera_settings_grid_switch
+- extendedWaitUntil:
+    visible:
+      id: camera_settings_grid_switch
+      checked: false
+    timeout: 10000
+- tapOn:
+    id: camera_settings_grid_switch
+- extendedWaitUntil:
+    visible:
+      id: camera_settings_grid_switch
+      checked: true
+    timeout: 10000
+- tapOn:
+    id: leading_action_button
+- extendedWaitUntil:
+    visible:
+      id: camera_settings_button
+    timeout: 10000

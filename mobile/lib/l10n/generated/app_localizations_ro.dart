@@ -10760,9 +10760,6 @@ class AppLocalizationsRo extends AppLocalizations {
       'Vezi primul cadru al videoclipului și termină pe el pentru o buclă fără cusur.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grilă';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Cameră dublă';
 
   @override
@@ -10783,6 +10780,13 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Vizor';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grilă';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Afișează linii care împart imaginea în treimi';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Nivelă';
@@ -14468,7 +14472,29 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut verifica bucla. Încearcă din nou.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Nu am putut îmbunătăți această buclă';
+  String get videoEditorLoopUnavailableTitle =>
+      'Bucla asta nu poate fi aliniată';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Aliniază bucla potrivește sfârșitul videoclipului tău cu începutul, ca să se repete fără un salt vizibil.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Aici, ultima imagine e prea diferită de prima. Merge cel mai bine când videoclipul se termină așa cum a început.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Are nevoie de clipuri video simple, fără tranziții, curbe de viteză, măști, cadre cheie, fotografii sau stop-motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Merge doar pentru videoclipuri de până la $seconds secunde.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Ultima ta modificare încă se procesează. Încearcă din nou imediat.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efect';
@@ -20939,30 +20965,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Combină efecte vizuale, filtre sau ajustări de culoare pentru un stil propriu.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Filmare multi-clip cu sunete și efecte';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Surprinde animație cadru cu cadru';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Filmează o buclă pe ecran împărțit cu prietenii';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Ține apăsat oriunde pentru bucle pătrate de 6s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Filmează până la un minut, publicat ca serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'De ce videoclipurile Divine sunt filmate în aplicație';
 
   @override
   String get videoRecorderShutterHintCapture =>

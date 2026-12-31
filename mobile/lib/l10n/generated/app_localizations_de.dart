@@ -10663,9 +10663,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zeigt das erste Bild deines Videos, damit du für einen nahtlosen Loop darauf endest.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Raster';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Beide Kameras';
 
   @override
@@ -10686,6 +10683,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Sucher';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Raster';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Zeigt Linien, die das Bild in Drittel teilen';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Wasserwaage';
@@ -14361,7 +14365,29 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Loop konnte nicht geprüft werden. Versuch es noch mal.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Dieser Loop ließ sich nicht verbessern';
+  String get videoEditorLoopUnavailableTitle =>
+      'Dieser Loop lässt sich nicht ausrichten';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      '„Loop ausrichten“ passt das Ende deines Videos an den Anfang an, damit es sich ohne sichtbaren Sprung wiederholt.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Hier unterscheidet sich das letzte Bild zu stark vom ersten. Am besten klappt es, wenn dein Video so endet, wie es angefangen hat.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Dafür braucht es einfache Videoclips, ohne Übergänge, Tempokurven, Masken, Keyframes, Fotos oder Stop-Motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Das geht nur bei Videos bis $seconds Sekunden.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Deine letzte Änderung wird noch verarbeitet. Versuch es gleich noch einmal.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effekt';
@@ -20783,30 +20809,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Kombiniere Effekte, Filter oder Farbanpassungen für deinen eigenen Look.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Mehrere Clips mit Sounds & Effekten';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Animation Bild für Bild aufnehmen';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Split-Screen-Loop mit Freunden filmen';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Irgendwo halten für quadratische 6s-Loops';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Bis zu einer Minute filmen, als Serie posten';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Warum Divine-Videos in der App gefilmt werden';
 
   @override
   String get videoRecorderShutterHintCapture => 'Tippen oder halten zum Filmen';

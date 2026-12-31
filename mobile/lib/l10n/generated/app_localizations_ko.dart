@@ -10039,9 +10039,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '영상의 첫 프레임을 보고 거기서 끝내면 루프가 자연스럽게 이어져요.';
 
   @override
-  String get videoRecorderRailGridLabel => '그리드';
-
-  @override
   String get videoRecorderRailDualCameraLabel => '듀얼 카메라';
 
   @override
@@ -10061,6 +10058,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => '뷰파인더';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => '그리드';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint => '화면을 3등분하는 선을 보여줘요';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => '수평계';
@@ -13594,7 +13597,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorLoopFailed => '루프를 확인하지 못했어요. 다시 시도해 보세요.';
 
   @override
-  String get videoEditorLoopNoMatch => '이 루프를 개선하지 못했어요';
+  String get videoEditorLoopUnavailableTitle => '이 루프는 정렬할 수 없어요';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      '루프 정렬은 동영상의 끝을 시작에 맞춰서 눈에 띄는 끊김 없이 반복되게 해요.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      '이 동영상은 마지막 장면이 첫 장면과 너무 달라요. 동영상이 시작할 때와 비슷한 모습으로 끝나면 가장 잘 돼요.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      '전환, 속도 곡선, 마스크, 키프레임, 사진, 스톱모션이 없는 일반 동영상 클립이 필요해요.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return '최대 $seconds초 길이의 동영상에서만 쓸 수 있어요.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      '마지막 편집을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.';
 
   @override
   String get videoEditorKeyframeEffect => '효과';
@@ -19657,24 +19681,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       '시각 효과, 필터, 색상 보정을 조합해 나만의 루프 스타일을 만들어 보세요.';
-
-  @override
-  String get videoRecorderModeHintCapture => '사운드와 효과를 더한 멀티 클립 촬영';
-
-  @override
-  String get videoRecorderModeHintStopMotion => '프레임별로 찍는 스톱모션 애니메이션';
-
-  @override
-  String get videoRecorderModeHintTogether => '친구와 분할 화면 루프 함께 촬영';
-
-  @override
-  String get videoRecorderModeHintClassic => '아무 곳이나 길게 눌러 정사각형 6초 루프';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds => '최대 1분 촬영, 시리즈로 게시';
-
-  @override
-  String get videoRecorderModeHintUpload => 'Divine 영상이 앱 내에서만 촬영되는 이유';
 
   @override
   String get videoRecorderShutterHintCapture => '탭하거나 길게 눌러 촬영';

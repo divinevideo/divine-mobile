@@ -107,7 +107,7 @@ A mix is an entry of the same list with its own `kind`:
 - **Looks in a mix:** The app loads the color tables of all mixes it offers when the effect styles open. From then on the look behaves like one that was picked on its own.
 - **More than a strength:** A mix that also sets a color or a direction needs a new kind, `mix2`. This app would ignore the setting and draw the mix wrong.
 
-`dart run tools/check_effect_catalog.dart <file>` (from `mobile/`) checks the catalog content before it is signed. It refuses entries the app cannot read, an id that is there twice, a name that is empty or in a language with a region such as `pt-BR`, a `state` or a platform in `shadersOffOn` the app does not know, and mixes with an unknown effect, a flashing one, one named twice, a `retired` look, or two effects that read earlier frames. A mix with a `blocked` look only gets a warning: the app hides it, and an urgent block must not wait for an edit of the mixes. It also warns about a block of an id that no look, mix or shader effect can have, and about an effect at strength 0.
+`dart run tools/check_effect_catalog.dart <file>` (from `mobile/`) checks the catalog content before it is signed, and the publish script makes the same checks. They refuse entries the app cannot read, an id that is there twice, a name that is empty or in a language with a region such as `pt-BR`, a `state` or a platform in `shadersOffOn` the app does not know, and mixes with an unknown effect, a flashing one, one named twice, a `retired` look, or two effects that read earlier frames. A mix with a `blocked` look only gets a warning: the app hides it, and an urgent block must not wait for an edit of the mixes. There is also a warning about a block of an id that no look, mix or shader effect can have, and about an effect at strength 0.
 
 ### Color tables
 
@@ -278,9 +278,9 @@ We need a folder, a key and a script. There is no new service, no database and n
 | --- | --- | --- |
 | Hosting | `static.divine.video`, used for the animated stickers today | Folders `effects/v1` and `effects/staging` |
 | Cache headers | Sticker files: one year, `immutable` | Same for color tables, only 5 minutes for `catalog.json` |
-| Write access | To be clarified | A token for the script, ideally for `effects/` only |
+| Write access | To be clarified | A token for the script, for this one bucket |
 | Signing | Keycast | An account for the effect catalog |
-| Script | `mobile/tools/generate_looks.dart` turns `.cube` into a PNG, `mobile/tools/check_shader_effect.dart` checks a shader effect, `mobile/tools/check_effect_catalog.dart` checks the catalog | Hash, sign, upload |
+| Script | `mobile/tools/publish_effect_catalog.dart` checks, builds, signs and uploads looks and mixes ([guide](../../mobile/docs/EFFECT_CATALOG.md)), `mobile/tools/check_shader_effect.dart` checks a shader effect | Sample images for the review |
 
 How a new look goes live:
 
@@ -298,7 +298,7 @@ Files are never deleted, because drafts refer to them. A new look costs each per
 1. Keep unknown effects in drafts and saved styles instead of dropping them. Done with #12580.
 2. Teach the app the prefix `divine.remoteLook.` and add one renderer per platform that draws any color table from a file.
 3. Add the catalog: download, checks, storage, and the tiles in the picker.
-4. Add the publish script, the staging folder and the staging key, and test one look end to end.
+4. Set up the staging folder and the staging key, and test one look end to end with the publish script.
 5. Set up the production key and publish the first look.
 
 ### Where to start in the code
@@ -334,7 +334,7 @@ Before stage 1:
 - Who approves new looks and mixes?
 - Who manages write access to the bucket?
 - Is an English name enough, or do we need every app language? Proposal: English is enough to start, the rest follows in the catalog.
-- Where do the `.cube` files and the script live? Proposal: in a small repo of their own, because a new look has nothing to do with an app release.
+- Who sets up the repo for the `.cube` files? The script lives in `mobile/tools`, because it shares the app's code for the catalog. The files get a small repo of their own, because a new look has nothing to do with an app release.
 
 Before the first shader effect:
 

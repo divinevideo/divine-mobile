@@ -12,6 +12,7 @@ import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
@@ -163,6 +164,9 @@ void main() {
           ).thenAnswer((_) => gate.future);
           when(() => repository.cancel(any())).thenAnswer((_) async {});
           when(() => repository.discard(any())).thenAnswer((_) async {});
+          when(
+            () => repository.outlook(any(), taskId: any(named: 'taskId')),
+          ).thenAnswer((_) async => LoopRepairOutlook.possible);
           final cubit = LoopSuggestionCubit(repository: repository);
           addTearDown(() async {
             await tester.pumpWidget(const SizedBox.shrink());
@@ -217,6 +221,10 @@ void main() {
                         value: overlays,
                       ),
                       BlocProvider.value(value: cubit),
+                      BlocProvider(
+                        create: (_) =>
+                            LoopAvailabilityCubit(repository: repository),
+                      ),
                       BlocProvider<VideoEditorDrawBloc>.value(value: draw),
                       BlocProvider<VideoEditorTuneBloc>.value(value: tune),
                       BlocProvider<LastEditorToolCubit>.value(value: lastTool),
@@ -322,7 +330,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(DivineSnackbarContainer), findsOneWidget);
           expect(find.text('Undo'), findsOneWidget);
-          // Align loop remains available while its own seam preview is playing.
+          // Align loop still answers while its own seam preview is playing.
           playerStates.add(
             VideoEditorMainState(
               isPlayerReady: true,
@@ -355,24 +363,23 @@ void main() {
             await tester.pumpAndSettle();
             return;
           }
-          when(
-            () => repository.repair(
-              any(),
-              taskId: any(named: 'taskId'),
-              onProgress: any(named: 'onProgress'),
-            ),
-          ).thenAnswer(
-            (_) async => const LoopRepairResult(status: .alreadySmooth),
-          );
           await tester.tap(find.text('Align loop'));
           await tester.pumpAndSettle();
-          verify(
+          expect(
+            find.text(
+              lookupAppLocalizations(
+                const Locale('en'),
+              ).videoEditorLoopAlreadySmooth,
+            ),
+            findsOneWidget,
+          );
+          verifyNever(
             () => repository.repair(
               any(),
               taskId: any(named: 'taskId'),
               onProgress: any(named: 'onProgress'),
             ),
-          ).called(1);
+          );
           expect(find.text('Loop smoothed'), findsNothing);
           await tester.pumpWidget(const SizedBox.shrink());
         },
@@ -388,6 +395,7 @@ void main() {
         StreamController<VideoEditorMainState> playerStates,
         ClipEditorBloc clipBloc,
         Completer<LoopRepairResult> gate,
+        MockLoopAlignmentRepository repository,
         DivineVideoClip clip,
         GlobalKey<ScaffoldMessengerState> messengerKey,
       })
@@ -395,6 +403,7 @@ void main() {
     pumpEditor(
       WidgetTester tester, {
       bool accessibleNavigation = false,
+      LoopRepairOutlook outlook = .possible,
       Widget Function(BuildContext context, Widget editorBody)? wrapHome,
     }) async {
       final clip = DivineVideoClip(
@@ -429,6 +438,8 @@ void main() {
         initialState: const VideoEditorMainState(isPlayerReady: true),
       );
       final overlays = TimelineOverlayBloc();
+      final lastTool = _LastTool();
+      when(() => lastTool.toolPicked(any())).thenAnswer((_) async {});
       final editor = _Editor();
       final stateManager = StateManager(
         onStateHistoryChange: () {},
@@ -464,6 +475,9 @@ void main() {
       ).thenAnswer((_) => gate.future);
       when(() => repository.cancel(any())).thenAnswer((_) async {});
       when(() => repository.discard(any())).thenAnswer((_) async {});
+      when(
+        () => repository.outlook(any(), taskId: any(named: 'taskId')),
+      ).thenAnswer((_) async => outlook);
       final cubit = LoopSuggestionCubit(repository: repository);
       final messengerKey = GlobalKey<ScaffoldMessengerState>();
       addTearDown(() async {
@@ -506,6 +520,10 @@ void main() {
             BlocProvider<VideoEditorMainBloc>.value(value: main),
             BlocProvider<TimelineOverlayBloc>.value(value: overlays),
             BlocProvider.value(value: cubit),
+            BlocProvider(
+              create: (_) => LoopAvailabilityCubit(repository: repository),
+            ),
+            BlocProvider<LastEditorToolCubit>.value(value: lastTool),
             BlocProvider<VideoEditorDrawBloc>.value(value: draw),
             BlocProvider<VideoEditorTuneBloc>.value(value: tune),
             // The actions sheet hands the filter bloc on to its route.
@@ -515,9 +533,17 @@ void main() {
           ],
           child: LoopRepairResultListener(
             child: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => alignEditorLoop(context),
-                child: const Text('Align loop'),
+              builder: (context) => Column(
+                children: [
+                  TextButton(
+                    onPressed: () => alignEditorLoop(context),
+                    child: const Text('Align loop'),
+                  ),
+                  TextButton(
+                    onPressed: () => VideoEditorMainActionsSheet.show(context),
+                    child: const Text('More edit'),
+                  ),
+                ],
               ),
             ),
           ),
@@ -548,6 +574,7 @@ void main() {
         playerStates: playerStates,
         clipBloc: clipBloc,
         gate: gate,
+        repository: repository,
         clip: clip,
         messengerKey: messengerKey,
       );
@@ -573,6 +600,7 @@ void main() {
           :playerStates,
           :clipBloc,
           :gate,
+          :repository,
           :clip,
           :messengerKey,
         ) = await pumpEditor(
@@ -601,6 +629,7 @@ void main() {
         :playerStates,
         :clipBloc,
         :gate,
+        :repository,
         :clip,
         :messengerKey,
       ) = await pumpEditor(
@@ -625,6 +654,7 @@ void main() {
         :playerStates,
         :clipBloc,
         :gate,
+        :repository,
         :clip,
         :messengerKey,
       ) = await pumpEditor(
@@ -652,6 +682,7 @@ void main() {
           :playerStates,
           :clipBloc,
           :gate,
+          :repository,
           :clip,
           :messengerKey,
         ) = await pumpEditor(
@@ -697,6 +728,7 @@ void main() {
           :playerStates,
           :clipBloc,
           :gate,
+          :repository,
           :clip,
           :messengerKey,
         ) = await pumpEditor(
@@ -730,6 +762,7 @@ void main() {
           :playerStates,
           :clipBloc,
           :gate,
+          :repository,
           :clip,
           :messengerKey,
         ) = await pumpEditor(
@@ -771,6 +804,7 @@ void main() {
         :playerStates,
         :clipBloc,
         :gate,
+        :repository,
         :clip,
         :messengerKey,
       ) = await pumpEditor(
@@ -802,6 +836,7 @@ void main() {
           :playerStates,
           :clipBloc,
           :gate,
+          :repository,
           :clip,
           :messengerKey,
         ) = await pumpEditor(
@@ -834,6 +869,7 @@ void main() {
           :playerStates,
           :clipBloc,
           :gate,
+          :repository,
           :clip,
           :messengerKey,
         ) = await pumpEditor(
@@ -873,5 +909,135 @@ void main() {
         expect(find.text('Loop smoothed'), findsNothing);
       },
     );
+
+    group('for a loop that cannot be aligned', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      void verifyRepairs(MockLoopAlignmentRepository repository, int count) =>
+          verify(
+            () => repository.repair(
+              any(),
+              taskId: any(named: 'taskId'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          ).called(count);
+
+      testWidgets('dims the tool and explains it over the open sheet', (
+        tester,
+      ) async {
+        final editor = await pumpEditor(tester, outlook: .noMatch);
+
+        await tester.tap(find.text('More edit'));
+        await tester.pumpAndSettle();
+
+        final tool = find.descendant(
+          of: find.byType(VideoEditorMainActionsSheet),
+          matching: find.bySemanticsLabel(l10n.videoEditorLoopSemanticLabel),
+        );
+        expect(
+          tester.getSemantics(tool),
+          isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+        );
+
+        await tester.tap(tool);
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoEditorLoopUnavailableTitle), findsOneWidget);
+        expect(find.text(l10n.videoEditorLoopUnavailableBody), findsOneWidget);
+        expect(
+          find.text(l10n.videoEditorLoopUnavailableNoMatch),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text(l10n.commonClose));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoEditorLoopUnavailableTitle), findsNothing);
+        expect(find.byType(VideoEditorMainActionsSheet), findsOneWidget);
+        verifyNever(
+          () => editor.repository.repair(
+            any(),
+            taskId: any(named: 'taskId'),
+            onProgress: any(named: 'onProgress'),
+          ),
+        );
+      });
+
+      testWidgets('remembers a repair that found nothing', (tester) async {
+        final editor = await pumpEditor(tester);
+
+        await tester.tap(find.text('Align loop'));
+        await tester.pump();
+        editor.gate.complete(const LoopRepairResult(status: .noMatch));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoEditorLoopUnavailableNoMatch),
+          findsOneWidget,
+        );
+        expect(find.byType(DivineSnackbarContainer), findsNothing);
+
+        await tester.tap(find.text(l10n.commonClose));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Align loop'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoEditorLoopUnavailableNoMatch),
+          findsOneWidget,
+        );
+        verifyRepairs(editor.repository, 1);
+      });
+
+      testWidgets('calls a repaired loop smooth until it is undone', (
+        tester,
+      ) async {
+        final editor = await pumpEditor(tester);
+        await tester.tap(find.text('Align loop'));
+        await tester.pump();
+        editor.gate.complete(repairedLoopResult([editor.clip]));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Align loop'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoEditorLoopAlreadySmooth), findsOneWidget);
+        expect(find.text(l10n.videoEditorLoopUnavailableTitle), findsNothing);
+        verifyRepairs(editor.repository, 1);
+
+        await tester.tap(find.text(l10n.commonClose));
+        await tester.pumpAndSettle();
+        editor.clipBloc.add(ClipEditorInitialized([editor.clip]));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Align loop'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoEditorLoopAlreadySmooth), findsNothing);
+      });
+
+      testWidgets('looks again once a clip changed', (tester) async {
+        final editor = await pumpEditor(tester, outlook: .noMatch);
+        await tester.tap(find.text('Align loop'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.commonClose));
+        await tester.pumpAndSettle();
+
+        when(
+          () => editor.repository.outlook(any(), taskId: any(named: 'taskId')),
+        ).thenAnswer((_) async => LoopRepairOutlook.possible);
+        editor.clipBloc.add(
+          ClipEditorInitialized([
+            editor.clip.copyWith(trimEnd: const Duration(milliseconds: 500)),
+          ]),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Align loop'));
+        await tester.pump();
+
+        verifyRepairs(editor.repository, 1);
+        editor.gate.complete(const LoopRepairResult(status: .noMatch));
+        await tester.pumpAndSettle();
+      });
+    });
   });
 }

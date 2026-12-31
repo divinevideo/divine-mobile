@@ -10295,9 +10295,6 @@ class AppLocalizationsAm extends AppLocalizations {
       'የቪዲዮውን የመጀመሪያ ፍሬም ያሳያል፤ እዚያ ላይ በመጨረስ ሉፑ ያለ ክፍተት ይቀጥላል።';
 
   @override
-  String get videoRecorderRailGridLabel => 'ፍርግርግ';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'ሁለት ካሜራ';
 
   @override
@@ -10317,6 +10314,13 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'መመልከቻ';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'ፍርግርግ';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'ምስሉን በሦስት እኩል ክፍሎች የሚከፍሉ መስመሮችን ያሳያል';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'ውሃ ልክ';
@@ -13904,7 +13908,28 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorLoopFailed => 'ዙሩን ማረጋገጥ አልተቻለም። እንደገና ይሞክሩ።';
 
   @override
-  String get videoEditorLoopNoMatch => 'ይህን ሉፕ ማሻሻል አልተቻለም';
+  String get videoEditorLoopUnavailableTitle => 'ይህን ዙር ማስተካከል አይቻልም';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'ዙሩን አስተካክል የቪዲዮዎን መጨረሻ ከመጀመሪያው ጋር ያዛምዳል፣ ስለዚህ ያለ የሚታይ መዝለል ይደጋገማል።';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'እዚህ የመጨረሻው ምስል ከመጀመሪያው በጣም ይለያል። ቪዲዮው እንደጀመረው ሲጨርስ በተሻለ ይሠራል።';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'ሽግግሮች፣ የፍጥነት ኩርባዎች፣ ጭንብሎች፣ ቁልፍ ፍሬሞች፣ ፎቶዎች ወይም ስቶፕ-ሞሽን የሌላቸው ቀላል የቪዲዮ ቅንጥቦች ያስፈልጉታል።';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'እስከ $seconds ሰከንድ ለሚደርሱ ቪዲዮዎች ብቻ ይሠራል።';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'የመጨረሻው አርትዖትዎ ገና በሂደት ላይ ነው። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።';
 
   @override
   String get videoEditorKeyframeEffect => 'ውጤት';
@@ -20103,27 +20128,6 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'ለሉፕዎ የራሱ የሆነ መልክ ለመስጠት የእይታ ተጽዕኖዎችን፣ ማጣሪያዎችን ወይም የቀለም ማስተካከያዎችን ያጣምሩ።';
-
-  @override
-  String get videoRecorderModeHintCapture => 'ከድምጾች እና ተጽዕኖዎች ጋር ባለብዙ ክሊፕ ቀረጻ';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'ፍሬም በፍሬም አኒሜሽን ያንሱ';
-
-  @override
-  String get videoRecorderModeHintTogether => 'ከጓደኞች ጋር የተከፈለ ማያ ገጽ ሉፕ ይቅረጹ';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'ካሬ የ6 ሰከንድ ሉፖችን ለመቅረጽ የትኛውም ቦታ ይያዙ';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'እስከ አንድ ደቂቃ ይቅረጹ፣ እንደ ተከታታይ ይለጠፋል';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'ለምን የDivine ቪዲዮዎች በመተግበሪያው ውስጥ ይቀረጻሉ';
 
   @override
   String get videoRecorderShutterHintCapture => 'ለመቅረጽ ይንኩ ወይም ይያዙ';

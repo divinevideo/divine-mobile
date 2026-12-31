@@ -14,6 +14,8 @@ class _MockSecureKeyContainer extends Mock implements SecureKeyContainer {}
 
 class _MockNostrSigner extends Mock implements NostrSigner {}
 
+class _MockAndroidNostrSigner extends Mock implements AndroidNostrSigner {}
+
 class _MockLocalKeySigner extends Mock implements LocalKeySigner {}
 
 class _MockKeycastRpc extends Mock implements KeycastRpc {}
@@ -978,6 +980,36 @@ void main() {
       );
 
       expect(identity.signsRemotelyNonInteractive, isFalse);
+    });
+  });
+
+  group('canSignWithoutUserInteraction', () {
+    test('is true only for signers that can answer without the user', () {
+      final signer = _MockNostrSigner();
+      final keyContainer = _MockSecureKeyContainer();
+      when(() => keyContainer.publicKeyHex).thenReturn(testPublicKey);
+      when(() => keyContainer.isDisposed).thenReturn(false);
+
+      final answers = <NostrIdentity, bool>{
+        LocalNostrIdentity(keyContainer: keyContainer): true,
+        KeycastNostrIdentity(pubkey: testPublicKey, rpcSigner: signer): true,
+        AmberNostrIdentity(
+          pubkey: testPublicKey,
+          amberSigner: _MockAndroidNostrSigner(),
+        ): true,
+        AmberNostrIdentity(pubkey: testPublicKey, amberSigner: signer): false,
+        BunkerNostrIdentity(pubkey: testPublicKey, remoteSigner: signer): false,
+        Nip07NostrIdentity(pubkey: testPublicKey, nip07Signer: signer): false,
+        PubkeyOnlyNostrIdentity(pubkey: testPublicKey): false,
+      };
+
+      for (final MapEntry(key: identity, value: expected) in answers.entries) {
+        expect(
+          identity.canSignWithoutUserInteraction,
+          expected,
+          reason: '${identity.runtimeType}',
+        );
+      }
     });
   });
 
