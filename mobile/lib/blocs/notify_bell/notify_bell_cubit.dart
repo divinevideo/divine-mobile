@@ -18,10 +18,9 @@ part 'notify_bell_state.dart';
 /// One cubit per (viewer, creator) pair. Reads the viewer's `d=notify`
 /// subscription list and toggles this creator in or out of it.
 ///
-/// The repository serializes concurrent publishes, so this cubit does not
-/// need its own guard against rapid taps — but it does flip state
-/// optimistically and revert on failure, so the bell tracks the finger
-/// rather than the relay round-trip.
+/// The bell flips with the tap instead of waiting for the relays, and goes
+/// back to what was last saved when a change is refused. Quick taps are
+/// therefore saved one after another.
 class NotifyBellCubit extends Cubit<NotifyBellState>
     with CloseGuardedEmit<NotifyBellState> {
   NotifyBellCubit({
@@ -93,8 +92,10 @@ class NotifyBellCubit extends Cubit<NotifyBellState>
   }
 
   void _onSubscriptionsChanged(Set<String> creators) {
-    if (isClosed) return;
-    emit(
+    // A save re-reads the list first, and that read still shows the bell as it
+    // was before the tap.
+    if (state.status == NotifyBellStatus.saving) return;
+    emitIfOpen(
       state.copyWith(
         status: NotifyBellStatus.ready,
         isSubscribed: creators.contains(_creatorPubkey),
@@ -105,8 +106,10 @@ class NotifyBellCubit extends Cubit<NotifyBellState>
   /// Flips the bell, publishing the updated list, or reads the list again
   /// when it could not be read.
   ///
-  /// Reverts and emits [NotifyBellStatus.failure] when the publish fails, so
-  /// the bell never claims a subscription the relays never received.
+  /// A tap while an earlier one is being saved is published after it, even when
+  /// the profile is left meanwhile. Reverts and emits
+  /// [NotifyBellStatus.failure] when the publish fails, so the bell never
+  /// claims a subscription the relays never received.
   Future<void> toggle() async {
     if (state.status == NotifyBellStatus.unavailable) {
       emit(state.copyWith(status: NotifyBellStatus.checking));
@@ -114,38 +117,29 @@ class NotifyBellCubit extends Cubit<NotifyBellState>
     }
     if (!state.isInteractive) return;
 
-    final wasSubscribed = state.isSubscribed;
-    emit(
-      state.copyWith(
-        status: NotifyBellStatus.ready,
-        isSubscribed: !wasSubscribed,
-      ),
-    );
+    final wasSaving = state.status == NotifyBellStatus.saving;
+    var saved = state.isSubscribed;
+    emit(state.copyWith(status: NotifyBellStatus.saving, isSubscribed: !saved));
+    if (wasSaving) return;
 
     try {
-      final result = wasSubscribed
-          ? await _repository.unsubscribe(
-              ownerPubkey: _viewerPubkey,
-              creatorPubkey: _creatorPubkey,
-            )
-          : await _repository.subscribe(
-              ownerPubkey: _viewerPubkey,
-              creatorPubkey: _creatorPubkey,
-            );
-      if (isClosed) return;
-
-      if (result.status == PeopleListPublishStatus.failed) {
-        emit(
-          state.copyWith(
-            status: NotifyBellStatus.failure,
-            isSubscribed: wasSubscribed,
-            relayGap: result.relayGap,
-          ),
-        );
+      while (state.isSubscribed != saved) {
+        final wanted = state.isSubscribed;
+        final result = await _publish(subscribe: wanted);
+        if (result.status == PeopleListPublishStatus.failed) {
+          emitIfOpen(
+            state.copyWith(
+              status: NotifyBellStatus.failure,
+              isSubscribed: saved,
+              relayGap: result.relayGap,
+            ),
+          );
+          return;
+        }
+        // submitted and noop both leave the list as the viewer wants it.
+        saved = wanted;
       }
-      // submitted and noop both leave the optimistic state standing: the
-      // stream emission from the repository confirms it, and a noop means
-      // the desired state already held.
+      emitIfOpen(state.copyWith(status: NotifyBellStatus.ready));
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
       addError(
@@ -153,13 +147,21 @@ class NotifyBellCubit extends Cubit<NotifyBellState>
         stackTrace,
       );
       emit(
-        state.copyWith(
-          status: NotifyBellStatus.failure,
-          isSubscribed: wasSubscribed,
-        ),
+        state.copyWith(status: NotifyBellStatus.failure, isSubscribed: saved),
       );
     }
   }
+
+  Future<PeopleListPublishResult> _publish({required bool subscribe}) =>
+      subscribe
+      ? _repository.subscribe(
+          ownerPubkey: _viewerPubkey,
+          creatorPubkey: _creatorPubkey,
+        )
+      : _repository.unsubscribe(
+          ownerPubkey: _viewerPubkey,
+          creatorPubkey: _creatorPubkey,
+        );
 
   @override
   Future<void> close() async {

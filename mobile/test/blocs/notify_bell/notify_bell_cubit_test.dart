@@ -219,6 +219,7 @@ void main() {
         },
         expect: () => const [
           NotifyBellState(status: NotifyBellStatus.ready),
+          NotifyBellState(status: NotifyBellStatus.saving, isSubscribed: true),
           NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
         ],
       );
@@ -242,7 +243,7 @@ void main() {
         },
         expect: () => const [
           NotifyBellState(status: NotifyBellStatus.ready),
-          NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
+          NotifyBellState(status: NotifyBellStatus.saving, isSubscribed: true),
           NotifyBellState(status: NotifyBellStatus.failure),
         ],
       );
@@ -273,10 +274,169 @@ void main() {
         },
         expect: () => const [
           NotifyBellState(status: NotifyBellStatus.ready),
-          NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
+          NotifyBellState(status: NotifyBellStatus.saving, isSubscribed: true),
           NotifyBellState(status: NotifyBellStatus.failure, relayGap: _gap),
         ],
       );
+
+      blocTest<NotifyBellCubit, NotifyBellState>(
+        'goes back to what the list holds when two quick taps are refused',
+        build: build,
+        setUp: () {
+          const refused = PeopleListPublishResult.failed(
+            error: NotifySubscriptionsUnavailableException(_viewer, gap: _gap),
+          );
+          when(
+            () => repository.subscribe(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              creatorPubkey: any(named: 'creatorPubkey'),
+            ),
+          ).thenAnswer((_) async => refused);
+          when(
+            () => repository.unsubscribe(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              creatorPubkey: any(named: 'creatorPubkey'),
+            ),
+          ).thenAnswer((_) async => refused);
+        },
+        act: (cubit) async {
+          await cubit.load();
+          subscriptions.add(const <String>{});
+          await pumpEventQueue();
+          await Future.wait([cubit.toggle(), cubit.toggle()]);
+        },
+        expect: () => const [
+          NotifyBellState(status: NotifyBellStatus.ready),
+          NotifyBellState(status: NotifyBellStatus.saving, isSubscribed: true),
+          NotifyBellState(status: NotifyBellStatus.saving),
+          NotifyBellState(status: NotifyBellStatus.failure, relayGap: _gap),
+        ],
+      );
+
+      blocTest<NotifyBellCubit, NotifyBellState>(
+        'stays on while a save reads the old list again',
+        build: build,
+        setUp: () {
+          when(
+            () => repository.subscribe(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              creatorPubkey: any(named: 'creatorPubkey'),
+            ),
+          ).thenAnswer((_) async {
+            subscriptions.add(const <String>{});
+            await pumpEventQueue();
+            return const PeopleListPublishResult.submitted(eventId: 'e1');
+          });
+        },
+        act: (cubit) async {
+          await cubit.load();
+          subscriptions.add(const <String>{});
+          await pumpEventQueue();
+          await cubit.toggle();
+        },
+        expect: () => const [
+          NotifyBellState(status: NotifyBellStatus.ready),
+          NotifyBellState(status: NotifyBellStatus.saving, isSubscribed: true),
+          NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
+        ],
+      );
+
+      group('a second tap before the first is saved', () {
+        late Completer<PeopleListPublishResult> firstPublish;
+        const saved = PeopleListPublishResult.submitted(eventId: 'e1');
+
+        setUp(() {
+          firstPublish = Completer<PeopleListPublishResult>();
+          when(
+            () => repository.subscribe(
+              ownerPubkey: _viewer,
+              creatorPubkey: _creator,
+            ),
+          ).thenAnswer((_) => firstPublish.future);
+          when(
+            () => repository.unsubscribe(
+              ownerPubkey: _viewer,
+              creatorPubkey: _creator,
+            ),
+          ).thenAnswer((_) async => saved);
+        });
+
+        void verifyTurnedOnThenOff() => verifyInOrder([
+          () => repository.subscribe(
+            ownerPubkey: _viewer,
+            creatorPubkey: _creator,
+          ),
+          () => repository.unsubscribe(
+            ownerPubkey: _viewer,
+            creatorPubkey: _creator,
+          ),
+        ]);
+
+        blocTest<NotifyBellCubit, NotifyBellState>(
+          'is saved after it',
+          build: build,
+          seed: () => const NotifyBellState(status: NotifyBellStatus.ready),
+          act: (cubit) async {
+            final first = cubit.toggle();
+            await cubit.toggle();
+            firstPublish.complete(saved);
+            await first;
+          },
+          expect: () => const [
+            NotifyBellState(
+              status: NotifyBellStatus.saving,
+              isSubscribed: true,
+            ),
+            NotifyBellState(status: NotifyBellStatus.saving),
+            NotifyBellState(status: NotifyBellStatus.ready),
+          ],
+          verify: (_) => verifyTurnedOnThenOff(),
+        );
+
+        blocTest<NotifyBellCubit, NotifyBellState>(
+          'goes back to what the first saved when it is refused',
+          build: build,
+          seed: () => const NotifyBellState(status: NotifyBellStatus.ready),
+          setUp: () => when(
+            () => repository.unsubscribe(
+              ownerPubkey: _viewer,
+              creatorPubkey: _creator,
+            ),
+          ).thenAnswer((_) async => const PeopleListPublishResult.failed()),
+          act: (cubit) async {
+            final first = cubit.toggle();
+            await cubit.toggle();
+            firstPublish.complete(saved);
+            await first;
+          },
+          expect: () => const [
+            NotifyBellState(
+              status: NotifyBellStatus.saving,
+              isSubscribed: true,
+            ),
+            NotifyBellState(status: NotifyBellStatus.saving),
+            NotifyBellState(
+              status: NotifyBellStatus.failure,
+              isSubscribed: true,
+            ),
+          ],
+        );
+
+        test('is saved even when the profile is left meanwhile', () async {
+          final cubit = build();
+          await cubit.load();
+          subscriptions.add(const <String>{});
+          await pumpEventQueue();
+
+          final first = cubit.toggle();
+          await cubit.toggle();
+          await cubit.close();
+          firstPublish.complete(saved);
+          await first;
+
+          verifyTurnedOnThenOff();
+        });
+      });
 
       blocTest<NotifyBellCubit, NotifyBellState>(
         'unsubscribes when already subscribed',
@@ -341,7 +501,7 @@ void main() {
         },
         expect: () => const [
           NotifyBellState(status: NotifyBellStatus.ready),
-          NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
+          NotifyBellState(status: NotifyBellStatus.saving, isSubscribed: true),
           NotifyBellState(status: NotifyBellStatus.failure),
         ],
         errors: () => [
