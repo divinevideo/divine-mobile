@@ -377,6 +377,13 @@ void main() {
         await tester.pump();
       }
 
+      Future<void> reload(WidgetTester tester) async {
+        ProviderScope.containerOf(
+          tester.element(find.byType(ForYouTab)),
+        ).read(_reloads.notifier).state++;
+        await tester.pump();
+      }
+
       testWidgets('reports a failed first page as an error', (tester) async {
         await pumpTab(tester);
 
@@ -396,6 +403,66 @@ void main() {
 
         final error = events.singleWhere((event) => event.$1 == 'feed_error');
         expect(error.$2['error_message'], isNot(contains('https://')));
+      });
+
+      testWidgets('finishes a retry after a failure when its videos arrive', (
+        tester,
+      ) async {
+        await pumpTab(tester);
+        pages.first.complete(failedPage);
+        await tester.pumpAndSettle();
+        events.clear();
+
+        await reload(tester);
+        expect(eventNames(), ['feed_load_started']);
+
+        pages.last.complete(
+          VideoFeedState(videos: [_video('retried')], hasMoreContent: false),
+        );
+        await tester.pumpAndSettle();
+        expect(eventNames(), [
+          'feed_load_started',
+          'feed_first_batch_received',
+          'feed_first_content_visible',
+          'feed_load_complete',
+        ]);
+      });
+
+      testWidgets('does not count a reload behind videos already shown', (
+        tester,
+      ) async {
+        await pumpTab(tester);
+        pages.first.complete(
+          VideoFeedState(videos: [_video('shown')], hasMoreContent: false),
+        );
+        await tester.pumpAndSettle();
+        expect(eventNames(), contains('feed_first_content_visible'));
+        events.clear();
+
+        await reload(tester);
+        pages.last.complete(
+          VideoFeedState(videos: [_video('reloaded')], hasMoreContent: false),
+        );
+        await tester.pumpAndSettle();
+
+        expect(events, isEmpty);
+      });
+
+      testWidgets('reports a failed reload that takes the videos away', (
+        tester,
+      ) async {
+        await pumpTab(tester);
+        pages.first.complete(
+          VideoFeedState(videos: [_video('shown')], hasMoreContent: false),
+        );
+        await tester.pumpAndSettle();
+        events.clear();
+
+        await reload(tester);
+        pages.last.complete(failedPage);
+        await tester.pumpAndSettle();
+
+        expect(eventNames(), ['feed_error']);
       });
 
       testWidgets('reports an empty feed once per load', (tester) async {

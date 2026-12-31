@@ -92,7 +92,9 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
     if ((classicVinesAsync.isLoading || isReplacingWindow) &&
         _feedLoadStartTime == null) {
       _feedLoadStartTime = DateTime.now();
-      _feedLoad = _feedTracker.startFeedLoad('classics');
+      // A reload behind videos already on screen keeps nobody waiting.
+      final showsVideos = classicVinesAsync.value?.videos.isNotEmpty ?? false;
+      if (!showsVideos) _feedLoad = _feedTracker.startFeedLoad('classics');
     }
 
     // Start the independent ranking request while the first video page loads.
@@ -105,7 +107,10 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
 
     // Check hasValue FIRST before isLoading
     if (classicVinesAsync.hasValue && classicVinesAsync.value != null) {
-      return _buildDataState(classicVinesAsync.value!);
+      return _buildDataState(
+        classicVinesAsync.value!,
+        isLoading: classicVinesAsync.isLoading,
+      );
     }
 
     if (classicVinesAsync.hasError) {
@@ -140,7 +145,10 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
     _feedLoadStartTime = null;
   }
 
-  Widget _buildDataState(VideoFeedState feedState) {
+  Widget _buildDataState(
+    VideoFeedState feedState, {
+    required bool isLoading,
+  }) {
     final videos = feedState.videos;
 
     Log.info(
@@ -149,12 +157,12 @@ class _ClassicVinesTabState extends ConsumerState<ClassicVinesTab> {
       category: LogCategory.video,
     );
 
-    if (_feedLoadStartTime != null &&
-        videos.isEmpty &&
-        feedState.error != null) {
+    // While loading, this is still the page from before.
+    final loadEnded = _feedLoadStartTime != null && !isLoading;
+    if (loadEnded && videos.isEmpty && feedState.error != null) {
       // A failed first page arrives as data carrying the error.
       _trackLoadFailure(feedState.error);
-    } else if (_feedLoadStartTime != null) {
+    } else if (loadEnded) {
       // Track feed loaded with videos
       final feedLoad = _feedLoad;
       if (feedLoad != null) {

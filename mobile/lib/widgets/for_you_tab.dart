@@ -77,12 +77,17 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     // Track feed loading start
     if (forYouAsync.isLoading && _feedLoadStartTime == null) {
       _feedLoadStartTime = DateTime.now();
-      _feedLoad = _feedTracker.startFeedLoad('for_you');
+      // A reload behind videos already on screen keeps nobody waiting.
+      final showsVideos = forYouAsync.value?.videos.isNotEmpty ?? false;
+      if (!showsVideos) _feedLoad = _feedTracker.startFeedLoad('for_you');
     }
 
     // Check hasValue FIRST before isLoading
     if (forYouAsync.hasValue && forYouAsync.value != null) {
-      return _buildDataState(forYouAsync.value!);
+      return _buildDataState(
+        forYouAsync.value!,
+        isLoading: forYouAsync.isLoading,
+      );
     }
 
     if (forYouAsync.hasError) {
@@ -116,7 +121,10 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
     _feedLoadStartTime = null;
   }
 
-  Widget _buildDataState(VideoFeedState feedState) {
+  Widget _buildDataState(
+    VideoFeedState feedState, {
+    required bool isLoading,
+  }) {
     final videos = feedState.videos;
 
     Log.info(
@@ -125,12 +133,12 @@ class _ForYouTabState extends ConsumerState<ForYouTab> {
       category: LogCategory.video,
     );
 
-    if (_feedLoadStartTime != null &&
-        videos.isEmpty &&
-        feedState.error != null) {
+    // While loading, this is still the page from before.
+    final loadEnded = _feedLoadStartTime != null && !isLoading;
+    if (loadEnded && videos.isEmpty && feedState.error != null) {
       // A failed first page arrives as data carrying the error.
       _trackLoadFailure(feedState.error);
-    } else if (_feedLoadStartTime != null) {
+    } else if (loadEnded) {
       // Track feed loaded with videos
       final feedLoad = _feedLoad;
       if (feedLoad != null) {
