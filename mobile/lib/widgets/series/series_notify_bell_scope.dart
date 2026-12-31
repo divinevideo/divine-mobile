@@ -15,7 +15,10 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/relay_gap_message.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Builds [builder] with the bell that asks for [series]' next episode.
 ///
@@ -63,11 +66,20 @@ class SeriesNotifyBellScope extends ConsumerWidget {
     final seriesCoordinate = '30005:$author:${series.id}';
     return BlocProvider(
       key: ValueKey((repository, viewerPubkey, seriesCoordinate)),
-      create: (_) => SeriesNotifyBellCubit(
-        repository: repository,
-        viewerPubkey: viewerPubkey,
-        seriesCoordinate: seriesCoordinate,
-      )..load(),
+      create: (_) {
+        final cubit = SeriesNotifyBellCubit(
+          repository: repository,
+          viewerPubkey: viewerPubkey,
+          seriesCoordinate: seriesCoordinate,
+        );
+        runDetached(
+          cubit.load(),
+          'load series notifications',
+          logName: 'SeriesNotifyBellScope',
+          category: LogCategory.ui,
+        );
+        return cubit;
+      },
       child: _SeriesNotifyBellControl(builder: builder),
     );
   }
@@ -83,8 +95,8 @@ class _SeriesNotifyBellControl extends StatelessWidget {
     return BlocConsumer<SeriesNotifyBellCubit, NotifyBellState>(
       listenWhen: (previous, current) =>
           (previous.status != current.status &&
-              (current.status == NotifyBellStatus.subscribed ||
-                  current.status == NotifyBellStatus.failure)) ||
+              current.status == NotifyBellStatus.subscribed) ||
+          current.isRefusalAfter(previous) ||
           (previous.isSubscribed && !current.isSubscribed),
       listener: (context, state) {
         final l10n = context.l10n;
@@ -99,6 +111,15 @@ class _SeriesNotifyBellControl extends StatelessWidget {
               ),
             );
           case NotifyBellStatus.failure:
+          case NotifyBellStatus.unavailable:
+            if (state.relayGap case final gap?) {
+              showRelayGapSnackBar(
+                context,
+                gap,
+                margin: SeriesEpisodeStrip.snackBarMarginOf(context),
+              );
+              return;
+            }
             messenger.showSnackBar(
               DivineSnackbarContainer.snackBar(
                 l10n.profileNotifyUpdateFailed,
@@ -106,6 +127,7 @@ class _SeriesNotifyBellControl extends StatelessWidget {
               ),
             );
           case NotifyBellStatus.initial:
+          case NotifyBellStatus.checking:
           case NotifyBellStatus.ready:
           case NotifyBellStatus.saving:
             break;
@@ -113,11 +135,13 @@ class _SeriesNotifyBellControl extends StatelessWidget {
       },
       buildWhen: (previous, current) =>
           previous.isSubscribed != current.isSubscribed ||
-          previous.isInteractive != current.isInteractive,
+          previous.isInteractive != current.isInteractive ||
+          previous.isChecking != current.isChecking,
       builder: (context, state) {
         final cubit = context.read<SeriesNotifyBellCubit>();
         return builder((
           isFollowing: state.isSubscribed,
+          isChecking: state.isChecking,
           onToggle: state.isInteractive
               ? () => unawaited(cubit.toggle())
               : null,

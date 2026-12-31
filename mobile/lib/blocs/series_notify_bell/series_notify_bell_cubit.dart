@@ -16,8 +16,8 @@ import 'package:people_lists_repository/people_lists_repository.dart';
 /// viewer's `d=notify` list as an `a` tag with its coordinate,
 /// `30005:<creator>:<d>`, beside the creators they get new-post
 /// notifications for. Like the profile bell it flips optimistically and
-/// reverts when the publish fails, and it is not tappable until the list
-/// has been read.
+/// reverts when the publish fails, and it cannot be tapped while the list is
+/// being read. When that read fails, a tap reads the list again.
 class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
     with CloseGuardedEmit<NotifyBellState> {
   /// Creates a [SeriesNotifyBellCubit].
@@ -37,10 +37,28 @@ class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
   StreamSubscription<Set<String>>? _subscription;
 
   /// Tracks whether the viewer is subscribed, from the first read on.
-  void load() {
+  Future<void> load() async {
     _subscription ??= _repository
         .watchSeriesSubscriptions(ownerPubkey: _viewerPubkey)
         .listen(_onSubscriptionsChanged);
+    await _readList();
+  }
+
+  /// Waits for the list to be read. The stream delivers it; a failed read has
+  /// to be learned here.
+  Future<void> _readList() async {
+    try {
+      await _repository.readSubscriptions(ownerPubkey: _viewerPubkey);
+    } on NotifySubscriptionsUnavailableException catch (error) {
+      // Another change may have loaded the list in the meantime.
+      if (state.isInteractive) return;
+      emitIfOpen(
+        state.copyWith(
+          status: NotifyBellStatus.unavailable,
+          relayGap: error.gap,
+        ),
+      );
+    }
   }
 
   void _onSubscriptionsChanged(Set<String> series) {
@@ -55,13 +73,18 @@ class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
     );
   }
 
-  /// Flips the bell, publishing the updated list.
+  /// Flips the bell, publishing the updated list, or reads the list again
+  /// when it could not be read.
   ///
   /// A tap while an earlier one is being saved is published after it. Emits
   /// [NotifyBellStatus.subscribed] once the bell is on and its list published.
   /// Reverts and emits [NotifyBellStatus.failure] when the publish fails, so
   /// the bell never claims a subscription the relays never received.
   Future<void> toggle() async {
+    if (state.status == NotifyBellStatus.unavailable) {
+      emit(state.copyWith(status: NotifyBellStatus.checking));
+      return _readList();
+    }
     if (!state.isInteractive) return;
 
     final wasSaving = state.status == NotifyBellStatus.saving;
@@ -79,6 +102,7 @@ class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
             state.copyWith(
               status: NotifyBellStatus.failure,
               isSubscribed: saved,
+              relayGap: result.relayGap,
             ),
           );
           return;

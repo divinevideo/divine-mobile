@@ -1,6 +1,7 @@
 // ABOUTME: Abstract interface for the app-managed d=notify subscription list.
 // ABOUTME: Owns which creators the user gets new-post notifications about.
 
+import 'package:nostr_client/nostr_client.dart';
 import 'package:people_lists_repository/src/people_list_publish_result.dart';
 
 /// Thrown when the subscription list could not be read from relays.
@@ -8,18 +9,32 @@ import 'package:people_lists_repository/src/people_list_publish_result.dart';
 /// Distinct from "the user has no subscriptions": the list is a single
 /// replaceable event, so treating an unreadable list as empty and then
 /// publishing a replacement would delete every subscription that failed to
-/// load. Callers must keep their control disabled rather than assume empty.
+/// load. Callers may offer to read the list again, but must never assume it is
+/// empty.
 class NotifySubscriptionsUnavailableException implements Exception {
   /// Creates an exception for an unreadable list belonging to [ownerPubkey].
-  const NotifySubscriptionsUnavailableException(this.ownerPubkey);
+  const NotifySubscriptionsUnavailableException(this.ownerPubkey, {this.gap});
 
   /// Owner whose list could not be read.
   final String ownerPubkey;
+
+  /// Which relays did not answer, or null when that is not why.
+  final RelayGap? gap;
 
   @override
   String toString() =>
       'NotifySubscriptionsUnavailableException: could not read the notify '
       'list for owner $ownerPubkey';
+}
+
+/// Why a change to the notify list was not published.
+extension NotifySubscriptionsPublishFailure on PeopleListPublishResult {
+  /// Which relays kept the current list from being read, or null when that is
+  /// not why.
+  RelayGap? get relayGap => switch (error) {
+    NotifySubscriptionsUnavailableException(:final gap) => gap,
+    _ => null,
+  };
 }
 
 /// Repository owning the reserved kind `30000` `d=notify` people list — the
@@ -46,7 +61,8 @@ abstract interface class NotifySubscriptionsRepository {
   ///
   /// Returns an empty set when the user has no notify list yet, or once the
   /// list's NIP-40 expiration has passed. Reads are served from an in-memory
-  /// snapshot once loaded; call [refresh] to re-read from relays.
+  /// snapshot once loaded; call [refresh] to re-read from relays. Joins a read
+  /// that is already running, and asks the relays again after a failed one.
   ///
   /// Throws [NotifySubscriptionsUnavailableException] when the list could
   /// not be read — an unreachable relay pool is not an empty list.
@@ -59,9 +75,8 @@ abstract interface class NotifySubscriptionsRepository {
   /// whose NIP-40 expiration has passed by then is emitted as empty.
   ///
   /// Emits **only** sets that were actually read or published. A failed read
-  /// emits nothing, so a listener can keep its control disabled instead of
-  /// rendering an unverified "off" that a tap would turn into a destructive
-  /// replacement.
+  /// emits nothing, so a listener never takes an unverified "off" for the
+  /// truth; [readSubscriptions] tells it that the read failed, and why.
   Stream<Set<String>> watchSubscriptions({required String ownerPubkey});
 
   /// Re-reads the notify list from relays, replacing the in-memory snapshot.

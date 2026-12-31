@@ -639,7 +639,7 @@ void main() {
             videos: videos,
             currentIndex: 2,
             startNudges: nudgesOf(store),
-            follow: (isFollowing: false, onToggle: () {}),
+            follow: (isFollowing: false, isChecking: false, onToggle: () {}),
           ),
         );
         await tester.pump();
@@ -707,7 +707,7 @@ void main() {
           buildSubject(
             series: _series(2),
             videos: [_episode(1), _episode(2)],
-            follow: (isFollowing: false, onToggle: () {}),
+            follow: (isFollowing: false, isChecking: false, onToggle: () {}),
           ),
         );
 
@@ -732,7 +732,7 @@ void main() {
           buildSubject(
             series: _series(2),
             videos: [_episode(1), _episode(2)],
-            follow: (isFollowing: true, onToggle: () {}),
+            follow: (isFollowing: true, isChecking: false, onToggle: () {}),
           ),
         );
 
@@ -746,13 +746,32 @@ void main() {
         );
       });
 
+      testWidgets('shows that the bell is asking the relays again', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(2),
+            videos: [_episode(1), _episode(2)],
+            follow: (isFollowing: false, isChecking: true, onToggle: null),
+          ),
+        );
+
+        expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.commonLoading), findsOneWidget);
+      });
+
       testWidgets('follows the series when tapped', (tester) async {
         var toggles = 0;
         await tester.pumpWidget(
           buildSubject(
             series: _series(2),
             videos: [_episode(1), _episode(2)],
-            follow: (isFollowing: false, onToggle: () => toggles++),
+            follow: (
+              isFollowing: false,
+              isChecking: false,
+              onToggle: () => toggles++,
+            ),
           ),
         );
 

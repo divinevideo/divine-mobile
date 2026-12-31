@@ -60,7 +60,13 @@ class _MockBrokenVideoTracker extends Mock implements BrokenVideoTracker {}
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockNotifySubscriptionsRepository extends Mock
-    implements NotifySubscriptionsRepository {}
+    implements NotifySubscriptionsRepository {
+  _MockNotifySubscriptionsRepository() {
+    when(
+      () => readSubscriptions(ownerPubkey: any(named: 'ownerPubkey')),
+    ).thenAnswer((_) async => const {});
+  }
+}
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}

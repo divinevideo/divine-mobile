@@ -7,6 +7,13 @@ enum NotifyBellStatus {
   /// Not loaded yet; the bell renders in its off state but is not tappable.
   initial,
 
+  /// The list could not be read, so it is unknown whether the viewer is
+  /// subscribed. A tap reads it again.
+  unavailable,
+
+  /// A tap is reading the list again after it was [unavailable].
+  checking,
+
   /// Subscription state is known and the bell is interactive.
   ready,
 
@@ -28,6 +35,7 @@ class NotifyBellState extends Equatable {
   const NotifyBellState({
     this.status = NotifyBellStatus.initial,
     this.isSubscribed = false,
+    this.relayGap,
   });
 
   final NotifyBellStatus status;
@@ -35,16 +43,37 @@ class NotifyBellState extends Equatable {
   /// Whether the viewer receives new-post notifications for this creator.
   final bool isSubscribed;
 
-  /// Whether the bell may be tapped.
-  bool get isInteractive => status != NotifyBellStatus.initial;
+  /// Which relays did not answer, when they are why [status] is
+  /// [NotifyBellStatus.unavailable] or [NotifyBellStatus.failure].
+  final RelayGap? relayGap;
 
-  NotifyBellState copyWith({NotifyBellStatus? status, bool? isSubscribed}) {
+  /// Whether the bell may be tapped.
+  bool get isInteractive => status != NotifyBellStatus.initial && !isChecking;
+
+  /// Whether a tap is reading the list again.
+  bool get isChecking => status == NotifyBellStatus.checking;
+
+  /// Whether this state turns down the tap that [previous] was working on: the
+  /// change was not saved, or the list could still not be read.
+  bool isRefusalAfter(NotifyBellState previous) => switch (status) {
+    NotifyBellStatus.failure => previous.status != NotifyBellStatus.failure,
+    NotifyBellStatus.unavailable => previous.isChecking,
+    _ => false,
+  };
+
+  /// Copy of this state at [status], with [relayGap] only when it is given.
+  NotifyBellState copyWith({
+    required NotifyBellStatus status,
+    bool? isSubscribed,
+    RelayGap? relayGap,
+  }) {
     return NotifyBellState(
-      status: status ?? this.status,
+      status: status,
       isSubscribed: isSubscribed ?? this.isSubscribed,
+      relayGap: relayGap,
     );
   }
 
   @override
-  List<Object?> get props => [status, isSubscribed];
+  List<Object?> get props => [status, isSubscribed, relayGap];
 }

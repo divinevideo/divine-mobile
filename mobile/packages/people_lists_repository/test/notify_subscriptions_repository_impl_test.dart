@@ -10,7 +10,11 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:test/test.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(() => defaultRelayUrl).thenReturn('wss://relay.divine.example');
+  }
+}
 
 const ownerPubkey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -20,6 +24,8 @@ const creatorB =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 const creatorC =
     'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+
+const silentRelay = 'wss://silent.example';
 
 const seriesA = '30005:$creatorA:cooking-at-home';
 const seriesB = '30005:$creatorB:road-trip';
@@ -102,6 +108,22 @@ void main() {
       );
     }
 
+    void stubSilentRelay() {
+      when(
+        () => client.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          dTag: any(named: 'dTag'),
+        ),
+      ).thenAnswer(
+        (_) async => const CurrentVersionFailed(
+          noRelay: false,
+          answeredRelays: ['wss://relay.divine.example'],
+          unansweredRelays: [silentRelay],
+        ),
+      );
+    }
+
     void stubRead(
       List<Event> events, {
       bool timedOut = false,
@@ -164,6 +186,21 @@ void main() {
         );
       });
 
+      test('names the relay that did not answer', () async {
+        stubSilentRelay();
+
+        await expectLater(
+          repository.readSubscriptions(ownerPubkey: ownerPubkey),
+          throwsA(
+            isA<NotifySubscriptionsUnavailableException>().having(
+              (exception) => exception.gap,
+              'gap',
+              equals(const RelaysUnanswered([silentRelay])),
+            ),
+          ),
+        );
+      });
+
       test('throws when the query timed out', () async {
         stubRead(const [], timedOut: true);
 
@@ -190,6 +227,32 @@ void main() {
           verifyNever(() => client.publishEvent(any()));
         },
       );
+
+      test('a refused change names the relay that did not answer', () async {
+        stubSilentRelay();
+
+        final result = await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorA,
+        );
+
+        expect(result.relayGap, equals(const RelaysUnanswered([silentRelay])));
+      });
+
+      test('a failed publish names no relay', () async {
+        stubRead(const []);
+        when(
+          () => client.publishEvent(any()),
+        ).thenAnswer((_) async => const PublishNoRelays());
+
+        final result = await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorA,
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.failed));
+        expect(result.relayGap, isNull);
+      });
 
       test(
         'unsubscribe publishes nothing when the list could not be read',

@@ -15,6 +15,7 @@ class DivineEpisodeFollowTile extends StatelessWidget {
   const DivineEpisodeFollowTile({
     required this.episodeLabel,
     required this.isFollowing,
+    this.isBusy = false,
     this.onTap,
     this.semanticLabel,
     super.key,
@@ -40,6 +41,10 @@ class DivineEpisodeFollowTile extends StatelessWidget {
 
   /// Whether the viewer follows the series.
   final bool isFollowing;
+
+  /// Whether a progress indicator takes the bell's place while a tap is being
+  /// worked on. Pass a [semanticLabel] that says so.
+  final bool isBusy;
 
   /// Called when the tile is tapped.
   final VoidCallback? onTap;
@@ -86,13 +91,21 @@ class DivineEpisodeFollowTile extends StatelessWidget {
                         left: 0,
                         right: 0,
                         child: Center(
-                          child: DivineIcon(
-                            icon: DivineIconName.bellSimple,
-                            size: bellSize,
-                            color: isFollowing
-                                ? accent
-                                : colors.onSurfaceVariant,
-                          ),
+                          child: isBusy
+                              ? SizedBox.square(
+                                  dimension: bellSize,
+                                  child: DivineCircularProgressIndicator(
+                                    color: colors.onSurfaceVariant,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : DivineIcon(
+                                  icon: DivineIconName.bellSimple,
+                                  size: bellSize,
+                                  color: isFollowing
+                                      ? accent
+                                      : colors.onSurfaceVariant,
+                                ),
                         ),
                       ),
                       PositionedDirectional(

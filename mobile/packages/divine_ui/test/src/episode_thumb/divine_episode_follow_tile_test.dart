@@ -10,6 +10,7 @@ void main() {
   group(DivineEpisodeFollowTile, () {
     Widget buildSubject({
       bool isFollowing = false,
+      bool isBusy = false,
       ThemeData? theme,
       VoidCallback? onTap,
       String? semanticLabel,
@@ -24,6 +25,7 @@ void main() {
               child: DivineEpisodeFollowTile(
                 episodeLabel: '13',
                 isFollowing: isFollowing,
+                isBusy: isBusy,
                 onTap: onTap,
                 semanticLabel: semanticLabel,
               ),
@@ -87,6 +89,16 @@ void main() {
         );
 
         expect(bellColor(tester), VineTheme.primaryDarkGreen);
+      });
+
+      testWidgets('a progress indicator in place of the bell while busy', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject(isBusy: true));
+
+        expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
+        expect(find.byType(DivineIcon), findsNothing);
+        expect(find.text('13'), findsOneWidget);
       });
 
       testWidgets('repaints its outline when following changes', (

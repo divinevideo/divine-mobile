@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/notify_bell/notify_bell_cubit.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
@@ -15,6 +16,7 @@ class _MockNotifySubscriptionsRepository extends Mock
 
 const _viewer = 'viewer_pubkey_hex';
 const _creator = 'creator_pubkey_hex';
+const _gap = RelaysUnanswered(['wss://silent.example']);
 
 void main() {
   group(NotifyBellCubit, () {
@@ -32,7 +34,25 @@ void main() {
       when(
         () => repository.reconcile(ownerPubkey: any(named: 'ownerPubkey')),
       ).thenAnswer((_) async => const PeopleListPublishResult.noop());
+      when(
+        () => repository.readSubscriptions(ownerPubkey: _viewer),
+      ).thenAnswer((_) async => const {});
     });
+
+    void stubSilentRelay() {
+      when(() => repository.readSubscriptions(ownerPubkey: _viewer)).thenAnswer(
+        (_) async => throw const NotifySubscriptionsUnavailableException(
+          _viewer,
+          gap: _gap,
+        ),
+      );
+    }
+
+    const unavailable = NotifyBellState(
+      status: NotifyBellStatus.unavailable,
+      relayGap: _gap,
+    );
+    const checking = NotifyBellState(status: NotifyBellStatus.checking);
 
     tearDown(() async {
       await subscriptions.close();
@@ -83,6 +103,94 @@ void main() {
       },
       expect: () => const [NotifyBellState(status: NotifyBellStatus.ready)],
     );
+
+    group('a list that cannot be read', () {
+      blocTest<NotifyBellCubit, NotifyBellState>(
+        'can be tapped, and knows which relay is silent',
+        build: build,
+        setUp: stubSilentRelay,
+        act: (cubit) => cubit.load(),
+        expect: () => const [unavailable],
+        verify: (cubit) => expect(cubit.state.isInteractive, isTrue),
+      );
+
+      blocTest<NotifyBellCubit, NotifyBellState>(
+        'is read again by a tap, which only loads the bell',
+        build: build,
+        setUp: stubSilentRelay,
+        act: (cubit) async {
+          await cubit.load();
+          when(
+            () => repository.readSubscriptions(ownerPubkey: _viewer),
+          ).thenAnswer((_) async {
+            subscriptions.add(const {_creator});
+            return const {_creator};
+          });
+          await cubit.toggle();
+        },
+        expect: () => const [
+          unavailable,
+          checking,
+          NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
+        ],
+        verify: (_) {
+          verifyNever(
+            () => repository.subscribe(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              creatorPubkey: any(named: 'creatorPubkey'),
+            ),
+          );
+        },
+      );
+
+      blocTest<NotifyBellCubit, NotifyBellState>(
+        'stays tappable when the relay is still silent',
+        build: build,
+        setUp: stubSilentRelay,
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.toggle();
+        },
+        expect: () => const [unavailable, checking, unavailable],
+      );
+
+      blocTest<NotifyBellCubit, NotifyBellState>(
+        'is read once however often the bell is tapped meanwhile',
+        build: build,
+        setUp: stubSilentRelay,
+        act: (cubit) async {
+          await cubit.load();
+          clearInteractions(repository);
+          await Future.wait([cubit.toggle(), cubit.toggle()]);
+        },
+        verify: (_) {
+          verify(
+            () => repository.readSubscriptions(ownerPubkey: _viewer),
+          ).called(1);
+        },
+      );
+
+      blocTest<NotifyBellCubit, NotifyBellState>(
+        'does not take away a bell that another change already loaded',
+        build: build,
+        setUp: () {
+          when(
+            () => repository.readSubscriptions(ownerPubkey: _viewer),
+          ).thenAnswer((_) async {
+            subscriptions.add(const {_creator});
+            await pumpEventQueue();
+            throw const NotifySubscriptionsUnavailableException(
+              _viewer,
+              gap: _gap,
+            );
+          });
+        },
+        act: (cubit) => cubit.load(),
+        expect: () => const [
+          NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
+        ],
+      );
+    });
 
     group('toggle', () {
       late Completer<PeopleListPublishResult> publish;
@@ -136,6 +244,37 @@ void main() {
           NotifyBellState(status: NotifyBellStatus.ready),
           NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
           NotifyBellState(status: NotifyBellStatus.failure),
+        ],
+      );
+
+      blocTest<NotifyBellCubit, NotifyBellState>(
+        'reverts and names the relay that kept it from being saved',
+        build: build,
+        setUp: () {
+          when(
+            () => repository.subscribe(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              creatorPubkey: any(named: 'creatorPubkey'),
+            ),
+          ).thenAnswer(
+            (_) async => const PeopleListPublishResult.failed(
+              error: NotifySubscriptionsUnavailableException(
+                _viewer,
+                gap: _gap,
+              ),
+            ),
+          );
+        },
+        act: (cubit) async {
+          await cubit.load();
+          subscriptions.add(const <String>{});
+          await pumpEventQueue();
+          await cubit.toggle();
+        },
+        expect: () => const [
+          NotifyBellState(status: NotifyBellStatus.ready),
+          NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
+          NotifyBellState(status: NotifyBellStatus.failure, relayGap: _gap),
         ],
       );
 

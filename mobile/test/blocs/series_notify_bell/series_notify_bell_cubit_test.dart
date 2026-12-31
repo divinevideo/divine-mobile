@@ -24,6 +24,7 @@ final String _viewer = testPubkeyFromSeed(1);
 final String _creator = testPubkeyFromSeed(2);
 final String _series = '30005:$_creator:road-trip';
 final String _otherSeries = '30005:$_creator:cooking';
+const _gap = RelaysUnanswered(['wss://silent.example']);
 
 void main() {
   group(SeriesNotifyBellCubit, () {
@@ -36,7 +37,19 @@ void main() {
       when(
         () => repository.watchSeriesSubscriptions(ownerPubkey: _viewer),
       ).thenAnswer((_) => subscriptions.stream);
+      when(
+        () => repository.readSubscriptions(ownerPubkey: _viewer),
+      ).thenAnswer((_) async => const {});
     });
+
+    void stubSilentRelay() {
+      when(() => repository.readSubscriptions(ownerPubkey: _viewer)).thenAnswer(
+        (_) async => throw NotifySubscriptionsUnavailableException(
+          _viewer,
+          gap: _gap,
+        ),
+      );
+    }
 
     tearDown(() async {
       await subscriptions.close();
@@ -58,6 +71,11 @@ void main() {
       isSubscribed: true,
     );
     const savingOff = NotifyBellState(status: NotifyBellStatus.saving);
+    const unavailable = NotifyBellState(
+      status: NotifyBellStatus.unavailable,
+      relayGap: _gap,
+    );
+    const checking = NotifyBellState(status: NotifyBellStatus.checking);
     const confirmed = NotifyBellState(
       status: NotifyBellStatus.subscribed,
       isSubscribed: true,
@@ -80,7 +98,7 @@ void main() {
         'is subscribed when the list holds this series',
         build: build,
         act: (cubit) async {
-          cubit.load();
+          await cubit.load();
           subscriptions.add({_otherSeries, _series});
         },
         expect: () => const [subscribed],
@@ -90,10 +108,57 @@ void main() {
         'is not subscribed when the list holds only other series',
         build: build,
         act: (cubit) async {
-          cubit.load();
+          await cubit.load();
           subscriptions.add({_otherSeries});
         },
         expect: () => const [unsubscribed],
+      );
+    });
+
+    group('a list that cannot be read', () {
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'can be tapped, and knows which relay is silent',
+        build: build,
+        setUp: stubSilentRelay,
+        act: (cubit) => cubit.load(),
+        expect: () => const [unavailable],
+        verify: (cubit) => expect(cubit.state.isInteractive, isTrue),
+      );
+
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'is read again by a tap, which only loads the bell',
+        build: build,
+        setUp: stubSilentRelay,
+        act: (cubit) async {
+          await cubit.load();
+          when(
+            () => repository.readSubscriptions(ownerPubkey: _viewer),
+          ).thenAnswer((_) async {
+            subscriptions.add({_series});
+            return const {};
+          });
+          await cubit.toggle();
+        },
+        expect: () => const [unavailable, checking, subscribed],
+        verify: (_) {
+          verifyNever(
+            () => repository.subscribeToSeries(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              seriesCoordinate: any(named: 'seriesCoordinate'),
+            ),
+          );
+        },
+      );
+
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'stays tappable when the relay is still silent',
+        build: build,
+        setUp: stubSilentRelay,
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.toggle();
+        },
+        expect: () => const [unavailable, checking, unavailable],
       );
     });
 
@@ -147,7 +212,8 @@ void main() {
             seriesCoordinate: _series,
           ),
         ).thenAnswer((_) => publish.future);
-        final cubit = build()..load();
+        final cubit = build();
+        await cubit.load();
         addTearDown(cubit.close);
         subscriptions.add(const {});
         await pumpEventQueue();
@@ -178,7 +244,8 @@ void main() {
         ).thenAnswer(
           (_) async => const PeopleListPublishResult.submitted(eventId: 'f'),
         );
-        final cubit = build()..load();
+        final cubit = build();
+        await cubit.load();
         addTearDown(cubit.close);
         subscriptions.add(const {});
         await pumpEventQueue();
@@ -227,8 +294,9 @@ void main() {
           repository: listRepository,
           viewerPubkey: _viewer,
           seriesCoordinate: _series,
-        )..load();
+        );
         addTearDown(cubit.close);
+        await cubit.load();
         await pumpEventQueue();
         final states = <NotifyBellState>[];
         final subscription = cubit.stream.listen(states.add);
@@ -274,6 +342,32 @@ void main() {
         expect: () => const [
           savingOn,
           NotifyBellState(status: NotifyBellStatus.failure),
+        ],
+      );
+
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'reverts and names the relay that kept it from being saved',
+        setUp: () {
+          when(
+            () => repository.subscribeToSeries(
+              ownerPubkey: _viewer,
+              seriesCoordinate: _series,
+            ),
+          ).thenAnswer(
+            (_) async => PeopleListPublishResult.failed(
+              error: NotifySubscriptionsUnavailableException(
+                _viewer,
+                gap: _gap,
+              ),
+            ),
+          );
+        },
+        build: build,
+        seed: () => unsubscribed,
+        act: (cubit) => cubit.toggle(),
+        expect: () => const [
+          savingOn,
+          NotifyBellState(status: NotifyBellStatus.failure, relayGap: _gap),
         ],
       );
 

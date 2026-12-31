@@ -18,8 +18,13 @@ import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// The bell after a series' last episode: whether the viewer is told about
-/// new episodes, and the toggle, null while it cannot be tapped yet.
-typedef SeriesFollowControl = ({bool isFollowing, VoidCallback? onToggle});
+/// new episodes, whether a tap is asking the relays for that again, and the
+/// toggle, null while it cannot be tapped.
+typedef SeriesFollowControl = ({
+  bool isFollowing,
+  bool isChecking,
+  VoidCallback? onToggle,
+});
 
 /// Whether a video's thumbnail must be withheld behind a content warning.
 typedef ThumbnailWarningCheck = bool Function(VideoEvent video);
@@ -341,6 +346,7 @@ class _FollowItem extends StatelessWidget {
     return DivineEpisodeFollowTile(
       episodeLabel: episode,
       isFollowing: follow.isFollowing,
+      isBusy: follow.isChecking,
       onTap: onToggle == null
           ? null
           : () {
@@ -348,7 +354,9 @@ class _FollowItem extends StatelessWidget {
               context.read<SeriesEpisodeStripCubit>().dismissStartNudge();
               onToggle();
             },
-      semanticLabel: l10n.seriesStripNotifyNextEpisode(episode),
+      semanticLabel: follow.isChecking
+          ? l10n.commonLoading
+          : l10n.seriesStripNotifyNextEpisode(episode),
     );
   }
 }

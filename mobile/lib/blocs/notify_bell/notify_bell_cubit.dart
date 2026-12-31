@@ -5,6 +5,8 @@ import 'dart:async';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/notify_bell/reportable_sites.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
@@ -20,7 +22,8 @@ part 'notify_bell_state.dart';
 /// need its own guard against rapid taps — but it does flip state
 /// optimistically and revert on failure, so the bell tracks the finger
 /// rather than the relay round-trip.
-class NotifyBellCubit extends Cubit<NotifyBellState> {
+class NotifyBellCubit extends Cubit<NotifyBellState>
+    with CloseGuardedEmit<NotifyBellState> {
   NotifyBellCubit({
     required NotifySubscriptionsRepository repository,
     required String viewerPubkey,
@@ -44,14 +47,32 @@ class NotifyBellCubit extends Cubit<NotifyBellState> {
   /// this bell is mounted.
   ///
   /// The stream stays silent until the list has actually been read, so the
-  /// bell holds [NotifyBellStatus.initial] — and stays untappable — while the
-  /// relays are unreachable. Tapping an unverified "off" would publish a
-  /// replacement list containing only this creator.
+  /// bell holds [NotifyBellStatus.initial], and cannot be tapped, while that
+  /// read is running. When it fails the bell is [NotifyBellStatus.unavailable]
+  /// and a tap reads the list again. It never toggles an unverified "off":
+  /// that would publish a replacement list containing only this creator.
   Future<void> load() async {
     _subscription ??= _repository
         .watchSubscriptions(ownerPubkey: _viewerPubkey)
         .listen(_onSubscriptionsChanged);
-    await _retryOutstandingTeardown();
+    await Future.wait([_readList(), _retryOutstandingTeardown()]);
+  }
+
+  /// Waits for the list to be read. The stream delivers it; a failed read has
+  /// to be learned here.
+  Future<void> _readList() async {
+    try {
+      await _repository.readSubscriptions(ownerPubkey: _viewerPubkey);
+    } on NotifySubscriptionsUnavailableException catch (error) {
+      // Another change may have loaded the list in the meantime.
+      if (state.isInteractive) return;
+      emitIfOpen(
+        state.copyWith(
+          status: NotifyBellStatus.unavailable,
+          relayGap: error.gap,
+        ),
+      );
+    }
   }
 
   /// Republishes an unfollow teardown whose earlier publish failed.
@@ -81,11 +102,16 @@ class NotifyBellCubit extends Cubit<NotifyBellState> {
     );
   }
 
-  /// Flips the bell, publishing the updated list.
+  /// Flips the bell, publishing the updated list, or reads the list again
+  /// when it could not be read.
   ///
   /// Reverts and emits [NotifyBellStatus.failure] when the publish fails, so
   /// the bell never claims a subscription the relays never received.
   Future<void> toggle() async {
+    if (state.status == NotifyBellStatus.unavailable) {
+      emit(state.copyWith(status: NotifyBellStatus.checking));
+      return _readList();
+    }
     if (!state.isInteractive) return;
 
     final wasSubscribed = state.isSubscribed;
@@ -113,6 +139,7 @@ class NotifyBellCubit extends Cubit<NotifyBellState> {
           state.copyWith(
             status: NotifyBellStatus.failure,
             isSubscribed: wasSubscribed,
+            relayGap: result.relayGap,
           ),
         );
       }
