@@ -1,7 +1,10 @@
 // ABOUTME: Tests that collected moderation labels announce each change.
-// ABOUTME: Covers duplicates, a removed labeler and use after close.
+// ABOUTME: Covers duplicates, a removed labeler, rejections and use after close.
+
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/models/moderation_label.dart';
 import 'package:openvine/services/moderation_label_index.dart';
 
@@ -77,6 +80,61 @@ void main() {
 
       expect(index.byHash['video'], hasLength(1));
       expect(changes, 0);
+    });
+
+    group('applyEvent', () {
+      Event labelEvent(String value, {Map<String, Object?>? metadata}) => Event(
+        labeler,
+        1985,
+        [
+          ['L', 'content-warning'],
+          [
+            'l',
+            value,
+            'content-warning',
+            if (metadata != null) jsonEncode(metadata),
+          ],
+          ['x', 'video'],
+        ],
+        '',
+      );
+
+      List<String> warningsFrom(List<Event> events) {
+        for (final event in events) {
+          index.applyEvent(event, deduplicateValues: true);
+        }
+        final labels = index.byHash['video'] ?? const <ModerationLabel>[];
+        return [for (final label in labels) label.labelValue];
+      }
+
+      test('leaves out a category a moderator rejected', () {
+        expect(
+          warningsFrom([
+            labelEvent('not-nudity', metadata: {'rejected': true}),
+          ]),
+          isEmpty,
+        );
+      });
+
+      test('keeps a warning beside a rejection of the same category', () {
+        expect(
+          warningsFrom([
+            labelEvent('nudity', metadata: {'verified': true}),
+            labelEvent('not-nudity', metadata: {'rejected': true}),
+          ]),
+          ['nudity'],
+        );
+      });
+
+      test('keeps a warning that only looks like a rejection', () {
+        expect(
+          warningsFrom([
+            labelEvent('not-safe-for-work'),
+            labelEvent('nudity', metadata: {'rejected': true}),
+          ]),
+          ['not-safe-for-work', 'nudity'],
+        );
+      });
     });
   });
 }

@@ -40,6 +40,8 @@ class ModerationLabelIndex {
 
   /// Parses a NIP-32 kind-1985 [event] and inserts its content-warning labels
   /// into this index across `e`, `a`, `p`, and `x` targets.
+  ///
+  /// A category a moderator rejected is no warning and is left out.
   void applyEvent(Event event, {required bool deduplicateValues}) {
     final labelerPubkey = event.pubkey;
     final namespaces = <String>{};
@@ -85,7 +87,9 @@ class ModerationLabelIndex {
     }
 
     for (final pending in labels) {
-      if (!pending.isContentWarning(namespaces)) continue;
+      if (!pending.isContentWarning(namespaces) || pending.isRejection) {
+        continue;
+      }
 
       for (final targetEventId in eventIds) {
         add(

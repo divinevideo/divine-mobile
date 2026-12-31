@@ -87,6 +87,7 @@ class ModerationLabelMetadata {
     this.confidence,
     this.source,
     this.isVerified = false,
+    this.isRejected = false,
   });
 
   /// Parses optional NIP-32 metadata, ignoring malformed metadata as before.
@@ -97,6 +98,7 @@ class ModerationLabelMetadata {
         confidence: (data['confidence'] as num?)?.toDouble(),
         source: data['source'] as String?,
         isVerified: data['verified'] as bool? ?? false,
+        isRejected: data['rejected'] == true,
       );
     } catch (_) {
       return null;
@@ -106,6 +108,9 @@ class ModerationLabelMetadata {
   final double? confidence;
   final String? source;
   final bool isVerified;
+
+  /// Whether a moderator decided the category does not apply.
+  final bool isRejected;
 }
 
 class PendingModerationLabel {
@@ -132,6 +137,13 @@ class PendingModerationLabel {
         namespaces.length == 1 &&
         namespaces.single == warning;
   }
+
+  /// Whether this clears a category (`not-nudity`) instead of warning about it.
+  ///
+  /// The value alone is not enough: `not-safe-for-work` is a real warning.
+  bool get isRejection =>
+      (metadata?.isRejected ?? false) &&
+      value.trim().toLowerCase().startsWith('not-');
 
   ModerationLabel toModerationLabel({
     required String labelerPubkey,
