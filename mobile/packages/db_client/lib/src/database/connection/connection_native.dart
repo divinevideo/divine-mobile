@@ -296,11 +296,8 @@ const salvageDatabaseSuffix = '.corruption_salvage';
 /// `concord_store_entries` also holds signed, unsent room messages. Preserve
 /// the account-scoped store so recovery cannot discard the user's outbox.
 ///
-/// This overlaps the [_localOnlyDataQueries] legacy-migration probe but is not
-/// identical: salvage keeps only part of `direct_messages` / `conversations`
-/// (re-drainable) and copies tables the probe does not check, such as
-/// `dm_message_reactions` (#10114). A new local-only table added to one list
-/// should be considered for the other.
+/// [_localOnlyDataQueries] is a different list with a different job, and a new
+/// table does not have to be added there.
 @visibleForTesting
 const salvageableLocalOnlyTables = <String>[
   'drafts',
@@ -1520,6 +1517,15 @@ bool _databaseHasTable(Database db, String tableName) {
   return rows.isNotEmpty;
 }
 
+/// What counts as local data when [migrateLegacyDatabase] finds a database at
+/// both the old path and the current one.
+///
+/// A table added after the move away from the old path (April 2026) does not
+/// belong here. The old file predates it, and the first launch of a newer build
+/// moves or deletes that file before it opens the current one. The newer tables
+/// already listed only matter if a build from before the move was installed
+/// again in between. An encrypted file cannot be read here and always counts as
+/// having data.
 const _localOnlyDataQueries = [
   _LocalOnlyDataQuery(
     'author_video_watches',
