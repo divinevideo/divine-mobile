@@ -17621,7 +17621,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get supporterStickerPacks =>
-      'Chi sostiene Divine sblocca altri pacchetti di adesivi per video e chat.';
+      'Chi sostiene Divine sblocca altri pacchetti di sticker per video e chat.';
 
   @override
   String get supporterJoinLabel => 'Sostieni Divine';

@@ -17009,7 +17009,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get supporterStickerPacks =>
-      'ደጋፊዎች ለቪዲዮዎችና ለውይይት ተጨማሪ የስቲከር ስብስቦችን ያገኛሉ።';
+      'ደጋፊዎች ለቪዲዮዎችና ለውይይት ተጨማሪ የተለጣፊ ስብስቦችን ያገኛሉ።';
 
   @override
   String get supporterJoinLabel => 'የDivine ደጋፊ ይሁኑ';

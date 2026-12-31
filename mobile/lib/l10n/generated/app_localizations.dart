@@ -8132,7 +8132,7 @@ abstract class AppLocalizations {
   /// **'Add a sticker'**
   String get dmAttachSticker;
 
-  /// Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's photographic cutouts, such as a balloon dog, sent on its own.
+  /// Screen-reader label of a sticker sent in a direct message conversation or as a comment, and the preview of a sticker message in the conversation list. A sticker is one of Divine's pictures, such as a balloon dog or a cartoon cat, sent on its own.
   ///
   /// In en, this message translates to:
   /// **'Sticker'**

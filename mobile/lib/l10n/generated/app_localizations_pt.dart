@@ -17574,7 +17574,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get supporterStickerPacks =>
-      'Apoiadores desbloqueiam pacotes extras de figurinhas para vídeos e conversas.';
+      'Apoiadores desbloqueiam pacotes extras de stickers para vídeos e conversas.';
 
   @override
   String get supporterJoinLabel => 'Apoiar o Divine';

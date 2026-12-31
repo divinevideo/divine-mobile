@@ -17421,7 +17421,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get supporterStickerPacks =>
-      'Supportrar får extra dekalpaket för videor och chattar.';
+      'Supportrar får extra klistermärkespaket för videor och chattar.';
 
   @override
   String get supporterJoinLabel => 'Bli supporter';

@@ -17390,7 +17390,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get supporterStickerPacks =>
-      'حامیوں کو ویڈیوز اور چیٹ کے لیے اضافی اسٹیکر پیک ملتے ہیں۔';
+      'سپورٹرز کو ویڈیوز اور چیٹ کے لیے اضافی اسٹیکر پیک ملتے ہیں۔';
 
   @override
   String get supporterJoinLabel => 'سپورٹر بنیں';
