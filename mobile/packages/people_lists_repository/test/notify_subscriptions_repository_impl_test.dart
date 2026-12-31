@@ -813,6 +813,7 @@ void main() {
         final teardown = await repository.unsubscribe(
           ownerPubkey: ownerPubkey,
           creatorPubkey: creatorA,
+          retryLater: true,
         );
         expect(teardown.status, equals(PeopleListPublishStatus.failed));
 
@@ -843,6 +844,7 @@ void main() {
         await repository.unsubscribe(
           ownerPubkey: ownerPubkey,
           creatorPubkey: creatorA,
+          retryLater: true,
         );
 
         stubPublishSuccess();
@@ -893,6 +895,7 @@ void main() {
           final teardown = await repository.unsubscribe(
             ownerPubkey: ownerPubkey,
             creatorPubkey: creatorA,
+            retryLater: true,
           );
           expect(teardown.status, equals(PeopleListPublishStatus.failed));
           verifyNever(() => client.publishEvent(any()));
@@ -906,6 +909,67 @@ void main() {
           expect(_publishedMembers(published), equals([creatorB]));
         },
       );
+
+      test(
+        'a removal nobody asked to retry stays undone after an unreadable '
+        'list',
+        () async {
+          var attempts = 0;
+          when(
+            () => client.readCurrentVersion(
+              kind: any(named: 'kind'),
+              pubkey: any(named: 'pubkey'),
+              dTag: any(named: 'dTag'),
+            ),
+          ).thenAnswer((_) async {
+            attempts++;
+            if (attempts == 1) return _readResult(const [], noRelays: true);
+            return _readResult([
+              _notifyEvent([creatorA, creatorB]),
+            ]);
+          });
+          stubPublishSuccess();
+          final refused = await repository.unsubscribe(
+            ownerPubkey: ownerPubkey,
+            creatorPubkey: creatorA,
+          );
+          expect(refused.status, equals(PeopleListPublishStatus.failed));
+
+          final result = await repository.reconcile(ownerPubkey: ownerPubkey);
+
+          expect(result.status, equals(PeopleListPublishStatus.noop));
+          verifyNever(() => client.publishEvent(any()));
+        },
+      );
+
+      test('a removal nobody asked to retry stays undone after a failed '
+          'publish', () async {
+        stubRead([
+          _notifyEvent([creatorA, creatorB]),
+        ]);
+        when(
+          () => client.publishEvent(any()),
+        ).thenAnswer((_) async => const PublishFailed());
+        final refused = await repository.unsubscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorA,
+        );
+        expect(refused.status, equals(PeopleListPublishStatus.failed));
+
+        stubPublishSuccess();
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorC,
+        );
+
+        final published =
+            verify(() => client.publishEvent(captureAny())).captured.last
+                as Event;
+        expect(
+          _publishedMembers(published),
+          equals([creatorA, creatorB, creatorC]),
+        );
+      });
     });
 
     group('mutation serialization', () {

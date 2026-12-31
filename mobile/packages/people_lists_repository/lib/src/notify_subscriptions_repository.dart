@@ -101,12 +101,14 @@ abstract interface class NotifySubscriptionsRepository {
   /// Returns [PeopleListPublishStatus.noop] when not subscribed, which makes
   /// it safe to call unconditionally from unfollow teardown.
   ///
-  /// A failed removal is retained and reapplied by the next mutation or
-  /// [reconcile] for the same owner, so an unfollow teardown cannot be
-  /// silently lost while the bell that would undo it is unmounted.
+  /// By default a failed removal changes nothing, now or later. With
+  /// [retryLater] it is retained and reapplied by the next mutation or
+  /// [reconcile] for the same owner, so an unfollow teardown is not lost once
+  /// its bell is gone.
   Future<PeopleListPublishResult> unsubscribe({
     required String ownerPubkey,
     required String creatorPubkey,
+    bool retryLater = false,
   });
 
   /// Emits the series [ownerPubkey] gets new-episode notifications for, on

@@ -45,6 +45,7 @@ void main() {
       () => notifySubscriptionsRepository.unsubscribe(
         ownerPubkey: any(named: 'ownerPubkey'),
         creatorPubkey: any(named: 'creatorPubkey'),
+        retryLater: any(named: 'retryLater'),
       ),
     ).thenAnswer(
       (_) async => const PeopleListPublishResult.submitted(eventId: 'event'),
@@ -79,12 +80,14 @@ void main() {
         () => notifySubscriptionsRepository.unsubscribe(
           ownerPubkey: ownerPubkey,
           creatorPubkey: removedCreator,
+          retryLater: true,
         ),
       ).called(1);
       verifyNever(
         () => notifySubscriptionsRepository.unsubscribe(
           ownerPubkey: ownerPubkey,
           creatorPubkey: followedCreator,
+          retryLater: any(named: 'retryLater'),
         ),
       );
     });
@@ -112,6 +115,7 @@ void main() {
           () => notifySubscriptionsRepository.unsubscribe(
             ownerPubkey: any(named: 'ownerPubkey'),
             creatorPubkey: any(named: 'creatorPubkey'),
+            retryLater: any(named: 'retryLater'),
           ),
         );
       },
@@ -125,6 +129,7 @@ void main() {
         () => notifySubscriptionsRepository.unsubscribe(
           ownerPubkey: ownerPubkey,
           creatorPubkey: removedCreator,
+          retryLater: any(named: 'retryLater'),
         ),
       ).thenAnswer((_) async {
         if (!removed.isCompleted) removed.complete();
@@ -142,6 +147,7 @@ void main() {
         () => notifySubscriptionsRepository.unsubscribe(
           ownerPubkey: ownerPubkey,
           creatorPubkey: removedCreator,
+          retryLater: true,
         ),
       ).called(1);
     });

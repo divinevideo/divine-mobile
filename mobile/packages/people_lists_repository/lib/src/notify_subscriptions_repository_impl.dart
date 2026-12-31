@@ -67,7 +67,7 @@ class NotifySubscriptionsRepositoryImpl
   /// stampeding the pool with identical filters.
   final Map<String, Future<_NotifyListSnapshot>> _inFlightReads = {};
 
-  /// Removals whose publish failed, per owner.
+  /// Failed removals whose caller asked for a later retry, per owner.
   ///
   /// The bell is follow-gated, so a failed unfollow teardown would otherwise
   /// leave the creator in the public list with no UI left to remove them.
@@ -131,11 +131,13 @@ class NotifySubscriptionsRepositoryImpl
   Future<PeopleListPublishResult> unsubscribe({
     required String ownerPubkey,
     required String creatorPubkey,
+    bool retryLater = false,
   }) {
     return _mutate(
       ownerPubkey: ownerPubkey,
       creatorPubkey: creatorPubkey,
       add: false,
+      retryLater: retryLater,
     );
   }
 
@@ -196,6 +198,7 @@ class NotifySubscriptionsRepositoryImpl
     required bool add,
     String? creatorPubkey,
     String? seriesCoordinate,
+    bool retryLater = false,
   }) {
     return _serializeOwner(
       ownerPubkey,
@@ -204,6 +207,7 @@ class NotifySubscriptionsRepositoryImpl
         creatorPubkey: creatorPubkey,
         seriesCoordinate: seriesCoordinate,
         add: add,
+        retryLater: retryLater,
       ),
     );
   }
@@ -224,6 +228,7 @@ class NotifySubscriptionsRepositoryImpl
     required String? creatorPubkey,
     required String? seriesCoordinate,
     required bool add,
+    required bool retryLater,
   }) async {
     if (_disposed) return const PeopleListPublishResult.failed();
     if (creatorPubkey != null &&
@@ -244,9 +249,8 @@ class NotifySubscriptionsRepositoryImpl
       snapshot = await _loadFreshSnapshot(ownerPubkey);
     } on NotifySubscriptionsUnavailableException catch (error) {
       // Publishing against a base set we could not read would delete every
-      // subscription the read failed to load. Retain the removal so the next
-      // successful read reapplies it.
-      if (creatorPubkey != null && !add) {
+      // subscription the read failed to load.
+      if (creatorPubkey != null && retryLater) {
         _recordPendingRemoval(ownerPubkey, creatorPubkey);
       }
       return PeopleListPublishResult.failed(error: error);
@@ -291,7 +295,7 @@ class NotifySubscriptionsRepositoryImpl
       // `desired` excluded every pending removal, so a submitted publish
       // clears all of them at once.
       _pendingRemovals.remove(ownerPubkey);
-    } else if (creatorPubkey != null && !add) {
+    } else if (creatorPubkey != null && retryLater) {
       _recordPendingRemoval(ownerPubkey, creatorPubkey);
     }
     return result;
