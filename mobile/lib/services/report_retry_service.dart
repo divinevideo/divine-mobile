@@ -1,5 +1,6 @@
 // ABOUTME: Delivers durable reports independently of the reporting screen.
-// ABOUTME: Retries on reconnect, foreground, and bounded backoff without expiry.
+// ABOUTME: Retries on reconnect, foreground, and bounded backoff, and gives up on
+// ABOUTME: a channel that refuses the report or keeps failing.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -69,8 +70,10 @@ class ReportRetryConfig {
   }
 }
 
-/// Each channel retains its pending intent until delivery. Connectivity is a
-/// wake-up signal, not proof that the relay or support server is reachable.
+/// Each channel retains its pending intent until it delivers the report, refuses
+/// it, or has failed [ReportRetryConfig.maxAttemptsPerChannel] times.
+/// Connectivity is a wake-up signal, not proof that the relay or support server
+/// is reachable.
 class ReportRetryService {
   ReportRetryService({
     required ReportChannelDriver driver,
