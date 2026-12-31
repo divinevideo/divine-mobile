@@ -54,8 +54,10 @@ class RsvpRestrictedException extends RsvpException {
 
 /// Calendar events on videos and the RSVPs on them.
 ///
-/// Both are addressable, so a new version replaces the one before: each is
-/// published only after the version it replaces was read from every relay.
+/// Both are addressable, so a new version replaces the one before and is
+/// stamped after it. An RSVP is published only once every relay said which
+/// version it replaces; a calendar event also goes out while a relay is
+/// silent, see [publishCalendarEvent].
 /// The RSVPs are counted here from the `kind:31925` events the relays hold,
 /// read in one request of at most [maxRsvpsRead]. An RSVP the viewer sent
 /// here counts as theirs before the relays return it; see [ownResponseKept].
@@ -114,11 +116,15 @@ class RsvpRepository {
   /// Publishes [event] as the signed-in account, replacing the version of it
   /// they published before, if any; the address viewers answer it at.
   ///
-  /// Throws an [RsvpException] when there is no account, the version it
-  /// replaces could not be read from every relay, it could not be signed, or
-  /// no relay took it, and an [RsvpRestrictedException] when the account may
-  /// not plan an event, as asked right before it is signed and again right
-  /// before it is sent.
+  /// A relay that does not say which version it holds does not stop it, as
+  /// that would keep back the video that points to it. [event] is the whole
+  /// new version, so nothing only that relay holds is lost: the read only
+  /// gives the time to stamp it after, and without one it is stamped now.
+  ///
+  /// Throws an [RsvpException] when there is no account, it could not be
+  /// signed, or no relay took it, and an [RsvpRestrictedException] when the
+  /// account may not plan an event, as asked right before it is signed and
+  /// again right before it is sent.
   Future<String> publishCalendarEvent(CalendarEvent event) async {
     final pubkey = _currentPubkey();
     if (pubkey == null) {
@@ -128,6 +134,7 @@ class RsvpRepository {
       kind: CalendarEvent.eventKind,
       pubkey: pubkey,
       dTag: event.id,
+      needsEveryRelay: false,
     );
     _checkMayJoin('calendar event');
     final signed = await _signEvent(
@@ -268,13 +275,15 @@ class RsvpRepository {
   /// [dTag] is stamped with: after that one, or `null` for now when there is
   /// none.
   ///
-  /// Throws an [RsvpException] when it cannot be read from every relay: a
-  /// relay that did not answer may hold a newer version, which a replacement
-  /// built without it would delete.
+  /// When it cannot be read from every relay, a relay that did not answer may
+  /// hold a newer version, which a replacement built without it would delete.
+  /// This then throws an [RsvpException], or gives `null` for now unless it
+  /// [needsEveryRelay].
   Future<int?> _stampAfterCurrent({
     required int kind,
     required String pubkey,
     required String dTag,
+    bool needsEveryRelay = true,
   }) async {
     final current = await _nostrClient.readCurrentVersion(
       kind: kind,
@@ -287,6 +296,7 @@ class RsvpRepository {
         _now(),
       ),
       CurrentVersionAbsent() => null,
+      CurrentVersionFailed() when !needsEveryRelay => null,
       CurrentVersionFailed() => throw const RsvpException(
         'Could not read the version it replaces from every relay',
       ),
