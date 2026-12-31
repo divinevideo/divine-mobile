@@ -22,6 +22,7 @@ import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_cap
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_stack.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_top_bar.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_filter_strip.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_curtain.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_record_button.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -134,6 +135,18 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(RecordButton), findsOneWidget);
+      });
+
+      testWidgets('opens the camera around the record button', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        final curtain = find.byType(VideoRecorderCameraCurtain);
+        expect(
+          tester.getCenter(curtain) +
+              tester.widget<VideoRecorderCameraCurtain>(curtain).shutterOffset,
+          equals(tester.getCenter(find.byType(RecordButton))),
+        );
       });
 
       testWidgets('renders $VideoRecorderCaptureTopBar', (tester) async {
