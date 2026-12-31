@@ -1,6 +1,5 @@
-// ABOUTME: Top-app-bar settings menu for the home video feed.
-// ABOUTME: Renders the More icon button and the playback-controls popover
-// ABOUTME: that toggles auto-advance, audio mute, and closed captions.
+// ABOUTME: Settings menu for the home feed, fullscreen feed and series player.
+// ABOUTME: Shows playback toggles and, for the creator's video, owner actions.
 
 import 'dart:async';
 
@@ -50,7 +49,7 @@ class FeedSettingsMenu extends ConsumerStatefulWidget {
   /// See [FeedPlaybackTogglesPill.allowAutoAdvanceWithReducedMotion].
   final bool allowAutoAdvanceWithReducedMotion;
 
-  /// Called with true when the popover opens and false when it closes.
+  /// Called with true when the popover opens and false when it starts closing.
   final ValueChanged<bool>? onOpenChanged;
 
   @override
