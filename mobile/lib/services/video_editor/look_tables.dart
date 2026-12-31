@@ -22,6 +22,9 @@ const _logName = 'LookTables';
 /// honoring [token], so a missing one costs no waiting for the render that
 /// follows.
 ///
+/// Asks for a new catalog first, briefly, so an effect that was withdrawn since
+/// the effects picker was last open is left out.
+///
 /// Throws as [withLoadedLooks] does.
 Future<void> prepareLooksForRender(
   CompleteParameters? parameters,
@@ -30,6 +33,7 @@ Future<void> prepareLooksForRender(
   final effects = parameters?.customVideoEffectsFromCompleteMeta ?? const [];
   if (!effects.any(_isLoaded)) return;
   try {
+    await token.waitFor(openVineEffectCatalog.currentCatalog());
     await token.waitFor(withLoadedLooks(effects));
   } on RenderCanceledException catch (error) {
     throw VideoRenderFailedException(.canceled, cause: error);

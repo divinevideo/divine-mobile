@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -58,18 +59,34 @@ class EffectCatalogRepository {
   /// catalog and nothing is downloaded, not even a table a draft names.
   bool get isEnabled => _trustedKeys.isNotEmpty;
 
-  /// The catalog on the device, however old, or `null` when there is none.
-  /// Never uses the network.
+  /// The catalog on the device, however old, or `null` when there is none or
+  /// none can be read. Never uses the network.
   Future<EffectCatalog?> storedCatalog() async {
     if (!isEnabled) return null;
-    final cached = (await CacheSync.readEntry<_SignedCatalog>(
-      key: cacheKey,
-      fromJson: _check,
-    ))?.data.catalog;
+    final cached = (await _readCachedCatalog())?.catalog;
     final durable = (await _readDurableCatalog())?.catalog;
     if (cached == null) return durable;
     if (durable == null) return cached;
     return durable.revision >= cached.revision ? durable : cached;
+  }
+
+  /// The newest catalog there is within [patience]: a new one, if the one on
+  /// the device is older than [refreshInterval], and otherwise that one, or
+  /// `null` when there is none.
+  ///
+  /// For an export, which must not draw an effect that was blocked meanwhile,
+  /// but has to go on without a network as well. A new catalog that takes
+  /// longer is kept once it is here.
+  Future<EffectCatalog?> currentCatalog({
+    Duration patience = const Duration(seconds: 3),
+  }) async {
+    try {
+      await watchCatalog().drain<void>().timeout(patience);
+    } on Exception {
+      // Not here in time, not downloaded or not accepted: the one on the
+      // device counts, and opening the effects picker logs why.
+    }
+    return storedCatalog();
   }
 
   /// The catalog on the device, if there is one, and then a new one, if that
@@ -110,13 +127,37 @@ class EffectCatalogRepository {
     return fetched;
   }
 
-  Future<_SignedCatalog?> _readDurableCatalog() async {
-    final file = await _catalogFile();
-    if (!file.existsSync()) return null;
+  Future<_SignedCatalog?> _readCachedCatalog() async {
     try {
-      return _check(await file.readAsString());
-    } on EffectCatalogRejectedException {
-      await file.delete();
+      return (await CacheSync.readEntry<_SignedCatalog>(
+        key: cacheKey,
+        fromJson: _check,
+      ))?.data;
+    } on Object {
+      // A cache that cannot be opened must not cost the catalog in the file,
+      // nor an export its looks.
+      return null;
+    }
+  }
+
+  Future<_SignedCatalog?> _readDurableCatalog() async {
+    try {
+      final file = await _catalogFile();
+      if (!file.existsSync()) return null;
+      // Damaged bytes become a catalog that is rejected and deleted, instead
+      // of a file that fails to read every time.
+      final source = utf8.decode(
+        await file.readAsBytes(),
+        allowMalformed: true,
+      );
+      try {
+        return _check(source);
+      } on EffectCatalogRejectedException {
+        await file.delete();
+        return null;
+      }
+    } on FileSystemException {
+      // As for the cache: an export goes on without it.
       return null;
     }
   }

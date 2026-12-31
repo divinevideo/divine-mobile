@@ -50,6 +50,11 @@ class FakeEffectCatalog extends Fake implements EffectCatalogRepository {
       Stream.fromIterable([?stored, ?published]);
 
   @override
+  Future<EffectCatalog?> currentCatalog({
+    Duration patience = const Duration(seconds: 3),
+  }) async => stored = published ?? stored;
+
+  @override
   Future<String?> storedTable(String tableHash) async =>
       _kept.contains(tableHash) ? tables[tableHash] : null;
 

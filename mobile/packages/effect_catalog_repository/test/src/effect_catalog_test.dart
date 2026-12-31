@@ -141,6 +141,28 @@ void main() {
         );
         expect(catalog.blockedLooks, {'divine.remoteLook.blocked'});
       });
+
+      test('blocks an effect it cannot read as a look', () {
+        final catalog = EffectCatalog.fromContent(
+          catalogContent(
+            effects: [
+              {'id': 'divine.remoteLook.bare', 'state': 'blocked'},
+              effectJson(
+                id: 'divine.remoteLook.newerKind',
+                kind: 'lut65',
+                state: 'blocked',
+              ),
+              effectJson(id: 'divine.remoteLook.shown', kind: 'lut65'),
+            ],
+          ),
+        );
+
+        expect(catalog.looks, isEmpty);
+        expect(catalog.blockedLooks, {
+          'divine.remoteLook.bare',
+          'divine.remoteLook.newerKind',
+        });
+      });
     });
 
     test('finds a look by its id', () {

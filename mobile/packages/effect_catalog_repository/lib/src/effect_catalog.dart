@@ -122,6 +122,7 @@ class EffectCatalog extends Equatable {
 
   /// The ids of the looks nothing draws any more.
   Set<String> get blockedLooks => {
+    ...otherBlockedIds,
     for (final look in looks)
       if (look.state == CatalogLookState.blocked) look.id,
   };

@@ -3,12 +3,14 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/models/video_editor/remote_shader.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show CustomVideoEffect;
 import 'package:unified_logger/unified_logger.dart';
@@ -24,13 +26,17 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// A file only a tile of the picker asked for fails without a word: the tile
 /// shows the plain picture.
-class RemoteLookListener extends StatelessWidget {
+///
+/// A withdrawn effect also discards the finished video of a draft, which was
+/// made with it: the editor shows the video without the effect, so that is how
+/// it has to be posted.
+class RemoteLookListener extends ConsumerWidget {
   const RemoteLookListener({required this.child, super.key});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MultiBlocListener(
       listeners: [
         BlocListener<VideoEditorEffectsCubit, VideoEditorEffectsState>(
@@ -72,8 +78,7 @@ class RemoteLookListener extends StatelessWidget {
           context,
           (effects, catalog) =>
               catalog.blockedAmong(effects.previewCustomEffects),
-          (context) =>
-              _showLeftOut(context, context.l10n.videoEditorLookBlocked),
+          (context) => _onBlocked(context, ref),
         ),
         ..._whenAdded(
           context,
@@ -190,6 +195,11 @@ class RemoteLookListener extends StatelessWidget {
           },
         ),
       );
+  }
+
+  static void _onBlocked(BuildContext context, WidgetRef ref) {
+    ref.read(videoEditorProvider.notifier).invalidateFinalRenderedClip();
+    _showLeftOut(context, context.l10n.videoEditorLookBlocked);
   }
 
   static void _showLeftOut(BuildContext context, String message) {

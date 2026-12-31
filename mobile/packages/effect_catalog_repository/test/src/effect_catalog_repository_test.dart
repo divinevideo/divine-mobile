@@ -13,6 +13,13 @@ import '../helpers/signed_catalog.dart';
 
 class _MockEffectCatalogClient extends Mock implements EffectCatalogClient {}
 
+/// A cache whose database cannot be opened.
+class _BrokenCacheDao extends FakeCacheDao {
+  @override
+  Future<CacheEntry?> readEntry(String key) async =>
+      throw StateError('no database');
+}
+
 void main() {
   group(EffectCatalogRepository, () {
     late _MockEffectCatalogClient client;
@@ -155,7 +162,90 @@ void main() {
       });
     });
 
+    group('currentCatalog', () {
+      final withdrawn = signedCatalog(
+        revision: 4,
+        effects: [effectJson(state: 'blocked')],
+      );
+
+      test('brings a new catalog when the one it has is outdated', () async {
+        await storeCatalog(signedCatalog(revision: 3), ttl: Duration.zero);
+        publish(withdrawn);
+
+        final catalog = await createRepository().currentCatalog();
+
+        expect(catalog?.blockedLooks, {'divine.remoteLook.sunset'});
+      });
+
+      test('goes on with the one it has when a new one does not come or is '
+          'not accepted', () async {
+        await storeCatalog(signedCatalog(revision: 3), ttl: Duration.zero);
+        final repository = createRepository();
+
+        when(
+          () => client.fetchCatalog(),
+        ).thenThrow(const EffectCatalogDownloadException('no network'));
+        expect((await repository.currentCatalog())?.revision, 3);
+
+        publish(signedCatalog(revision: 9, privateKey: otherPrivateKey));
+        expect((await repository.currentCatalog())?.revision, 3);
+      });
+
+      test(
+        'does not wait for a slow one, but keeps it once it is here',
+        () async {
+          await storeCatalog(signedCatalog(revision: 3), ttl: Duration.zero);
+          final fetch = Completer<String>();
+          when(() => client.fetchCatalog()).thenAnswer((_) => fetch.future);
+          final repository = createRepository();
+
+          final catalog = await repository.currentCatalog(
+            patience: Duration.zero,
+          );
+          expect(catalog?.revision, 3);
+
+          // Shares the download that is still under way.
+          final next = repository.watchCatalog().toList();
+          fetch.complete(withdrawn);
+          await next;
+
+          expect((await repository.storedCatalog())?.revision, 4);
+          verify(() => client.fetchCatalog()).called(1);
+        },
+      );
+    });
+
     group('storedCatalog', () {
+      test('reads the catalog from its file when the cache cannot be '
+          'opened', () async {
+        publish(signedCatalog(revision: 3));
+        await createRepository().watchCatalog().toList();
+        await CacheSync.init(dao: _BrokenCacheDao());
+
+        expect((await createRepository().storedCatalog())?.revision, 3);
+      });
+
+      test('is none when neither the cache nor the file can be read', () async {
+        await CacheSync.init(dao: _BrokenCacheDao());
+        final repository = EffectCatalogRepository(
+          client: client,
+          trustedKeys: {trustedKey},
+          tablesDirectory: () async =>
+              throw const FileSystemException('no access'),
+        );
+
+        expect(await repository.storedCatalog(), isNull);
+      });
+
+      test('deletes a file that is damaged', () async {
+        final file = File(p.join(tables.path, 'looks', 'catalog.json'))
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([0xff, 0xfe, 0x00]);
+
+        expect(await createRepository().storedCatalog(), isNull);
+        expect(file.existsSync(), isFalse);
+      });
+
       test('drops one signed with a key the app no longer trusts', () async {
         await storeCatalog(signedCatalog(privateKey: otherPrivateKey));
 
