@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:effect_catalog_repository/src/catalog_entry.dart';
+import 'package:effect_catalog_repository/src/catalog_look.dart';
 import 'package:effect_catalog_repository/src/catalog_mix.dart';
 import 'package:effect_catalog_repository/src/effect_catalog.dart';
 import 'package:effect_catalog_repository/src/effect_catalog_exceptions.dart';
@@ -62,9 +63,14 @@ List<String> effectCatalogProblems(
   ];
 }
 
-/// What to look at in the catalog [content] although it can go out: one line
-/// for each listed mix with a blocked look. The app hides such a mix, and an
-/// urgent block must not wait until someone has edited the mixes.
+/// What to look at in the catalog [content] although it can go out, one line
+/// for each:
+///
+/// * a listed mix with a blocked look: the app hides it, and an urgent block
+///   must not wait until someone has edited the mixes;
+/// * a block of an id that no look or mix can have, which is likely mistyped;
+/// * an effect of a listed mix at strength 0, which only an intro or an outro
+///   still draws.
 ///
 /// Empty for what is no catalog, which [effectCatalogProblems] reports.
 List<String> effectCatalogWarnings(String content) {
@@ -72,10 +78,18 @@ List<String> effectCatalogWarnings(String content) {
   if (catalog == null) return const [];
   final blocked = catalog.blockedLooks;
   return [
-    for (final mix in catalog.listedMixes)
+    for (final id in catalog.otherBlockedIds)
+      if (!id.startsWith(CatalogLook.idPrefix) &&
+          !id.startsWith(CatalogMix.idPrefix))
+        '$id: no look or mix has such an id, so this blocks none.',
+    for (final mix in catalog.listedMixes) ...[
       for (final name in {for (final effect in mix.effects) effect.name})
         if (blocked.contains(name))
           '${mix.id}: $name is blocked, so the app hides the mix.',
+      for (final effect in mix.effects)
+        if (effect.strength == 0)
+          '${mix.id}: ${effect.name} has strength 0, so it may draw nothing.',
+    ],
   ];
 }
 
@@ -98,16 +112,25 @@ List<String> _entryProblemsOf(Object? entry, Set<String> ids) {
   final read = catalogEntryFrom(entry);
   final id = read?.id ?? blockedIdFrom(entry);
   if (id == null) return const ['the app cannot read it.'];
-  final state = (entry! as Map<dynamic, dynamic>)['state'];
+  final json = entry! as Map<dynamic, dynamic>;
+  final state = json['state'];
+  final names = read == null ? null : json['name'] as Map<dynamic, dynamic>;
   return [
     if (!ids.add(id)) 'it is in the catalog twice.',
     if (!CatalogEntryState.values.asNameMap().containsKey(state))
       'the app does not know the state $state.',
     for (final MapEntry(key: language, value: name)
-        in (read?.names ?? const <String, String>{}).entries)
-      if (name.trim().isEmpty) 'its name is empty ($language).',
+        in (names ?? const <dynamic, dynamic>{}).entries) ...[
+      if (name is! String || name.trim().isEmpty)
+        'its name is empty ($language).',
+      if (!_languagePattern.hasMatch(language as String))
+        'the app looks for no name in $language.',
+    ],
   ];
 }
+
+/// A language as the app looks a name up: without a region, so never `pt-BR`.
+final _languagePattern = RegExp(r'^[a-z]{2,3}$');
 
 List<String> _problemsOf(
   CatalogMix mix,

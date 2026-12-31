@@ -104,10 +104,10 @@ A mix is an entry of the same list with its own `kind`:
 - **Names:** `mobile/tools/catalog_effects.json` lists the names of all effects a mix can have. That is every effect in the app but the emoji rain, which needs a picture of the emoji. They never change, even when the code calls an effect something else (`catalogEffectName`). A test keeps the list and the code equal.
 - **Timing:** An intro plays at the start and an outro at the end, each for its usual length. Everything else plays over the whole video.
 - **Not offered:** The app hides a mix when it does not have one of its effects or cannot use it in a mix, and when one of its looks is missing from the catalog, `retired` or `blocked`.
-- **Looks in a mix:** The app loads the color table when the tile of the mix shows. From then on the look behaves like one that was picked on its own.
+- **Looks in a mix:** The app loads the color tables of all mixes it offers when the effect styles open. From then on the look behaves like one that was picked on its own.
 - **More than a strength:** A mix that also sets a color or a direction needs a new kind, `mix2`. This app would ignore the setting and draw the mix wrong.
 
-`dart run tools/check_effect_catalog.dart <file>` (from `mobile/`) checks the catalog content before it is signed. It refuses entries the app cannot read, an id that is there twice, an empty name, a `state` the app does not know, and mixes with an unknown effect, a flashing one, one named twice, a `retired` look, or two effects that read earlier frames. A mix with a `blocked` look only gets a warning: the app hides it, and an urgent block must not wait for an edit of the mixes.
+`dart run tools/check_effect_catalog.dart <file>` (from `mobile/`) checks the catalog content before it is signed. It refuses entries the app cannot read, an id that is there twice, a name that is empty or in a language with a region such as `pt-BR`, a `state` the app does not know, and mixes with an unknown effect, a flashing one, one named twice, a `retired` look, or two effects that read earlier frames. A mix with a `blocked` look only gets a warning: the app hides it, and an urgent block must not wait for an edit of the mixes. It also warns about a block of an id that no look or mix can have, and about an effect at strength 0.
 
 ### Color tables
 

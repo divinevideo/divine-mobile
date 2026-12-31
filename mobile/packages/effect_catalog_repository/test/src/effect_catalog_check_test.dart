@@ -84,17 +84,21 @@ void main() {
       }
     });
 
-    test('refuses an empty name in any language', () {
+    test('refuses a name the app would replace with the English one', () {
       expect(
         problemsOf([
           mixJson(
-            name: {'en': 'New Year', 'de': ' '},
+            name: {'en': 'New Year', 'de': ' ', 'fr': null, 'pt-BR': 'Ano'},
             effects: [
               {'effect': 'glow', 'strength': 0.5},
             ],
           ),
         ]),
-        ['divine.mix.newYear: its name is empty (de).'],
+        [
+          'divine.mix.newYear: its name is empty (de).',
+          'divine.mix.newYear: its name is empty (fr).',
+          'divine.mix.newYear: the app looks for no name in pt-BR.',
+        ],
       );
     });
 
@@ -225,6 +229,36 @@ void main() {
           mixOf(['divine.remoteLook.sunset'], state: 'retired'),
         ]),
         isEmpty,
+      );
+    });
+
+    test('names a block of an id that no look or mix can have', () {
+      const typo = 'divine.remotelook.sunset';
+      expect(
+        warningsOf([
+          {'id': typo, 'state': 'blocked'},
+          {'id': 'divine.remoteLook.sunset', 'state': 'blocked'},
+          {'id': 'divine.mix.newYear', 'state': 'blocked'},
+        ]),
+        [
+          '$typo: no look or mix has such an id, so this blocks none.',
+        ],
+      );
+    });
+
+    test('names an effect at strength 0', () {
+      expect(
+        warningsOf([
+          mixJson(
+            effects: [
+              {'effect': 'glow', 'strength': 0},
+              {'effect': 'divine.fog', 'strength': 0.1},
+            ],
+          ),
+        ]),
+        [
+          'divine.mix.newYear: glow has strength 0, so it may draw nothing.',
+        ],
       );
     });
 
