@@ -19,6 +19,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/desktop_stage/desktop_stage_shortcuts.dart';
 import 'package:openvine/widgets/media_chrome_backdrop.dart';
+import 'package:openvine/widgets/video_feed_item/feed_settings_menu_motion.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Scrim-30 backdrop-blurred capsule housing the playback toggles:
@@ -31,7 +32,12 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
     super.key,
     this.onAutoAdvanceToggled,
     this.allowAutoAdvanceWithReducedMotion = false,
+    this.reveal = kAlwaysCompleteAnimation,
   });
+
+  /// Unrolls the pill from its trailing end while this runs from 0 to 1, as
+  /// [FeedSettingsMenuMotion] describes. Shown in full by default.
+  final Animation<double> reveal;
 
   /// Whether to offer the Auto toggle under reduced motion. Pass `true` only
   /// where Auto cuts to the next video instead of animating a page swipe.
@@ -47,36 +53,88 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chromeForeground = MediaChromeBackdrop.foregroundOf(context);
-    return MediaChromeBackdrop(
-      borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: VineTheme.scrim15),
-      boxShadow: const [BoxShadow(color: VineTheme.shadow25, blurRadius: 4)],
+    final background = MediaChromeBackdrop.backgroundOf(context);
+    final toggles = [
+      _PlaybackModeToggle(
+        foregroundColor: chromeForeground,
+        onAutoAdvanceToggled: onAutoAdvanceToggled,
+        allowAutoAdvanceWithReducedMotion: allowAutoAdvanceWithReducedMotion,
+      ),
+      _AudioToggle(foregroundColor: chromeForeground),
+      _CaptionsToggle(foregroundColor: chromeForeground),
+      _ReactionsToggle(foregroundColor: chromeForeground),
+    ];
+    return AnimatedBuilder(
+      animation: reveal,
+      builder: (context, child) {
+        // Fades the colors rather than the pill: inside an Opacity layer the
+        // backdrop blur has no video to blur.
+        final opacity = FeedSettingsMenuMotion.opacity(reveal.value);
+        return MediaChromeBackdrop(
+          color: background.fadedBy(opacity),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: VineTheme.scrim15.fadedBy(opacity)),
+          boxShadow: [
+            BoxShadow(
+              color: VineTheme.shadow25.fadedBy(opacity),
+              blurRadius: 4,
+            ),
+          ],
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            widthFactor: FeedSettingsMenuMotion.widthFactor(reveal.value),
+            heightFactor: 1,
+            child: child,
+          ),
+        );
+      },
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: [
-            _PlaybackModeToggle(
-              foregroundColor: chromeForeground,
-              onAutoAdvanceToggled: onAutoAdvanceToggled,
-              allowAutoAdvanceWithReducedMotion:
-                  allowAutoAdvanceWithReducedMotion,
-            ),
-            _AudioToggle(
-              foregroundColor: chromeForeground,
-            ),
-            _CaptionsToggle(
-              foregroundColor: chromeForeground,
-            ),
-            _ReactionsToggle(
-              foregroundColor: chromeForeground,
-            ),
+            for (final (index, toggle) in toggles.indexed)
+              _ToggleReveal(
+                reveal: reveal,
+                order: toggles.length - 1 - index,
+                child: toggle,
+              ),
           ],
         ),
       ),
     );
   }
+}
+
+extension on Color {
+  Color fadedBy(double opacity) => withValues(alpha: a * opacity);
+}
+
+/// Pops a toggle into the pill as number [order] while the pill unrolls.
+class _ToggleReveal extends StatelessWidget {
+  const _ToggleReveal({
+    required this.reveal,
+    required this.order,
+    required this.child,
+  });
+
+  final Animation<double> reveal;
+  final int order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: reveal,
+    builder: (context, child) => Opacity(
+      opacity: FeedSettingsMenuMotion.toggleOpacity(reveal.value, order),
+      child: Transform.scale(
+        scale: FeedSettingsMenuMotion.toggleScale(reveal.value, order),
+        child: child,
+      ),
+    ),
+    child: child,
+  );
 }
 
 /// The same four toggles laid out for the desktop stage: side by side in the
