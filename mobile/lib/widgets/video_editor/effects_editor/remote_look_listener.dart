@@ -4,33 +4,42 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effect_catalog/effect_catalog_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// Asks for a new catalog when the effects picker opens, keeps the color table
-/// of every look the preview shows on the device, and shows a snackbar when one
-/// does not download or the look was withdrawn.
+/// Asks for a new catalog when the effects picker opens or the video has a
+/// look of it, keeps the color table of every look the preview shows on the
+/// device, and shows a snackbar when one does not download or the look was
+/// withdrawn.
 ///
 /// A table only a tile of the picker asked for fails without a word: the tile
 /// shows the plain picture.
-class RemoteLookListener extends StatelessWidget {
+///
+/// A withdrawn look also discards the finished video of a draft, which was
+/// made with it: the editor shows the video without the look, so that is how
+/// it has to be posted.
+class RemoteLookListener extends ConsumerWidget {
   const RemoteLookListener({required this.child, super.key});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MultiBlocListener(
       listeners: [
-        // The picker is about to offer the looks.
+        // The picker is about to offer the looks, or a draft opened with one,
+        // which may have been withdrawn since.
         BlocListener<VideoEditorEffectsCubit, VideoEditorEffectsState>(
           listenWhen: (previous, current) =>
-              !previous.isEditing && current.isEditing,
+              (!previous.isEditing && current.isEditing) ||
+              (_looksOf(previous).isEmpty && _looksOf(current).isNotEmpty),
           listener: (context, state) => runDetached(
             context.read<EffectCatalogCubit>().refresh(),
             'refresh the effect catalog',
@@ -82,7 +91,7 @@ class RemoteLookListener extends StatelessWidget {
                 .intersection(blocked)
                 .containsAll(_looksOf(current).intersection(blocked));
           },
-          listener: (context, state) => _showBlocked(context),
+          listener: (context, state) => _onBlocked(context, ref),
         ),
         BlocListener<EffectCatalogCubit, EffectCatalogState>(
           listenWhen: (previous, current) => current.blockedLooks
@@ -91,7 +100,7 @@ class RemoteLookListener extends StatelessWidget {
                 _looksOf(context.read<VideoEditorEffectsCubit>().state),
               )
               .isNotEmpty,
-          listener: (context, state) => _showBlocked(context),
+          listener: (context, state) => _onBlocked(context, ref),
         ),
       ],
       child: child,
@@ -143,7 +152,8 @@ class RemoteLookListener extends StatelessWidget {
       );
   }
 
-  static void _showBlocked(BuildContext context) {
+  static void _onBlocked(BuildContext context, WidgetRef ref) {
+    ref.read(videoEditorProvider.notifier).invalidateFinalRenderedClip();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
