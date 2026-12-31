@@ -47,8 +47,7 @@ class VideoRecorderCameraPreview extends StatelessWidget {
   final bool enableTapToFocus;
 
   /// How far above the bottom edge the middle of the record button is, which
-  /// the camera's picture opens around, or `null` where the picture is the
-  /// shutter itself.
+  /// the camera's picture opens around, or `null` to open it from the middle.
   final double? shutterInset;
 
   /// Whether a sideways swipe across the picture switches the look's filter,

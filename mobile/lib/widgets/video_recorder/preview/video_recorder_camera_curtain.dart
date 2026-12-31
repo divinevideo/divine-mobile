@@ -25,7 +25,7 @@ import 'package:openvine/widgets/video_tile_transition/laid_out_transform_path.d
 /// the cover is plain and fades.
 ///
 /// Belongs above the key that remounts the preview with each camera: below it,
-/// the global key in here would carry the old preview over.
+/// a new camera would throw this state away, and the last picture with it.
 class VideoRecorderCameraCurtain extends StatefulWidget {
   const VideoRecorderCameraCurtain({
     required this.child,
