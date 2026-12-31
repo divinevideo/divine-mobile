@@ -35,6 +35,7 @@ class NotifyBellState extends Equatable {
     this.status = NotifyBellStatus.initial,
     this.isSubscribed = false,
     this.relayGap,
+    this.saves,
   });
 
   final NotifyBellStatus status;
@@ -45,6 +46,11 @@ class NotifyBellState extends Equatable {
   /// Which relays did not answer, when they are why [status] is
   /// [NotifyBellStatus.unavailable] or [NotifyBellStatus.failure].
   final RelayGap? relayGap;
+
+  /// The saves behind [NotifyBellStatus.saving]: how many are still running,
+  /// and whether the list holds this bell after those that came back, which is
+  /// what a refusal goes back to.
+  final ({int running, bool listed})? saves;
 
   /// Whether the bell may be tapped.
   bool get isInteractive => status != NotifyBellStatus.initial && !isChecking;
@@ -65,19 +71,58 @@ class NotifyBellState extends Equatable {
   bool isRetryAfter(NotifyBellState previous) =>
       previous.relayGap != null && relayGap == null;
 
-  /// Copy of this state at [status], with [relayGap] only when it is given.
+  /// This state after a tap: flipped, with one more save running.
+  NotifyBellState afterTap() {
+    final (:running, :listed) = saves ?? (running: 0, listed: isSubscribed);
+    return copyWith(
+      status: NotifyBellStatus.saving,
+      isSubscribed: !isSubscribed,
+      saves: (running: running + 1, listed: listed),
+    );
+  }
+
+  /// This state after the oldest running save, the one that asked for
+  /// [subscribe], came back with [result].
+  ///
+  /// The bell settles with the last one: earlier results only change what a
+  /// refusal goes back to.
+  NotifyBellState afterSave(
+    PeopleListPublishResult result, {
+    required bool subscribe,
+  }) {
+    final before = saves ?? (running: 1, listed: !subscribe);
+    final refused = result.status == PeopleListPublishStatus.failed;
+    // submitted and noop both leave the list as the viewer wants it.
+    final listed = refused ? before.listed : subscribe;
+    if (before.running > 1) {
+      return copyWith(
+        status: NotifyBellStatus.saving,
+        saves: (running: before.running - 1, listed: listed),
+      );
+    }
+    return copyWith(
+      status: refused ? NotifyBellStatus.failure : NotifyBellStatus.ready,
+      isSubscribed: listed,
+      relayGap: result.relayGap,
+    );
+  }
+
+  /// Copy of this state at [status], with [relayGap] and [saves] only when
+  /// they are given.
   NotifyBellState copyWith({
     required NotifyBellStatus status,
     bool? isSubscribed,
     RelayGap? relayGap,
+    ({int running, bool listed})? saves,
   }) {
     return NotifyBellState(
       status: status,
       isSubscribed: isSubscribed ?? this.isSubscribed,
       relayGap: relayGap,
+      saves: saves,
     );
   }
 
   @override
-  List<Object?> get props => [status, isSubscribed, relayGap];
+  List<Object?> get props => [status, isSubscribed, relayGap, saves];
 }

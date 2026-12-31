@@ -69,8 +69,12 @@ void main() {
     const savingOn = NotifyBellState(
       status: NotifyBellStatus.saving,
       isSubscribed: true,
+      saves: (running: 1, listed: false),
     );
-    const savingOff = NotifyBellState(status: NotifyBellStatus.saving);
+    const savingOff = NotifyBellState(
+      status: NotifyBellStatus.saving,
+      saves: (running: 1, listed: true),
+    );
     const unavailable = NotifyBellState(
       status: NotifyBellStatus.unavailable,
       relayGap: _gap,
@@ -241,19 +245,16 @@ void main() {
             ownerPubkey: _viewer,
             seriesCoordinate: _series,
           ),
-        ).thenAnswer(
-          (_) async => const PeopleListPublishResult.submitted(eventId: 'f'),
-        );
+        ).thenAnswer((_) => publish.future);
         final cubit = build();
         await cubit.load();
         addTearDown(cubit.close);
         subscriptions.add(const {});
         await pumpEventQueue();
 
-        final turnedOn = cubit.toggle();
-        await cubit.toggle();
+        final taps = Future.wait([cubit.toggle(), cubit.toggle()]);
         publish.complete(const PeopleListPublishResult.submitted(eventId: 'e'));
-        await turnedOn;
+        await taps;
 
         expect(cubit.state, unsubscribed);
         verifyInOrder([
@@ -266,6 +267,40 @@ void main() {
             seriesCoordinate: _series,
           ),
         ]);
+      });
+
+      test('saves a quick second tap even when the strip is left '
+          'meanwhile', () async {
+        final publish = Completer<PeopleListPublishResult>();
+        const saved = PeopleListPublishResult.submitted(eventId: 'e');
+        when(
+          () => repository.subscribeToSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).thenAnswer((_) => publish.future);
+        when(
+          () => repository.unsubscribeFromSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).thenAnswer((_) => publish.future);
+        final cubit = build();
+        await cubit.load();
+        subscriptions.add(const {});
+        await pumpEventQueue();
+
+        final taps = Future.wait([cubit.toggle(), cubit.toggle()]);
+        await cubit.close();
+        publish.complete(saved);
+        await taps;
+
+        verify(
+          () => repository.unsubscribeFromSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).called(1);
       });
 
       // The repository re-reads the list before it publishes, and that read
@@ -395,6 +430,29 @@ void main() {
             isA<StateError>(),
           ),
         ],
+      );
+
+      late Completer<PeopleListPublishResult> publish;
+      blocTest<SeriesNotifyBellCubit, NotifyBellState>(
+        'logs why a save failed after the strip was left',
+        setUp: () {
+          publish = Completer<PeopleListPublishResult>();
+          when(
+            () => repository.subscribeToSeries(
+              ownerPubkey: _viewer,
+              seriesCoordinate: _series,
+            ),
+          ).thenAnswer((_) => publish.future);
+        },
+        build: build,
+        seed: () => unsubscribed,
+        act: (cubit) async {
+          final toggle = cubit.toggle();
+          await cubit.close();
+          publish.completeError(StateError('malformed list'));
+          await toggle;
+        },
+        errors: () => [isA<Reportable<Object>>()],
       );
     });
   });
