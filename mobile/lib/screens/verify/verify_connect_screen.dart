@@ -258,11 +258,9 @@ class _VerifyConnectViewState extends State<VerifyConnectView> {
       );
       return;
     }
-    if (error == null) {
-      // A new try: what was said about the last one no longer holds.
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      return;
-    }
+    // What was said about the last try no longer holds.
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (error == null) return;
     // With the flag on there is somewhere to go next, so the refusal asks
     // rather than tells. With it off there is nowhere to buy, and the
     // snackbar below says the proof post still works.
@@ -280,7 +278,7 @@ class _VerifyConnectViewState extends State<VerifyConnectView> {
       showRelayGapSnackBar(context, gap);
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       DivineSnackbarContainer.snackBar(switch (error) {
         VerifyConnectError.proofRejected => l10n.verifyErrorProofRejected,
         VerifyConnectError.proofMissingNpub => l10n.verifyErrorProofMissingNpub,

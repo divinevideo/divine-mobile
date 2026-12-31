@@ -193,9 +193,9 @@ class _RsvpStickerView extends ConsumerWidget {
         ? l10n.videoStickerPollNotReady
         : null;
     if (reason != null) {
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(DivineSnackbarContainer.snackBar(reason));
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(DivineSnackbarContainer.snackBar(reason));
       return;
     }
     onInteraction?.call();

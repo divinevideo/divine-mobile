@@ -625,6 +625,17 @@ void main() {
     late _MockAnalyticsEventSink analytics;
     late VerifyConnectCubit cubit;
 
+    setUpAll(() {
+      registerFallbackValue(
+        const IdentityClaim(
+          pubkey: _pubkey,
+          platform: 'telegram',
+          identity: 'divinechannel',
+          proof: '456',
+        ),
+      );
+    });
+
     setUp(() {
       repository = _MockIdentityClaimsRepository();
       analytics = _MockAnalyticsEventSink();
@@ -730,6 +741,39 @@ void main() {
 
       expect(find.byType(TextField), findsOneWidget);
       expect(find.text(pastedLink), findsOneWidget);
+    });
+
+    testWidgets('says at once what is wrong with the next link, in place of '
+        'the relay message', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      const gap = NoRelayAnswered();
+      when(() => repository.verifyClaim(any())).thenAnswer(
+        (_) async => const VerificationResult(
+          platform: 'telegram',
+          identity: 'divinechannel',
+          verified: true,
+          checkedAt: 1,
+          cached: false,
+        ),
+      );
+      when(() => repository.publishClaim(any())).thenThrow(
+        const IdentityClaimReadException('no relay answered', gap: gap),
+      );
+      Future<void> submit(String link) async {
+        await tester.enterText(find.byType(TextField), link);
+        await tester.pump();
+        await tester.tap(find.text(l10n.verifyConnectProofCta));
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester);
+      await submit('https://t.me/divinechannel/456');
+      expect(find.text(relayGapText(l10n, gap)), findsOneWidget);
+
+      await submit('https://t.me/c/2812345678/42');
+
+      expect(find.text(l10n.verifyErrorTelegramNotPublic), findsOneWidget);
+      expect(find.text(relayGapText(l10n, gap)), findsNothing);
     });
   });
 
