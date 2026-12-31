@@ -75,7 +75,9 @@ List<String> effectCatalogProblems(
 /// * a block of an id that no look, mix or shader effect can have, which is
 ///   likely mistyped;
 /// * an effect of a listed mix at strength 0, which only an intro or an outro
-///   still draws.
+///   still draws;
+/// * a shader effect with the text of a blocked one, which the app does not
+///   draw either.
 ///
 /// Empty for what is no catalog, which [effectCatalogProblems] reports.
 List<String> effectCatalogWarnings(String content) {
@@ -96,6 +98,11 @@ List<String> effectCatalogWarnings(String content) {
         if (effect.strength == 0)
           '${mix.id}: ${effect.name} has strength 0, so it may draw nothing.',
     ],
+    for (final CatalogShader(:id, :state, :spec) in catalog.shaders)
+      if (state != CatalogEntryState.blocked &&
+          (catalog.isTextBlocked(spec.glslHash) ||
+              catalog.isTextBlocked(spec.metalHash)))
+        '$id: it has the text of a blocked effect, so nothing draws it.',
   ];
 }
 

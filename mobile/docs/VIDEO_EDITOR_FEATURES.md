@@ -316,7 +316,7 @@ Open feature requests for things the editor does not do yet:
 - Clips: ghost mode in the editor, for smoother transitions and loops ([#9573](https://github.com/divinevideo/divine-mobile/issues/9573)). The camera already has it.
 - Stickers: custom stickers of the creator's own ([#10315](https://github.com/divinevideo/divine-mobile/issues/10315)).
 - Frames around the video ([#7099](https://github.com/divinevideo/divine-mobile/issues/7099)).
-- Effects: new color looks ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)) and shader effects ([#12856](https://github.com/divinevideo/divine-mobile/issues/12856)) without an app release, as planned in [`2026-12-26-remote-video-effects.md`](../../docs/plans/2026-12-26-remote-video-effects.md). The app can load, preview and export both; publishing them is still open, so the picker offers none yet.
+- Effects: new color looks ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)) and shader effects ([#12856](https://github.com/divinevideo/divine-mobile/issues/12856)) without an app release, as planned in [`2026-12-26-remote-video-effects.md`](../../docs/plans/2026-12-26-remote-video-effects.md). The app can load, preview and export both, and [a script](EFFECT_CATALOG.md) publishes them. The account that signs them is still missing, so the picker offers none yet.
 
 ## Deliberately not supported
 

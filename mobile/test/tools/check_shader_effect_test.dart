@@ -60,6 +60,9 @@ void main() {
         (withSetting({'group': null}), 'no group'),
         (withSetting({'unit': 'seconds'}), 'no unit seconds'),
         (withSetting({'key': 'intensity'}), 'cannot be read'),
+        (entry()..['version'] = 0, '1 or more'),
+        (entry()..['flash'] = true, 'unknown field flash'),
+        (withSetting({'maximum': 2}), 'size: unknown field maximum'),
       ]) {
         expect(problemsOf(json), [contains(problem)], reason: problem);
       }
@@ -69,6 +72,44 @@ void main() {
         problemsOf(entry(), glslText: 'a' * (64 * 1024 + 1)),
         hasLength(1),
       );
+    });
+  });
+
+  group('readShaderEffect', () {
+    late Directory folder;
+
+    setUp(() => folder = Directory.systemTemp.createTempSync('shader-test-'));
+    tearDown(() => folder.deleteSync(recursive: true));
+
+    void write(String name, String content) =>
+        File('${folder.path}/$name').writeAsStringSync(content);
+
+    test('takes the GLSL text for Metal as well, unless there is one', () {
+      write('effect.json', jsonEncode(entry()));
+      write('effect.glsl', text);
+
+      final shared = readShaderEffect(folder).effect!;
+      expect(shared.metalText, text);
+      expect(shared.spec.metalHash, shared.spec.glslHash);
+
+      write('effect.metal', '$text\n');
+      final own = readShaderEffect(folder).effect!;
+      expect(own.metalText, '$text\n');
+      expect(own.spec.metalHash, isNot(own.spec.glslHash));
+    });
+
+    test('says what it cannot read', () {
+      expect(
+        readShaderEffect(folder).problems,
+        [endsWith('effect.json is missing')],
+      );
+      write('effect.json', '{');
+      expect(
+        readShaderEffect(folder).problems,
+        [endsWith('effect.glsl is missing')],
+      );
+      write('effect.glsl', text);
+      expect(readShaderEffect(folder).problems, [contains('is not JSON')]);
     });
   });
 

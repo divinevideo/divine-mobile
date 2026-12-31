@@ -17,7 +17,8 @@
 // files. tools/shader_effect_check/example is an effect to start from.
 //
 // The last line printed is `OK`, and the exit code 0, only when everything
-// passed. It signs and uploads nothing.
+// passed. It signs and uploads nothing. tools/publish_effect_catalog.dart makes
+// the same check of every shader effect that is new or changed.
 
 import 'dart:convert';
 import 'dart:io';
@@ -25,8 +26,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:effect_catalog_repository/src/catalog_file.dart';
-import 'package:effect_catalog_repository/src/shader_spec.dart';
+import 'package:effect_catalog_repository/effect_catalog_format.dart';
 import 'package:flash_detector/flash_detector.dart';
 
 /// The size the texts are compared at: a quarter of a 1080p frame.
@@ -72,20 +72,9 @@ Future<List<String>> checkShaderEffect(
   Directory folder, {
   void Function(String line)? log,
 }) async {
-  final glsl = File('${folder.path}/effect.glsl');
-  final metal = File('${folder.path}/effect.metal');
-  final entry = File('${folder.path}/effect.json');
-  for (final file in [entry, glsl]) {
-    if (!file.existsSync()) return ['${file.path} is missing'];
-  }
-  final glslText = glsl.readAsStringSync();
-  final metalText = metal.existsSync() ? metal.readAsStringSync() : glslText;
-  final (:spec, :problems) = readEntry(
-    jsonDecode(entry.readAsStringSync()),
-    glslText: glslText,
-    metalText: metalText,
-  );
-  if (spec == null) return problems;
+  final (:effect, :problems) = readShaderEffect(folder);
+  if (effect == null) return problems;
+  final (json: _, :spec, :glslText, :metalText) = effect;
 
   final work = Directory.systemTemp.createTempSync('shader_effect_check');
   try {
@@ -105,6 +94,57 @@ Future<List<String>> checkShaderEffect(
     work.deleteSync(recursive: true);
   }
   return problems;
+}
+
+/// What a folder with a shader effect holds: its `effect.json`, what the app
+/// makes of it, and its two texts.
+typedef ShaderEffect = ({
+  Map<String, dynamic> json,
+  ShaderSpec spec,
+  String glslText,
+  String metalText,
+});
+
+/// The effect in [folder], or `null` when it cannot be read, and what is wrong
+/// with it as far as that shows without drawing it.
+({ShaderEffect? effect, List<String> problems}) readShaderEffect(
+  Directory folder,
+) {
+  final glsl = File('${folder.path}/effect.glsl');
+  final metal = File('${folder.path}/effect.metal');
+  final entry = File('${folder.path}/effect.json');
+  for (final file in [entry, glsl]) {
+    if (!file.existsSync()) {
+      return (effect: null, problems: ['${file.path} is missing']);
+    }
+  }
+  final Object? json;
+  try {
+    json = jsonDecode(entry.readAsStringSync());
+  } on FormatException catch (error) {
+    return (
+      effect: null,
+      problems: ['effect.json is not JSON: ${error.message}'],
+    );
+  }
+  final glslText = glsl.readAsStringSync();
+  final metalText = metal.existsSync() ? metal.readAsStringSync() : glslText;
+  final (:spec, :problems) = readEntry(
+    json,
+    glslText: glslText,
+    metalText: metalText,
+  );
+  return (
+    effect: spec == null
+        ? null
+        : (
+            json: json! as Map<String, dynamic>,
+            spec: spec,
+            glslText: glslText,
+            metalText: metalText,
+          ),
+    problems: problems,
+  );
 }
 
 /// The effect [json] describes with the two texts, as the catalog would hold
@@ -138,6 +178,18 @@ Future<List<String>> checkShaderEffect(
   } else {
     problems.add('name has to have an English one, under "en"');
   }
+  // The app would leave them out without a word.
+  for (final field in json.keys) {
+    if (!_fields.contains(field)) problems.add('unknown field $field');
+  }
+  if (json['settings'] case final List<dynamic> settings) {
+    for (final setting in settings.whereType<Map<String, dynamic>>()) {
+      for (final field in setting.keys) {
+        if (_settingFields.contains(field)) continue;
+        problems.add('${setting['key']}: unknown field $field');
+      }
+    }
+  }
   final spec = ShaderSpec.fromJson({
     ...json,
     'glsl': {'sha256': '${sha256.convert(utf8.encode(glslText))}'},
@@ -147,6 +199,7 @@ Future<List<String>> checkShaderEffect(
     problems.add('version, category, flashes or a setting cannot be read');
     return (spec: null, problems: problems);
   }
+  if (spec.version < 1) problems.add('version has to be 1 or more');
 
   const settings = 'lib/models/video_editor/effect_setting.dart';
   final categories = enumNames(
@@ -171,6 +224,18 @@ Future<List<String>> checkShaderEffect(
   }
   return (spec: spec, problems: problems);
 }
+
+const _fields = {'id', 'version', 'name', 'category', 'flashes', 'settings'};
+const _settingFields = {
+  'type',
+  'key',
+  'label',
+  'group',
+  'unit',
+  'default',
+  'min',
+  'max',
+};
 
 /// The names of the values of the enum [name] in the app's source [path],
 /// which needs Flutter to be imported.
@@ -474,13 +539,18 @@ class _Renderer {
   String get _helper => '${work.path}/draw';
 
   Future<void> build() async {
-    final built = await Process.run('swiftc', [
-      '-O',
-      '-suppress-warnings',
-      '-o',
-      _helper,
-      'tools/shader_effect_check/main.swift',
-    ]);
+    final ProcessResult built;
+    try {
+      built = await Process.run('swiftc', [
+        '-O',
+        '-suppress-warnings',
+        '-o',
+        _helper,
+        'tools/shader_effect_check/main.swift',
+      ]);
+    } on ProcessException catch (error) {
+      throw _DrawException('Drawing it needs a Mac with Xcode: $error');
+    }
     if (built.exitCode != 0) throw _DrawException('${built.stderr}');
   }
 

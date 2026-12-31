@@ -1,6 +1,6 @@
 # Loading video effects from the backend
 
-**Status:** The app side of stage 1 is built ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)): the renderers, the catalog, the storage and the picker tiles. It stays inactive until `AppConfig.effectCatalogKeys` holds a key. The same goes for effect mixes ([#12855](https://github.com/divinevideo/divine-mobile/issues/12855)). The app side of stage 2 is built as well ([#12856](https://github.com/divinevideo/divine-mobile/issues/12856)) and waits for the same key. The publish script, the keys and the first look are still open. Drafts keep effects the app does not know ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)), and saved styles never lose them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts and about blocked looks, which were updated on 2026-12-31.
+**Status:** The app side of stage 1 is built ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)): the renderers, the catalog, the storage and the picker tiles. It stays inactive until `AppConfig.effectCatalogKeys` holds a key. The same goes for effect mixes ([#12855](https://github.com/divinevideo/divine-mobile/issues/12855)). The app side of stage 2 is built as well ([#12856](https://github.com/divinevideo/divine-mobile/issues/12856)) and waits for the same key. The [publish script](../../mobile/docs/EFFECT_CATALOG.md) takes looks, mixes and shader effects; the keys and the first effect are still open. Drafts keep effects the app does not know ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)), and saved styles never lose them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts and about blocked looks, which were updated on 2026-12-31.
 
 ## Goal
 
@@ -107,7 +107,7 @@ A mix is an entry of the same list with its own `kind`:
 - **Looks in a mix:** The app loads the color tables of all mixes it offers when the effect styles open. From then on the look behaves like one that was picked on its own.
 - **More than a strength:** A mix that also sets a color or a direction needs a new kind, `mix2`. This app would ignore the setting and draw the mix wrong.
 
-`dart run tools/check_effect_catalog.dart <file>` (from `mobile/`) checks the catalog content before it is signed, and the publish script makes the same checks. They refuse entries the app cannot read, an id that is there twice, a name that is empty or in a language with a region such as `pt-BR`, a `state` or a platform in `shadersOffOn` the app does not know, and mixes with an unknown effect, a flashing one, one named twice, a `retired` look, or two effects that read earlier frames. A mix with a `blocked` look only gets a warning: the app hides it, and an urgent block must not wait for an edit of the mixes. There is also a warning about a block of an id that no look, mix or shader effect can have, and about an effect at strength 0.
+`dart run tools/check_effect_catalog.dart <file>` (from `mobile/`) checks the catalog content before it is signed, and the publish script makes the same checks. They refuse entries the app cannot read, an id that is there twice, a name that is empty or in a language with a region such as `pt-BR`, a `state` or a platform in `shadersOffOn` the app does not know, and mixes with an unknown effect, a flashing one, one named twice, a `retired` look, or two effects that read earlier frames. A mix with a `blocked` look only gets a warning: the app hides it, and an urgent block must not wait for an edit of the mixes. There is also a warning about a block of an id that no look, mix or shader effect can have, about an effect at strength 0, and about a shader effect with the text of a blocked one.
 
 ### Color tables
 
@@ -248,7 +248,7 @@ Before the picker offers a shader effect, the app draws it once off screen, away
 - it jumps into the picture instead of fading in
 - it flashes and `flashes` is not `true`
 
-It signs and uploads nothing.
+It signs and uploads nothing. The publish script makes the same check of every shader effect that is new or changed, and builds no catalog when one does not pass. A blocked one is not drawn, as a block must not wait.
 
 ## Signature and checks
 
@@ -277,10 +277,10 @@ We need a folder, a key and a script. There is no new service, no database and n
 | Part | What exists | What is missing |
 | --- | --- | --- |
 | Hosting | `static.divine.video`, used for the animated stickers today | Folders `effects/v1` and `effects/staging` |
-| Cache headers | Sticker files: one year, `immutable` | Same for color tables, only 5 minutes for `catalog.json` |
+| Cache headers | Sticker files: one year, `immutable` | Same for color tables and shader texts, only 5 minutes for `catalog.json` |
 | Write access | To be clarified | A token for the script, for this one bucket |
 | Signing | Keycast | An account for the effect catalog |
-| Script | `mobile/tools/publish_effect_catalog.dart` checks, builds, signs and uploads looks and mixes ([guide](../../mobile/docs/EFFECT_CATALOG.md)), `mobile/tools/check_shader_effect.dart` checks a shader effect | Sample images for the review |
+| Script | `mobile/tools/publish_effect_catalog.dart` checks, builds, signs and uploads looks, mixes and shader effects ([guide](../../mobile/docs/EFFECT_CATALOG.md)) | Sample images for the review |
 
 How a new look goes live:
 

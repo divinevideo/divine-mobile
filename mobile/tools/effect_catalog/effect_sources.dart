@@ -1,5 +1,5 @@
-// ABOUTME: Reads the looks and mixes Divine publishes without an app release:
-// ABOUTME: effects.json and the .cube files it names. Reports every problem.
+// ABOUTME: Reads the effects Divine publishes without an app release: effects.json
+// ABOUTME: and the .cube files and shader folders it names. Reports every problem.
 
 import 'dart:convert';
 import 'dart:io';
@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:effect_catalog_repository/effect_catalog_format.dart';
 import 'package:path/path.dart' as p;
 
+import '../check_shader_effect.dart' show readShaderEffect;
 import '../generate_looks.dart' show readCube;
 
 /// What keeps a catalog from being published, one line per problem.
@@ -72,7 +73,41 @@ class MixSource extends EffectSource {
   final List<Map<String, dynamic>> effects;
 }
 
-const _commonFields = {'id', 'kind', 'state', 'name'};
+/// A shader over the picture, with a text for Android and one for iOS and
+/// macOS.
+class ShaderSource extends EffectSource {
+  const ShaderSource({
+    required super.id,
+    required super.state,
+    required super.names,
+    required this.spec,
+    required this.texts,
+    required this.folder,
+  });
+
+  /// How the catalog names this kind.
+  static const kind = 'shader1';
+
+  final ShaderSpec spec;
+
+  /// Its texts, which [spec] names by their hashes.
+  final Map<CatalogFile, Uint8List> texts;
+
+  /// Where it was read from.
+  final Directory folder;
+}
+
+/// What `effects.json` says.
+typedef EffectsFile = ({
+  /// In its order, which is the order the app shows them in.
+  List<EffectSource> effects,
+
+  /// The platforms shader effects are switched off on.
+  List<String> shadersOffOn,
+});
+
+/// What every entry has. The rest is up to its kind.
+const _commonFields = {'id', 'kind', 'state'};
 
 /// The languages the app has, from the names of its translation files in
 /// [folder].
@@ -82,16 +117,31 @@ Set<String> appLanguages(Directory folder) => {
       ?RegExp(r'^app_(\w+)\.arb$').firstMatch(p.basename(file.path))?.group(1),
 };
 
-/// The looks and mixes `effects.json` in [folder] lists, in its order, which is
-/// the order the app shows them in.
+/// Reads `effects.json` in [folder] and the files it names.
 ///
-/// Throws [CatalogProblems] when any of them cannot be published.
-List<EffectSource> readEffects(
+/// Throws [CatalogProblems] when any of it cannot be published.
+EffectsFile readEffects(
   Directory folder, {
   required Set<String> languages,
 }) {
-  final entries = _readList(File(p.join(folder.path, 'effects.json')));
-  final problems = <String>[];
+  final file = File(p.join(folder.path, 'effects.json'));
+  final json = _readJson(file);
+  final entries = json['effects'];
+  if (entries is! List<dynamic> || entries.isEmpty) {
+    throw CatalogProblems.single(
+      '${file.path} needs a list "effects" with an entry.',
+    );
+  }
+  final problems = <String>[
+    // It would be lost without a word.
+    for (final field in json.keys)
+      if (field != 'effects' && field != _shadersOffOn)
+        '${file.path} has an unknown field "$field".',
+  ];
+  final off = json[_shadersOffOn] ?? const <dynamic>[];
+  if (off is! List<dynamic> || off.any((platform) => platform is! String)) {
+    problems.add('$_shadersOffOn: needs a list of platforms.');
+  }
   final effects = <EffectSource>[];
   final ids = <String>{};
   for (final (index, entry) in entries.indexed) {
@@ -108,10 +158,12 @@ List<EffectSource> readEffects(
     if (effect != null) effects.add(effect);
   }
   if (problems.isNotEmpty) throw CatalogProblems(problems);
-  return effects;
+  return (effects: effects, shadersOffOn: (off as List<dynamic>).cast());
 }
 
-List<dynamic> _readList(File file) {
+const _shadersOffOn = 'shadersOffOn';
+
+Map<String, dynamic> _readJson(File file) {
   if (!file.existsSync()) {
     throw CatalogProblems.single(
       '${file.path} does not exist.',
@@ -125,16 +177,7 @@ List<dynamic> _readList(File file) {
       '${file.path} is not JSON: ${error.message}',
     );
   }
-  if (json
-      case {
-        'effects': final List<dynamic> effects,
-      }
-      when effects.isNotEmpty) {
-    return effects;
-  }
-  throw CatalogProblems.single(
-    '${file.path} needs a list "effects" with an entry.',
-  );
+  return json is Map<String, dynamic> ? json : const {};
 }
 
 /// Reads one [entry] and adds what is wrong with it to [problems]. Returns
@@ -147,12 +190,19 @@ EffectSource? _readEffect(
 ) {
   final kind = entry['kind'];
   final (idPrefix, ownFields) = switch (kind) {
-    LookSource.kind => (CatalogLook.idPrefix, const {'version', 'cube'}),
-    MixSource.kind => (CatalogMix.idPrefix, const {'effects'}),
+    LookSource.kind => (
+      CatalogLook.idPrefix,
+      const {'name', 'version', 'cube'},
+    ),
+    MixSource.kind => (CatalogMix.idPrefix, const {'name', 'effects'}),
+    ShaderSource.kind => (CatalogShader.idPrefix, const {'folder'}),
     _ => (null, null),
   };
   if (idPrefix == null || ownFields == null) {
-    problems.add('needs a "kind": ${LookSource.kind}, ${MixSource.kind}.');
+    problems.add(
+      'needs a "kind": ${LookSource.kind}, ${MixSource.kind}, '
+      '${ShaderSource.kind}.',
+    );
     return null;
   }
   for (final field in entry.keys) {
@@ -169,6 +219,9 @@ EffectSource? _readEffect(
   if (state == null) {
     final states = CatalogEntryState.values.map((state) => state.name);
     problems.add('needs a "state": ${states.join(', ')}.');
+  }
+  if (kind == ShaderSource.kind) {
+    return _readShader(entry, folder, languages, problems, state);
   }
   final names = _readNames(entry['name'], languages, problems);
 
@@ -199,6 +252,53 @@ EffectSource? _readEffect(
 
 /// What follows the prefix of an id.
 final _namePattern = RegExp(r'^[a-z][A-Za-z0-9]*$');
+
+/// The name of a folder beside `effects.json`.
+final _folderPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]*$');
+
+/// Reads the shader effect of [entry], whose folder says all but its [state].
+ShaderSource? _readShader(
+  Map<String, dynamic> entry,
+  Directory folder,
+  Set<String> languages,
+  List<String> problems,
+  CatalogEntryState? state,
+) {
+  final name = entry['folder'];
+  if (name is! String || !_folderPattern.hasMatch(name)) {
+    problems.add(
+      'needs a "folder": the name of a folder beside effects.json.',
+    );
+    return null;
+  }
+  final shaderFolder = Directory(p.join(folder.path, name));
+  final (:effect, problems: found) = readShaderEffect(shaderFolder);
+  problems.addAll(found.map((problem) => '$problem.'));
+  if (effect == null) return null;
+  if (effect.json['id'] != entry['id']) {
+    problems.add('$name/effect.json has the id ${effect.json['id']}.');
+  }
+  final names = switch (effect.json['name']) {
+    final Map<String, dynamic> names
+        when names[CatalogEntry.englishCode] is String &&
+            names[CatalogEntry.englishCode] != '' =>
+      _readNames(names, languages, problems),
+    // `readShaderEffect` has said that the English one is missing.
+    _ => const <String, String>{},
+  };
+  if (problems.isNotEmpty) return null;
+  return ShaderSource(
+    id: entry['id'] as String,
+    state: state!,
+    names: names,
+    spec: effect.spec,
+    texts: {
+      CatalogFile.glsl: utf8.encode(effect.glslText),
+      CatalogFile.metal: utf8.encode(effect.metalText),
+    },
+    folder: shaderFolder,
+  );
+}
 
 List<Map<String, dynamic>> _readMixEffects(
   Object? json,

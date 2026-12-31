@@ -286,6 +286,31 @@ void main() {
       );
     });
 
+    test('names a shader effect with a text of a blocked one', () {
+      Map<String, Object?> shader(String name, String state, String hashes) =>
+          shaderJson(
+            id: 'divine.remoteShader.$name',
+            state: state,
+            glslHash: hashes[0] * 64,
+            metalHash: hashes[1] * 64,
+          );
+      const why = 'it has the text of a blocked effect, so nothing draws it.';
+
+      expect(
+        warningsOf([
+          shader('tide', 'blocked', 'ab'),
+          shader('flood', 'blocked', 'ab'),
+          shader('waves', 'listed', 'ac'),
+          shader('foam', 'retired', 'db'),
+          shader('spray', 'listed', 'dc'),
+        ]),
+        [
+          'divine.remoteShader.waves: $why',
+          'divine.remoteShader.foam: $why',
+        ],
+      );
+    });
+
     test('leaves what is no catalog to the problems', () {
       expect(effectCatalogWarnings('{}'), isEmpty);
     });

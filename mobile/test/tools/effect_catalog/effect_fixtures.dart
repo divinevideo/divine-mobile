@@ -54,9 +54,48 @@ Map<String, Object?> mixEntry(
   ],
 };
 
-void writeEffects(Directory folder, List<Object?> entries) =>
+/// An entry of `effects.json` for a shader effect. Its folder is [name].
+Map<String, Object?> shaderEntry(String name, {String state = 'listed'}) => {
+  'id': 'divine.remoteShader.$name',
+  'kind': 'shader1',
+  'state': state,
+  'folder': name,
+};
+
+/// Writes the folder of a shader effect, with [changes] to its `effect.json`.
+void writeShader(
+  Directory folder,
+  String name, {
+  String glsl = 'vec3 effect(vec2 p) { return tap(p); }',
+  String? metal,
+  Map<String, Object?> changes = const {},
+}) {
+  final shader = Directory('${folder.path}/$name')..createSync();
+  void write(String file, String content) =>
+      File('${shader.path}/$file').writeAsStringSync(content);
+  write('effect.glsl', glsl);
+  if (metal != null) write('effect.metal', metal);
+  write(
+    'effect.json',
+    jsonEncode({
+      'id': 'divine.remoteShader.$name',
+      'version': 1,
+      'name': {'en': name},
+      'category': 'art',
+      'flashes': false,
+      ...changes,
+    }),
+  );
+}
+
+/// Writes `effects.json` with [entries], and with [fields] beside them.
+void writeEffects(
+  Directory folder,
+  List<Object?> entries, {
+  Map<String, Object?> fields = const {},
+}) =>
     File('${folder.path}/effects.json')
-        .writeAsStringSync(jsonEncode({'effects': entries}));
+        .writeAsStringSync(jsonEncode({...fields, 'effects': entries}));
 
 void writeCube(Directory folder, String name, Rgb Function(Rgb) look) =>
     File('${folder.path}/$name.cube').writeAsStringSync(cubeOf(look));
