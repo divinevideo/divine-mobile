@@ -80,11 +80,13 @@ thing. Match on the variable name, not the prose.
 Funnelcake's `nostr.trusted_labelers` and `nostr.moderation_sources` tables are
 a third trust surface, distinct from both of the above. Their configured
 identity differs from the user-facing moderation account — it is `81549bc0…`
-as well, so that key holds this role on top of relay admin. Whether that is an
-intentional automated role or drift is tracked in
-`divinevideo/divine-mobile#8253`. A rotation must audit and reconcile those
-tables with the intended labeler roles rather than assuming every moderation
-role uses the shared support identity.
+as well, so that key holds this role on top of relay admin. That is
+intentional, not drift (`divinevideo/divine-mobile#8253`): `81549bc0…` signs for
+the relay manager, and the user-facing moderation key signs for the moderation
+service. Funnelcake should trust the moderation key in addition to `81549bc0…`,
+not instead of it; `divinevideo/divine-funnelcake#1661` tracks that and what has
+to be fixed there first. A rotation must audit those tables role by role rather
+than assuming every moderation role uses the shared support identity.
 
 ## What the client does with a retired key
 
@@ -152,12 +154,15 @@ The client half is small and belongs in one PR:
    `ModerationLabelService`'s own NIP-05 fallback. A stale value silently
    routes support traffic to the retired account for every one of those
    pin-anchored surfaces, and for reports too whenever live NIP-05
-   resolution is unavailable. Treat this step as transitional:
-   `divinevideo/divine-mobile#8355` decided on 2026-08-31 that
-   the client should resolve the moderation identity through NIP-05 instead of
-   a shipped pubkey, so that rotation no longer needs an app release.
-   `divinevideo/divine-mobile#8253` owns that change; until it lands, a
-   rotation still needs one.
+   resolution is unavailable. A rotation therefore needs an app release.
+   `divinevideo/divine-mobile#8355` decided on 2026-08-31 that the client
+   should resolve the moderation identity through NIP-05, and labels and
+   reports do. The pinned support row keeps the shipped key on purpose
+   (`divinevideo/divine-mobile#8253`), because the protected-minor gate checks
+   the same key. That gate also requires NIP-05 to still resolve to it. So once
+   NIP-05 moves to the incoming key, a build without the new constant hides the
+   row from restricted minors, and everyone else still writes to the outgoing
+   key until they update.
 4. Confirm `ModerationLabelService._migrateLegacyPubkey` covers the new entry
    — it reads the list, so it does, but the test should say so.
 5. Set the outgoing key's [custody status](#key-custody) on the
@@ -193,8 +198,9 @@ Funnelcake's `RELAY_PUBKEY` and its `ADMIN_PUBKEYS` allowlist (replacing only
 the outgoing entry), republishing kind-0 and kind-10050,
 repointing NIP-05, and auditing Funnelcake's `nostr.trusted_labelers` and
 `nostr.moderation_sources` — lives outside this repo. Do not assume those trust
-tables must use the user-facing support key: reconcile them with the approved
-human-support and automated-labeler roles in `divinevideo/divine-mobile#8253`.
+tables must use the user-facing support key: the relay manager and the
+moderation service sign with separate keys on purpose, as
+[the register](#the-register) explains.
 The *current*-identity model was settled on 2026-08-31
 (`divinevideo/divine-mobile#8355`). What a retirement has to do on that side is
 now written down: `divinevideo/support-trust-safety#253` closed
@@ -276,9 +282,8 @@ Custody also decides how the app presents a retired key; see
 
 ## Open items
 
-- `divinevideo/divine-mobile#8253` — resolve the moderation identity through
-  NIP-05 rather than a shipped pubkey, and reconcile Funnelcake's trusted
-  labeler with the user-facing support identity.
+- `divinevideo/divine-funnelcake#1661` — make Funnelcake trust the moderation
+  service's key as a labeler in addition to the relay manager's.
 - `divinevideo/divine-mobile#9986` — the "Former moderation account" label
   (`dmFormerModerationAccountName`) has had no fluent-speaker review, and the
   closed-thread notice in the same threads (`dmRetiredThreadClosedBody`) still
@@ -292,6 +297,10 @@ Custody also decides how the app presents a retired key; see
 
 Settled, kept here because the register used to cite these as open:
 
+- `divinevideo/divine-mobile#8253` — whether the relay manager and the
+  moderation service should sign labels with different keys, and whether the
+  pinned support row should follow NIP-05. Decided: the keys differ on purpose,
+  and the row keeps the shipped key.
 - `divinevideo/support-trust-safety#211` — whether a retired key keeps
   Divine's official name and brand mark. Decided: branding follows recorded
   custody. Kept for `unrecovered` and `destroyed`, withdrawn for `archived`
