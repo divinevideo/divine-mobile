@@ -10774,9 +10774,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zobacz pierwszą klatkę filmu i zakończ na niej, żeby pętla była płynna.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Siatka';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dwa aparaty';
 
   @override
@@ -10797,6 +10794,13 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Wizjer';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Siatka';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Pokazuje linie, które dzielą obraz na trzy części';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Poziomica';
@@ -14461,7 +14465,28 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się sprawdzić pętli. Spróbuj ponownie.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Nie udało się poprawić tej pętli';
+  String get videoEditorLoopUnavailableTitle => 'Tej pętli nie da się wyrównać';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Wyrównaj pętlę dopasowuje koniec filmu do początku, żeby powtarzał się bez widocznego przeskoku.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Tutaj ostatni obraz za bardzo różni się od pierwszego. Najlepiej działa, gdy film kończy się tak, jak się zaczął.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Potrzebne są zwykłe klipy wideo, bez przejść, krzywych prędkości, masek, klatek kluczowych, zdjęć i animacji poklatkowej.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Działa tylko z filmami do $seconds sekundy.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Ostatnia zmiana jest jeszcze przetwarzana. Spróbuj ponownie za chwilę.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efekt';
@@ -20959,30 +20984,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Łącz efekty wizualne, filtry i korektę kolorów, aby nadać pętli własny styl.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Nagrywanie wielu klipów z dźwiękiem i efektami';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Twórz animację klatka po klatce';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Nagraj pętlę na podzielonym ekranie ze znajomymi';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Przytrzymaj dowolnie dla kwadratowych pętli 6 s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Nagraj do minuty, opublikowane jako seria';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Dlaczego filmy Divine nagrywa się w aplikacji';
 
   @override
   String get videoRecorderShutterHintCapture =>

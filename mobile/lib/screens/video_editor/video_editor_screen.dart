@@ -22,6 +22,7 @@ import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bl
 import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/social_sticker/social_sticker_cubit.dart';
@@ -1781,6 +1782,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(
           create: (_) =>
               LoopSuggestionCubit(repository: createLoopAlignmentRepository()),
+        ),
+        BlocProvider(
+          create: (_) => LoopAvailabilityCubit(
+            repository: createLoopAlignmentRepository(),
+          ),
         ),
       ],
       child: BlocListener<TimelineOverlayBloc, TimelineOverlayState>(

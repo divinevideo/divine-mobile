@@ -1,5 +1,6 @@
-// ABOUTME: Widget coverage for the feed settings menu: owner-delete behavior
-// ABOUTME: and the playback toggles that dismiss the popover.
+// ABOUTME: Widget coverage for the feed settings menu: owner-delete behavior,
+// ABOUTME: the playback toggles that dismiss the popover, and how it opens and
+// ABOUTME: closes.
 
 import 'dart:async';
 
@@ -21,6 +22,7 @@ import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
+import 'package:openvine/widgets/video_feed_item/feed_settings_menu_motion.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
@@ -280,7 +282,7 @@ void main() {
       );
 
       await tester.tap(find.bySemanticsLabel(l10n.videoSettingsMenuOpen));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.byType(FeedPlaybackTogglesPill), findsOneWidget);
 
       await tester.tap(
@@ -326,7 +328,7 @@ void main() {
       );
 
       await tester.tap(find.bySemanticsLabel(l10n.videoSettingsMenuOpen));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.byType(FeedPlaybackTogglesPill), findsOneWidget);
 
       await tester.tap(
@@ -349,6 +351,166 @@ void main() {
         find.bySemanticsLabel(l10n.videoSettingsCaptionsEnable),
         findsOneWidget,
       );
+    });
+  });
+
+  group('opening and closing', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final pill = find.byType(FeedPlaybackTogglesPill);
+    final partlyOpen = FeedSettingsMenuMotion.openDuration * 0.25;
+    final halfwayClosed = FeedSettingsMenuMotion.closeDuration * 0.5;
+
+    Finder openButton() => find.bySemanticsLabel(l10n.videoSettingsMenuOpen);
+
+    late List<bool> openChanges;
+    late int tapsBehindMenu;
+
+    setUp(() {
+      openChanges = [];
+      tapsBehindMenu = 0;
+    });
+
+    Future<void> pumpMenu(
+      WidgetTester tester, {
+      bool reduceMotion = false,
+      TextDirection textDirection = TextDirection.ltr,
+    }) async {
+      final authService = createMockAuthService();
+      final volumeCubit = _MockVideoVolumeCubit();
+      final autoAdvance = FeedAutoAdvanceCubit();
+      addTearDown(autoAdvance.close);
+      when(() => authService.currentPublicKeyHex).thenReturn(ownPubkey);
+      when(() => volumeCubit.state).thenReturn(const VideoVolumeState());
+
+      await tester.pumpWidget(
+        testMaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<VideoVolumeCubit>.value(value: volumeCubit),
+              BlocProvider<FeedAutoAdvanceCubit>.value(value: autoAdvance),
+            ],
+            child: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(disableAnimations: reduceMotion),
+                child: Directionality(
+                  textDirection: textDirection,
+                  child: Scaffold(
+                    body: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => tapsBehindMenu++,
+                          ),
+                        ),
+                        Align(
+                          alignment: AlignmentDirectional.topEnd,
+                          child: FeedSettingsMenu(
+                            onOpenChanged: openChanges.add,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          mockAuthService: authService,
+        ),
+      );
+    }
+
+    testWidgets('the popover rolls out to the left from under the button', (
+      tester,
+    ) async {
+      await pumpMenu(tester);
+      await tester.tap(openButton());
+      await tester.pump();
+      await tester.pump(partlyOpen);
+      final opening = tester.getRect(pill);
+
+      await tester.pumpAndSettle();
+      final open = tester.getRect(pill);
+
+      expect(opening.width, lessThan(open.width));
+      expect(opening.left, greaterThan(open.left));
+      expect(opening.top, lessThan(open.top));
+      expect(openChanges, equals([true]));
+    });
+
+    testWidgets('the popover rolls out to the right in a right-to-left '
+        'language', (tester) async {
+      await pumpMenu(tester, textDirection: TextDirection.rtl);
+      await tester.tap(openButton());
+      await tester.pump();
+      await tester.pump(partlyOpen);
+      final opening = tester.getRect(pill);
+
+      await tester.pumpAndSettle();
+      final open = tester.getRect(pill);
+
+      expect(opening.width, lessThan(open.width));
+      expect(opening.right, lessThan(open.right));
+      expect(open.left, isZero);
+    });
+
+    testWidgets('a closing popover lets taps through until it is gone', (
+      tester,
+    ) async {
+      await pumpMenu(tester);
+      await tester.tap(openButton());
+      await tester.pumpAndSettle();
+      final center = tester.getCenter(pill);
+
+      await tester.tapAt(const Offset(400, 400));
+      await tester.pump();
+      await tester.pump(halfwayClosed);
+
+      expect(pill, findsOneWidget);
+      expect(openButton(), findsOneWidget);
+      expect(openChanges, equals([true, false]));
+      expect(tapsBehindMenu, isZero);
+
+      await tester.tapAt(center);
+      expect(tapsBehindMenu, equals(1));
+
+      await tester.pumpAndSettle();
+      expect(pill, findsNothing);
+    });
+
+    testWidgets('the button opens a popover again that is still closing', (
+      tester,
+    ) async {
+      await pumpMenu(tester);
+      await tester.tap(openButton());
+      await tester.pumpAndSettle();
+      final open = tester.getRect(pill);
+
+      await tester.tapAt(const Offset(400, 400));
+      await tester.pump();
+      await tester.pump(halfwayClosed);
+      await tester.tap(openButton());
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(pill), equals(open));
+      expect(openChanges, equals([true, false, true]));
+    });
+
+    testWidgets('reduced motion shows and hides the popover at once', (
+      tester,
+    ) async {
+      await pumpMenu(tester, reduceMotion: true);
+      await tester.tap(openButton());
+      await tester.pump();
+      final open = tester.getRect(pill);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(pill), equals(open));
+
+      await tester.tapAt(const Offset(400, 400));
+      await tester.pump();
+      expect(pill, findsNothing);
     });
   });
 }

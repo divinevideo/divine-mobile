@@ -10448,9 +10448,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Videonun ilk karesini gör, kesintisiz bir döngü için onunla bitir.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Izgara';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Çift kamera';
 
   @override
@@ -10470,6 +10467,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Vizör';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Izgara';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Görüntüyü üçe bölen çizgiler gösterir';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Su terazisi';
@@ -14118,7 +14122,28 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorLoopFailed => 'Döngü kontrol edilemedi. Tekrar dene.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Bu döngü iyileştirilemedi';
+  String get videoEditorLoopUnavailableTitle => 'Bu döngü hizalanamıyor';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Döngüyü hizala, videonun sonunu başıyla eşleştirir; böylece video gözle görülür bir sıçrama olmadan tekrarlanır.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Burada son görüntü ilkinden çok farklı. Video başladığı gibi bittiğinde en iyi sonucu verir.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Geçiş, hız eğrisi, maske, ana kare, fotoğraf ya da stop motion içermeyen sade video klipleri gerekir.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Yalnızca en fazla $seconds saniyelik videolarda çalışır.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Son düzenlemen hâlâ işleniyor. Birazdan tekrar dene.';
 
   @override
   String get videoEditorKeyframeEffect => 'Efekt';
@@ -20458,29 +20483,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Döngüne özgün bir görünüm kazandırmak için görsel efektleri, filtreleri veya renk ayarlarını birleştir.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Ses ve efektlerle çoklu klip çekimi';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'Kare kare animasyon yakala';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Arkadaşlarla bölünmüş ekran döngüsü çek';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Kare 6 sn döngüler için herhangi bir yere basılı tut';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Bir dakikaya kadar çek, seri olarak paylaşılır';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Divine videoları neden uygulama içinde çekilir';
 
   @override
   String get videoRecorderShutterHintCapture =>

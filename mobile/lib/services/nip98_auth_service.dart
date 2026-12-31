@@ -8,6 +8,7 @@ import 'package:clock/clock.dart';
 import 'package:crypto/crypto.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/utils/sensitive_uri_for_logs.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Exception thrown by NIP-98 authentication operations
@@ -217,6 +218,20 @@ class Nip98AuthService {
           category: LogCategory.system,
         );
         return cachedToken;
+      }
+
+      final identity = _authService.currentIdentity;
+      if (!allowUserInteraction &&
+          identity != null &&
+          !identity.canSignWithoutUserInteraction) {
+        Log.info(
+          'Skipped passive NIP-98 auth token for ${method.value} '
+          '${redactUriStringForLogs(url)}: the current signer cannot sign '
+          'silently (${_authService.authenticationSource.name})',
+          name: 'Nip98AuthService',
+          category: LogCategory.system,
+        );
+        return null;
       }
 
       Log.debug(

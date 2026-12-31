@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -148,22 +149,29 @@ class _LastToolButton extends StatelessWidget {
     final tool = lastTool.isOffered(scope, isStopMotion: isStopMotion)
         ? lastTool
         : EditorViewRepository.defaultTool;
-    final isEnabled =
-        tool != .alignLoop ||
-        context.select((ClipEditorBloc b) => b.state.canAlignLoop);
     return VideoEditorDockButton(
       label: tool.label(l10n),
       semanticLabel: tool.semanticLabel(l10n),
       icon: tool.icon,
-      onTap: isEnabled
-          ? () => tool.opener(
-              context,
-              scope: scope,
-              onAlignLoop: () => alignEditorLoop(context),
-            )()
-          : null,
+      isDimmed: tool == .alignLoop && _isLoopKnownUnavailable(context),
+      onTap: () => tool.opener(
+        context,
+        scope: scope,
+        onAlignLoop: () => alignEditorLoop(context),
+      )(),
     );
   }
+}
+
+/// Whether a tap on Align loop could only say why it cannot help.
+bool _isLoopKnownUnavailable(BuildContext context) {
+  final clipReason = context.select(
+    (ClipEditorBloc b) => b.state.loopUnavailableReason,
+  );
+  final footageReason = context.select(
+    (LoopAvailabilityCubit c) => c.state.unavailableReason,
+  );
+  return clipReason != null || footageReason != null;
 }
 
 /// Splits the clip under the playhead there. Disabled where a half would be

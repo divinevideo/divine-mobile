@@ -72,10 +72,14 @@ abstract class SemanticIds {
   static const String cameraStabilizationButton = 'camera_stabilization_button';
   static const String cameraColorMaskButton = 'camera_color_mask_button';
 
-  /// Opens the camera settings page: exposure, locks, white balance and the
-  /// look. Shown once the rail is unfolded, in the modes that offer any of
-  /// them.
+  /// Opens the camera settings page: the grid, exposure, locks, white balance
+  /// and the look. Shown once the rail is unfolded, in the modes that offer
+  /// any of them.
   static const String cameraSettingsButton = 'camera_settings_button';
+
+  /// The grid switch on the camera settings page, for the modes that render
+  /// the rail. Classic has no settings page and keeps [cameraGridButton].
+  static const String cameraSettingsGridSwitch = 'camera_settings_grid_switch';
 
   /// The exposure compensation slider on the camera settings page.
   static const String cameraSettingsExposureSlider =
@@ -146,20 +150,21 @@ abstract class SemanticIds {
   /// Confirms the currently selected sound in the sound picker.
   static const String audioSelectionDoneButton = 'audio_selection_done_button';
 
-  /// The ghost-frame and grid toggles on that rail (gated on
-  /// `supportsGhostFrame` and `supportGridLines`, both declared by capture and
-  /// stop-motion), plus the shot budget stop-motion puts in the top bar's
-  /// center slot. Which viewfinder is up is settled by the mode wheel's
-  /// `selected` state, not by these — the rest of the chrome is shared, since
-  /// stop-motion is the capture stack. The E2E asserts pin the budget absent
-  /// in capture, so a control leaking across modes fails a run rather than
-  /// passing quietly.
+  /// The ghost-frame control on that rail (gated on `supportsGhostFrame`,
+  /// declared by capture and stop-motion), plus the shot budget stop-motion
+  /// puts in the top bar's center slot. Which viewfinder is up is settled by
+  /// the mode wheel's `selected` state, not by these — the rest of the chrome
+  /// is shared, since stop-motion is the capture stack. The E2E asserts pin
+  /// the budget absent in capture, so a control leaking across modes fails a
+  /// run rather than passing quietly.
   ///
-  /// Classic mode renders its own grid and ghost toggles in
+  /// Classic mode renders its own ghost control in
   /// `video_recorder_classic_actions_bottom.dart`, and its own lens switch
-  /// next to them. They drive the same bloc state and announce the same
+  /// next to it. They drive the same bloc state and announce the same
   /// `toggled` / `value`, so they carry the same ids and the E2E flow drives
-  /// them with the same per-control utils.
+  /// them with the same per-control utils. The grid button beside them is
+  /// classic's alone: the capture stack has the grid on its settings page, as
+  /// [cameraSettingsGridSwitch].
   static const String cameraGhostFrameButton = 'camera_ghost_frame_button';
   static const String cameraGridButton = 'camera_grid_button';
 

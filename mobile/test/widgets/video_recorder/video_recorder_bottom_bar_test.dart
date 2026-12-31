@@ -1,8 +1,6 @@
 // ABOUTME: Tests for VideoRecorderBottomBar widget
 // ABOUTME: Validates bottom bar UI, mode selector, library button, and opacity
 
-import 'dart:async';
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +23,6 @@ import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_bottom_bar.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
-import 'package:openvine/widgets/video_recorder/video_recorder_mode_hint.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_selector.dart';
 import 'package:pro_video_editor/core/models/video/editor_video_model.dart';
 
@@ -315,6 +312,26 @@ void main() {
       });
     });
 
+    group('interactions', () {
+      testWidgets('switches the recorder to the mode picked on the wheel', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget());
+
+        tester
+            .widget<VideoRecorderModeSelectorWheel>(
+              find.byType(VideoRecorderModeSelectorWheel),
+            )
+            .onModeChanged(VideoRecorderMode.classic);
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.classic),
+          ),
+        ).called(1);
+      });
+    });
+
     group('layout', () {
       testWidgets('uses $SafeArea with top: false', (tester) async {
         await tester.pumpWidget(buildTestWidget());
@@ -332,74 +349,6 @@ void main() {
         await tester.pumpWidget(buildTestWidget());
 
         expect(barOpacity(), findsOneWidget);
-      });
-
-      testWidgets('floats the mode hint above the wheel without taking room', (
-        tester,
-      ) async {
-        await tester.pumpWidget(buildTestWidget());
-
-        final barRect = tester.getRect(find.byType(VideoRecorderBottomBar));
-        final wheelRect = tester.getRect(
-          find.byType(VideoRecorderModeSelectorWheel),
-        );
-        final hintRect = tester.getRect(find.byType(VideoRecorderModeHint));
-
-        expect(hintRect.height, greaterThan(0));
-        expect(wheelRect.top, barRect.top);
-        expect(hintRect.bottom, barRect.top);
-      });
-
-      testWidgets('only shows a hint for a confirmed wheel selection', (
-        tester,
-      ) async {
-        final states = StreamController<VideoRecorderBlocState>();
-        addTearDown(states.close);
-        whenListen(
-          recorderBloc,
-          states.stream,
-          initialState: const VideoRecorderBlocState(),
-        );
-        await tester.pumpWidget(buildTestWidget());
-
-        final hintOpacity = find.descendant(
-          of: find.byType(VideoRecorderModeHint),
-          matching: find.byType(AnimatedOpacity),
-        );
-        final wheelFinder = find.byType(VideoRecorderModeSelectorWheel);
-        final barFinder = find.byType(VideoRecorderBottomBar);
-        final height = tester.getSize(barFinder).height;
-        expect(height, greaterThan(0));
-
-        states.add(
-          const VideoRecorderBlocState(recorderMode: VideoRecorderMode.classic),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.widget<AnimatedOpacity>(hintOpacity).opacity, 0);
-        expect(
-          tester
-              .widget<VideoRecorderModeSelectorWheel>(wheelFinder)
-              .selectedMode,
-          VideoRecorderMode.classic,
-        );
-
-        tester
-            .widget<VideoRecorderModeSelectorWheel>(wheelFinder)
-            .onModeChanged(
-              VideoRecorderMode.stopMotion,
-            );
-        states.add(
-          const VideoRecorderBlocState(
-            recorderMode: VideoRecorderMode.stopMotion,
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.widget<AnimatedOpacity>(hintOpacity).opacity, 1);
-        expect(tester.getSize(barFinder).height, height);
-        await tester.pump(const Duration(seconds: 4));
-        await tester.pumpAndSettle();
-        expect(tester.widget<AnimatedOpacity>(hintOpacity).opacity, 0);
-        expect(tester.getSize(barFinder).height, height);
       });
 
       testWidgets('library button is aligned to center-left', (tester) async {

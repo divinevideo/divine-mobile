@@ -37,15 +37,16 @@ appId: co.openvine.app.staging
 # The rest of the rail, unfolded. Stabilization is rendered only by the modes
 # that declare `supportsVideoStabilization` (capture), and the timer by those
 # that declare `supportsCountdownTimer` (capture and stop-motion), so this set
-# is also what separates capture mode from classic and stop-motion. The
-# ghost-frame and grid toggles are shared with both of them.
+# is also what separates capture mode from classic and stop-motion. The ghost
+# frame is shared with both of them, and the settings button, which holds the
+# grid, with stop-motion.
 - runFlow: ../utils/unfoldCaptureRail.yaml
 - assertVisible:
     id: camera_ghost_frame_button
 - assertVisible:
-    id: camera_grid_button
-- assertVisible:
     id: camera_stabilization_button
+- assertVisible:
+    id: camera_settings_button
 - runFlow: ../utils/foldCaptureRail.yaml
 
 # The sound chip, in the top bar's center slot. Stop-motion renders the same

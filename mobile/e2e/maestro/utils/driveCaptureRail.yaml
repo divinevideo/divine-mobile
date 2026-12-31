@@ -6,8 +6,9 @@ appId: co.openvine.app.staging
 #
 # Three of the seven controls are unconditional and are shared with every
 # other mode that renders a rail, so they live in their own utils and this file
-# sequences them. The ghost-frame and grid toggles are shared with stop-motion
-# and classic, so they have their own utils too. Timer and stabilization are rendered
+# sequences them. The ghost-frame control is shared with stop-motion and
+# classic, and the grid setting with stop-motion, so they have their own utils
+# too. Timer and stabilization are rendered
 # only by the modes that declare `supportsCountdownTimer` /
 # `supportsVideoStabilization`, so they stay here. The color mask and dual
 # camera are not driven: whether they show depends on the device, which has to
@@ -49,11 +50,12 @@ appId: co.openvine.app.staging
 # 3. Camera: Back -> Front -> Back
 # 4. Flash (if present): Off -> On -> Auto -> Off
 # 5. Stabilization (if supported): Standard -> Off -> Standard
-# 6. Grid: on -> off -> on
+# 6. Grid, on the camera settings page: on -> off -> on
 # 7. Ghost frame: off -> on -> off
 # 8. Fold the rail
 
-# 0. Timer, stabilization and the ghost frame are only listed unfolded.
+# 0. Timer, stabilization, the ghost frame and the camera settings are only
+# listed unfolded.
 - runFlow: unfoldCaptureRail.yaml
 
 # 1. Aspect ratio flips between two states.
@@ -144,10 +146,10 @@ appId: co.openvine.app.staging
             text: ".*Off.*"
           timeout: 10000
 
-# 6. Grid overlay. Its precondition, a grid that starts on, holds from a
+# 6. Grid overlay, on the camera settings page. Its precondition, a grid that starts on, holds from a
 # fresh install: the preference defaults to on, and capture runs before the
 # stop-motion and classic flows that also toggle it.
-- runFlow: driveGridControl.yaml
+- runFlow: driveGridSetting.yaml
 
 # 7. Ghost frame (onion-skin).
 - runFlow: driveGhostFrameControl.yaml

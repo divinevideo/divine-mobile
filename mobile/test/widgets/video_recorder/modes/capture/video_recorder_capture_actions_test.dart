@@ -60,7 +60,6 @@ void main() {
       bool isFlippingCamera = false,
       bool isFrontCamera = false,
       bool hasFlash = true,
-      bool showGridLines = false,
       GhostFrameMode ghostFrameMode = GhostFrameMode.off,
       bool isVideoStabilizationSupported = false,
       bool isLiveChromaKeySupported = false,
@@ -96,7 +95,6 @@ void main() {
           isFlippingCamera: isFlippingCamera,
           isFrontCamera: isFrontCamera,
           hasFlash: hasFlash,
-          showGridLines: showGridLines,
           ghostFrameMode: ghostFrameMode,
           isVideoStabilizationSupported: isVideoStabilizationSupported,
           isLiveChromaKeySupported: isLiveChromaKeySupported,
@@ -145,21 +143,20 @@ void main() {
         expect(find.byType(VideoRecorderCaptureActions), findsOneWidget);
       });
 
-      testWidgets('renders nine buttons unfolded', (tester) async {
+      testWidgets('renders eight buttons unfolded', (tester) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
-        // Flash, switch camera, aspect ratio, timer, ghost frame, grid,
-        // stabilization, camera settings (for the look), and the button that
-        // folds the rail.
-        expect(find.byType(InkWell), findsNWidgets(9));
+        // Flash, switch camera, aspect ratio, timer, ghost frame,
+        // stabilization, camera settings, and the button that folds the rail.
+        expect(find.byType(InkWell), findsNWidgets(8));
       });
 
       testWidgets('renders Tooltip for each button', (tester) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
-        expect(find.byType(Tooltip), findsNWidgets(9));
+        expect(find.byType(Tooltip), findsNWidgets(8));
       });
 
       testWidgets('renders a baked icon for each button', (tester) async {
@@ -168,7 +165,7 @@ void main() {
 
         // Baked once instead of a colour-filtered SVG re-rasterized with
         // every camera frame.
-        expect(find.byType(ShadowedDivineIcon), findsNWidgets(9));
+        expect(find.byType(ShadowedDivineIcon), findsNWidgets(8));
       });
     });
 
@@ -270,7 +267,6 @@ void main() {
           l10n.videoRecorderRailAspectRatioLabel,
           l10n.videoRecorderRailTimerLabel,
           l10n.videoRecorderRailGhostFrameLabel,
-          l10n.videoRecorderRailGridLabel,
           l10n.videoRecorderStabilizationLabel,
         ]) {
           expect(find.text(name), findsOneWidget, reason: name);
@@ -422,7 +418,6 @@ void main() {
           SemanticIds.cameraAspectRatioButton,
           SemanticIds.cameraTimerButton,
           SemanticIds.cameraGhostFrameButton,
-          SemanticIds.cameraGridButton,
           SemanticIds.cameraDualCameraButton,
           SemanticIds.cameraStabilizationButton,
           SemanticIds.cameraColorMaskButton,
@@ -988,46 +983,6 @@ void main() {
       });
     });
 
-    group('grid lines button', () {
-      testWidgets('is shown in capture mode', (tester) async {
-        await tester.pumpWidget(buildWidget());
-        await tester.pumpAndSettle();
-
-        expect(
-          findByTooltip(l10n.videoRecorderToggleGridLabel),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('is shown in stop-motion mode', (tester) async {
-        await tester.pumpWidget(
-          buildWidget(recorderMode: VideoRecorderMode.stopMotion),
-        );
-        await tester.pumpAndSettle();
-
-        expect(
-          findByTooltip(l10n.videoRecorderToggleGridLabel),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('tap dispatches $VideoRecorderGridLinesToggled', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          buildWidget(recorderMode: VideoRecorderMode.stopMotion),
-        );
-        await tester.pumpAndSettle();
-
-        await tester.tap(findByTooltip(l10n.videoRecorderToggleGridLabel));
-        await tester.pumpAndSettle();
-
-        verify(
-          () => recorderBloc.add(const VideoRecorderGridLinesToggled()),
-        ).called(1);
-      });
-    });
-
     group('camera settings button', () {
       const capabilities = CameraPictureCapabilities(
         isExposureLockSupported: true,
@@ -1099,7 +1054,6 @@ void main() {
 
         for (final label in [
           l10n.videoRecorderToggleFlashLabel,
-          l10n.videoRecorderToggleGridLabel,
           l10n.videoRecorderRailGhostFrameLabel,
           l10n.videoRecorderToggleDualCameraLabel,
           l10n.videoRecorderStabilizationLabel,
@@ -1114,7 +1068,6 @@ void main() {
         await tester.pumpWidget(
           buildWidget(
             flashMode: DivineFlashMode.torch,
-            showGridLines: true,
             ghostFrameMode: GhostFrameMode.lastTake,
             isVideoStabilizationSupported: true,
             videoStabilizationMode: DivineVideoStabilizationMode.standard,
@@ -1128,7 +1081,6 @@ void main() {
 
         for (final label in [
           l10n.videoRecorderToggleFlashLabel,
-          l10n.videoRecorderToggleGridLabel,
           l10n.videoRecorderRailGhostFrameLabel,
           l10n.videoRecorderStabilizationLabel,
         ]) {
@@ -1441,7 +1393,6 @@ void main() {
           SemanticIds.cameraFlashButton,
           SemanticIds.cameraTimerButton,
           SemanticIds.cameraGhostFrameButton,
-          SemanticIds.cameraGridButton,
           SemanticIds.cameraAspectRatioButton,
           SemanticIds.cameraSwitchCameraButton,
           SemanticIds.cameraStabilizationButton,
@@ -1459,7 +1410,7 @@ void main() {
 
       // Same contract for the stop-motion rail, driven by
       // e2e/maestro/tests/stopMotionModeControls.yaml. Asserted separately
-      // because the capture-mode rail above has no grid.
+      // because that rail has no stabilization.
       testWidgets('exposes an E2E identifier on the stop-motion controls', (
         tester,
       ) async {
@@ -1472,7 +1423,6 @@ void main() {
         for (final identifier in const [
           SemanticIds.cameraTimerButton,
           SemanticIds.cameraGhostFrameButton,
-          SemanticIds.cameraGridButton,
           SemanticIds.cameraRailOptionsButton,
         ]) {
           expect(
@@ -1505,43 +1455,6 @@ void main() {
           find.bySemanticsIdentifier(SemanticIds.cameraStabilizationButton),
           findsNothing,
         );
-
-        handle.dispose();
-      });
-
-      testWidgets('announces the grid overlay as toggled when on', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        await tester.pumpWidget(
-          buildWidget(
-            recorderMode: VideoRecorderMode.stopMotion,
-            showGridLines: true,
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final node = tester.getSemantics(
-          findByTooltip(l10n.videoRecorderToggleGridLabel),
-        );
-        expect(node.flagsCollection.isToggled, Tristate.isTrue);
-
-        handle.dispose();
-      });
-
-      testWidgets('announces the grid overlay as untoggled when off', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        await tester.pumpWidget(
-          buildWidget(recorderMode: VideoRecorderMode.stopMotion),
-        );
-        await tester.pumpAndSettle();
-
-        final node = tester.getSemantics(
-          findByTooltip(l10n.videoRecorderToggleGridLabel),
-        );
-        expect(node.flagsCollection.isToggled, Tristate.isFalse);
 
         handle.dispose();
       });

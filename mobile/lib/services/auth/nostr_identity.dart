@@ -68,9 +68,18 @@ sealed class NostrIdentity implements NostrSigner {
   /// merely the capability that a local key exists.
   bool get signsWithLocalKey;
 
+  /// Whether [signEventWithoutUserInteraction] can ever return a signature.
+  ///
+  /// False for NIP-46 bunkers and NIP-07 extensions, whose protocols cannot
+  /// ask for a signature only if it needs no approval, and for an identity
+  /// without a signer. True says no more than that it is worth asking: an
+  /// unreachable signer, or Amber without the permission, still returns null.
+  bool get canSignWithoutUserInteraction =>
+      signsWithLocalKey || signsRemotelyNonInteractive;
+
   /// Signs passive work only when this identity cannot surface approval UI.
   Future<Event?> signEventWithoutUserInteraction(Event event) async {
-    if (!signsWithLocalKey && !signsRemotelyNonInteractive) return null;
+    if (!canSignWithoutUserInteraction) return null;
     return signEvent(event);
   }
 }
@@ -551,6 +560,9 @@ class AmberNostrIdentity extends NostrIdentity {
 
   @override
   Future<Event?> signEvent(Event event) => _amberSigner.signEvent(event);
+
+  @override
+  bool get canSignWithoutUserInteraction => _amberSigner is AndroidNostrSigner;
 
   @override
   Future<Event?> signEventWithoutUserInteraction(Event event) async {

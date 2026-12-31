@@ -10601,9 +10601,6 @@ class AppLocalizationsFil extends AppLocalizations {
       'Tingnan ang unang frame ng video mo, at doon tapusin para seamless ang loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grid';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dalawang camera';
 
   @override
@@ -10626,6 +10623,13 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Viewfinder';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grid';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Nagpapakita ng mga linyang humahati sa larawan sa tatlo';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Level';
@@ -14303,7 +14307,29 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorLoopFailed => 'Hindi ma-check ang loop. Subukan ulit.';
 
   @override
-  String get videoEditorLoopNoMatch => 'Hindi mapaganda ang loop na ito';
+  String get videoEditorLoopUnavailableTitle =>
+      'Hindi maihanay ang loop na ito';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Itinutugma ng Ihanay ang loop ang dulo ng video mo sa simula nito, para umulit ito nang walang halatang talon.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Dito, masyadong iba ang huling larawan sa una. Pinakamaganda ito kapag nagtatapos ang video gaya ng pagsisimula nito.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Kailangan nito ng simpleng video clips, walang transisyon, speed curve, mask, keyframe, litrato o stop motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Gumagana lang ito sa mga video na hanggang $seconds segundo.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Pinoproseso pa ang huling edit mo. Subukan ulit maya-maya.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effect';
@@ -20726,30 +20752,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Pagsamahin ang mga visual effect, filter, o kulay para bigyan ng sariling istilo ang loop mo.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Multi-clip na pag-film na may tunog at effect';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Kumuha ng frame-by-frame na animation';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Mag-film ng split-screen loop kasama ang kaibigan';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Pindutin kahit saan para sa parisukat na 6s loop';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Mag-film nang hanggang isang minuto, ipo-post bilang series';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Bakit kinukunan sa app ang mga Divine video';
 
   @override
   String get videoRecorderShutterHintCapture => 'I-tap o hawakan para mag-film';

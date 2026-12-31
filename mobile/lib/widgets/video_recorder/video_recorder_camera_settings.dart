@@ -1,6 +1,6 @@
 // ABOUTME: Camera settings page laid over the live recorder
-// ABOUTME: Level, exposure, focus, white balance, filter and look; fades while
-// ABOUTME: dragging
+// ABOUTME: Grid, level, exposure, focus, white balance, filter and look; fades
+// ABOUTME: while dragging
 
 import 'package:divine_camera/divine_camera.dart'
     show
@@ -245,6 +245,7 @@ class _CameraSettingsList extends StatelessWidget {
     final (
       settings,
       capabilities,
+      supportsGrid,
       isLevelSupported,
       audioInputs,
       offersCaptureLook,
@@ -253,6 +254,7 @@ class _CameraSettingsList extends StatelessWidget {
       (VideoRecorderBloc b) => (
         b.state.pictureSettings,
         b.state.pictureCapabilities,
+        b.state.recorderMode.supportGridLines,
         b.state.isLevelSupported,
         b.state.audioInputs,
         b.state.offersCaptureLook,
@@ -290,11 +292,12 @@ class _CameraSettingsList extends StatelessWidget {
         offersManualWhiteBalance ||
         capabilities.isWhiteBalancePresetSupported ||
         capabilities.isWhiteBalanceLockSupported;
+    final showsViewfinder = supportsGrid || isLevelSupported;
     // The first section sits right under the page title and gets less room
     // above than the others.
     final firstSection = [
       if (supportsSlowMotion) _Section.slowMotion,
-      if (isLevelSupported) _Section.viewfinder,
+      if (showsViewfinder) _Section.viewfinder,
       if (showsExposure) _Section.exposure,
       if (showsFocus) _Section.focus,
       if (showsWhiteBalance) _Section.whiteBalance,
@@ -322,16 +325,22 @@ class _CameraSettingsList extends StatelessWidget {
               ),
             ],
           ),
-        if (isLevelSupported)
+        if (showsViewfinder)
           _SettingsSection(
             title: l10n.videoRecorderCameraSettingsViewfinderSection,
             isFirst: firstSection == .viewfinder,
             isPreviewing: isPreviewing,
             children: [
-              _PreviewFade(
-                visible: _isVisible(null),
-                child: const _LevelTile(),
-              ),
+              if (supportsGrid)
+                _PreviewFade(
+                  visible: _isVisible(null),
+                  child: const _GridTile(),
+                ),
+              if (isLevelSupported)
+                _PreviewFade(
+                  visible: _isVisible(null),
+                  child: const _LevelTile(),
+                ),
             ],
           ),
         if (showsExposure)
@@ -1196,6 +1205,32 @@ class _WhiteBalanceLockTile extends StatelessWidget {
               ),
             )
           : null,
+    );
+  }
+}
+
+class _GridTile extends StatelessWidget {
+  const _GridTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final showGridLines = context.select(
+      (VideoRecorderBloc b) => b.state.showGridLines,
+    );
+    // Merged so the identifier lands on the node that carries the switch.
+    return MergeSemantics(
+      child: Semantics(
+        identifier: SemanticIds.cameraSettingsGridSwitch,
+        child: DivineSwitchTile(
+          title: l10n.videoRecorderCameraSettingsGridLabel,
+          subtitle: l10n.videoRecorderCameraSettingsGridHint,
+          value: showGridLines,
+          onChanged: (_) => context.read<VideoRecorderBloc>().add(
+            const VideoRecorderGridLinesToggled(),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:loop_alignment_repository/loop_alignment_repository.dart'
+    show LoopRepairOutlook;
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model show AspectRatio;
@@ -14,6 +16,8 @@ import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
+import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -31,6 +35,15 @@ import '../../../helpers/video_editor_tool_icons.dart';
 
 class _MockLastEditorToolCubit extends MockCubit<VideoEditorTool>
     implements LastEditorToolCubit {}
+
+class _MockLoopAvailabilityCubit extends MockCubit<LoopAvailabilityState>
+    implements LoopAvailabilityCubit {}
+
+LoopAvailabilityCubit _loopAvailability(LoopAvailabilityState state) {
+  final cubit = _MockLoopAvailabilityCubit();
+  when(() => cubit.state).thenReturn(state);
+  return cubit;
+}
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
     implements ClipEditorBloc {}
@@ -415,51 +428,148 @@ void main() {
       },
     );
 
-    testWidgets('Align loop is disabled without clips', (tester) async {
+    testWidgets('offers Align loop last', (tester) async {
       await tester.pumpWidget(
         _buildWidget(
           lastToolCubit: lastToolCubit,
           clipBloc: clipBloc,
           timelineOverlayBloc: timelineOverlayBloc,
+          onAddAudioVisualizer: () {},
+          onOpenLayout: () {},
         ),
       );
-      final node = tester.getSemantics(
-        find.bySemanticsLabel(l10n.videoEditorLoopSemanticLabel),
-      );
-      expect(
-        node,
-        isSemantics(
-          label: l10n.videoEditorLoopSemanticLabel,
-          isButton: true,
-          hasEnabledState: true,
-          isEnabled: false,
-        ),
-      );
+
+      final last = tester.widgetList<DivineIcon>(find.byType(DivineIcon)).last;
+      expect(last.icon, equals(DivineIconName.alignLoop));
     });
 
-    testWidgets('Align loop is disabled during another clip operation', (
-      tester,
-    ) async {
-      when(() => clipBloc.state).thenReturn(
-        ClipEditorState(
-          isStabilizing: true,
-          clips: [
-            DivineVideoClip(
-              id: 'sample-clip',
-              stopMotionFrames: const [
-                StopMotionClipFrame(
-                  path: '/frames/sample.jpg',
-                  duration: Duration(seconds: 6),
-                ),
-              ],
-              duration: const Duration(seconds: 6),
-              recordedAt: DateTime(2026),
-              targetAspectRatio: model.AspectRatio.square,
-              originalAspectRatio: 1,
-            ),
-          ],
-        ),
+    group('Align loop', () {
+      final clip = DivineVideoClip(
+        id: 'recording',
+        video: EditorVideo.file('/documents/recording.mp4'),
+        duration: const Duration(seconds: 6),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: model.AspectRatio.vertical,
+        originalAspectRatio: 9 / 16,
       );
+      Finder tool() => find.bySemanticsLabel(l10n.videoEditorLoopSemanticLabel);
+
+      for (final (description, state, availability, title, reason) in [
+        (
+          'the end does not match the start',
+          ClipEditorState(clips: [clip]),
+          const LoopAvailabilityState(outlook: LoopRepairOutlook.noMatch),
+          l10n.videoEditorLoopUnavailableTitle,
+          l10n.videoEditorLoopUnavailableNoMatch,
+        ),
+        (
+          'the video loops smoothly already',
+          ClipEditorState(clips: [clip]),
+          const LoopAvailabilityState(outlook: LoopRepairOutlook.alreadySmooth),
+          l10n.videoEditorLoopAlreadySmooth,
+          l10n.videoEditorLoopUnavailableBody,
+        ),
+        (
+          'the edit is not supported',
+          ClipEditorState(clips: [clip]),
+          const LoopAvailabilityState(outlook: LoopRepairOutlook.unsupported),
+          l10n.videoEditorLoopUnavailableTitle,
+          l10n.videoEditorLoopUnavailableUnsupported,
+        ),
+        (
+          'another clip operation runs',
+          ClipEditorState(clips: [clip], isStabilizing: true),
+          const LoopAvailabilityState(),
+          l10n.videoEditorLoopUnavailableTitle,
+          l10n.videoEditorLoopUnavailableBusy,
+        ),
+        (
+          'the video is longer than a post',
+          ClipEditorState(
+            clips: [clip.copyWith(duration: const Duration(seconds: 20))],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+          const LoopAvailabilityState(),
+          l10n.videoEditorLoopUnavailableTitle,
+          l10n.videoEditorLoopUnavailableTooLong('6.3'),
+        ),
+      ]) {
+        testWidgets('is dimmed and says so when $description', (tester) async {
+          var aligned = false;
+          when(() => clipBloc.state).thenReturn(state);
+          await tester.pumpWidget(
+            _buildWidget(
+              lastToolCubit: lastToolCubit,
+              clipBloc: clipBloc,
+              timelineOverlayBloc: timelineOverlayBloc,
+              loopAvailability: availability,
+              onAlignLoop: () => aligned = true,
+            ),
+          );
+          expect(
+            tester.getSemantics(tool()),
+            isSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: false,
+            ),
+          );
+
+          await tester.tap(tool());
+          await tester.pumpAndSettle();
+
+          expect(find.text(title), findsOneWidget);
+          expect(find.text(reason), findsOneWidget);
+          expect(aligned, isFalse);
+          verifyNever(() => lastToolCubit.toolPicked(any()));
+        });
+      }
+
+      testWidgets('can be used when it may help', (tester) async {
+        when(() => clipBloc.state).thenReturn(ClipEditorState(clips: [clip]));
+        await tester.pumpWidget(
+          _buildWidget(
+            lastToolCubit: lastToolCubit,
+            clipBloc: clipBloc,
+            timelineOverlayBloc: timelineOverlayBloc,
+            loopAvailability: const LoopAvailabilityState(
+              outlook: LoopRepairOutlook.possible,
+            ),
+          ),
+        );
+
+        expect(
+          tester.getSemantics(tool()),
+          isSemantics(isButton: true, hasEnabledState: true, isEnabled: true),
+        );
+      });
+
+      testWidgets('is dimmed during the check, and a tap then waits for it', (
+        tester,
+      ) async {
+        var aligned = false;
+        when(() => clipBloc.state).thenReturn(ClipEditorState(clips: [clip]));
+        await tester.pumpWidget(
+          _buildWidget(
+            lastToolCubit: lastToolCubit,
+            clipBloc: clipBloc,
+            timelineOverlayBloc: timelineOverlayBloc,
+            loopAvailability: const LoopAvailabilityState(taskId: 'running'),
+            onAlignLoop: () => aligned = true,
+          ),
+        );
+        expect(
+          tester.getSemantics(tool()),
+          isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+        );
+
+        await tester.tap(tool());
+
+        expect(aligned, isTrue);
+      });
+    });
+
+    testWidgets('Align loop is disabled without clips', (tester) async {
       await tester.pumpWidget(
         _buildWidget(
           lastToolCubit: lastToolCubit,
@@ -823,6 +933,10 @@ Widget _buildShowHost({
       BlocProvider<TimelineOverlayBloc>.value(value: timelineOverlayBloc),
       BlocProvider<VideoEditorTuneBloc>.value(value: tuneBloc),
       BlocProvider<VideoEditorDrawBloc>.value(value: drawBloc),
+      BlocProvider<VideoEditorMainBloc>(create: (_) => VideoEditorMainBloc()),
+      BlocProvider<LoopAvailabilityCubit>.value(
+        value: _loopAvailability(const LoopAvailabilityState()),
+      ),
       if (filterBloc != null)
         BlocProvider<VideoEditorFilterBloc>.value(value: filterBloc)
       else
@@ -871,12 +985,16 @@ Widget _buildWidget({
   VoidCallback? onAddAudioVisualizer,
   VoidCallback? onOpenLayout,
   VoidCallback? onAlignLoop,
+  LoopAvailabilityState loopAvailability = const LoopAvailabilityState(),
 }) => _app(
   child: MultiBlocProvider(
     providers: [
       BlocProvider<LastEditorToolCubit>.value(value: lastToolCubit),
       BlocProvider<ClipEditorBloc>.value(value: clipBloc),
       BlocProvider<TimelineOverlayBloc>.value(value: timelineOverlayBloc),
+      BlocProvider<LoopAvailabilityCubit>.value(
+        value: _loopAvailability(loopAvailability),
+      ),
     ],
     child: VideoEditorMainActionsSheet(
       onAlignLoop: onAlignLoop ?? () {},

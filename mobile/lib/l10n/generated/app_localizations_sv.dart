@@ -10537,9 +10537,6 @@ class AppLocalizationsSv extends AppLocalizations {
       'Se videons första bildruta och sluta på den för en sömlös loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Rutnät';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dubbelkamera';
 
   @override
@@ -10560,6 +10557,13 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Sökare';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Rutnät';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Visar linjer som delar bilden i tredjedelar';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Vattenpass';
@@ -14221,8 +14225,29 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att kolla loopen. Försök igen.';
 
   @override
-  String get videoEditorLoopNoMatch =>
-      'Det gick inte att förbättra den här loopen';
+  String get videoEditorLoopUnavailableTitle =>
+      'Den här loopen går inte att justera';
+
+  @override
+  String get videoEditorLoopUnavailableBody =>
+      'Justera loop matchar slutet av din video med början, så att den upprepas utan ett synligt hopp.';
+
+  @override
+  String get videoEditorLoopUnavailableNoMatch =>
+      'Här skiljer sig den sista bilden för mycket från den första. Det fungerar bäst när videon slutar som den började.';
+
+  @override
+  String get videoEditorLoopUnavailableUnsupported =>
+      'Det behövs vanliga videoklipp, utan övergångar, hastighetskurvor, masker, nyckelbildrutor, foton eller stop motion.';
+
+  @override
+  String videoEditorLoopUnavailableTooLong(String seconds) {
+    return 'Det fungerar bara för videor på upp till $seconds sekunder.';
+  }
+
+  @override
+  String get videoEditorLoopUnavailableBusy =>
+      'Din senaste ändring bearbetas fortfarande. Försök igen om en stund.';
 
   @override
   String get videoEditorKeyframeEffect => 'Effekt';
@@ -20602,29 +20627,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get cameraTipsQuickTipEditorEffects =>
       'Kombinera visuella effekter, filter eller färgjusteringar för en egen stil på din loop.';
-
-  @override
-  String get videoRecorderModeHintCapture =>
-      'Flera klipp med ljud och effekter';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Fånga animation bildruta för bildruta';
-
-  @override
-  String get videoRecorderModeHintTogether => 'Filma en delad loop med vänner';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Håll var som helst för kvadratiska 6s-loopar';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Filma upp till en minut, publiceras som serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Varför Divine-videor filmas i appen';
 
   @override
   String get videoRecorderShutterHintCapture =>

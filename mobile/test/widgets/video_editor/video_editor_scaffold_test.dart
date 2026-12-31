@@ -19,6 +19,7 @@ import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bl
 import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/last_editor_tool/last_editor_tool_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
+import 'package:openvine/blocs/video_editor/loop_availability/loop_availability_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/style_clipboard/style_clipboard_cubit.dart';
@@ -222,6 +223,10 @@ void main() {
                   create: (_) =>
                       LoopSuggestionCubit(repository: noMatchLoopRepository()),
                 ),
+              BlocProvider(
+                create: (_) =>
+                    LoopAvailabilityCubit(repository: noMatchLoopRepository()),
+              ),
               if (drawBloc != null)
                 BlocProvider<VideoEditorDrawBloc>.value(value: drawBloc),
               if (tuneBloc != null)
