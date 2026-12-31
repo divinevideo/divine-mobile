@@ -251,6 +251,7 @@ class _Tool {
     final event = Event(pubkey, EffectCatalog.eventKind, [
       ['d', EffectCatalog.eventIdentifier],
     ], built.content);
+    _folder.createSync(recursive: true);
     for (final MapEntry(key: hash, value: bytes) in built.tables.entries) {
       _tableFile(hash)
         ..parent.createSync(recursive: true)

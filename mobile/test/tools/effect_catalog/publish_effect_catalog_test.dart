@@ -193,6 +193,23 @@ void main() {
         );
       });
 
+      test('can hold only mixes, with no color tables', () async {
+        writeEffects(looks, [
+          mixEntry('newYear', {'glow': 1}),
+        ]);
+
+        await publish(extra: ['--first']);
+
+        final catalog = server.catalog(pubkey);
+        expect(catalog.revision, equals(1));
+        expect(catalog.looks, isEmpty);
+        expect(catalog.listedMixes.single.id, equals('divine.mix.newYear'));
+        expect(
+          uploadedPaths(),
+          equals(['/assets/effects/staging/catalog.json']),
+        );
+      });
+
       test('is only built when asked for as the first', () async {
         expect(await build(), equals(1));
 
