@@ -14,15 +14,16 @@ import 'package:openvine/widgets/video_editor/effects_editor/remote_look_listene
 
 import '../../../helpers/fake_effect_catalog.dart';
 
-/// Remembers whether the finished video was discarded.
+/// Remembers the looks whose finished video was to be discarded.
 class _FakeVideoEditorNotifier extends VideoEditorNotifier {
-  bool discarded = false;
+  Set<String> blocked = const {};
 
   @override
   VideoEditorProviderState build() => VideoEditorProviderState();
 
   @override
-  void invalidateFinalRenderedClip() => discarded = true;
+  void discardVideoWithBlockedLooks(Set<String> blocked) =>
+      this.blocked = blocked;
 }
 
 void main() {
@@ -76,7 +77,7 @@ void main() {
 
       expect(looks.state.tablePaths, {hash: '/looks/a.png'});
       expect(find.byType(SnackBar), findsNothing);
-      expect(videoEditor.discarded, isFalse);
+      expect(videoEditor.blocked, isEmpty);
     });
 
     testWidgets('says when it does not download, and tries again on Retry', (
@@ -127,9 +128,33 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
-        expect(videoEditor.discarded, isTrue);
+        expect(videoEditor.blocked, {'divine.remoteLook.sunset'});
         await tester.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('says so as well when only an export learns of it', (
+      tester,
+    ) async {
+      final catalog = FakeEffectCatalog(
+        stored: EffectCatalog(revision: 1, looks: [catalogLook()]),
+        tables: {hash: '/looks/a.png'},
+      );
+      await pump(tester, catalog);
+      await looks.loadStored();
+      effects.syncApplied([sunset]);
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+
+      catalog.published = EffectCatalog(
+        revision: 2,
+        looks: [catalogLook(state: CatalogEntryState.blocked)],
+      );
+      await catalog.currentCatalog();
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
+      expect(videoEditor.blocked, {'divine.remoteLook.sunset'});
     });
 
     testWidgets('loads no table of a withdrawn look and offers no retry for '

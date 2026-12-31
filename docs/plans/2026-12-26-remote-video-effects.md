@@ -133,7 +133,7 @@ Keeping the tables works because they are small: today's 12 looks take 221 KB to
 - **Sound:** A loaded look cannot follow the sound, because no flash check in the app has seen its colors.
 - **Offline without a catalog:** Only the built-in looks appear, with no error message.
 - **Slow network:** An export waits at most 3 seconds for a new catalog and then goes on with the stored one. A download that takes longer than 20 seconds in all is given up, and its connection closed.
-- **Stored catalog cannot be read:** The app goes on without it, so an export never fails because of it. Until the next catalog arrives, no look is blocked.
+- **Stored catalog cannot be read:** The app goes on without it, so an export never fails because of it. A catalog it has read since it started still counts, and its blocks hold. Without one, no look is blocked until the next catalog arrives.
 - **Color table fails to load:** The tile shows the unchanged picture, and a tap tries again.
 - **Memory:** One decoded table takes 575 KB on iOS and 144 KB on Android. The app keeps only the most recently used ones in memory, for example eight.
 
@@ -161,7 +161,9 @@ Published videos are not affected: the look is rendered into the video, and view
 A block reaches a device with the next catalog, and holds for every render from then on. It does not reach back:
 
 - **A draft with a finished video** is posted as it is. The creator has seen that video, and rendering it again would change it without a word.
-- **Opening that draft in the editor** discards the finished video. The editor shows the video without the look and says so, and what is posted then matches.
+- **Opening that draft in the editor** discards the finished video if it was made with the look, and saves the draft without it. The editor shows the video without the look and says so, and what is posted then matches. A finished video names the looks it was made with (`bakedLooks`), so one that was already made without the look stays.
+- **A block that arrives with an export** reaches the open editor too. The export leaves the look out, and the editor says so.
+- **A draft without a finished video** is rendered when it is posted from the library, without the look, and the app says so.
 - **An entry needs only `id` and `state`** to block. An app that cannot read the rest, such as a newer `kind`, blocks it too.
 
 Device sync already has a place for drafts (`SyncItemKind.draft`), but only syncs sounds today. Once it covers drafts, different app versions will meet the same draft more often.

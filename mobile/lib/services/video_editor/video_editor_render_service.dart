@@ -291,8 +291,8 @@ class VideoEditorRenderService {
     final intermediateStopMotionPaths = <String>[];
 
     try {
-      await prepareLooksForRender(parameters, renderToken);
-      await prepareAnimatedStickersForRender(parameters, renderToken);
+      final drawn = await prepareLooksForRender(parameters, renderToken);
+      await prepareAnimatedStickersForRender(drawn, renderToken);
       final renderClips = await StopMotionRenderService.materializeForRender(
         clips,
         taskId: effectiveTaskId,
@@ -303,7 +303,7 @@ class VideoEditorRenderService {
 
       Log.debug(
         '🎬 renderVideoToClip: clips=${renderClips.length}, '
-        'parameters=${parameters?.toLogString()}',
+        'parameters=${drawn?.toLogString()}',
         name: _logName,
         category: LogCategory.video,
       );
@@ -314,7 +314,7 @@ class VideoEditorRenderService {
           clips: renderClips,
           aspectRatio: renderClips.first.targetAspectRatio,
           usePersistentStorage: true,
-          parameters: parameters,
+          parameters: drawn,
           taskId: effectiveTaskId,
           maxOutputDuration: maxOutputDuration,
           reportEveryFailure: true,
@@ -348,7 +348,7 @@ class VideoEditorRenderService {
             renderClips,
             maxOutputDuration: maxOutputDuration,
           ),
-          parameters: parameters,
+          parameters: drawn,
           editorStateHistory: editorStateHistory,
           onRecordingsSigned: () => progressTracker.markProofStepComplete(1),
         ),
@@ -406,16 +406,16 @@ class VideoEditorRenderService {
             hasBakedFlashingEffects(
               clips: renderClips,
               layers:
-                  parameters?.capturedLayers.map((item) => item.layer) ??
-                  const [],
+                  drawn?.capturedLayers.map((item) => item.layer) ?? const [],
             ) ||
             showsFlashTransition(
               renderClips,
               maxOutputDuration: maxOutputDuration,
             ),
+        bakedLooks: looksOf(drawn),
         stickerRegions: stickerRegionsFor(
-          capturedLayers: parameters?.capturedLayers ?? const [],
-          bodySize: parameters?.bodySize,
+          capturedLayers: drawn?.capturedLayers ?? const [],
+          bodySize: drawn?.bodySize,
           targetAspectRatio: renderClips.first.targetAspectRatio.value,
           timelineMap: TransitionTimelineMap.fromClips(
             renderClips,

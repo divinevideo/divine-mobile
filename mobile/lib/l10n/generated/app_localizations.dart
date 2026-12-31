@@ -24669,7 +24669,7 @@ abstract class AppLocalizations {
   /// **'We couldn\'t download a look on this video, so the preview plays without it.'**
   String get videoEditorLookDownloadFailed;
 
-  /// Snackbar in the video editor when a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more.
+  /// Snackbar in the video editor, and when a draft is posted from the library, if a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more.
   ///
   /// In en, this message translates to:
   /// **'A look on this video is no longer available, so it won\'t show.'**

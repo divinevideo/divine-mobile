@@ -71,6 +71,7 @@ import 'package:openvine/services/video_editor/video_editor_render_service.dart'
 import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/utils/disk_full_error.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/core/models/video/progress_model.dart';
@@ -346,6 +347,23 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     state = state.copyWith(clearFinalRenderedClip: true);
     _renderAgainIfAwaited();
     _deleteRenderedClipFiles(clip);
+  }
+
+  /// Discards the finished video when it was made with one of the [blocked]
+  /// looks. The editor leaves those out, so that video no longer matches it.
+  ///
+  /// Saved right away: the draft would otherwise keep the video, and still
+  /// post it after "Discard changes".
+  void discardVideoWithBlockedLooks(Set<String> blocked) {
+    final looks = state.finalRenderedClip?.bakedLooks ?? const {};
+    if (looks.intersection(blocked).isEmpty) return;
+    invalidateFinalRenderedClip();
+    triggerAutosave();
+    runProviderDetached(
+      flushPendingAutosave(),
+      'save the draft without its withdrawn video',
+      logName: 'VideoEditorNotifier',
+    );
   }
 
   /// Deletes a rendered video the edit no longer uses. Renders are stored in
@@ -2401,11 +2419,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       final (finalRenderedClip, proofManifestJson) = result;
 
       // The edit changed while this render ran, for example a take's proof
-      // landed, so its video is out of date. It is left to finish rather than
-      // cancelled because cancelling does not stop its signing step, and two
-      // renders would then sign the same recordings at once. Tagged stale, not
-      // success: the user waits for this render and the next one.
-      if (editRevision != _editRevision) {
+      // landed or a look it draws was withdrawn, so its video is out of date.
+      // It is left to finish rather than cancelled because cancelling does not
+      // stop its signing step, and two renders would then sign the same
+      // recordings at once. Tagged stale, not success: the user waits for this
+      // render and the next one.
+      final lookWithdrawn = finalRenderedClip.bakedLooks
+          .intersection(openVineEffectCatalog.blockedLooks)
+          .isNotEmpty;
+      if (editRevision != _editRevision || lookWithdrawn) {
         trace.tagOutcome(.stale);
         Log.info(
           '🔄 Edit changed during the render, rendering again',

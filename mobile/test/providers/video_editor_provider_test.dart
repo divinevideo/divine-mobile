@@ -9,6 +9,7 @@ import 'package:challenge_protocol/challenge_protocol.dart';
 import 'package:characters/characters.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter/services.dart';
@@ -67,6 +68,7 @@ import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
@@ -83,6 +85,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../packages/challenges_repository/test/synthetic.dart';
 import '../helpers/animated_sticker_fixture.dart';
+import '../helpers/fake_effect_catalog.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 import '../mocks/mock_path_provider_platform.dart';
@@ -2824,6 +2827,148 @@ void main() {
             postDetails.read(videoEditorProvider).finalRenderedClip?.id,
             'rendered-3',
           );
+        });
+
+        group('with a look', () {
+          const sunset = 'divine.remoteLook.sunset';
+          late List<Set<String>> looksOfRenders;
+          late Future<void> Function() duringRender;
+
+          setUp(() async {
+            addTearDown(() => debugEffectCatalog = null);
+            looksOfRenders = [];
+            duringRender = () async {};
+            final render = VideoEditorRenderService.renderVideoToClipOverride!;
+            VideoEditorRenderService.renderVideoToClipOverride =
+                ({
+                  required clips,
+                  required editorStateHistory,
+                  parameters,
+                  taskId,
+                  maxOutputDuration,
+                }) async {
+                  // As the render service does, which reads the blocked looks
+                  // at the start.
+                  final looks = {
+                    sunset,
+                  }.difference(openVineEffectCatalog.blockedLooks);
+                  looksOfRenders.add(looks);
+                  await duringRender();
+                  final (clip, proof) = await render(
+                    clips: clips,
+                    editorStateHistory: editorStateHistory,
+                    parameters: parameters,
+                    taskId: taskId,
+                  );
+                  return (clip.copyWith(bakedLooks: looks), proof);
+                };
+          });
+
+          Future<void> renderAgain() async {
+            landTakeProof();
+            await pumpEventQueue();
+          }
+
+          void withdrawSunset() => debugEffectCatalog = FakeEffectCatalog(
+            stored: EffectCatalog(
+              revision: 2,
+              looks: [catalogLook(state: CatalogEntryState.blocked)],
+            ),
+          );
+
+          test('renders again without it once it is withdrawn', () async {
+            await renderAgain();
+            withdrawSunset();
+
+            postDetails
+                .read(videoEditorProvider.notifier)
+                .discardVideoWithBlockedLooks({sunset});
+            await pumpEventQueue();
+
+            expect(looksOfRenders, [
+              {sunset},
+              isEmpty,
+            ]);
+            expect(
+              postDetails
+                  .read(videoEditorProvider)
+                  .finalRenderedClip
+                  ?.bakedLooks,
+              isEmpty,
+            );
+          });
+
+          test('keeps a video that was already made without it', () async {
+            withdrawSunset();
+            await renderAgain();
+            final finished = postDetails
+                .read(videoEditorProvider)
+                .finalRenderedClip;
+            expect(finished, isNotNull);
+
+            postDetails
+                .read(videoEditorProvider.notifier)
+                .discardVideoWithBlockedLooks({sunset});
+            await pumpEventQueue();
+
+            expect(looksOfRenders, [isEmpty]);
+            expect(
+              postDetails.read(videoEditorProvider).finalRenderedClip,
+              same(finished),
+            );
+          });
+
+          test('renders again when it is withdrawn during a render that draws '
+              'it', () async {
+            duringRender = () async => withdrawSunset();
+
+            await renderAgain();
+
+            expect(looksOfRenders, [
+              {sunset},
+              isEmpty,
+            ]);
+            expect(
+              postDetails.read(videoEditorProvider).finalRenderedClip,
+              isNotNull,
+            );
+          });
+
+          test('renders once when that render already leaves it out', () async {
+            withdrawSunset();
+            duringRender = () async => postDetails
+                .read(videoEditorProvider.notifier)
+                .discardVideoWithBlockedLooks({sunset});
+
+            await renderAgain();
+
+            expect(looksOfRenders, [isEmpty]);
+          });
+
+          test('leaves no video with it in a saved draft whose editor is '
+              'closed right after', () async {
+            final notifier = postDetails.read(videoEditorProvider.notifier)
+              ..setDraftId('saved');
+            await renderAgain();
+            await notifier.cancelRenderVideo();
+            // Leaves no save waiting that would hide a missing one.
+            await notifier.flushPendingAutosave();
+            final drafts = postDetails.read(draftStorageServiceProvider);
+            expect(
+              (await drafts.getDraftById('saved'))
+                  ?.finalRenderedClip
+                  ?.bakedLooks,
+              {sunset},
+            );
+
+            notifier.discardVideoWithBlockedLooks({sunset});
+            await notifier.reset();
+            await pumpEventQueue();
+
+            final saved = await drafts.getDraftById('saved');
+            expect(saved?.clips, hasLength(1));
+            expect(saved?.finalRenderedClip, isNull);
+          });
         });
 
         group('while the new render runs', () {

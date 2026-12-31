@@ -10,6 +10,7 @@ import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:db_client/db_client.dart' show AppDatabase;
 import 'package:dm_repository/dm_repository.dart' show DmRepository;
 import 'package:drift/native.dart' show NativeDatabase;
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +67,7 @@ import 'package:openvine/services/video_editor/video_editor_render_service.dart'
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/published_series_episode.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show
         ExportedLayer,
@@ -80,6 +82,7 @@ import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/animated_sticker_fixture.dart';
+import '../helpers/fake_effect_catalog.dart';
 import '../helpers/test_pubkeys.dart';
 
 class MockProfileRepository extends Mock implements ProfileRepository {}
@@ -2574,6 +2577,69 @@ void main() {
         });
       });
 
+      DivineVideoDraft draftWithLook(String tableHash) => draft().copyWith(
+        editorEditingParameters: {
+          'meta': {
+            VideoEditorConstants.effectsStateHistoryKey: [
+              EditorVideoEffect.of(
+                id: 'sunset',
+                type: const EditorEffectType.custom(
+                  'divine.remoteLook.sunset',
+                ),
+                intensity: 1,
+                remoteLook: RemoteLook(version: 1, tableHash: tableHash),
+              ).toMap(),
+            ],
+          },
+        },
+      );
+
+      for (final (state, bakedLooks, isSaid) in [
+        (CatalogEntryState.blocked, <String>{}, true),
+        // Blocked only after the render had drawn it.
+        (CatalogEntryState.blocked, {'divine.remoteLook.sunset'}, false),
+        (CatalogEntryState.listed, {'divine.remoteLook.sunset'}, false),
+      ]) {
+        testWidgets('${isSaid ? 'says' : 'does not say'} that a look is gone '
+            'when it is ${state.name} and the video has $bakedLooks', (
+          tester,
+        ) async {
+          addTearDown(() => debugEffectCatalog = null);
+          debugEffectCatalog = FakeEffectCatalog(
+            stored: EffectCatalog(
+              revision: 1,
+              looks: [catalogLook(state: state)],
+            ),
+          );
+          DivineVideoDraft? posted;
+          final container = await pumpHarness(
+            tester,
+            onDraftSaved: (draft) => posted = draft,
+          );
+          VideoEditorRenderService.renderVideoToClipOverride = ({
+            required clips,
+            required editorStateHistory,
+            parameters,
+            taskId,
+            maxOutputDuration,
+          }) async => (clip().copyWith(bakedLooks: bakedLooks), null);
+
+          final context = tester.element(find.byType(SizedBox).first);
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, draftWithLook('a' * 64));
+          await tester.pump();
+
+          expect(posted?.finalRenderedClip?.bakedLooks, bakedLooks);
+          expect(
+            find.text(
+              lookupAppLocalizations(const Locale('en')).videoEditorLookBlocked,
+            ),
+            isSaid ? findsOneWidget : findsNothing,
+          );
+        });
+      }
+
       testWidgets('goes on without a look that did not download when asked '
           'to', (tester) async {
         final l10n = lookupAppLocalizations(const Locale('en'));
@@ -2599,36 +2665,7 @@ void main() {
                       VideoRenderFailureReason.nativeRender,
                     );
             };
-        final draft = DivineVideoDraft.create(
-          clips: [
-            DivineVideoClip(
-              id: 'clip-1',
-              video: EditorVideo.file('/tmp/clip.mp4'),
-              duration: const Duration(seconds: 2),
-              recordedAt: DateTime(2026),
-              targetAspectRatio: .vertical,
-              originalAspectRatio: 9 / 16,
-            ),
-          ],
-          title: 'With a look',
-          description: '',
-          hashtags: const {},
-          selectedApproach: 'video',
-          editorEditingParameters: {
-            'meta': {
-              VideoEditorConstants.effectsStateHistoryKey: [
-                EditorVideoEffect.of(
-                  id: 'sunset',
-                  type: const EditorEffectType.custom(
-                    'divine.remoteLook.sunset',
-                  ),
-                  intensity: 1,
-                  remoteLook: RemoteLook(version: 1, tableHash: tableHash),
-                ).toMap(),
-              ],
-            },
-          },
-        );
+        final draft = draftWithLook(tableHash);
         final context = tester.element(find.byType(SizedBox).first);
         unawaited(
           container

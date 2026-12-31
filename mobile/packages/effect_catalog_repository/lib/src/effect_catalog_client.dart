@@ -76,6 +76,8 @@ class EffectCatalogClient {
       ),
     );
     if (response.statusCode != 200) {
+      // An answer nobody listens to keeps its connection open.
+      await response.stream.listen(null).cancel();
       throw EffectCatalogDownloadException(
         '$file: status ${response.statusCode}',
       );

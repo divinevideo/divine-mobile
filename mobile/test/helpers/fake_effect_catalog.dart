@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mocktail/mocktail.dart';
@@ -26,6 +28,13 @@ class FakeEffectCatalog extends Fake implements EffectCatalogRepository {
   final requestedTables = <String>[];
 
   final _kept = <String>{};
+  final _newCatalogs = StreamController<EffectCatalog>.broadcast();
+
+  @override
+  Stream<EffectCatalog> get newCatalogs => _newCatalogs.stream;
+
+  @override
+  Set<String> get blockedLooks => stored?.blockedLooks ?? const {};
 
   @override
   Future<EffectCatalog?> storedCatalog() async => stored;
@@ -37,7 +46,10 @@ class FakeEffectCatalog extends Fake implements EffectCatalogRepository {
   @override
   Future<EffectCatalog?> currentCatalog({
     Duration patience = const Duration(seconds: 3),
-  }) async => stored = published ?? stored;
+  }) async {
+    if (published case final catalog?) _newCatalogs.add(stored = catalog);
+    return stored;
+  }
 
   @override
   Future<String?> storedTable(String tableHash) async =>

@@ -199,7 +199,46 @@ void main() {
       );
     });
 
+    group('newCatalogs', () {
+      test('reports each new catalog, whoever asked for it, but none that is '
+          'not accepted', () async {
+        await storeCatalog(signedCatalog(revision: 3), ttl: Duration.zero);
+        final repository = createRepository();
+        final reported = <int>[];
+        final subscription = repository.newCatalogs.listen(
+          (catalog) => reported.add(catalog.revision),
+        );
+        addTearDown(subscription.cancel);
+
+        publish(signedCatalog(revision: 2));
+        await repository.currentCatalog();
+        publish(signedCatalog(revision: 4));
+        await repository.currentCatalog();
+        await pumpEventQueue();
+
+        expect(reported, [4]);
+      });
+    });
+
     group('storedCatalog', () {
+      test('still blocks a look when the catalog could not be '
+          'stored', () async {
+        // Neither place takes it: a file is where the folder should be, and
+        // the cache is empty again.
+        File(p.join(tables.path, 'looks')).writeAsStringSync('not a dir');
+        publish(
+          signedCatalog(revision: 4, effects: [effectJson(state: 'blocked')]),
+        );
+        final repository = createRepository();
+        expect(repository.blockedLooks, isEmpty);
+        await repository.watchCatalog().toList();
+        await CacheSync.init(dao: FakeCacheDao());
+
+        const sunset = {'divine.remoteLook.sunset'};
+        expect((await repository.storedCatalog())?.blockedLooks, sunset);
+        expect(repository.blockedLooks, sunset);
+      });
+
       test('reads the catalog from its file when the cache cannot be '
           'opened', () async {
         publish(signedCatalog(revision: 3));

@@ -4,6 +4,7 @@
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/looks_missing_choice.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
 import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
@@ -17,26 +18,45 @@ import 'package:unified_logger/unified_logger.dart';
 
 const _logName = 'LookTables';
 
-/// Gets the color tables the looks of [parameters] need, honoring [token], so
-/// a missing one costs no waiting for the render that follows.
+/// [parameters] without the withdrawn looks, once the color tables of the
+/// others are on the device, so a missing one costs no waiting for the render
+/// that follows. Honors [token].
 ///
 /// Asks for a new catalog first, briefly, so a look that was withdrawn since
 /// the effects picker was last open is left out.
 ///
 /// Throws as [withLoadedLooks] does.
-Future<void> prepareLooksForRender(
+Future<CompleteParameters?> prepareLooksForRender(
   CompleteParameters? parameters,
   RenderCancellationToken token,
 ) async {
-  final effects = parameters?.customVideoEffectsFromCompleteMeta ?? const [];
-  if (!effects.any((effect) => isRemoteLookId(effect.id))) return;
+  final looks = looksOf(parameters);
+  if (looks.isEmpty) return parameters;
   try {
     await token.waitFor(openVineEffectCatalog.currentCatalog());
-    await token.waitFor(withLoadedLooks(effects));
+    final blocked = looks.intersection(openVineEffectCatalog.blockedLooks);
+    final drawn = blocked.isEmpty
+        ? parameters
+        : _withoutEffects(
+            parameters,
+            (effect) => blocked.contains(effect.type.customId),
+          );
+    await token.waitFor(
+      withLoadedLooks(drawn?.customVideoEffectsFromCompleteMeta ?? const []),
+    );
+    return drawn;
   } on RenderCanceledException catch (error) {
     throw VideoRenderFailedException(.canceled, cause: error);
   }
 }
+
+/// The ids of the looks of [parameters] that are not in the app.
+Set<String> looksOf(CompleteParameters? parameters) => {
+  for (final effect
+      in parameters?.customVideoEffectsFromCompleteMeta ??
+          const <CustomVideoEffect>[])
+    if (isRemoteLookId(effect.id)) effect.id,
+};
 
 /// [effects] as the native renderer draws them, each look that is not in the
 /// app with the file of its color table; see [withLookTables]. Downloads the
@@ -98,12 +118,23 @@ VideoRenderFailedException _unavailable(Map<String, Object> missing) {
 
 /// [parameters] without the effects whose color table is among [tableHashes],
 /// because the user chose that over waiting for files that do not download.
-/// Everything else stays as it is, entries this build cannot read included.
 CompleteParameters? withoutLooks(
   CompleteParameters? parameters,
   Set<String> tableHashes,
+) => tableHashes.isEmpty
+    ? parameters
+    : _withoutEffects(
+        parameters,
+        (effect) => tableHashes.contains(effect.remoteLook?.tableHash),
+      );
+
+/// [parameters] without the effects [isLeftOut] picks. Everything else stays
+/// as it is, entries this build cannot read included.
+CompleteParameters? _withoutEffects(
+  CompleteParameters? parameters,
+  bool Function(EditorVideoEffect effect) isLeftOut,
 ) {
-  if (parameters == null || tableHashes.isEmpty) return parameters;
+  if (parameters == null) return null;
   const key = VideoEditorConstants.effectsStateHistoryKey;
   final stored = parameters.meta[key];
   return parameters.copyWith(
@@ -111,7 +142,7 @@ CompleteParameters? withoutLooks(
       ...parameters.meta,
       key: videoEffectEntriesToMeta([
         for (final entry in videoEffectEntriesFromMeta(stored))
-          if (!tableHashes.contains(entry.remoteLook?.tableHash)) entry,
+          if (!isLeftOut(entry)) entry,
       ], previous: stored),
     },
   );

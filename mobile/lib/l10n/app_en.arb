@@ -12673,7 +12673,7 @@
   },
   "videoEditorLookBlocked": "A look on this video is no longer available, so it won't show.",
   "@videoEditorLookBlocked": {
-    "description": "Snackbar in the video editor when a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
+    "description": "Snackbar in the video editor, and when a draft is posted from the library, if a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
   },
   "videoEditorStickersStill": "Still",
   "@videoEditorStickersStill": {

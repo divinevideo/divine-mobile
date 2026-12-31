@@ -52,21 +52,25 @@ void main() {
           revision: 2,
           looks: [catalogLook(state: CatalogEntryState.blocked)],
         ),
-        tables: {sunsetHash: '/looks/a.png'},
+        tables: {sunsetHash: '/looks/a.png', duneHash: '/looks/b.png'},
       );
       debugEffectCatalog = catalog;
 
-      await prepareLooksForRender(
+      final drawn = await prepareLooksForRender(
         CompleteParameters.fromMap(const {}).copyWith(
           meta: {
-            VideoEditorConstants.effectsStateHistoryKey: [sunset.toMap()],
+            VideoEditorConstants.effectsStateHistoryKey: [
+              sunset.toMap(),
+              dune.toMap(),
+            ],
           },
         ),
         RenderCancellationRegistry.start('render'),
       );
 
+      expect(looksOf(drawn), {duneId});
       expect(await withLoadedLooks([snow, sunset.custom!]), [snow]);
-      expect(catalog.requestedTables, isEmpty);
+      expect(catalog.requestedTables, [duneHash]);
     });
   });
 

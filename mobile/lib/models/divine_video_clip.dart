@@ -84,6 +84,7 @@ class DivineVideoClip {
     this.stickerRegions = const [],
     this.flashCheck,
     this.hasBakedFlashingEffects = false,
+    this.bakedLooks = const {},
     this.importedSource = false,
     this.importChecked = false,
     this.secondaryCamera,
@@ -476,6 +477,11 @@ class DivineVideoClip {
   /// the check failed. It outlives a new [video], which is still made from
   /// the same frames.
   final bool hasBakedFlashingEffects;
+
+  /// The ids of the downloaded looks (#12572) a finished video was rendered
+  /// with. When Divine withdraws one of them, the editor renders the video
+  /// again; one that was already made without it stays.
+  final Set<String> bakedLooks;
 
   /// The second camera's recording of a dual-camera take.
   ///
@@ -1004,6 +1010,7 @@ class DivineVideoClip {
     ClipFlashCheck? flashCheck,
     bool clearFlashCheck = false,
     bool? hasBakedFlashingEffects,
+    Set<String>? bakedLooks,
     // Provenance is copied as a whole list: the scalar source fields are a
     // read-only view of its first entry, so setting one here could only mean
     // "replace the whole list with a single credit" — which silently drops the
@@ -1124,6 +1131,7 @@ class DivineVideoClip {
           : (flashCheck ?? this.flashCheck),
       hasBakedFlashingEffects:
           hasBakedFlashingEffects ?? this.hasBakedFlashingEffects,
+      bakedLooks: bakedLooks ?? this.bakedLooks,
       importedSource: importedSource ?? this.importedSource,
       importChecked: importChecked ?? this.importChecked,
       secondaryCamera: isNewLogicalClip
@@ -1209,6 +1217,7 @@ class DivineVideoClip {
         'stickerRegions': [for (final region in stickerRegions) region.toTag()],
       if (flashCheck case final check?) 'flashCheck': check.toJson(),
       if (hasBakedFlashingEffects) 'hasBakedFlashingEffects': true,
+      if (bakedLooks.isNotEmpty) 'bakedLooks': [...bakedLooks],
       if (importedSource) 'importedSource': true,
       if (importChecked) 'importChecked': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
@@ -1424,6 +1433,10 @@ class DivineVideoClip {
       assetRecoveryAttempts: json['assetRecoveryAttempts'] as int? ?? 0,
       flashCheck: ClipFlashCheck.fromJson(json['flashCheck']),
       hasBakedFlashingEffects: json['hasBakedFlashingEffects'] == true,
+      bakedLooks: {
+        if (json['bakedLooks'] case final List<dynamic> looks)
+          ...looks.whereType<String>(),
+      },
       importedSource: json['importedSource'] == true,
       importChecked: json['importChecked'] == true,
       secondaryCamera: SecondaryCameraTake.fromJson(

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,6 +70,7 @@ import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/effect_catalog.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/looks_missing_sheet.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
@@ -859,6 +861,12 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         final (clip, proofJson) = result;
         finalRenderedClip = clip;
         proofManifestJson = proofJson;
+        final withdrawnLooks = looksOf(parameters)
+            .intersection(openVineEffectCatalog.blockedLooks)
+            .difference(clip.bakedLooks);
+        if (withdrawnLooks.isNotEmpty) {
+          _showLookWithdrawn(currentAppL10n(sharedPreferences));
+        }
 
         Log.info(
           '✅ Video rendered successfully for publish',
@@ -1150,6 +1158,20 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       return showLooksMissingSheet(context);
     },
   );
+
+  /// Says that the video goes out without a look Divine withdrew since the
+  /// draft was saved. No editor is open here to say it.
+  void _showLookWithdrawn(AppLocalizations l10n) {
+    final targetContext = NavigatorKeys.root.currentContext;
+    if (targetContext == null || !targetContext.mounted) return;
+
+    ScaffoldMessenger.maybeOf(targetContext)?.showSnackBar(
+      DivineSnackbarContainer.snackBar(
+        l10n.videoEditorLookBlocked,
+        error: true,
+      ),
+    );
+  }
 
   /// Surfaces a publish failure the user would otherwise not see — the catch
   /// path clears the `.preparing` overlay but has no on-screen consumer of the
