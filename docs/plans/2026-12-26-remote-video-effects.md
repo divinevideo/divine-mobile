@@ -146,9 +146,9 @@ We need a folder, a key and a script. There is no new service, no database and n
 | --- | --- | --- |
 | Hosting | `static.divine.video`, used for the animated stickers today | Folders `effects/v1` and `effects/staging` |
 | Cache headers | Sticker files: one year, `immutable` | Same for color tables, only 5 minutes for `catalog.json` |
-| Write access | To be clarified | A token for the script, ideally for `effects/` only |
+| Write access | To be clarified | A token for the script, for this one bucket |
 | Signing | Keycast | An account for the effect catalog |
-| Script | `mobile/tools/generate_looks.dart` turns `.cube` into a PNG | Check, hash, sign, upload |
+| Script | `mobile/tools/publish_effect_catalog.dart` checks, builds, signs and uploads ([guide](../../mobile/docs/EFFECT_CATALOG.md)) | Sample images for the review |
 
 How a new look goes live:
 
@@ -166,7 +166,7 @@ Files are never deleted, because drafts refer to them. A new look costs each per
 1. Keep unknown effects in drafts and saved styles instead of dropping them. Drafts do since #12580; saved styles are still open.
 2. Teach the app the prefix `divine.remoteLook.` and add one renderer per platform that draws any color table from a file.
 3. Add the catalog: download, checks, storage, and the tiles in the picker.
-4. Add the publish script, the staging folder and the staging key, and test one look end to end.
+4. Set up the staging folder and the staging key, and test one look end to end with the publish script.
 5. Set up the production key and publish the first look.
 
 ### Where to start in the code
@@ -202,7 +202,7 @@ Before stage 1:
 - Who approves new looks?
 - Who manages write access to the bucket?
 - Is an English name enough, or do we need every app language? Proposal: English is enough to start, the rest follows in the catalog.
-- Where do the `.cube` files and the script live? Proposal: in a small repo of their own, because a new look has nothing to do with an app release.
+- Who sets up the repo for the `.cube` files? The script lives in `mobile/tools`, because it shares the app's code for the catalog. The files get a small repo of their own, because a new look has nothing to do with an app release.
 
 Before stage 2:
 

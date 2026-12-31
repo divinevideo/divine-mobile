@@ -1,0 +1,517 @@
+// ABOUTME: Runs the publish tool from effects.json to the uploaded catalog against
+// ABOUTME: a server in memory, and reads the result with the app's own code.
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:effect_catalog_repository/effect_catalog_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
+import 'package:nostr_sdk/client_utils/keys.dart';
+import 'package:nostr_sdk/nip19/nip19.dart';
+
+import '../../../tools/generate_looks.dart';
+import '../../../tools/publish_effect_catalog.dart';
+import 'look_fixtures.dart';
+
+/// The bucket and the address it is served under.
+class _Server {
+  /// What the bucket holds, by key.
+  final files = <String, Uint8List>{};
+
+  /// Every upload, in order.
+  final uploads = <http.BaseRequest>[];
+
+  /// The addresses that had no file. They keep saying so, as a CDN does for a
+  /// while.
+  final _missing = <Uri>{};
+
+  /// The answer to every upload, or `null` to take them.
+  http.Response? refusal;
+
+  /// Whether uploads end up where the app downloads from.
+  bool isServedBucket = true;
+
+  late final http.Client client = MockClient((request) async {
+    if (request.method == 'PUT') {
+      uploads.add(request);
+      if (refusal case final refusal?) return refusal;
+      if (isServedBucket) {
+        files[request.url.path.replaceFirst('/assets/', '')] =
+            request.bodyBytes;
+      }
+      return http.Response('', 200);
+    }
+    final file = files[request.url.path.substring(1)];
+    if (file == null || _missing.contains(request.url)) {
+      _missing.add(request.url);
+      return http.Response('', 404);
+    }
+    return http.Response.bytes(file, 200);
+  });
+
+  EffectCatalog catalog(String pubkey, {String folder = 'staging'}) =>
+      EffectCatalog.fromSignedEvent(
+        utf8.decode(files['effects/$folder/catalog.json']!),
+        trustedKeys: {pubkey},
+      );
+}
+
+void main() {
+  group('publish_effect_catalog', () {
+    late Directory looks;
+    late Directory work;
+    late _Server server;
+    late StringBuffer out;
+    late StringBuffer err;
+
+    final secret = '1' * 64;
+    final pubkey = getPublicKey(secret);
+    final otherSecret = '2' * 64;
+
+    setUp(() {
+      looks = Directory.systemTemp.createTempSync('looks-test-');
+      work = Directory.systemTemp.createTempSync('looks-work-test-');
+      server = _Server();
+      out = StringBuffer();
+      err = StringBuffer();
+      writeCube(looks, 'sunset', swapped);
+      writeCube(looks, 'dawn', inverted);
+      writeLooks(looks, [lookEntry('sunset')]);
+    });
+    tearDown(() {
+      looks.deleteSync(recursive: true);
+      work.deleteSync(recursive: true);
+    });
+
+    Future<int> run(
+      List<String> arguments, {
+      Map<String, String> environment = const {},
+    }) => runEffectCatalogTool(
+      arguments,
+      environment: environment,
+      client: server.client,
+      out: out,
+      err: err,
+    );
+
+    Future<int> build({
+      List<String> extra = const [],
+      String target = 'staging',
+      String? signer,
+    }) => run([
+      'build',
+      '--source',
+      looks.path,
+      '--work-dir',
+      work.path,
+      '--target',
+      target,
+      '--pubkey',
+      signer ?? pubkey,
+      ...extra,
+    ]);
+
+    Future<int> sign({String target = 'staging', String? key}) => run(
+      ['sign', '--work-dir', work.path, '--target', target],
+      environment: {'EFFECT_CATALOG_NSEC': key ?? secret},
+    );
+
+    Future<int> upload({
+      List<String> extra = const [],
+      String target = 'staging',
+      bool hasKey = true,
+    }) => run(
+      ['upload', '--work-dir', work.path, '--target', target, ...extra],
+      environment: {
+        if (hasKey) ...{
+          'EFFECT_CATALOG_S3_ENDPOINT': 'https://bucket.example/',
+          'EFFECT_CATALOG_S3_BUCKET': 'assets',
+          'EFFECT_CATALOG_S3_ACCESS_KEY_ID': 'id',
+          'EFFECT_CATALOG_S3_SECRET_ACCESS_KEY': 'secret',
+        },
+      },
+    );
+
+    /// Publishes the looks as they are. Fails the test when any step does.
+    Future<void> publish({List<String> extra = const []}) async {
+      expect(await build(extra: extra), equals(0), reason: '$err');
+      expect(await sign(), equals(0), reason: '$err');
+      expect(await upload(), equals(0), reason: '$err');
+    }
+
+    List<String> uploadedPaths() => [
+      for (final request in server.uploads) request.url.path,
+    ];
+
+    group('a first catalog', () {
+      test('is one the app reads, with its table beside it', () async {
+        writeLooks(looks, [
+          lookEntry('sunset', names: {'en': 'Sunset', 'de': 'Abendrot'}),
+          lookEntry('dawn', state: 'retired'),
+        ]);
+
+        await publish(extra: ['--first']);
+
+        final catalog = server.catalog(pubkey);
+        expect(catalog.revision, equals(1));
+        expect(catalog.looks, hasLength(2));
+        final look = catalog.listedLooks.single;
+        expect(look.nameIn('de'), equals('Abendrot'));
+        final table =
+            server.files['effects/staging/files/${look.tableHash}.png']!;
+        expect(sha256.convert(table).toString(), equals(look.tableHash));
+        expect(
+          img.decodePng(table)!.getBytes(),
+          equals(tableOf(swapped)),
+        );
+      });
+
+      test('goes up after its table, each with its cache time', () async {
+        await publish(extra: ['--first']);
+
+        expect(server.uploads, hasLength(2));
+        final [table, catalog] = server.uploads;
+        expect(
+          table.url.path,
+          startsWith('/assets/effects/staging/files/'),
+        );
+        expect(table.headers['content-type'], equals('image/png'));
+        expect(table.headers['cache-control'], contains('immutable'));
+        expect(
+          catalog.url.path,
+          equals('/assets/effects/staging/catalog.json'),
+        );
+        expect(catalog.headers['content-type'], equals('application/json'));
+        expect(
+          catalog.headers['cache-control'],
+          equals('public, max-age=300'),
+        );
+      });
+
+      test('is only built when asked for as the first', () async {
+        expect(await build(), equals(1));
+
+        expect('$err', contains('--first'));
+        expect(work.listSync(), isEmpty);
+      });
+
+      test('is refused as the first when one is there', () async {
+        await publish(extra: ['--first']);
+
+        expect(await build(extra: ['--first']), equals(1));
+        expect('$err', contains('revision 1 already'));
+      });
+    });
+
+    group('a next catalog', () {
+      setUp(() => publish(extra: ['--first']));
+
+      test('adds a look and uploads only that one', () async {
+        writeLooks(looks, [lookEntry('dawn'), lookEntry('sunset')]);
+        server.uploads.clear();
+
+        await publish();
+
+        final catalog = server.catalog(pubkey);
+        expect(catalog.revision, equals(2));
+        expect(
+          catalog.listedLooks.map((look) => look.id),
+          equals(['divine.remoteLook.dawn', 'divine.remoteLook.sunset']),
+        );
+        expect(server.uploads, hasLength(2));
+        expect('$out', contains('divine.remoteLook.dawn: new, listed'));
+        expect('$out', contains('divine.remoteLook.sunset: unchanged'));
+      });
+
+      test('keeps the published file when the same colors are packed '
+          'differently', () async {
+        // As another version of the Dart SDK may do.
+        final pixels = tableOf(swapped);
+        final repacked = img.encodePng(
+          img.Image.fromBytes(
+            width: lutSize * lutSize,
+            height: lutSize,
+            bytes: pixels.buffer,
+            numChannels: 3,
+          ),
+          level: 1,
+        );
+        final original = server.catalog(pubkey).looks.single.tableHash;
+        final hash = sha256.convert(repacked).toString();
+        expect(hash, isNot(equals(original)));
+        // Publishes it that way, as if by that other version.
+        final folder = '${work.path}/staging';
+        final unsigned = File('$folder/unsigned.json');
+        unsigned.writeAsStringSync(
+          unsigned.readAsStringSync().replaceAll(original, hash),
+        );
+        final event =
+            jsonDecode(unsigned.readAsStringSync()) as Map<String, dynamic>;
+        event['id'] = sha256
+            .convert(
+              utf8.encode(
+                jsonEncode([
+                  0,
+                  event['pubkey'],
+                  event['created_at'],
+                  event['kind'],
+                  event['tags'],
+                  event['content'],
+                ]),
+              ),
+            )
+            .toString();
+        unsigned.writeAsStringSync(jsonEncode(event));
+        expect(await sign(), equals(0), reason: '$err');
+        server.files['effects/staging/files/$hash.png'] = repacked;
+        server.files['effects/staging/catalog.json'] = File(
+          '$folder/catalog.json',
+        ).readAsBytesSync();
+        server.uploads.clear();
+
+        await publish();
+
+        expect(server.catalog(pubkey).looks.single.tableHash, equals(hash));
+        expect(
+          uploadedPaths(),
+          equals(['/assets/effects/staging/catalog.json']),
+        );
+      });
+
+      test('needs a new version for new colors', () async {
+        writeCube(looks, 'sunset', inverted);
+
+        expect(await build(), equals(1));
+        expect('$err', contains('needs version 2'));
+
+        writeLooks(looks, [lookEntry('sunset', version: 2)]);
+        await publish();
+
+        expect(server.catalog(pubkey).looks.single.version, equals(2));
+      });
+
+      test('never goes back to an older version', () async {
+        writeLooks(looks, [lookEntry('sunset', version: 2)]);
+        await publish();
+        writeLooks(looks, [lookEntry('sunset')]);
+
+        expect(await build(), equals(1));
+        expect('$err', contains('version 2 is already published'));
+      });
+
+      test('keeps every look that was ever published', () async {
+        writeLooks(looks, [lookEntry('dawn')]);
+
+        expect(await build(), equals(1));
+        expect(
+          '$err',
+          contains('divine.remoteLook.sunset: is published, and drafts use it'),
+        );
+      });
+
+      test('withdraws a look', () async {
+        writeLooks(looks, [lookEntry('sunset', state: 'blocked')]);
+
+        await publish();
+
+        expect(
+          server.catalog(pubkey).blockedLooks,
+          equals({'divine.remoteLook.sunset'}),
+        );
+        expect('$out', contains('state listed to blocked'));
+      });
+
+      test('changes the account only when told to', () async {
+        final other = getPublicKey(otherSecret);
+
+        expect(await build(signer: other), equals(1));
+        expect('$err', contains('--new-key'));
+
+        expect(
+          await build(signer: Nip19.encodePubKey(other), extra: ['--new-key']),
+          equals(0),
+        );
+        expect(await sign(key: Nip19.encodePrivateKey(otherSecret)), equals(0));
+        expect(await upload(), equals(0));
+        expect(server.catalog(other).revision, equals(2));
+      });
+
+      test('stops when a table is gone from the server', () async {
+        server.files.removeWhere((key, _) => key.endsWith('.png'));
+
+        expect(await build(), equals(1));
+        expect('$err', contains('missing or damaged'));
+      });
+    });
+
+    group('sign', () {
+      test('refuses the key of another account and never shows it', () async {
+        await build(extra: ['--first']);
+
+        expect(await sign(key: otherSecret), equals(1));
+
+        expect('$err', contains(pubkey));
+        expect('$out$err', isNot(contains(otherSecret)));
+        expect(await upload(), equals(1));
+        expect(server.uploads, isEmpty);
+      });
+
+      test('needs a key', () async {
+        await build(extra: ['--first']);
+
+        expect(await sign(key: ''), equals(64));
+      });
+    });
+
+    group('upload', () {
+      test('takes no signature of an earlier build', () async {
+        await build(extra: ['--first']);
+        await sign();
+        writeLooks(looks, [lookEntry('sunset'), lookEntry('dawn')]);
+        await build(extra: ['--first']);
+
+        expect(await upload(), equals(1));
+
+        expect('$err', contains('Run sign first'));
+        expect(server.uploads, isEmpty);
+      });
+
+      test('takes no catalog that is not the built one', () async {
+        await build(extra: ['--first']);
+        await sign();
+        final signed = File(
+          '${work.path}/staging/catalog.json',
+        ).readAsStringSync();
+        writeLooks(looks, [lookEntry('sunset'), lookEntry('dawn')]);
+        await build(extra: ['--first']);
+        File('${work.path}/staging/catalog.json').writeAsStringSync(signed);
+
+        expect(await upload(), equals(1));
+
+        expect('$err', contains('is not the catalog that was built'));
+        expect(server.uploads, isEmpty);
+      });
+
+      test('stops when someone else published in between', () async {
+        await build(extra: ['--first']);
+        await sign();
+        final mine = work;
+        work = Directory.systemTemp.createTempSync('looks-work-test-');
+        await publish(extra: ['--first']);
+        work.deleteSync(recursive: true);
+        work = mine;
+        writeLooks(looks, [lookEntry('sunset'), lookEntry('dawn')]);
+        server.uploads.clear();
+        // Signed again, so it differs from the published one.
+        await sign();
+
+        expect(await upload(), equals(1));
+
+        expect('$err', contains('Build again'));
+        expect(server.uploads, isEmpty);
+      });
+
+      test('has nothing to do a second time', () async {
+        await publish(extra: ['--first']);
+        server.uploads.clear();
+
+        expect(await upload(), equals(0));
+
+        expect('$out', contains('published already'));
+        expect(server.uploads, isEmpty);
+      });
+
+      test('only asks in a dry run, without a key', () async {
+        await build(extra: ['--first']);
+        await sign();
+
+        expect(await upload(extra: ['--dry-run'], hasKey: false), equals(0));
+
+        expect('$out', contains('Would publish revision 1'));
+        expect(server.uploads, isEmpty);
+      });
+
+      test('names the setting that is missing', () async {
+        await build(extra: ['--first']);
+        await sign();
+
+        expect(await upload(hasKey: false), equals(64));
+        expect('$err', contains('EFFECT_CATALOG_S3_ENDPOINT'));
+      });
+
+      test('publishes to production only when told to', () async {
+        await build(target: 'production', extra: ['--first']);
+        await sign(target: 'production');
+
+        expect(await upload(target: 'production'), equals(64));
+        expect(server.uploads, isEmpty);
+
+        expect(
+          await upload(target: 'production', extra: ['--confirm-production']),
+          equals(0),
+          reason: '$err',
+        );
+        expect(server.catalog(pubkey, folder: 'v1').revision, equals(1));
+      });
+
+      test('has nothing for production after a build for staging', () async {
+        await build(extra: ['--first']);
+        await sign();
+
+        expect(
+          await upload(target: 'production', extra: ['--confirm-production']),
+          equals(1),
+        );
+        expect(server.uploads, isEmpty);
+      });
+
+      test('keeps the catalog back when the app cannot get a table', () async {
+        await build(extra: ['--first']);
+        await sign();
+        server.isServedBucket = false;
+
+        expect(await upload(), equals(1));
+
+        expect('$err', contains('Is the bucket the right one?'));
+        expect(uploadedPaths(), everyElement(endsWith('.png')));
+      });
+
+      test('says why the bucket refused', () async {
+        await build(extra: ['--first']);
+        await sign();
+        server.refusal = http.Response(
+          '<Error><Code>AccessDenied</Code>\n'
+          '<Message>Access Denied</Message></Error>',
+          403,
+        );
+
+        expect(await upload(), equals(1));
+
+        expect('$err', contains('status 403 AccessDenied: Access Denied'));
+        expect(server.files, isEmpty);
+      });
+    });
+
+    group('check', () {
+      test('reads the looks without asking the server', () async {
+        expect(await run(['check', '--source', looks.path]), equals(0));
+
+        expect('$out', contains('1 looks are fine'));
+      });
+
+      test('names what is wrong', () async {
+        writeLooks(looks, [
+          {...lookEntry('sunset'), 'state': 'new'},
+        ]);
+
+        expect(await run(['check', '--source', looks.path]), equals(1));
+        expect('$err', contains('divine.remoteLook.sunset: needs a "state"'));
+      });
+    });
+  });
+}
