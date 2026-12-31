@@ -25,9 +25,16 @@ void main() {
     late VideoEditorEffectsCubit effects;
     late EffectCatalogCubit looks;
 
-    Future<void> pump(WidgetTester tester, FakeEffectCatalog catalog) async {
+    Future<void> pump(
+      WidgetTester tester,
+      FakeEffectCatalog catalog, {
+      FakeShaderCheck? shaderCheck,
+    }) async {
       effects = VideoEditorEffectsCubit();
-      looks = EffectCatalogCubit(repository: catalog);
+      looks = EffectCatalogCubit(
+        repository: catalog,
+        shaderCheck: shaderCheck ?? FakeShaderCheck(),
+      );
       addTearDown(effects.close);
       addTearDown(looks.close);
       await tester.pumpWidget(
@@ -135,7 +142,6 @@ void main() {
           revision: 1,
           looks: [catalogLook(state: CatalogLookState.blocked)],
         ),
-        published: EffectCatalog(revision: 2, looks: [catalogLook()]),
         tables: {hash: '/looks/a.png'},
       );
       await pump(tester, catalog);
@@ -144,6 +150,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(looks.state.tablePaths, isEmpty);
 
+      catalog.published = EffectCatalog(revision: 2, looks: [catalogLook()]);
       await looks.refresh();
       await tester.pumpAndSettle();
 
@@ -160,6 +167,132 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(looks.state.catalog, published);
+    });
+
+    testWidgets('asks for a new catalog once a draft opens with a loaded '
+        'effect, which may have been withdrawn since', (tester) async {
+      final published = EffectCatalog(
+        revision: 2,
+        looks: [catalogLook(state: CatalogLookState.blocked)],
+      );
+      await pump(tester, FakeEffectCatalog(published: published));
+
+      effects.syncApplied([sunset]);
+      await tester.pumpAndSettle();
+
+      expect(looks.state.catalog, published);
+      expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
+    });
+
+    group('with a shader effect', () {
+      final honeycomb = shaderEffect();
+      final shader = honeycomb.type.remoteShader!;
+      final files = {shader.textHash: '/looks/honeycomb'};
+      EffectCatalog catalogWith(CatalogShader effect) =>
+          EffectCatalog(revision: 1, looks: const [], shaders: [effect]);
+
+      testWidgets('on the video, loads its text without a word', (
+        tester,
+      ) async {
+        await pump(tester, FakeEffectCatalog(files: files));
+
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+
+        expect(looks.state.shaderPaths, {shader: '/looks/honeycomb'});
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('that does not download, says so and tries again on '
+          'Retry', (tester) async {
+        final catalog = FakeEffectCatalog();
+        await pump(tester, catalog);
+        effects.syncApplied([honeycomb]);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.videoEditorLookDownloadFailed), findsOneWidget);
+
+        catalog.files.addAll(files);
+        await tester.tap(find.text(l10n.commonRetry));
+        await tester.pumpAndSettle();
+
+        expect(looks.state.shaderPaths, {shader: '/looks/honeycomb'});
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('this device cannot draw, says so, also when it was known '
+          'before', (tester) async {
+        await pump(
+          tester,
+          FakeEffectCatalog(files: files),
+          shaderCheck: FakeShaderCheck(unusable: {shader}),
+        );
+
+        for (var i = 0; i < 2; i++) {
+          effects.syncApplied([honeycomb]);
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.videoEditorEffectUnsupported), findsOneWidget);
+
+          effects.syncApplied(const []);
+          ScaffoldMessenger.of(
+            tester.element(find.byType(RemoteLookListener)),
+          ).removeCurrentSnackBar();
+          await tester.pumpAndSettle();
+        }
+      });
+
+      testWidgets('says that it is gone when it is withdrawn or shader '
+          'effects are switched off, and loads nothing', (tester) async {
+        for (final stored in [
+          catalogWith(catalogShader(state: CatalogLookState.blocked)),
+          const EffectCatalog(revision: 1, looks: [], areShadersOff: true),
+        ]) {
+          final catalog = FakeEffectCatalog(stored: stored, files: files);
+          await pump(tester, catalog);
+          await looks.loadStored();
+
+          effects.syncApplied([honeycomb]);
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.videoEditorLookBlocked), findsOneWidget);
+          expect(catalog.requestedFiles, isEmpty);
+          await tester.pumpWidget(const SizedBox());
+        }
+      });
+
+      testWidgets('in the catalog, tries it out only once the picker opens, '
+          'and says nothing about one it cannot offer', (tester) async {
+        final check = FakeShaderCheck(unusable: {shader});
+        final catalog = FakeEffectCatalog(
+          stored: catalogWith(catalogShader()),
+          files: files,
+        );
+        await pump(tester, catalog, shaderCheck: check);
+        await looks.loadStored();
+        await tester.pumpAndSettle();
+        expect(check.checked, isEmpty);
+
+        effects.startEditing();
+        await tester.pumpAndSettle();
+
+        expect(check.checked, [shader]);
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('that a refresh brings while the picker is open, tries it '
+          'out right away', (tester) async {
+        await pump(
+          tester,
+          FakeEffectCatalog(
+            published: catalogWith(catalogShader()),
+            files: files,
+          ),
+        );
+
+        effects.startEditing();
+        await tester.pumpAndSettle();
+
+        expect(looks.state.offeredShaders, [honeycomb.type]);
+      });
     });
   });
 }

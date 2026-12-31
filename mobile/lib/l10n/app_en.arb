@@ -6330,17 +6330,17 @@
   "@videoMetadataAnimatedStickersMissingUseStill": {
     "description": "Secondary button of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle: generates the video with the still image of those stickers instead of the moving one."
   },
-  "videoMetadataLooksMissingTitle": "Look didn't download",
+  "videoMetadataLooksMissingTitle": "Effect didn't download",
   "@videoMetadataLooksMissingTitle": {
-    "description": "Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more color looks the user put on it (see videoEditorEffectCategoryLooks) did not download."
+    "description": "Title of the bottom sheet, and of the notice below the video preview, when a video could not be generated because one or more effects the user put on it, which are not part of the app, did not download."
   },
-  "videoMetadataLooksMissingBody": "We couldn't download a look on this video. Try again, or continue without it.",
+  "videoMetadataLooksMissingBody": "We couldn't download an effect on this video. Try again, or continue without it.",
   "@videoMetadataLooksMissingBody": {
     "description": "Body of the bottom sheet titled videoMetadataLooksMissingTitle. Its buttons are commonRetry and videoMetadataLooksMissingLeaveOut."
   },
   "videoMetadataLooksMissingLeaveOut": "Continue without it",
   "@videoMetadataLooksMissingLeaveOut": {
-    "description": "Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the looks that did not download."
+    "description": "Secondary button of the bottom sheet titled videoMetadataLooksMissingTitle: generates the video without the effects that did not download."
   },
   "videoMetadataGenerationFailed": "Generation failed",
   "@videoMetadataGenerationFailed": {
@@ -12641,13 +12641,17 @@
       }
     }
   },
-  "videoEditorLookDownloadFailed": "We couldn't download a look on this video, so the preview plays without it.",
+  "videoEditorLookDownloadFailed": "We couldn't download an effect on this video, so the preview plays without it.",
   "@videoEditorLookDownloadFailed": {
-    "description": "Snackbar in the video editor, with a Retry action, when a color look on the video (see videoEditorEffectCategoryLooks) could not be downloaded."
+    "description": "Snackbar in the video editor, with a Retry action, when an effect on the video that is not part of the app could not be downloaded."
   },
-  "videoEditorLookBlocked": "A look on this video is no longer available, so it won't show.",
+  "videoEditorLookBlocked": "An effect on this video is no longer available, so it won't show.",
   "@videoEditorLookBlocked": {
-    "description": "Snackbar in the video editor when a color look on the video (see videoEditorEffectCategoryLooks) has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
+    "description": "Snackbar in the video editor when an effect on the video has been withdrawn by Divine, so neither the preview nor the finished video shows it any more."
+  },
+  "videoEditorEffectUnsupported": "An effect on this video doesn't work on this device, so it won't show.",
+  "@videoEditorEffectUnsupported": {
+    "description": "Snackbar in the video editor when an effect on the video cannot be drawn, or not fast enough, by this phone. The effect is left out of the preview and the export."
   },
   "videoEditorStickersStill": "Still",
   "@videoEditorStickersStill": {

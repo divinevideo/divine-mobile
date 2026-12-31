@@ -7927,14 +7927,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Använd stilla version';
 
   @override
-  String get videoMetadataLooksMissingTitle => 'Looken laddades inte ner';
+  String get videoMetadataLooksMissingTitle => 'Effekten laddades inte ner';
 
   @override
   String get videoMetadataLooksMissingBody =>
-      'Vi kunde inte ladda ner en look i den här videon. Försök igen eller fortsätt utan den.';
+      'Vi kunde inte ladda ner en effekt i den här videon. Försök igen eller fortsätt utan den.';
 
   @override
-  String get videoMetadataLooksMissingLeaveOut => 'Fortsätt utan looken';
+  String get videoMetadataLooksMissingLeaveOut => 'Fortsätt utan effekten';
 
   @override
   String get videoMetadataGenerationFailed => 'Genereringen misslyckades';
@@ -14410,11 +14410,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorLookDownloadFailed =>
-      'Vi kunde inte ladda ner en look i den här videon. Förhandsvisningen spelas utan den.';
+      'Vi kunde inte ladda ner en effekt i den här videon. Förhandsvisningen spelas utan den.';
 
   @override
   String get videoEditorLookBlocked =>
-      'En look i den här videon finns inte längre och visas inte.';
+      'En effekt i den här videon finns inte längre och visas inte.';
+
+  @override
+  String get videoEditorEffectUnsupported =>
+      'En effekt i den här videon fungerar inte på den här enheten och visas inte.';
 
   @override
   String get videoEditorStickersStill => 'Stilla';

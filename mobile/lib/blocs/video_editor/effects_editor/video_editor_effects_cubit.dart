@@ -183,7 +183,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
 
   /// Picks [type], for a look the app loads in the version [remoteLook]: the
   /// one the catalog offers, so picking the look of an edited effect again
-  /// brings it up to date.
+  /// brings it up to date, as picking a loaded shader effect again does with
+  /// the version [type] holds.
   ///
   /// Switching to another effect keeps the intensity the user dialed in,
   /// unless its intensity means something else: an intro or outro's changes
@@ -487,6 +488,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           entry.onBeat == picked.onBeat &&
           entry.soundBand == picked.soundBand &&
           entry.remoteLook == picked.remoteLook &&
+          entry.type.remoteShader == picked.type.remoteShader &&
           entry.centerPath == state.selectionCenterPath &&
           const DeepCollectionEquality().equals(
             settings,

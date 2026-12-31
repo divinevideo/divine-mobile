@@ -6,6 +6,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/looks_missing_choice.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
+import 'package:openvine/models/video_editor/remote_shader.dart';
 import 'package:openvine/services/video_editor/look_tables.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/utils/effect_catalog.dart';
@@ -41,7 +42,15 @@ void main() {
   final dune = look(duneId, duneHash);
   const snow = CustomVideoEffect(id: snowVideoEffectId);
 
-  tearDown(() => debugEffectCatalog = null);
+  final honeycomb = shaderEffect();
+  final shader = honeycomb.type.remoteShader!;
+
+  setUp(() => debugShaderCheck = FakeShaderCheck());
+
+  tearDown(() {
+    debugEffectCatalog = null;
+    debugShaderCheck = null;
+  });
 
   group('withLoadedLooks', () {
     test(
@@ -112,6 +121,68 @@ void main() {
       expect(await withLoadedLooks([snow, sunset.custom!]), [snow]);
       expect(catalog.requestedTables, isEmpty);
     });
+
+    test('hands the renderer the text of a shader effect, in its place among '
+        'the others', () async {
+      final catalog = FakeEffectCatalog(
+        tables: {sunsetHash: '/looks/a.png'},
+        files: {shader.textHash: '/looks/honeycomb'},
+      );
+      debugEffectCatalog = catalog;
+
+      final drawn = await withLoadedLooks([
+        honeycomb.custom!,
+        snow,
+        sunset.custom!,
+      ]);
+
+      expect(drawn.map((effect) => effect.id), [
+        shaderFileRendererId,
+        snowVideoEffectId,
+        lookTableRendererId,
+      ]);
+      expect(drawn.first.params[shaderPathParam], '/looks/honeycomb');
+      expect(catalog.requestedFiles, [(platformShaderFile, shader.textHash)]);
+    });
+
+    test('names a shader text that did not download', () async {
+      debugEffectCatalog = FakeEffectCatalog();
+
+      await expectLater(
+        withLoadedLooks([honeycomb.custom!]),
+        throwsA(
+          isA<LooksUnavailableException>().having(
+            (error) => error.tableHashes,
+            'tableHashes',
+            {shader.textHash},
+          ),
+        ),
+      );
+    });
+
+    test('goes on without a shader effect this device cannot draw', () async {
+      debugEffectCatalog = FakeEffectCatalog(
+        files: {shader.textHash: '/looks/honeycomb'},
+      );
+      debugShaderCheck = FakeShaderCheck(unusable: {shader});
+
+      expect(await withLoadedLooks([snow, honeycomb.custom!]), [snow]);
+    });
+
+    test('neither downloads nor draws a shader effect where they are switched '
+        'off', () async {
+      final catalog = FakeEffectCatalog(
+        stored: const EffectCatalog(
+          revision: 1,
+          looks: [],
+          areShadersOff: true,
+        ),
+      );
+      debugEffectCatalog = catalog;
+
+      expect(await withLoadedLooks([snow, honeycomb.custom!]), [snow]);
+      expect(catalog.requestedFiles, isEmpty);
+    });
   });
 
   group('withoutLooks', () {
@@ -140,6 +211,16 @@ void main() {
         VideoEditorConstants.effectsStateHistoryKey: [unknown, dune.toMap()],
         'other': 1,
       });
+    });
+
+    test('takes out the shader effects with those texts', () {
+      final parameters = parametersWith([honeycomb.toMap(), dune.toMap()]);
+
+      final left = withoutLooks(parameters, {shader.textHash})!;
+
+      expect(left.meta[VideoEditorConstants.effectsStateHistoryKey], [
+        dune.toMap(),
+      ]);
     });
   });
 

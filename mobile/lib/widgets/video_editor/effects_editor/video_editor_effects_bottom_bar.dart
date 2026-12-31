@@ -55,8 +55,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// holding a tile stars its effect, or unstars it; see [FavoritePickerTile].
 ///
 /// The looks of the effect catalog follow the ones in the app, in the order it
-/// lists them. The recent and favourite effects leave out a look the catalog
-/// no longer lists.
+/// lists them, and so do its shader effects, each in its category, once this
+/// device was found able to draw them. The recent and favourite effects leave
+/// out what the catalog no longer offers.
 ///
 /// The effects can be searched by name, or by their category's name; see
 /// [VideoEditorCategoryPickerSearch].
@@ -91,8 +92,11 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
     final appliedTypes = context.select(
       (VideoEditorEffectsCubit c) => c.state.appliedTypes,
     );
-    final catalog = context.select((EffectCatalogCubit c) => c.state.catalog);
-    final sections = _sectionsOf(catalog);
+    // Not the shader effects themselves: a new version of one equals the old.
+    context.select(
+      (EffectCatalogCubit c) => (c.state.catalog, c.state.shaderPaths),
+    );
+    final sections = _sectionsOf(context.read<EffectCatalogCubit>().state);
     final recent = _offered(shortcuts.recent, sections);
     final favorites = _offered(shortcuts.favorites, sections);
     // Above the transition, so a search outlasts a pick's settings.
@@ -169,28 +173,41 @@ enum EffectShortcutSection {
   favorites,
 }
 
-/// The effects of each category, in picker order, with the looks [catalog]
-/// lists behind the ones in the app.
+/// The effects of each category, in picker order, with the looks and shader
+/// effects [catalog] offers behind the ones in the app.
 Map<EditorEffectCategory, List<EditorEffectType>> _sectionsOf(
-  EffectCatalog? catalog,
-) => {
-  for (final category in EditorEffectCategory.values)
-    category: [
-      ...category.types,
-      if (category == EditorEffectCategory.looks)
-        for (final look in catalog?.listedLooks ?? const <CatalogLook>[])
-          EditorEffectType.custom(look.id),
-    ],
-};
+  EffectCatalogState catalog,
+) {
+  final shaders = catalog.offeredShaders;
+  return {
+    for (final category in EditorEffectCategory.values)
+      category: [
+        ...category.types,
+        if (category == EditorEffectCategory.looks)
+          for (final look
+              in catalog.catalog?.listedLooks ?? const <CatalogLook>[])
+            EditorEffectType.custom(look.id),
+        for (final shader in shaders)
+          if (shader.category == category) shader,
+      ],
+  };
+}
 
-/// The effects among [types] that [sections] offer: all but the looks the
-/// catalog no longer lists.
+/// The effects among [types] that [sections] offer: all but the looks and
+/// shader effects the catalog no longer does. A shader effect comes in the
+/// version it offers, which its name alone does not tell.
 List<EditorEffectType> _offered(
   List<EditorEffectType> types,
   Map<EditorEffectCategory, List<EditorEffectType>> sections,
 ) => [
   for (final type in types)
-    if (!type.isRemoteLook || sections[type.category]!.contains(type)) type,
+    if (!type.isRemoteLook && !type.isRemoteShader)
+      type
+    else
+      ?sections.values
+          .expand((offered) => offered)
+          .where((offered) => offered == type)
+          .firstOrNull,
 ];
 
 class _EffectItem extends StatelessWidget {
@@ -374,6 +391,8 @@ class _EffectTilePreview extends StatelessWidget {
             tableHash: lookTable,
             child: _Thumbnail(path: path),
           )
+        : type.isRemoteShader
+        ? _RemoteShaderThumbnail(type: type, path: path)
         : type == EditorEffectType.echo
         ? _EchoThumbnail(path: path)
         : type == EditorEffectType.stutter
@@ -2636,12 +2655,78 @@ class _RemoteLookFilteredState extends State<_RemoteLookFiltered> {
   }
 }
 
+/// The thumbnail at [path] with the shader effect [type] on it, or as it is
+/// until that is drawn and for an effect nothing draws any more.
+///
+/// The renderer of the preview and the export draws it: Flutter only draws
+/// shaders that are in the app.
+class _RemoteShaderThumbnail extends StatefulWidget {
+  const _RemoteShaderThumbnail({required this.type, required this.path});
+
+  final EditorEffectType type;
+  final String path;
+
+  @override
+  State<_RemoteShaderThumbnail> createState() => _RemoteShaderThumbnailState();
+}
+
+class _RemoteShaderThumbnailState extends State<_RemoteShaderThumbnail> {
+  @override
+  void initState() {
+    super.initState();
+    _draw();
+  }
+
+  @override
+  void didUpdateWidget(_RemoteShaderThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Not the types: a new version of one equals the old.
+    if (oldWidget.type.remoteShader != widget.type.remoteShader ||
+        oldWidget.path != widget.path) {
+      _draw();
+    }
+  }
+
+  void _draw() {
+    final shader = widget.type.remoteShader;
+    final cubit = context.read<EffectCatalogCubit>();
+    if (shader == null || _isBlocked(cubit.state)) return;
+    runDetached(
+      cubit.drawTile(shader, picturePath: widget.path),
+      'draw the tile of a shader effect',
+      logName: 'VideoEditorEffectsBottomBar',
+      category: LogCategory.video,
+    );
+  }
+
+  bool _isBlocked(EffectCatalogState state) =>
+      state.catalog?.isBlocked(widget.type.customId!) ?? false;
+
+  @override
+  Widget build(BuildContext context) {
+    final picture = context.select(
+      (EffectCatalogCubit cubit) => _isBlocked(cubit.state)
+          ? null
+          : cubit.state.shaderTiles[(widget.type.remoteShader, widget.path)],
+    );
+    return Stack(
+      fit: .expand,
+      children: [
+        _Thumbnail(path: widget.path),
+        if (picture != null)
+          Image.memory(picture, fit: .cover, excludeFromSemantics: true),
+      ],
+    );
+  }
+}
+
 /// The thumbnail at [path] with every effect of [style] on it, each drawn as on
 /// its own tile of the picker and in the order the export draws them: the
 /// custom ones first, then the built-in ones.
 ///
 /// An intro or an outro is left out, as a still shows the video in between,
-/// and so is an effect without a still tile, such as the echo.
+/// and so is an effect without a still tile, such as the echo or a loaded
+/// shader effect.
 class EffectStylePreview extends StatelessWidget {
   /// Creates the preview of [style] on the picture at [path].
   const EffectStylePreview({
@@ -2701,16 +2786,16 @@ class EffectStylePreview extends StatelessWidget {
   }
 }
 
-/// The name the catalog gives the look [type], in the user's language where it
-/// has one, or what looks are called while there is no catalog to say.
-String _remoteLookLabel(BuildContext context, EditorEffectType type) =>
-    context
-        .read<EffectCatalogCubit>()
-        .state
-        .catalog
-        ?.lookById(type.customId)
-        ?.nameIn(Localizations.localeOf(context).languageCode) ??
-    context.l10n.videoEditorEffectCategoryLooks;
+/// The name the catalog gives the look or shader effect [type], in the user's
+/// language where it has one, or what its category is called while there is no
+/// catalog to say.
+String _catalogLabel(BuildContext context, EditorEffectType type) {
+  final catalog = context.read<EffectCatalogCubit>().state.catalog;
+  final language = Localizations.localeOf(context).languageCode;
+  return catalog?.lookById(type.customId)?.nameIn(language) ??
+      catalog?.shaderById(type.customId)?.nameIn(language) ??
+      _categoryLabel(context, type.category);
+}
 
 /// The localized name of [type], or of "no effect" for `null`.
 String videoEffectLabel(BuildContext context, EditorEffectType? type) {
@@ -2718,7 +2803,9 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
   if (type.builtIn case final builtIn?) {
     return builtInVideoEffectLabel(context, builtIn);
   }
-  if (type.isRemoteLook) return _remoteLookLabel(context, type);
+  if (type.isRemoteLook || type.isRemoteShader) {
+    return _catalogLabel(context, type);
+  }
   // The others Divine renders itself.
   return switch (type.customId) {
     timeSplitVideoEffectId => context.l10n.videoEditorEffectTimeSplit,
