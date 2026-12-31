@@ -34514,42 +34514,6 @@ abstract class AppLocalizations {
   /// **'Stack visual effects, filters, or color tweaks to give your loop its own look.'**
   String get cameraTipsQuickTipEditorEffects;
 
-  /// Brief 1-line description shown above the camera mode wheel when switching to Capture mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Multi-clip filming with sounds & effects'**
-  String get videoRecorderModeHintCapture;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Stop Motion mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Snap frame-by-frame animation'**
-  String get videoRecorderModeHintStopMotion;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Together mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Film a split-screen loop with friends'**
-  String get videoRecorderModeHintTogether;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Classic mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Hold anywhere to shoot square 6s loops'**
-  String get videoRecorderModeHintClassic;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to 60s Series mode, which records up to a minute and posts it as a series of parts.
-  ///
-  /// In en, this message translates to:
-  /// **'Film up to a minute, posted as a series'**
-  String get videoRecorderModeHintSixtySeconds;
-
-  /// Brief 1-line description shown above the camera mode wheel when switching to Upload mode.
-  ///
-  /// In en, this message translates to:
-  /// **'Why Divine videos are filmed in-app'**
-  String get videoRecorderModeHintUpload;
-
   /// First-time non-blocking hint pill shown above the Capture record button.
   ///
   /// In en, this message translates to:

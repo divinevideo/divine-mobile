@@ -20570,29 +20570,6 @@ class AppLocalizationsUr extends AppLocalizations {
       'اپنے لوپ کو منفرد انداز دینے کے لیے بصری ایفیکٹس، فلٹرز یا رنگ کی ترتیبات یکجا کریں۔';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'آوازوں اور ایفیکٹس کے ساتھ ملٹی کلپ فلم بندی';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'فریم بہ فریم اینیمیشن بنائیں';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'دوستوں کے ساتھ اسپلٹ اسکرین لوپ فلمائیں';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'مربع 6 سیکنڈ لوپس کے لیے کہیں بھی دبا کر رکھیں';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'ایک منٹ تک فلم بنائیں، سیریز کے طور پر پوسٹ ہوگی';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Divine ویڈیوز ایپ میں کیوں فلمائی جاتی ہیں';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'فلمانے کے لیے ٹیپ کریں یا دبا کر رکھیں';
 

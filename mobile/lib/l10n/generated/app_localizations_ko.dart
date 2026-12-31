@@ -19655,24 +19655,6 @@ class AppLocalizationsKo extends AppLocalizations {
       '시각 효과, 필터, 색상 보정을 조합해 나만의 루프 스타일을 만들어 보세요.';
 
   @override
-  String get videoRecorderModeHintCapture => '사운드와 효과를 더한 멀티 클립 촬영';
-
-  @override
-  String get videoRecorderModeHintStopMotion => '프레임별로 찍는 스톱모션 애니메이션';
-
-  @override
-  String get videoRecorderModeHintTogether => '친구와 분할 화면 루프 함께 촬영';
-
-  @override
-  String get videoRecorderModeHintClassic => '아무 곳이나 길게 눌러 정사각형 6초 루프';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds => '최대 1분 촬영, 시리즈로 게시';
-
-  @override
-  String get videoRecorderModeHintUpload => 'Divine 영상이 앱 내에서만 촬영되는 이유';
-
-  @override
   String get videoRecorderShutterHintCapture => '탭하거나 길게 눌러 촬영';
 
   @override

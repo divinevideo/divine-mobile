@@ -20475,29 +20475,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Kết hợp hiệu ứng hình ảnh, bộ lọc hoặc chỉnh màu để tạo phong cách riêng cho vòng lặp.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Quay nhiều clip kèm âm thanh & hiệu ứng';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'Chụp hoạt ảnh từng khung hình';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Quay vòng lặp chia màn hình cùng bạn bè';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Giữ bất kỳ đâu để quay vòng lặp vuông 6 giây';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Quay tối đa một phút, đăng thành loạt';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Vì sao video Divine được quay trong ứng dụng';
-
-  @override
   String get videoRecorderShutterHintCapture => 'Chạm hoặc giữ để quay';
 
   @override

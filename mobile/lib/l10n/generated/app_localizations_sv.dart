@@ -20604,29 +20604,6 @@ class AppLocalizationsSv extends AppLocalizations {
       'Kombinera visuella effekter, filter eller färgjusteringar för en egen stil på din loop.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Flera klipp med ljud och effekter';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Fånga animation bildruta för bildruta';
-
-  @override
-  String get videoRecorderModeHintTogether => 'Filma en delad loop med vänner';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Håll var som helst för kvadratiska 6s-loopar';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Filma upp till en minut, publiceras som serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Varför Divine-videor filmas i appen';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'Tryck eller håll för att filma';
 

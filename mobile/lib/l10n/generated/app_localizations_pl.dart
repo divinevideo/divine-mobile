@@ -20961,30 +20961,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Łącz efekty wizualne, filtry i korektę kolorów, aby nadać pętli własny styl.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Nagrywanie wielu klipów z dźwiękiem i efektami';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Twórz animację klatka po klatce';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Nagraj pętlę na podzielonym ekranie ze znajomymi';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Przytrzymaj dowolnie dla kwadratowych pętli 6 s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Nagraj do minuty, opublikowane jako seria';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Dlaczego filmy Divine nagrywa się w aplikacji';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'Stuknij lub przytrzymaj, by nagrywać';
 

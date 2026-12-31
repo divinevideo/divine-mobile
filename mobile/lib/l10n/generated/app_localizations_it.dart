@@ -20831,30 +20831,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Combina effetti visivi, filtri o regolazioni colore per dare al tuo loop uno stile unico.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Riprese multi-clip con suoni ed effetti';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Scatta un\'animazione fotogramma per fotogramma';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Gira un loop a schermo diviso con amici';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Tieni premuto ovunque per loop quadrati da 6s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Fino a un minuto, pubblicato come serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Perché i video Divine si girano nell\'app';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'Tocca o tieni premuto per filmare';
 

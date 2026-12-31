@@ -20664,30 +20664,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Stapel effecten, filters of kleuraanpassingen om je loop een eigen uitstraling te geven.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Meerdere clips met geluid & effecten';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Maak beeld-voor-beeld animatie';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Film een split-screen loop met vrienden';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Houd overal vast voor vierkante 6s-loops';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Film tot een minuut, gepost als serie';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Waarom Divine-video\'s in de app worden gefilmd';
-
-  @override
   String get videoRecorderShutterHintCapture => 'Tik of houd vast om te filmen';
 
   @override

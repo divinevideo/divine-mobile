@@ -94,7 +94,6 @@ class _TogetherView extends StatelessWidget {
             _Centered(
               maxWidth: _maxWidth,
               child: Padding(
-                // The mode hint pops up over the space below the button.
                 padding: .fromLTRB(_sidePadding, 12, _sidePadding, 8),
                 child: _InviteButton(),
               ),

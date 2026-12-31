@@ -20881,29 +20881,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Combine effets visuels, filtres et réglages couleur pour donner un style unique à ta boucle.';
 
   @override
-  String get videoRecorderModeHintCapture => 'Multi-clips avec sons et effets';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Capture une animation image par image';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Filme une boucle en écran partagé entre amis';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Maintiens n\'importe où pour une boucle carrée 6 s';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Jusqu\'à une minute, publiée en série';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Pourquoi les vidéos Divine sont filmées dans l\'app';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'Appuie ou maintiens pour filmer';
 

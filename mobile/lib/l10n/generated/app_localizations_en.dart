@@ -20675,29 +20675,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Stack visual effects, filters, or color tweaks to give your loop its own look.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Multi-clip filming with sounds & effects';
-
-  @override
-  String get videoRecorderModeHintStopMotion => 'Snap frame-by-frame animation';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Film a split-screen loop with friends';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Hold anywhere to shoot square 6s loops';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Film up to a minute, posted as a series';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Why Divine videos are filmed in-app';
-
-  @override
   String get videoRecorderShutterHintCapture => 'Tap or hold to film';
 
   @override

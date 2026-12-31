@@ -19358,24 +19358,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cameraTipsQuickTipEditorEffects => '叠加视觉特效、滤镜或调色，为循环打造专属风格。';
 
   @override
-  String get videoRecorderModeHintCapture => '多片段拍摄，支持音效与特效';
-
-  @override
-  String get videoRecorderModeHintStopMotion => '逐帧拍摄定格动画';
-
-  @override
-  String get videoRecorderModeHintTogether => '与好友合拍分屏循环';
-
-  @override
-  String get videoRecorderModeHintClassic => '任意位置长按拍摄方形6秒循环';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds => '最长拍摄一分钟，作为系列发布';
-
-  @override
-  String get videoRecorderModeHintUpload => '为什么 Divine 视频都在应用内拍摄';
-
-  @override
   String get videoRecorderShutterHintCapture => '轻点或长按即可拍摄';
 
   @override

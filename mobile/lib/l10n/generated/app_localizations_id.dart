@@ -20430,30 +20430,6 @@ class AppLocalizationsId extends AppLocalizations {
       'Gabungkan efek visual, filter, atau penyesuaian warna untuk tampilan loop yang unik.';
 
   @override
-  String get videoRecorderModeHintCapture =>
-      'Rekam multi-klip dengan suara & efek';
-
-  @override
-  String get videoRecorderModeHintStopMotion =>
-      'Ambil animasi frame demi frame';
-
-  @override
-  String get videoRecorderModeHintTogether =>
-      'Rekam loop layar terbagi bersama teman';
-
-  @override
-  String get videoRecorderModeHintClassic =>
-      'Tahan di mana saja untuk loop persegi 6 dtk';
-
-  @override
-  String get videoRecorderModeHintSixtySeconds =>
-      'Rekam hingga satu menit, diposting sebagai seri';
-
-  @override
-  String get videoRecorderModeHintUpload =>
-      'Alasan video Divine direkam di dalam aplikasi';
-
-  @override
   String get videoRecorderShutterHintCapture =>
       'Ketuk atau tahan untuk merekam';
 
