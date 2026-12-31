@@ -45,8 +45,8 @@ String _snakeCase(String identifier) => identifier.replaceAllMapped(
 
 void main() {
   group(DivineStickerName, () {
-    test('has 204 variants', () {
-      expect(DivineStickerName.values.length, equals(204));
+    test('has 260 variants', () {
+      expect(DivineStickerName.values.length, equals(260));
     });
 
     test('assetPath points WebP artwork at the WebP directory', () {

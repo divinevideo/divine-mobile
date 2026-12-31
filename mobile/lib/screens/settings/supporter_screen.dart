@@ -165,8 +165,8 @@ class _SupporterContentState extends State<SupporterContent> {
                   child: Row(
                     children: [
                       DivineSticker(sticker: .misoLove, size: 32),
-                      DivineSticker(sticker: .pipParty, size: 32),
-                      DivineSticker(sticker: .booCool, size: 32),
+                      DivineSticker(sticker: .pixelTrophy, size: 32),
+                      DivineSticker(sticker: .orbitSaucer, size: 32),
                     ],
                   ),
                 ),

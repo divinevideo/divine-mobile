@@ -159,7 +159,7 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      expect(packLocks(), findsNWidgets(3));
+      expect(packLocks(), findsNWidgets(10));
       await tester.tap(find.bySemanticsLabel('Miso'));
       await tester.pumpAndSettle();
       expect(
@@ -187,6 +187,23 @@ void main() {
         ]),
         sent,
       );
+    });
+
+    testWidgets('a supporter can scroll to the last pack on a phone', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(390, 780));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await open(tester, initial: active);
+      final last = find.bySemanticsLabel('Hype');
+      expect(last.hitTestable(), findsNothing);
+      await tester.drag(find.bySemanticsLabel('Miso'), const Offset(-520, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Hype · WOW!'));
+      await tester.pumpAndSettle();
+      expect(picked.single!.assetPath, DivineStickerName.hypeWow.assetPath);
     });
 
     testWidgets('a picked pack sticker keeps its pack through JSON', (
@@ -295,7 +312,34 @@ void main() {
         (s) => s is! VideoEditorStickerLoading,
       ) as VideoEditorStickerLoaded;
       expect(loaded.stickers, hasLength(180));
-      expect(loaded.supporterPacks.values.map((s) => s.length), [8, 8, 8]);
+      expect(
+        loaded.supporterPacks.keys.map((pack) => pack.packName),
+        unorderedEquals([
+          'Miso',
+          'Pip',
+          'Boo',
+          'Orbit',
+          'Snack Club',
+          'Bloom',
+          'Rewind',
+          'Pixel',
+          'Splash',
+          'Hype',
+        ]),
+      );
+      expect(loaded.supporterPacks.values, everyElement(hasLength(8)));
+      for (final pack in loaded.supporterPacks.values) {
+        for (final sticker in pack) {
+          final sent = DmSticker.fromStickerData(sticker)!;
+          expect(sent.animated, isFalse);
+          expect(
+            DmSticker.ofContent(DmSticker.contentFor(sent.name), [
+              DmSticker.emojiTagFor(sent.name),
+            ])?.name.assetPath,
+            sticker.assetPath,
+          );
+        }
+      }
       expect(loaded.recent.single.assetPath, DivineStickerName.cat.assetPath);
       bloc.add(const VideoEditorStickerSearch('party'));
       final results = await bloc.stream.first as VideoEditorStickerLoaded;
