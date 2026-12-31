@@ -102,6 +102,7 @@ class VideoMetadataScheduleSelector extends ConsumerWidget {
     );
 
     return VideoMetadataSelectionTile(
+      icon: .calendar,
       onTap: () => _selectTime(context, ref),
       semanticsLabel: context.l10n.videoMetadataSelectScheduleSemanticLabel,
       labelText: context.l10n.videoMetadataScheduleLabel,

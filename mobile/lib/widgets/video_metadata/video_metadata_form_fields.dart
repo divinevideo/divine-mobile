@@ -17,11 +17,13 @@ import 'package:openvine/widgets/video_metadata/video_metadata_clip_credits.dart
 import 'package:openvine/widgets/video_metadata/video_metadata_collaborators_input.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_content_warning_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_expiration_selector.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_field_icon.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_inspired_by_input.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_limit_warning_banner.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_schedule_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_tags_selector.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_text_field_row.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_video_reuse_toggle.dart';
 import 'package:publishing_suggestions/publishing_suggestions.dart';
 
@@ -262,16 +264,20 @@ class _VideoMetadataFormFieldsState
 
           // Title input field
           _InputWrapper(
-            child: DivineTextField(
-              controller: _titleController,
-              labelText: context.l10n.videoMetadataTitleLabel,
+            child: VideoMetadataTextFieldRow(
+              icon: .textT,
               focusNode: _titleFocusNode,
-              textInputAction: .next,
-              primaryWhenFilled: true,
-              minLines: 1,
-              maxLines: 5,
-              onChanged: _onTitleChanged,
-              onSubmitted: (_) => _descriptionFocusNode.requestFocus(),
+              child: DivineTextField(
+                controller: _titleController,
+                labelText: context.l10n.videoMetadataTitleLabel,
+                focusNode: _titleFocusNode,
+                textInputAction: .next,
+                primaryWhenFilled: true,
+                minLines: 1,
+                maxLines: 5,
+                onChanged: _onTitleChanged,
+                onSubmitted: (_) => _descriptionFocusNode.requestFocus(),
+              ),
             ),
           ),
 
@@ -344,6 +350,7 @@ class _VideoReplyVisibilityToggle extends ConsumerWidget {
     return Material(
       type: MaterialType.transparency,
       child: DivineSwitchTile(
+        leading: const VideoMetadataFieldIcon(.houseSimple),
         value: shareReplyToFeed,
         title: context.l10n.videoMetadataShareReplyToFeedTitle,
         subtitle: context.l10n.videoMetadataShareReplyToFeedSubtitle,

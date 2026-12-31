@@ -126,6 +126,7 @@ class _NewSeriesTile extends ConsumerWidget {
       l10n.localeName,
     ).format(seriesPartIndex + 1);
     return VideoMetadataSelectionTile(
+      icon: .queue,
       onTap: selection is ExistingVideoSeries
           ? null
           : () => _name(context, ref, series),
@@ -188,6 +189,7 @@ class _SeriesTile extends ConsumerWidget {
       ),
     };
     return VideoMetadataSelectionTile(
+      icon: .queue,
       onTap: () => _pick(context, ref),
       semanticsLabel: l10n.videoMetadataSelectSeriesSemanticLabel,
       labelText: l10n.videoMetadataSeriesLabel,

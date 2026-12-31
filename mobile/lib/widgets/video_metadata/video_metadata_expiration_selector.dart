@@ -81,6 +81,7 @@ class VideoMetadataExpirationSelector extends ConsumerWidget {
     );
 
     return VideoMetadataSelectionTile(
+      icon: .hourglass,
       onTap: () => _selectExpiration(context, ref),
       semanticsLabel: context.l10n.videoMetadataSelectExpirationSemanticLabel,
       labelText: context.l10n.videoMetadataExpirationLabel,
