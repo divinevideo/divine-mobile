@@ -275,9 +275,10 @@ const salvageDatabaseSuffix = '.corruption_salvage';
 /// not the user's unsent reaction, so it is the same only-copy case as
 /// `outgoing_dms`.
 ///
-/// `scheduled_posts` is also what keeps a scheduled draft reachable: the
-/// Drafts list hides a draft marked `scheduled`, and the Scheduled section is
-/// built from these rows.
+/// `scheduled_posts` is also what the Scheduled section is built from. The
+/// Drafts list hides a draft marked `scheduled`, so one that loses its row is
+/// on no screen until `ScheduledPostCoordinator` learns from the relay that its
+/// post is gone.
 ///
 /// `removed_conversations` and `removed_message_ids` go together. Removing a
 /// conversation publishes nothing, so once the DM history is rebuilt from the
