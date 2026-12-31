@@ -113,7 +113,7 @@ final notificationRepositoryProvider = Provider<NotificationRepository?>((ref) {
     localNotifications: ref.watch(backgroundChatMentionsProvider),
     funnelcakeApiClient: funnelcakeApiClient,
     videoMetadataApiClient: videoMetadataApiClient,
-    profileRepository: profileRepository,
+    fetchProfiles: profileRepository.fetchBatchProfiles,
     notificationsDao: db.notificationsDao,
     userPubkey: userPubkey,
     onAccountCreated: (owner, stop) {

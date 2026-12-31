@@ -69,7 +69,7 @@ void main() {
       profileRepository = _MockProfileRepository();
       repository = CommunityContentLabelRepository(
         nostrClient: nostrClient,
-        profileRepository: profileRepository,
+        resolveDivineIdentity: profileRepository.resolveDivineIdentity,
       );
       video = _MockVideoEvent();
       when(() => video.id).thenReturn(videoId);

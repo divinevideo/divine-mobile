@@ -237,6 +237,18 @@ void main() {
       expect(repository.localNotifications, same(mentions));
     });
 
+    test('names senders through the profile repository', () async {
+      final container = createContainer();
+      container.read(notificationRepositoryProvider);
+      await pumpEventQueue();
+
+      verify(
+        () => container
+            .read(profileRepositoryProvider)!
+            .fetchBatchProfiles(pubkeys: [actorPubkey]),
+      ).called(1);
+    });
+
     group('account write barrier', () {
       for (final disposeFirst in [false, true]) {
         test(

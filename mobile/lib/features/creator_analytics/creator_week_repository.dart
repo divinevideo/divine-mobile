@@ -7,7 +7,6 @@ import 'package:nostr_sdk/nostr_sdk.dart' show AId;
 import 'package:openvine/features/creator_analytics/creator_analytics_repository.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:video_responses_repository/video_responses_repository.dart';
 
 /// Stable achievements, never notification events. The existing first-post
 /// sender retains sole ownership of its ten-viewer alert.
@@ -39,19 +38,30 @@ class CreatorWeekReport {
   bool get isEmpty => week == null && achievements.isEmpty && remixes.isEmpty;
 }
 
+/// Reads the videos that credit a clip from the video at [addressableId].
+/// `VideoResponsesRepository.fetchRemixesOf` has this signature.
+typedef RemixesReader = Future<List<VideoEvent>> Function(
+  String addressableId, {
+  bool requireComplete,
+  int limit,
+  List<VideoEvent> Function(List<VideoEvent> remixes)? filter,
+});
+
 class CreatorWeekRepository {
   CreatorWeekRepository({
     required this.client,
-    required this.responses,
+    required this.fetchRemixesOf,
     required this.filter,
     required this.preferences,
-    required this.consent,
+    required this.consentForVideo,
   });
 
   final SharedPreferences preferences;
-  final RemixConsentRepository? consent;
+
+  /// Null until remix consent can be read; the report then leaves remixes out.
+  final Future<RemixConsent> Function(VideoEvent video)? consentForVideo;
   final FunnelcakeApiClient client;
-  final VideoResponsesRepository responses;
+  final RemixesReader fetchRemixesOf;
   final List<VideoEvent> Function(List<VideoEvent>) filter;
 
   // Local presentation markers only. The push service separately owns
@@ -125,12 +135,12 @@ class CreatorWeekRepository {
       final source = own.where((v) => v.id == newest.id).firstOrNull;
       final address =
           source != null &&
-              await consent?.consentForVideo(source) == RemixConsent.allowed
+              await consentForVideo?.call(source) == RemixConsent.allowed
           ? source.addressableId
           : null;
       final remixes = address == null
           ? <VideoEvent>[]
-          : await responses.fetchRemixesOf(
+          : await fetchRemixesOf(
               address,
               requireComplete: true,
               limit: _limit + 1,

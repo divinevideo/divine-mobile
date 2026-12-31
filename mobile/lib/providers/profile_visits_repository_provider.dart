@@ -55,7 +55,7 @@ final newProfileVideosRepositoryProvider = Provider<NewProfileVideosRepository>(
           ref.listen(adultContentVerificationVersionProvider, filtersChanged);
           ref.listen(videoDeletionVersionProvider, filtersChanged);
         }
-        return ref.read(videosRepositoryProvider);
+        return ref.read(videosRepositoryProvider).watchVideosByAuthors;
       },
     );
     final owner = history.ownerPubkey;

@@ -6,6 +6,7 @@
 
 import 'dart:async';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:analytics/analytics.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
@@ -3411,6 +3412,7 @@ void main() {
           SharedPreferences.setMockInitialValues({});
           client = _MockBadgeNostrClient();
           badges = BadgeRepository(
+            createAccountState: AccountStateRepository.new,
             signer: () => nostr.LocalNostrSigner('1' * 64),
             nostrClient: client,
             sharedPreferences: await SharedPreferences.getInstance(),

@@ -9,7 +9,7 @@ import 'package:models/models.dart';
 import 'package:openvine/features/chat/chat_mention_repository.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 
-class _Room extends Mock implements ConcordRepository {}
+class _Room extends Mock implements ChatMentionRoom {}
 
 class _FailingStore extends InMemoryConcordStore {
   _FailingStore(super.pubkey);
@@ -469,7 +469,7 @@ void main() {
           );
           final held = Completer<void>();
           var clock = 1000;
-          ConcordRepository room() {
+          ChatMentionRoom room() {
             final room = _Room();
             when(room.close).thenAnswer((_) async {});
             when(() => room.changes).thenAnswer((_) => const Stream.empty());
@@ -866,7 +866,7 @@ void main() {
         );
         final starts = <String, int>{};
         final held = Completer<void>();
-        ConcordRepository room() {
+        ChatMentionRoom room() {
           final room = _Room();
           when(room.close).thenAnswer((_) async {});
           when(() => room.changes).thenAnswer((_) => const Stream.empty());
