@@ -396,6 +396,19 @@ void main() {
       );
 
       blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
+        'do not take in a supporter pack sticker',
+        build: buildRecentBloc,
+        act: (bloc) => bloc.add(
+          VideoEditorStickerUsed(
+            testStickers.first.copyWith(
+              packData: const StickerPackData(packId: 'miso', packName: 'Miso'),
+            ),
+          ),
+        ),
+        verify: (_) => verifyNever(() => recent.remember(any())),
+      );
+
+      blocTest<VideoEditorStickerBloc, VideoEditorStickerState>(
         'report a write that fails',
         setUp: () => when(
           () => recent.remember(any()),
