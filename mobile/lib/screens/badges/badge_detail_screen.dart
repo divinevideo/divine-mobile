@@ -319,12 +319,16 @@ class _BadgeDetailBodyState extends State<_BadgeDetailBody> {
                                     if (state.relayGap case final gap?)
                                       RelayGapNotice(gap: gap)
                                     else
-                                      Text(
-                                        l10n.badgeDetailActionError,
-                                        style: VineTheme.bodySmallFont(
-                                          color: context
-                                              .vineColors
-                                              .onErrorContainer,
+                                      Semantics(
+                                        container: true,
+                                        liveRegion: true,
+                                        child: Text(
+                                          l10n.badgeDetailActionError,
+                                          style: VineTheme.bodySmallFont(
+                                            color: context
+                                                .vineColors
+                                                .onErrorContainer,
+                                          ),
                                         ),
                                       ),
                                   _BadgeActions(state: state),

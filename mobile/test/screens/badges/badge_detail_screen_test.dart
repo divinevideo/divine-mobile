@@ -676,6 +676,31 @@ void main() {
       expect(find.text(l10n.relaysManageAction), findsOneWidget);
     });
 
+    testWidgets('announces the general message to screen readers', (
+      tester,
+    ) async {
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(
+          definition: _definition(),
+          isOwner: false,
+          viewerAward: BadgeAwardViewData(award: _award()),
+        ),
+      );
+      when(
+        () => repository.acceptAward(any()),
+      ).thenThrow(const BadgeWriteRefusedException('clock'));
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(l10n.badgesActionAccept));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getSemantics(find.text(l10n.badgeDetailActionError)),
+        isSemantics(label: l10n.badgeDetailActionError, isLiveRegion: true),
+      );
+    });
+
     testWidgets('keeps the general message readable in dark and light', (
       tester,
     ) async {
