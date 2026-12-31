@@ -3,6 +3,8 @@
 
 import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_setting.dart';
+import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/ready_made_effect_style.dart';
 import 'package:openvine/models/video_editor/remote_look.dart';
@@ -40,16 +42,24 @@ String catalogEffectName(EditorEffectType type) => switch (type.builtIn) {
   VideoEffectType.glow => 'glow',
 };
 
+/// Whether a mix can have [type]. The emoji rain draws nothing without the
+/// picture of an emoji, and a mix only says how strong an effect is.
+bool fitsInMix(EditorEffectType type) =>
+    !effectSettingsOf(type).any((setting) => setting is EffectEmojiSetting);
+
 final Map<String, EditorEffectType> _typesByName = {
-  for (final type in EditorEffectType.values) catalogEffectName(type): type,
+  for (final type in EditorEffectType.values)
+    if (fitsInMix(type)) catalogEffectName(type): type,
 };
 
 /// The effects of [mix], to put on a video, or `null` when this build cannot
-/// show all of them: it does not have one, or one is a look [catalog] does not
-/// offer any more.
+/// show all of them: it does not have one, one does not fit in a mix, or one is
+/// a look [catalog] does not offer any more.
 EffectStyle? effectStyleOfMix(CatalogMix mix, EffectCatalog catalog) {
   final effects = <ReadyMadeEffect>[];
+  final blocked = catalog.blockedLooks;
   for (final CatalogMixEffect(:name, :strength) in mix.effects) {
+    if (blocked.contains(name)) return null;
     final look = catalog.lookById(name);
     if (look != null && look.state != CatalogEntryState.listed) return null;
     final type = look != null

@@ -15,11 +15,17 @@ void main() {
   EffectStyle? styleOf(
     List<(String, double)> effects, {
     List<CatalogLook> looks = const [],
+    Set<String> otherBlockedIds = const {},
   }) {
     final mix = catalogMix(effects: effects);
     return effectStyleOfMix(
       mix,
-      EffectCatalog(revision: 1, looks: looks, mixes: [mix]),
+      EffectCatalog(
+        revision: 1,
+        looks: looks,
+        mixes: [mix],
+        otherBlockedIds: otherBlockedIds,
+      ),
     );
   }
 
@@ -74,6 +80,21 @@ void main() {
 
     test('offers no mix with an effect this build does not have', () {
       expect(styleOf([('divine.fog', 0.6), ('divine.later', 0.5)]), isNull);
+    });
+
+    test('offers no mix with the emoji rain, which needs a picture', () {
+      expect(styleOf([('divine.fog', 0.6), ('divine.emojiRain', 0.5)]), isNull);
+    });
+
+    test('offers no mix with a look the catalog blocks by its id alone', () {
+      expect(
+        styleOf(
+          [('divine.fog', 0.6), (catalogLook().id, 0.8)],
+          looks: [catalogLook()],
+          otherBlockedIds: {catalogLook().id},
+        ),
+        isNull,
+      );
     });
 
     test('offers no mix with a look the catalog withdrew or never had', () {

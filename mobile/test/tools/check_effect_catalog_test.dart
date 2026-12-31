@@ -15,7 +15,7 @@ void main() {
   final appEffects = File('tools/catalog_effects.json');
 
   group('catalog_effects.json', () {
-    test('lists every effect of the app by the name a catalog uses', () {
+    test('lists every effect a mix can have by the name a catalog uses', () {
       List<String> namesOf(bool Function(EditorEffectType type) test) => [
         for (final type in EditorEffectType.values)
           if (test(type)) catalogEffectName(type),
@@ -24,7 +24,7 @@ void main() {
       expect(
         jsonDecode(appEffects.readAsStringSync()),
         equals({
-          'names': unorderedEquals(namesOf((_) => true)),
+          'names': unorderedEquals(namesOf(fitsInMix)),
           'flashing': unorderedEquals(namesOf((type) => type.isFlashing)),
           'readEarlierFrames': unorderedEquals(
             namesOf((type) => type.readsEarlierFrames),
@@ -81,7 +81,7 @@ void main() {
         ]),
         [
           'divine.mix.storm: divine.lightning flashes.',
-          'divine.mix.typo: the app has no effect divine.rian.',
+          'divine.mix.typo: the app has no effect divine.rian for a mix.',
         ],
       );
     });

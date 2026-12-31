@@ -57,6 +57,47 @@ void main() {
       );
     });
 
+    test('refuses a state the app does not know, which it would read as '
+        'retired', () {
+      expect(
+        problemsOf([
+          effectJson(state: 'Blocked'),
+          mixOf(['glow'], state: 'live'),
+        ]),
+        [
+          'divine.remoteLook.sunset: the app does not know the state Blocked.',
+          'divine.mix.newYear: the app does not know the state live.',
+        ],
+      );
+    });
+
+    test('refuses an id that is there twice, also when one of them is a '
+        'block', () {
+      const id = 'divine.remoteLook.sunset';
+      for (final second in [
+        effectJson(version: 2),
+        {'id': id, 'state': 'blocked'},
+      ]) {
+        expect(problemsOf([effectJson(), second]), [
+          '$id: it is in the catalog twice.',
+        ]);
+      }
+    });
+
+    test('refuses an empty name in any language', () {
+      expect(
+        problemsOf([
+          mixJson(
+            name: {'en': 'New Year', 'de': ' '},
+            effects: [
+              {'effect': 'glow', 'strength': 0.5},
+            ],
+          ),
+        ]),
+        ['divine.mix.newYear: its name is empty (de).'],
+      );
+    });
+
     test('refuses a mix with an effect that flashes', () {
       expect(
         problemsOf([
@@ -67,13 +108,14 @@ void main() {
     });
 
     test('refuses a mix with an effect the app does not have', () {
+      const gone = 'divine.remoteLook.gone';
       expect(
         problemsOf([
-          mixOf(['glow', 'divine.later', 'divine.remoteLook.gone']),
+          mixOf(['glow', 'divine.later', gone]),
         ]),
         [
-          'divine.mix.newYear: the app has no effect divine.later.',
-          'divine.mix.newYear: the app has no effect divine.remoteLook.gone.',
+          'divine.mix.newYear: the app has no effect divine.later for a mix.',
+          'divine.mix.newYear: the app has no effect $gone for a mix.',
         ],
       );
     });

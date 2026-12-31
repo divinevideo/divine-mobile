@@ -5,7 +5,7 @@ import 'package:effect_catalog_repository/src/catalog_mix.dart';
 import 'package:effect_catalog_repository/src/effect_catalog.dart';
 import 'package:effect_catalog_repository/src/effect_catalog_exceptions.dart';
 
-/// The effects of the app a mix can name, as `mobile/tools/catalog_effects.json`
+/// The effects of the app a mix can have, as `mobile/tools/catalog_effects.json`
 /// lists them.
 class AppEffects {
   /// Creates the list of [names], of which some are [flashing] and some
@@ -51,10 +51,11 @@ List<String> effectCatalogProblems(
   final catalog = _catalogOf(content);
   if (catalog == null) return const ['This is no catalog.'];
   final json = jsonDecode(content) as Map<String, dynamic>;
+  final ids = <String>{};
   return [
     for (final (index, entry) in (json['effects'] as List<dynamic>).indexed)
-      if (catalogEntryFrom(entry) == null && blockedIdFrom(entry) == null)
-        '${_labelOf(entry, index)}: the app cannot read it.',
+      for (final problem in _entryProblemsOf(entry, ids))
+        '${_labelOf(entry, index)}: $problem',
     for (final mix in catalog.listedMixes)
       for (final problem in _problemsOf(mix, catalog, appEffects))
         '${mix.id}: $problem',
@@ -91,6 +92,23 @@ String _labelOf(Object? entry, int index) => switch (entry) {
   _ => 'Entry ${index + 1}',
 };
 
+/// What is wrong with [entry] on its own, or with its id next to the [ids] of
+/// the entries before it, which it joins.
+List<String> _entryProblemsOf(Object? entry, Set<String> ids) {
+  final read = catalogEntryFrom(entry);
+  final id = read?.id ?? blockedIdFrom(entry);
+  if (id == null) return const ['the app cannot read it.'];
+  final state = (entry! as Map<dynamic, dynamic>)['state'];
+  return [
+    if (!ids.add(id)) 'it is in the catalog twice.',
+    if (!CatalogEntryState.values.asNameMap().containsKey(state))
+      'the app does not know the state $state.',
+    for (final MapEntry(key: language, value: name)
+        in (read?.names ?? const <String, String>{}).entries)
+      if (name.trim().isEmpty) 'its name is empty ($language).',
+  ];
+}
+
 List<String> _problemsOf(
   CatalogMix mix,
   EffectCatalog catalog,
@@ -106,7 +124,7 @@ List<String> _problemsOf(
           '$name is retired, so the app hides the mix.',
       ] else if (!appEffects.names.contains(name) &&
           !catalog.otherBlockedIds.contains(name))
-        'the app has no effect $name.',
+        'the app has no effect $name for a mix.',
     for (final name in unique.intersection(appEffects.flashing))
       '$name flashes.',
     if (unique.length != names.length) 'it names an effect twice.',
