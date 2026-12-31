@@ -10540,9 +10540,6 @@ class AppLocalizationsUr extends AppLocalizations {
       'اپنی ویڈیو کا پہلا فریم دیکھیں اور اسی پر ختم کریں تاکہ لوپ بغیر رکاوٹ چلے۔';
 
   @override
-  String get videoRecorderRailGridLabel => 'گرڈ';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'ڈوئل کیمرہ';
 
   @override
@@ -10562,6 +10559,13 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'ویو فائنڈر';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'گرڈ';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'تصویر کو تین حصوں میں بانٹنے والی لکیریں دکھاتا ہے';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'لیول';

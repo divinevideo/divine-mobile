@@ -10760,9 +10760,6 @@ class AppLocalizationsRo extends AppLocalizations {
       'Vezi primul cadru al videoclipului și termină pe el pentru o buclă fără cusur.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grilă';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Cameră dublă';
 
   @override
@@ -10783,6 +10780,13 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Vizor';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grilă';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Afișează linii care împart imaginea în treimi';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Nivelă';

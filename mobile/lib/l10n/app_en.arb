@@ -8349,10 +8349,6 @@
   "@videoRecorderGhostFrameLoopStartDescription": {
     "description": "Line under the 'Loop start' option in the recorder's ghost-frame menu: the overlay shows the video's first frame, so the last shot can end on it and the video loops without a jump."
   },
-  "videoRecorderRailGridLabel": "Grid",
-  "@videoRecorderRailGridLabel": {
-    "description": "Short visible name of the rule-of-thirds grid control, shown next to its icon while the recorder's control rail is unfolded."
-  },
   "videoRecorderRailDualCameraLabel": "Dual camera",
   "@videoRecorderRailDualCameraLabel": {
     "description": "Short visible name of the control that records with the front and the back camera at once, shown next to its icon while the recorder's control rail is unfolded."
@@ -8379,7 +8375,15 @@
   },
   "videoRecorderCameraSettingsViewfinderSection": "Viewfinder",
   "@videoRecorderCameraSettingsViewfinderSection": {
-    "description": "Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming."
+    "description": "Section header on the camera settings page above the grid and level switches: what the camera picture on the screen shows while filming."
+  },
+  "videoRecorderCameraSettingsGridLabel": "Grid",
+  "@videoRecorderCameraSettingsGridLabel": {
+    "description": "Switch on the camera settings page that shows a rule-of-thirds grid over the camera picture. Use the word a camera app uses for its grid lines."
+  },
+  "videoRecorderCameraSettingsGridHint": "Shows lines that split the picture into thirds",
+  "@videoRecorderCameraSettingsGridHint": {
+    "description": "Supporting line under the grid switch: two lines across and two down cut the camera picture into thirds."
   },
   "videoRecorderCameraSettingsLevelLabel": "Level",
   "@videoRecorderCameraSettingsLevelLabel": {

@@ -17520,12 +17520,6 @@ abstract class AppLocalizations {
   /// **'See your video\'s first frame, and end on it for a seamless loop.'**
   String get videoRecorderGhostFrameLoopStartDescription;
 
-  /// Short visible name of the rule-of-thirds grid control, shown next to its icon while the recorder's control rail is unfolded.
-  ///
-  /// In en, this message translates to:
-  /// **'Grid'**
-  String get videoRecorderRailGridLabel;
-
   /// Short visible name of the control that records with the front and the back camera at once, shown next to its icon while the recorder's control rail is unfolded.
   ///
   /// In en, this message translates to:
@@ -17562,11 +17556,23 @@ abstract class AppLocalizations {
   /// **'Camera settings'**
   String get videoRecorderCameraSettingsTitle;
 
-  /// Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming.
+  /// Section header on the camera settings page above the grid and level switches: what the camera picture on the screen shows while filming.
   ///
   /// In en, this message translates to:
   /// **'Viewfinder'**
   String get videoRecorderCameraSettingsViewfinderSection;
+
+  /// Switch on the camera settings page that shows a rule-of-thirds grid over the camera picture. Use the word a camera app uses for its grid lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get videoRecorderCameraSettingsGridLabel;
+
+  /// Supporting line under the grid switch: two lines across and two down cut the camera picture into thirds.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows lines that split the picture into thirds'**
+  String get videoRecorderCameraSettingsGridHint;
 
   /// Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app.
   ///

@@ -10617,9 +10617,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'See your video\'s first frame, and end on it for a seamless loop.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grid';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dual camera';
 
   @override
@@ -10639,6 +10636,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Viewfinder';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grid';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Shows lines that split the picture into thirds';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Level';

@@ -10472,9 +10472,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Xem khung hình đầu tiên của video và kết thúc ở đó để loop liền mạch.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Lưới';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Camera kép';
 
   @override
@@ -10494,6 +10491,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Khung ngắm';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Lưới';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Hiện các đường kẻ chia khung hình thành ba phần';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Thước cân bằng';

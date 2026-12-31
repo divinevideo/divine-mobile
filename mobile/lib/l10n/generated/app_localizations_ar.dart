@@ -10577,9 +10577,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'عرض الإطار الأول من الفيديو لإنهاء التصوير عليه وإغلاق التكرار بسلاسة.';
 
   @override
-  String get videoRecorderRailGridLabel => 'الشبكة';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'كاميرا مزدوجة';
 
   @override
@@ -10599,6 +10596,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'المعاينة';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'الشبكة';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'يعرض خطوطًا تقسم الصورة إلى أثلاث';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'ميزان الاستواء';

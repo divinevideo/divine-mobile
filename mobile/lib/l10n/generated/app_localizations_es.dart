@@ -10648,9 +10648,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Mirá el primer cuadro de tu video y terminá ahí para que el loop no se corte.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Cuadrícula';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Doble cámara';
 
   @override
@@ -10670,6 +10667,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Visor';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Cuadrícula';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Muestra líneas que dividen la imagen en tercios';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Nivel';

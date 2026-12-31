@@ -4,9 +4,9 @@ appId: co.openvine.app.staging
 #stop-motion), so every control it offers is on screen.
 #
 # Folded, the rail renders only flash, the lens switch, aspect ratio and the
-# button that unfolds it. Every other control — timer, ghost frame, grid,
-# stabilization, dual camera, color mask — is not built at all while it is
-# folded, so an assert on one of them reads "not visible" rather than finding
+# button that unfolds it. Every other control — timer, ghost frame,
+# stabilization, dual camera, color mask, settings — is not built at all while
+# it is folded, so an assert on one of them reads "not visible" rather than finding
 # it off screen. A recorder opens folded, and starting a take or a
 # stop-motion interval, or turning dual capture on or off, folds it again.
 #

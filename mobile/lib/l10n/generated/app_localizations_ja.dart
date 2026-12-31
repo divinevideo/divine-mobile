@@ -10026,9 +10026,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '動画の最初のフレームを表示します。そこで終えると、ループが途切れずにつながります。';
 
   @override
-  String get videoRecorderRailGridLabel => 'グリッド';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'デュアルカメラ';
 
   @override
@@ -10048,6 +10045,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'ファインダー';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'グリッド';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint => '画面を3分割する線を表示します';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => '水準器';

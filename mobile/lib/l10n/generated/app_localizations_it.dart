@@ -10664,9 +10664,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Guarda il primo fotogramma del tuo video e chiudi lì per un loop senza stacchi.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Griglia';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Doppia fotocamera';
 
   @override
@@ -10687,6 +10684,13 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Mirino';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Griglia';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Mostra linee che dividono l\'immagine in terzi';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Livella';

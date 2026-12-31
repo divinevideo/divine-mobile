@@ -9,9 +9,9 @@ tags:
 #
 # Three of the six controls here — aspect ratio, lens and flash — are the
 # unconditional ones every rail renders, so they are the same per-control utils
-# driveCaptureRail sequences, in the same order. Two more — the ghost-frame
-# and grid toggles, which capture renders as well — are the two classic also
-# renders, so they are per-control utils too. The
+# driveCaptureRail sequences, in the same order. Two more — the ghost frame
+# and the grid on the camera settings page, which capture has as well — are
+# per-control utils too. The
 # sixth, the timer, is not driven here. What is local to this file is only the
 # order they run in.
 #
@@ -33,25 +33,25 @@ tags:
 #   still runs this before the shutter tests.
 #
 # The rail opens folded, with only flash, the lens switch and aspect ratio on
-# it, so the ghost frame and the grid need it unfolded. It is folded back
+# it, so the ghost frame and the camera settings need it unfolded. It is folded back
 # before the mode assert, which expects the state the recorder opened in.
 #Steps:
 # 0. Unfold the rail
 # 1. Ghost frame: off -> on -> off
-# 2. Grid: on -> off -> on
+# 2. Grid, on the camera settings page: on -> off -> on
 # 3. Aspect ratio: Vertical -> Square -> Vertical
 # 4. Camera: Back -> Front -> Back
 # 5. Flash (if present): Off -> On -> Auto -> Off
 # 6. Fold the rail
 
-# 0. The ghost frame and the grid are only listed unfolded.
+# 0. The ghost frame and the camera settings are only listed unfolded.
 - runFlow: ../utils/unfoldCaptureRail.yaml
 
 # 1. Ghost frame (onion-skin).
 - runFlow: ../utils/driveGhostFrameControl.yaml
 
-# 2. Grid overlay.
-- runFlow: ../utils/driveGridControl.yaml
+# 2. Grid overlay, on the camera settings page.
+- runFlow: ../utils/driveGridSetting.yaml
 
 # 3. Aspect ratio flips between two states.
 - runFlow: ../utils/driveAspectRatioControl.yaml

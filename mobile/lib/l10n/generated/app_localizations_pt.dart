@@ -10641,9 +10641,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Veja o primeiro quadro do seu vídeo e termine nele para um loop sem cortes.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grade';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Câmera dupla';
 
   @override
@@ -10664,6 +10661,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Visor';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grade';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Mostra linhas que dividem a imagem em terços';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Nível';

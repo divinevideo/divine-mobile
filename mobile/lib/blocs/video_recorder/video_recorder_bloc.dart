@@ -3252,6 +3252,12 @@ class VideoRecorderBloc
     // Through the microphone queue, so a choice tapped before Reset cannot
     // land after it.
     add(const VideoRecorderAudioInputSelected(null));
+    if (state.isGridHidden) {
+      emit(state.copyWith(showGridLines: true));
+      await _readSharedPreferences().setBool(_kGridLinesEnabledKey, true);
+    }
+    // The shutter can start a take while each choice is saved.
+    if (_isTakeInProgress) return;
     if (state.showLevel) {
       emit(state.copyWith(showLevel: false));
       await _readSharedPreferences().setBool(levelEnabledPrefsKey, false);

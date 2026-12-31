@@ -10695,9 +10695,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vois la première image de ta vidéo et termine dessus pour une boucle sans accroc.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grille';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Double caméra';
 
   @override
@@ -10720,6 +10717,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Viseur';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grille';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Affiche des lignes qui divisent l\'image en tiers';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Niveau';

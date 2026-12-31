@@ -10526,9 +10526,6 @@ class AppLocalizationsMs extends AppLocalizations {
       'Lihat bingkai pertama video anda dan tamatkan di situ untuk loop yang lancar.';
 
   @override
-  String get videoRecorderRailGridLabel => 'Grid';
-
-  @override
   String get videoRecorderRailDualCameraLabel => 'Dwi kamera';
 
   @override
@@ -10548,6 +10545,13 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsViewfinderSection => 'Pemidang tilik';
+
+  @override
+  String get videoRecorderCameraSettingsGridLabel => 'Grid';
+
+  @override
+  String get videoRecorderCameraSettingsGridHint =>
+      'Menunjukkan garisan yang membahagikan gambar kepada tiga bahagian';
 
   @override
   String get videoRecorderCameraSettingsLevelLabel => 'Pengukur aras';
