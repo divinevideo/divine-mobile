@@ -1,5 +1,5 @@
-// ABOUTME: Publishes color looks the app offers without a release: checks them,
-// ABOUTME: builds the signed effect catalog and uploads it with its tables.
+// ABOUTME: Publishes looks and mixes the app offers without a release: checks
+// ABOUTME: them, builds the signed effect catalog and uploads it with its tables.
 
 import 'dart:async';
 import 'dart:convert';
@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:args/args.dart';
 import 'package:crypto/crypto.dart';
+import 'package:effect_catalog_repository/effect_catalog_check.dart';
 import 'package:effect_catalog_repository/effect_catalog_format.dart';
 import 'package:http/http.dart' as http;
 import 'package:nostr_sdk/client_utils/keys.dart';
@@ -17,12 +18,13 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:path/path.dart' as p;
 
 import 'effect_catalog/catalog_build.dart';
-import 'effect_catalog/look_sources.dart';
+import 'effect_catalog/effect_sources.dart';
 import 'effect_catalog/published_catalog.dart';
 import 'effect_catalog/s3_bucket.dart';
 
 const _usage = '''
-Publishes color looks for the video editor without an app release.
+Publishes color looks and effect mixes for the video editor without an app
+release.
 
   dart run tools/publish_effect_catalog.dart <command> [options]
 
@@ -184,21 +186,40 @@ class _Tool {
     return value;
   }
 
-  List<LookSource> _readLooks() {
+  List<EffectSource> _readEffects() {
     final languages = appLanguages(Directory(p.join('lib', 'l10n')));
     if (languages.isEmpty) {
       throw const FormatException('Run this from mobile/.');
     }
-    return readLooks(Directory(_option('source')), languages: languages);
+    return readEffects(Directory(_option('source')), languages: languages);
   }
 
+  /// The effects a mix can have, which a test keeps equal to the app's.
+  AppEffects _appEffects() => AppEffects.fromJson(
+    jsonDecode(
+      File(p.join('tools', 'catalog_effects.json')).readAsStringSync(),
+    ) as Map<String, dynamic>,
+  );
+
   void check() {
-    final looks = _readLooks();
-    _out.writeln('${looks.length} looks are fine.');
+    final built = buildCatalog(
+      sources: _readEffects(),
+      published: null,
+      publishedTables: const {},
+      appEffects: _appEffects(),
+    );
+    _writeWarnings(built);
+    _out.writeln('Nothing is wrong with ${_option('source')}.');
+  }
+
+  void _writeWarnings(CatalogBuild built) {
+    for (final warning in built.warnings) {
+      _out.writeln('Warning: $warning');
+    }
   }
 
   Future<void> build() async {
-    final looks = _readLooks();
+    final sources = _readEffects();
     final pubkey = _pubkeyOption();
     final published = await _published.catalog();
     if (published == null && _args['first'] != true) {
@@ -222,9 +243,10 @@ class _Tool {
     }
 
     final built = buildCatalog(
-      looks: looks,
+      sources: sources,
       published: published,
       publishedTables: await _tablesOf(published),
+      appEffects: _appEffects(),
     );
     final event = Event(pubkey, EffectCatalog.eventKind, [
       ['d', EffectCatalog.eventIdentifier],
@@ -239,6 +261,7 @@ class _Tool {
     _unsignedFile.writeAsStringSync(jsonEncode(event.toJson()..remove('sig')));
 
     built.changes.forEach(_out.writeln);
+    _writeWarnings(built);
     _out.writeln('Built revision ${built.revision} in ${_folder.path}.');
   }
 

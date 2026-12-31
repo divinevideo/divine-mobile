@@ -4,7 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../tools/generate_looks.dart';
-import 'effect_catalog/look_fixtures.dart';
+import 'effect_catalog/effect_fixtures.dart';
 
 void main() {
   group('readCube', () {

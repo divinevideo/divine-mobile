@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
-import 'look_sources.dart';
+import 'effect_sources.dart';
 import 'published_catalog.dart' show requestTimeout;
 
 /// A key to a bucket. [sessionToken] comes with a temporary one.

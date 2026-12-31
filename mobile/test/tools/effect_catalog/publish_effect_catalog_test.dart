@@ -16,7 +16,7 @@ import 'package:nostr_sdk/nip19/nip19.dart';
 
 import '../../../tools/generate_looks.dart';
 import '../../../tools/publish_effect_catalog.dart';
-import 'look_fixtures.dart';
+import 'effect_fixtures.dart';
 
 /// The bucket and the address it is served under.
 class _Server {
@@ -81,7 +81,7 @@ void main() {
       err = StringBuffer();
       writeCube(looks, 'sunset', swapped);
       writeCube(looks, 'dawn', inverted);
-      writeLooks(looks, [lookEntry('sunset')]);
+      writeEffects(looks, [lookEntry('sunset')]);
     });
     tearDown(() {
       looks.deleteSync(recursive: true);
@@ -150,7 +150,7 @@ void main() {
 
     group('a first catalog', () {
       test('is one the app reads, with its table beside it', () async {
-        writeLooks(looks, [
+        writeEffects(looks, [
           lookEntry('sunset', names: {'en': 'Sunset', 'de': 'Abendrot'}),
           lookEntry('dawn', state: 'retired'),
         ]);
@@ -212,7 +212,7 @@ void main() {
       setUp(() => publish(extra: ['--first']));
 
       test('adds a look and uploads only that one', () async {
-        writeLooks(looks, [lookEntry('dawn'), lookEntry('sunset')]);
+        writeEffects(looks, [lookEntry('dawn'), lookEntry('sunset')]);
         server.uploads.clear();
 
         await publish();
@@ -289,33 +289,33 @@ void main() {
         expect(await build(), equals(1));
         expect('$err', contains('needs version 2'));
 
-        writeLooks(looks, [lookEntry('sunset', version: 2)]);
+        writeEffects(looks, [lookEntry('sunset', version: 2)]);
         await publish();
 
         expect(server.catalog(pubkey).looks.single.version, equals(2));
       });
 
       test('never goes back to an older version', () async {
-        writeLooks(looks, [lookEntry('sunset', version: 2)]);
+        writeEffects(looks, [lookEntry('sunset', version: 2)]);
         await publish();
-        writeLooks(looks, [lookEntry('sunset')]);
+        writeEffects(looks, [lookEntry('sunset')]);
 
         expect(await build(), equals(1));
         expect('$err', contains('version 2 is already published'));
       });
 
       test('keeps every look that was ever published', () async {
-        writeLooks(looks, [lookEntry('dawn')]);
+        writeEffects(looks, [lookEntry('dawn')]);
 
         expect(await build(), equals(1));
         expect(
           '$err',
-          contains('divine.remoteLook.sunset: is published, and drafts use it'),
+          contains('divine.remoteLook.sunset: is published, so it stays'),
         );
       });
 
       test('withdraws a look', () async {
-        writeLooks(looks, [lookEntry('sunset', state: 'blocked')]);
+        writeEffects(looks, [lookEntry('sunset', state: 'blocked')]);
 
         await publish();
 
@@ -324,6 +324,86 @@ void main() {
           equals({'divine.remoteLook.sunset'}),
         );
         expect('$out', contains('state listed to blocked'));
+      });
+
+      test('adds a mix, which has no file of its own', () async {
+        writeEffects(looks, [
+          lookEntry('sunset'),
+          mixEntry('newYear', {'divine.remoteLook.sunset': 0.7, 'glow': 1}),
+        ]);
+        server.uploads.clear();
+
+        await publish();
+
+        final mix = server.catalog(pubkey).listedMixes.single;
+        expect(mix.id, equals('divine.mix.newYear'));
+        expect(
+          mix.effects,
+          equals(const [
+            CatalogMixEffect(name: 'divine.remoteLook.sunset', strength: 0.7),
+            CatalogMixEffect(name: 'glow', strength: 1),
+          ]),
+        );
+        expect(
+          uploadedPaths(),
+          equals(['/assets/effects/staging/catalog.json']),
+        );
+        expect('$out', contains('divine.mix.newYear: new, listed'));
+      });
+
+      test('says when a mix changes, and keeps its id for good', () async {
+        writeEffects(looks, [
+          lookEntry('sunset'),
+          mixEntry('newYear', {'glow': 1}),
+        ]);
+        await publish();
+
+        writeEffects(looks, [
+          lookEntry('sunset'),
+          mixEntry('newYear', {'glow': 0.5}),
+        ]);
+        await publish();
+        expect('$out', contains('divine.mix.newYear: effects'));
+
+        writeEffects(looks, [lookEntry('sunset')]);
+        expect(await build(), equals(1));
+        expect('$err', contains('divine.mix.newYear: is published, so it'));
+      });
+
+      test('withdraws a look although a mix has it, and warns', () async {
+        final mix = mixEntry('newYear', {'divine.remoteLook.sunset': 1});
+        writeEffects(looks, [lookEntry('sunset'), mix]);
+        await publish();
+        expect('$out', isNot(contains('Warning')));
+
+        writeEffects(looks, [lookEntry('sunset', state: 'blocked'), mix]);
+        await publish();
+
+        expect(
+          server.catalog(pubkey).blockedLooks,
+          equals({'divine.remoteLook.sunset'}),
+        );
+        expect(
+          '$out',
+          contains('Warning: divine.mix.newYear: divine.remoteLook.sunset is'),
+        );
+      });
+
+      test('warns when the look it withdraws was never published', () async {
+        writeCube(looks, 'sunst', swapped);
+        writeEffects(looks, [
+          lookEntry('sunset'),
+          lookEntry('sunst', state: 'blocked'),
+        ]);
+
+        await publish();
+
+        expect(
+          '$out',
+          contains(
+            'Warning: divine.remoteLook.sunst: is blocked but was never',
+          ),
+        );
       });
 
       test('changes the account only when told to', () async {
@@ -372,7 +452,7 @@ void main() {
       test('takes no signature of an earlier build', () async {
         await build(extra: ['--first']);
         await sign();
-        writeLooks(looks, [lookEntry('sunset'), lookEntry('dawn')]);
+        writeEffects(looks, [lookEntry('sunset'), lookEntry('dawn')]);
         await build(extra: ['--first']);
 
         expect(await upload(), equals(1));
@@ -387,7 +467,7 @@ void main() {
         final signed = File(
           '${work.path}/staging/catalog.json',
         ).readAsStringSync();
-        writeLooks(looks, [lookEntry('sunset'), lookEntry('dawn')]);
+        writeEffects(looks, [lookEntry('sunset'), lookEntry('dawn')]);
         await build(extra: ['--first']);
         File('${work.path}/staging/catalog.json').writeAsStringSync(signed);
 
@@ -405,7 +485,7 @@ void main() {
         await publish(extra: ['--first']);
         work.deleteSync(recursive: true);
         work = mine;
-        writeLooks(looks, [lookEntry('sunset'), lookEntry('dawn')]);
+        writeEffects(looks, [lookEntry('sunset'), lookEntry('dawn')]);
         server.uploads.clear();
         // Signed again, so it differs from the published one.
         await sign();
@@ -501,11 +581,30 @@ void main() {
       test('reads the looks without asking the server', () async {
         expect(await run(['check', '--source', looks.path]), equals(0));
 
-        expect('$out', contains('1 looks are fine'));
+        expect('$out', contains('Nothing is wrong'));
+        expect('$out', isNot(contains('Warning')));
+      });
+
+      test('refuses a mix the app could not show', () async {
+        for (final (effects, problem) in [
+          ({'sparkles': 1}, 'the app has no effect sparkles'),
+          ({'strobe': 1}, 'strobe flashes'),
+          ({'divine.remoteLook.dawn': 1}, 'dawn is retired'),
+        ]) {
+          err.clear();
+          writeEffects(looks, [
+            lookEntry('dawn', state: 'retired'),
+            mixEntry('newYear', effects),
+          ]);
+
+          expect(await run(['check', '--source', looks.path]), equals(1));
+          expect('$err', contains('divine.mix.newYear: '));
+          expect('$err', contains(problem));
+        }
       });
 
       test('names what is wrong', () async {
-        writeLooks(looks, [
+        writeEffects(looks, [
           {...lookEntry('sunset'), 'state': 'new'},
         ]);
 

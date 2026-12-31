@@ -8,7 +8,7 @@ import 'package:effect_catalog_repository/effect_catalog_format.dart';
 import 'package:http/http.dart' as http;
 import 'package:nostr_sdk/event.dart';
 
-import 'look_sources.dart';
+import 'effect_sources.dart';
 
 /// The longest one request may take.
 const requestTimeout = Duration(seconds: 60);

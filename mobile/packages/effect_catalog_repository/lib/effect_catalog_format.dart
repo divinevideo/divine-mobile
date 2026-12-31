@@ -2,7 +2,9 @@
 /// tool can load, because nothing here reaches Flutter.
 library;
 
+export 'src/catalog_entry.dart';
 export 'src/catalog_look.dart';
-export 'src/effect_catalog.dart';
+export 'src/catalog_mix.dart';
+export 'src/effect_catalog.dart' hide blockedIdFrom, catalogEntryFrom;
 export 'src/effect_catalog_client.dart';
 export 'src/effect_catalog_exceptions.dart';

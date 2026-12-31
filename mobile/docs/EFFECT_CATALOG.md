@@ -1,12 +1,12 @@
-# Publishing color looks without an app release
+# Publishing looks and mixes without an app release
 
-The video editor can offer color looks that are not part of the app. They come from a signed catalog on `static.divine.video`. `tools/publish_effect_catalog.dart` turns `.cube` files into that catalog and uploads it. The [plan](../../docs/plans/2026-12-26-remote-video-effects.md) explains why it works this way.
+The video editor can offer color looks and effect mixes that are not part of the app. They come from a signed catalog on `static.divine.video`. `tools/publish_effect_catalog.dart` turns a list of them and their `.cube` files into that catalog and uploads it. The [plan](../../docs/plans/2026-12-26-remote-video-effects.md) explains why it works this way.
 
-The app offers no such look until `AppConfig.effectCatalogKeys` holds the public key of the account that signs the catalog.
+The app offers none of them until `AppConfig.effectCatalogKeys` holds the public key of the account that signs the catalog.
 
 ## The source folder
 
-One folder holds `effects.json` and the `.cube` files it names. The list is complete: it names every look that was ever published, in the order of the picker.
+One folder holds `effects.json` and the `.cube` files it names. The list is complete: it names every look and mix that was ever published, in the order the app shows them.
 
 ```json
 {
@@ -18,6 +18,16 @@ One folder holds `effects.json` and the `.cube` files it names. The list is comp
       "state": "listed",
       "name": { "en": "Sunset", "de": "Sonnenuntergang" },
       "cube": "sunset.cube"
+    },
+    {
+      "id": "divine.mix.newYear",
+      "kind": "mix1",
+      "state": "listed",
+      "name": { "en": "New Year", "de": "Neujahr" },
+      "effects": [
+        { "effect": "divine.fireworks", "strength": 0.8 },
+        { "effect": "divine.remoteLook.sunset", "strength": 0.7 }
+      ]
     }
   ]
 }
@@ -25,24 +35,35 @@ One folder holds `effects.json` and the `.cube` files it names. The list is comp
 
 | Field | Rule |
 | --- | --- |
-| `id` | `divine.remoteLook.` and a name in camel case. Never changes and is never used again |
-| `kind` | `lut33`, the only kind the tool can publish so far |
-| `version` | Starts at 1 and goes up when the colors change |
-| `state` | `listed`: in the picker. `retired`: only in drafts that use it. `blocked`: no longer drawn anywhere |
+| `id` | `divine.remoteLook.` for a look or `divine.mix.` for a mix, and a name in camel case. Never changes and is never used again |
+| `kind` | `lut33` for a look, `mix1` for a mix |
+| `state` | `listed`: the app offers it. `retired`: only in drafts that use it. `blocked`: no longer drawn anywhere |
 | `name` | By language. English is required and stands in for a missing language |
+
+Only a look has these:
+
+| Field | Rule |
+| --- | --- |
+| `version` | Starts at 1 and goes up when the colors change |
 | `cube` | A 33-point 3D LUT for ordinary sRGB pictures, not for log footage |
+
+Only a mix has this:
+
+| Field | Rule |
+| --- | --- |
+| `effects` | Each `effect` is a name from [`tools/catalog_effects.json`](../tools/catalog_effects.json) or the `id` of a look in the same list, with a `strength` from 0 to 1. The plan says [what a mix can hold](../../docs/plans/2026-12-26-remote-video-effects.md#effect-mixes) |
 
 ## Publishing
 
 Run everything from `mobile/`. Start with staging, look at the result in the app, then do the same with `--target production`.
 
-1. Check the source folder. This needs no network and no key.
+1. Check the source folder. This needs no network and no key. A warning names something to look at, but does not stop you.
 
    ```bash
    dart run tools/publish_effect_catalog.dart check --source ../../looks
    ```
 
-2. Build the next catalog. The tool reads what is published now, says what changes for each look, and refuses a change that would break drafts. The very first time also needs `--first`.
+2. Build the next catalog. The tool reads what is published now, says what changes for each entry, and refuses a change that would break drafts. The very first time also needs `--first`.
 
    ```bash
    dart run tools/publish_effect_catalog.dart build --source ../../looks --work-dir ../../looks-build --target staging --pubkey <npub>
@@ -64,14 +85,18 @@ If an upload stops halfway, run it again. Files that are there already are skipp
 
 An app asks for a new catalog at most every 6 hours, so a change does not reach everyone at once.
 
-## Changing a look
+## Changing a look or a mix
 
 | To | Do |
 | --- | --- |
-| Change its colors | Replace the `.cube` file and raise `version`. Drafts keep the old colors until someone picks the look again |
-| Take it out of the picker | Set `state` to `retired`. Its entry and its file stay |
-| Withdraw it | Set `state` to `blocked`. Its entry and its file stay |
+| Change the colors of a look | Replace the `.cube` file and raise `version`. Drafts keep the old colors until someone picks the look again |
+| Take a look out of the picker | Set `state` to `retired`. Its entry and its file stay |
+| Withdraw a look | Set `state` to `blocked`. Its entry and its file stay |
+| Change a mix | Edit it. Drafts keep the effects they have, so it needs no version |
+| Stop offering a mix | Set its `state` to `retired`. Its entry stays, and drafts that used it do not change |
 | Undo a change | Restore the old source, with a higher `version` where the colors go back |
+
+Blocking a look also hides the mixes that have it. The tool warns about them, and about a block of a look that was never published, which is often a mistyped `id`.
 
 Files on the server are never deleted, because drafts refer to them.
 

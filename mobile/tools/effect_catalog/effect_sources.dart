@@ -1,5 +1,5 @@
-// ABOUTME: Reads the looks Divine publishes without an app release: effects.json
-// ABOUTME: and the .cube files it names. Reports every problem in one go.
+// ABOUTME: Reads the looks and mixes Divine publishes without an app release:
+// ABOUTME: effects.json and the .cube files it names. Reports every problem.
 
 import 'dart:convert';
 import 'dart:io';
@@ -22,35 +22,57 @@ class CatalogProblems implements Exception {
   String toString() => problems.join('\n');
 }
 
-/// One look as its maintainer wrote it down.
-class LookSource {
-  const LookSource({
+/// One effect as its maintainer wrote it down.
+sealed class EffectSource {
+  const EffectSource({
     required this.id,
-    required this.version,
     required this.state,
     required this.names,
-    required this.pixels,
   });
 
   final String id;
-  final int version;
-  final CatalogLookState state;
+  final CatalogEntryState state;
 
   /// By language code, always with an English one.
   final Map<String, String> names;
+}
+
+/// A color look.
+class LookSource extends EffectSource {
+  const LookSource({
+    required super.id,
+    required super.state,
+    required super.names,
+    required this.version,
+    required this.pixels,
+  });
+
+  /// How the catalog names this kind.
+  static const kind = 'lut33';
+
+  final int version;
 
   /// The rows of its color table, as `readCube` returns them.
   final Uint8List pixels;
 }
 
-const _fields = {'id', 'kind', 'version', 'state', 'name', 'cube'};
+/// Several effects that go on a video in one tap.
+class MixSource extends EffectSource {
+  const MixSource({
+    required super.id,
+    required super.state,
+    required super.names,
+    required this.effects,
+  });
 
-/// The kind of a color look, the only one this tool can publish so far.
-const lookKind = 'lut33';
+  /// How the catalog names this kind.
+  static const kind = 'mix1';
 
-final _idPattern = RegExp(
-  '^${RegExp.escape(CatalogLook.idPrefix)}[a-z][A-Za-z0-9]*\$',
-);
+  /// Its effects as the catalog lists them.
+  final List<Map<String, dynamic>> effects;
+}
+
+const _commonFields = {'id', 'kind', 'state', 'name'};
 
 /// The languages the app has, from the names of its translation files in
 /// [folder].
@@ -60,14 +82,17 @@ Set<String> appLanguages(Directory folder) => {
       ?RegExp(r'^app_(\w+)\.arb$').firstMatch(p.basename(file.path))?.group(1),
 };
 
-/// The looks `effects.json` in [folder] lists, in its order, which is the order
-/// in the picker.
+/// The looks and mixes `effects.json` in [folder] lists, in its order, which is
+/// the order the app shows them in.
 ///
 /// Throws [CatalogProblems] when any of them cannot be published.
-List<LookSource> readLooks(Directory folder, {required Set<String> languages}) {
+List<EffectSource> readEffects(
+  Directory folder, {
+  required Set<String> languages,
+}) {
   final entries = _readList(File(p.join(folder.path, 'effects.json')));
   final problems = <String>[];
-  final looks = <LookSource>[];
+  final effects = <EffectSource>[];
   final ids = <String>{};
   for (final (index, entry) in entries.indexed) {
     if (entry is! Map<String, dynamic>) {
@@ -77,13 +102,13 @@ List<LookSource> readLooks(Directory folder, {required Set<String> languages}) {
     final id = entry['id'];
     final label = id is String ? id : 'Entry ${index + 1}';
     final found = <String>[];
-    final look = _readLook(entry, folder, languages, found);
+    final effect = _readEffect(entry, folder, languages, found);
     if (id is String && !ids.add(id)) found.add('is listed twice.');
     problems.addAll(found.map((problem) => '$label: $problem'));
-    if (look != null) looks.add(look);
+    if (effect != null) effects.add(effect);
   }
   if (problems.isNotEmpty) throw CatalogProblems(problems);
-  return looks;
+  return effects;
 }
 
 List<dynamic> _readList(File file) {
@@ -114,34 +139,53 @@ List<dynamic> _readList(File file) {
 
 /// Reads one [entry] and adds what is wrong with it to [problems]. Returns
 /// `null` when anything is.
-LookSource? _readLook(
+EffectSource? _readEffect(
   Map<String, dynamic> entry,
   Directory folder,
   Set<String> languages,
   List<String> problems,
 ) {
-  for (final field in entry.keys.toSet().difference(_fields)) {
+  final kind = entry['kind'];
+  final (idPrefix, ownFields) = switch (kind) {
+    LookSource.kind => (CatalogLook.idPrefix, const {'version', 'cube'}),
+    MixSource.kind => (CatalogMix.idPrefix, const {'effects'}),
+    _ => (null, null),
+  };
+  if (idPrefix == null || ownFields == null) {
+    problems.add('needs a "kind": ${LookSource.kind}, ${MixSource.kind}.');
+    return null;
+  }
+  for (final field in entry.keys) {
+    if (_commonFields.contains(field) || ownFields.contains(field)) continue;
     problems.add('has an unknown field "$field".');
   }
-  if (entry['kind'] != lookKind) {
-    problems.add('needs the "kind" $lookKind, the only one so far.');
-  }
   final id = entry['id'];
-  if (id is! String || !_idPattern.hasMatch(id)) {
-    problems.add(
-      'needs an "id" of ${CatalogLook.idPrefix} and a name in camel case.',
+  if (id is! String ||
+      !id.startsWith(idPrefix) ||
+      !_namePattern.hasMatch(id.substring(idPrefix.length))) {
+    problems.add('needs an "id" of $idPrefix and a name in camel case.');
+  }
+  final state = CatalogEntryState.values.asNameMap()[entry['state']];
+  if (state == null) {
+    final states = CatalogEntryState.values.map((state) => state.name);
+    problems.add('needs a "state": ${states.join(', ')}.');
+  }
+  final names = _readNames(entry['name'], languages, problems);
+
+  if (kind == MixSource.kind) {
+    final effects = _readMixEffects(entry['effects'], problems);
+    if (problems.isNotEmpty) return null;
+    return MixSource(
+      id: id as String,
+      state: state!,
+      names: names,
+      effects: effects,
     );
   }
   final version = entry['version'];
   if (version is! int || version < 1) {
     problems.add('needs a "version" of 1 or more.');
   }
-  final state = CatalogLookState.values.asNameMap()[entry['state']];
-  if (state == null) {
-    final states = CatalogLookState.values.map((state) => state.name);
-    problems.add('needs a "state": ${states.join(', ')}.');
-  }
-  final names = _readNames(entry['name'], languages, problems);
   final pixels = _readTable(entry['cube'], folder, problems);
   if (problems.isNotEmpty) return null;
   return LookSource(
@@ -153,13 +197,44 @@ LookSource? _readLook(
   );
 }
 
+/// What follows the prefix of an id.
+final _namePattern = RegExp(r'^[a-z][A-Za-z0-9]*$');
+
+List<Map<String, dynamic>> _readMixEffects(
+  Object? json,
+  List<String> problems,
+) {
+  if (json is! List<dynamic> || json.isEmpty) {
+    problems.add('needs a list "effects" with an effect.');
+    return const [];
+  }
+  final effects = <Map<String, dynamic>>[];
+  for (final (index, effect) in json.indexed) {
+    // Any other setting would be lost: the app reads only these two.
+    if (effect
+        case {
+          'effect': final String _,
+          'strength': final num strength,
+        }
+        when effect.length == 2 && strength >= 0 && strength <= 1) {
+      effects.add(effect.cast<String, dynamic>());
+    } else {
+      problems.add(
+        'effect ${index + 1} needs an "effect" and a "strength" from 0 to 1, '
+        'and nothing else.',
+      );
+    }
+  }
+  return effects;
+}
+
 Map<String, String> _readNames(
   Object? json,
   Set<String> languages,
   List<String> problems,
 ) {
   if (json is! Map<String, dynamic> ||
-      !json.containsKey(CatalogLook.englishCode)) {
+      !json.containsKey(CatalogEntry.englishCode)) {
     problems.add('needs a "name" with an English one ("en").');
     return const {};
   }

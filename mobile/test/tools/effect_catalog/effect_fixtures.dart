@@ -38,7 +38,23 @@ Map<String, Object?> lookEntry(
   'cube': '$name.cube',
 };
 
-void writeLooks(Directory folder, List<Object?> entries) =>
+/// An entry of `effects.json` that mixes [effects], each with its strength.
+Map<String, Object?> mixEntry(
+  String name,
+  Map<String, num> effects, {
+  String state = 'listed',
+}) => {
+  'id': 'divine.mix.$name',
+  'kind': 'mix1',
+  'state': state,
+  'name': {'en': name},
+  'effects': [
+    for (final MapEntry(key: effect, value: strength) in effects.entries)
+      {'effect': effect, 'strength': strength},
+  ],
+};
+
+void writeEffects(Directory folder, List<Object?> entries) =>
     File('${folder.path}/effects.json')
         .writeAsStringSync(jsonEncode({'effects': entries}));
 
