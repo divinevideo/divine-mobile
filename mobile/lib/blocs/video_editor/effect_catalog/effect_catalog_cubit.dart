@@ -1,5 +1,5 @@
-// ABOUTME: The looks Divine publishes without an app release (#12572), as the
-// ABOUTME: video editor shows them: the catalog and which color tables are here.
+// ABOUTME: The looks and mixes Divine publishes without an app release (#12572,
+// ABOUTME: #12855): the catalog, and which color tables are on the device.
 
 import 'package:effect_catalog_repository/effect_catalog_repository.dart';
 import 'package:equatable/equatable.dart';

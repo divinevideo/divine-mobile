@@ -112,7 +112,7 @@ void main() {
         'video made with it, whichever comes first', (tester) async {
       final blocked = EffectCatalog(
         revision: 1,
-        looks: [catalogLook(state: CatalogLookState.blocked)],
+        looks: [catalogLook(state: CatalogEntryState.blocked)],
       );
       for (final looksFirst in [true, false]) {
         await pump(
@@ -137,7 +137,7 @@ void main() {
       final catalog = FakeEffectCatalog(
         stored: EffectCatalog(
           revision: 1,
-          looks: [catalogLook(state: CatalogLookState.blocked)],
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
         ),
       );
       await pump(tester, catalog);
@@ -156,7 +156,7 @@ void main() {
       final catalog = FakeEffectCatalog(
         stored: EffectCatalog(
           revision: 1,
-          looks: [catalogLook(state: CatalogLookState.blocked)],
+          looks: [catalogLook(state: CatalogEntryState.blocked)],
         ),
         tables: {hash: '/looks/a.png'},
       );
@@ -182,7 +182,7 @@ void main() {
           stored: EffectCatalog(revision: 1, looks: [catalogLook()]),
           published: EffectCatalog(
             revision: 2,
-            looks: [catalogLook(state: CatalogLookState.blocked)],
+            looks: [catalogLook(state: CatalogEntryState.blocked)],
           ),
           tables: {hash: '/looks/a.png'},
         ),

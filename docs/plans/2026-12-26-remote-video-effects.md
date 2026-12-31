@@ -1,12 +1,13 @@
 # Loading video effects from the backend
 
-**Status:** The app side of stage 1 is built ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)): the renderers, the catalog, the storage and the picker tiles. It stays inactive until `AppConfig.effectCatalogKeys` holds a key. The publish script, the keys and the first look are still open, and stage 2 is not started. Drafts keep effects the app does not know ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)), and saved styles never lose them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts and about blocked looks, which were updated on 2026-12-31.
+**Status:** The app side of stage 1 is built ([#12572](https://github.com/divinevideo/divine-mobile/issues/12572)): the renderers, the catalog, the storage and the picker tiles. It stays inactive until `AppConfig.effectCatalogKeys` holds a key. The same goes for effect mixes ([#12855](https://github.com/divinevideo/divine-mobile/issues/12855)). The publish script, the keys and the first look are still open, and stage 2 is not started. Drafts keep effects the app does not know ([#12580](https://github.com/divinevideo/divine-mobile/pull/12580)), and saved styles never lose them. The code references describe `main` on 2026-12-26, apart from the ones about reading drafts and about blocked looks, which were updated on 2026-12-31.
 
 ## Goal
 
 Ship new color looks in the video editor without an app release, and without a new backend service. A signed catalog and the color tables sit as static files on `static.divine.video`, where the app already gets the animated stickers (#12145).
 
 - **Stage 1:** color looks. They are pure data, about 18 KB per look.
+- **Effect mixes:** several effects the app already has, on a video in one tap. They are pure data as well, a few lines in the catalog and no file.
 - **Stage 2:** simple shader effects. They use the same catalog, but start only once the Apple question under [Risks](#risks) is settled.
 - **Stays in the app:** everything that needs earlier frames, several passes or its own logic.
 
@@ -30,6 +31,7 @@ Every effect the app has today stays in the app, including the 12 built-in looks
 | Type | Examples | Loaded | Why |
 | --- | --- | --- | --- |
 | Color looks | Teal & Orange, Warm Film | Stage 1 | Pure data: one PNG color table |
+| Effect mixes | Neon Rain, Club Night | After stage 1 | Pure data: names of effects and how strong each is |
 | Simple shaders | Fisheye, Ripple | Stage 2 | Android and iOS already compile the shader text on the device |
 | Effects that read earlier frames | Echo, Datamosh | No | Need extra video tracks and memory |
 | Effects with their own logic | Lightning, Countdown | No | Dart or native code works out the timing |
@@ -73,6 +75,41 @@ Catalog content, here with one look:
 | `state` | `listed`: in the picker. `retired`: only in existing drafts. `blocked`: no longer drawn, in any version of the look (see [Blocking a look](#blocking-a-look)) |
 | `name` | English is required and fills in for a missing language |
 | `file` | If hash or size do not match, the app discards the file |
+
+### Effect mixes
+
+A mix is an entry of the same list with its own `kind`:
+
+```json
+{
+  "id": "divine.mix.newYear",
+  "kind": "mix1",
+  "state": "listed",
+  "name": { "en": "New Year", "de": "Neujahr" },
+  "effects": [
+    { "effect": "divine.fireworks", "strength": 0.8 },
+    { "effect": "glow", "strength": 0.6 },
+    { "effect": "divine.remoteLook.sunset", "strength": 0.7 }
+  ]
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `id` | Starts with `divine.mix.`, never changes and is never reused |
+| `state` | Only `listed` is offered. A draft stores the effects, not the mix, so a mix that is withdrawn changes no draft. It also needs no `version` |
+| `effect` | The name of an effect of the app, or the `id` of a look in the same catalog |
+| `strength` | From 0 to 1. For an intro or outro it changes its look, as the slider in the app does |
+
+- **Names:** `mobile/tools/catalog_effects.json` lists the names of all effects a mix can have. That is every effect in the app but the emoji rain, which needs a picture of the emoji. They never change, even when the code calls an effect something else (`catalogEffectName`). A test keeps the list and the code equal.
+- **Timing:** An intro plays at the start and an outro at the end, each for its usual length. Everything else plays over the whole video.
+- **Not offered:** The app hides a mix when it does not have one of its effects or cannot use it in a mix, and when one of its looks is missing from the catalog, `retired` or `blocked`.
+- **Looks in a mix:** The app loads the color tables of all mixes it offers when the effect styles open. From then on the look behaves like one that was picked on its own.
+- **More than a strength:** A mix that also sets a color or a direction needs a new kind, `mix2`. This app would ignore the setting and draw the mix wrong.
+
+`dart run tools/check_effect_catalog.dart <file>` (from `mobile/`) checks the catalog content before it is signed. It refuses entries the app cannot read, an id that is there twice, a name that is empty or in a language with a region such as `pt-BR`, a `state` the app does not know, and mixes with an unknown effect, a flashing one, one named twice, a `retired` look, or two effects that read earlier frames. A mix with a `blocked` look only gets a warning: the app hides it, and an urgent block must not wait for an edit of the mixes. It also warns about a block of an id that no look or mix can have, and about an effect at strength 0.
+
+### Color tables
 
 The color table stays today's PNG of 1089 × 33 pixels. `mobile/tools/generate_looks.dart` already creates it from 33-point `.cube` files, as Resolve, Lightroom and Photoshop export them.
 
@@ -159,7 +196,7 @@ We need a folder, a key and a script. There is no new service, no database and n
 | Cache headers | Sticker files: one year, `immutable` | Same for color tables, only 5 minutes for `catalog.json` |
 | Write access | To be clarified | A token for the script, ideally for `effects/` only |
 | Signing | Keycast | An account for the effect catalog |
-| Script | `mobile/tools/generate_looks.dart` turns `.cube` into a PNG | Check, hash, sign, upload |
+| Script | `mobile/tools/generate_looks.dart` turns `.cube` into a PNG, `mobile/tools/check_effect_catalog.dart` checks the catalog | Hash, sign, upload |
 
 How a new look goes live:
 
@@ -210,7 +247,7 @@ The biggest risk only concerns stage 2: Apple could treat loaded shader text as 
 
 Before stage 1:
 
-- Who approves new looks?
+- Who approves new looks and mixes?
 - Who manages write access to the bucket?
 - Is an English name enough, or do we need every app language? Proposal: English is enough to start, the rest follows in the catalog.
 - Where do the `.cube` files and the script live? Proposal: in a small repo of their own, because a new look has nothing to do with an app release.

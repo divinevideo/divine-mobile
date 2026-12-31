@@ -62,7 +62,7 @@ BlocProvider<EffectCatalogCubit> emptyEffectCatalogProvider() => BlocProvider(
 CatalogLook catalogLook({
   String id = 'divine.remoteLook.sunset',
   int version = 1,
-  CatalogLookState state = CatalogLookState.listed,
+  CatalogEntryState state = CatalogEntryState.listed,
   Map<String, String> names = const {'en': 'Sunset', 'de': 'Sonnenuntergang'},
   String? tableHash,
 }) => CatalogLook(
@@ -71,4 +71,24 @@ CatalogLook catalogLook({
   state: state,
   names: names,
   tableHash: tableHash ?? 'a' * 64,
+);
+
+/// A mix of the catalog, called New Year unless [names] says otherwise, of
+/// [effects] by their name in the catalog and how strong each is.
+CatalogMix catalogMix({
+  String id = 'divine.mix.newYear',
+  CatalogEntryState state = CatalogEntryState.listed,
+  Map<String, String> names = const {'en': 'New Year', 'de': 'Neujahr'},
+  List<(String, double)> effects = const [
+    ('glow', 0.6),
+    ('divine.fireworks', 0.8),
+  ],
+}) => CatalogMix(
+  id: id,
+  state: state,
+  names: names,
+  effects: [
+    for (final (name, strength) in effects)
+      CatalogMixEffect(name: name, strength: strength),
+  ],
 );
