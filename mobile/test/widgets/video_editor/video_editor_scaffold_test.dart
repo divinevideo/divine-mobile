@@ -333,7 +333,8 @@ void main() {
             )
             .evaluate()
             .map((element) => element.widget.runtimeType);
-        expect(layers, [RecorderEditorFlyingPicture, VideoEditorMainBottomBar]);
+        expect(layers.last, VideoEditorMainBottomBar);
+        expect(layers, contains(RecorderEditorFlyingPicture));
 
         // The background fades in under the picture, the dock slides over it.
         expect(background()?.a, equals(0));
@@ -343,6 +344,70 @@ void main() {
         await tester.pump();
         expect(background()?.a, equals(1));
         expect(tester.getRect(dock).bottom, lessThanOrEqualTo(600));
+      });
+
+      testWidgets('draws it over the timeline too, but only there', (
+        tester,
+      ) async {
+        final arrival = AnimationController(vsync: tester, value: 0.5);
+        await pumpInFlight(tester, arrival);
+        final overTimeline = find.descendant(
+          of: find.byType(ClipRect),
+          matching: find.byType(RecorderEditorFlyingPicture),
+        );
+
+        expect(find.byType(RecorderEditorFlyingPicture), findsNWidgets(2));
+        expect(overTimeline, findsOneWidget);
+        // Not faded along with the timeline below it.
+        expect(
+          find.ancestor(
+            of: overTimeline,
+            matching: find.descendant(
+              of: find.byType(RecorderEditorFlightScope),
+              matching: find.byWidgetPredicate(
+                (widget) => widget is Opacity && widget.opacity < 1,
+              ),
+            ),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('leaves the picture to one copy once the timeline is gone', (
+        tester,
+      ) async {
+        final arrival = AnimationController(vsync: tester);
+        await pumpInFlight(tester, arrival);
+        bool hasAncestor(Element copy, bool Function(Widget) test) {
+          var found = false;
+          copy.visitAncestorElements((ancestor) {
+            found = test(ancestor.widget);
+            return !found;
+          });
+          return found;
+        }
+
+        bool hidden(Element copy) => hasAncestor(
+          copy,
+          (widget) => widget is Opacity && widget.opacity == 0,
+        );
+        final copies = find
+            .byType(RecorderEditorFlyingPicture)
+            .evaluate()
+            .toList();
+        final overTimeline = copies
+            .where((copy) => hasAncestor(copy, (widget) => widget is ClipRect))
+            .toList();
+        final belowTimeline = copies
+            .where((copy) => !overTimeline.contains(copy))
+            .toList();
+
+        // Nothing of the timeline hides the copy below it now. Both would
+        // double the picture where it fades into the clip button.
+        expect(overTimeline, hasLength(1));
+        expect(belowTimeline, hasLength(1));
+        expect(hidden(belowTimeline.single), isFalse);
+        expect(hidden(overTimeline.single), isTrue);
       });
 
       // The dock and the buttons at the top share one blur. Fading one of them

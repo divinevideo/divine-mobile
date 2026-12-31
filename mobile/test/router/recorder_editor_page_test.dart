@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +12,7 @@ import 'package:openvine/router/fade_upwards_page.dart';
 import 'package:openvine/router/recorder_editor_page.dart';
 import 'package:openvine/router/steady_simulation.dart';
 import 'package:openvine/utils/await_push_transition.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight_host.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_clip_origin.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_flight_transition.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_flying_picture.dart';
@@ -37,6 +38,17 @@ void main() {
   group(RecorderEditorPage, () {
     late RecorderEditorOpening opening;
     late GoRouter router;
+    late ValueNotifier<bool> reduceMotion;
+    late ValueNotifier<bool> hasVideo;
+
+    setUp(() {
+      reduceMotion = ValueNotifier(false);
+      hasVideo = ValueNotifier(true);
+    });
+    tearDown(() {
+      reduceMotion.dispose();
+      hasVideo.dispose();
+    });
 
     DivineVideoClip firstClip() => DivineVideoClip(
       id: 'first',
@@ -53,6 +65,7 @@ void main() {
       WidgetTester tester, {
       Future<Uint8List?>? startFrame,
       bool hasButton = true,
+      bool overAnotherPage = false,
       Future<void> Function()? beforePush,
       VoidCallback? afterFirstFrame,
     }) async {
@@ -65,7 +78,7 @@ void main() {
       // As the recorder has it ready before the tap, if it can.
       await tester.pump();
       router = GoRouter(
-        initialLocation: '/recorder',
+        initialLocation: overAnotherPage ? '/elsewhere' : '/recorder',
         routes: [
           GoRoute(
             path: '/recorder',
@@ -78,8 +91,12 @@ void main() {
             pageBuilder: (_, state) => recorderEditorPage(
               state: state,
               opening: opening,
-              child: const _Editor(),
+              child: _Editor(hasVideo: hasVideo),
             ),
+          ),
+          GoRoute(
+            path: '/elsewhere',
+            builder: (_, _) => const Text('elsewhere'),
           ),
         ],
       );
@@ -89,9 +106,22 @@ void main() {
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
+          builder: (context, child) => ValueListenableBuilder<bool>(
+            valueListenable: reduceMotion,
+            builder: (context, reduceMotion, _) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: reduceMotion),
+              child: child!,
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
+      if (overAnotherPage) {
+        unawaited(router.push<void>('/recorder'));
+        await tester.pumpAndSettle();
+      }
       if (hasButton) {
         opening.origin = RecorderClipOrigin.find(
           tester.element(find.byType(_Recorder)),
@@ -345,35 +375,204 @@ void main() {
     });
 
     group('closing', () {
-      testWidgets('fades the editor out', (tester) async {
-        await openEditor(tester);
+      /// Opens the editor and waits until only its own video shows.
+      Future<void> openAndSettle(
+        WidgetTester tester, {
+        bool hasButton = true,
+        bool overAnotherPage = false,
+      }) async {
+        await openEditor(
+          tester,
+          hasButton: hasButton,
+          overAnotherPage: overAnotherPage,
+        );
         await tester.pumpAndSettle();
+        expect(picture, findsNothing);
+      }
+
+      testWidgets('shrinks the video back to the clip button', (tester) async {
+        await openAndSettle(tester);
 
         router.pop();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
-        expect(picture, findsNothing);
-        expect(routeAnimation(tester).status, AnimationStatus.reverse);
-        expect(editorOpacity(tester), inExclusiveRange(0, 1));
+        expect(tester.getRect(picture), rectMoreOrLessEquals(_video));
+        expect(editorOpacity(tester), equals(0));
+        expect(opacityOf(tester, picture), equals(1));
+
+        var width = _video.width;
+        for (var i = 0; i < 11; i++) {
+          await tester.pump(_frame);
+          final next = tester.getRect(picture).width;
+          expect(next, lessThan(width));
+          width = next;
+        }
+        expect(arrival(tester), equals(0));
+
+        await tester.pump(_frame * 2);
+        await tester.pump(_frame * 2);
+        expect(
+          tester.getRect(picture),
+          rectMoreOrLessEquals(_button, epsilon: 40),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(_Editor), findsNothing);
+        expect(find.byType(_Recorder), findsOneWidget);
+      });
+
+      testWidgets('does so when the app goes back to the recorder', (
+        tester,
+      ) async {
+        await openAndSettle(tester);
+
+        // Closes the editor in the middle of a build.
+        router.go('/recorder');
+        await tester.pump();
+        await tester.pump();
+        expect(tester.getRect(picture).width, greaterThan(_button.width));
+        expect(opacityOf(tester, picture), equals(1));
 
         await tester.pumpAndSettle();
         expect(find.byType(_Editor), findsNothing);
         expect(find.byType(_Recorder), findsOneWidget);
       });
 
-      testWidgets('takes the video along while the picture still fades into '
-          'it', (tester) async {
-        await openEditor(tester);
+      testWidgets('starts where the video was, though it is discarded', (
+        tester,
+      ) async {
+        await openAndSettle(tester);
+
+        hasVideo.value = false;
+        router.pop();
+        await tester.pump();
+
+        expect(find.text('video'), findsNothing);
+        expect(tester.getRect(picture), rectMoreOrLessEquals(_video));
+        await tester.pump(_frame);
+        expect(tester.getRect(picture).width, greaterThan(_button.width * 2));
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets("fades the video into the button's own picture", (
+        tester,
+      ) async {
+        await openAndSettle(tester);
+        router.pop();
+        await tester.pump();
+
+        final opacities = <double>[];
+        while (picture.evaluate().isNotEmpty) {
+          opacities.add(opacityOf(tester, picture));
+          await tester.pump(_frame);
+        }
+
+        expect(opacities.first, equals(1));
+        expect(opacities[opacities.length ~/ 2], equals(1));
+        expect(opacities.last, lessThan(0.5));
+      });
+
+      testWidgets('takes the controls over the video away at once', (
+        tester,
+      ) async {
+        final controls = find.text('controls');
+        await openAndSettle(tester);
+        expect(opacityOf(tester, controls), equals(1));
+
+        router.pop();
+        await tester.pump();
+        await tester.pump(RecorderEditorFlight.controlsLeaveDuration);
+        await tester.pump(_frame);
+        expect(opacityOf(tester, controls), equals(0));
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('starts at the video however long the first frame takes', (
+        tester,
+      ) async {
+        await openAndSettle(tester);
+        router.pop();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(routeAnimation(tester).value, greaterThan(0.8));
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('flies the opening picture back when closed before the '
+          'video is ready', (tester) async {
+        final startFrame = Completer<Uint8List?>();
+        await openEditor(tester, startFrame: startFrame.future);
         await pumpUntilLanded(tester);
         await tester.pump(_frame);
         expect(picture, findsOneWidget);
 
         router.pop();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+        // Ready only now, which would have started the fade.
+        startFrame.complete(null);
+        await tester.pump(_frame);
+        await tester.pump(_frame);
+
+        expect(flyingImage(tester), isA<FileImage>());
+        expect(opacityOf(tester, picture), equals(1));
+        expect(tester.getRect(picture).width, lessThan(_video.width));
+        expect(editorOpacity(tester), equals(0));
+        await tester.pumpAndSettle();
+        expect(find.byType(_Editor), findsNothing);
+      });
+
+      testWidgets('keeps flying back when closed while the picture fades '
+          'into the video', (tester) async {
+        await openEditor(tester);
+        await pumpUntilLanded(tester);
+        await tester.pump(_frame);
+        // The picture has started to fade into the video.
+        expect(opacityOf(tester, picture), inExclusiveRange(0, 1));
+
+        router.pop();
+        await tester.pump();
+        // Past the end of that fade, which no longer ends the flight.
+        await tester.pump(RecorderEditorFlight.handOverDuration);
+
+        expect(picture, findsOneWidget);
+        expect(editorOpacity(tester), equals(0));
+        await tester.pumpAndSettle();
+        expect(find.byType(_Editor), findsNothing);
+      });
+
+      Future<void> expectFadesOut(WidgetTester tester) async {
+        await tester.pump();
+        await tester.pump(_frame * 2);
+        await tester.pump(_frame * 2);
+        await tester.pump(_frame * 2);
         expect(picture, findsNothing);
         expect(editorOpacity(tester), inExclusiveRange(0, 1));
+
         await tester.pumpAndSettle();
+        expect(find.byType(_Editor), findsNothing);
+      }
+
+      testWidgets('only fades the editor out without a button', (tester) async {
+        await openAndSettle(tester, hasButton: false);
+        router.pop();
+        await expectFadesOut(tester);
+      });
+
+      testWidgets('only fades the editor out when less motion is asked for '
+          'meanwhile', (tester) async {
+        await openAndSettle(tester);
+        reduceMotion.value = true;
+        await tester.pump();
+        router.pop();
+        await expectFadesOut(tester);
+      });
+
+      testWidgets('only fades the editor out when the recorder goes with it', (
+        tester,
+      ) async {
+        await openAndSettle(tester, overAnotherPage: true);
+        router.go('/elsewhere');
+        await expectFadesOut(tester);
+        expect(find.text('elsewhere'), findsOneWidget);
       });
 
       testWidgets('on the way flies the picture back', (tester) async {
@@ -426,33 +625,52 @@ class _Recorder extends StatelessWidget {
 }
 
 class _Editor extends StatelessWidget {
-  const _Editor();
+  const _Editor({required this.hasVideo});
+
+  final ValueListenable<bool> hasVideo;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      LayoutBuilder(
-        builder: (context, constraints) => RecorderEditorLandingTarget(
-          geometry: VideoEditorCanvasGeometry(
-            bodySize: constraints.biggest,
-            originalAspectRatio: 9 / 16,
+  Widget build(BuildContext context) => EditorMetadataFlightHost(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        EditorMetadataFlightRegion(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: hasVideo,
+            builder: (_, hasVideo, video) =>
+                hasVideo ? video! : const SizedBox.expand(),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final geometry = VideoEditorCanvasGeometry(
+                  bodySize: constraints.biggest,
+                  originalAspectRatio: 9 / 16,
+                );
+                return RecorderEditorLandingTarget(
+                  geometry: geometry,
+                  child: EditorMetadataCanvasTarget(
+                    geometry: geometry,
+                    child: const RecorderEditorVideoPart(
+                      child: Center(child: Text('video')),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
-          child: const Center(child: Text('video')),
         ),
-      ),
-      const RecorderEditorFlyingPicture(),
-      const Align(
-        alignment: Alignment.topCenter,
-        child: RecorderEditorLandedReveal(child: Text('controls')),
-      ),
-      Align(
-        alignment: Alignment.bottomCenter,
-        child: RecorderEditorArrivalBuilder(
-          builder: (_, arrival, _) =>
-              Text('$arrival', key: const ValueKey('arrival')),
+        const RecorderEditorFlyingPicture(),
+        const Align(
+          alignment: Alignment.topCenter,
+          child: RecorderEditorLandedReveal(child: Text('controls')),
         ),
-      ),
-    ],
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: RecorderEditorArrivalBuilder(
+            builder: (_, arrival, _) =>
+                Text('$arrival', key: const ValueKey('arrival')),
+          ),
+        ),
+      ],
+    ),
   );
 }

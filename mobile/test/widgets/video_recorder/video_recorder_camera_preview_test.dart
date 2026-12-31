@@ -1,6 +1,8 @@
 // ABOUTME: Tests for VideoRecorderCameraPreview widget
 // ABOUTME: Validates camera preview rendering, aspect ratio, and grid overlay
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -163,6 +165,74 @@ void main() {
         find.byType(VideoRecorderCameraPlaceholder),
       );
       expect(placeholder.errorMessage, isNull);
+    });
+
+    group('while the camera starts', () {
+      /// How much covers the preview, its guides included.
+      double cover(WidgetTester tester) => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(
+                  of: find.byWidgetPredicate(
+                    (widget) =>
+                        widget is ColoredBox &&
+                        widget.color == VideoRecorderCameraPlaceholder.color &&
+                        widget.child == null,
+                  ),
+                  matching: find.byType(FadeTransition),
+                )
+                .first,
+          )
+          .opacity
+          .value;
+
+      Future<StreamController<VideoRecorderBlocState>> pumpStarting(
+        WidgetTester tester,
+      ) async {
+        final states = StreamController<VideoRecorderBlocState>.broadcast();
+        addTearDown(states.close);
+        whenListen(
+          recorderBloc,
+          states.stream,
+          initialState: const VideoRecorderBlocState(),
+        );
+        await tester.pumpWidget(buildSubject());
+        return states;
+      }
+
+      testWidgets('fades its picture in', (tester) async {
+        final states = await pumpStarting(tester);
+        expect(cover(tester), equals(1));
+
+        // An opening camera remounts the preview below the cover too.
+        states.add(
+          const VideoRecorderBlocState(
+            isCameraInitialized: true,
+            cameraRebuildCount: 1,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(cover(tester), equals(1));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(cover(tester), inExclusiveRange(0, 1));
+
+        await tester.pumpAndSettle();
+        expect(cover(tester), equals(0));
+      });
+
+      testWidgets('never covers the message of a failed one', (tester) async {
+        final states = await pumpStarting(tester);
+
+        states.add(
+          const VideoRecorderBlocState(
+            initializationError: CameraInitializationError.failed,
+          ),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(cover(tester), equals(0));
+      });
     });
 
     testWidgets('applies no blur filter when not switching cameras', (

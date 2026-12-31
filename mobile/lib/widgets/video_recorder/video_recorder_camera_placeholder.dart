@@ -14,13 +14,16 @@ class VideoRecorderCameraPlaceholder extends StatelessWidget {
   /// Creates a camera placeholder widget.
   const VideoRecorderCameraPlaceholder({super.key, this.errorMessage});
 
+  /// What the preview shows without a picture.
+  static const color = Color(0xFF141414);
+
   /// Optional error message to display when camera initialization fails.
   final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xFF141414),
+      color: color,
       child: errorMessage == null
           ? null
           : Center(

@@ -19,6 +19,17 @@ void main() {
       iosController = readDarwinNativeSource('CameraController.swift');
     });
 
+    // The preview texture is black until then, and the recorder shows it as
+    // soon as the camera counts as started. iOS waits for its first frame too.
+    test('Android reports a started camera once its picture shows', () {
+      final initialize = declarationAt(
+        androidController,
+        '    fun initialize(',
+      );
+      expect(initialize, contains('completeOnSettledFrames(callback)'));
+      expect(initialize, isNot(contains('startCamera(callback)')));
+    });
+
     group('initial stabilization mode', () {
       test('both plugins read it off the channel', () {
         // A key dropped here would silently open unstabilized: the recorder

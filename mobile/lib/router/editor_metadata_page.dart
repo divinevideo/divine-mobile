@@ -1,11 +1,11 @@
 // ABOUTME: Page for the post details opened from the video editor: the video
 // ABOUTME: shrinks to the cover, and grows back when they are closed.
 
-import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/router/go_router_page_name.dart';
 import 'package:openvine/router/steady_simulation.dart';
+import 'package:openvine/utils/when_widgets_unlocked.dart';
 import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_arrival.dart';
 import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight.dart';
 
@@ -116,11 +116,11 @@ class _EditorMetadataRoute extends PageRoute<void> {
       case AnimationStatus.forward:
         break;
       case AnimationStatus.completed:
-        _whenUnlocked(_flight.cover);
+        whenWidgetsUnlocked(_flight.cover);
       case AnimationStatus.reverse:
-        _whenUnlocked(_leave);
+        whenWidgetsUnlocked(_leave);
       case AnimationStatus.dismissed:
-        _whenUnlocked(_flight.close);
+        whenWidgetsUnlocked(_flight.close);
     }
   }
 
@@ -140,22 +140,11 @@ class _EditorMetadataRoute extends PageRoute<void> {
     }
   }
 
-  /// Runs [change] once widgets can take it in. The navigator starts and ends
-  /// routes while it builds too, when nothing may be marked for a rebuild.
-  static void _whenUnlocked(VoidCallback change) {
-    final scheduler = SchedulerBinding.instance;
-    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
-      scheduler.addPostFrameCallback((_) => change());
-    } else {
-      change();
-    }
-  }
-
   @override
   void dispose() {
     _userGesture?.removeListener(_onUserGesture);
     // Taken away without closing, as when the video is posted.
-    if (!_flight.isClosed) _whenUnlocked(_flight.close);
+    if (!_flight.isClosed) whenWidgetsUnlocked(_flight.close);
     super.dispose();
   }
 

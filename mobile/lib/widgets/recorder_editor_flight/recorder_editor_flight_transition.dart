@@ -1,16 +1,18 @@
 // ABOUTME: Route transition that opens the video editor out of the recorder's
-// ABOUTME: clip button: the first clip's picture grows into the editor's video.
+// ABOUTME: clip button, and closes it into that button.
 
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/utils/when_widgets_unlocked.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_flying_picture.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_landing.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_player.dart';
 
-/// Opens [child], the video editor, out of the recorder's clip button.
+/// Opens [child], the video editor, out of the recorder's clip button, and
+/// closes it into that button.
 ///
 /// The picture of the clip the video starts with grows from the button to
 /// where the editor shows its video. The editor draws it itself (see
@@ -18,8 +20,10 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_player.da
 /// fades in under the picture and the top buttons and the dock slide in over
 /// it. Landed, the picture fades out over the editor's own.
 ///
-/// Without a button to open out of, the editor only fades in. Closing always
-/// fades it out.
+/// Closed, the editor's video shrinks back to the button the same way, while
+/// the rest of the editor makes room for the recorder.
+///
+/// Without a button to open out of, the editor only fades in and out.
 class RecorderEditorFlightTransition extends StatefulWidget {
   const RecorderEditorFlightTransition({
     required this.animation,
@@ -39,8 +43,8 @@ class RecorderEditorFlightTransition extends StatefulWidget {
   /// How long the picture takes from the button to the editor.
   static const openDuration = Duration(milliseconds: 300);
 
-  /// How long the editor takes to fade out.
-  static const closeDuration = Duration(milliseconds: 200);
+  /// How long the video takes back to the button.
+  static const closeDuration = Duration(milliseconds: 260);
 
   /// How long the landed picture waits for the editor to have its own.
   static const handOverLimit = Duration(milliseconds: 600);
@@ -58,6 +62,7 @@ class _RecorderEditorFlightTransitionState
   late final _motion = CurvedAnimation(
     parent: widget.animation,
     curve: Curves.fastOutSlowIn,
+    reverseCurve: Curves.fastOutSlowIn.flipped,
   );
 
   /// The editor covers the recorder early, so the picture mostly flies over
@@ -66,6 +71,20 @@ class _RecorderEditorFlightTransitionState
     parent: widget.animation,
     curve: const Interval(0, 0.55, curve: Curves.easeOut),
     reverseCurve: Curves.easeInOut,
+  );
+
+  /// How much of the editor around its video is still there on the way back.
+  /// Gone early, so the video lands on the recorder.
+  late final _remainder = CurvedAnimation(
+    parent: widget.animation,
+    curve: const Interval(0.35, 1, curve: Curves.easeInOut),
+  );
+
+  /// Fades the picture coming back into the button's own, which can show
+  /// another take.
+  late final _touchdown = CurvedAnimation(
+    parent: widget.animation,
+    curve: const Interval(0, 0.2),
   );
 
   late final _handOver = AnimationController(
@@ -77,11 +96,12 @@ class _RecorderEditorFlightTransitionState
   // it fades as a whole.
   late final _arrival = ProxyAnimation(_pageOpacity);
   final _editorOpacity = ProxyAnimation(kAlwaysCompleteAnimation);
+  late final _pictureOpacity = ProxyAnimation(ReverseAnimation(_handOver));
 
   late final _flight = RecorderEditorFlight(
     opening: widget.opening,
     motion: _motion,
-    pictureOpacity: ReverseAnimation(_handOver),
+    pictureOpacity: _pictureOpacity,
     arrival: _arrival,
   );
 
@@ -125,14 +145,29 @@ class _RecorderEditorFlightTransitionState
           _handOver.forward,
         );
         unawaited(_handOverWhenReady());
-      // Closed while the picture fades into the video: the video goes too.
       case AnimationStatus.reverse when _flight.hasLanded.value:
-        _endFlight();
+        whenWidgetsUnlocked(_leave);
       case AnimationStatus.completed:
       case AnimationStatus.reverse:
       case AnimationStatus.dismissed:
         break;
     }
+  }
+
+  /// Sends the video back to the button, or fades the editor out as a whole
+  /// when it can't fly there.
+  void _leave() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    final canFly =
+        route != null &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        (widget.opening.origin?.isUncoveredBy(route) ?? false);
+    if (!canFly || !_flight.takeOffAgain()) return _endFlight();
+    _handOverLimit?.cancel();
+    _editorOpacity.parent = kAlwaysCompleteAnimation;
+    _arrival.parent = _remainder;
+    _pictureOpacity.parent = _touchdown;
   }
 
   /// Fades the picture out once the editor has its own under it, so the editor
@@ -156,12 +191,16 @@ class _RecorderEditorFlightTransitionState
       );
       if (!mounted) return;
     }
+    // Closed meanwhile: the picture is on its way back.
+    if (!_flight.hasLanded.value) return;
     _handOverLimit?.cancel();
     if (_flight.isFlying.value) _handOver.forward();
   }
 
   void _onHandOverStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) _endFlight();
+    if (status == AnimationStatus.completed && _flight.hasLanded.value) {
+      _endFlight();
+    }
   }
 
   void _endFlight() {
@@ -178,6 +217,8 @@ class _RecorderEditorFlightTransitionState
     _handOver.dispose();
     _motion.dispose();
     _pageOpacity.dispose();
+    _remainder.dispose();
+    _touchdown.dispose();
     _flight.dispose();
     super.dispose();
   }

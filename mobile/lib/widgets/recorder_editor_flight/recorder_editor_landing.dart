@@ -3,11 +3,14 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight.dart';
+import 'package:openvine/widgets/editor_metadata_flight/editor_metadata_flight_host.dart';
 import 'package:openvine/widgets/recorder_editor_flight/recorder_editor_opening.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
 
 /// The flight of a clip's picture from the recorder's clip button into an
-/// editor, shared between the editor's route and the parts of that editor.
+/// editor, and of the video's back to it, shared between the editor's route
+/// and the parts of that editor.
 class RecorderEditorFlight {
   RecorderEditorFlight({
     required this.opening,
@@ -18,6 +21,10 @@ class RecorderEditorFlight {
 
   /// How long the landed picture takes to fade into the editor's own video.
   static const handOverDuration = Duration(milliseconds: 160);
+
+  /// How long the controls over the video take to fade out once it leaves for
+  /// the button. Short: they stay in place, and it shrinks away under them.
+  static const controlsLeaveDuration = Duration(milliseconds: 60);
 
   final RecorderEditorOpening opening;
 
@@ -34,6 +41,12 @@ class RecorderEditorFlight {
   final _hasLanded = ValueNotifier<bool>(false);
 
   _RecorderEditorLandingTargetState? _target;
+  EditorCanvasPicture? _takenPicture;
+  RecorderEditorLanding? _takeOff;
+
+  /// What the editor showed as its video when it was closed, which flies back
+  /// to the button, or `null` for the picture that came from there.
+  EditorCanvasPicture? get takenPicture => _takenPicture;
 
   /// Whether the picture shows: on its way, or fading into the video.
   ValueListenable<bool> get isFlying => _isFlying;
@@ -51,10 +64,28 @@ class RecorderEditorFlight {
     _isFlying.value = false;
   }
 
+  /// Sends the video back to the button, as the picture of what it shows now
+  /// or, if that has not gone yet, the one that came from there. Returns
+  /// whether there is one to fly.
+  bool takeOffAgain() {
+    if (!_isFlying.value) {
+      _takenPicture = _target?._takePicture();
+      if (_takenPicture == null) return false;
+    }
+    _takeOff = landing;
+    _hasLanded.value = false;
+    _isFlying.value = true;
+    return true;
+  }
+
   /// Where the editor shows its video, or `null` until it is laid out.
-  RecorderEditorLanding? get landing => _target?._landing;
+  ///
+  /// Where it was, once it has left: discarded, it is gone from the editor
+  /// before that has closed.
+  RecorderEditorLanding? get landing => _takeOff ?? _target?._landing;
 
   void dispose() {
+    _takenPicture?.dispose();
     _isFlying.dispose();
     _hasLanded.dispose();
   }
@@ -94,9 +125,8 @@ class RecorderEditorFlightScope extends InheritedWidget {
       flight != oldWidget.flight;
 }
 
-/// Wraps the editor's canvas, laid out as [geometry] describes, and keeps it
-/// hidden until the picture flying to it has landed, so the video does not
-/// show behind its own picture.
+/// Wraps the editor's canvas, laid out as [geometry] describes, which is where
+/// the picture lands and takes off from again.
 class RecorderEditorLandingTarget extends StatefulWidget {
   const RecorderEditorLandingTarget({
     required this.geometry,
@@ -134,32 +164,52 @@ class _RecorderEditorLandingTargetState
     _flight = flight?.._target = this;
   }
 
+  EditorCanvasPicture? _takePicture() =>
+      EditorMetadataFlightHost.maybeOf(context)?.takePicture();
+
   void _leave() {
     if (identical(_flight?._target, this)) _flight?._target = null;
   }
 
   @override
-  void dispose() {
+  void deactivate() {
     _leave();
-    super.dispose();
+    super.deactivate();
   }
 
   @override
+  void activate() {
+    super.activate();
+    _flight?._target = this;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Keeps [child], the editor's video or what belongs to it, hidden while the
+/// picture of that video flies, so it does not show behind its own picture.
+class RecorderEditorVideoPart extends StatelessWidget {
+  const RecorderEditorVideoPart({required this.child, super.key});
+
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) {
-    final flight = _flight;
-    if (flight == null) return widget.child;
+    final flight = RecorderEditorFlightScope.maybeOf(context);
+    if (flight == null) return child;
     return ValueListenableBuilder<bool>(
       valueListenable: flight.hasLanded,
       // Always wrapped, so landing never remounts the editor.
       builder: (context, hasLanded, child) =>
           Opacity(opacity: hasLanded ? 1 : 0, child: child),
-      child: widget.child,
+      child: child,
     );
   }
 }
 
 /// Fades [child], which lies over the editor's video, in once the picture
-/// flying to that video has landed.
+/// flying to that video has landed, and out when it leaves again.
 ///
 /// Nothing in [child] may share a blur with something outside it, which would
 /// blur the fading layer instead of what is behind it.
@@ -176,7 +226,9 @@ class RecorderEditorLandedReveal extends StatelessWidget {
       valueListenable: flight.hasLanded,
       builder: (context, hasLanded, child) => AnimatedOpacity(
         opacity: hasLanded ? 1 : 0,
-        duration: RecorderEditorFlight.handOverDuration,
+        duration: hasLanded
+            ? RecorderEditorFlight.handOverDuration
+            : RecorderEditorFlight.controlsLeaveDuration,
         child: child,
       ),
       child: child,
@@ -185,7 +237,8 @@ class RecorderEditorLandedReveal extends StatelessWidget {
 }
 
 /// Builds a part of the editor around its video with how much of it is there:
-/// `1`, or less while the editor opens out of the recorder's clip button.
+/// `1`, or less while the editor opens out of the recorder's clip button or
+/// closes into it.
 class RecorderEditorArrivalBuilder extends StatelessWidget {
   const RecorderEditorArrivalBuilder({
     required this.builder,
