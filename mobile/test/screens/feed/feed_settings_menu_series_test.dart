@@ -251,12 +251,20 @@ void main() {
       addTearDown(current.dispose);
       await openMenu(tester, current: current);
       final toggles = find.byType(FeedPlaybackTogglesPill);
+      final delete = find.text(l10n.shareMenuDeleteVideo);
       final open = tester.getRect(toggles);
+      expect(delete.hitTestable(), findsOneWidget);
 
       current.value = video.copyWith(id: 'b' * 64);
       await tester.pump();
 
-      expect(find.text(l10n.shareMenuDeleteVideo), findsOneWidget);
+      expect(delete, findsOneWidget);
+      expect(tester.getRect(toggles), equals(open));
+
+      // Apply the post-frame close without advancing the reverse animation.
+      await tester.pump();
+      expect(delete, findsOneWidget);
+      expect(delete.hitTestable(), findsNothing);
       expect(tester.getRect(toggles), equals(open));
     });
 
