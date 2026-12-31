@@ -251,12 +251,20 @@ void main() {
         addTearDown(cubit.close);
         subscriptions.add(const {});
         await pumpEventQueue();
+        final states = <NotifyBellState>[];
+        final subscription = cubit.stream.listen(states.add);
+        addTearDown(subscription.cancel);
 
         final taps = Future.wait([cubit.toggle(), cubit.toggle()]);
         publish.complete(const PeopleListPublishResult.submitted(eventId: 'e'));
         await taps;
+        await pumpEventQueue();
 
-        expect(cubit.state, unsubscribed);
+        expect(states.last, unsubscribed);
+        expect(
+          states.map((state) => state.status),
+          isNot(contains(NotifyBellStatus.subscribed)),
+        );
         verifyInOrder([
           () => repository.subscribeToSeries(
             ownerPubkey: _viewer,
@@ -267,6 +275,33 @@ void main() {
             seriesCoordinate: _series,
           ),
         ]);
+      });
+
+      test('goes back to a list that changed while the save was '
+          'running', () async {
+        when(
+          () => repository.unsubscribeFromSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).thenAnswer((_) async {
+          subscriptions.add(const {});
+          await pumpEventQueue();
+          return const PeopleListPublishResult.failed();
+        });
+        final cubit = build();
+        await cubit.load();
+        addTearDown(cubit.close);
+        subscriptions.add({_series});
+        await pumpEventQueue();
+        expect(cubit.state, subscribed);
+
+        await cubit.toggle();
+
+        expect(
+          cubit.state,
+          const NotifyBellState(status: NotifyBellStatus.failure),
+        );
       });
 
       test('saves a quick second tap even when the strip is left '

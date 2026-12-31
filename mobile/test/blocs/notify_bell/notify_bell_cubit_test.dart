@@ -324,7 +324,8 @@ void main() {
           savingOn,
           savingOnThenOff,
           NotifyBellState(
-            status: NotifyBellStatus.saving,
+            status: NotifyBellStatus.failure,
+            relayGap: _gap,
             saves: (running: 1, listed: false),
           ),
           NotifyBellState(status: NotifyBellStatus.failure, relayGap: _gap),
@@ -359,9 +360,39 @@ void main() {
         ],
       );
 
+      blocTest<NotifyBellCubit, NotifyBellState>(
+        'goes back to a list that changed while the save was running',
+        build: build,
+        setUp: () {
+          when(
+            () => repository.unsubscribe(
+              ownerPubkey: _viewer,
+              creatorPubkey: _creator,
+            ),
+          ).thenAnswer((_) async {
+            subscriptions.add(const <String>{});
+            await pumpEventQueue();
+            return const PeopleListPublishResult.failed();
+          });
+        },
+        act: (cubit) async {
+          await cubit.load();
+          subscriptions.add(const {_creator});
+          await pumpEventQueue();
+          await cubit.toggle();
+        },
+        verify: (cubit) => expect(
+          cubit.state,
+          const NotifyBellState(status: NotifyBellStatus.failure),
+        ),
+      );
+
       group('a second tap before the first is saved', () {
         late Completer<PeopleListPublishResult> firstPublish;
         const saved = PeopleListPublishResult.submitted(eventId: 'e1');
+        const refused = PeopleListPublishResult.failed(
+          error: NotifySubscriptionsUnavailableException(_viewer, gap: _gap),
+        );
 
         // The repository saves in order, so the second waits for the first.
         void stubSecondSave(PeopleListPublishResult result) => when(
@@ -435,6 +466,97 @@ void main() {
               status: NotifyBellStatus.failure,
               isSubscribed: true,
             ),
+          ],
+        );
+
+        test('is still saved after the first is refused, which shows at '
+            'once', () async {
+          final secondPublish = Completer<PeopleListPublishResult>();
+          final thirdPublish = Completer<PeopleListPublishResult>();
+          final turnedOn = [firstPublish, thirdPublish];
+          when(
+            () => repository.subscribe(
+              ownerPubkey: _viewer,
+              creatorPubkey: _creator,
+            ),
+          ).thenAnswer((_) => turnedOn.removeAt(0).future);
+          when(
+            () => repository.unsubscribe(
+              ownerPubkey: _viewer,
+              creatorPubkey: _creator,
+            ),
+          ).thenAnswer((_) => secondPublish.future);
+          final cubit = build();
+          addTearDown(cubit.close);
+          await cubit.load();
+          subscriptions.add(const <String>{});
+          await pumpEventQueue();
+          const firstRefused = NotifyBellState(
+            status: NotifyBellStatus.failure,
+            relayGap: _gap,
+            saves: (running: 2, listed: false),
+          );
+
+          final taps = Future.wait([
+            cubit.toggle(),
+            cubit.toggle(),
+            cubit.toggle(),
+          ]);
+          firstPublish.complete(refused);
+          await pumpEventQueue();
+          expect(cubit.state, firstRefused);
+
+          // The next save reads the list again.
+          subscriptions.add(const <String>{});
+          await pumpEventQueue();
+          expect(cubit.state, firstRefused);
+
+          secondPublish.complete(const PeopleListPublishResult.noop());
+          thirdPublish.complete(saved);
+          await taps;
+          expect(
+            cubit.state,
+            const NotifyBellState(
+              status: NotifyBellStatus.ready,
+              isSubscribed: true,
+            ),
+          );
+        });
+
+        blocTest<NotifyBellCubit, NotifyBellState>(
+          'and a third are all saved, even when one is refused',
+          build: build,
+          seed: () => const NotifyBellState(status: NotifyBellStatus.ready),
+          setUp: () => stubSecondSave(refused),
+          act: (cubit) async {
+            final taps = Future.wait([
+              cubit.toggle(),
+              cubit.toggle(),
+              cubit.toggle(),
+            ]);
+            firstPublish.complete(saved);
+            await taps;
+          },
+          expect: () => const [
+            savingOn,
+            savingOnThenOff,
+            NotifyBellState(
+              status: NotifyBellStatus.saving,
+              isSubscribed: true,
+              saves: (running: 3, listed: false),
+            ),
+            NotifyBellState(
+              status: NotifyBellStatus.saving,
+              isSubscribed: true,
+              saves: (running: 2, listed: true),
+            ),
+            NotifyBellState(
+              status: NotifyBellStatus.failure,
+              isSubscribed: true,
+              relayGap: _gap,
+              saves: (running: 1, listed: true),
+            ),
+            NotifyBellState(status: NotifyBellStatus.ready, isSubscribed: true),
           ],
         );
 

@@ -61,17 +61,9 @@ class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
     }
   }
 
-  void _onSubscriptionsChanged(Set<String> series) {
-    // A save re-reads the list first, and that read still shows the bell as it
-    // was before the tap.
-    if (state.status == NotifyBellStatus.saving) return;
-    emitIfOpen(
-      state.copyWith(
-        status: NotifyBellStatus.ready,
-        isSubscribed: series.contains(_seriesCoordinate),
-      ),
-    );
-  }
+  void _onSubscriptionsChanged(Set<String> series) => emitIfOpen(
+    state.afterListUpdate(listed: series.contains(_seriesCoordinate)),
+  );
 
   /// Flips the bell, publishing the updated list, or reads the list again
   /// when it could not be read.
@@ -79,8 +71,8 @@ class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
   /// The repository saves changes one after another, so every tap goes to it
   /// at once and is saved even when the strip is left. Emits
   /// [NotifyBellStatus.subscribed] once the bell is on and its list published.
-  /// Reverts and emits [NotifyBellStatus.failure] when the last publish fails,
-  /// so the bell never claims a subscription the relays never received.
+  /// Reverts and emits [NotifyBellStatus.failure] when a publish fails, so the
+  /// bell never claims a subscription the relays never received.
   Future<void> toggle() async {
     if (state.status == NotifyBellStatus.unavailable) {
       emit(state.copyWith(status: NotifyBellStatus.checking));

@@ -47,9 +47,8 @@ class NotifyBellState extends Equatable {
   /// [NotifyBellStatus.unavailable] or [NotifyBellStatus.failure].
   final RelayGap? relayGap;
 
-  /// The saves behind [NotifyBellStatus.saving]: how many are still running,
-  /// and whether the list holds this bell after those that came back, which is
-  /// what a refusal goes back to.
+  /// The viewer's taps that are still being saved: how many, and whether the
+  /// list holds this bell right now, which is what a refusal goes back to.
   final ({int running, bool listed})? saves;
 
   /// Whether the bell may be tapped.
@@ -59,15 +58,18 @@ class NotifyBellState extends Equatable {
   bool get isChecking => status == NotifyBellStatus.checking;
 
   /// Whether this state turns down the tap that [previous] was working on: the
-  /// change was not saved, or the list could still not be read.
+  /// change was not saved, or the list could still not be read. A second
+  /// refusal in a row counts only when it names other relays.
   bool isRefusalAfter(NotifyBellState previous) => switch (status) {
-    NotifyBellStatus.failure => previous.status != NotifyBellStatus.failure,
+    NotifyBellStatus.failure =>
+      previous.status != NotifyBellStatus.failure ||
+          (relayGap != null && relayGap != previous.relayGap),
     NotifyBellStatus.unavailable => previous.isChecking,
     _ => false,
   };
 
-  /// Whether this state starts a new try after [previous] named the relays that
-  /// did not answer, so that message no longer holds.
+  /// Whether [previous] named the relays that did not answer and this state no
+  /// longer does, so that message no longer holds.
   bool isRetryAfter(NotifyBellState previous) =>
       previous.relayGap != null && relayGap == null;
 
@@ -84,27 +86,43 @@ class NotifyBellState extends Equatable {
   /// This state after the oldest running save, the one that asked for
   /// [subscribe], came back with [result].
   ///
-  /// The bell settles with the last one: earlier results only change what a
-  /// refusal goes back to.
+  /// A refusal shows at once, even while later taps are still being saved: with
+  /// a silent relay each of them takes as long again to be refused.
   NotifyBellState afterSave(
     PeopleListPublishResult result, {
     required bool subscribe,
   }) {
     final before = saves ?? (running: 1, listed: !subscribe);
+    final running = before.running - 1;
     final refused = result.status == PeopleListPublishStatus.failed;
     // submitted and noop both leave the list as the viewer wants it.
     final listed = refused ? before.listed : subscribe;
-    if (before.running > 1) {
+    return copyWith(
+      status: refused
+          ? NotifyBellStatus.failure
+          : running > 0
+          ? NotifyBellStatus.saving
+          : NotifyBellStatus.ready,
+      isSubscribed: refused || running == 0 ? listed : null,
+      relayGap: result.relayGap,
+      saves: running > 0 ? (running: running, listed: listed) : null,
+    );
+  }
+
+  /// This state after the list was read or changed, and [listed] says whether
+  /// it holds this bell.
+  ///
+  /// While a save runs the bell keeps showing the tap: the save reads the list
+  /// first, and that read still shows the bell as it was before the tap.
+  NotifyBellState afterListUpdate({required bool listed}) {
+    if (saves case (:final running, listed: _)) {
       return copyWith(
-        status: NotifyBellStatus.saving,
-        saves: (running: before.running - 1, listed: listed),
+        status: status,
+        relayGap: relayGap,
+        saves: (running: running, listed: listed),
       );
     }
-    return copyWith(
-      status: refused ? NotifyBellStatus.failure : NotifyBellStatus.ready,
-      isSubscribed: listed,
-      relayGap: result.relayGap,
-    );
+    return copyWith(status: NotifyBellStatus.ready, isSubscribed: listed);
   }
 
   /// Copy of this state at [status], with [relayGap] and [saves] only when

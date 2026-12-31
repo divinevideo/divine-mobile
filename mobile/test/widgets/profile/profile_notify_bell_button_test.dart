@@ -193,6 +193,69 @@ void main() {
       expect(namesTheRelay, findsNothing);
     });
 
+    group('when a second quick tap is refused as well', () {
+      late Completer<PeopleListPublishResult> first;
+      late Completer<PeopleListPublishResult> second;
+      final silentRelay = PeopleListPublishResult.failed(
+        error: NotifySubscriptionsUnavailableException(_viewer, gap: _gap),
+      );
+
+      Future<void> tapTwice(WidgetTester tester) async {
+        first = Completer();
+        second = Completer();
+        when(
+          () => repository.subscribe(
+            ownerPubkey: _viewer,
+            creatorPubkey: _creator,
+          ),
+        ).thenAnswer((_) => first.future);
+        when(
+          () => repository.unsubscribe(
+            ownerPubkey: _viewer,
+            creatorPubkey: _creator,
+          ),
+        ).thenAnswer((_) => second.future);
+        stubReads(() async => const {});
+        final subscriptions = await pumpBell(tester);
+        subscriptions.add(const {});
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(ProfileNotifyBellButton));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(ProfileNotifyBellButton));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('names the relay that only the second was refused for', (
+        tester,
+      ) async {
+        await tapTwice(tester);
+        first.complete(const PeopleListPublishResult.failed());
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.profileNotifyUpdateFailed), findsOneWidget);
+
+        second.complete(silentRelay);
+        await tester.pumpAndSettle();
+
+        expect(namesTheRelay, findsOneWidget);
+        expect(find.text(l10n.profileNotifyUpdateFailed), findsNothing);
+      });
+
+      testWidgets('names the same relay only once', (tester) async {
+        await tapTwice(tester);
+        first.complete(silentRelay);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 10));
+        expect(namesTheRelay, findsOneWidget);
+
+        second.complete(silentRelay);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
+        expect(namesTheRelay, findsNothing);
+      });
+    });
+
     testWidgets('takes the message back when the next try loads the list', (
       tester,
     ) async {
